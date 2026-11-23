@@ -99,6 +99,7 @@ export const daMenu = {
   'menu.setup.continue': "Fortsæt",
   'menu.setup.header': "KAMPOPSÆTNING",
   'menu.setup.headerPause': "KAMPOPSÆTNING · PAUSE",
+  'menu.setup.lockedHint': 'Reglerne kan ikke ændres under en kamp.',
   'menu.setup.standard': "Standard",
   'menu.setup.custom': "Egne regler",
   'menu.setup.speed.0': "Langsom",

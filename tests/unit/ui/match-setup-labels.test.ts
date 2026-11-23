@@ -37,9 +37,11 @@ class ElementFake {
 }
 
 function setupDom() {
-  const nodes = new Map<string, ElementFake>();
+  const nodes = new Map<string, ElementFake>([['m-title', new ElementFake()]]);
+  let markup = '';
   const root = Object.assign(new ElementFake(), {
     insertAdjacentHTML(_position: string, html: string) {
+      markup += html;
       for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
         const node = new ElementFake(), row = new ElementFake(), section = new ElementFake();
         section.appendChild(row); row.appendChild(node); nodes.set(id, node);
@@ -51,26 +53,28 @@ function setupDom() {
     createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
     querySelectorAll: () => [],
   });
-  return { root: root as unknown as HTMLElement, get: (id: string) => nodes.get(id)! };
+  return { root: root as unknown as HTMLElement, get: (id: string) => nodes.get(id)!, markup: () => markup };
 }
 
 afterEach(() => { configureChips({ afterPick: () => {} }); vi.unstubAllGlobals(); });
 
+function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start') {
+  const dom = setupDom();
+  const app = createAppState({ createFxState, rng: seededRng(7) }), s = app.session;
+  const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
+  s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist;
+  s.stats = { p1: { ...newProfileStats(), xp: 1600 } };
+  const ctx = {
+    session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
+    query: { twoHumans: () => twoHumans(app), menuMode, tiltDenied: false, profileAt: (i: number) => (i === 0 ? profile : null), profileById: () => null, inputSelection: () => ['wasd'], botName: () => 'Bob', blobColor: (i: number) => s.match.blobs[i].color },
+    actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
+  } as unknown as UiContext;
+  mountMatchSetup(dom.root, ctx).render();
+  return dom;
+}
+
 describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
-  const header = (purist: boolean): string => {
-    const dom = setupDom();
-    const app = createAppState({ createFxState, rng: seededRng(7) }), s = app.session;
-    const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
-    s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist;
-    s.stats = { p1: { ...newProfileStats(), xp: 1600 } };
-    const ctx = {
-      session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
-      query: { twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false, profileAt: (i: number) => (i === 0 ? profile : null), profileById: () => null, inputSelection: () => ['wasd'], botName: () => 'Bob', blobColor: (i: number) => s.match.blobs[i].color },
-      actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
-    } as unknown as UiContext;
-    mountMatchSetup(dom.root, ctx).render();
-    return (dom.get('m-vs') as unknown as { html: string }).html;
-  };
+  const header = (purist: boolean): string => (mounted(purist).get('m-vs') as unknown as { html: string }).html;
   it('zeigt Flagge, Name, Level und den Bot mit Schwierigkeit', () => {
     const html = header(false);
     expect(html).toContain('🇦🇹 Anna (Lv 5)');
@@ -81,5 +85,25 @@ describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
     const html = header(true);
     expect(html).toContain('🇦🇹 Anna');
     expect(html).not.toMatch(/Lv|Stufe/);
+  });
+});
+
+describe('Match-Setup als Board', () => {
+  it('schließt über das X der Karte (#m-back.pclose), ohne eigenen Zurück-Button', () => {
+    const markup = mounted(false).markup();
+    expect(markup).toMatch(/<button id="m-back" class="pclose"/);
+    expect(markup).not.toContain('class="back btn"');
+  });
+  it('zeigt aus der Pause das Schloss neben gesperrten Zeilen und den Hinweis', () => {
+    const dom = mounted(false, 'pause');
+    expect(dom.get('l-sets')?.html).toContain('class="lockmark"');
+    expect(dom.get('l-diff')?.html).toContain('class="lockmark"');
+    expect(dom.get('m-locked-hint')?.hidden).toBe(false);
+    expect(dom.get('m-locked-hint')?.textContent).toBe('Regeln lassen sich im laufenden Spiel nicht ändern.');
+  });
+  it('zeigt vor dem Spiel weder Schloss noch Hinweis', () => {
+    const dom = mounted(false);
+    expect(dom.get('l-sets')?.html).not.toContain('lockmark');
+    expect(dom.get('m-locked-hint')?.hidden).toBe(true);
   });
 });

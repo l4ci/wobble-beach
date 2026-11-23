@@ -94,6 +94,7 @@ export const trMenu = {
   "menu.setup.continue": "Devam",
   "menu.setup.header": "MAÇ AYARLARI",
   "menu.setup.headerPause": "MAÇ AYARLARI · DURAKLATILDI",
+  "menu.setup.lockedHint": "Kurallar maç sırasında değiştirilemez.",
   "menu.setup.standard": "Standart",
   "menu.setup.custom": "Özel mod",
   "menu.setup.speed.0": "Yavaş",

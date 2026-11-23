@@ -142,7 +142,7 @@ test('local gamepad choices track capacity and block start after disconnection w
   await expect(page.locator('#m-play')).toBeDisabled();
   await expect(page.locator('#m-input-conflict')).toHaveAttribute('role', 'status');
   await expect(page.locator('#m-input-conflict')).toContainText(/gamepad/i);
-  await expect(page.locator('#m-step2 .setup #m-input-conflict')).toBeVisible();
+  await expect(page.locator('#m-step2 > #m-input-conflict')).toBeVisible();
   await expect(gamepad(first)).toBeDisabled(); await expect(gamepad(second)).toBeDisabled();
   await expect(gamepad(first)).toHaveClass(/\bon\b/); await expect(gamepad(second)).toHaveClass(/\bon\b/);
   await page.evaluate(() => { window.inputFlowPadCount = 2; dispatchEvent(new Event('gamepadconnected')); });
@@ -189,9 +189,9 @@ test('no available split explains the blocked start beside local input controls 
   await page.goto(BUILD); await page.click('#ob-new'); await page.fill('#ob-name', 'One controller'); await page.click('#ob-go');
   await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
   await expect(page.locator('#m-play')).toBeDisabled();
-  const explanation = page.locator('#m-step2 .setup #m-input-conflict');
+  const explanation = page.locator('#m-step2 > #m-input-conflict');
   await expect(explanation).toBeVisible(); await expect(explanation).not.toBeEmpty();
-  const box = await explanation.boundingBox(), setup = await page.locator('#m-step2 .setup').boundingBox();
+  const box = await explanation.boundingBox(), setup = await page.locator('#m-step2').boundingBox();   // the card's scrolling content (#1441)
   expect(box!.y).toBeGreaterThanOrEqual(setup!.y);
   expect(box!.x).toBeGreaterThanOrEqual(setup!.x);
   await expect(page.locator('#m-slots')).toHaveAttribute('aria-describedby', 'm-input-conflict');
@@ -217,7 +217,7 @@ test('local setup revalidates live pointer capability changes @desktop', async (
   const selected = await page.locator('#m-slots .chips > .on').allTextContents();
   await page.evaluate(() => window.inputFlowSetFine(false));
   await expect(page.locator('#m-play')).toBeDisabled();
-  await expect(page.locator('#m-step2 .setup #m-input-conflict')).toBeVisible();
+  await expect(page.locator('#m-step2 > #m-input-conflict')).toBeVisible();
   await page.evaluate(() => window.inputFlowSetFine(true));
   await expect(page.locator('#m-play')).toBeEnabled();
   await expect(page.locator('#m-slots .chips > .on')).toHaveText(selected);

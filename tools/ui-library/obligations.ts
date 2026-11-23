@@ -878,7 +878,6 @@ export const obligations: readonly Obligation[] = [
 
   // --- Match setup ---
   at(`${U}match-setup.ts`, 'screen:m-step2', 'setup screen', ['bot', 'bots', 'local-two', 'tournament-match', 'custom-rules'], ['setup-bot', 'setup-bots', 'setup-local-two', 'setup-tournament-match', 'setup-custom-rules']),
-  at(`${U}match-setup.ts`, 'control:button#m-back', 'back button', ['regular-rules'], ['setup-bot']),
   ...[1, 2].flatMap(i => [
     at(`${U}match-setup.ts`, `control:button#pf-edit${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
     at(`${U}match-setup.ts`, `control:button#pf-detach${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
@@ -1122,7 +1121,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
-  kase('setup-paused', 'paused-resume'),
+  kase('setup-paused', 'paused-resume', 'locked-hint'),
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow', 'turbo'),
   kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
   // profile, credits, wardrobe, shop

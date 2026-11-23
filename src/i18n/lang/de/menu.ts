@@ -103,6 +103,7 @@ export const deMenu = {
   'menu.setup.continue': 'Weiter',
   'menu.setup.header': 'MATCH-SETUP',
   'menu.setup.headerPause': 'MATCH-SETUP · PAUSE',
+  'menu.setup.lockedHint': 'Regeln lassen sich im laufenden Spiel nicht ändern.',
   'menu.setup.standard': 'Standard',
   'menu.setup.custom': 'Eigener Modus',
   'menu.setup.speed.0': 'Langsam',

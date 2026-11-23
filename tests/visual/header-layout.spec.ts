@@ -39,8 +39,9 @@ const screens = [
   { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '.modebtn[data-mode="online"]' },
   { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
-  { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#c-diff' },
-  { mode: '2p', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#m-slots .slot:last-child' },
+  // Match setup is a card (#1441): the card scrolls inside #cardwrap, the VS bar heads it and its X is the back control.
+  { mode: 'bot', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#c-diff', back: '#m-back' },
+  { mode: '2p', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#m-slots .slot:last-child', back: '#m-back' },
   { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', first: '.row', last: '#t-players .slot:last-child' },
 ];
 
@@ -51,27 +52,27 @@ for (const mode of ['bot', '2p', 'tournament']) {
     await openPlay(page);
     await page.click(`.modebtn[data-mode="${mode}"]`);
     const root = page.locator(mode === 'tournament' ? '#m-tour' : '#m-step2');
-    // Both pre-fix and fixed layouts are measured against their actual scrolling element.
+    // Measured against the actual scrolling element: the tournament's .setup-flow (or .setup), the match-setup card itself (#1441).
     const scroller = async () => root.evaluate(el => {
       const flow = el.querySelector<HTMLElement>('.setup-flow');
-      const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : el.querySelector<HTMLElement>('.setup')!;
+      const area = el.id === 'm-step2' ? el as HTMLElement : flow && getComputedStyle(flow).display !== 'contents' ? flow : el.querySelector<HTMLElement>('.setup')!;
       return { height: area.clientHeight, scrollHeight: area.scrollHeight };
     });
     async function revealAndCheck(target: Locator) {
       await target.evaluate(el => {
-        const root = el.closest('#m-step2,#m-tour')!;
+        const root = el.closest<HTMLElement>('#m-step2,#m-tour')!;
         const flow = root.querySelector<HTMLElement>('.setup-flow');
-        const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const area = root.id === 'm-step2' ? root : flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
         area.scrollTop += control.top - bounds.top - (bounds.height - control.height) / 2;
       });
       await expect.poll(() => target.evaluate(el => {
         window.__tick(1);
-        const root = el.closest('#m-step2,#m-tour')!;
+        const root = el.closest<HTMLElement>('#m-step2,#m-tour')!;
         const flow = root.querySelector<HTMLElement>('.setup-flow');
-        const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const area = root.id === 'm-step2' ? root : flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
-        const back = root.querySelector('.back')!.getBoundingClientRect();
+        const back = root.querySelector('.back, .pclose')!.getBoundingClientRect();
         const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
         const hit = document.elementFromPoint(control.left + control.width / 2, control.top + control.height / 2);
         return control.top >= Math.max(bounds.top, back.bottom, settings.bottom) && control.bottom <= Math.min(bounds.bottom, innerHeight)
@@ -91,7 +92,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
       await revealAndCheck(option);
       await option.click();
       await expect(option).toHaveClass(/\bon\b/);
-      const last = root.locator('.setup button:visible:enabled:not([aria-disabled="true"])').last();
+      const last = root.locator(`${mode === 'tournament' ? '.setup' : ':scope > :is(.sect,.slots)'} button:visible:enabled:not([aria-disabled="true"])`).last();
       const players = await root.locator('#t-players > .slot:not(.add)').count();
       await revealAndCheck(last);
       // A native click must reach the final control. Sensor choices can legitimately
@@ -104,7 +105,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
       await expect(page.locator('html')).toHaveAttribute('data-short-setup-click', 'received');
       if (mode === 'tournament') await expect(root.locator('#t-players > .slot:not(.add)')).toHaveCount(players + 1);
       // The bottom action is in the same reachable scroll surface, clear of the toolbar.
-      await revealAndCheck(root.locator(':scope .go').last());
+      await revealAndCheck(root.locator(mode === 'tournament' ? ':scope .go' : '#m-play').last());
     }
   });
 }
@@ -155,7 +156,7 @@ test('header flow: visible content follows the complete title at every height @d
               toggleHit: hit === toggle || toggle.contains(hit),
             };
           }
-          const back = root.querySelector('.back')!.getBoundingClientRect();
+          const back = root.querySelector(s.back ?? '.back')!.getBoundingClientRect();
           const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
           const walker = document.createTreeWalker(root.querySelector(s.title)!, NodeFilter.SHOW_TEXT);
           const ink: DOMRect[] = [];
@@ -198,7 +199,7 @@ test('header flow: visible content follows the complete title at every height @d
   console.log(`HEADER-MEASUREMENTS ${info.project.name} ${JSON.stringify(measurements)}`);
 });
 
-test('match titles: desktop shares a size and fits long names without changing compact type @desktop @mobile', async ({ page }, info) => {
+test('match titles: the VS bar keeps one size for bot and human sides and fits long names inside the board @desktop @mobile', async ({ page }, info) => {
   await boot(page);
   await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
@@ -213,27 +214,26 @@ test('match titles: desktop shares a size and fits long names without changing c
       for (const bot of [true, false]) {
         const geometry = await page.locator('#m-vs').evaluate((el, args) => {
           el.classList.toggle('bot-vs', args.bot);
-          el.innerHTML = `<i>${'BeachVolleyPlayerX'}</i> vs <em>${args.bot ? '🤖 ' : ''}${'BeachVolleyPlayerX'}${args.bot ? ` (${args.locale === 'de' ? 'Schwer' : 'Medium'})` : ''}</em><small>Match setup</small>`;
-          const title = el.getBoundingClientRect();
-          const names = [...el.querySelectorAll('i,em')].map(name => { const r = document.createRange(); r.selectNodeContents(name); return r.getBoundingClientRect(); });
-          return { size: parseFloat(getComputedStyle(el).fontSize), gap: document.querySelector('#m-step2 .setup')!.getBoundingClientRect().top - title.bottom,
-            left: Math.min(...names.map(r => r.left)), right: Math.max(...names.map(r => r.right)),
-            height: el.clientHeight, singleLineHeight: parseFloat(getComputedStyle(el).lineHeight) + el.querySelector<HTMLElement>('small')!.offsetHeight + 6 };
+          const plate = (name: string) => `<span class="pl"><i class="dot" style="background:#e63946"></i><b>${name}</b></span>`;
+          el.innerHTML = `${plate('BeachVolleyPlayerX')}<span class="vsx">vs</span>${plate(`${args.bot ? '🤖 ' : ''}BeachVolleyPlayerX${args.bot ? ` (${args.locale === 'de' ? 'Schwer' : 'Medium'})` : ''}`)}`;
+          const bar = el.getBoundingClientRect(), board = document.querySelector('#cardwrap')!.getBoundingClientRect();
+          const names = [...el.querySelectorAll('.pl b')].map(name => { const r = document.createRange(); r.selectNodeContents(name); return r.getBoundingClientRect(); });
+          return { size: parseFloat(getComputedStyle(el.querySelector('.pl b')!).fontSize), gap: document.querySelector('#m-step2 #m-game')!.getBoundingClientRect().top - bar.bottom,
+            left: Math.min(...names.map(r => r.left)), right: Math.max(...names.map(r => r.right)), boardLeft: board.left, boardRight: board.right,
+            overflow: el.scrollWidth - el.clientWidth };
         }, { bot, locale });
         sizes.push(geometry.size); gaps.push(geometry.gap);
-        fits.push(geometry.height <= geometry.singleLineHeight + 1 && geometry.left >= 0 && geometry.right <= width);
-        if (!process.env.MEASURE_HEADERS && width > 700 && height > 600) {
-          expect(geometry.size).toBeGreaterThan(26);
-          expect(geometry.size).toBeLessThan(86);
-          expect(geometry.height).toBeLessThanOrEqual(geometry.singleLineHeight + 1);
-          expect(geometry.left).toBeGreaterThanOrEqual(0);
-          expect(geometry.right).toBeLessThanOrEqual(width);
+        fits.push(geometry.left >= geometry.boardLeft && geometry.right <= geometry.boardRight && geometry.overflow <= 0);
+        if (!process.env.MEASURE_HEADERS) {
+          expect(geometry.left).toBeGreaterThanOrEqual(Math.max(0, geometry.boardLeft));
+          expect(geometry.right).toBeLessThanOrEqual(Math.min(width, geometry.boardRight));
+          expect(geometry.overflow).toBeLessThanOrEqual(0);
+          expect(geometry.gap).toBeGreaterThanOrEqual(0);
         }
       }
       measurements.push({ locale, width, height, sizes, gaps, fits });
       if (!process.env.MEASURE_HEADERS) {
-        if (width > 700 && height > 600) expect(sizes[0]).toBe(sizes[1]);
-        else { expect(sizes[0]).toBe(20); expect(sizes[1]).toBeCloseTo(34, 4); }
+        expect(sizes[0]).toBe(sizes[1]);
         expect(Math.abs(gaps[0] - gaps[1])).toBeLessThan(1);
       }
     }

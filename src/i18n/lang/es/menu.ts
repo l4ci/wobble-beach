@@ -94,6 +94,7 @@ export const esMenu = {
   'menu.setup.continue': 'Siguiente',
   'menu.setup.header': 'AJUSTES DEL PARTIDO',
   'menu.setup.headerPause': 'AJUSTES DEL PARTIDO · PAUSA',
+  'menu.setup.lockedHint': 'Las reglas no se pueden cambiar durante el partido.',
   'menu.setup.standard': 'Estándar',
   'menu.setup.custom': 'Reglas propias',
   'menu.setup.speed.0': 'Lento',

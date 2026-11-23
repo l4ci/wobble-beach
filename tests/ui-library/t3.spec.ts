@@ -212,9 +212,10 @@ test('setup: a valid native input choice is accepted, a conflicting one is rejec
   // Mount-time ports (coop.apply) may already be listed; only the start action must be absent.
   await expect(page.locator('#events li', { hasText: 'match.start' })).toHaveCount(0);
   frame = await openCase(page, 'setup-bot', '&verify=off');
-  // PR484: the setup content is wrapped in .setup-flow.
-  await expect(frame.locator('#m-step2 .setup-flow #m-vs')).toBeVisible();
-  await expect(frame.locator('#m-step2 .setup-flow #m-play')).toBeVisible();
+  // #1441: the setup is a card with the VS bar on top, Play in the footer and the X as its back button.
+  await expect(frame.locator('#m-step2.cv > #m-vs.vsbar')).toBeVisible();
+  await expect(frame.locator('#m-step2 > .actions #m-play')).toBeVisible();
+  await expect(frame.locator('#m-step2 > #m-back.pclose')).toBeVisible();
   await frame.locator('#m-play').click();
   await expect(page.locator('#events')).toContainText('match.start');
 });

@@ -94,6 +94,7 @@ export const frMenu = {
   "menu.setup.continue": "Continuer",
   "menu.setup.header": "RÉGLAGES DU MATCH",
   "menu.setup.headerPause": "RÉGLAGES DU MATCH · PAUSE",
+  "menu.setup.lockedHint": "Les règles ne peuvent pas être modifiées pendant le match.",
   "menu.setup.standard": "Standard",
   "menu.setup.custom": "Personnalisé",
   "menu.setup.speed.0": "Lent",

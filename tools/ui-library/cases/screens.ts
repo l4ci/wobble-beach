@@ -181,7 +181,7 @@ async function mountSetup(fixture: FixtureContext, options: ScreenOptions, after
     const players = tourPlayers(['Ada', 'Bo', 'Cy']);
     Object.assign(model.ctx.session.tour, { players, stage: 'running', cur: { a: players[0], b: players[1], m: { a: 0, b: 1, srcA: null, srcB: null, winner: null, done: false, score: '', label: 'Final' } } });
   }
-  const setup = mountMatchSetup(menuRoot(), model.ctx);
+  const setup = mountMatchSetup(cardRoot(), model.ctx);
   model.ctx.router.register(setup.def, setup.el);
   model.ctx.router.show('m-step2');
   setup.render();
@@ -191,11 +191,11 @@ async function mountSetup(fixture: FixtureContext, options: ScreenOptions, after
 interface SetupApi { ctx: Awaited<ReturnType<typeof screenModel>>['ctx']; render(): void }
 declare global { interface Window { __wbSetup?: SetupApi } }
 const setupApi = (): SetupApi => window.__wbSetup!;
-const setupSources = [src('match-setup.ts', 'mountMatchSetup / renderStep2', '#m-step2 .setup-flow'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips' }];
+const setupSources = [src('match-setup.ts', 'mountMatchSetup / renderStep2', '#m-step2'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips' }];
 const mutableQuery = (api: SetupApi) => api.ctx.query as { -readonly [K in keyof typeof api.ctx.query]: (typeof api.ctx.query)[K] };
 const setup = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`, sources: setupSources, owners: ['m-step2'], states, expectations,
-  obligations: ['The card/backdrop composition behind setup is not part of this frame.', ...obligations], capabilities: 'Real match-setup factory and chips; session mutations stay in the fixture session.',
+  obligations, capabilities: 'Real match-setup factory and chips; session mutations stay in the fixture session.',
   mount: fixture => mountSetup(fixture, options),
 });
 const setupCases: LibraryCase[] = [
@@ -203,7 +203,7 @@ const setupCases: LibraryCase[] = [
     ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'], [
       { state: 'bot', selector: '#m-vs.bot-vs' }, { state: 'profile-slot', selector: '#r-prof1:not([hidden])' },
       { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
-      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 .setup-flow #m-play' },
+      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play', also: '#m-step2 > #m-back.pclose' },
     ]),
   setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, ['bots'], [{ state: 'bots', selector: '#m-vs.bot-vs' }]),
   setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },
@@ -212,7 +212,7 @@ const setupCases: LibraryCase[] = [
     ]),
   setup('setup-local-two-conflict', 'Setup · local two, input conflict', 'Both players on WASD: the explanation appears and Play is disabled.', { mode: '2p', devs: ['wasd', 'wasd'] },
     ['input-conflict', 'play-disabled'], [
-      { state: 'input-conflict', selector: '#m-input-conflict:not([hidden])' }, { state: 'play-disabled', selector: '#m-play:disabled' },
+      { state: 'input-conflict', selector: '#m-input-conflict:not([hidden])', also: '#m-input-conflict .ic svg' }, { state: 'play-disabled', selector: '#m-play:disabled' },
     ]),
   setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows.', { mode: 'tournament' }, ['tournament-match'],
     [{ state: 'tournament-match', selector: '#m-vs' }], ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
@@ -221,8 +221,8 @@ const setupCases: LibraryCase[] = [
       { state: 'custom-rules', selector: '#cu-points .chip.on', also: '#cu-speed .inline-icon svg[aria-hidden="true"], #cu-grav .inline-icon svg[aria-hidden="true"]' },
       { state: 'locked-controls', selector: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
     ]),
-  setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume and the rule chips are locked.', { mode: 'bot', paused: true, profile: true },
-    ['paused-resume'], [{ state: 'paused-resume', selector: '#c-sets.locked' }]),
+  setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule chips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
+    ['paused-resume', 'locked-hint'], [{ state: 'paused-resume', selector: '#c-sets.locked' }, { state: 'locked-hint', selector: '#m-locked-hint:not([hidden])', also: '#l-sets .lockmark svg' }]),
 ];
 
 // ---------------------------------------------------------------- Tournament setup

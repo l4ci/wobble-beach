@@ -75,7 +75,7 @@ async function titleClear(page: Page, selector: string) {
       const range = document.createRange(); range.selectNodeContents(walker.currentNode);
       textRects.push(...range.getClientRects());
     }
-    return [...document.querySelectorAll('#app-controls button, .back')].filter(button => {
+    return [...document.querySelectorAll('#app-controls button, .back, .pclose')].filter(button => {
       const b = button as HTMLButtonElement, r = b.getBoundingClientRect();
       return !b.disabled && r.width > 0 && r.height > 0 && textRects.some(title => title.left < r.right && title.right > r.left && title.top < r.bottom && title.bottom > r.top);
     }).map(button => button.id);
@@ -87,7 +87,8 @@ test('shared settings reserves the corner beside setup and pause titles in short
   await page.setViewportSize({ width: 844, height: 240 });
   await boot(page);
   await page.click('[data-quick="bot"]'); await finishAnimations(page);
-  await titleClear(page, '#m-vs');
+  // Match setup is a card (#1441): neither its VS bar nor its ribbon title sits under the toolbar or the card's X.
+  await titleClear(page, '#m-vs'); await titleClear(page, '#m-title');
   await page.click('#m-play');
   // In a match the toolbar is the single menu button; the cog moved into the pause list.
   await expect(page.locator('#settings-button')).toBeHidden();

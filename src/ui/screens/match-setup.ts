@@ -16,10 +16,13 @@ import { ownedColors } from '../../profile/colors';
 import { colorOptions } from '../components/color-options';
 import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
-import { t } from '../../i18n';
+import { t, type TextKey } from '../../i18n';
 import { diffKey } from '../text-keys';
 import { applyI18n } from '../i18n-dom';
-import { insertScreen, type ScreenHandle } from './types';
+import { closeButton } from '../components/close-button';
+import { icon } from '../components/icon';
+import { registry as marks } from '../../render/icons/mark-registry';
+import { insertCard, type ScreenHandle } from './types';
 
 const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly (string | Pick<ChipOption<unknown>, 'label' | 'icon'>)[]) => {
   if (values.length !== labels.length) throw new Error(`labeled: ${values.length} Werte, ${labels.length} Beschriftungen`);
@@ -29,51 +32,49 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
   });
 };
 
-const HTML = `<div id="m-step2" hidden>
-    <button class="back btn" id="m-back" data-i18n="menu.back"></button>
-    <div class="setup-flow">
-    <div class="vs head fly" id="m-vs"></div>
-    <div class="setup fly d1">
+/** The rule rows of the "Game" section: row id, chips id, label key; custom rows show only in custom mode. Locked from the pause, each label carries the lock mark. */
+const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKey, custom?: true])[] = [
+  ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'],
+  ['r-cu-speed', 'cu-speed', 'menu.setup.speed', true], ['r-cu-sets', 'cu-sets', 'menu.setup.sets', true], ['r-cu-points', 'cu-points', 'menu.setup.points', true],
+  ['r-cu-deuce', 'cu-deuce', 'menu.setup.lead', true], ['r-cu-grav', 'cu-grav', 'menu.setup.gravity', true], ['r-cu-ball', 'cu-ball', 'menu.setup.ballSize', true],
+  ['r-cu-touch', 'cu-touch', 'menu.setup.touches', true], ['r-diff', 'c-diff', 'menu.setup.bot'],
+];
+const rowLabelId = (row: string): string => 'l-' + row.slice(2);
+const mark = (id: 'mark:dice' | 'mark:person' | 'mark:warning', cls = 'ic'): string => `<span class="${cls}" aria-hidden="true">${icon(id, marks)}</span>`;
+const LOCK = `<span class="lockmark" aria-hidden="true">${icon('mark:lock', marks)}</span>`;
 
-      <div class="sect" id="m-game">
-        <div class="label" data-i18n="menu.setup.game"></div>
-        <div class="row" id="r-rules"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="c-rules"></span></div>
-        <div class="row" id="r-sets"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="c-sets"></span></div>
-        <div class="row" id="r-speed"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="c-speed"></span></div>
-        <div class="row cu" id="r-cu-speed"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="cu-speed"></span></div>
-        <div class="row cu" id="r-cu-sets"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="cu-sets"></span></div>
-        <div class="row cu" id="r-cu-points"><span class="rl" data-i18n="menu.setup.points"></span><span class="chips" id="cu-points"></span></div>
-        <div class="row cu" id="r-cu-deuce"><span class="rl" data-i18n="menu.setup.lead"></span><span class="chips" id="cu-deuce"></span></div>
-        <div class="row cu" id="r-cu-grav"><span class="rl" data-i18n="menu.setup.gravity"></span><span class="chips" id="cu-grav"></span></div>
-        <div class="row cu" id="r-cu-ball"><span class="rl" data-i18n="menu.setup.ballSize"></span><span class="chips" id="cu-ball"></span></div>
-        <div class="row cu" id="r-cu-touch"><span class="rl" data-i18n="menu.setup.touches"></span><span class="chips" id="cu-touch"></span></div>
-        <div class="row" id="r-diff"><span class="rl" data-i18n="menu.setup.bot"></span><span class="chips" id="c-diff"></span></div>
-      </div>
-      <div class="sect" id="m-names">
-        <div class="label" data-i18n="menu.setup.players"></div>
-        <div class="row" id="r-prof1"><span class="rl" id="l-prof1"></span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach1" data-i18n="screens.slot.detach"></button></div>
-        <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName"><span aria-hidden="true">🎲</span></button><span class="chips" id="pf-pick1"></span></div>
-        <div class="row" id="r-prof2" hidden><span class="rl" id="l-prof2">P2</span><span class="pfchip" id="pf-chip2"></span><button class="chip" id="pf-edit2" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach2" data-i18n="screens.slot.detach"></button></div>
-        <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" aria-labelledby="l-name2" maxlength="18" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd2" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName"><span aria-hidden="true">🎲</span></button><span class="chips" id="pf-pick2"></span></div>
-      </div>
-      <div class="slots" id="m-slots" hidden></div>
-      <div class="sect" id="m-input">
-        <div class="label" data-i18n="screens.common.input"></div>
-        <div class="row"><span class="rl" id="l-dev1"></span><span class="chips" id="c-dev1"></span></div>
-        <div class="row" id="r-dev2"><span class="rl">P2</span><span class="chips" id="c-dev2"></span></div>
-      </div>
-      <div class="sect">
-        <div class="label" data-i18n="menu.setup.colors"></div>
-        <div class="row"><span class="rl" id="l-col1"></span><span class="chips sw" id="c-col1"></span></div>
-        <div class="row"><span class="rl" id="l-col2">Bot</span><span class="chips sw" id="c-col2"></span></div>
-      </div>
-
-      <p id="m-input-conflict" role="status" aria-live="polite" hidden></p>
+const HTML = `<div id="m-step2" class="cv" hidden>
+    <div class="vsbar" id="m-vs"></div>
+    <div class="sect" id="m-game">
+      <div class="label" data-i18n="menu.setup.game"></div>
+      <p class="hint" id="m-locked-hint" hidden></p>
+      ${GAME_ROWS.map(([row, chipsId, , custom]) => `<div class="row${custom ? ' cu' : ''}" id="${row}"><span class="rl" id="${rowLabelId(row)}"></span><span class="chips" id="${chipsId}"></span></div>`).join('\n      ')}
     </div>
-    <button class="go fly d2" id="m-play" aria-describedby="m-input-conflict"></button>
-    <button id="m-main" hidden data-i18n="menu.setup.mainMenu"></button>
-    <button id="m-resume" hidden data-i18n="menu.setup.continue"></button>
+    <div class="sect" id="m-names">
+      <div class="label" data-i18n="menu.setup.players"></div>
+      <div class="row" id="r-prof1"><span class="rl" id="l-prof1"></span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach1" data-i18n="screens.slot.detach"></button></div>
+      <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${mark('mark:dice')}</button><span class="chips" id="pf-pick1"></span></div>
+      <div class="row" id="r-prof2" hidden><span class="rl" id="l-prof2">P2</span><span class="pfchip" id="pf-chip2"></span><button class="chip" id="pf-edit2" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach2" data-i18n="screens.slot.detach"></button></div>
+      <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" aria-labelledby="l-name2" maxlength="18" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd2" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${mark('mark:dice')}</button><span class="chips" id="pf-pick2"></span></div>
     </div>
+    <div class="slots" id="m-slots" hidden></div>
+    <div class="sect" id="m-input">
+      <div class="label" data-i18n="screens.common.input"></div>
+      <div class="row"><span class="rl" id="l-dev1"></span><span class="chips" id="c-dev1"></span></div>
+      <div class="row" id="r-dev2"><span class="rl">P2</span><span class="chips" id="c-dev2"></span></div>
+    </div>
+    <div class="sect">
+      <div class="label" data-i18n="menu.setup.colors"></div>
+      <div class="row"><span class="rl" id="l-col1"></span><span class="chips sw" id="c-col1"></span></div>
+      <div class="row"><span class="rl" id="l-col2">Bot</span><span class="chips sw" id="c-col2"></span></div>
+    </div>
+    <p id="m-input-conflict" role="status" aria-live="polite" hidden></p>
+    <div class="actions">
+      <button id="m-main" hidden data-i18n="menu.setup.mainMenu"></button>
+      <button id="m-resume" hidden data-i18n="menu.setup.continue"></button>
+      <button class="primary" id="m-play" aria-describedby="m-input-conflict"></button>
+    </div>
+    ${closeButton('m-back', 'screens.common.close')}
   </div>`;
 
 export const MATCH_SETUP_DEF: ScreenDef = { id: 'm-step2', group: 'menu', primary: 'm-play' };
@@ -87,9 +88,9 @@ export interface MatchSetupPorts extends DevicePorts {
   session: SessionView;
 }
 
-/** Match-Setup (also the in-game "Match-Setup" from the pause menu, where rule rows are locked). */
+/** Match-Setup card in #cardwrap (also the in-game "Match-Setup" from the pause menu, where rule rows are locked). `root` is #cardwrap. */
 export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): ScreenHandle {
-  const el = insertScreen(root, MATCH_SETUP_DEF.id, HTML);
+  const el = insertCard(root, MATCH_SETUP_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   const input = (id: string) => $<HTMLInputElement>(id);
 
@@ -116,7 +117,12 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     const aria = (p: Participant): string => ` role="img" aria-label="${esc(accessibleParticipantLabel(p, policy))}"`;
     const aria0 = aria(side0), aria1 = aria(side1);
     const [c0, c1] = view.colors;
-    $('m-vs').innerHTML = `<i style="color:${c0}"${aria0}>${esc(n0)}</i> vs <em style="color:${c1}"${aria1}>${esc(n1)}</em><small>${t(view.headerKey)}</small>`;
+    const plate = (name: string, color: string, label: string): string => `<span class="pl"${label}><i class="dot" style="background:${color}"></i><b>${esc(name)}</b></span>`;
+    $('m-vs').innerHTML = `${plate(n0, c0, aria0)}<span class="vsx" aria-hidden="true">vs</span>${plate(n1, c1, aria1)}`;
+    if (!el.hidden) $('m-title').textContent = t(view.headerKey);
+    for (const [row, , key] of GAME_ROWS) $(rowLabelId(row)).innerHTML = esc(t(key)) + (locked ? LOCK : '');
+    $('m-locked-hint').hidden = !locked;
+    $('m-locked-hint').textContent = locked ? t('menu.setup.lockedHint') : '';
     $('m-play').textContent = t(view.playKey);
     // Eigener Modus (Lokal Coop und Bot)
     const custom = s.custom;
@@ -148,7 +154,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('r-prof1').hidden = !layout.profileChip; $('r-name1').hidden = !layout.nameField;
     $('r-prof2').hidden = true; $('r-name2').hidden = true;
     $('l-prof1').textContent = t('menu.player'); $('l-name1').textContent = t('menu.player');
-    if (p0) $('pf-chip1').innerHTML = `<i class="dot" style="background:${COLORS[p0.color][0]}"></i>👤 ${esc(p0.name)} ${flagOf(p0.country)}`;
+    if (p0) $('pf-chip1').innerHTML = `<i class="dot" style="background:${COLORS[p0.color][0]}"></i>${mark('mark:person')}${esc(p0.name)} ${flagOf(p0.country)}`;
     $('pf-edit1').hidden = p0 !== s.profile; $('pf-detach1').hidden = true;
     if (document.activeElement !== $('n-name1')) input('n-name1').value = s.playerNames[0];
     chips($('pf-pick1'), [], null, () => {});
@@ -208,7 +214,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     (coop ? $('m-slots') : $('m-input')).after($('m-input-conflict'));
     (coop ? $('m-slots') : $('m-input')).setAttribute('aria-describedby', 'm-input-conflict');
     $('m-input-conflict').hidden = !conflict;
-    $('m-input-conflict').textContent = conflict ? t(`screens.input.conflict.${conflict}`) : '';
+    $('m-input-conflict').innerHTML = conflict ? `${mark('mark:warning')}<span>${esc(t(`screens.input.conflict.${conflict}`))}</span>` : '';
     $<HTMLButtonElement>('m-play').disabled = !!conflict;
     $('m-back').hidden = false; $('m-play').hidden = false;
   }

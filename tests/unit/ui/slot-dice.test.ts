@@ -20,13 +20,14 @@ class Fake {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('guest slot dice button (#883)', () => {
-  it('has the translated name and hides the emoji from assistive technology', () => {
+  it('has the translated name and hides the dice icon from assistive technology', () => {
     vi.stubGlobal('document', { createElement: () => new Fake() });
     const slot = renderSlot({ label: 'P1', color: 'Orange', name: 'Zed', colors: [], onRnd() {}, onDetach() {}, onName() {}, onColor() {}, onAttach() {}, onDevice() {} } as SlotOpts<string>) as unknown as Fake;
     const row = slot.children[0], dice = row.children[1];
     expect(dice.attrs['aria-label']).toBe(t('screens.common.randomName'));
     expect(dice.title).toBe(t('screens.common.randomName'));
-    expect(dice.children[0].textContent).toBe('🎲');
+    expect(dice.children[0].className).toBe('ic');
+    expect(dice.children[0].innerHTML).toMatch(/^<svg /);
     expect(dice.children[0].attrs['aria-hidden']).toBe('true');
   });
 });
