@@ -15,6 +15,7 @@ export const frOnline = {
   "online.ranked.title": "Ranked",
   "online.ranked.hint": "Match classé, compte requis. Vitesse normale, un set.",
   "online.ranked.go": "JOUER EN RANKED",
+  "online.ranked.leaderboard": "Classement",
   "online.status.searching": "Recherche d’un adversaire …",
   "online.status.rankedSearching": "Recherche d’un adversaire Ranked …",
   "online.status.quickInstead": "PLUTÔT UN MATCH RAPIDE",

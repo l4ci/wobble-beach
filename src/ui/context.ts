@@ -5,6 +5,7 @@ import type { SettingsReturnTarget } from './settings-return';
 import type { Lang } from '../i18n';
 import type { CustomRules } from '../config/rules';
 import type { Profile, ProfileRef, ProfileStats, Settings } from '../config/types';
+import type { Bindings } from '../config/bindings';
 import type { GameAwardView } from '../profile/economy';
 import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
@@ -22,6 +23,7 @@ import type { OnlineActions } from './contracts/online';
 import type { QuestUi } from './contracts/quests';
 import type { AccountUi } from './contracts/account';
 import type { BoardUi } from './contracts/board';
+import type { LeaderboardUi } from './contracts/leaderboard';
 import type { AdminUi } from './contracts/admin';
 import type { ReplayViewerUi } from './contracts/replay';
 
@@ -34,7 +36,7 @@ import type { ReplayViewerUi } from './contracts/replay';
  * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
 export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice'
-  | 'inputPreferences' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'lang' | 'newsRead' | 'playCounts' | 'lastPlayedMode'> {
+  | 'inputPreferences' | 'bindings' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'lang' | 'newsRead' | 'playCounts' | 'lastPlayedMode'> {
   profile: Profile | null;
   profiles: Profile[];
   /** Statistik je Profil-ID (live). */
@@ -87,6 +89,8 @@ export interface MatchParticipant {
 }
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
+/** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
+export type LeaderboardFrom = 'profile' | 'lobby' | 'direct';
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {
@@ -95,6 +99,8 @@ export interface UiActions {
   /** Sets the current holding angle as neutral, without changing permission or sensitivity. */
   recalibrateTilt(): void;
   saveSettings(): void;
+  /** Control bindings (#838): puts `b` into the session at once (input reads it live) and saves; false when the save failed. */
+  saveBindings(b: Bindings): Promise<boolean>;
   applyColors(reroll: boolean): void;
   applyCoopProfiles(): void;
   applyModeDefaults(): void;
@@ -108,6 +114,8 @@ export interface UiActions {
   openCredits(): void;
   /** News overlay on `id`, the newest entry when omitted. */
   openNews(id?: string): void;
+  /** Leaderboard card; Back returns to `from` (a direct address returns to the online lobby). Nothing opens without the account service. */
+  openLeaderboard(from: LeaderboardFrom): void;
   openReplays(): void;
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
@@ -194,6 +202,16 @@ export interface CosmeticSetUi {
   equipSet(id: string): void;
 }
 
+/**
+ * Gamepad capture for rebinding (#838), wrapping the input layer: `capture` reports the next fresh button press once
+ * (B and losing the pad call `onCancel`) and blocks menu and play input meanwhile; the returned function ends it silently.
+ */
+export interface BindingPadPort {
+  capture(onButton: (index: number) => void, onCancel: () => void): () => void;
+  /** connected: any live pad; standard: any live pad with the standard mapping. */
+  state(): { connected: boolean; standard: boolean };
+}
+
 export interface UiContext {
   /** Without it the shop and the wardrobe have no Sets tab. */
   sets?: CosmeticSetUi;
@@ -207,6 +225,8 @@ export interface UiContext {
   account?: AccountUi;
   /** The signed-in account's public leaderboard entry (settings controls); absent without the account service. */
   board?: BoardUi;
+  /** The public leaderboard (leaderboard screen, rank in the profile header); absent without the account service. */
+  leaderboard?: LeaderboardUi;
   /** App-owned cadence; screens only consume it when the reminder becomes visible. */
   /** The stored stats of a profile plus the running game, as an unsaved copy; null when no game runs for it. */
   statsPreview?: { running(profileId: string): ProfileStats | null };
@@ -222,6 +242,7 @@ export interface UiContext {
   /** Touch-Gerät mit Orientierungssensor-API: „Neigung“ ist als Gerät wählbar (#132) */
   hasTilt: boolean;
   hasGamepadApi: boolean;
+  bindingPad: BindingPadPort;
   /** Live gelesene Geräte-Fakten (kein Cache): jede Auswertung sieht Tastatur, Rotation und Gamepad von jetzt. */
   deviceEnv(): TwoPlayerEnv;
 }

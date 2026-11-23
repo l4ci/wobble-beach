@@ -52,6 +52,10 @@
 	@index path / /index.html /de/ /en/ /es/ /it/ /fr/ /pl/ /tr/ /da/ /de/index.html /en/index.html /es/index.html /it/index.html /fr/index.html /pl/index.html /tr/index.html /da/index.html
 	header @index Cache-Control "no-cache"
 
+	# Impressum und Datenschutz (#1378): statische Seiten aus public/, revalidiert, damit ein korrigierter Rechtstext sofort gilt.
+	@legal path /impressum/ /datenschutz/ /imprint/ /privacy/ /impressum/index.html /datenschutz/index.html /imprint/index.html /privacy/index.html
+	header @legal Cache-Control "no-cache"
+
 	@static path /og-image.png /favicon.svg /favicon-32.png /apple-touch-icon.png
 	header @static Cache-Control "public, max-age=86400, must-revalidate"
 

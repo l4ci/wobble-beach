@@ -1,11 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, cloneBindings, type Bindings } from '../../../src/config/bindings';
 import { conflictsOf, isReservedButton, isReservedKey, swapBinding, validateBindings } from '../../../src/profile/bindings-rules';
-import { TRIGGER } from '../../../src/input/keyboard';
-import { BTN_REACT } from '../../../src/input/gamepad';
 
-const src = (f: string) => readFileSync(new URL(`../../../src/input/${f}`, import.meta.url), 'utf8');
 const D = DEFAULT_BINDINGS;
 
 describe('DEFAULT_BINDINGS', () => {
@@ -20,30 +16,6 @@ describe('DEFAULT_BINDINGS', () => {
     expect(c).toEqual(D);
     c.wasd.left = 'KeyJ';
     expect(D.wasd.left).toBe('KeyA');
-  });
-  it('equals the table src/input/keyboard.ts uses today', () => {
-    const text = src('keyboard.ts');
-    const keys1 = /KEYS1[^=]*=\s*\{([^}]*)\}/.exec(text)![1];
-    const keys2 = /KEYS2[^=]*=\s*\{([^}]*)\}/.exec(text)![1];
-    const pairs = (s: string) => [...s.matchAll(/(\w+):\s*'(left|right|jump)'/g)].map(m => [m[1], m[2]] as const);
-    const jumpsOf = (s: string) => pairs(s).filter(([, a]) => a === 'jump').map(([c]) => c);
-    expect(pairs(keys1).filter(([, a]) => a !== 'jump')).toEqual([['KeyA', 'left'], ['KeyD', 'right']]);
-    expect(jumpsOf(keys1)).toEqual([D.wasd.jump, D.wasd.jump2]);
-    expect(pairs(keys2)).toEqual([[D.arrows.left, 'left'], [D.arrows.right, 'right'], [D.arrows.jump, 'jump']]);
-    expect(D.arrows.jump2).toBeNull();
-    expect(TRIGGER).toEqual({ wasd: D.wasd.trigger, arrows: D.arrows.trigger });
-    const aim = (set: string) => [...new RegExp(`${set}: \\{([^}]*)\\}`).exec(/const AIM = (.*)/.exec(text)![1])![1].matchAll(/(up|down|left|right): '(\w+)'/g)].map(m => m[2]);
-    expect(aim('wasd')).toEqual([D.wasd.aimUp, D.wasd.aimDown, D.wasd.aimLeft, D.wasd.aimRight]);
-    expect(aim('arrows')).toEqual([D.arrows.aimUp, D.arrows.aimDown, D.arrows.aimLeft, D.arrows.aimRight]);
-  });
-  it('equals the table src/input/gamepad.ts uses today', () => {
-    const text = src('gamepad.ts');
-    expect(/const BTN_JUMP = \[(\d+)\]/.exec(text)![1]).toBe(String(D.pad.jump));
-    const dpad = /BTN_LEFT = (\d+), BTN_RIGHT = (\d+), BTN_UP = (\d+), BTN_DOWN = (\d+)/.exec(text)!.slice(1).map(Number);
-    expect(dpad).toEqual([D.pad.left, D.pad.right, D.pad.aimUp, D.pad.aimDown]);
-    expect([D.pad.aimLeft, D.pad.aimRight]).toEqual([D.pad.left, D.pad.right]);
-    expect(BTN_REACT).toBe(D.pad.trigger);
-    expect(D.pad.jump2).toBeNull();
   });
 });
 

@@ -4,9 +4,10 @@ import { aimToSlot } from '../../../src/game/reactions';
 import { createGamepad } from '../../../src/input/gamepad';
 import { setFit } from '../../../src/render/view';
 import { newPlayerInput, newReactionIntent, type InputHost, type InputSource } from '../../../src/input/types';
+import { DEFAULT_BINDINGS, cloneBindings, type Bindings } from '../../../src/config/bindings';
 
 // Real adapters through the public API; only the browser boundary is faked (same approach as runtime.test.ts).
-function setup(selection: InputSource[] = ['wasd', 'arrows', 'mouse'], opts: { two?: boolean; reactionsOn?: boolean } = {}) {
+function setup(selection: InputSource[] = ['wasd', 'arrows', 'mouse'], opts: { two?: boolean; reactionsOn?: boolean; bindings?: Bindings } = {}) {
   vi.useFakeTimers();
   setFit(800, 600, 1);
   const listeners = new Map<string, EventListener[]>();
@@ -26,7 +27,9 @@ function setup(selection: InputSource[] = ['wasd', 'arrows', 'mouse'], opts: { t
     canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', touchLayout: () => ({ fixed: false, autoHide: false }), tiltSensitivity: () => 5,
     startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
     reactionsOn: () => opts.reactionsOn ?? true,
+    bindings: () => bindings,
   } as unknown as InputHost;
+  const bindings = opts.bindings ?? cloneBindings(DEFAULT_BINDINGS);
   const api = attachInput(host);
   const emit = (name: string, fields: object = {}) => {
     const event = { type: name, target: element(), preventDefault() {}, ...fields } as unknown as Event;
@@ -121,6 +124,65 @@ describe('keyboard reaction trigger', () => {
   });
 });
 
+describe('keyboard bindings are read live from the host (#838)', () => {
+  const rebind = (edit: (b: Bindings) => void) => { const b = cloneBindings(DEFAULT_BINDINGS); edit(b); return b; };
+  it('a rebound jump: J jumps, W no longer does, Space (jump2) still does', () => {
+    const t = setup(['wasd'], { bindings: rebind(b => { b.wasd.jump = 'KeyJ'; }) });
+    t.key('KeyJ');
+    expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
+    t.key('KeyJ', true);
+    const prevent = vi.fn();
+    t.emit('keydown', { code: 'KeyW', preventDefault: prevent });
+    expect(t.sample()).toMatchObject({ jump: false, jumpPressed: false });
+    expect(prevent).not.toHaveBeenCalled();
+    t.key('KeyW', true);
+    t.key('Space');
+    expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
+  });
+  it('the arrow set moves with its table', () => {
+    const t = setup(['arrows'], { bindings: rebind(b => { b.arrows.left = 'KeyJ'; b.arrows.right = 'KeyL'; }) });
+    t.key('KeyJ');
+    expect(t.sample()).toMatchObject({ left: true, right: false });
+    t.key('KeyJ', true); t.key('KeyL');
+    expect(t.sample()).toMatchObject({ left: false, right: true });
+    t.key('KeyL', true); t.key('ArrowLeft');
+    expect(t.sample()).toMatchObject({ left: false, right: false });
+  });
+  it('a rebound aim key aims only while the menu is open; the old key then only moves', () => {
+    const t = setup(['wasd'], { bindings: rebind(b => { b.wasd.aimLeft = 'KeyZ'; }) });
+    t.key('KeyQ'); t.key('KeyS');
+    const prevent = vi.fn();
+    t.emit('keydown', { code: 'KeyZ', preventDefault: prevent });
+    expect(prevent).toHaveBeenCalled();
+    expect(t.r().aim.x).toBeCloseTo(-Math.SQRT1_2);
+    expect(t.r().aim.y).toBeCloseTo(Math.SQRT1_2);
+    expect(t.slot()).toBe(4);
+    t.key('KeyZ', true);
+    expect(t.r().aim).toEqual({ x: 0, y: 1 });
+    t.key('KeyA');
+    expect(t.r().aim).toEqual({ x: 0, y: 1 });
+    expect(t.sample()).toMatchObject({ left: false });
+    t.key('KeyS', true); t.key('KeyQ', true);
+    expect(t.sample()).toMatchObject({ left: true });
+  });
+  it('a rebound trigger opens and releases the menu; the old one does nothing', () => {
+    const t = setup(['wasd'], { bindings: rebind(b => { b.wasd.trigger = 'KeyE'; }) });
+    t.key('KeyQ');
+    expect(t.r().held).toBe(false);
+    t.key('KeyE');
+    expect(t.r().held).toBe(true);
+    t.key('KeyE', true);
+    expect(t.r().held).toBe(false);
+  });
+  it('two players on one keyboard each use their own set', () => {
+    const t = setup(['wasd'], { two: true, bindings: rebind(b => { b.wasd.jump = 'KeyJ'; b.arrows.jump = 'KeyI'; b.arrows.left = 'KeyK'; }) });
+    t.key('KeyJ'); t.key('KeyI'); t.key('KeyK');
+    const [a, b] = t.api.sample();
+    expect(a).toMatchObject({ jumpPressed: true, left: false });
+    expect(b).toMatchObject({ jumpPressed: true, left: true });
+  });
+});
+
 describe('mouse reaction trigger', () => {
   it('the right button opens the menu and never jumps; movement aims', () => {
     const t = setup(['mouse']);
@@ -168,7 +230,7 @@ describe('gamepad reaction trigger', () => {
   }
   function rig() {
     let pads: Gamepad[] = [];
-    const host = { env: { devs: ['auto', 'auto'], isBot: (i: number) => i === 1, twoHumans: () => false }, menuOpen: () => false, phase: () => 'play', pauseGame() {} } as unknown as InputHost;
+    const host = { env: { devs: ['auto', 'auto'], isBot: (i: number) => i === 1, twoHumans: () => false }, menuOpen: () => false, phase: () => 'play', pauseGame() {}, bindings: () => DEFAULT_BINDINGS } as unknown as InputHost;
     const inputs: [ReturnType<typeof newPlayerInput>, ReturnType<typeof newPlayerInput>] = [newPlayerInput(), newPlayerInput()];
     const reactions: [ReturnType<typeof newReactionIntent>, ReturnType<typeof newReactionIntent>] = [newReactionIntent(), newReactionIntent()];
     const g = createGamepad({ host, inputs, reactions }, () => pads);

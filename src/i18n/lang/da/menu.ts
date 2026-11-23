@@ -192,6 +192,8 @@ export const daMenu = {
   'menu.help.kb.bots': "Bot mod bot – læn dig tilbage. Esc eller Menu sætter på pause.",
   'menu.help.kb.two': "P1: A/D bevæg, W/Mellemrum hop · P2: ← → bevæg, ↑ hop · Esc = Pause",
   'menu.help.kb.solo': "Tastatur: ← → / A D bevæg, ↑ W Mellemrum hop · Mus: Klik fanger musen, bevæg = løb, klik = hop · Esc = Pause",
+  'menu.help.kb.two.custom': 'P1: {wasdMove} bevæg, {wasdJump} hop · P2: {arrowsMove} bevæg, {arrowsJump} hop · Esc = Pause',
+  'menu.help.kb.solo.custom': 'Tastatur: {arrowsMove} / {wasdMove} bevæg, {arrowsJump} / {wasdJump} hop · Mus: Klik fanger musen, bevæg = løb, klik = hop · Esc = Pause',
   'menu.help.touch.bots': "Bot mod bot – Menu-knappen pauser.",
   'menu.help.touch.twoStick': "Venstre halvdel = P1, højre halvdel = P2: træk med fingeren = løb, træk op eller tryk kort = hop",
   'menu.help.touch.two': "Venstre halvdel = P1, højre halvdel = P2: træk med fingeren = løb · anden finger eller kort tryk = hop",

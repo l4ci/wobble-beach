@@ -15,6 +15,7 @@ export const daOnline = {
   'online.ranked.title': 'Ranked',
   'online.ranked.hint': 'Rangeret kamp, kræver konto. Normalt tempo, ét sæt.',
   'online.ranked.go': 'SPIL RANKED',
+  'online.ranked.leaderboard': 'Rangliste',
   'online.status.searching': "Leder efter modstander …",
   'online.status.rankedSearching': 'Leder efter Ranked-modstander …',
   'online.status.quickInstead': 'SPIL HELLERE HURTIG KAMP',

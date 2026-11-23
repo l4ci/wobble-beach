@@ -4,6 +4,7 @@ import { newTournament } from '../../src/tournament/model';
 import { emptyInputPreferences, type InputSelection } from '../../src/profile/input-selection';
 import { visibleFeatures } from '../../src/profile/features';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
+import { DEFAULT_BINDINGS, cloneBindings } from '../../src/config/bindings';
 import { getLang, loadLang, setLang } from '../../src/i18n';
 import { applyI18n } from '../../src/ui/i18n-dom';
 import type { FixtureContext } from './types';
@@ -24,7 +25,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
   const session: SessionView = {
     profile: null, profiles: [], stats: {}, mode: paused ? '2p' : 'bot', level: 1, setsMode: 3, turbo: false,
     playerColor: 'Orange', botColorChoice: 'Blau', devs: ['wasd', 'arrows'], playerNames: ['Ada', 'Bo'], coopProf: [null, null],
-    inputPreferences: emptyInputPreferences(), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
+    inputPreferences: emptyInputPreferences(), bindings: cloneBindings(DEFAULT_BINDINGS), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     vibration: true, pointSound: 'whistle', touchJump: 'button', touchFixed: false, touchAutoHide: false, tiltSensitivity: 5,
     purist: false, newsRead: [], playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0 }, lastPlayedMode: null, lang: fixture.locale, pausedFrom: paused ? 'play' : null, lastAwards: [null, null],
@@ -41,10 +42,12 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
   const actions: UiActions = {
     requestTilt: async () => { emit('settings.requestTilt', false); return false; },
     recalibrateTilt: () => emit('settings.recalibrateTilt'), saveSettings: () => emit('settings.save'),
+    // The binding editor's table stays in this frame; the save always succeeds.
+    saveBindings: async value => { session.bindings = value; emit('settings.bindings.save'); return true; },
     setPurist: value => { session.purist = value; emit('settings.purist', value); render(); },
     setLanguage: async value => { const changed = value !== getLang(); await loadLang(value); session.lang = value; setLang(value); applyI18n(document); emit('settings.language', value); render(); return changed; },
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
-    showSettings: () => emit('settings.open'), openNews: unsupported('openNews'),
+    showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
     showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
     openShop: unsupported('openShop'), openInventory: unsupported('openInventory'), focusMenuFigure: unsupported('focusMenuFigure'),
@@ -65,6 +68,8 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     ctx: { session, query, actions, profileActions, router,
       screens: unavailable<ScreenRegistry>('screens'), replays: unavailable<UiContext['replays']>('replays'),
       hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt, hasGamepadApi: true,
+      // No pad in the frame: the gamepad set shows its saved buttons, locked; a capture never reports.
+      bindingPad: { capture: () => { emit('settings.bindings.padCapture'); return () => {}; }, state: () => ({ connected: false, standard: true }) },
       ...(variant === 'admin' ? { admin: { view: { allowed: true, status: 'idle' as const, stats: null, accounts: null, accountsStatus: 'idle' as const }, refresh: async () => {}, loadAccounts: async () => {}, open: () => emit('admin.open') } } : {}),
       deviceEnv: () => ({ coarseOnly: tilt, shortSide: Math.min(innerWidth, innerHeight), gamepads: 0 }),
     },

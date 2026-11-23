@@ -7,6 +7,8 @@
   .olcard>.label{align-self:flex-start}
   .olcard .go{position:static;transform:none;align-self:center;margin-top:6px}
   .olcard .go[hidden]{display:none}
+  /* The leaderboard link sits below the Ranked button; its shadow needs the gap (#1334). */
+  #ol-leaderboard{align-self:center;margin-top:14px}
   #ol-code{font:inherit;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(34px,8vw,52px);letter-spacing:.3em;text-align:center;text-transform:uppercase;border:3px solid var(--ink);border-radius:14px;padding:6px 8px;width:100%;box-sizing:border-box}
   #ol-join:disabled{opacity:.5;cursor:not-allowed}
   /* Lobby columns (#1330): Quick match and Ranked on the left, room and code on the right. Only where both columns and

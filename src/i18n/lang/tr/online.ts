@@ -15,6 +15,7 @@ export const trOnline = {
   "online.ranked.title": "Ranked",
   "online.ranked.hint": "Dereceli maç, hesap gerekir. Normal hız, tek set.",
   "online.ranked.go": "RANKED OYNA",
+  "online.ranked.leaderboard": "Lider tablosu",
   "online.status.searching": "Rakip aranıyor …",
   "online.status.rankedSearching": "Ranked rakibi aranıyor …",
   "online.status.quickInstead": "BUNUN YERİNE HIZLI MAÇ",

@@ -11,17 +11,23 @@ const dirs: string[] = [];
 
 // Only external commands are doubled. The deploy runs in a real temporary Git repository
 // and writes its real .env/backup files; no Docker daemon, listener or shared lock is used.
+// CONTAINERD_STORE=1 models Docker's containerd image store (checked on Docker 29.10, #1392):
+// a build that moves :latest deletes the running image unless it carries another tag, so
+// `image inspect` and `tag` by the id the container reports fail after the build.
 const DOCKER = `#!/bin/sh
 printf '%s\n' "$*" >> "$DOCKER_LOG"
+state="\${DOCKER_LOG%/*}"
 missing() {
-  case " $MISSING_IMAGES " in *" \${1#sha256:old-} "*) return 0 ;; *) return 1 ;; esac
+  case "$1" in sha256:old-*) ;; *) return 1 ;; esac
+  case " $MISSING_IMAGES " in *" \${1#sha256:old-} "*) return 0 ;; esac
+  [ -n "$CONTAINERD_STORE" ] && [ -f "$state/built" ] && ! grep -qxF "$1" "$state/tagged" 2>/dev/null
 }
 case "$1" in
   compose)
     shift 3
     case "$1" in
       ps) for svc do :; done; printf 'cid-%s\n' "$svc" ;;
-      build) [ "$DEPLOY_TEST_FAIL_BUILD" != 1 ] ;;
+      build) [ "$DEPLOY_TEST_FAIL_BUILD" != 1 ] || exit 1; touch "$state/built" ;;
       config) printf 'wobble-beach-api\nwobble-beach-web\n' ;;
       up)
         grep -q '^SIGNAL_BUILD_IDS=${BUILD_ID}$' "$ENV_FILE" || exit 91
@@ -45,16 +51,26 @@ case "$1" in
     if missing "$3"; then printf 'No such image: %s\n' "$3" >&2; exit 1; fi ;;
   tag)
     if missing "$2"; then printf 'No such image: %s\n' "$2" >&2; exit 1; fi
+    printf '%s\n' "$2" >> "$state/tagged"
     printf '%s\n' "\${3##*:}" >> "$ROLLBACK_TAGS" ;;
   images) cat "$ROLLBACK_TAGS" ;;
   builder) [ "$2" = prune ] && [ "$DEPLOY_TEST_FAIL_PRUNE" != builder ] ;;
-  rmi) exit 0 ;;
+  rmi) grep -vxF "\${2##*:}" "$ROLLBACK_TAGS" > "$ROLLBACK_TAGS.new" || true; mv "$ROLLBACK_TAGS.new" "$ROLLBACK_TAGS" ;;
   run) printf '${BUILD_ID}\n' ;;
   *) exit 94 ;;
 esac
 `;
 
-interface DeployScenario { failBuild?: boolean; failUp?: string; unhealthy?: string; failPrune?: string; tags?: string[] }
+// Stands in for deploy/migrate.sh (dump + migrate), which has its own checks in runtime-image-commands.test.ts.
+const MIGRATE = `#!/bin/sh
+printf 'migrate.sh\n' >> "$DOCKER_LOG"
+exit "\${DEPLOY_TEST_FAIL_MIGRATE:-0}"
+`;
+
+interface DeployScenario {
+  failBuild?: boolean; failUp?: string; unhealthy?: string; failPrune?: string; tags?: string[];
+  containerdStore?: boolean; failMigrate?: number;
+}
 function setup(missingImages: string, scenario: DeployScenario = {}) {
   const dir = mkdtempSync(join(tmpdir(), `deploy-rollback${process.env.ROTA_DB_SUFFIX ?? ''}-`));
   dirs.push(dir);
@@ -72,6 +88,7 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
   git('init', '-b', 'main');
   git('add', 'VERSION', 'deploy/deploy.sh');
   git('-c', 'user.name=Deploy Test', '-c', 'user.email=deploy@example.invalid', 'commit', '-m', 'Initial deploy fixture');
+  writeFileSync(join(repo, 'deploy/migrate.sh'), MIGRATE, { mode: 0o755 });
   const envFile = join(repo, 'deploy/.env');
   writeFileSync(envFile, BASE_ENV, { mode: 0o600 });
   const dockerLog = join(dir, 'docker.log');
@@ -90,20 +107,27 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
         DOCKER_LOG: dockerLog, ROLLBACK_TAGS: rollbackTags, HEALTH_TIMEOUT: '0',
         KEEP_ROLLBACK: '5', DEPLOY_TEST_FAIL_BUILD: scenario.failBuild ? '1' : '',
         DEPLOY_TEST_FAIL_UP: scenario.failUp ?? '', DEPLOY_TEST_UNHEALTHY: scenario.unhealthy ?? '',
-        DEPLOY_TEST_FAIL_PRUNE: scenario.failPrune ?? '',
+        DEPLOY_TEST_FAIL_PRUNE: scenario.failPrune ?? '', CONTAINERD_STORE: scenario.containerdStore ? '1' : '',
+        DEPLOY_TEST_FAIL_MIGRATE: String(scenario.failMigrate ?? 0),
       },
       encoding: 'utf8', timeout: 10_000,
     });
     return { status: r.status, out: r.stdout + r.stderr };
   };
   const run = (...args: string[]) => bash([join(repo, 'deploy/deploy.sh'), ...args]);
+  // The old documented migration order: build by hand before deploy.sh runs.
+  const buildByHand = () => bash(['-c', 'cd "$1" && docker compose -f deploy/docker-compose.yml build api web', 'build', repo]);
   const pruneTags = () => bash(['-c', 'source "$1"; prune_rollback_tags wobble-beach-web', 'prune-tags', join(repo, 'deploy/deploy.sh')]);
-  return { run, pruneTags, git, env: () => readFileSync(envFile, 'utf8'), calls: () => readFileSync(dockerLog, 'utf8') };
+  return { run, buildByHand, pruneTags, git, rollbackTags: () => readFileSync(rollbackTags, 'utf8'), env: () => readFileSync(envFile, 'utf8'), calls: () => readFileSync(dockerLog, 'utf8') };
 }
 
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-describe('deploy with unresolvable running images', () => {
+// Each test runs the script and up to two dozen fake commands as real processes; under a loaded
+// `pnpm check` that took over 5 s. The limit matches two spawnSync calls of 10 s each.
+const SPAWN_TESTS = { timeout: 30_000 };
+
+describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
   it('prunes old build cache and only Wobble dangling images after both health checks', () => {
     const t = setup('');
     const r = t.run('--no-pull');
@@ -219,6 +243,64 @@ describe('deploy with unresolvable running images', () => {
       expect(t.calls()).toMatch(new RegExp(`^tag sha256:old-${svc} wobble-beach-${svc}:rollback-`, 'm'));
     }
     expect(r.out).not.toContain('kein Rollback-Image');
+    expect(r.out).toContain('Deployment fertig');
+  });
+});
+
+describe('deploy with a migration (#1392)', SPAWN_TESTS, () => {
+  const containerdStore = true;
+  const order = (calls: string[], pattern: RegExp) => calls.findIndex(call => pattern.test(call));
+
+  it('loses the rollback images when the build runs by hand before deploy.sh (containerd store)', () => {
+    const t = setup('', { containerdStore });
+    expect(t.buildByHand().status).toBe(0);
+    const r = t.run('--no-pull');
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('api: Deployment ohne Rollback-Image abgebrochen');
+  });
+
+  it('tags, builds, migrates, then recreates, and keeps a rollback tag the build cannot drop', () => {
+    const t = setup('', { containerdStore });
+    const r = t.run('--no-pull');
+    expect(r.status, r.out).toBe(0);
+    const calls = t.calls().trim().split('\n');
+    const steps = [/^tag sha256:old-api /, /^tag sha256:old-web /, /compose .* build api web$/, /^migrate\.sh$/,
+      /compose .* up -d --no-deps --no-build api$/, /compose .* up -d --no-deps --no-build web$/].map(p => order(calls, p));
+    expect(steps.every(i => i >= 0), calls.join('\n')).toBe(true);
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
+    expect(t.rollbackTags().match(/^rollback-/gm)).toHaveLength(2);
+    expect(r.out).toContain('Deployment fertig');
+  });
+
+  it.each([[1, 'Migration fehlgeschlagen'], [3, 'Dump fehlgeschlagen']] as const)(
+    'leaves the old containers and deploy/.env untouched when migrate.sh exits %i', (failMigrate, message) => {
+      const t = setup('', { containerdStore, failMigrate, tags: ['rollback-20261101-000000'] });
+      const r = t.run('--no-pull');
+      expect(r.status).toBe(1);
+      expect(r.out).toContain(message);
+      expect(t.calls()).not.toMatch(/compose .* up |^(run|builder prune|image prune) /m);
+      expect(t.env()).toBe(BASE_ENV);
+      // :latest points at the running image again, and only this run's rollback tags are gone, so
+      // `deploy.sh rollback` still reaches the release before and the next deploy can tag again.
+      for (const svc of ['api', 'web']) {
+        expect(t.calls()).toMatch(new RegExp(`^tag wobble-beach-${svc}:rollback-\\d{8}-\\d{6} wobble-beach-${svc}:latest$`, 'm'));
+      }
+      expect(t.rollbackTags().match(/^rollback-.*/gm)).toEqual(['rollback-20261101-000000']);
+    },
+  );
+
+  it('says that applied migrations stay in the database after a health-check rollback', () => {
+    const t = setup('', { unhealthy: 'api' });
+    const r = t.run('--no-pull');
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/zurueckgerollt.*Migrationen bleiben in der Datenbank/);
+  });
+
+  it('skips the migration step with --no-migrate', () => {
+    const t = setup('', { containerdStore });
+    const r = t.run('--no-pull', '--no-migrate');
+    expect(r.status, r.out).toBe(0);
+    expect(t.calls()).not.toMatch(/^migrate\.sh$/m);
     expect(r.out).toContain('Deployment fertig');
   });
 });

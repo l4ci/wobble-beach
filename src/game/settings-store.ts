@@ -22,7 +22,7 @@ export function applySettings(app: AppState, st: Settings, audio: MuteFlag): voi
   const s = app.session as unknown as Record<string, unknown>;
   for (const k of fields()) {
     const v = st[k];
-    if (k === 'inputPreferences') s[k] = structuredClone(v);
+    if (k === 'inputPreferences' || k === 'bindings') s[k] = structuredClone(v);   // nested: a shallow assign would alias
     else if (k === 'muted') audio.muted = st.muted;
     else if (k === 'volume') audio.volume = st.volume;
     else if (k === 'tourFormat') app.session.tour.format = st.tourFormat;

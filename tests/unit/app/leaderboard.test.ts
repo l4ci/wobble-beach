@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { createLeaderboard } from '../../../src/app/leaderboard';
+import type { AccountSession } from '../../../src/ui/contracts/account';
+import type { LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
+
+const session: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
+const row = (rank: number, name: string, extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>
+  ({ rank, name, country: 'DE', rating: 1600 - rank, games: 30, provisional: false, you: false, ...extra });
+const top = [row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy', { provisional: true })];
+interface Req { method: string; path: string; headers: Record<string, string> }
+type Reply = { status: number; body?: unknown } | 'throw';
+
+/** A fake account API that answers `GET /leaderboard` with the given replies in order (the last one repeats). */
+function rig(opts: { signedIn?: boolean; device?: string | null; origin?: string | null; replies?: Reply[] } = {}) {
+  const st = { session: opts.signedIn === false ? null : session, device: opts.device === undefined ? 'device' : opts.device };
+  const replies = opts.replies ?? [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000 } }];
+  const requests: Req[] = [];
+  const fetch = (async (url: string, init: RequestInit) => {
+    requests.push({ method: init.method ?? 'GET', path: new URL(url, 'https://x.test').pathname, headers: init.headers as Record<string, string> });
+    const r = replies[Math.min(requests.length - 1, replies.length - 1)];
+    if (r === 'throw') throw new TypeError('network down');
+    return new Response(JSON.stringify(r.body ?? {}), { status: r.status });
+  }) as unknown as typeof globalThis.fetch;
+  let changes = 0;
+  const svc = createLeaderboard({
+    origin: opts.origin === undefined ? '/api' : opts.origin, fetch,
+    deviceToken: () => st.device, session: () => st.session, changed: () => { changes++; },
+  });
+  svc.connect(st.session);
+  return { svc, st, requests, changes: () => changes };
+}
+const ok = (body: LeaderboardReply): Reply[] => [{ status: 200, body }];
+
+describe('leaderboard service (#1334)', () => {
+  it('is off without an account API and requests nothing', async () => {
+    const r = rig({ origin: null });
+    await r.svc.refresh();
+    expect(r.requests).toEqual([]);
+    expect(r.svc.view()).toEqual({ status: 'off', reply: null });
+  });
+  it('a guest shows signin and requests nothing', async () => {
+    const r = rig({ signedIn: false });
+    await r.svc.refresh();
+    expect(r.requests).toEqual([]);
+    expect(r.svc.view()).toEqual({ status: 'signin', reply: null });
+  });
+  it('without a device token it shows signin and requests nothing', async () => {
+    const r = rig({ device: null });
+    await r.svc.refresh();
+    expect(r.requests).toEqual([]);
+    expect(r.svc.view().status).toBe('signin');
+  });
+  it('reads GET /leaderboard with the Bearer device header', async () => {
+    const r = rig();
+    await r.svc.refresh();
+    expect(r.requests).toHaveLength(1);
+    expect(r.requests[0]).toMatchObject({ method: 'GET', path: '/api/leaderboard' });
+    expect(r.requests[0].headers).toMatchObject({ Authorization: 'Bearer device' });
+  });
+  it('is loading while the first read is in flight, then ready', async () => {
+    const r = rig();
+    const p = r.svc.refresh();
+    expect(r.svc.view().status).toBe('loading');
+    await p;
+    expect(r.svc.view().status).toBe('ready');
+    expect(r.changes()).toBeGreaterThan(0);
+  });
+  it('listed inside the top', async () => {
+    const r = rig();
+    await r.svc.refresh();
+    expect(r.svc.view().status).toBe('ready');
+    expect(r.svc.view().reply?.me).toEqual({ state: 'listed', row: top[1] });
+    expect(r.svc.view().reply?.top).toHaveLength(3);
+  });
+  it('listed outside the top (rank 140)', async () => {
+    const me = row(140, 'Zed', { you: true });
+    const r = rig({ replies: ok({ top, me: { state: 'listed', row: me }, asOf: 1 }) });
+    await r.svc.refresh();
+    expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'listed', row: { rank: 140 } } } });
+  });
+  it('hidden', async () => {
+    const r = rig({ replies: ok({ top, me: { state: 'hidden', rating: 1234, games: 12 }, asOf: 1 }) });
+    await r.svc.refresh();
+    expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'hidden', rating: 1234 } } });
+  });
+  it('no-entry', async () => {
+    const r = rig({ replies: ok({ top, me: { state: 'no-entry', rating: 1100, games: 3 }, asOf: 1 }) });
+    await r.svc.refresh();
+    expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'no-entry', rating: 1100 } } });
+  });
+  it('unrated', async () => {
+    const r = rig({ replies: ok({ top, me: { state: 'unrated' }, asOf: 1 }) });
+    await r.svc.refresh();
+    expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'unrated' } } });
+  });
+  it('empty board', async () => {
+    const r = rig({ replies: ok({ top: [], me: { state: 'unrated' }, asOf: 1 }) });
+    await r.svc.refresh();
+    expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { top: [] } });
+  });
+  it('401 shows signin', async () => {
+    const r = rig({ replies: [{ status: 401 }] });
+    await r.svc.refresh();
+    expect(r.svc.view()).toEqual({ status: 'signin', reply: null });
+  });
+  it('410 shows error', async () => {
+    const r = rig({ replies: [{ status: 410 }] });
+    await r.svc.refresh();
+    expect(r.svc.view().status).toBe('error');
+  });
+  it('500 shows error', async () => {
+    const r = rig({ replies: [{ status: 500 }] });
+    await r.svc.refresh();
+    expect(r.svc.view().status).toBe('error');
+  });
+  it('503 (cloud not ready, database timeout) shows error', async () => {
+    const r = rig({ replies: [{ status: 503 }] });
+    await r.svc.refresh();
+    expect(r.svc.view()).toEqual({ status: 'error', reply: null });
+  });
+  it('a network failure shows error', async () => {
+    const r = rig({ replies: ['throw'] });
+    await r.svc.refresh();
+    expect(r.svc.view().status).toBe('error');
+  });
+  // Each malformed reply breaks exactly one part; the rest is a valid reply.
+  const valid = { top, me: { state: 'listed', row: top[1] }, asOf: 1000 };
+  const { rating: _rating, ...rowWithoutRating } = top[0];
+  const { asOf: _asOf, ...withoutAsOf } = valid;
+  it.each([
+    ['an unknown me.state', { ...valid, me: { state: 'banned' } }],
+    ['a row missing a field', { ...valid, top: [rowWithoutRating, ...top.slice(1)] }],
+    ['a row with an unknown country', { ...valid, top: [{ ...top[0], country: 'ZZ' }, ...top.slice(1)] }],
+    ['a missing asOf', withoutAsOf],
+    ['a fractional asOf', { ...valid, asOf: 1000.5 }],
+    ['a fractional rating in a row', { ...valid, top: [{ ...top[0], rating: 1599.5 }, ...top.slice(1)] }],
+    ['a row with no games', { ...valid, top: [{ ...top[0], games: 0 }, ...top.slice(1)] }],
+    ['a hidden line with no games', { ...valid, me: { state: 'hidden', rating: 1200, games: 0 } }],
+    ['a no-entry line with a fractional rating', { ...valid, me: { state: 'no-entry', rating: 1200.5, games: 3 } }],
+  ])('%s shows error', async (_name, body) => {
+    const r = rig({ replies: [{ status: 200, body }] });
+    await r.svc.refresh();
+    expect(r.svc.view()).toEqual({ status: 'error', reply: null });
+  });
+  it('accepts a rating above 100000 (integer Elo has no upper bound)', async () => {
+    const r = rig({ replies: [{ status: 200, body: { ...valid, top: [{ ...top[0], rating: 100_001 }, ...top.slice(1)] } }] });
+    await r.svc.refresh();
+    expect(r.svc.view().status).toBe('ready');
+  });
+  it('accepts tied ranks and keeps them as the server sent them', async () => {
+    const tied = [row(1, 'Ada'), row(2, 'Bo'), row(2, 'Cy'), row(4, 'Di')];
+    const r = rig({ replies: ok({ top: tied, me: { state: 'unrated' }, asOf: 1 }) });
+    await r.svc.refresh();
+    expect(r.svc.view().status).toBe('ready');
+    expect(r.svc.view().reply?.top.map(x => x.rank)).toEqual([1, 2, 2, 4]);
+  });
+  it('drops a stale reply after an identity change', async () => {
+    const r = rig();
+    const p = r.svc.refresh();
+    r.st.session = null; r.svc.connect(null);
+    await p;
+    expect(r.svc.view()).toEqual({ status: 'signin', reply: null });
+  });
+  it('connect resets the last reply', async () => {
+    const r = rig();
+    await r.svc.refresh();
+    r.svc.connect({ ...session, accountId: 'a-2' });
+    expect(r.svc.view().reply).toBeNull();
+  });
+});

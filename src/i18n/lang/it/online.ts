@@ -14,6 +14,7 @@ export const itOnline = {
   'online.ranked.title': 'Ranked',
   'online.ranked.hint': 'Partita classificata, serve un account. Velocità normale, un set.',
   'online.ranked.go': 'GIOCA RANKED',
+  'online.ranked.leaderboard': 'Classifica',
   'online.status.searching': 'Cerco un avversario …',
   'online.status.rankedSearching': 'Cerco un avversario Ranked …',
   'online.status.quickInstead': 'MEGLIO UNA PARTITA RAPIDA',

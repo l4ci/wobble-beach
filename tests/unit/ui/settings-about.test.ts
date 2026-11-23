@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import type { UiContext } from '../../../src/ui/context';
+import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
+// The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
+vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
 const dropdowns: { labels: string[] }[] = [];
@@ -23,10 +26,11 @@ function setup(allowed: boolean, from: object = { kind: 'screen', screen: 'm-ste
   }
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   vi.stubGlobal('document', { getElementById: get, createElement: node, activeElement: null });
+  vi.stubGlobal('MutationObserver', class { observe() {} });   // Settings ends a capture when it is hidden
   vi.stubGlobal('navigator', {});
   get('version').textContent = 'v1.2.3';
   const open = vi.fn(), openCredits = vi.fn();
-  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false, matchOverview: { participants: [] } },
+  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false, matchOverview: { participants: [] } },
     actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), openCredits }, admin: { view: { allowed }, open },
     screens: { matchSetup: { render() {} } } } as unknown as UiContext;
   const settings = mountSettings(node() as unknown as HTMLElement, ctx);

@@ -4,6 +4,7 @@ import type { MatchStore } from './match-store';
 import type { LedgerStore } from './ledger';
 import type { RatingStore } from './rating';
 import type { EndingCountStore } from './ending-counts';
+import type { LeaderboardStore } from './leaderboard';
 import type { QuestStore } from './quest-ledger';
 import type { ShopStore } from './shop';
 import type { AdminStore } from './admin-store';
@@ -41,6 +42,8 @@ export interface DocStore {
   ratings: RatingStore;
   /** Online endings per account and per pair of accounts (#1339); written by the match store when an online ticket closes. */
   endings: EndingCountStore;
+  /** The ranked board (#1333): reads ratings and board entries of every account; writes nothing. */
+  leaderboard: LeaderboardStore;
   /** Server quests (#1345), shadow: assignment and credit per (account, profile); written by the match store. */
   quests: QuestStore;
   /** Shop purchases (#1344), booked in the shadow ledger. */

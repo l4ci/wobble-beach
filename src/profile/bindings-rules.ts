@@ -50,9 +50,14 @@ export function conflictsOf(b: Readonly<Bindings>, set: BindSet, action: KeyActi
   return out;
 }
 
-function validValue(set: BindSet, v: BindValue): boolean {
-  if (set === 'pad') return typeof v === 'number' && Number.isInteger(v) && v >= 0 && !isReservedButton(v);
-  return typeof v === 'string' && v !== '' && !isReservedKey(v);
+/** Highest button index of the standard gamepad mapping; `KeyboardEvent.code` values are far shorter than the key cap. */
+const MAX_BUTTON = 16;
+const MAX_KEY_CODE = 32;
+
+/** A non-null value of the right type for its set: a non-reserved key code of 1..32 chars, or a non-reserved button 0..16. */
+export function validValue(set: BindSet, v: unknown): v is string | number {
+  if (set === 'pad') return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_BUTTON && !isReservedButton(v);
+  return typeof v === 'string' && v.length >= 1 && v.length <= MAX_KEY_CODE && !isReservedKey(v);
 }
 
 export function validateBindings(b: Readonly<Bindings>): boolean {
