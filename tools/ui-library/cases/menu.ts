@@ -47,7 +47,9 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     : variant === 'eight-languages' ? [{ state: variant, selector: '#c-lang [role=combobox]' }]
     : variant === 'purist' ? [{ state: variant, selector: '#m-settings #s-display:not([hidden]) #c-fx button.chip:disabled:not(.on)', text: () => t('screens.settings.fx.gimmicks') }] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
     : variant === 'tilt-permission' ? { state: variant, selector: '#s-input:not([hidden]) #settings-tilt-calibrate:disabled' }
-    : { state: variant, selector: '#s-input:not([hidden]) #settings-player-inputs' }],
+    : { state: variant, selector: '#s-input:not([hidden]) #settings-player-inputs' },
+  // Tilt plays on the touch button: its hint shows the button's drawing, named like the button (#1107).
+  ...(variant === 'tilt-permission' ? [{ state: variant, selector: '#s-input:not([hidden]) #c-react-hint .inline-icon[data-icon="achievement:bubble"] > svg[aria-label]', role: 'img' }] : [])],
   capabilities: variant === 'tilt-permission'
     ? 'Fixture: coarse pointer + tilt available, permission not ready. Hardware sensors are not exercised.'
     : 'Fixture: fine pointer, no coarse pointer/tilt/gamepads; paused case edits two active human slots. Bindings: real key capture in the frame (Escape cancels), the save always succeeds, no pad (the gamepad set is locked).',
