@@ -36,7 +36,7 @@ h4.sub{margin:22px 0 6px;font-size:15px}
 .note h5{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#555}
 .note ul{margin:4px 0 0;padding-left:20px}.note li{margin:3px 0}
 .note.new{border-color:#e8cf7c;background:#fffaf0}
-.note.var{border-color:#9cc3f0;background:#f4f8ff}
+.note.dec{border-color:#8fcf9f;background:#f3fbf5}
 .note code,li code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
 ol.open li{margin:10px 0;max-width:900px}
 .toolbar{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin:16px 0 0;padding:10px 14px;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.08);font-size:14px}
@@ -231,12 +231,6 @@ table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
 .rating .rv{font:400 24px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
 .delta{padding:2px 10px;border-radius:99px;border:2px solid var(--ink);background:var(--ok-fill);color:#fff;-webkit-text-stroke:.3px var(--ink);font-weight:700}
 .delta.neg{background:#d34330}
-.tabs{display:flex;width:100%;height:var(--ctl-h);border:var(--edge-w) solid var(--ink);border-radius:999px;background:var(--panel-light);box-shadow:0 3px 0 var(--ink);overflow:hidden;margin:0 0 var(--space-3)}
-.tab{flex:1 1 0;border:0;background:transparent;color:var(--ink);font:700 var(--ctl-font)/1 Fredoka,sans-serif;white-space:nowrap}
-.tab+.tab{border-left:2px solid rgba(29,35,64,.22)}
-.tab[aria-selected=true]{background:var(--sun)}
-/* Andockvariante (Ergebnis B, Online-Pause B): niedriges Board unten statt mittig */
-.stage.dock{align-items:flex-end;padding-bottom:16px}
 
 /* Spielmenü (mode-select.css): frei über der Szene, Kacheln im Sand-Look */
 .play{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 12px 12px;overflow:auto}
@@ -247,13 +241,26 @@ table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
 .pg h3{margin:0 0 8px;font:400 18px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
 .tiles{display:flex;gap:12px}
 .modebtn{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:84px;padding:6px;color:var(--ink);background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);font:inherit}
-.modebtn.ev{background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(var(--pl),var(--p))}
 .modebtn .mi{width:34px;height:34px}
 .modebtn .nm{font:400 15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;text-align:center}
 .onl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2)}
 .onl > .mi{width:38px;height:38px}
 .onl .acts{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 260px}
 .onl .lb{margin-left:auto}
+.ddm{position:relative;display:inline-flex;flex-direction:column;min-width:0;max-width:100%}
+.ddm-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:200px;max-width:100%;height:var(--ctl-h);padding:0 14px 0 var(--space-4);margin:0;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);font:700 var(--ctl-font)/1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);cursor:pointer;white-space:nowrap}
+.ddm-val{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden}
+.ddm-caret{flex:none;width:8px;height:8px;border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:translateY(-2px) rotate(45deg);transition:transform .12s}
+.ddm.open .ddm-caret{transform:translateY(2px) rotate(225deg)}
+.ddm-list{list-style:none;margin:8px 0 0;padding:4px;width:200px;max-width:100%;display:flex;flex-direction:column;gap:2px;border:3px solid var(--ink);border-radius:18px;background:var(--panel-light);box-shadow:0 3px 0 var(--ink)}
+.ddm-opt{display:flex;align-items:center;gap:8px;min-height:var(--ctl-h);padding:0 12px;border-radius:var(--radius-pill);font:700 var(--ctl-font)/1.2 Fredoka,system-ui,sans-serif;white-space:nowrap}
+.ddm-opt[aria-selected=true]{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.ddm-opt[aria-selected=true]::after{content:"\2713";margin-left:auto}
+.ddm-opt[aria-disabled=true]{opacity:.45}
+.nsel{height:var(--ctl-h);min-width:140px;padding:0 12px;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:#fff;font:700 var(--ctl-font) Fredoka,sans-serif;color:var(--ink)}
+.evb{display:flex;align-items:center;gap:12px;width:100%;height:48px;padding:4px 14px;color:var(--ink);background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(var(--pl),var(--p));border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);font:inherit}
+.evb .mi{width:28px;height:28px;flex:none}
+.evb .nm{font:400 15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
 
 /* Container-Abfragen: dieselbe Vorlage passt sich der Rahmengröße an */
 @container (min-width:640px){
@@ -307,7 +314,7 @@ table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
   <span><b>Desktop-Rahmen:</b></span>
   <button type="button" id="ds50" aria-pressed="true">50 %</button>
   <button type="button" id="ds100" aria-pressed="false">100 %</button>
-  <nav aria-label="Abschnitte"><a href="#s-setup">Setup</a><a href="#s-pause">Pause</a><a href="#s-result">Ergebnis</a><a href="#s-tsetup">Turnier-Setup</a><a href="#s-bracket">Spielplan</a><a href="#s-lobby">Lobby</a><a href="#s-status">Status</a><a href="#s-opause">Online-Pause</a><a href="#s-oend">Online-Ende</a><a href="#s-play">Spielmenü</a><a href="#s-open">Offene Punkte</a></nav>
+  <nav aria-label="Abschnitte"><a href="#s-setup">Setup</a><a href="#s-pause">Pause</a><a href="#s-result">Ergebnis</a><a href="#s-tsetup">Turnier-Setup</a><a href="#s-bracket">Spielplan</a><a href="#s-lobby">Lobby</a><a href="#s-status">Status</a><a href="#s-opause">Online-Pause</a><a href="#s-oend">Online-Ende</a><a href="#s-play">Spielmenü</a><a href="#s-open">Entscheidungen</a></nav>
 </div>
 
 <section id="s-setup">
@@ -316,10 +323,13 @@ table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
 <div class="rack" data-rack="setup"></div>
 <h4 class="sub">Weitere Zustände</h4>
 <div class="rack" data-rack="setup-more"></div>
-<div class="note var"><h5>Variante A / Variante B (2 Spieler, breite Rahmen)</h5>
-<ul><li><b>A:</b> eine Spalte; die beiden Spielerkarten stehen untereinander.</li>
-<li><b>B:</b> ab 640 px Breite zwei Spalten: links Spiel, rechts die Spielerkarten.</li>
-<li><b>Empfehlung: A.</b> Die Spielerkarten stehen in A schon nebeneinander (Raster ab 640 px), und die Leserichtung bleibt „erst Regeln, dann Spieler“ wie heute. B spart im Querformat etwa eine Bildschirmhöhe, trennt aber Konflikthinweis und Anpfiff von den Regeln.</li></ul></div>
+<div class="note dec"><h5>Entschieden (23.11.): 2 Spieler in einer Spalte</h5>
+<ul><li>Die beiden Spielerkarten stehen untereinander, auch in breiten Rahmen. Die Leserichtung bleibt „erst Regeln, dann Spieler“ wie heute.</li></ul></div>
+<div class="note dec"><h5>Entschieden (23.11.): ab 3 Optionen ein Dropdown</h5>
+<ul><li>Im Eigenen Modus (Tempo, Sätze, Punkte, Schwerkraft, Ballgröße, Berührungen) und bei der Eingabe je Spieler ist jede Auswahl mit 3 oder mehr Optionen ein Dropdown mit Symbolen. Auswahlen mit 2 Optionen („Vorsprung“, „Regeln“) bleiben Chips.</li>
+<li>Geschlossen: Symbol, aktueller Wert und Pfeil, 32 px hoch. Geöffnet: Liste mit Symbol und Name je Option, die aktuelle Option ist markiert und trägt ein Häkchen. Im Spiel schwebt die Liste am Fensterrand fest (unter oder über dem Knopf); hier steht sie der Lesbarkeit halber im Fluss unter dem Knopf.</li>
+<li><b>Ersatz mit nativem Auswahlfeld</b> (<code>&lt;select&gt;</code>, wo das System eines erzwingt, etwa iOS): Dort entfallen die Symbole, weil ein natives Feld nur Text zeigt. Der kleine Rahmen „iOS-Ersatz“ zeigt das.</li>
+<li>Offen gelassen: Die Farbpalette (8 Farben) bleibt eine Reihe von Farbpunkten; sie ist keine Textauswahl. Die Standard-Zeilen „Sätze“ und „Bot“ im normalen Match-Setup sind von der Entscheidung nicht genannt und bleiben Chips.</li></ul></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
 <li><b>VS-Leiste im Board</b> (Farbpunkt, Name, Level, Flagge; „vs“): ersetzt die schräge Kopfzeile <code>#m-vs</code>. Die Namen stehen in Tinte mit Farbpunkt, weil Namensfarben wie Gelb auf Sand nicht lesbar sind.</li>
 <li><b>Gesperrte Zeile aus der Pause:</b> Schloss-Symbol (<code>mark:lock</code>, gibt es) neben der Zeilenbeschriftung und ein Hinweis „Regeln lassen sich im laufenden Spiel nicht ändern.“ (neuer Text). Heute sind die Chips nur blass.</li>
@@ -331,14 +341,13 @@ table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
 <h3 class="sec">B · Pause</h3>
 <p class="lead">Kleines Board „Pause“. Das X heißt „Weiter“ und setzt das Spiel fort, wie Esc. Oben die Übersicht von heute (Spieler, Sätze, Tempo, abweichende Regeln), darunter die drei Wege ins Menü. Im Fuß „Aufgeben“ links und „Weiter“ rechts. Im Querformat stehen Übersicht und Knöpfe nebeneinander.</p>
 <div class="rack" data-rack="pause"></div>
-<h4 class="sub">Variante A (Liste wie heute) und weitere Zustände</h4>
+<h4 class="sub">Weitere Zustände</h4>
 <div class="rack" data-rack="pause-more"></div>
-<div class="note var"><h5>Variante A / Variante B</h5>
-<ul><li><b>A:</b> alle fünf Knöpfe als Liste in der Reihenfolge von heute (Weiter, Einstellungen, Statistik &amp; Erfolge, Quests, Aufgeben).</li>
-<li><b>B (oben gezeigt):</b> „Weiter“ und „Aufgeben“ im Fuß wie bei jedem Board, die drei Menüwege als Liste im Inhalt.</li>
-<li><b>Empfehlung: B.</b> Der Fuß ist überall der Ort für die Entscheidung; „Aufgeben“ steht so weit weg von „Weiter“ wie möglich.</li></ul></div>
+<div class="note dec"><h5>Entschieden (23.11.): Weiter und Aufgeben im Fuß, Aufgeben rot</h5>
+<ul><li>„Weiter“ und „Aufgeben“ stehen im Fuß wie bei jedem Board, die drei Menüwege als Liste im Inhalt. „Aufgeben“ steht so weit weg von „Weiter“ wie möglich.</li>
+<li>„Aufgeben“ ist rot (<code>.btn.danger</code>), ohne Rückfrage wie heute.</li></ul></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
-<li>Nichts Neues an Bausteinen. Offen ist nur, ob „Aufgeben“ rot (<code>.btn.danger</code>) wird; heute ist der Knopf blass (siehe Offene Punkte).</li>
+<li>Nichts Neues an Bausteinen. „Aufgeben“ nutzt das vorhandene <code>.btn.danger</code>; heute ist der Knopf blass.</li>
 </ul></div>
 </section>
 
@@ -346,12 +355,10 @@ table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
 <h3 class="sec">C · Ergebnis (Spielende)</h3>
 <p class="lead">Board ohne X. Das Band nennt den Sieger („Lena gewinnt!“, der Text steht heute nur auf dem Canvas). Darunter der Satzstand und je Seite eine Belohnungskarte wie heute (Level, XP-Balken, +XP, +Gold, Siegesserie, Level-Up, neues Teil). Im Fuß „Exit“ und „Neue Runde“; im Turnier nur „Zum Spielplan“.</p>
 <div class="rack" data-rack="result"></div>
-<h4 class="sub">Variante B und weitere Zustände</h4>
+<h4 class="sub">Weitere Zustände</h4>
 <div class="rack" data-rack="result-more"></div>
-<div class="note var"><h5>Variante A / Variante B</h5>
-<ul><li><b>A (oben gezeigt):</b> Board mittig, wie jedes andere Board.</li>
-<li><b>B:</b> niedriges Board unten angedockt, ohne Abdunklung; der jubelnde Sieger auf dem Platz bleibt sichtbar.</li>
-<li><b>Empfehlung: A.</b> Ein Board-Stil an einem Ort; das Band trägt den Sieger, also fehlt die Szene nicht. B wird im Querformat (390 px Höhe) zu eng für zwei Belohnungskarten.</li></ul></div>
+<div class="note dec"><h5>Entschieden (23.11.): Board mittig</h5>
+<ul><li>Das Ergebnis-Board steht mittig, wie jedes andere Board. Das Band trägt den Sieger.</li></ul></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
 <li><b>Sieger im Band</b>: „{name} gewinnt!“ als einzeiliger Text (heute <code>hud.gameWin</code> mit Zeilenumbruch, nur auf dem Canvas).</li>
 <li><b>Sichtbarer Satzstand</b> („Sätze 2 : 1“ mit Satzergebnissen): die Daten gibt es (Screenreader-Ansage in <code>match-status.ts</code>), eine sichtbare Zeile nicht.</li>
@@ -365,7 +372,11 @@ table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
 <div class="rack" data-rack="tsetup"></div>
 <h4 class="sub">Weitere Zustände</h4>
 <div class="rack" data-rack="tsetup-more"></div>
+<div class="note dec"><h5>Entschieden (23.11.): ab 3 Optionen ein Dropdown</h5>
+<ul><li>„Sätze“ (3 Optionen) und die Eingabe je Spieler (5 Optionen, mit Symbol) sind Dropdowns. „Tempo“ und „Format“ haben 2 Optionen und bleiben Chips.</li>
+<li>Der Entwurf zeigt je Bildschirm eine geöffnete Liste; der Ersatz für native Auswahlfelder steht bei A · Match-Setup.</li></ul></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>Dropdown mit Symbolen:</b> <code>dropdown.ts</code> (<code>.dd</code>, Combobox mit Liste) gibt es, es zeigt aber nur Text. Neu sind Symbol im Knopf und je Option sowie das Häkchen an der aktuellen Option.</li>
 <li><b>„+ Spieler“ als gestrichelte Karte</b> im Raster der Spielerkarten (heute ein Slot-artiger Knopf ohne Board-Look).</li>
 <li><b>„Entfernen“ ohne ✕</b> als kleiner Knopf im Kopf der Karte.</li>
 </ul></div>
@@ -375,28 +386,23 @@ table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
 <h3 class="sec">E · Turnier-Spielplan</h3>
 <p class="lead">Breites Board ohne X. Oben die Runde, das letzte Ergebnis und die Karte „Nächstes Spiel“ mit beiden Spielern und ihrer Eingabe. Darunter der Spielplan, der seitlich scrollt. Im Fuß „Abbrechen“ und „Spiel starten“. Am Ende zeigt dasselbe Board Podest und Statistik mit „Hauptmenü“ und „Neues Turnier“.</p>
 <div class="rack" data-rack="bracket"></div>
-<h4 class="sub">Turnier beendet, Doppel-K.-o. und Variante B</h4>
+<h4 class="sub">Turnier beendet, Doppel-K.-o. und Rückfrage beim Abbrechen</h4>
 <div class="rack" data-rack="bracket-more"></div>
-<div class="note var"><h5>Variante A / Variante B (Hochformat)</h5>
-<ul><li><b>A (oben gezeigt):</b> eine Seite, die nach unten scrollt; der Spielplan scrollt seitlich.</li>
-<li><b>B:</b> Reiter „Nächstes Spiel | Spielplan“ (Reiterleiste aus dem Redesign).</li>
-<li><b>Empfehlung: A.</b> Der Spielplan ist Kontext, keine eigene Aufgabe; ein Reiter versteckt ihn. B lohnt sich erst, wenn der Doppel-K.-o. auf dem Handy zu lang wird.</li></ul></div>
+<div class="note dec"><h5>Entschieden (23.11.): eine Seite im Hochformat, Abbrechen fragt nach</h5>
+<ul><li>Im Hochformat ist der Spielplan eine Seite, die nach unten scrollt; der Spielplan selbst scrollt seitlich. Keine Reiter.</li>
+<li>„Abbrechen“ in einem laufenden Turnier fragt zuerst nach (Zustand „Rückfrage“): Der Fuß zeigt „Turnier wirklich abbrechen?“, „Zurück“ und „Turnier beenden“. Der rote Knopf wird nach 5 s aktiv, wie bei <code>confirm.ts</code>.</li></ul></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
 <li><b>Rundentitel in Tinte</b> statt weißer Schrift mit Kontur (die stand heute auf der Szene).</li>
-<li><b>Abbrechen mit Rückfrage:</b> „✕ Abbrechen“ beendet das Turnier heute sofort. Im Board steht der Knopf im selben Fuß wie „Spiel starten“; eine Bestätigung (<code>confirm.ts</code> gibt es) wäre angebracht. Siehe Offene Punkte.</li>
+<li><b>Abbrechen mit Rückfrage:</b> „Abbrechen“ beendet das Turnier heute sofort. Die Rückfrage nutzt <code>confirm.ts</code> (Zeile im Fuß, Countdown); neu sind nur der Text und der Ort im Board-Fuß.</li>
 </ul></div>
 </section>
 
 <section id="s-lobby">
 <h3 class="sec">F · Online-Lobby</h3>
-<p class="lead">Board „Online“ mit X (zurück zum Spielmenü). Nach dem Hinweis des Maintainers starten Quick-Match und Ranked direkt aus dem Spielmenü (Abschnitt J); die Lobby ist dann der Weg „Freund einladen“: Raum erstellen (Regeln, Tempo, Sätze) und Code eingeben. Ab 640 px stehen beide Karten nebeneinander.</p>
+<p class="lead">Board „Online“ mit X (zurück zum Spielmenü). Entschieden am 23.11.: Quick-Match, Ranked und Bestenliste sitzen auf der Online-Karte im Spielmenü (Abschnitt J, Items #1424 bis #1426); die Lobby ist der Weg „Freund einladen“: Raum erstellen (Regeln, Tempo, Sätze) und Code eingeben. Ab 640 px stehen beide Karten nebeneinander.</p>
 <div class="rack" data-rack="lobby"></div>
-<h4 class="sub">Variante B: Lobby wie in M02</h4>
-<div class="rack" data-rack="lobby-more"></div>
-<div class="note var"><h5>Variante A / Variante B</h5>
-<ul><li><b>A (oben gezeigt):</b> nur Raum erstellen und Code eingeben. Quick-Match, Ranked und Bestenliste sitzen auf der Online-Karte im Spielmenü.</li>
-<li><b>B:</b> die Lobby von M02: links Quick-Match und Ranked (mit „Bestenliste“), rechts Raum erstellen und Code eingeben.</li>
-<li><b>Empfehlung: A</b>, weil sie dem Hinweis vom 19.11. folgt und die Lobby kurz genug für das Querformat ohne Scrollen macht. B bleibt richtig, falls das Spielmenü nicht umgebaut wird.</li></ul></div>
+<div class="note dec"><h5>Entschieden (23.11.): Lobby nur mit Raum und Code</h5>
+<ul><li>Die Lobby hält nur „Raum erstellen“ und „Code eingeben“. Quick-Match und Ranked ziehen vor dem Start von M02 auf die Online-Karte des Spielmenüs um; die Bestenliste hat dort ihren Link.</li></ul></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
 <li><b>Karte im Board</b> (helle Fläche mit Tintenkante) für „Raum erstellen“ und „Code eingeben“; heute <code>.olcard</code> in Weiß auf der Szene.</li>
 <li><b>Code-Feld</b> im 32-px-Maß (heute größer).</li>
@@ -405,76 +411,75 @@ table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
 
 <section id="s-status">
 <h3 class="sec">G · Online-Status (Suche, Raum, Verbindung, Fehler)</h3>
-<p class="lead">Board „Online“ mit X; das X verlässt die Suche oder den Raum wie das „← Zurück“ von heute. Hauptzustand: Ranked-Suche mit Ball-Spinner und Uhr; nach 30 s erscheint „Lieber Quick-Match“. Die weiteren Zustände zeigen Raum mit Code, gefundenes Match und die Anmeldung für Ranked.</p>
+<p class="lead">Board „Online“ mit X; das X verlässt die Suche oder den Raum wie das „← Zurück“ von heute. Hauptzustand: Ranked-Suche mit Ball-Spinner, Uhr und der eigenen Wertung; nach 30 s erscheint „Lieber Quick-Match“. Die weiteren Zustände zeigen Raum mit Code, gefundenes Match und die Anmeldung für Ranked.</p>
 <div class="rack" data-rack="status"></div>
 <h4 class="sub">Weitere Zustände</h4>
 <div class="rack" data-rack="status-more"></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
 <li><b>Spinner im Board:</b> der Ball aus <code>spinner.css</code> steht heute mit weißem Text auf der Szene; im Board braucht die Statuszeile Tintenfarbe.</li>
 <li><b>Regel-Pillen</b> (24 px, nur Anzeige, keine Controls) als eigener kleiner Baustein.</li>
-<li><b>Wertung während der Ranked-Suche</b> wird nicht gezeigt; der Entwurf fügt nichts hinzu (siehe Offene Punkte).</li>
+<li><b>Eigene Wertung während der Ranked-Suche</b> („Deine Wertung: 1 012“; entschieden am 23.11.), dazu der Zustand ohne Wertung („Noch keine Wertung“). Der Client braucht die Wertung vor dem Suchstart; ob die Konto-Daten sie schon tragen, klärt #1426.</li>
 </ul></div>
 </section>
 
 <section id="s-opause">
 <h3 class="sec">H · Online-Pause</h3>
-<p class="lead">Heute ein kleiner dunkler Kasten unten rechts, der das Spiel nicht blockiert. Neu: ein kleines Board ohne X und ohne Abdunklung, unten angedockt. Es trägt die Zeilen von heute (Gegner pausiert, automatisches Ende, Pausenkonto), die Inaktivitätswarnung mit Zähler und, wenn erlaubt, „Match beenden und gewinnen“.</p>
+<p class="lead">Heute ein kleiner dunkler Kasten unten rechts, der das Spiel nicht blockiert. Neu (entschieden am 23.11.): dasselbe Board wie die lokale Pause, mittig mit Abdunklung, aber ohne X. Es trägt die Zeilen von heute (Gegner pausiert, automatisches Ende, Pausenkonto), die Inaktivitätswarnung mit Zähler und, wenn erlaubt, „Match beenden und gewinnen“.</p>
 <div class="rack" data-rack="opause"></div>
-<h4 class="sub">Weitere Zustände und Variante B</h4>
+<h4 class="sub">Weitere Zustände</h4>
 <div class="rack" data-rack="opause-more"></div>
-<div class="note var"><h5>Variante A / Variante B</h5>
-<ul><li><b>A (oben gezeigt):</b> angedockt unten, ohne Abdunklung; das eingefrorene Spiel bleibt sichtbar.</li>
-<li><b>B:</b> mittiges Board mit Abdunklung wie die Pause.</li>
-<li><b>Empfehlung: A.</b> Wer selbst pausiert, sieht die eigene Pause (B · Pause) und darf nicht zwei Boards übereinander bekommen; angedockt passt die Online-Zeile unter das Pause-Board.</li></ul></div>
+<div class="note dec"><h5>Entschieden (23.11.): mittig, wie die lokale Pause</h5>
+<ul><li>Die Online-Pause nutzt dasselbe mittige Board mit Abdunklung wie die Pause (B · Pause). Der Zustand steht im Band.</li></ul></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
-<li><b>Angedocktes Board</b> (unten, ohne Abdunklung, ohne X): neue Position für das Board. Die Umkleide nutzt schon ein Board ohne Abdunklung, aber am Rand.</li>
+<li><b>Board ohne X über der Abdunklung:</b> gleiche Position wie die Pause. Heute steht ein kleiner dunkler Kasten unten rechts, der das Spiel nicht blockiert; jetzt dunkelt die Abdunklung das Spiel ab.</li>
 <li><b>Band-Titel</b> „Gegner pausiert“, „Verbindung unterbrochen“, „Du pausierst“: heute steht der Zustand nur in der Zeile; das Band braucht einen kurzen Titel (Texte gibt es als Teil der Zeile).</li>
 </ul></div>
 </section>
 
 <section id="s-oend">
 <h3 class="sec">I · Online-Ende (Ranked, Abgang, Raum)</h3>
-<p class="lead">Board ohne X. Das Band nennt das Ergebnis. Hauptzustand: Ranked gewonnen mit Wertungsänderung. Ranked lässt keine Revanche zu; der Knopf bleibt gesperrt sichtbar wie in M02. Weitere Zustände: Gegner hat verlassen (Sieg gewertet), du hast verlassen (Niederlage gewertet), Raum-Match mit Rematch.</p>
+<p class="lead">Board ohne X. Das Band nennt das Ergebnis. Hauptzustand: Ranked gewonnen mit Wertungsänderung. Ranked lässt keine Revanche zu; statt des gesperrten „Rematch“ steht „Nochmal Ranked“ (Item #1425, entschieden am 23.11.), das direkt eine neue Ranked-Suche startet. Weitere Zustände: Gegner hat verlassen (Sieg gewertet), du hast verlassen (Niederlage gewertet), Raum-Match mit Rematch.</p>
 <div class="rack" data-rack="oend"></div>
 <h4 class="sub">Weitere Zustände</h4>
 <div class="rack" data-rack="oend-more"></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
-<li><b>Wertungsänderung</b> („Wertung 1 012 → 1 030, +18“): M02 zeigt sie nirgends, und das Protokoll liefert sie dem Client nicht. Braucht ein Feld im Endergebnis vom Server, neue Texte und den Baustein <code>.rating</code>.</li>
+<li><b>Wertungsänderung</b> („Wertung 1 012 → 1 030, +18“; entschieden am 23.11., neues M02-Item #1424): M02 zeigt sie nirgends, und das Protokoll liefert sie dem Client nicht. Der Server muss die alte und die neue Wertung im Endergebnis senden; dazu kommen neue Texte und der Baustein <code>.rating</code>.</li>
 <li><b>Ergebnis im Band</b> („Sieg!“, „Niederlage“, „Ohne Wertung“): neue Texte; heute steht das Ergebnis nur in der Notizzeile.</li>
-<li><b>„Nochmal Ranked“</b> als Ersatz für das gesperrte Rematch: gibt es nicht (siehe Offene Punkte). Der Entwurf zeigt das gesperrte „Rematch“ wie M02.</li>
+<li><b>„Nochmal Ranked“</b> ersetzt das gesperrte Rematch an allen drei Ranked-Enden (Item #1425). Raum-Matches behalten „Rematch“.</li>
 </ul></div>
 </section>
 
 <section id="s-play">
 <h3 class="sec">J · Spielmenü mit Gruppen (Hinweis des Maintainers vom 19.11.)</h3>
-<p class="lead">Das Spielmenü bleibt frei über der Szene wie im ersten Redesign. Neu sind drei Gruppen: <b>Allein</b> (Gegen Bot, Wochen-Event, Bot vs Bot), <b>Zu zweit an einem Gerät</b> (2 Spieler, Turnier) und <b>Online</b> als größere Karte mit drei Aktionen: „Quick-Match“ (direkt zur Suche), „Ranked“ (jetzt aktiv, weil M02 live ist) und „Freund einladen“ (öffnet die Lobby). „Bestenliste“ sitzt klein auf derselben Karte.</p>
+<p class="lead">Das Spielmenü bleibt frei über der Szene wie im ersten Redesign. Darüber steht das Wochen-Event als Banner. Neu sind drei Gruppen: <b>Allein</b> (Gegen Bot, Bot vs Bot), <b>Zu zweit an einem Gerät</b> (2 Spieler, Turnier) und <b>Online</b> als größere Karte mit drei Aktionen: „Quick-Match“ (direkt zur Suche), „Ranked“ (jetzt aktiv, weil M02 live ist) und „Freund einladen“ (öffnet die Lobby). „Bestenliste“ sitzt klein auf derselben Karte. Entschieden am 23.11.: Quick-Match und Ranked ziehen aus der Lobby auf diese Karte um (Items #1424 bis #1426).</p>
 <div class="rack" data-rack="play"></div>
 <div class="note new"><h5>Braucht Neues</h5><ul>
 <li><b>Gruppenüberschriften</b> „Allein“, „Zu zweit an einem Gerät“, „Online“ (neue Texte, Stil wie <code>.label</code> auf der Szene).</li>
 <li><b>Online-Karte mit drei Aktionen</b>: ein neuer Baustein zwischen Kachel und Event-Banner.</li>
-<li><b>Wochen-Event als Kachel</b> in der Gruppe „Allein“ statt als breites Banner oben; das Popup bleibt.</li>
+<li><b>Wochen-Event als Banner</b> über den Gruppen (entschieden am 23.11.), wie heute; das Popup bleibt. Er ist 48 px hoch.</li>
 <li>Das „← Zurück“ des Spielmenüs gehört zum ersten Redesign und bleibt hier unverändert.</li>
 </ul></div>
 </section>
 
 <section id="s-open" class="doc">
-<h3 class="sec">K · Offene Punkte für den Maintainer</h3>
-<p class="lead">Jeder Punkt hat eine Empfehlung. Eine Antwort pro Nummer genügt.</p>
+<h3 class="sec">K · Entscheidungen des Maintainers (23.11.)</h3>
+<p class="lead">Alle 14 Punkte und ein Nachtrag sind entschieden (#1203). Die Seite zeigt nur noch die gewählte Variante.</p>
 <ol class="open">
-<li><b>Match-Setup, 2 Spieler:</b> A eine Spalte oder B zwei Spalten ab 640 px? <span class="tag pick">Empfehlung: A</span></li>
-<li><b>Pause:</b> A Liste wie heute oder B Weiter/Aufgeben im Fuß? <span class="tag pick">Empfehlung: B</span></li>
-<li><b>„Aufgeben“ rot</b> (<code>.btn.danger</code>) statt blass? <span class="tag pick">Empfehlung: ja, rot, ohne Rückfrage wie heute</span></li>
-<li><b>Ergebnis:</b> A Board mittig oder B unten angedockt? <span class="tag pick">Empfehlung: A</span></li>
-<li><b>Turnier-Spielplan im Hochformat:</b> A eine Seite oder B Reiter? <span class="tag pick">Empfehlung: A</span></li>
-<li><b>„Abbrechen“ im Turnier</b> mit Rückfrage (<code>confirm.ts</code>)? <span class="tag pick">Empfehlung: ja</span></li>
-<li><b>Online-Lobby:</b> A nur Raum und Code (Quick-Match und Ranked im Spielmenü) oder B Lobby wie M02? <span class="tag pick">Empfehlung: A</span></li>
-<li><b>Bestenliste:</b> klein auf der Online-Karte im Spielmenü oder in der Lobby? <span class="tag pick">Empfehlung: Online-Karte</span></li>
-<li><b>Wertung bei der Ranked-Suche</b> anzeigen („Deine Wertung: 1 012“)? <span class="tag pick">Empfehlung: nein, erst nach dem Spiel</span></li>
-<li><b>Wertungsänderung am Ranked-Ende:</b> bauen (Serverfeld, Texte, Baustein)? <span class="tag pick">Empfehlung: ja, als eigenes Item in M02</span></li>
-<li><b>„Nochmal Ranked“</b> statt gesperrtem „Rematch“ am Ranked-Ende? <span class="tag pick">Empfehlung: ja, als eigenes Item; bis dahin gesperrtes Rematch wie M02</span></li>
-<li><b>Online-Pause:</b> A unten angedockt oder B mittig? <span class="tag pick">Empfehlung: A</span></li>
-<li><b>Spielmenü:</b> Bot vs Bot in der Gruppe „Allein“ (der Hinweis nennt es nicht)? <span class="tag pick">Empfehlung: ja</span></li>
-<li><b>Wochen-Event:</b> Kachel in „Allein“ (wie der Hinweis) oder Banner über allen Gruppen (wie heute)? <span class="tag pick">Empfehlung: Kachel</span></li>
+<li><b>Match-Setup, 2 Spieler:</b> eine Spalte.</li>
+<li><b>Pause:</b> „Weiter“ und „Aufgeben“ im Fuß.</li>
+<li><b>„Aufgeben“:</b> rot (<code>.btn.danger</code>), ohne Rückfrage.</li>
+<li><b>Ergebnis:</b> Board mittig.</li>
+<li><b>Turnier-Spielplan im Hochformat:</b> eine Seite.</li>
+<li><b>„Abbrechen“ im laufenden Turnier:</b> fragt zuerst nach.</li>
+<li><b>Online-Lobby:</b> nur Raum und Code; Quick-Match und Ranked ziehen auf die Online-Karte im Spielmenü um, noch vor dem Start von M02 (Items #1424 bis #1426).</li>
+<li><b>Bestenliste:</b> Link auf der Online-Karte.</li>
+<li><b>Ranked-Suche:</b> zeigt die eigene Wertung, dazu der Zustand „Noch keine Wertung“.</li>
+<li><b>Wertungsänderung am Ranked-Ende:</b> bleibt (Item #1424); der Server muss alte und neue Wertung senden.</li>
+<li><b>„Nochmal Ranked“:</b> ersetzt das gesperrte Rematch am Ranked-Ende (Item #1425).</li>
+<li><b>Online-Pause:</b> mittig, dasselbe Board wie die Pause.</li>
+<li><b>Bot vs Bot:</b> in der Gruppe „Allein“.</li>
+<li><b>Wochen-Event:</b> Banner über den Modekacheln.</li>
+<li><b>Dropdowns (Nachtrag):</b> Im Turnier-Setup und im Eigenen Modus ist jede Auswahl mit 3 oder mehr Optionen ein Dropdown mit Symbolen; mit 2 Optionen bleibt es ein Chip oder Schalter. Nativer Ersatz ohne Symbole.</li>
 </ol>
 </section>
 
@@ -484,7 +489,7 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 const ic=(id,cls='ic')=>`<span class="${cls}" aria-hidden="true">${IC[id]}</span>`;
 const mi=id=>`<svg class="mi" viewBox="0 0 24 24" aria-hidden="true">${IC['mode:'+id]}</svg>`;
 const SCENE='<div class="scene" aria-hidden="true"><i class="stars"></i><i class="sun"></i><i class="moon"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="sea"></i><i class="sand"></i><i class="net"></i><i class="blob b1"></i><i class="blob b2"></i><i class="ball"></i></div>';
-const SIZES={d:[1280,800,'Desktop'],p:[390,844,'Hochformat'],l:[844,390,'Querformat']};
+const SIZES={d:[1280,800,'Desktop'],p:[390,844,'Hochformat'],l:[844,390,'Querformat'],n:[380,250,'iOS-Ersatz']};
 const C={lena:'#ff7a1a',bot:'#2f8cff',tom:'#2ecc71',mia:'#e63946',jo:'#9b5cff',kai:'#1fc8c8'};
 const av=c=>`<span class="av" style="background:${c}"></span>`;
 const dot=c=>`<span class="dot" style="background:${c}"></span>`;
@@ -498,14 +503,15 @@ const board=({title,close,body,foot,cls='',style=''})=>`<section class="board ${
 const SETS=['1 Satz','Best of 3','Best of 5'];
 const TEMPO=['Normal · bis 15',`${ic('rule:bolt')}Turbo · bis 10`];
 const DEV=[`${ic('device:mouse')}Maus`,`${ic('device:keyboard')}WASD`,`${ic('device:keyboard')}← ↑ →`,`${ic('device:gamepad')}Gamepad`,`${ic('device:touch')}Touch`];
-const devChips=(on,off=-1)=>`<span class="chips">${DEV.map((t,i)=>chip(t,i===on,i===off?' disabled':'')).join('')}</span>`;
+const dd=(opts,on,{off=-1,open=false,label=''}={})=>`<span class="ddm${open?' open':''} new-mark"><button type="button" class="ddm-btn" role="combobox" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${label}"><span class="ddm-val">${opts[on]}</span><span class="ddm-caret" aria-hidden="true"></span></button>${open?`<ul class="ddm-list" role="listbox" aria-label="${label}">${opts.map((t,i)=>`<li class="ddm-opt" role="option" aria-selected="${i===on}"${i===off?' aria-disabled="true"':''}>${t}</li>`).join('')}</ul>`:''}</span>`;
+const devChips=(on,off=-1,open=false)=>dd(DEV,on,{off,open,label:'Eingabe'});
 const swatches=(on,taken)=>`<span class="chips sw"><button type="button" class="chip rnd">Zufall</button>${['#e63946','#ff7a1a','#ffd21f','#2ecc71','#2f8cff','#9b5cff','#ff6fb5','#1fc8c8'].map((c,i)=>`<button type="button" class="chip${i===on?' on':''}" style="background:${c}"${i===taken?' disabled':''} aria-label="Farbe"></button>`).join('')}</span>`;
 const vsbar=(a,b)=>`<div class="vsbar new-mark">${a}<span class="vsx">vs</span>${b}</div>`;
 const plate=(name,c,sub='',flag='')=>`<span class="pl">${av(c)}<b>${name}</b>${sub?` <small>${sub}</small>`:''}${flag?` <span>${flag}</span>`:''}</span>`;
 const profileChip=(name,c,flag='🇩🇪')=>`<span class="pfchip">${av(c)}${ic('mark:person')}${name} ${flag}</span>`;
 
 /* ---------- A · Match-Setup ---------- */
-function setupGameRows({custom=false,locked=false,rules=true,bot=true}={}){
+function setupGameRows({custom=false,locked=false,rules=true,bot=true,open=''}={}){
   const L=locked?' locked':'';
   const lk=locked?`<span class="lockmark">${ic('mark:lock')}</span>`:'';
   let h=`<div class="label">Spiel</div>`;
@@ -513,10 +519,10 @@ function setupGameRows({custom=false,locked=false,rules=true,bot=true}={}){
   if(rules)h+=row(`Regeln${lk}`,chips(['Standard',`${ic('rule:custom')}Eigener Modus`],custom?1:0,L.trim()));
   if(!custom){h+=row(`Sätze${lk}`,chips(SETS,1,L.trim()))+row(`Tempo${lk}`,chips(TEMPO,0,L.trim()));}
   else{
-    h+=row('Tempo',chips([`${ic('rule:turtle')}Langsam`,'Normal',`${ic('rule:bolt')}Turbo`,`${ic('rule:rocket')}Hyper`],1))
-     +row('Sätze',chips(SETS,0))+row('Punkte',chips(['bis 5','bis 10','bis 15','bis 21','bis 25'],2))
-     +row('Vorsprung',chips(['2 Punkte Abstand','Egal'],0))+row('Schwerkraft',chips(['Normal',`${ic('rule:moon')}Mond`,`${ic('rule:planet')}Jupiter`],1))
-     +row('Ballgröße',chips(['Normal',`${ic('rule:basketball')}Riesig`,`${ic('rule:bubbles')}Mini`],0))+row('Berührungen',chips(['1','2','3','∞'],2));
+    h+=row('Tempo',dd([`${ic('rule:turtle')}Langsam`,'Normal',`${ic('rule:bolt')}Turbo`,`${ic('rule:rocket')}Hyper`],1,{label:'Tempo',open:open==='Tempo'}))
+     +row('Sätze',dd(SETS,0,{label:'Sätze',open:open==='Sätze'}))+row('Punkte',dd(['bis 5','bis 10','bis 15','bis 21','bis 25'],2,{label:'Punkte',open:open==='Punkte'}))
+     +row('Vorsprung',chips(['2 Punkte Abstand','Egal'],0))+row('Schwerkraft',dd(['Normal',`${ic('rule:moon')}Mond`,`${ic('rule:planet')}Jupiter`],1,{label:'Schwerkraft',open:open==='Schwerkraft'}))
+     +row('Ballgröße',dd(['Normal',`${ic('rule:basketball')}Riesig`,`${ic('rule:bubbles')}Mini`],0,{label:'Ballgröße',open:open==='Ballgröße'}))+row('Berührungen',dd(['1','2','3','∞'],2,{label:'Berührungen',open:open==='Berührungen'}));
   }
   if(bot)h+=row(`Bot${lk}`,chips(['Leicht','Mittel','Schwer'],1,L.trim()));
   return h;
@@ -532,14 +538,16 @@ S.setupBot=()=>board({title:'Match-Setup',close:'Zurück',
   body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Bot Kalle',C.bot,'Mittel'))+setupGameRows()
    +row('Spieler',`${profileChip('Lena',C.lena)}${chip('Bearbeiten')}`),
   foot:btn('Anpfiff!','primary big')});
-S.setup2p=({two=false,conflict=false}={})=>board({title:'Match-Setup',close:'Zurück',cls:two?'wide':'',
-  body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Tom',C.tom))+(two?'<div class="cols2"><div>':'')+setupGameRows({bot:false})+(two?'</div><div>':'')
-   +`<div class="label">Spieler</div><div class="slots"${two?' style="grid-template-columns:1fr"':''}>${slot2p(1,{profile:true,name:'Lena',c:C.lena,dev:1})}${slot2p(2,{name:'Tom',c:C.tom,dev:conflict?1:2,off:conflict?-1:1,taken:1,col:3})}</div>`
-   +(conflict?`<p class="conflict new-mark" role="status">${ic('mark:warning')}Beide Spieler nutzen dieselbe Eingabe. Bitte wählt unterschiedliche Eingaben.</p>`:'')+(two?'</div></div>':''),
+S.setup2p=({conflict=false}={})=>board({title:'Match-Setup',close:'Zurück',
+  body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Tom',C.tom))+setupGameRows({bot:false})
+   +`<div class="label">Spieler</div><div class="slots" style="grid-template-columns:1fr">${slot2p(1,{profile:true,name:'Lena',c:C.lena,dev:1})}${slot2p(2,{name:'Tom',c:C.tom,dev:conflict?1:2,off:conflict?-1:1,taken:1,col:3})}</div>`
+   +(conflict?`<p class="conflict new-mark" role="status">${ic('mark:warning')}Beide Spieler nutzen dieselbe Eingabe. Bitte wählt unterschiedliche Eingaben.</p>`:''),
   foot:btn('Anpfiff!','primary big',conflict?' disabled':'')});
-S.setupCustom=()=>board({title:'Match-Setup',close:'Zurück',
-  body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Bot Kalle',C.bot,'Mittel'))+setupGameRows({custom:true})+row('Spieler',`${profileChip('Lena',C.lena)}${chip('Bearbeiten')}`),
+S.setupCustom=({open=''}={})=>board({title:'Match-Setup',close:'Zurück',
+  body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Bot Kalle',C.bot,'Mittel'))+setupGameRows({custom:true,open})+row('Spieler',`${profileChip('Lena',C.lena)}${chip('Bearbeiten')}`),
   foot:btn('Anpfiff!','primary big')});
+S.nativeSel=()=>board({title:'Eigener Modus',cls:'narrow',style:'--bw:340px',
+  body:row('Punkte','<select class="nsel new-mark" aria-label="Punkte"><option>bis 5</option><option>bis 10</option><option selected>bis 15</option><option>bis 21</option><option>bis 25</option></select>')+row('Ballgröße','<select class="nsel" aria-label="Ballgröße"><option selected>Normal</option><option>Riesig</option><option>Mini</option></select>')});
 S.setupPaused=()=>board({title:'Match-Setup',close:'Zurück zur Pause',
   body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Bot Kalle',C.bot,'Mittel'))+setupGameRows({locked:true})+row('Spieler',`${profileChip('Lena',C.lena)}${chip('Bearbeiten')}`),
   foot:btn('Weiter','primary big')});
@@ -558,8 +566,6 @@ const pauseOverview=(extra='')=>vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),pla
 S.pause=()=>board({title:'Pause',close:'Weiter',cls:'narrow',style:'--bw:520px',
   body:`<div class="cols2"><div>${pauseOverview()}</div><div class="mlist">${btn('Einstellungen')}${btn('Statistik &amp; Erfolge')}${btn('Quests')}</div></div>`,
   foot:btn('Aufgeben','danger grow')+btn('Weiter','primary big')});
-S.pauseList=()=>board({title:'Pause',close:'Weiter',cls:'narrow',style:'--bw:520px',
-  body:`<div class="cols2"><div>${pauseOverview()}</div><div class="mlist">${btn('Weiter','primary big')}${btn('Einstellungen')}${btn('Statistik &amp; Erfolge')}${btn('Quests')}${btn('Aufgeben')}</div></div>`});
 S.pauseCustom=()=>board({title:'Pause',close:'Weiter',cls:'narrow',style:'--bw:520px',
   body:`<div class="cols2"><div>${vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Tom',C.tom))}<dl class="ovl"><dt>Sätze</dt><dd>1 Satz</dd><dt>Tempo</dt><dd>Normal · 1×</dd><dt>Punkte</dt><dd>bis 21</dd><dt>Schwerkraft</dt><dd>${ic('rule:moon')}Mond</dd><dt>Ballgröße</dt><dd>${ic('rule:basketball')}Riesig</dd></dl></div><div class="mlist">${btn('Einstellungen')}${btn('Statistik &amp; Erfolge')}${btn('Quests')}</div></div>`,
   foot:btn('Aufgeben','danger grow')+btn('Weiter','primary big')});
@@ -581,18 +587,18 @@ S.resultTour=()=>board({title:'Mia gewinnt!',cls:'narrow',style:'--bw:520px',
   foot:btn('Zum Spielplan','primary big')});
 
 /* ---------- D · Turnier-Setup ---------- */
-function tslot(n,{profile=false,name,c,dev,col,flag='🇩🇪'}){
+function tslot(n,{profile=false,name,c,dev,col,flag='🇩🇪',open=false}){
   let h=`<div class="slot mini-card"><div class="sh">Spieler ${n}${btn('Entfernen','',' style="padding:0 12px;font-size:14px"').replace('btn','btn new-mark')}</div>`;
   if(profile)h+=`<div class="row">${profileChip(name,c,flag)}${chip('Bearbeiten')}${chip('Profil lösen')}</div>`;
   else h+=`<div class="row"><input class="input" value="${name}" aria-label="Name" placeholder="Name">${chip(ic('mark:dice'),false,' aria-label="Zufallsname"')}</div><div class="row">${swatches(col,-1)}</div>`;
-  return h+`<div class="sub">Eingabe</div><div class="row">${devChips(dev)}</div></div>`;
+  return h+`<div class="sub">Eingabe</div><div class="row">${devChips(dev,-1,open)}</div></div>`;
 }
-S.tsetup=()=>board({title:'Lokales Turnier',close:'Zurück',cls:'wide',
-  body:`<p class="hint" style="text-align:center">4 Spieler · Single Elimination</p><div class="cols2"><div>${row('Sätze',chips(SETS,0))}${row('Tempo',chips(TEMPO,0))}</div><div>${row('Format',chips(['Single Elimination','Double Elimination'],0))}</div></div>`
-   +`<div class="label">Spieler</div><div class="slots">${tslot(1,{profile:true,name:'Lena',c:C.lena,dev:1})}${tslot(2,{name:'Tom',c:C.tom,dev:2,col:3})}${tslot(3,{profile:true,name:'Mia',c:C.mia,dev:3,flag:'🇦🇹'})}${tslot(4,{name:'Jo',c:C.jo,dev:0,col:5})}<button type="button" class="slot mini-card add new-mark"><span class="btn">+ Spieler</span></button></div>`,
+S.tsetup=({open=''}={})=>board({title:'Lokales Turnier',close:'Zurück',cls:'wide',
+  body:`<p class="hint" style="text-align:center">4 Spieler · Single Elimination</p><div class="cols2"><div>${row('Sätze',dd(SETS,0,{label:'Sätze',open:open==='Sätze'}))}${row('Tempo',chips(TEMPO,0))}</div><div>${row('Format',chips(['Single Elimination','Double Elimination'],0))}</div></div>`
+   +`<div class="label">Spieler</div><div class="slots">${tslot(1,{profile:true,name:'Lena',c:C.lena,dev:1,open:open==='Eingabe'})}${tslot(2,{name:'Tom',c:C.tom,dev:2,col:3})}${tslot(3,{profile:true,name:'Mia',c:C.mia,dev:3,flag:'🇦🇹'})}${tslot(4,{name:'Jo',c:C.jo,dev:0,col:5})}<button type="button" class="slot mini-card add new-mark"><span class="btn">+ Spieler</span></button></div>`,
   foot:btn('Turnier starten','primary big')});
 S.tsetup2=()=>board({title:'Lokales Turnier',close:'Zurück',cls:'wide',
-  body:`<p class="hint" style="text-align:center">2 Spieler · Single Elimination</p>${row('Sätze',chips(SETS,0))}${row('Tempo',chips(TEMPO,0))}${row('Format',chips(['Single Elimination','Double Elimination'],0))}`
+  body:`<p class="hint" style="text-align:center">2 Spieler · Single Elimination</p>${row('Sätze',dd(SETS,0,{label:'Sätze'}))}${row('Tempo',chips(TEMPO,0))}${row('Format',chips(['Single Elimination','Double Elimination'],0))}`
    +`<div class="label">Spieler</div><div class="slots">${tslot(1,{profile:true,name:'Lena',c:C.lena,dev:1}).replace(/<button type="button" class="btn new-mark"[^>]*>Entfernen<\/button>/,'')}${tslot(2,{name:'Tom',c:C.tom,dev:2,col:3}).replace(/<button type="button" class="btn new-mark"[^>]*>Entfernen<\/button>/,'')}<button type="button" class="slot mini-card add new-mark"><span class="btn">+ Spieler</span></button></div>`,
   foot:btn('Mindestens 3 Spieler','primary big',' disabled')});
 
@@ -604,9 +610,9 @@ const bracketSE=()=>`<div class="label">Spielplan</div><div class="bracket"><div
 S.bracket=()=>board({title:'Lokales Turnier',cls:'wide',
   body:`<p class="hint" style="text-align:center">Halbfinale · Spiel 2</p><p class="tnote">Letztes Spiel: <b>Lena</b> gewinnt 2:1 – <b>Tom</b> spielt um Platz 3.</p>${nextCard()}${bracketSE()}`,
   foot:btn('Abbrechen','grow')+btn('Spiel starten','primary big')});
-S.bracketTabs=()=>board({title:'Lokales Turnier',cls:'wide',
-  body:`<div class="tabs new-mark" role="tablist"><button class="tab" role="tab" aria-selected="true">Nächstes Spiel</button><button class="tab" role="tab" aria-selected="false">Spielplan</button></div><p class="hint" style="text-align:center">Halbfinale · Spiel 2</p><p class="tnote">Letztes Spiel: <b>Lena</b> gewinnt 2:1 – <b>Tom</b> spielt um Platz 3.</p>${nextCard()}`,
-  foot:btn('Abbrechen','grow')+btn('Spiel starten','primary big')});
+S.bracketConfirm=()=>board({title:'Lokales Turnier',cls:'wide',
+  body:`<p class="hint" style="text-align:center">Halbfinale · Spiel 2</p><p class="tnote">Letztes Spiel: <b>Lena</b> gewinnt 2:1 – <b>Tom</b> spielt um Platz 3.</p>${nextCard()}${bracketSE()}`,
+  foot:`<p class="status new-mark" role="alert">Turnier wirklich abbrechen? Der Stand geht verloren.</p>`+btn('Zurück','grow')+btn('Turnier beenden (5)','danger big',' disabled')});
 S.bracketDE=()=>board({title:'Lokales Turnier',cls:'wide',
   body:`<p class="hint" style="text-align:center">Verlierer-Bracket · Spiel 5</p><p class="tnote">Letztes Spiel: <b>Mia</b> gewinnt 15:9 – <b>Jo</b> wechselt ins Verlierer-Bracket.</p><p class="tnote">Ausgeschieden: Kai</p>${nextCard().replace('Halbfinale','Verlierer-Bracket')}<div class="label">Gewinner-Bracket</div><div class="bracket"><div class="round"><h4>Halbfinale</h4>${match(mrow('Lena',C.lena,'win'),mrow('Tom',C.tom,'lose'),'15:12','done')}${match(mrow('Mia',C.mia,'win'),mrow('Jo',C.jo,'lose'),'15:9','done')}</div><div class="round"><h4>Finale</h4>${match(mrow('Lena',C.lena),mrow('Mia',C.mia),'')}</div><div class="round"><h4>Grand Final</h4>${match(mrow('–','','tbd'),mrow('–','','tbd'),'')}</div></div><div class="label">Verlierer-Bracket · zweite Chance</div><div class="bracket"><div class="round"><h4>Runde 1</h4>${match(mrow('Tom',C.tom),mrow('Jo',C.jo),'Spiel 5','nx')}</div><div class="round"><h4>Runde 2</h4>${match(mrow('–','','tbd'),mrow('–','','tbd'),'')}</div></div>`,
   foot:btn('Abbrechen','grow')+btn('Spiel starten','primary big')});
@@ -620,12 +626,12 @@ const createCard=()=>`<div class="ocard mini-card new-mark"><div class="label">R
 const codeCard=()=>`<div class="ocard mini-card"><div class="label">Code eingeben</div><div class="row"><input class="input codein new-mark" placeholder="Code" aria-label="Raum-Code" maxlength="4">${btn('Beitreten','',' disabled')}</div></div>`;
 S.lobby=()=>board({title:'Online',close:'Zurück',
   body:`<div class="cols2">${createCard()}<div style="display:flex;flex-direction:column;gap:12px">${codeCard()}</div></div>`});
-S.lobbyM02=()=>board({title:'Online',close:'Zurück',cls:'wide',
-  body:`<div class="cols2"><div style="display:flex;flex-direction:column;gap:12px"><div class="ocard mini-card"><div class="label">Quick-Match</div><p class="hint">Spiele gegen den Nächsten, der sucht. Normal, ein Satz.</p>${btn('Gegner suchen','primary')}</div><div class="ocard mini-card"><div class="label">Ranked</div><p class="hint">Gewertetes Spiel, nur mit Konto. Normal, ein Satz.</p><div class="row">${btn('Ranked spielen','primary')}${btn('Bestenliste')}</div></div></div><div style="display:flex;flex-direction:column;gap:12px">${createCard()}${codeCard()}</div></div>`});
 
 /* ---------- G · Status ---------- */
-S.statusRanked=()=>board({title:'Online',close:'Abbrechen',cls:'narrow',style:'--bw:520px',
-  body:`<div class="ostack"><div class="ospin new-mark" aria-hidden="true"></div><p class="otitle" role="status">Suche einen Ranked-Gegner …</p><p class="odetail">0:42</p><div class="pills"><span class="pill">Ranked</span><span class="pill">Normal</span><span class="pill">1 Satz</span></div>${btn('Lieber Quick-Match')}</div>`});
+const statusRankedBoard=RATING=>board({title:'Online',close:'Abbrechen',cls:'narrow',style:'--bw:520px',
+  body:`<div class="ostack"><div class="ospin new-mark" aria-hidden="true"></div><p class="otitle" role="status">Suche einen Ranked-Gegner …</p><p class="odetail">0:42</p><p class="odetail new-mark">${RATING}</p><div class="pills"><span class="pill">Ranked</span><span class="pill">Normal</span><span class="pill">1 Satz</span></div>${btn('Lieber Quick-Match')}</div>`});
+S.statusRanked=()=>statusRankedBoard('Deine Wertung: <b>1 012</b>');
+S.statusRankedNone=()=>statusRankedBoard('Noch keine Wertung');
 S.statusHost=()=>board({title:'Online',close:'Raum verlassen',cls:'narrow',style:'--bw:520px',
   body:`<div class="ostack"><p class="otitle" role="status">Warte auf Gegner</p><p class="odetail">Gib diesen Code weiter:</p><div class="code">K7QX</div><div class="linkbox"><input class="input" readonly value="wobble-beach.gg/r/K7QX" aria-label="Link">${btn('In Zwischenablage kopieren')}</div><div class="pills new-mark"><span class="pill">${ic('rule:bolt')}Turbo</span><span class="pill">Best of 3</span></div></div>`,
   foot:btn('Link teilen','primary big')});
@@ -654,14 +660,14 @@ S.opauseBoth=()=>board({title:'Beide pausieren',cls:'narrow',style:'--bw:520px',
 
 /* ---------- I · Online-Ende ---------- */
 S.oendRanked=()=>board({title:'Sieg!',
-  body:`<p class="onote">Ranked: keine Revanche möglich.</p>${scoreLine(1,0,'Sätze · 15:11')}<div class="rating new-mark"><span>Wertung</span><span class="rv">1 012</span><span>→</span><span class="rv">1 030</span><span class="delta">+18</span></div><div class="awards" style="grid-template-columns:1fr;max-width:340px;margin:0 auto">${award({name:'Lena',c:C.lena,lv:7,x:90,xp:90,gold:25,streak:2})}</div>`,
-  foot:btn('Verlassen','grow')+btn('Rematch','',' disabled')});
+  body:`${scoreLine(1,0,'Sätze · 15:11')}<div class="rating new-mark"><span>Wertung</span><span class="rv">1 012</span><span>→</span><span class="rv">1 030</span><span class="delta">+18</span></div><div class="awards" style="grid-template-columns:1fr;max-width:340px;margin:0 auto">${award({name:'Lena',c:C.lena,lv:7,x:90,xp:90,gold:25,streak:2})}</div>`,
+  foot:btn('Verlassen','grow')+btn('Nochmal Ranked','primary big')});
 S.oendDepWin=()=>board({title:'Sieg!',
   body:`<p class="onote">Gegner hat verlassen: Sieg gewertet · Sätze 0:0 · Spielstand 9:4</p><div class="rating new-mark"><span>Wertung</span><span class="rv">1 030</span><span>→</span><span class="rv">1 041</span><span class="delta">+11</span></div><div class="awards" style="grid-template-columns:1fr;max-width:340px;margin:0 auto">${award({name:'Lena',c:C.lena,lv:7,x:95,xp:50,gold:12})}</div>`,
-  foot:btn('Verlassen','grow')+btn('Rematch','',' disabled')});
+  foot:btn('Verlassen','grow')+btn('Nochmal Ranked','primary big')});
 S.oendDepLoss=()=>board({title:'Niederlage',
   body:`<p class="onote">Du hast verlassen: Niederlage gewertet · Sätze 0:0 · Spielstand 3:7</p><div class="rating new-mark"><span>Wertung</span><span class="rv">1 041</span><span>→</span><span class="rv">1 027</span><span class="delta neg">−14</span></div>`,
-  foot:btn('Verlassen','grow')+btn('Rematch','',' disabled')});
+  foot:btn('Verlassen','grow')+btn('Nochmal Ranked','primary big')});
 S.oendRoom=()=>board({title:'Kim gewinnt!',
   body:`<p class="onote">Sätze 1:2</p><div class="awards">${award({name:'Lena',c:C.lena,lv:7,x:70,xp:60,gold:10})}</div>`,
   foot:btn('Verlassen','grow')+btn('Neuen Raum erstellen')+btn('Rematch','primary big')});
@@ -671,7 +677,8 @@ S.oendVoid=()=>board({title:'Ohne Wertung',
 
 /* ---------- J · Spielmenü ---------- */
 S.play=()=>`<div class="play"><div class="ptop"><button type="button" class="back">← Zurück</button></div><h2 class="screentitle">Wie spielst du?</h2><div class="pgroups">
-<div class="pg"><h3 class="new-mark">Allein</h3><div class="tiles"><button type="button" class="modebtn">${mi('bot')}<span class="nm">Gegen Bot</span></button><button type="button" class="modebtn ev new-mark">${mi('weekly')}<span class="nm">Wochen-Event</span></button><button type="button" class="modebtn">${mi('bots')}<span class="nm">Bot vs Bot</span></button></div></div>
+<div class="pg wide"><button type="button" class="evb new-mark">${mi('weekly')}<span class="nm">Wochen-Event</span></button></div>
+<div class="pg"><h3 class="new-mark">Allein</h3><div class="tiles"><button type="button" class="modebtn">${mi('bot')}<span class="nm">Gegen Bot</span></button><button type="button" class="modebtn">${mi('bots')}<span class="nm">Bot vs Bot</span></button></div></div>
 <div class="pg"><h3>Zu zweit an einem Gerät</h3><div class="tiles"><button type="button" class="modebtn">${mi('2p')}<span class="nm">2 Spieler</span></button><button type="button" class="modebtn">${mi('tournament')}<span class="nm">Turnier</span></button></div></div>
 <div class="pg wide"><h3>Online</h3><div class="onl new-mark">${mi('online')}<div class="acts">${btn('Quick-Match','primary')}${btn('Ranked','primary')}${btn('Freund einladen')}</div>${btn(`${ic('achievement:trophy')}Bestenliste`,'lb')}</div></div>
 </div></div>`;
@@ -680,21 +687,20 @@ S.play=()=>`<div class="play"><div class="ptop"><button type="button" class="bac
 const ALL=[['d','day'],['p','day'],['l','day'],['d','night'],['p','night'],['l','night']];
 const RACKS={
   setup:{main:S.setupBot},
-  'setup-more':[[S.setup2p,'p','day','2 Spieler, Variante A'],[()=>S.setup2p({}),'d','day','2 Spieler, Variante A'],[()=>S.setup2p({two:true,conflict:true}),'d','night','2 Spieler, Variante B, mit Eingabekonflikt'],[()=>S.setup2p({two:true}),'l','day','2 Spieler, Variante B'],[S.setupCustom,'p','night','Eigener Modus'],[S.setupPaused,'l','night','Aus der Pause: Regeln gesperrt'],[S.setupBots,'p','day','Bot vs Bot mit Farben'],[S.setupTour,'l','day','Turnierspiel: Eingabe je Spieler']],
+  'setup-more':[[S.setup2p,'p','day','2 Spieler'],[()=>S.setup2p({}),'d','day','2 Spieler'],[()=>S.setup2p({conflict:true}),'d','night','2 Spieler, mit Eingabekonflikt'],[()=>S.setup2p({conflict:true}),'p','day','2 Spieler, mit Eingabekonflikt'],[S.setupCustom,'p','night','Eigener Modus'],[()=>S.setupCustom({open:'Punkte'}),'d','day','Eigener Modus, Punkte geöffnet'],[()=>S.setupCustom({open:'Schwerkraft'}),'p','day','Eigener Modus, Schwerkraft geöffnet'],[S.nativeSel,'n','day','Ersatz mit nativem Auswahlfeld, ohne Symbole'],[S.setupPaused,'l','night','Aus der Pause: Regeln gesperrt'],[S.setupBots,'p','day','Bot vs Bot mit Farben'],[S.setupTour,'l','day','Turnierspiel: Eingabe je Spieler']],
   pause:{main:S.pause},
-  'pause-more':[[S.pauseList,'p','day','Variante A: Liste wie heute'],[S.pauseList,'l','night','Variante A: Liste wie heute'],[S.pauseCustom,'p','night','Eigener Modus, 2 Spieler'],[S.pauseOnline,'d','day','Online: eigene Pause mit Online-Zeile']],
+  'pause-more':[[S.pauseCustom,'p','night','Eigener Modus, 2 Spieler'],[S.pauseOnline,'d','day','Online: eigene Pause mit Online-Zeile']],
   result:{main:S.result},
-  'result-more':[[S.result,'d','day','Variante B: unten angedockt',{dock:true,scrim:false}],[S.result,'p','day','Variante B: unten angedockt',{dock:true,scrim:false}],[S.resultBot,'p','night','Gegen Bot verloren'],[S.resultTour,'l','day','Turnierspiel: nur „Zum Spielplan“']],
+  'result-more':[[S.resultBot,'p','night','Gegen Bot verloren'],[S.resultTour,'l','day','Turnierspiel: nur „Zum Spielplan“']],
   tsetup:{main:S.tsetup},
-  'tsetup-more':[[S.tsetup2,'p','day','Zwei Spieler: Start gesperrt'],[S.tsetup2,'l','night','Zwei Spieler: Start gesperrt']],
+  'tsetup-more':[[()=>S.tsetup({open:'Eingabe'}),'d','day','Eingabe von Spieler 1 geöffnet'],[()=>S.tsetup({open:'Sätze'}),'p','day','Sätze geöffnet'],[S.tsetup2,'p','day','Zwei Spieler: Start gesperrt'],[S.tsetup2,'l','night','Zwei Spieler: Start gesperrt']],
   bracket:{main:S.bracket},
-  'bracket-more':[[S.bracketDone,'d','day','Turnier beendet'],[S.bracketDone,'p','night','Turnier beendet'],[S.bracketDE,'d','night','Doppel-K.-o.'],[S.bracketTabs,'p','day','Variante B: Reiter']],
+  'bracket-more':[[S.bracketDone,'d','day','Turnier beendet'],[S.bracketDone,'p','night','Turnier beendet'],[S.bracketDE,'d','night','Doppel-K.-o.'],[S.bracketConfirm,'d','day','Abbrechen: Rückfrage'],[S.bracketConfirm,'p','night','Abbrechen: Rückfrage']],
   lobby:{main:S.lobby},
-  'lobby-more':[[S.lobbyM02,'d','day','Variante B: Lobby wie M02'],[S.lobbyM02,'p','day','Variante B: Lobby wie M02'],[S.lobbyM02,'l','night','Variante B: Lobby wie M02']],
   status:{main:S.statusRanked},
-  'status-more':[[S.statusHost,'p','day','Raum erstellt, warte auf Gegner'],[S.statusHost,'d','night','Raum erstellt, warte auf Gegner'],[S.statusFound,'l','day','Match gefunden (Gast)'],[S.statusQuickWait,'p','night','Quick-Match nach 20 s'],[S.statusSignin,'l','night','Ranked ohne Anmeldung'],[S.statusError,'p','day','Fehler mit Aktion']],
-  opause:{main:S.opause,opts:{dock:true,scrim:false}},
-  'opause-more':[[S.opauseAfk,'p','day','Inaktivitätswarnung',{dock:true,scrim:false}],[S.opauseNet,'l','night','Verbindung unterbrochen',{dock:true,scrim:false}],[S.opauseBoth,'d','day','Beide pausieren',{dock:true,scrim:false}],[S.opause,'p','night','Variante B: mittig mit Abdunklung']],
+  'status-more':[[S.statusRankedNone,'p','day','Ranked-Suche ohne Wertung'],[S.statusHost,'p','day','Raum erstellt, warte auf Gegner'],[S.statusHost,'d','night','Raum erstellt, warte auf Gegner'],[S.statusFound,'l','day','Match gefunden (Gast)'],[S.statusQuickWait,'p','night','Quick-Match nach 20 s'],[S.statusSignin,'l','night','Ranked ohne Anmeldung'],[S.statusError,'p','day','Fehler mit Aktion']],
+  opause:{main:S.opause},
+  'opause-more':[[S.opauseAfk,'p','day','Inaktivitätswarnung'],[S.opauseNet,'l','night','Verbindung unterbrochen'],[S.opauseBoth,'d','day','Beide pausieren']],
   oend:{main:S.oendRanked},
   'oend-more':[[S.oendDepWin,'p','day','Ranked: Gegner hat verlassen'],[S.oendDepLoss,'l','night','Ranked: du hast verlassen'],[S.oendRoom,'d','day','Raum-Match: Rematch möglich'],[S.oendVoid,'p','night','Ohne Wertung']],
   play:{main:S.play,opts:{raw:true}},
@@ -702,7 +708,7 @@ const RACKS={
 function figure(fn,size,time,cap,opts={}){
   const [w,h,name]=SIZES[size];
   const timeName=time==='night'?'Nacht':'Tag';
-  const frame=`<div class="frame" data-time="${time}" data-size="${size}" style="width:${w}px;height:${h}px">${SCENE}${opts.raw?fn():`${opts.scrim===false?'':'<div class="scrim"></div>'}<div class="stage${opts.dock?' dock':''}">${fn()}</div>`}</div>`;
+  const frame=`<div class="frame" data-time="${time}" data-size="${size}" style="width:${w}px;height:${h}px">${SCENE}${opts.raw?fn():`${opts.scrim===false?'':'<div class="scrim"></div>'}<div class="stage">${fn()}</div>`}</div>`;
   const inner=size==='d'?`<div class="scaler" style="width:calc(${w}px * var(--ds));height:calc(${h}px * var(--ds))">${frame.replace('class="frame"','class="frame" data-scaled')}</div>`:frame;
   return `<figure class="fig"><figcaption><b>${timeName}</b> · ${name} ${w} × ${h}${size==='d'?' <span class="dsnote">(verkleinert auf 50 %)</span>':''}${cap?` · ${cap}`:''}</figcaption>${inner}</figure>`;
 }
