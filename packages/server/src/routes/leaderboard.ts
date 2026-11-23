@@ -1,0 +1,23 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { ROUTES, type LeaderboardMe, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared';
+import type { AppDeps } from '../app';
+import { authenticate } from '../http/auth';
+
+/** Field by field: no e-mail, account id or profile id can reach the reply, whatever a store row carries. */
+const row = (r: LeaderboardRow): LeaderboardRow => ({ rank: r.rank, name: r.name, country: r.country, rating: r.rating, games: r.games, provisional: r.provisional, you: r.you });
+const mine = (m: LeaderboardMe): LeaderboardMe =>
+  m.state === 'listed' ? { state: 'listed', row: row(m.row) } : m.state === 'unrated' ? { state: 'unrated' } : { state: m.state, rating: m.rating, games: m.games };
+
+/**
+ * The ranked board (#1333): top 100 and the caller's own position. Signed-in only, through the same `authenticate` as
+ * `/account/board-entry`, and the same error bodies (surface `board`). `no-store`: `me` differs per caller. `rateLimit: false`
+ * like the other account reads (rating, board entry): a board read must not spend the device's sync budget.
+ */
+export function leaderboardRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+  app.get(ROUTES.leaderboard.path, { config: { rateLimit: false, surface: 'board' as const } }, async (req, reply): Promise<LeaderboardReply> => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    const board = await deps.store.leaderboard.read(proof, device);
+    return { top: board.top.map(row), me: mine(board.me), asOf: board.asOf };
+  });
+}

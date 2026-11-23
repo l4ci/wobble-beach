@@ -4,6 +4,7 @@ import { memoryBoardEntryStore } from './board-entry-store';
 import { memoryMatchStore } from './match-store';
 import { memoryLedgerStore } from './ledger';
 import { memoryRatingStore } from './rating';
+import { memoryLeaderboardStore } from './leaderboard';
 import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
@@ -47,6 +48,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   const boardEntries=memoryBoardEntryStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   const ratings=memoryRatingStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  const leaderboard=memoryLeaderboardStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced:id=>pendingDeletions.has(id)});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   // A settled ticket books its awards, then credits its quests (#1345), in the same write.
   const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2]);}};
@@ -71,6 +73,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     matches,
     ledger,
     ratings,
+    leaderboard,
     quests,
     shop,
     admin: {

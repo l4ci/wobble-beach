@@ -243,6 +243,16 @@ Die Route ist immer registriert, auch ohne `MATCH_VERIFY=1` (dann bleibt jede We
 
 **Speicherung.** Migration `022_ratings.sql` legt nur die Tabelle `ratings` an: eine Zeile je Konto mit gewertetem Spiel (`rating`, `games`, `updated_at`). Die Zeile hängt mit `ON DELETE CASCADE` an `accounts` und geht bei der Kontolöschung mit der Kontozeile in derselben `purge()`, auch bei der Wiederholung aus dem Löschjournal.
 
+### Bestenliste (#1333)
+
+| Route | Zugriff | Antwort |
+| --- | --- | --- |
+| `GET /leaderboard` | Sitzung und Geräteschlüssel (kein Budget je Gerät), `Cache-Control: no-store` | `{ top, me, asOf }`: höchstens 100 Zeilen `{ rank, name, country, rating, games, provisional, you }` und die eigene Position `me` (`listed` mit Zeile, `hidden`/`no-entry` mit `rating` und `games`, `unrated`) |
+
+Gelistet ist ein Konto nur mit Wertung (`ratings`), veröffentlichtem Eintrag (`board_entries.name` gesetzt) und `hidden = false`; ein Konto mit laufender Löschung nie. Nur gelistete Konten zählen für einen Rang. Ränge vergibt die Wertung allein, im Wettkampfstil (1, 2, 2, 4). Bei gleicher Wertung ordnen mehr Spiele zuerst, dann der ältere Eintrag (`updated_at`), dann die Konto-ID. Außerhalb der Top 100 trägt `me.row.rank` den echten Rang. Name und Flagge kommen aus dem Eintrag. `hidden` hat Vorrang vor fehlendem Eintrag. Die Antwort enthält keine E-Mail, Konto-ID oder Profil-ID. Fehler wie bei `/account/board-entry`: `401` ohne Sitzung oder Gerät, `410 cloud-deleted`, `503` solange die Cloud nicht bereit ist.
+
+Ohne Cache und ohne Index: Eine Abfrage (`packages/server/src/pg-leaderboard.ts`) ordnet bei jedem Lesen alle gelisteten Konten, in einem Snapshot für `top` und `me`. Ein Ergebnis zeigt sich also beim nächsten Lesen. Typen und `isLeaderboardReply` liegen in `packages/shared/src/protocol/leaderboard.ts`.
+
 ### Shopkäufe im Schattenbuch (#1344, #1341 Slice 2, dunkel)
 
 `POST /account/shop/purchases` nimmt `{ profileId, itemId, quoteVersion, requestId }` und bucht einen Kauf als Eintrag `purchase` mit dem negativen Preis als Gold (XP 0) im Schattenbuch; `ledger_balances` sinkt um den Preis. Die Route ist wie die Match-Routen nur mit `MATCH_VERIFY=1` registriert, braucht Sitzung, CSRF-Token und Gerät und hat ein Budget je Konto (30 Käufe pro Minute, 300 pro Stunde; darüber `429`). Kein Client ruft sie bisher auf (Slice 4).

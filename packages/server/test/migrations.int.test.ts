@@ -365,3 +365,46 @@ describe('migration 025 (shop purchases)', () => {
     expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
   });
 });
+
+/** Columns, constraints, indexes and triggers of the public schema, ordered by name: equal schemas compare equal whatever order built them. */
+async function schemaOf(pool: pg.Pool) {
+  const rows = async (sql: string) => (await pool.query(sql)).rows;
+  return {
+    columns: await rows("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name, column_name"),
+    constraints: await rows("SELECT conrelid::regclass::text AS tab, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY tab, conname"),
+    indexes: await rows("SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY tablename, indexname"),
+    triggers: await rows("SELECT tgrelid::regclass::text AS tab, tgname FROM pg_trigger WHERE NOT tgisinternal ORDER BY tab, tgname"),
+  };
+}
+
+// Production order (maintainer decision on #1331): main ships 024-026 before milestone M02 lands, so production applies 021 and 022
+// (and 023) to a database that already holds the later files. migrate() applies every missing file in name order; this checks that
+// the result has the same schema as a database built in name order, and that rows from before survive.
+describe('migration order of milestone M02 on production (021 and 022 after 024-026)', () => {
+  const held = {
+    'main today (024-026)': (f: string) => f < '021' || f >= '024',
+    'brief of #1333 (023-026)': (f: string) => f < '021' || f >= '023',
+  };
+  it.each(Object.entries(held))('applies the missing files onto a database that holds %s and ends with the name-order schema', async (_label, holds) => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const before = files.filter(holds), missing = files.filter(f => !holds(f));
+    expect(missing).toEqual(expect.arrayContaining(['021_ranked_tickets.sql', '022_ratings.sql']));
+    expect(await migrate(pool, await dirWith(before))).toEqual(before);
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('m@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('t1',$1,'online','{}',1,'v',1,2,'{}','{}')", [acc]);
+    await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','t1','match',5,10,1,3)", [acc]);
+    const entries = (await pool.query('SELECT * FROM ledger_entries')).rows;
+
+    expect(await migrate(pool)).toEqual(missing);
+    expect(await migrate(pool)).toEqual([]);
+    expect(await one(pool, "SELECT ranked FROM match_tickets WHERE id='t1'")).toEqual({ ranked: false });
+    expect((await pool.query('SELECT * FROM ledger_entries')).rows).toEqual(entries);
+    await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1020,1,1)', [acc]);
+
+    const reference = await freshDatabase();
+    expect(await migrate(reference)).toEqual(files);
+    expect(await schemaOf(pool)).toEqual(await schemaOf(reference));
+    expect((await pool.query('SELECT name FROM schema_migrations ORDER BY name')).rows).toEqual(files.map(name => ({ name })));
+  });
+});
