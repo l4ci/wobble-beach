@@ -84,6 +84,9 @@ export const enMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Quick match',
   'menu.online.friend': 'Invite a friend',
+  'menu.online.ranked': 'Ranked',
+  'menu.online.rankedSignIn': 'Sign in for Ranked',
+  'menu.online.leaderboard': 'Leaderboard',
 
   // match setup
   'menu.setup.settings': 'Settings',

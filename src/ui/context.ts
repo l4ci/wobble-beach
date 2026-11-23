@@ -91,7 +91,7 @@ export interface MatchParticipant {
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
 /** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
-export type LeaderboardFrom = 'profile' | 'lobby' | 'direct';
+export type LeaderboardFrom = 'profile' | 'play' | 'direct';
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {

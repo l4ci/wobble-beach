@@ -10,13 +10,6 @@ export const plOnline = {
   'online.join.codePlaceholder': "Kod",
   'online.join.codeAria': "Kod pokoju",
   'online.join.go': "DOŁĄCZ",
-  'online.quick.title': "Szybki mecz",
-  'online.quick.hint': "Zagraj z następną osobą szukającą meczu. Normalne tempo, jeden set.",
-  'online.quick.go': "ZNAJDŹ RYWALA",
-  'online.ranked.title': 'Ranked',
-  'online.ranked.hint': 'Mecz rankingowy, wymaga konta. Normalne tempo, jeden set.',
-  'online.ranked.go': 'GRAJ RANKED',
-  'online.ranked.leaderboard': 'Ranking',
   // ----- status -----
   'online.status.searching': "Szukanie rywala …",
   'online.status.rankedSearching': 'Szukanie rywala w Ranked …',

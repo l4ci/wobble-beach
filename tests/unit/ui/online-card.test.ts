@@ -1,115 +1,59 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MODE_SELECT_DEF, mountModeSelect } from '../../../src/ui/screens/mode-select';
+import { MODE_SELECT_DEF } from '../../../src/ui/screens/mode-select';
 import { onlineCardModel } from '../../../src/ui/components/online-card';
-import { ONLINE_STATUS_DEF } from '../../../src/ui/screens/online-status';
-import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
-import { ScreenRouter } from '../../../src/ui/router';
-import type { ScreenId } from '../../../src/config/screens';
-import type { UiContext } from '../../../src/ui/context';
+import { t as t$ } from '../../../src/i18n';
 import type { OnlineView } from '../../../src/config/online-view';
+import { playScreen as setup, SIGNED_IN, SIGNED_OUT } from './play-screen-dom';
+import type { AccountView } from '../../../src/ui/contracts/account';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-/** A small tree DOM: ids, classes, tags, `data-mode`, capture listeners and focus, enough for mode-select, the card and keyboard-nav. */
-class Node {
-  id = ''; className = ''; hidden = false; disabled = false; title = ''; textContent = '';
-  dataset: Record<string, string | undefined> = {};
-  style = {}; parent: Node | null = null; children: Node[] = [];
-  private listeners: { type: string; fn: (e: unknown) => void; capture: boolean }[] = [];
-  constructor(readonly tagName: string, private readonly doc: FakeDoc) {}
-  get classList() {
-    const set = new Set(this.className.split(' ').filter(Boolean));
-    return { contains: (c: string) => set.has(c), toggle: (c: string, on?: boolean) => { if (on ?? !set.has(c)) set.add(c); else set.delete(c); this.className = [...set].join(' '); }, add: (c: string) => { set.add(c); this.className = [...set].join(' '); }, remove: (c: string) => { set.delete(c); this.className = [...set].join(' '); } };
-  }
-  set innerHTML(html: string) { this.parse(html); }
-  insertAdjacentHTML(_where: string, html: string) { this.parse(html); }
-  /** Every tag becomes a child of the innermost open element; self-closing tags open nothing. The markup here has no void tags. */
-  private parse(html: string) {
-    const stack: Node[] = [this];
-    for (const m of html.matchAll(/<(\/?)([a-z0-9]+)([^>]*)>/g)) {
-      if (m[1]) { stack.pop(); continue; }
-      const node = this.doc.createElement(m[2].toUpperCase());
-      const attr = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(m[3])?.[1];
-      node.id = attr('id') ?? ''; node.className = attr('class') ?? '';
-      if (attr('data-mode')) node.dataset.mode = attr('data-mode');
-      if (/\shidden(\s|$)/.test(m[3])) node.hidden = true;
-      stack[stack.length - 1].append(node);
-      if (!m[3].trim().endsWith('/')) stack.push(node);
-    }
-  }
-  append(...nodes: Node[]) { for (const n of nodes) { n.parent = this; this.children.push(n); this.doc.index(n); } }
-  prepend(n: Node) { this.append(n); }
-  private all(): Node[] { return this.children.flatMap(c => [c, ...c.all()]); }
-  private matches(sel: string): boolean {
-    return sel.split(',').map(s => s.trim()).some(s => {
-      const m = /^([a-z]*)(?:#([\w-]+))?((?:\.[\w-]+)*)(?:\[data-mode="(\w+)"\])?$/.exec(s);
-      if (!m) return false;
-      return (!m[1] || this.tagName === m[1].toUpperCase()) && (!m[2] || this.id === m[2])
-        && m[3].split('.').filter(Boolean).every(c => this.classList.contains(c)) && (!m[4] || this.dataset.mode === m[4]);
-    });
-  }
-  querySelectorAll(sel: string): Node[] { return this.all().filter(n => n.matches(sel)); }
-  querySelector(sel: string): Node | null { return this.querySelectorAll(sel)[0] ?? null; }
-  closest(sel: string): Node | null {
-    for (let n: Node | null = this; n; n = n.parent) if (sel === '[hidden], [inert]' ? n.hidden : n.matches(sel)) return n;
-    return null;
-  }
-  contains(n: unknown): boolean { return n === this || this.all().includes(n as Node); }
-  addEventListener(type: string, fn: (e: unknown) => void, capture = false) { this.listeners.push({ type, fn, capture }); }
-  click() {
-    const path: Node[] = []; for (let n: Node | null = this; n; n = n.parent) path.push(n);
-    for (const n of [...path].reverse()) for (const l of n.listeners) if (l.type === 'click' && l.capture) l.fn({ target: this });
-    for (const n of path) for (const l of n.listeners) if (l.type === 'click' && !l.capture) l.fn({ target: this });
-  }
-  focus() { if (!this.closest('[hidden], [inert]')) this.doc.activeElement = this; }
-  setAttribute() {} removeAttribute() {} getAttribute() { return null; }
-  getBoundingClientRect() { return { left: 0, top: 0, right: 44, bottom: 44, width: 44, height: 44 }; }
-  scrollIntoView() {}
-}
-class FakeDoc {
-  activeElement: Node | null = null;
-  private ids = new Map<string, Node>();
-  createElement = (tag: string) => new Node(tag.toUpperCase(), this);
-  index(n: Node) { if (n.id) this.ids.set(n.id, n); for (const c of n.children) this.index(c); }
-  getElementById = (id: string) => this.ids.get(id) ?? null;
-}
-
-function setup() {
-  const doc = new FakeDoc();
-  vi.stubGlobal('document', doc);
-  vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible' }));
-  const menu = doc.createElement('div'); menu.id = 'menu'; doc.index(menu);
-  const status = doc.createElement('div'); status.id = 'm-online-status'; status.hidden = true;
-  status.innerHTML = '<button id="os-back"></button>'; menu.append(status);
-  menu.insertAdjacentHTML('beforeend', '<div id="m-online" hidden></div>');
-  const router = new ScreenRouter();
-  const quick = vi.fn(), statusRender = vi.fn(), openFrom = vi.fn();
-  const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
-  const ctx = {
-    session: { mode: 'bot', tour: { players: [] } }, query: { online: {} }, router, deviceEnv: () => env,
-    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick } },
-    screens: { matchSetup: { render: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: statusRender, openFrom } },
-  } as unknown as UiContext;
-  const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);
-  router.register(MODE_SELECT_DEF, modes.el);
-  router.register(ONLINE_STATUS_DEF, status);
-  router.show('m-sub');
-  const menuEl = { classList: { contains: () => false, add() {}, remove() {} } } as unknown as HTMLElement;
-  const keyboard = createMenuKeyboard(menuEl, router);
-  /** What the app does when Back pops the history entry of the search: the route `/play` shows `m-sub` and renders it. */
-  const popTo = (id: ScreenId) => { router.show(id); modes.render(); };
-  const $ = (id: string) => doc.getElementById(id)!;
-  const enter = () => keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
-  return { doc, $, modes, router, keyboard, quick, statusRender, openFrom, popTo, enter };
-}
+const ON = { shown: true, disabled: false }, OFF = { shown: false, disabled: false };
+const view = (account: typeof SIGNED_IN) => account as AccountView | null;
 
 describe('online card model', () => {
-  it('shows Quick-Match and Freund einladen, both enabled, in the default state', () => {
-    expect(onlineCardModel({} as OnlineView, null, 'ok')).toEqual({
-      state: 'default', quick: { shown: true, disabled: false }, friend: { shown: true, disabled: false },
-    });
+  it('signed in: Quick-Match, Ranked, Freund einladen and the leaderboard link, all enabled', () => {
+    expect(onlineCardModel({} as OnlineView, view(SIGNED_IN), 'ok')).toEqual({ state: 'default', quick: ON, ranked: ON, friend: ON, leaderboard: ON });
+  });
+  it('signed out with accounts on: Ranked stays visible and turns into sign-in; Quick-Match stays open to guests', () => {
+    expect(onlineCardModel({} as OnlineView, view(SIGNED_OUT), 'ok')).toEqual({ state: 'signed-out', quick: ON, ranked: ON, friend: ON, leaderboard: ON });
+  });
+  it.each([['no account service', null], ['accounts disabled', { enabled: false, session: null }]] as const)('accounts off (%s): no Ranked and no leaderboard link', (_name, account) => {
+    expect(onlineCardModel({} as OnlineView, view(account), 'ok')).toEqual({ state: 'accounts-off', quick: ON, ranked: OFF, friend: ON, leaderboard: OFF });
+  });
+});
+
+describe('online card: Ranked, leaderboard and lobby (#1426)', () => {
+  it('signed in: Ranked starts the ranked search from the play screen', () => {
+    const t = setup(SIGNED_IN);
+    expect(t.$('oc-ranked').textContent).toBe(t$('menu.online.ranked'));
+    t.$('oc-ranked').click();
+    expect(t.ranked).toHaveBeenCalledTimes(1);
+    expect(t.openFrom).toHaveBeenCalledWith('play');
+    expect(t.router.visible()).toBe('m-online-status');
+  });
+  it('signed out: Ranked reads "Für Ranked anmelden" and opens sign-in, never the ranked search', () => {
+    const t = setup(SIGNED_OUT);
+    expect(t.$('oc-ranked').hidden).toBe(false);
+    expect(t.$('oc-ranked').textContent).toBe(t$('menu.online.rankedSignIn'));
+    t.$('oc-ranked').click();
+    expect(t.signIn).toHaveBeenCalledTimes(1);
+    expect(t.ranked).not.toHaveBeenCalled();
+    expect(t.router.visible()).toBe('m-sub');
+  });
+  it.each([['no account service', null], ['accounts disabled', { enabled: false, session: null }]] as const)('accounts off (%s): Ranked and the leaderboard link are not rendered, Quick-Match is', (_name, account) => {
+    const t = setup(account);
+    expect(t.$('oc-ranked').hidden).toBe(true);
+    expect(t.$('oc-leaderboard').hidden).toBe(true);
+    expect(t.$('oc-quick').hidden).toBe(false);
+  });
+  it('Back from the lobby opened by Freund einladen lands on #oc-friend', () => {
+    const t = setup(SIGNED_IN);
+    t.$('oc-friend').click();
+    t.popTo('m-sub');
+    expect(t.doc.activeElement?.id, "expected '#oc-friend' to be the active element").toBe('oc-friend');
   });
 });
 
@@ -145,10 +89,13 @@ describe('online card: Quick-Match and cancel (#1426)', () => {
     expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.dataset.mode).toBe('bot');
   });
 
-  it('a later click on the play screen drops a pending return target', () => {
+  it('a later click on the play screen replaces a pending return target', () => {
     const t = setup();
     t.modes.returnFocus('oc-quick');
-    t.$('oc-friend').click();
+    t.modes.el.click();
     expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.dataset.mode).toBe('bot');
+    t.modes.returnFocus('oc-quick');
+    t.$('oc-friend').click();
+    expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.id).toBe('oc-friend');
   });
 });

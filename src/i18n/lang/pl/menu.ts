@@ -84,6 +84,9 @@ export const plMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Szybki mecz',
   'menu.online.friend': 'Zaproś znajomego',
+  'menu.online.ranked': 'Ranked',
+  'menu.online.rankedSignIn': 'Zaloguj się do Ranked',
+  'menu.online.leaderboard': 'Ranking',
 
   // match setup
   'menu.setup.settings': "Ustawienia",

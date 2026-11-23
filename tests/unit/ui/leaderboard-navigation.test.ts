@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
-import { mountOnlineLobby, type OnlineLobbyPorts } from '../../../src/ui/screens/online-lobby';
+import { playScreen, SIGNED_IN } from './play-screen-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {}, renderChipLabel() {} }));
@@ -38,7 +38,7 @@ function leaderboard(enabled: boolean | null) {
 }
 
 describe('leaderboard opener (#1388)', () => {
-  it.each(['profile', 'lobby', 'direct'] as const)('remembers %s as opener and hands it to Back', from => {
+  it.each(['profile', 'play', 'direct'] as const)('remembers %s as opener and hands it to Back', from => {
     const s = leaderboard(true);
     s.handle.show(from);
     expect(s.show).toHaveBeenCalledWith('m-leaderboard');
@@ -49,7 +49,7 @@ describe('leaderboard opener (#1388)', () => {
   });
   it('reads the board again on every open, so a settled match shows on the next visit', () => {
     const s = leaderboard(true);
-    s.handle.show('lobby');
+    s.handle.show('play');
     s.handle.show('profile');
     expect(s.refresh).toHaveBeenCalledTimes(2);
   });
@@ -60,31 +60,18 @@ describe('leaderboard opener (#1388)', () => {
   });
   it.each([false, null])('opens with the sign-in hint while the account service is off (enabled: %s)', enabled => {
     const s = leaderboard(enabled);
-    s.handle.show('lobby');
+    s.handle.show('play');
     expect(s.show).toHaveBeenCalledWith('m-leaderboard');
-    expect(s.handle.from()).toBe('lobby');
+    expect(s.handle.from()).toBe('play');
   });
 });
 
-describe('lobby leaderboard button (#1388)', () => {
-  function lobby(enabled: boolean | null) {
-    const dom = fakeDom();
-    const openLeaderboard = vi.fn();
-    const ctx = {
-      router: { show: vi.fn() }, screens: { onlineStatus: { render() {} } },
-      actions: { online: {}, openLeaderboard },
-      ...(enabled === null ? {} : { account: { view: { enabled } } }),
-    } as unknown as OnlineLobbyPorts;
-    dom.get('ol-leaderboard').hidden = false;
-    const handle = mountOnlineLobby(dom.root, ctx);
-    handle.render();
-    return { ...dom, openLeaderboard };
-  }
-  // Same rule as the Ranked play button beside it, which shows without the account API too (orchestrator relay round 24).
-  it.each([true, false, null])('is shown and opens the leaderboard with the lobby as opener (account enabled: %s)', enabled => {
-    const s = lobby(enabled);
-    expect(s.get('ol-leaderboard').hidden).toBe(false);
-    s.get('ol-leaderboard').fire('click');
-    expect(s.openLeaderboard).toHaveBeenCalledExactlyOnceWith('lobby');
+describe('leaderboard link on the Online card (#1426)', () => {
+  it('opens the leaderboard with the play screen as opener; Back to the play screen lands on #oc-leaderboard', () => {
+    const t = playScreen(SIGNED_IN);
+    t.$('oc-leaderboard').click();
+    expect(t.openLeaderboard).toHaveBeenCalledExactlyOnceWith('play');
+    t.popTo('m-sub');
+    expect(t.doc.activeElement?.id, "expected '#oc-leaderboard' to be the active element").toBe('oc-leaderboard');
   });
 });

@@ -36,7 +36,7 @@ const HTML = `<div id="m-sub" hidden>
 
 export const MODE_SELECT_DEF: ScreenDef = {
   id: 'm-sub', group: 'menu',
-  // One-shot return focus (`data-return-focus`): the button that started a cancelled search. `primary` consumes it; the first tile is the fallback.
+  // One-shot return focus (`data-return-focus`): the button that left this screen for a search, the lobby or the leaderboard. `primary` consumes it; the first tile is the fallback.
   primary: root => {
     const id = root.dataset.returnFocus;
     delete root.dataset.returnFocus;
@@ -48,7 +48,7 @@ export interface ModeSelectHandle extends ScreenHandle {
   /** Apply a setup destination in memory; only explicit user choices persist it. */
   openEvent?(): void;
   select(mode: GameMode, persist?: boolean): boolean;
-  /** Focus target for the next return to this screen (one-shot): set when a search starts here, read by `primary` and `render`. */
+  /** Focus target for the next return to this screen (one-shot): set when a card action leaves it, read by `primary` and `render`. */
   returnFocus(id: string): void;
 }
 
@@ -56,7 +56,7 @@ export interface ModeSelectHandle extends ScreenHandle {
 export interface ModeSelectPorts {
   weeklyEvent?: WeeklyEventPorts;
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openLeaderboard'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online'>;
@@ -64,7 +64,7 @@ export interface ModeSelectPorts {
   deviceEnv: UiContext['deviceEnv'];
 }
 
-/** Moduskarten ("Wie spielst du?"). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or opens the lobby. */
+/** Moduskarten ("Wie spielst du?"). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, opens the lobby or the leaderboard. */
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
@@ -80,14 +80,15 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     quick: event => { searchFrom('weekly-event-toggle'); events.quick(event); },
     host: event => { searchFrom('weekly-event-toggle'); events.host(event); },
   }, el) : null;
+  const showSearch = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
+  // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.
   const onlineCard = mountOnlineCard(cards, {
     view: () => ({ online: ctx.query.online, account: ctx.account?.view ?? null, reach: 'ok' }),
-    quick: () => {
-      searchFrom('oc-quick');
-      ctx.actions.online.quick();
-      ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status'));
-    },
-    friend: () => { select('online'); },
+    quick: () => { searchFrom('oc-quick'); ctx.actions.online.quick(); showSearch(); },
+    ranked: () => { searchFrom('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },
+    signIn: () => { ctx.account?.open(); },
+    friend: () => { returnFocus('oc-friend'); select('online'); },
+    leaderboard: () => { returnFocus('oc-leaderboard'); ctx.actions.openLeaderboard('play'); },
   });
   let preparedMode: GameMode | null = null;
   function select(mode: GameMode, persist = false): boolean {
@@ -122,7 +123,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     b.title = reason ?? t('menu.mode.2pSub');
     describeLock(b, $('m-sub-2p-reason'), reason);
-    // Back from a cancelled search: the starting button takes the focus for every input kind; `primary` covers the delayed keyboard refocus.
+    // Back from a search, the lobby or the leaderboard: the starting button takes the focus for every input kind; `primary` covers the delayed keyboard refocus.
     const back = el.dataset.returnFocus;
     if (back && !el.hidden) el.querySelector<HTMLElement>(`#${back}`)?.focus();
   }

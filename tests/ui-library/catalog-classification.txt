@@ -98,6 +98,8 @@ not-found composition
 onboarding composition
 online-afk-warning composition
 online-card composition
+online-card-accounts-off composition
+online-card-signed-out composition
 online-end composition
 online-end-afk composition
 online-end-departure composition

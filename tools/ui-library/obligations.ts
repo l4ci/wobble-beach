@@ -711,8 +711,6 @@ function account4(): Obligation[] {
     at(V, 'control:button#replay-close', 'back button', ['paused'], ['replay-viewer']),
     at(L, 'screen:m-online', 'online lobby', ['default', 'custom-rules'], ['online-lobby']),
     at(L, 'control:button#ol-back', 'back button', ['default'], ['online-lobby']),
-    at(L, 'control:button#ol-quick', 'primary button', ['default'], ['online-lobby']),
-    at(L, 'control:button#ol-ranked', 'primary button', ['default'], ['online-lobby']),
     at(L, 'control:button.chip', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
     at(L, 'control:button.chip@2', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
     at(L, 'control:button#ol-create', 'primary button', ['default', 'custom-rules'], ['online-lobby']),
@@ -755,7 +753,6 @@ function account4(): Obligation[] {
     at(LB, 'screen:m-leaderboard', 'leaderboard screen', ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
     at(LB, 'control:button#lb-retry', 'retry button', ['error'], ['leaderboard']),
     at(`${U}profile.ts`, 'control:button#pf-rank', 'header rank button', ['default', 'focus'], ['profile-rank']),
-    at(L, 'control:button#ol-leaderboard', 'secondary button', ['default'], ['online-lobby']),
     ...same(XL, 'LeaderboardView.status', ['off', 'signin', 'loading', 'ready', 'error'], 'leaderboard status', 'leaderboard'),
     ...same('src/storage/replay-codec.ts', 'ReplayVerdict', ['ok', 'checksum', 'invalid'], 'replay verdict', 'replays-verdict'),
   ];
@@ -886,7 +883,12 @@ export const obligations: readonly Obligation[] = [
   at(`${U}mode-select.ts`, 'control:button#m-sub-back', 'back button', ['all-modes'], ['mode-select']),
   at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament'], ['mode-select', 'mode-select-two-player-locked']),
   // Online card (#1426): Quick-Match and Freund einladen under the tiles.
-  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default'], ['online-card'])),
+  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out', 'accounts-off'], ['online-card', 'online-card-signed-out', 'online-card-accounts-off'])),
+  // Ranked and the leaderboard link (#1426 T2): signed in, signed out (Ranked opens sign-in); not rendered with accounts off.
+  ...['control:button#oc-ranked', 'control:button#oc-leaderboard'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out'], ['online-card', 'online-card-signed-out'])),
+  at(`${C}online-card.ts`, 'state:OnlineCardModel.state.default', 'online card state', ['default'], ['online-card']),
+  at(`${C}online-card.ts`, 'state:OnlineCardModel.state.signed-out', 'online card state', ['signed-out'], ['online-card-signed-out']),
+  at(`${C}online-card.ts`, 'state:OnlineCardModel.state.accounts-off', 'online card state', ['accounts-off'], ['online-card-accounts-off']),
   at('src/config/online-view.ts', 'state:OnlineReach.ok', 'online card reach', ['default'], ['online-card']),
 
   // --- Match setup ---
@@ -1062,7 +1064,7 @@ export const obligations: readonly Obligation[] = [
   ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
   ...['offline', 'unreachable'].map(reach => exclusion(`src/config/online-view.ts#state:OnlineReach.${reach}`, 'No producer yet: the app always passes ok until the reach flag of #1426 T3 lands, which maps these to online-card states.')),
   ...['play', 'lobby'].map(from => exclusion(`${U}online-status.ts#state:OnlineStatusOrigin.${from}`, 'Search origin recorded by openFrom(); it only selects the screen the direct-entry Back returns to (m-sub or m-online). The status markup is identical for every origin.')),
-  ...['profile', 'lobby', 'direct'].map(from => exclusion(`src/ui/context.ts#state:LeaderboardFrom.${from}`, 'Opener remembered by the leaderboard screen; it only selects where Back returns (closeParent and the direct-entry fallback). The leaderboard markup is identical for every opener.')),
+  ...['profile', 'play', 'direct'].map(from => exclusion(`src/ui/context.ts#state:LeaderboardFrom.${from}`, 'Opener remembered by the leaderboard screen; it only selects where Back returns (closeParent and the direct-entry fallback). The leaderboard markup is identical for every opener.')),
   ...['step1', 'step2', 'tour'].map(from => exclusion(`src/ui/context.ts#state:ProfileFrom.${from}`, 'Opener recorded by showProfile(); it only selects the screen Close returns to and the leave side effects. The profile markup is identical for every opener.')),
   ...['tour', 'onboarding', 'profile', 'tournamentSetup', 'settings', 'onlineLobby', 'matchSetup'].map(owner => exclusion(`src/ui/menu-nav.ts#state:ChipOwner.${owner}`, 'Return value of chipOwner() choosing which owning screen re-renders after a chip click. Chip markup is identical in every owner and is shown by that owner\'s own case.')),
   ...['menu', 'overlay'].map(group => exclusion(`src/ui/router.ts#state:ScreenGroup.${group}`, 'Router grouping that decides which sibling panel is hidden on show(); it has no markup, and every panel is covered by its own screen case.')),
@@ -1139,7 +1141,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
   kase('home-account-signed-in', 'account-signed-in'),
   // mode select and setup
-  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
+  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('online-card-signed-out', 'signed-out'), kase('online-card-accounts-off', 'accounts-off'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),

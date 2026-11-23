@@ -79,6 +79,9 @@ export const daMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Hurtigkamp',
   'menu.online.friend': 'Inviter en ven',
+  'menu.online.ranked': 'Ranked',
+  'menu.online.rankedSignIn': 'Log ind til Ranked',
+  'menu.online.leaderboard': 'Rangliste',
   // match setup
   'menu.setup.settings': "Indstillinger",
   'menu.setup.game': "Spil",

@@ -93,7 +93,7 @@ interface ProfileScreensInputs {
   context: Pick<UiContextGroup, 'uiCtx' | 'replayState'>;
   routing: Pick<RoutingGroup, 'router'>;
   account: Pick<AccountGroup, 'saveConflictGate' | 'identity'>;
-  menuScreens: Pick<MenuScreens, 'mainMenu' | 'pauseMenu' | 'onlineLobby'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
   menu: Pick<MenuGroup, 'menu'>;
   navigation: Pick<NavigationGroup, 'closePlayer'>;
   match: Pick<MatchGroup, 'navigation'>;
@@ -166,9 +166,10 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   replayService.setOpener(doc => { void openReplay(doc); });
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { h.menuScreens.mainMenu.render(); h.routing.router.show('m-step1'); });
-  // Back without a history entry to step onto (direct entry): the profile when opened from its header, else the lobby.
+  // Back without a history entry to step onto (direct entry): the profile when opened from its header, the play screen from its Online card, else the lobby.
   const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, from => {
     if (from === 'profile') { profileScreen.reopen(); return; }
+    if (from === 'play') { h.routing.router.show('m-sub'); h.menuScreens.modeSelect.render(); replay($('m-sub'), true); return; }
     h.routing.router.show('m-online'); h.menuScreens.onlineLobby.render(); replay($('m-online'), true);
   });
   onAccountCloudChange(() => {

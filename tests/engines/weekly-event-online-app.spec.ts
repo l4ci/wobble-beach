@@ -47,7 +47,7 @@ async function eventEntry(page: Page): Promise<string> {
 async function lobby(page: Page): Promise<void> {
   await page.click('#m-playbig'); await page.click('#oc-friend');
   await expect(page.locator('#m-online')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#ol-quick')).toBeVisible();
+  await expect(page.locator('#ol-create')).toBeVisible();
 }
 const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
 async function assertRealEvent(a: Awaited<ReturnType<typeof openApp>>, b: Awaited<ReturnType<typeof openApp>>, name: string) {

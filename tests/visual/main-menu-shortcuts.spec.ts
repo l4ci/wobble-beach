@@ -55,22 +55,19 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await shown(page, '#inv-back');
     });
 
-    test('online shortcut opens the same lobby by click, tap and keyboard @desktop @mobile', async ({ page, browserName }, info) => {
+    test('online shortcut opens the play screen on Quick-Match by click, tap and keyboard; no search starts @desktop @mobile', async ({ page, browserName }, info) => {
       const online = page.locator('#m-step1 [data-quick="online"]');
       await expect(online).not.toHaveClass(/dim/);
       await expect(online).toHaveText('Online');
+      const onQuick = async () => {
+        await shown(page, '#m-sub');
+        await expect(page.locator('#oc-quick')).toBeFocused();
+        await expect(page.locator('#m-online-status')).toBeHidden();
+      };
       await online.click();
-      await shown(page, '#m-online');
-      await expect(page.locator('#ol-speed .chip')).toHaveCount(2);
-      const lobby = await page.locator('#m-online').innerText();
-      await page.click('#ol-back');
-      await shown(page, '#m-step1');
-      await page.click('#m-playbig');
-      await page.click('#oc-friend');
-      await shown(page, '#m-online');
-      expect(await page.locator('#m-online').innerText()).toBe(lobby);
-      await page.click('#ol-back');
+      await onQuick();
       await page.click('#m-sub-back');
+      await shown(page, '#m-step1');
 
       // Reach the shortcut through native sequential keyboard navigation: Online follows the event chip, or Bot when the chip is hidden.
       await page.locator(await page.locator('#m-event').isVisible() ? '#m-event' : '[data-quick="bot"]').focus();
@@ -78,15 +75,13 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
       await expect(online).toBeFocused();
       await page.keyboard.press('Enter');
-      await shown(page, '#m-online');
-      expect(await page.locator('#m-online').innerText()).toBe(lobby);
+      await onQuick();
 
       if (info.project.use.hasTouch) {
-        await page.click('#ol-back');
+        await page.click('#m-sub-back');
         await shown(page, '#m-step1');
         await online.tap();
-        await shown(page, '#m-online');
-        expect(await page.locator('#m-online').innerText()).toBe(lobby);
+        await onQuick();
       }
     });
   });

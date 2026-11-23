@@ -27,16 +27,12 @@ const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => 
 // ---------------------------------------------------------------- Lobby
 const lobby: LibraryCase = {
   id: 'online-lobby', title: 'Online lobby · rules and join code', group: 'Screens',
-  description: `Quick match, the Ranked card, create-with-rules and join-by-code cards; custom rules reveal the editor and no longer show a no-rewards notice (custom matches are rewarded); the join button needs a complete code. ${NOTE}`,
+  description: `Create-with-rules and join-by-code cards (Quick-Match, Ranked and the leaderboard live on the Online card of the play screen); custom rules reveal the editor and no longer show a no-rewards notice (custom matches are rewarded); the join button needs a complete code. ${NOTE}`,
   sources: [src('online-lobby.ts', 'mountOnlineLobby / normalizeCode', '#m-online')], owners: ['m-online'],
   states: ['default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'], obligations,
   capabilities: 'Real lobby factory; typing and Enter are native.',
   expectations: [
-    { state: 'default', selector: '#ol-quick' },
-    { state: 'default', selector: '#ol-ranked-card .label', text: key('online.ranked.title') },
-    { state: 'default', selector: '#ol-ranked-card .olhint', text: key('online.ranked.hint') },
-    { state: 'default', selector: '#ol-ranked', text: key('online.ranked.go') },
-    { state: 'default', selector: '#ol-ranked-card #ol-leaderboard', text: key('online.ranked.leaderboard') },
+    { state: 'default', selector: '#ol-create-card #ol-create', absent: '#ol-quick, #ol-ranked, #ol-leaderboard' },
     { state: 'join-disabled', selector: '#ol-join:disabled' },
     { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row .inline-icon svg[aria-hidden="true"]', act: customOn },
     { state: 'no-rewards-notice', selector: '#ol-custom:not([hidden])', absent: '#ol-rewards', act: customOn },

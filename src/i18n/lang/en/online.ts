@@ -10,13 +10,6 @@ export const enOnline = {
   'online.join.codePlaceholder': 'Code',
   'online.join.codeAria': 'Room code',
   'online.join.go': 'JOIN',
-  'online.quick.title': 'Quick match',
-  'online.quick.hint': 'Play whoever searches next. Normal speed, one set.',
-  'online.quick.go': 'FIND AN OPPONENT',
-  'online.ranked.title': 'Ranked',
-  'online.ranked.hint': 'Rated match, account required. Normal speed, one set.',
-  'online.ranked.go': 'PLAY RANKED',
-  'online.ranked.leaderboard': 'Leaderboard',
   // ----- status -----
   'online.status.searching': 'Looking for an opponent …',
   'online.status.rankedSearching': 'Looking for a Ranked opponent …',

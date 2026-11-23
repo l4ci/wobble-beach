@@ -25,7 +25,7 @@
   /* 320px: "Tournament" needs the smaller name and a thinner tile padding to stay inside its tile. */
   @media (max-width:360px){.modebtn{padding:var(--space-2) 4px}.modebtn .mode-name{font-size:12px;letter-spacing:0}}
 
-  /* Online card (#1426): one row under the tiles, the same board look; Quick-Match and Freund einladen keep 44 px touch targets. */
+  /* Online card (#1426): one row under the tiles, the same board look; its buttons and the leaderboard link keep 44 px touch targets. */
   .online-card{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);box-sizing:border-box;padding:var(--space-2) var(--space-3);color:var(--ink);
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2)}
@@ -33,12 +33,18 @@
   #m-sub.fly-quick:not([hidden]) .online-card{animation-duration:.25s;animation-delay:0s}
   .online-card .oc-art{display:flex;font-size:32px;line-height:1}
   .online-card .oc-title{margin:0;font:400 18px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
-  .online-card .oc-acts{display:flex;gap:var(--space-2);flex:1 1 200px}
-  .online-card .btn{min-height:44px;flex:1 1 0;padding:3px var(--space-2)}
+  .online-card .oc-acts{display:flex;flex-wrap:wrap;gap:var(--space-2);flex:1 1 200px}
+  /* Equal widths while the labels fit in one row; a label that does not fit ("Für Ranked anmelden") wraps its button to the next row. */
+  .online-card .btn{min-height:44px;flex:1 1 0;min-width:max-content;padding:3px var(--space-2)}
+  .online-card [hidden]{display:none}
   .online-card .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
   .online-card .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
   .online-card .btn:disabled{opacity:.45;cursor:default}
-  /* 320px: the icon names the card; the title stays as its accessible name so both buttons share one row. */
+  /* Bestenliste: a small text link at the end of the card, like the profile's header rank. */
+  .online-card .oc-link{appearance:none;background:none;border:0;margin-left:auto;padding:0 var(--space-1);min-height:44px;border-radius:6px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+  .online-card .oc-link:hover{text-decoration-thickness:2px}
+  .online-card .oc-link:focus-visible,#menu.kb .online-card .oc-link:focus{outline:3px solid #fff;outline-offset:2px}
+  /* 320px: the icon names the card; the title stays as its accessible name so the buttons share one row. */
   @media (max-width:360px){.online-card .oc-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
   /* Low screens (375x667, 320x568, landscape): shorter tiles and gaps keep banner, tiles and card on one screen. */
   @media (max-height:700px){#m-sub > .cards{gap:var(--space-3)}.modebtn{height:72px;gap:var(--space-1)}.online-card{padding:4px var(--space-3)}}

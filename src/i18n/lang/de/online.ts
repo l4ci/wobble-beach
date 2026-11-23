@@ -8,13 +8,6 @@ export const deOnline = {
   'online.join.codePlaceholder': 'Code',
   'online.join.codeAria': 'Raum-Code',
   'online.join.go': 'BEITRETEN',
-  'online.quick.title': 'Quick-Match',
-  'online.quick.hint': 'Spiele gegen den Nächsten, der sucht. Normal, ein Satz.',
-  'online.quick.go': 'GEGNER SUCHEN',
-  'online.ranked.title': 'Ranked',
-  'online.ranked.hint': 'Gewertetes Spiel, nur mit Konto. Normal, ein Satz.',
-  'online.ranked.go': 'RANKED SPIELEN',
-  'online.ranked.leaderboard': 'Bestenliste',
   // ----- Status -----
   'online.status.searching': 'Suche Gegner …',
   'online.status.rankedSearching': 'Suche einen Ranked-Gegner …',
