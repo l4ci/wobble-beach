@@ -27,7 +27,7 @@ import type { OnboardDraft } from '../ui/screens/onboarding';
 import type { ProfileActions } from '../ui/context';
 import { localInputCapabilities } from '../ui/device';
 import { toast } from '../ui/components/toast';
-import { unlockToastSub } from '../ui/components/achievement-row';
+import { unlockToastNote } from '../ui/components/achievement-row';
 import { t } from '../i18n';
 import { cosmeticSetKey, seasonKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
@@ -255,7 +255,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     recentUnlocks.record(profileId, unlocks.map(u => u.id));
     const show = () => visibleFeatures(S).achievements;
     // A paying tier names its reward (#1406); the text is read when the toast fires, so purist mode drops it then.
-    for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: unlockToastSub(u.sub, visibleFeatures(S).progression ? u.gold : 0), show }), 600);
+    for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show }), 600);
   }
 
   /** Claim button (#1406): pays every open tier of `id` through the profile layer, saves the stats once and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */

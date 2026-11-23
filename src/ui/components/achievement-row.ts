@@ -47,7 +47,7 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${esc(ac.name)} · ${esc(sub)}${tierGold}</small>${bar}</div>${end}</div>`;
 }
 
-/** Second line of an unlock toast (#1406): a paying tier appends its reward ready to claim; `gold` 0 keeps the line. */
-export function unlockToastSub(sub: string, gold: number): string {
-  return gold > 0 ? `${sub} · ${t('screens.ach.rewardReady', { gold })}` : sub;
+/** Own line of an unlock toast (#1406): a paying tier names its reward ready to claim; `gold` 0 adds no line. */
+export function unlockToastNote(gold: number): string | undefined {
+  return gold > 0 ? t('screens.ach.rewardReady', { gold }) : undefined;
 }

@@ -183,7 +183,8 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await pickLang(page, 'English');
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
-  await names(['Settings', 'Wardrobe', 'Shop', 'Replays', 'Achievements']);
+  // The language change unlocks the hidden polyglot achievement, so its tier gold is open to claim and the entry name carries the count (#1406).
+  await names(['Settings', 'Wardrobe', 'Shop', 'Replays', 'Achievements · 1 reward to claim']);
   await expectIconTooltip(page, 'm-replays1', 'Replays');
 
   // Exercise CSS inheritance on every painted shape, including the shop.

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ACH, ownedCounts } from '../../../src/data/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { setLang, t } from '../../../src/i18n';
-import { achievementRow, unlockToastSub } from '../../../src/ui/components/achievement-row';
+import { achievementRow, unlockToastNote } from '../../../src/ui/components/achievement-row';
 import type { ProfileStats } from '../../../src/config/types';
 
 afterEach(() => setLang('de'));
@@ -58,7 +58,7 @@ describe('1406 achievement row: claim button and tier gold', () => {
 
   it('the unlock toast line appends the reward only for a paying tier', () => {
     setLang('en');
-    expect(unlockToastSub('Wins · 1', 20)).toBe('Wins · 1 · Reward ready: 20 gold');
-    expect(unlockToastSub('Gold · 500', 0)).toBe('Gold · 500');
+    expect(unlockToastNote(20)).toBe('Reward ready: 20 gold');
+    expect(unlockToastNote(0)).toBeUndefined();
   });
 });

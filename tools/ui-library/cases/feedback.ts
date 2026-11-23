@@ -15,7 +15,7 @@ export const feedback: LibraryCase[] = [
       { state: 'text-toast', selector: '#toast.show .toast-item:not(.achtoast)', text: 'Wobble Beach', act: () => click('button[data-toast="text"]') },
       { state: 'achievement-toast', selector: '#toast.show .achtoast .tt', text: 'Achievement', act: () => click('button[data-toast="achievement"]') },
       // #1406: an unlock that pays names its reward; a claim confirms the gold.
-      { state: 'reward-toast', selector: '#toast.show .achtoast .ts', text: () => t('screens.ach.rewardReady', { gold: 50 }), act: () => click('button[data-toast="reward"]') },
+      { state: 'reward-toast', selector: '#toast.show .achtoast .tn', text: () => t('screens.ach.rewardReady', { gold: 50 }), act: () => click('button[data-toast="reward"]') },
       { state: 'claimed-toast', selector: '#toast.show .achtoast .tt', text: () => t('screens.ach.claimedTitle', { gold: 70 }), act: () => click('button[data-toast="claimed"]') },
       ...(['warning', 'purchase', 'quest'] as const).map(kind => ({ state: `${kind}-toast`, selector: '#toast .achtoast .ic svg[aria-hidden="true"]', act: () => click(`button[data-toast="${kind}"]`) })),
       { state: 'three-stacked', selector: '#toast .toast-item:nth-child(3)', act: () => click('button[data-toast="stack"]') },
@@ -23,7 +23,7 @@ export const feedback: LibraryCase[] = [
       { state: 'dismissed', selector: 'button[data-toast="text"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="text"]'); click('#toast .toast-item'); } },
     ],
     async mount({ card }) {
-      const [{ toast, holdToastTimers }, { unlockToastSub }] = await Promise.all([import('../../../src/ui/components/toast'), import('../../../src/ui/components/achievement-row')]);
+      const [{ toast, holdToastTimers }, { unlockToastNote }] = await Promise.all([import('../../../src/ui/components/toast'), import('../../../src/ui/components/achievement-row')]);
       const root = specimen(card, 'toast()');
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
@@ -35,7 +35,7 @@ export const feedback: LibraryCase[] = [
           for (let el = document.querySelector<HTMLButtonElement>('#toast .toast-item'); el; el = document.querySelector<HTMLButtonElement>('#toast .toast-item')) el.click();
           if (kind === 'text') toast('Wobble Beach · Your profile changes have been saved.');
           else if (kind === 'achievement') toast({ ic: 'achievement:trophy', title: 'Achievement', sub: 'Fixture' });
-          else if (kind === 'reward') toast({ ic: 'achievement:trophy', title: 'Achievement', sub: unlockToastSub('Fixture', 50) });
+          else if (kind === 'reward') toast({ ic: 'achievement:trophy', title: 'Achievement', sub: 'Fixture', note: unlockToastNote(50) });
           else if (kind === 'claimed') toast({ ic: 'achievement:trophy', title: t('screens.ach.claimedTitle', { gold: 70 }), sub: 'Fixture' });
           else if (kind === 'warning') toast({ ic: 'mark:warning', title: 'Not enough gold', sub: 'Cap' });
           else if (kind === 'purchase') toast({ ic: 'mark:shopping', title: 'Purchased', sub: 'Cap' });

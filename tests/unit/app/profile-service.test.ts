@@ -93,7 +93,7 @@ describe('Screensaver watching through the host path', () => {
     expect(S.lastAwards).toEqual([null, null]);
     await afterToasts();
     // The first screensaver tier pays 20 gold (#1406): the toast names the reward ready to claim.
-    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ sub: 'Screensaver · 10 min · Belohnung bereit: 20 Gold' }));
+    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ sub: 'Screensaver · 10 min', note: 'Belohnung bereit: 20 Gold' }));
     S.profile = other;
     watchedMatch(12);
     expect(await repo.loadStats(other.id)).toMatchObject({ botWatchSeconds: 12, games: 0 });
@@ -1304,6 +1304,7 @@ describe('1406 achievement claim through the profile service', () => {
     expect(achToasts('goldearned')).toHaveLength(1);
     const rewardWord = t('screens.ach.rewardReady', { gold: 1 }).split(':')[0]!;
     expect(achToasts('goldearned')[0]!.sub).not.toContain(rewardWord);
+    expect(achToasts('goldearned')[0]!.note).toBeUndefined();
     expect(profileActions.claimAchievement('goldearned')).toBe(0);
     expect(S.stats[p.id].gold).toBe(510);
   });
@@ -1313,14 +1314,14 @@ describe('1406 achievement claim through the profile service', () => {
     profileService.secret('sun', 10);
     await afterToasts();
     const sun = () => vi.mocked(toast).mock.calls.map(([c]) => c).filter(c => typeof c !== 'string' && c.ic === ACH.find(a => a.id === 'sun')!.ic);
-    expect(sun().at(-1)).toMatchObject({ sub: expect.stringContaining(t('screens.ach.rewardReady', { gold: 50 })) });
+    expect(sun().at(-1)).toMatchObject({ note: t('screens.ach.rewardReady', { gold: 50 }) });
     vi.mocked(toast).mockClear();
     S.purist = true;
     try {
       S.stats[p.id].secret = {};
       profileService.secret('sun', 10);
       await afterToasts();
-      expect(sun().at(-1)).toMatchObject({ sub: expect.not.stringContaining(t('screens.ach.rewardReady', { gold: 50 })) });
+      expect(sun().at(-1)).toMatchObject({ note: undefined });
     } finally { S.purist = false; }
   });
 });
