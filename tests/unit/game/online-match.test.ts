@@ -170,24 +170,36 @@ describe('OnlineMatch', () => {
     return h;
   }
 
-  it('1332 AC-3 a ranked 0:0 match counts a departure once the first stride (tick 30) is verified: the leaver loses', () => {
+  it('1332 AC-3 a ranked 0:0 match counts a departure once the server can rate it: the leaver loses', () => {
     const left = rankedHost(29);
     left.channel.deliver({ t: 'leave', match: HS.seed });
     expect(left.m.view()).toMatchObject({ phase: 'ended', endReason: 'left', departureEnd: { winner: 0, sets: [0, 0], score: [0, 0] } });
     expect(left.m.tick(left.tickDeps)).toEqual([{ kind: 'departure', outcome: { kind: 'departure', id: '4242:departure', winner: 0, evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } }]);
-    const lost = rankedHost(29, () => false);
+    const lost = rankedHost(119, () => false);
     lost.m.linkLost(); lost.clock.ms = RECONNECT_MS;
     expect(lost.m.tick(lost.tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 1 } }]);
     expect(lost.m.view()).toMatchObject({ phase: 'ended', endReason: 'disconnected', departureEnd: { winner: 1, score: [0, 0] } });
   });
 
-  // The server rates it from a mutual state at tick 30 (rating-contract "1332 a ranked 0:0 quit at tick 30"): both sides agree.
-  it('1332 a ranked 0:0 quit between tick 30 and 119 counts on the client, as the server rates it', () => {
+  // A quit uploads the leaver's final checkpoint (tick 30): the server rates it (rating-contract "1332 a ranked 0:0 quit at tick 30").
+  // The leaver's own side is profile-service "1332 a local ranked leave".
+  it('1332 a ranked 0:0 quit between tick 30 and 119 counts for the staying seat, as the server rates it', () => {
     for (const verified of [29, 59, 89]) {
       const h = rankedHost(verified);
       h.channel.deliver({ t: 'leave', match: HS.seed });
       expect(h.m.tick(h.tickDeps), `verified ${verified}`).toMatchObject([{ kind: 'departure', outcome: { winner: 0, evidence: { score: [0, 0] } } }]);
     }
+  });
+
+  // A silent leaver sent no checkpoint before tick 120: the server voids it (rating-contract "1332 a silent ranked 0:0 leaver").
+  it('1332 a silent ranked 0:0 departure between tick 30 and 119 counts on neither side; from tick 119 on, on both', () => {
+    const departures = (verified: number) => {
+      const stayer = rankedHost(verified, () => true, () => true), leaver = rankedHost(verified, () => false);
+      for (const h of [stayer, leaver]) { h.m.linkLost(); h.clock.ms = RECONNECT_MS; }
+      return [stayer.m.tick(stayer.tickDeps), leaver.m.tick(leaver.tickDeps)];
+    };
+    for (const verified of [29, 59, 89, 118]) expect(departures(verified), `verified ${verified}`).toEqual([[], []]);
+    expect(departures(119)).toMatchObject([[{ kind: 'departure', outcome: { winner: 0 } }], [{ kind: 'departure', outcome: { winner: 1 } }]]);
   });
 
   it('1332 AC-2 a ranked 0:0 departure before the first stride is verified, and any unranked 0:0 departure, stay uncounted', () => {

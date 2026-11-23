@@ -345,7 +345,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   function recordLocalDeparture(): void {
     void afkSettlement.track();
     if (S.mode !== 'online' || !matchLiveness(S).live) return;
-    if (!departureCounts(S.online, match)) return;
+    if (!departureCounts(S.online, match, 'quit')) return;
     void afkSettlement.record({ kind: 'departure', id: `${S.online.seed}:departure`, winner: S.online.side === 0 ? 1 : 0, evidence: evidenceOf(match) });
   }
 
