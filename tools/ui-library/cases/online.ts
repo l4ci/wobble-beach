@@ -13,7 +13,8 @@ const src = (file: string, symbol: string, selector?: string): SourceRef => ({ f
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
-const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin', 'unreachable'];
+// `signin` stays last: the failures case ends on it, and t4.spec.ts presses its sign-in button.
+const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'unreachable', 'signin'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 };
 
@@ -105,8 +106,11 @@ const statusCases: LibraryCase[] = [
 
 /** A Ranked search that has waited `ms` already (the status screen reads `performance.now()`). */
 const ranked = (ms: number) => setConn({ phase: 'waiting', quick: true, ranked: true, searchSince: performance.now() - ms });
-/** A new Ranked search whose own-rating read answers `r` (the line appears once the read settles). */
-const rankedRating = (r: RatingRead, ms = 5_000) => (): void => { cur().setRating(r); ranked(ms)(); };
+/**
+ * A new Ranked search whose own-rating read answers `r` (the line appears once the read settles). The search ends first:
+ * two acts in a row can read the same coarse `performance.now()`, and the screen reads the rating only once per search start.
+ */
+const rankedRating = (r: RatingRead, ms = 5_000) => (): void => { cur().setRating(r); setConn({})(); ranked(ms)(); };
 const rankedCase = status('online-status-ranked', 'Online status · Ranked search', 'A Ranked search shows the elapsed time, the own rating under it (or "no rating yet"; hidden when the read fails) and no bot or share offer; from 30 s it offers Quick match as an explicit choice.', ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error'], [
   { state: 'ranked-waiting', selector: '#os-title', text: key('online.status.rankedSearching'), act: ranked(5_000) },
   { state: 'ranked-waiting', selector: '#os-detail', text: '0:0' },
