@@ -107,7 +107,7 @@ describe('1126 Lobby home', () => {
     const m = mount({ id: 'p', inventory: [] }, {
       view: () => ({ state, status: 'saved', pendingReceiptIds: pending }),
       subscribe: listener => { update = () => listener(); return () => {}; },
-      refresh: async () => {}, retry: async () => {},
+      refresh: async () => {}, retry: async () => {}, claim: async () => 0,
     });
     expect(m.d.get('m-quests').innerHTML).toContain('class="quest-saving"');
     expect(m.d.get('m-quests').innerHTML).not.toContain('class="quest-check"');

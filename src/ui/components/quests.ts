@@ -9,6 +9,7 @@ import { mountRichHelpTip } from './help-tip';
 import { QUEST_CHECK, QUEST_COIN, questIcon, questSavingMark, type QuestSavingMark } from './quest-icons';
 import { questHelpHtml, questParamName } from './quest-help';
 import { tabRow } from './tab-row';
+import { GOLD_COIN } from './gold-chip';
 
 export interface QuestPorts {
   session: Pick<SessionView, 'profile' | 'profiles'>;
@@ -35,13 +36,18 @@ function tickCountdown(root: HTMLElement, ctx: QuestPorts): void {
 function goal(q: QuestInstance): string {
   return t(questGoalKey(q.typeId), { name: questParamName(q) });
 }
+/** A finished quest without a receipt waits for its claim (#1408); a receipt still saving is `complete-pending`. */
 function questPhase(q: QuestInstance, pending: readonly string[]) {
-  return q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress >= q.target ? 'complete-pending' : q.progress > 0 ? 'in-progress' : 'open';
+  return q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress >= q.target ? 'claimable' : q.progress > 0 ? 'in-progress' : 'open';
+}
+/** The claim button of a finished quest (#1408): the achievement claim look (coin and amount); the aria-label names goal and gold. */
+function claimButton(q: QuestInstance, label: string): string {
+  return `<button type="button" class="ach-claim quest-claim" data-quest-claim="${esc(q.id)}" aria-label="${esc(t('quests.claimAria', { n: q.gold, name: label }))}">${GOLD_COIN}<span aria-hidden="true">${q.gold}</span></button>`;
 }
 function row(q: QuestInstance, pending: readonly string[]): string {
   const phase = questPhase(q, pending);
   const label = goal(q);
-  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row"><div class="quest-goal"><strong>${esc(label)}</strong><b class="quest-gold">${esc(t('quests.gold', { n: q.gold }))}</b><span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div><div class="quest-progress-label"><span>${q.progress} / ${q.target}</span>${phase === 'credited' ? `<span class="quest-credit">✓ ${esc(t('quests.credited', { n: q.gold }))}</span>` : phase === 'complete-pending' ? `<span class="quest-pending">${esc(t('quests.pending'))}</span>` : ''}</div><div class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
+  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row"><div class="quest-goal"><strong>${esc(label)}</strong>${phase === 'claimable' ? claimButton(q, label) : `<b class="quest-gold">${esc(t('quests.gold', { n: q.gold }))}</b>`}<span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div><div class="quest-progress-label"><span>${q.progress} / ${q.target}</span>${phase === 'credited' ? `<span class="quest-credit">✓ ${esc(t('quests.credited', { n: q.gold }))}</span>` : phase === 'complete-pending' ? `<span class="quest-pending">${esc(t('quests.pending'))}</span>` : ''}</div><div class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
 }
 /** One line: icon, name, progress as numbers and a thin bar, gold, then the help button. Icon, coin and check are decoration; status and amount are text for screen readers. */
 export function questLineRow(q: QuestInstance, pending: readonly string[], savingMark: QuestSavingMark = 'clock'): string {
@@ -49,7 +55,7 @@ export function questLineRow(q: QuestInstance, pending: readonly string[], savin
   const label = goal(q);
   const status = phase === 'credited' ? t('quests.credited', { n: q.gold }) : phase === 'complete-pending' ? t('quests.pending') : '';
   const gold = t('quests.gold', { n: q.gold });
-  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line"><div class="quest-main">${questIcon(q.typeId)}<strong class="quest-name" data-fit data-fit-min="12" title="${esc(label)}">${esc(label)}</strong><span class="quest-prog">${phase === 'credited' ? QUEST_CHECK : phase === 'complete-pending' ? questSavingMark(savingMark) : ''}<span class="quest-count">${q.progress} / ${q.target}</span><span class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></span>${status ? `<span class="sr-only quest-status">${esc(status)}</span>` : ''}</span><b class="quest-gold">${QUEST_COIN}<span aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span></b><span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
+  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line"><div class="quest-main">${questIcon(q.typeId)}<strong class="quest-name" data-fit data-fit-min="12" title="${esc(label)}">${esc(label)}</strong><span class="quest-prog">${phase === 'credited' ? QUEST_CHECK : phase === 'complete-pending' ? questSavingMark(savingMark) : ''}<span class="quest-count">${q.progress} / ${q.target}</span><span class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></span>${status ? `<span class="sr-only quest-status">${esc(status)}</span>` : ''}</span>${phase === 'claimable' ? claimButton(q, label) : `<b class="quest-gold">${QUEST_COIN}<span aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span></b>`}<span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
 }
 function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boolean, scope: string, line: boolean): string {
   if (!id) return `<p data-quest-state="no-profile">${esc(t('quests.noProfile'))}</p>`;
@@ -71,7 +77,8 @@ const markup = new WeakMap<HTMLElement, string>();
 function paint(root: HTMLElement, html: string, period: Period, onTab: (period: Period) => void): void {
   const changed = markup.get(root) !== html;
   const active = document.activeElement as HTMLElement | null;
-  const selector = active && root.contains(active) ? active.id ? `#${active.id}` : active.dataset.questRetry ? '[data-quest-retry]' : null : null;
+  // A pressed claim button leaves with its row: focus moves to the next claim button, else the close button.
+  const selector = active && root.contains(active) ? active.id ? `#${active.id}` : active.dataset.questRetry ? '[data-quest-retry]' : active.dataset.questClaim ? '[data-quest-claim]' : null : null;
   if (changed) {
     root.innerHTML = html;
     markup.set(root, html);
@@ -91,14 +98,25 @@ function paint(root: HTMLElement, html: string, period: Period, onTab: (period: 
       { id: 'weekly', label: t('quests.weekly'), controls: `${root.id}-list`, elId: `${root.id}-tab-weekly` },
     ], period, id => onTab(id as Period));
   }
-  if (changed && selector) (root.querySelector<HTMLElement>(selector) ?? root.querySelector<HTMLElement>('#quest-close'))?.focus();
+  // The close button belongs to the quest card around the list (the screen), not to the list root.
+  if (changed && selector) (root.querySelector<HTMLElement>(selector) ?? root.closest('.cv')?.querySelector<HTMLElement>('#quest-close'))?.focus();
 }
 function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null): void {
   root.addEventListener('click', event => {
-    const control = (event.target as Element | null)?.closest<HTMLElement>('[data-quest-retry]');
+    const control = (event.target as Element | null)?.closest<HTMLElement>('[data-quest-retry],[data-quest-claim]');
     if (!control || !root.contains(control)) return;
     const id = selected();
-    if (id) void ctx.quests?.retry(id).catch(() => {
+    if (!id) return;
+    const instanceId = control.dataset.questClaim;
+    if (instanceId) {
+      // One press per button: the row repaints once the claim is queued; a late press after the reset pays nothing and only repaints.
+      // Marked, not disabled: a disabled button drops keyboard focus before the repaint can hand it on.
+      if (control.dataset.claiming) return;
+      control.dataset.claiming = '1';
+      void ctx.quests?.claim(id, instanceId).catch(() => { /* A failed save shows as status 'error' with its retry. */ });
+      return;
+    }
+    void ctx.quests?.retry(id).catch(() => {
       // The service publishes persistence failures as status 'error'; retry owns no second UI message.
     });
   });
@@ -145,6 +163,12 @@ export function questSummary(state: QuestState | null, pending: readonly string[
 export function questOpenCount(state: QuestState | null): number | null {
   if (!state) return null;
   return [...state.daily.quests, ...state.weekly.quests].filter(quest => quest.progress < quest.target).length;
+}
+
+/** Current daily and weekly quests that are finished and wait for their claim (#1408); null means the board is not available. */
+export function questClaimCount(state: QuestState | null): number | null {
+  if (!state) return null;
+  return [...state.daily.quests, ...state.weekly.quests].filter(quest => quest.progress >= quest.target && !quest.receipt).length;
 }
 
 /** Only persisted receipts count as credited; reaching the target alone can still be saving. */
