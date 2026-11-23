@@ -1211,7 +1211,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks'),
   kase('online-lobby', 'default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'),
   kase('online-status-phases', 'idle', 'waiting', 'connecting', 'found', 'failed'),
-  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin', 'unreachable'),
+  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'unreachable', 'signin'),
   kase('online-status-ranked', 'ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error'),
   kase('online-status-views', 'quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'),
   kase('online-match-phases', 'idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'),
