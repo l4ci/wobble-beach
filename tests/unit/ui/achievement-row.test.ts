@@ -17,14 +17,15 @@ describe('1406 achievement row: claim button and tier gold', () => {
     const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, ON);
     expect(html).toContain('class="achr claimable"');
     expect(html).toContain('<button type="button" class="ach-claim" data-claim="wins"');
-    expect(html).toContain(t('screens.ach.claim', { gold: 70 }));
+    expect(html).toContain('<span aria-hidden="true">70</span></button>');   // compact: coin and amount, the label says the rest
     expect(html).toContain(`aria-label="${t('screens.ach.claimAria', { gold: 70, name: ach('wins').name })}"`);
     expect(html).not.toContain('class="mark"');
   });
 
   it('the progress line names the next tier gold; a claimed row keeps its check mark', () => {
     const html = achievementRow(ach('wins'), stats({ wins: 20, achClaims: { wins: 2 } }), owned, ON);
-    expect(html).toContain('· +100');
+    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+100</span>');
+    expect(html).toContain(`<span class="sr-only">${t('screens.common.gold', { n: 100 })}</span>`);
     expect(html).not.toContain('ach-claim');
     expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
   });
@@ -32,20 +33,20 @@ describe('1406 achievement row: claim button and tier gold', () => {
   it('goldearned shows neither an amount nor a claim', () => {
     const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
     expect(html).not.toContain('ach-claim');
-    expect(html).not.toContain(' · +');
+    expect(html).not.toContain('ach-gold');
   });
 
   it('claiming disabled (pause preview) keeps the amount but drops the button', () => {
     const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { gold: true, claim: false });
     expect(html).not.toContain('ach-claim');
-    expect(html).toContain('· +100');
+    expect(html).toContain('ach-gold');
   });
 
   it('purist (no progression): no amount and no button, even with claim set', () => {
     for (const opts of [{}, { gold: false, claim: true }]) {
       const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, opts);
       expect(html).not.toContain('ach-claim');
-      expect(html).not.toContain(' · +');
+      expect(html).not.toContain('ach-gold');
     }
   });
 

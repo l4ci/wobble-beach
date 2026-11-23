@@ -55,12 +55,12 @@ export const stats: LibraryCase[] = [
   },
   {
     ...meta, id: 'stats-achievement-claim', title: 'Stats · achievement rewards to claim',
-    description: `#1406: a row with unclaimed tiers shows a claim button with the gold in place of the mark; the progress line names the next tier's gold. Lifetime gold (goldearned) pays nothing: check mark, no amount. A claim pays through the real profile function and the row turns back to its mark; a focused button hands focus to the next claim. Opened from the pause list the stats are a running preview: no claim buttons. ${NOTE}`,
+    description: `#1406: a row with unclaimed tiers (wins: tiers 1 and 2 of 4) shows a compact claim button, coin and amount, in place of the mark; its accessible name says "claim N gold for <name>". The compact size keeps a phone row's title whole. The progress line names the next tier's gold with a small coin. Lifetime gold (goldearned) pays nothing: check mark, no amount. A claim pays through the real profile function and the row turns back to its mark; a focused button hands focus to the next claim. Opened from the pause list the stats are a running preview: no claim buttons. ${NOTE}`,
     states: ['row-claimable', 'tier-gold', 'unpaid', 'claimed', 'claim-focus', 'pause-no-claim'],
     obligations: ['The unlock toast with its reward line and the claim toast are shown by feedback-toast; the open-claim badge on the home entry by home-ach-claims.'],
     expectations: [
-      { state: 'row-claimable', selector: '#pf-ach .achr.claimable[data-ach="wins"] button.ach-claim[data-claim="wins"][aria-label]', text: () => t('screens.ach.claim', { gold: 70 }) },
-      { state: 'tier-gold', selector: '#pf-ach .achr[data-ach="wins"] small', text: '· +100' },
+      { state: 'row-claimable', selector: '#pf-ach .achr.claimable[data-ach="wins"] button.ach-claim[data-claim="wins"][aria-label] .gold-icon + span', text: '70' },
+      { state: 'tier-gold', selector: '#pf-ach .achr[data-ach="wins"] small .ach-gold:has(.gold-icon)', text: '+100' },
       { state: 'unpaid', selector: '#pf-ach .achr:not(.locked)[data-ach="goldearned"] .mark[aria-label]', absent: '#pf-ach [data-claim="goldearned"]' },
       { state: 'claimed', selector: '#pf-ach .achr:not(.claimable)[data-ach="wins"] .mark[aria-label]', absent: '#pf-ach [data-claim="wins"]', act: () => click('#pf-ach button[data-claim="wins"]') },
       // Touches, not wins: a state's act may run after the claimed state's. Either way the next claim in list order is smashes.

@@ -206,7 +206,6 @@ export const frScreens = {
   "screens.ach.progress": "{pct} pour cent vers le prochain palier",
   "screens.ach.markDone": "atteint",
   "screens.ach.markLocked": "verrouillé",
-  "screens.ach.claim": "Prendre {gold}",
   "screens.ach.claimAria": "Prendre {gold} or pour {name}",
   "screens.ach.claimedTitle": "+{gold} or",
   "screens.ach.rewardReady": "Récompense prête : {gold} or",

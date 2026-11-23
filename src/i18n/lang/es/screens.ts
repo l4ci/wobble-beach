@@ -206,7 +206,6 @@ export const esScreens = {
   'screens.ach.progress': '{pct} por ciento hacia la siguiente categoría',
   'screens.ach.markDone': 'alcanzado',
   'screens.ach.markLocked': 'bloqueado',
-  'screens.ach.claim': "Cobrar {gold}",
   'screens.ach.claimAria': "Cobrar {gold} de oro por {name}",
   'screens.ach.claimedTitle': "+{gold} de oro",
   'screens.ach.rewardReady': "Recompensa lista: {gold} de oro",

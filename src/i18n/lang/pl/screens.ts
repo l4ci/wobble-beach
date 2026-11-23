@@ -216,7 +216,6 @@ export const plScreens = {
   'screens.ach.progress': "{pct} procent do następnego stopnia",
   'screens.ach.markDone': "zdobyte",
   'screens.ach.markLocked': "zablokowane",
-  'screens.ach.claim': "Odbierz {gold}",
   'screens.ach.claimAria': "Odbierz {gold} złota za {name}",
   'screens.ach.claimedTitle': "+{gold} złota",
   'screens.ach.rewardReady': "Nagroda czeka: {gold} złota",

@@ -216,7 +216,6 @@ export const enScreens = {
   'screens.ach.progress': '{pct} percent to the next tier',
   'screens.ach.markDone': 'reached',
   'screens.ach.markLocked': 'locked',
-  'screens.ach.claim': "Claim {gold}",
   'screens.ach.claimAria': "Claim {gold} gold for {name}",
   'screens.ach.claimedTitle': "+{gold} gold",
   'screens.ach.rewardReady': "Reward ready: {gold} gold",

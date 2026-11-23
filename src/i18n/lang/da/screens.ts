@@ -206,7 +206,6 @@ export const daScreens = {
   'screens.ach.progress': "{pct} procent til næste trin",
   'screens.ach.markDone': "opnået",
   'screens.ach.markLocked': "låst",
-  'screens.ach.claim': "Hent {gold}",
   'screens.ach.claimAria': "Hent {gold} guld for {name}",
   'screens.ach.claimedTitle': "+{gold} guld",
   'screens.ach.rewardReady': "Belønning klar: {gold} guld",

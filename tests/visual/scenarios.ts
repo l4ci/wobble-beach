@@ -136,6 +136,36 @@ const settleMenuScene = async (page: Page) => {
   await tick(page, 25);
 };
 
+/** #1406: saved stats with open achievement claims (games at tier 2, nothing claimed), then a fresh boot reads them. */
+const withOpenClaims = async (page: Page) => {
+  await page.evaluate(() => {
+    const key = 'bv.stats.prof0001', stats = JSON.parse(localStorage.getItem(key)!);
+    stats.games = 60; delete stats.achClaims;
+    localStorage.setItem(key, JSON.stringify(stats));
+  });
+  await page.reload(); await waitForBuildBoot(page, 30_000);
+  await page.evaluate(() => window.__wbDebug!.pinDaytime('noon'));
+  await tick(page, 5);
+};
+/**
+ * #1406: a claim button must never squeeze a row title into a break inside a word (phone card of 390px).
+ * Every space-separated word of every row title must lie on one line: a word split across lines has two client rects.
+ */
+const expectWholeTitles = async (page: Page) => {
+  const broken = await page.evaluate(() => [...document.querySelectorAll('#pf-ach .achr b')].flatMap(b => {
+    const node = b.firstChild;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return [];
+    const text = node.textContent ?? '', out: string[] = [];
+    for (const m of text.matchAll(/\S+/g)) {
+      const range = document.createRange(); range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length);
+      const tops = new Set([...range.getClientRects()].map(r => Math.round(r.top)));
+      if (tops.size > 1) out.push(m[0]);
+    }
+    return out;
+  }));
+  expect(broken, 'achievement titles broken inside a word').toEqual([]);
+};
+
 const openModes = async (page: Page) => {
   await click(page, '#m-playbig');
   await tick(page, 2);
@@ -510,8 +540,22 @@ export const SCENARIOS: Scenario[] = [
         await expect(page.locator(`#pf-ach [data-ach="${id}"]`)).not.toHaveClass(/locked/);
       }
       await page.locator('#pf-ach [data-ach="polyglot"]').scrollIntoViewIfNeeded();
+      await expectWholeTitles(page);
     },
   })),
+  // #1406: a claim button on a normal tiered row (games at tier 2, unclaimed) and the open-claim badge on the home entry.
+  ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => [
+    { name: 'stats-ach-claim', preset: 'player', viewport, compare: 'ref', run: async page => {
+      await withOpenClaims(page); await openStats(page, 'ach');
+      await expect(page.locator('#pf-ach .achr[data-ach="games"] button.ach-claim')).toBeVisible();
+      await expectWholeTitles(page);
+    } },
+    { name: 'main-menu-ach-badge', preset: 'player', viewport, compare: 'ref', run: async page => {
+      await withOpenClaims(page);
+      await expect(page.locator('#m-ach1-badge')).toBeVisible();
+      await settleMenuScene(page);
+    } },
+  ]),
   { name: 'stats-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openStats(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: async page => {

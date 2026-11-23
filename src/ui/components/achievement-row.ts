@@ -17,7 +17,8 @@ const LOCK = '<svg class="lk" viewBox="0 0 16 16" aria-hidden="true"><rect x="3"
  *
  * With `gold` (progression visible, #1406) the progress line names the next tier's gold, and a row with unclaimed
  * tiers shows a claim button in place of the mark when `claim` is set too (not from the pause list, whose stats are
- * a running preview). The button carries `data-claim` with the achievement id; the screen delegates the click.
+ * a running preview). The button is compact (coin and amount, so a phone row keeps its title whole); its aria-label
+ * carries the full wording. It has `data-claim` with the achievement id; the screen delegates the click.
  */
 export interface AchievementRowOpts { gold?: boolean; claim?: boolean }
 export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: OwnedCounts, opts: AchievementRowOpts = {}): string {
@@ -31,7 +32,9 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
   const title = (prev ?? tiers[0])?.[1] ?? '';
   const nextGold = opts.gold && !maxed ? achTierGold(ac, tier + 1) : 0;
-  const sub = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)} → ${next?.[1] ?? ''}${nextGold > 0 ? ` · +${nextGold}` : ''}`;
+  const sub = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)} → ${next?.[1] ?? ''}`;
+  // The next tier's gold: coin and amount drawn, the screen reader hears "N gold" instead (#1406).
+  const tierGold = nextGold > 0 ? ` · <span class="ach-gold"><span aria-hidden="true">+${nextGold}</span>${GOLD_COIN}<span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span>` : '';
   const dots = tiers.length > 1
     ? `<span class="pips" role="img" aria-label="${t('screens.ach.tierOf', { n: tier, total: tiers.length })}">${tiers.map((_, k) => `<i${k < tier ? ' class="on"' : ''}></i>`).join('')}</span>`
     : '';
@@ -39,9 +42,9 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const reached = tier > 0;
   const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned) : 0;
   const end = open > 0
-    ? `<button type="button" class="ach-claim" data-claim="${ac.id}" aria-label="${esc(t('screens.ach.claimAria', { gold: open, name: ac.name }))}">${GOLD_COIN}<span>${esc(t('screens.ach.claim', { gold: open }))}</span></button>`
+    ? `<button type="button" class="ach-claim" data-claim="${ac.id}" aria-label="${esc(t('screens.ach.claimAria', { gold: open, name: ac.name }))}">${GOLD_COIN}<span aria-hidden="true">${open}</span></button>`
     : `<span class="mark" role="img" aria-label="${t(reached ? 'screens.ach.markDone' : 'screens.ach.markLocked')}">${reached ? CHECK : LOCK}</span>`;
-  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${esc(ac.name)} · ${esc(sub)}</small>${bar}</div>${end}</div>`;
+  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${esc(ac.name)} · ${esc(sub)}${tierGold}</small>${bar}</div>${end}</div>`;
 }
 
 /** Second line of an unlock toast (#1406): a paying tier appends its reward ready to claim; `gold` 0 keeps the line. */
