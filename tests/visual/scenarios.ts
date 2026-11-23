@@ -99,8 +99,9 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         await page.routeWebSocket(/.*/, () => {});
       }
       if (screen === 'modes') await openModes(page);
-      else await openSetup(page, screen === 'room' ? 'online' : screen);
-      if (screen === 'room') await click(page, '#ol-quick');
+      // Online has no tile: the lobby opens from the Online card, Quick-Match (room) starts there too (#1426).
+      else if (screen === 'online' || screen === 'room') { await openModes(page); await click(page, screen === 'room' ? '#oc-quick' : '#oc-friend'); await tick(page, 2); }
+      else await openSetup(page, screen);
       await setViewport(page, layout === 'desktop' ? { width: 1280, height: 800 }
         : layout === 'compact' ? { width: 844, height: 390 } : layout === 'short' ? { width: 844, height: 240 } : { width: 390, height: 844 });
       if (layout === 'short') {
@@ -114,7 +115,7 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         });
       }
       await page.mouse.move(0, 0);
-      await page.addStyleTag({ content: '#m-sub .modebtn{opacity:1;transform:none}' });
+      await page.addStyleTag({ content: '#m-sub :is(.modebtn,.online-card){opacity:1;transform:none}' });
       await tick(page, 1);
     },
   })));
@@ -562,7 +563,7 @@ export const SCENARIOS: Scenario[] = [
     await openModes(page);
     await page.mouse.move(0, 0);
     // capture() disables animations; retain cardIn's final state rather than the initial opacity:0.
-    await page.addStyleTag({ content: '#m-sub .modebtn { opacity: 1; transform: none; }' });
+    await page.addStyleTag({ content: '#m-sub :is(.modebtn, .online-card) { opacity: 1; transform: none; }' });
   } },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
   { ...setup('setup-bot-custom', 'bot'), compare: 'ref', run: async page => {

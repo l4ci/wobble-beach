@@ -4,7 +4,7 @@ import type { OnlineView } from '../../../src/config/online-view';
 import { quickBarModel } from '../../../src/ui/screens/online-quick-bar';
 
 const view = (over: Partial<OnlineView['conn']> = {}, names: [string, string] = ['Ann', 'Ben']): OnlineView => ({
-  side: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
+  reach: 'ok', side: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: names[0], color: 'Orange', country: 'XX', level: null }, { name: names[1], color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '', afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }],
   conn: { phase: 'waiting', role: 'host', code: 'K7QD', error: null, pairType: null, rematch: { mine: false }, quick: true, alternatives: true, background: true, acceptLeft: null, ranked: false, searchSince: 0, ...over },
 });

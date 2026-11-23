@@ -28,7 +28,7 @@ import { onlineConn, type OnlineConnOps } from './online-conn';
 import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkCutoffLimit, afkResendDue, afkSide, createAfk, lapseIfPlayedOn, noteCross, noteProgress, observeActivity, playedOn, takeSnapshot } from './online-afk';
 import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
-import type { OnlineView } from '../config/online-view';
+import type { OnlineReach, OnlineView } from '../config/online-view';
 import type { ScoredAfk, ScoredDeparture } from './online-terminal';
 import type { AppState, OnlineEnd, Session } from './state';
 import type { TickDeps } from './session';
@@ -632,6 +632,8 @@ export const onlineView = (s: Pick<Session, 'online'>): OnlineView => s.online;
 export interface OnlineMatch {
   /** The live state as the deep-readonly view the screens read (live, not a copy); the pause figures are derived from the control on every read. */
   view(): OnlineView;
+  /** The only writer of `S.online.reach`: whether the online server can be reached, as the client last saw it. */
+  setReach(r: OnlineReach): void;
   /** The only writer of `S.online.conn`: the way to the other side, before and after a match. */
   readonly conn: OnlineConnOps;
   start(o: OnlineStart): void;
@@ -669,6 +671,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
   if (!m) {
     m = {
       view: () => onlineView(app.session),
+      setReach: r => { app.session.online.reach = r; },
       conn: onlineConn(app),
       start: opts => startOnline(app, opts),
       tick: deps => tick(app, deps),

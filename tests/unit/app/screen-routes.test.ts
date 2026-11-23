@@ -139,7 +139,7 @@ describe('stats screen routes', () => {
     expect(g.openLeaderboard).not.toHaveBeenCalled();
     expect(g.notice).toHaveBeenCalledTimes(1);
   });
-  it.each([['m-step1', 'direct'], ['m-online', 'lobby'], ['m-profile', 'profile']] as const)('from %s, /leaderboard opens with the opener %s (#1388)', (previous, from) => {
+  it.each([['m-step1', 'direct'], ['m-online', 'direct'], ['m-sub', 'play'], ['m-profile', 'profile']] as const)('from %s, /leaderboard opens with the opener %s (#1388, #1426)', (previous, from) => {
     const f = routeFixture();
     f.setVisible(previous);
     f.routes.apply(at('/leaderboard'), 'history');

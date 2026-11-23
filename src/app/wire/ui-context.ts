@@ -28,7 +28,7 @@ export interface UiContextGroup {
 
 interface UiContextInputs {
   core: AppCore;
-  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard'>;
+  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
   routing: Pick<RoutingGroup, 'router' | 'screenNav' | 'wardrobe' | 'setPurist'>;
@@ -79,6 +79,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     account: accountContext(h),
     board: { view: () => h.account.board.view(), setHidden: v => h.account.board.setHidden(v), choose: id => h.account.board.choose(id) },
     leaderboard: { view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts) },
+    rating: h.account.rating,
     quests,
     recentUnlocks,
     statsPreview: { running: runningStats },

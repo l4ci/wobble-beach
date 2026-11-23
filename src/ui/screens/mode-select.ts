@@ -10,6 +10,7 @@ import { describeLock } from '../components/lock-reason';
 import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
 import { modeIcon, type ModeIconId } from '../components/mode-icons';
+import { mountOnlineCard } from '../components/online-card';
 import { insertScreen, type ScreenHandle } from './types';
 
 /** One tile: icon and name. The one-line subtitle is the tile's title (the 2-player tile's title is its lock reason while locked). */
@@ -28,7 +29,6 @@ const HTML = `<div id="m-sub" hidden>
         ${tile('bots', 'bots', 'menu.mode.bots', 'menu.mode.botsSub')}
         ${tile('2p', '2p', 'menu.mode.2p', 'menu.mode.2pSub')}
         ${tile('tournament', 'tournament', 'menu.mode.tour', 'menu.mode.tourSub')}
-        ${tile('online', 'online', 'menu.mode.onlineMatch', 'menu.mode.onlineSub')}
       </div>
     </div>
     <span class="sr-only" id="m-sub-2p-reason"></span>
@@ -36,30 +36,61 @@ const HTML = `<div id="m-sub" hidden>
 
 export const MODE_SELECT_DEF: ScreenDef = {
   id: 'm-sub', group: 'menu',
-  primary: root => root.querySelector<HTMLElement>('.modebtn'),
+  // One-shot return focus (`data-return-focus`): the button that left this screen for a search, the lobby or the leaderboard. `primary` consumes it; the first tile is the fallback.
+  primary: root => {
+    const id = root.dataset.returnFocus;
+    delete root.dataset.returnFocus;
+    return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? root.querySelector<HTMLElement>('.modebtn');
+  },
 };
 
 export interface ModeSelectHandle extends ScreenHandle {
   /** Apply a setup destination in memory; only explicit user choices persist it. */
   openEvent?(): void;
   select(mode: GameMode, persist?: boolean): boolean;
+  /** Focus target for the next return to this screen (one-shot): set when a card action leaves it, read by `primary` and `render`. */
+  returnFocus(id: string): void;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ModeSelectPorts {
   weeklyEvent?: WeeklyEventPorts;
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings'>;
-  screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'tournamentSetup'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openLeaderboard'>;
+  screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
+  query: Pick<UiContext['query'], 'online'>;
+  account?: UiContext['account'];
   deviceEnv: UiContext['deviceEnv'];
 }
 
-/** Moduskarten ("Wie spielst du?"). A mode click opens match setup or tournament setup. */
+/** Moduskarten ("Wie spielst du?"). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, opens the lobby or the leaderboard. */
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
-  const weeklyEvent = ctx.weeklyEvent ? mountWeeklyEventEntry(el.querySelector<HTMLElement>('.cards')!, ctx.weeklyEvent, el) : null;
+  const returnFocus = (id: string): void => { el.dataset.returnFocus = id; };
+  // Any later click on this screen starts something else: a stale target must not win the next return.
+  el.addEventListener('click', () => { delete el.dataset.returnFocus; }, true);
+  /** A search started here returns here on cancel, with the focus on the button that started it. */
+  const searchFrom = (id: string): void => { returnFocus(id); ctx.screens.onlineStatus.openFrom('play'); };
+  const cards = el.querySelector<HTMLElement>('.cards')!;
+  const events = ctx.weeklyEvent;
+  const weeklyEvent = events ? mountWeeklyEventEntry(cards, {
+    ...events,
+    quick: event => { searchFrom('weekly-event-toggle'); events.quick(event); },
+    host: event => { searchFrom('weekly-event-toggle'); events.host(event); },
+  }, el) : null;
+  const showSearch = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
+  // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.
+  const onlineCard = mountOnlineCard(cards, {
+    view: () => ({ online: ctx.query.online, account: ctx.account ?? null }),
+    quick: () => { searchFrom('oc-quick'); ctx.actions.online.quick(); showSearch(); },
+    ranked: () => { searchFrom('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },
+    signIn: () => { ctx.account?.open(); },
+    friend: () => { returnFocus('oc-friend'); select('online'); },
+    leaderboard: () => { returnFocus('oc-leaderboard'); ctx.actions.openLeaderboard('play'); },
+    retry: () => { ctx.actions.online.retryReach(); },
+  });
   let preparedMode: GameMode | null = null;
   function select(mode: GameMode, persist = false): boolean {
     if (mode === 'online') {   // never a saved mode: the match sets it when it starts
@@ -88,11 +119,15 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
     weeklyEvent?.render();
+    onlineCard.render();
     const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     b.title = reason ?? t('menu.mode.2pSub');
     describeLock(b, $('m-sub-2p-reason'), reason);
+    // Back from a search, the lobby or the leaderboard: the starting button takes the focus for every input kind; `primary` covers the delayed keyboard refocus.
+    const back = el.dataset.returnFocus;
+    if (back && !el.hidden) el.querySelector<HTMLElement>(`#${back}`)?.focus();
   }
   applyI18n(el); render();
-  return { el, def: MODE_SELECT_DEF, render, select, openEvent: () => weeklyEvent?.open() };
+  return { el, def: MODE_SELECT_DEF, render, select, returnFocus, openEvent: () => weeklyEvent?.open() };
 }

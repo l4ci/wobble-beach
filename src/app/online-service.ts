@@ -51,7 +51,8 @@ export function failureOf(e: unknown): OnlineFailure {
       case 'queue-full': return 'queue-full';
       case 'room-expired': return 'room-expired';
       case 'ranked-pass': case 'ranked-failed': return 'ranked';
-      default: return 'no-direct';   // timeout, ICE, or a signaling server that cannot be reached
+      case 'signaling-closed': return 'unreachable';
+      default: return 'no-direct';   // timeout, ICE, or the peer that left
     }
   }
   if (e instanceof QuickNobody) return 'nobody';
@@ -144,7 +145,8 @@ interface OnlineAttemptState {
 }
 type OnlineAttempt = Attempt<OnlineAttemptState>;
 
-export interface OnlineService extends OnlineActions {
+/** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
+export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   currentEvent(): Promise<WeeklyEventDescriptor>;
   eventNow(): number;
   /** Called at the confirmed game-over boundary, once per runner. */
@@ -303,7 +305,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   let rankedTicker: ReturnType<typeof setInterval> | undefined;
   const stopRankedTicker = (): void => { if (rankedTicker !== undefined) { clearInterval(rankedTicker); rankedTicker = undefined; } };
 
+  /** The last search, room or join the player started: what Retry on the search screen runs again. */
+  let lastStart: (() => void) | null = null;
+
   function reset(): void {
+    // A new attempt is the new "last online attempt": an earlier unreachable server no longer counts. Offline stays the browser's.
+    if (o.reach === 'unreachable') match.setReach('ok');
     stopRankedTicker();
     clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
     events.cancel(); selectedEvent = null; roomEvent = null;
@@ -321,11 +328,16 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (quick.searching && selectedEvent && !eventAdmits(selectedEvent, 'searching', events.now())) e = new EventConnectError('event-expired');
     reportFailure(g, e);
     stopRankedTicker();
-    if (c.ranked) e = new RankedFailed();   // whatever went wrong, the player taps Ranked again
+    // The signalling server closed on us. A socket that never opened never reached the server: unreachable, in a search too.
+    // Only a search socket that opened and closed with nobody seated is the queue that ran out (`QuickNobody`).
+    const closed = failureOf(e) === 'unreachable', neverOpened = closed && !signal.opened;
+    const unreachable = closed && (!quick.searching || signal.paired || neverOpened);
+    if (unreachable) match.setReach('unreachable');
+    if (c.ranked && !unreachable) e = new RankedFailed();   // whatever else went wrong, the player taps Ranked again
     if (quick.searching) {
-      const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired;
+      const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired && !neverOpened;
       const retry = !(e instanceof EventConnectError) && (!selectedEvent || eventAdmits(selectedEvent, 'searching', events.now()))
-        && !lonely && !c.ranked && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
+        && !lonely && !neverOpened && !c.ranked && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
       if (retry) { const next = attempts.supersede(); quick.clearWatchdog(); quick.clearAccepts(); startQuickAttempt(next); return; }
       if (lonely) e = new QuickNobody();
       quick.stopSearch(); quick.clearWatchdog();
@@ -605,7 +617,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     eventNow: events.now,
     endPause() { match.endPause(); d.changed(); },
     dropLink() { attempts.current().run(r => r.link?.close()); },
+    retry() { lastStart?.(); },
     host(rules, playlist) {
+      lastStart = () => api.host(rules, playlist);
       reset();
       const g = attempts.current();
       match.conn.hosting();
@@ -618,6 +632,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       });
     },
     quick(playlist) {
+      lastStart = () => api.quick(playlist);
       reset();
       const g = attempts.current();
       match.conn.quick(); quick.startSearch();   // the alternatives timer survives a failed try (the attempt is superseded); reset() clears it
@@ -627,6 +642,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       });
     },
     ranked() {
+      lastStart = () => api.ranked();
       reset();
       if (!tickets?.usable()) { match.conn.failed('signin'); d.changed(); return; }
       const g = attempts.current();
@@ -648,6 +664,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       d.changed();
     },
     join(code, fromLink = false) {
+      lastStart = () => api.join(code, fromLink);
       reset();
       const g = attempts.current();
       g.run(r => { r.viaLink = fromLink; });

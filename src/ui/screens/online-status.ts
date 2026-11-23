@@ -15,6 +15,7 @@ import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
 import { mountSpinner } from '../components/spinner';
 import type { AccountUi } from '../contracts/account';
+import type { RatingPorts, RatingRead } from '../contracts/online';
 import { insertScreen, type ScreenHandle } from './types';
 
 /** What a failed connection says; follows the active language. */
@@ -82,6 +83,8 @@ export interface StatusModel {
   canQuickInstead: boolean;
   /** Ranked needs an account: the way to sign in. */
   canSignIn: boolean;
+  /** The server could not be reached: Retry runs the same search, room or join again. */
+  canRetry: boolean;
 }
 
 /** From this long unpaired the Ranked search offers Quick match (a choice of the player, never automatic). */
@@ -107,11 +110,11 @@ export function statusModel(v: OnlineView, showLevel: boolean, now?: number): St
 
 function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, canQuickInstead: false, canSignIn: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, canQuickInstead: false, canSignIn: false, canRetry: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
-      return { ...base, title: onlineErrorText(error), canReload: error === 'version', canSignIn: error === 'signin' };
+      return { ...base, title: onlineErrorText(error), canReload: error === 'version', canSignIn: error === 'signin', canRetry: error === 'unreachable' };
     }
     case 'waiting':
       if (conn.quick) {
@@ -144,6 +147,7 @@ const HTML = `<div id="m-online-status" hidden>
       <div class="olcard">
         <div class="ostitle" id="os-title" role="status"></div>
         <div class="osdetail" id="os-detail"></div>
+        <div id="os-rating" hidden></div>
         <div class="oscode" id="os-code" hidden></div>
         <div class="osurl" id="os-url" hidden>
           <input id="os-url-box" type="text" readonly spellcheck="false" aria-labelledby="os-detail">
@@ -159,6 +163,7 @@ const HTML = `<div id="m-online-status" hidden>
         <button class="go" id="os-reload" data-i18n="online.status.reload" hidden></button>
         <button class="btn" id="os-quick-instead" data-i18n="online.status.quickInstead" hidden></button>
         <button class="go" id="os-signin" data-i18n="online.status.signIn" hidden></button>
+        <button class="go" id="os-retry" data-i18n="online.status.retry" hidden></button>
       </div>
     </div>
     <div class="ws-overlay" id="os-spinner" hidden></div>
@@ -171,14 +176,34 @@ export interface OnlineStatusPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'online'>;
   query: Pick<SessionQuery, 'online'>;
-  screens: Pick<ScreenRegistry, 'onlineLobby'>;
+  screens: Pick<ScreenRegistry, 'onlineLobby' | 'modeSelect'>;
   session: SessionView;
   /** Ranked without an account: the way to the account screen. Absent where accounts are off. */
   account?: Pick<AccountUi, 'open'>;
+  /** The own rating under the Ranked timer. Absent where accounts are off: no line. */
+  rating?: RatingPorts;
+}
+
+/** The rating line of a Ranked search; null hides it (a failed read never blocks the search). */
+export function ratingLine(r: RatingRead): string | null {
+  if (r.state === 'unrated') return t('online.rating.unrated');
+  if (r.state === 'error') return null;
+  return t(r.provisional ? 'online.rating.provisional' : 'online.rating.rated', { rating: Math.round(r.rating).toLocaleString(getLang()) });
+}
+
+/** The Ranked search a rating belongs to (its start time); null while no Ranked search waits. */
+const rankedSearch = (v: OnlineView): number | null => (v.conn.ranked && v.conn.phase === 'waiting' ? v.conn.searchSince : null);
+
+/** Where a search started: the play screen (`m-sub`: Online card, weekly event) or the lobby (`m-online`). */
+export type OnlineStatusOrigin = 'play' | 'lobby';
+
+export interface OnlineStatusHandle extends ScreenHandle {
+  /** Records where the next search starts; the local Back returns there. Unset, Back returns to the lobby. */
+  openFrom(origin: OnlineStatusOrigin): void;
 }
 
 /** Waiting, connecting, "Match found" with both looks and the host's rules, and the errors. Reads `query.online`, writes nothing. */
-export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): ScreenHandle {
+export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): OnlineStatusHandle {
   const el = insertScreen(root, ONLINE_STATUS_DEF.id, HTML);
   applyI18n(el);
   const spinner = mountSpinner($('os-spinner'));
@@ -186,8 +211,24 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
     const n = $(id); n.hidden = !text;
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
   };
+  /** One rating read per Ranked search: a new search, its end, Cancel or "Quick match instead" abort the read in flight. */
+  let ratingFor: number | null = null, ratingRead: AbortController | null = null;
+  function syncRating(): void {
+    const search = rankedSearch(ctx.query.online);
+    if (search === ratingFor) return;
+    ratingRead?.abort(); ratingRead = null;
+    ratingFor = search;
+    set('os-rating', null);
+    if (search === null || !ctx.rating) return;
+    const read = ratingRead = new AbortController();
+    // A late answer paints only into the search it was asked for, never into a later one.
+    void ctx.rating.read(read.signal).then(r => {
+      if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r));
+    }, () => {});
+  }
   function render(): void {
     const m = statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now());
+    syncRating();
     set('os-title', m.title);
     set('os-detail', m.detail);
     set('os-code', m.code);
@@ -203,6 +244,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
     $('os-standard').hidden = !m.canStandard;
     $('os-quick-instead').hidden = !m.canQuickInstead;
     $('os-signin').hidden = !m.canSignIn || !ctx.account;
+    $('os-retry').hidden = !m.canRetry;
     if (m.showLink) showUrl(roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) showUrl(null);
   }
   /** The room link in the read-only box (hidden when null). */
@@ -239,12 +281,19 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
     if (statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now()).canQuickInstead) ctx.actions.online.quick();
   });
   $('os-signin').addEventListener('click', () => ctx.account?.open());
+  // Retry hides itself with the new search: the focus moves to Cancel, which stays.
+  $('os-retry').addEventListener('click', () => { ctx.actions.online.retry(); $('os-back').focus(); });
   $('os-bot').addEventListener('click', () => ctx.actions.online.playBotWhileWaiting());
   $('os-start').addEventListener('click', () => ctx.actions.online.start());
   $('os-reload').addEventListener('click', () => location.reload());
+  let origin: OnlineStatusOrigin = 'lobby';
+  // Without an earlier history entry the app runs this handler; with one, Back pops to the screen the search started from.
   $('os-back').addEventListener('click', () => {
     ctx.actions.online.leave();
-    ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true);
+    syncRating();
+    const from = origin; origin = 'lobby';
+    if (from === 'play') { ctx.router.show('m-sub'); ctx.screens.modeSelect.render(); replay($('m-sub'), true); }
+    else { ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true); }
   });
-  return { el, def: ONLINE_STATUS_DEF, render };
+  return { el, def: ONLINE_STATUS_DEF, render, openFrom: next => { origin = next; } };
 }
