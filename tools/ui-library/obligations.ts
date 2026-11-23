@@ -896,6 +896,13 @@ export const obligations: readonly Obligation[] = [
   at(`${C}online-card.ts`, 'control:button#oc-retry', 'online card retry', ['unreachable', 'offline', 'retried'], ['online-card-unreachable', 'online-card-offline']),
   ...(['offline', 'unreachable', 'search-running'] as const).map(state => at(`${C}online-card.ts`, `state:OnlineCardModel.state.${state}`, 'online card state', [state], [`online-card-${state}`])),
   at('src/config/online-view.ts', 'state:OnlineReach.ok', 'online card reach', ['default'], ['online-card']),
+  // The one rule for whether a ranked search can start (#1425): the Online card and Nochmal Ranked on the online end screen.
+  at(`${C}online-card.ts`, 'control:button#oc-ranked', 'online card', ['lookup-pending'], ['online-card-lookup']),
+  at(`${C}online-card.ts`, 'state:RankedStart.hidden', 'ranked start rule', ['accounts-off'], ['online-card-accounts-off']),
+  at(`${C}online-card.ts`, 'state:RankedStart.wait', 'ranked start rule', ['lookup-pending'], ['online-card-lookup']),
+  at(`${C}online-card.ts`, 'state:RankedStart.sign-in', 'ranked start rule', ['signed-out'], ['online-card-signed-out']),
+  at(`${C}online-card.ts`, 'state:RankedStart.blocked', 'ranked start rule', ['unreachable', 'offline'], ['online-card-unreachable', 'online-card-offline']),
+  at(`${C}online-card.ts`, 'state:RankedStart.search', 'ranked start rule', ['default', 'ranked-again'], ['online-card', 'online-end-ranked']),
   ...(['offline', 'unreachable'] as const).map(reach => at('src/config/online-view.ts', `state:OnlineReach.${reach}`, 'online card reach', [reach], [`online-card-${reach}`])),
 
   // --- Match setup ---
@@ -1147,7 +1154,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
   kase('home-account-signed-in', 'account-signed-in'),
   // mode select and setup
-  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('online-card-signed-out', 'signed-out'), kase('online-card-accounts-off', 'accounts-off'), kase('online-card-unreachable', 'unreachable', 'retried'), kase('online-card-offline', 'offline'), kase('online-card-search-running', 'search-running'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
+  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('online-card-lookup', 'lookup-pending'), kase('online-card-signed-out', 'signed-out'), kase('online-card-accounts-off', 'accounts-off'), kase('online-card-unreachable', 'unreachable', 'retried'), kase('online-card-offline', 'offline'), kase('online-card-search-running', 'search-running'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),

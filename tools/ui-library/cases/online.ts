@@ -178,10 +178,10 @@ const overlayCases: LibraryCase[] = [
       { state: 'error-note', selector: '#oe-note', text: key('online.err.room-expired'), act: () => patchOnline({ connectionAlive: true }, { error: 'room-expired' }) },
       { state: 'no-rewards-notice', selector: '#oe-rematch', absent: '#oe-rewards', act: () => patchOnline({ connectionAlive: true, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } } }, { error: null }) },
     ], 'online-end.ts'),
-  overlay('online-end-ranked', 'Online end · Nochmal Ranked', 'After a ranked match, signed in: the locked Rematch becomes Nochmal Ranked, which leaves the pairing and starts a new ranked search (emits online.leave, online.ranked). Signed out it stays the locked Rematch (online-end, ranked-no-rematch).', ['end'],
+  overlay('online-end-ranked', 'Online end · Nochmal Ranked', 'After a ranked match, signed in: the locked Rematch becomes Nochmal Ranked, which leaves the pairing and starts a new ranked search (emits online.leave, online.ranked). The no-rematch note is hidden then (maintainer, #1425). Signed out it stays the locked Rematch with the note (online-end, ranked-no-rematch).', ['end'],
     { ...base, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, conn: { ranked: true } } }, ['ranked-again'], [
       { state: 'ranked-again', selector: '#oe-rematch:not(:disabled):not([hidden])', text: key('online.end.rankedAgain') },
-      { state: 'ranked-again', selector: '#oe-note', text: key('online.end.rankedNote') },
+      { state: 'ranked-again', selector: '#oe-note[hidden]' },
       { state: 'ranked-again', selector: '#oe-newroom[hidden]' },
     ], 'online-end.ts'),
   overlay('online-quick-bar', 'Online quick bar · searching and match found', 'A quick-match search running behind a bot match: the searching bar, then the found bar with Play and the seconds left.', ['bar'],

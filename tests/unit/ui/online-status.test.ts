@@ -8,7 +8,7 @@ import { ConnectError, EventConnectError } from '../../../src/net/webrtc';
 import { QuickNobody } from '../../../src/app/online/quick-match';
 import type { OnlineFailure, OnlineView } from '../../../src/config/online-view';
 import type { UiContext } from '../../../src/ui/context';
-import { endModel } from '../../../src/ui/screens/online-end';
+import { endModel, mountOnlineEnd } from '../../../src/ui/screens/online-end';
 import { mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
 import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lobby';
 import { linkLabel, mountOnlineStatus, roomFromSearch, roomLink, ruleLabels, statusModel, type OnlineStatusPorts } from '../../../src/ui/screens/online-status';
@@ -56,6 +56,74 @@ describe('endModel: Ranked (#1330)', () => {
     const ended = (ranked: boolean) => endModel('online', view({ ranked }, { phase: 'ended' }));
     expect(ended(true)).toMatchObject({ rematchDisabled: true, newRoom: false, note: 'Ranked: keine Revanche möglich.' });
     expect(ended(false).rematchDisabled).toBe(false);
+  });
+});
+
+describe('endModel: Nochmal Ranked (#1425)', () => {
+  const ranked = (rest: Partial<OnlineView> = {}, conn: Partial<OnlineView['conn']> = {}) => view({ ranked: true, quick: true, ...conn }, { phase: 'ended', connectionAlive: true, ...rest });
+  it('where a ranked search can start, Nochmal Ranked takes the place of the locked Rematch and the no-rematch note goes', () => {
+    expect(endModel('online', ranked(), undefined, true)).toMatchObject({ rankedAgain: true, rematchLabel: 'Nochmal Ranked', rematchDisabled: false, newRoom: false, note: '' });
+    expect(endModel('online', ranked({ message: 'X' }), undefined, true).note).toBe('X');
+  });
+  it('offers it after a lost link too: the search goes to the server, not to the old opponent', () => {
+    expect(endModel('online', ranked({ connectionAlive: false }, { error: 'closed' }), undefined, true)).toMatchObject({ rankedAgain: true, rematchDisabled: false, newRoom: false });
+  });
+  it('where it cannot start, the screen stays as before: Rematch locked, no new room', () => {
+    expect(endModel('online', ranked(), undefined, false)).toMatchObject({ rankedAgain: false, rematchLabel: 'Rematch', rematchDisabled: true, newRoom: false, note: 'Ranked: keine Revanche möglich.' });
+    expect(endModel('online', ranked())).toMatchObject({ rankedAgain: false, rematchDisabled: true, note: 'Ranked: keine Revanche möglich.' });
+    expect(endModel('online', ranked({ message: 'X' }), undefined, false).note).toBe('X · Ranked: keine Revanche möglich.');
+  });
+  it('an unranked match is unchanged: Rematch as today, whether or not ranked could start', () => {
+    for (const ready of [true, false]) {
+      expect(endModel('online', view({}, { phase: 'ended', connectionAlive: true }), undefined, ready)).toMatchObject({ rankedAgain: false, rematchLabel: 'Rematch', rematchDisabled: false, newRoom: false });
+      expect(endModel('online', view({}, { phase: 'ended', connectionAlive: false }), undefined, ready)).toMatchObject({ rankedAgain: false, rematchDisabled: true, newRoom: true });
+    }
+  });
+  it('speaks the language of the screen', () => {
+    try { setLang('en'); expect(endModel('online', ranked(), undefined, true).rematchLabel).toBe('Ranked again'); } finally { setLang('de'); }
+  });
+});
+
+describe('mountOnlineEnd: Nochmal Ranked (#1425)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const SESSION = { accountId: 'a', isAdmin: false, csrfToken: 'x' };
+  function mount(account: { enabled?: boolean; ready?: boolean; signedIn: boolean }, reach: OnlineView['reach'] = 'ok') {
+    const listeners: Record<string, Record<string, () => void>> = {};
+    const button = (id: string) => ({ hidden: false, disabled: false, textContent: '', addEventListener: (type: string, fn: () => void) => { (listeners[id] ??= {})[type] = fn; } });
+    const rematch = button('rematch');
+    const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': button('leave'), '#oe-note': button('note'), '#oe-newroom': button('newroom'), '.awards': { replaceChildren: vi.fn() } };
+    const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
+    vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    const calls: string[] = [];
+    const note = (name: string) => () => { calls.push(name); };
+    const ctx = {
+      session: { mode: 'online', lastAwards: [null, null] },
+      query: { features: { progression: true }, online: view({ ranked: true, quick: true }, { phase: 'ended', connectionAlive: true, reach }) },
+      actions: { exitToMenu: note('exitToMenu'), online: { rematch: note('rematch'), ranked: note('ranked'), leave: note('leave'), host: note('host') } },
+      router: { show: (id: string) => { calls.push(`show:${id}`); } },
+      screens: { onlineStatus: { render: note('status.render') } },
+      account: { ready: account.ready ?? true, view: { enabled: account.enabled ?? true, session: account.signedIn ? SESSION : null } },
+    } as unknown as UiContext;
+    mountOnlineEnd(ctx).render();
+    return { rematch, click: () => listeners.rematch.click(), calls };
+  }
+  it('signed in, server reachable: Nochmal Ranked starts a new ranked search, never a rematch', () => {
+    const { rematch, click, calls } = mount({ signedIn: true });
+    expect(rematch).toMatchObject({ textContent: 'Nochmal Ranked', disabled: false, hidden: false });
+    click();
+    expect(calls).toEqual(['leave', 'exitToMenu', 'ranked', 'show:m-online-status', 'status.render']);
+  });
+  it.each([
+    ['signed out', { signedIn: false }, 'ok'],
+    ['account lookup not settled', { signedIn: true, ready: false }, 'ok'],
+    ['accounts off', { signedIn: true, enabled: false }, 'ok'],
+    ['server unreachable', { signedIn: true }, 'unreachable'],
+    ['browser offline', { signedIn: true }, 'offline'],
+  ] as const)('%s: the locked Rematch of today, and a click does nothing', (_name, account, reach) => {
+    const { rematch, click, calls } = mount(account, reach);
+    expect(rematch).toMatchObject({ textContent: 'Rematch', disabled: true });
+    click();
+    expect(calls).toEqual([]);
   });
 });
 

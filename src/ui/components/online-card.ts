@@ -1,4 +1,4 @@
-import type { OnlineView } from '../../config/online-view';
+import type { OnlineReach, OnlineView } from '../../config/online-view';
 import { t, type TextKey } from '../../i18n';
 import type { AccountUi } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
@@ -33,15 +33,29 @@ const SEARCHING: ReadonlySet<string> = new Set(['waiting', 'connecting', 'found'
 /** What the card reads of the account port: null without the account service. */
 export type OnlineCardAccount = Pick<AccountUi, 'ready'> & { readonly view: Pick<AccountUi['view'], 'enabled' | 'session'> };
 
+/**
+ * Whether a ranked search can start, the one rule for every Ranked control (this card, Nochmal Ranked on the online end screen).
+ * `hidden`: no account service, so no Ranked at all. `wait`: the first account lookup has not answered. `sign-in`: nobody is
+ * signed in, so Ranked would end in `failed('signin')`. `blocked`: the browser is offline or the server unreachable. `search`: it can start.
+ */
+export type RankedStart = 'hidden' | 'wait' | 'sign-in' | 'blocked' | 'search';
+export function rankedStart(reach: OnlineReach, account: OnlineCardAccount | null | undefined): RankedStart {
+  if (!account?.view.enabled) return 'hidden';
+  if (!account.ready) return 'wait';
+  if (!account.view.session) return 'sign-in';
+  return reach === 'ok' ? 'search' : 'blocked';
+}
+
 /** Pure: the card state from the online view (search phase and server reach) and the account port. */
 export function onlineCardModel(online: OnlineView, account: OnlineCardAccount | null): OnlineCardModel {
-  const off = !account?.view.enabled;
-  const signIn = !off && account.ready && !account.view.session;
+  const ranked = rankedStart(online.reach, account);
+  const off = ranked === 'hidden';
+  const signIn = ranked === 'sign-in';
   const blocked = online.reach !== 'ok' ? online.reach : SEARCHING.has(online.conn.phase) ? 'search-running' : null;
   const act = blocked ? DISABLED : ENABLED;
   return {
     state: blocked ?? (off ? 'accounts-off' : signIn ? 'signed-out' : 'default'), signIn,
-    quick: act, ranked: off ? HIDDEN : account.ready ? act : DISABLED, friend: act, leaderboard: off ? HIDDEN : ENABLED,
+    quick: act, ranked: off ? HIDDEN : ranked === 'wait' ? DISABLED : act, friend: act, leaderboard: off ? HIDDEN : ENABLED,
     retry: online.reach !== 'ok' ? ENABLED : HIDDEN,
   };
 }

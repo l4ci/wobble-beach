@@ -195,6 +195,16 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'signed-out' }),
   },
   {
+    id: 'online-card-lookup', title: 'Online card · account lookup pending', group: 'Screens', description: `Accounts on, the first account lookup has not answered: Ranked reads Ranked but stays disabled until it is known whether to search or to ask for sign-in (rankedStart: wait). Quick-Match stays open. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['lookup-pending'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view and an account lookup that has not settled.',
+    expectations: [
+      { state: 'lookup-pending', selector: '.online-card #oc-ranked:disabled', role: 'button', text: () => t('menu.online.ranked') },
+      { state: 'lookup-pending', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'loading' }),
+  },
+  {
     id: 'online-card-accounts-off', title: 'Online card · accounts off', group: 'Screens', description: `Without the account service there is no Ranked and no leaderboard link; Quick-Match and Freund einladen stay. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], states: ['accounts-off'], obligations: [],
     capabilities: 'Real mode-select factory; fixture account view with accounts disabled.',

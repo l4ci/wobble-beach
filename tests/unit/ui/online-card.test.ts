@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODE_SELECT_DEF } from '../../../src/ui/screens/mode-select';
-import { onlineCardModel } from '../../../src/ui/components/online-card';
+import { onlineCardModel, rankedStart } from '../../../src/ui/components/online-card';
 import { t as t$ } from '../../../src/i18n';
 import type { OnlineReach, OnlineView } from '../../../src/config/online-view';
 import { playScreen as setup, SIGNED_IN, SIGNED_OUT, type PlayAccount } from './play-screen-dom';
@@ -14,6 +14,19 @@ const ON = { shown: true, disabled: false }, OFF = { shown: false, disabled: fal
 /** The account port as the card reads it; `ready: false` = the initial lookup has not settled. */
 const acct = (account: PlayAccount, ready = true) => (account ? { ready, view: account } : null) as AccountUi | null;
 const online = (reach: OnlineReach = 'ok', phase = 'idle') => ({ reach, conn: { phase } }) as OnlineView;
+
+describe('rankedStart: the one rule for whether a ranked search can start (card and end screen)', () => {
+  it('accounts off: hidden; lookup unsettled: wait; nobody signed in: sign-in; offline or unreachable: blocked; else search', () => {
+    expect(rankedStart('ok', acct(null))).toBe('hidden');
+    expect(rankedStart('ok', acct({ enabled: false, session: null }))).toBe('hidden');
+    expect(rankedStart('ok', acct(SIGNED_IN, false))).toBe('wait');
+    expect(rankedStart('ok', acct(SIGNED_OUT))).toBe('sign-in');
+    expect(rankedStart('unreachable', acct(SIGNED_OUT))).toBe('sign-in');
+    expect(rankedStart('unreachable', acct(SIGNED_IN))).toBe('blocked');
+    expect(rankedStart('offline', acct(SIGNED_IN))).toBe('blocked');
+    expect(rankedStart('ok', acct(SIGNED_IN))).toBe('search');
+  });
+});
 
 describe('online card model', () => {
   it('signed in: Quick-Match, Ranked, Freund einladen and the leaderboard link, all enabled', () => {
