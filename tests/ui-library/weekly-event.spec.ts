@@ -153,22 +153,22 @@ test('menu actions (gamepad, Escape) move inside the open popup and Back closes 
   await expect(frame.locator('#m-sub > .cards')).toHaveJSProperty('inert', false);
 });
 
-test('play screen: banner and tiles, nothing scrolls and no tile is cut off in portrait and landscape', async ({ page }) => {
+test('play screen: banner, tiles and Online card, nothing scrolls and nothing is cut off in portrait and landscape', async ({ page }) => {
   for (const [locale, size] of [['en', '390x844'], ['de', '390x844'], ['en', '844x390'], ['de', '844x390'], ['de', '320x568'], ['en', '320x568']] as const) {
     await page.goto(`/tools/ui-library/index.html?case=mode-select&locale=${locale}&viewport=${size}&verify=off`);
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await expect(frame.locator('#weekly-event-toggle')).toBeVisible();
     await expect(frame.locator('#weekly-event-details')).toBeHidden();
-    await frame.locator('.modebtn').last().evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // the tiles slide in
+    await frame.locator('.online-card').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // the tiles and the card slide in
     const facts = await frame.locator('#m-sub').evaluate(root => {
       const cards = root.querySelector<HTMLElement>('.cards')!, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-      const boxes = [...root.querySelectorAll('.modebtn, #weekly-event-toggle')].map(e => e.getBoundingClientRect());
+      const boxes = [...root.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
       return { scrolls: cards.scrollHeight > cards.clientHeight + 1, cut: boxes.some(b => b.left < 0 || b.right > vw || b.top < 0 || b.bottom > vh), pics: root.querySelectorAll('.modebtn canvas, .modebtn .pic').length, tiles: root.querySelectorAll('.modebtn').length,
         // every tile name stays inside its tile
         nameOutside: [...root.querySelectorAll<HTMLElement>('.modebtn')].filter(tile => { const n = tile.querySelector<HTMLElement>('.mode-name')!, t = tile.getBoundingClientRect(), r = n.getBoundingClientRect(); return n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1 || r.bottom > t.bottom || r.top < t.top || r.left < t.left || r.right > t.right; }).length };
     });
-    expect(facts, `${locale} ${size}`).toEqual({ scrolls: false, cut: false, pics: 0, tiles: 5, nameOutside: 0 });
+    expect(facts, `${locale} ${size}`).toEqual({ scrolls: false, cut: false, pics: 0, tiles: 4, nameOutside: 0 });
   }
 });
 

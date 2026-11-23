@@ -20,7 +20,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   // #m-shop1 shows for a profile outside Purist (#1061); guest and Purist keep it hidden; the m-shop screen is catalogued as shop-featured-* and shop-cat-*
   'home-account-signed-out': ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'],
   'home-account-signed-in': ['account-signed-in'],
-  'mode-select': ['bot', 'bots', '2p', 'tournament', 'online'],
+  'mode-select': ['bot', 'bots', '2p', 'tournament', 'online-card'],
   'mode-select-two-player-locked': ['2p-locked'],
   'quests-icons': ['matches', 'points', 'touches', 'wins', 'sets', 'smashes', 'dates', 'colors', 'levels', 'fallback'],
   'quests-help-standard': ['closed', 'open'], 'quests-help-bot': ['closed', 'open'], 'quests-help-custom': ['closed', 'open'], 'quests-help-completed': ['closed', 'open'],

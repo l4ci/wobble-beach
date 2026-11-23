@@ -132,6 +132,7 @@ class Net {
       },
       onMessage(cb) { messageCbs.add(cb); return () => { messageCbs.delete(cb); }; },
       onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
+      onOpen(cb) { cb(); return () => {}; },
       close: () => { if (s.ended) return; end(); setTimeout(() => this.rooms.leave(member, true), LATENCY); },   // a dead socket tells the server nothing
     };
     (s as NetSocket & { end(): void }).end = end;

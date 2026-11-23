@@ -136,7 +136,7 @@ test('replay viewer: seek by timeline, keys and loading state', async ({ page })
 });
 
 test('online lobby: code is normalized, join needs a complete code, Enter joins', async ({ page }) => {
-  const frame = await openCase(page, 'online-lobby', pristine);
+  let frame = await openCase(page, 'online-lobby', pristine);
   await expect(frame.locator('#ol-join')).toBeDisabled();
   const code = frame.locator('#ol-code');
   await code.fill('abc');
@@ -147,7 +147,10 @@ test('online lobby: code is normalized, join needs a complete code, Enter joins'
   await expect(frame.locator('#ol-join')).toBeEnabled();
   await code.press('Enter');
   await event(page, 'online.join');
-  await frame.locator('#ol-quick').click();
+  await expect(frame.locator('#ol-quick, #ol-ranked, #ol-leaderboard')).toHaveCount(0);
+  // Quick-Match moved to the Online card of the play screen (#1426).
+  frame = await openCase(page, 'online-card');
+  await frame.locator('#oc-quick').click();
   await event(page, 'online.quick');
 });
 
@@ -209,21 +212,43 @@ test('995 admin account paging uses the production action and UUIDs fit a narrow
 });
 
 // #1330: Ranked.
-test('ranked: the lobby card starts the search; the status cases verify each visible text', async ({ page }) => {
-  const frame = await openCase(page, 'online-lobby', pristine);
-  await expect(frame.locator('#ol-ranked-card .label')).toHaveText('Ranked');
-  await expect(frame.locator('#ol-ranked-card .olhint')).toHaveText('Gewertetes Spiel, nur mit Konto. Normal, ein Satz.');
-  await expect(frame.locator('#ol-ranked')).toHaveText('RANKED SPIELEN');
-  await frame.locator('#ol-ranked').click();
+test('ranked: the Online card starts the search, signed out it opens sign-in; the status cases verify each visible text', async ({ page }) => {
+  let frame = await openCase(page, 'online-card', pristine);
+  await expect(frame.locator('#oc-ranked')).toHaveText('Ranked');
+  await frame.locator('#oc-leaderboard').click();
+  await event(page, 'leaderboard.open: "play"');
+  await frame.locator('#oc-ranked').click();
   await event(page, 'online.ranked');
+  frame = await openCase(page, 'online-card-signed-out');
+  await expect(frame.locator('#oc-ranked')).toHaveText('Für Ranked anmelden');
+  await frame.locator('#oc-ranked').click();
+  await event(page, 'account.open');
 
-  for (const [id, states] of [['online-lobby', ['default']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']]] as const) {
+  for (const [id, states] of [['online-card', ['default']], ['online-card-signed-out', ['signed-out']], ['online-card-accounts-off', ['accounts-off']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']]] as const) {
     await openCase(page, id);
     for (const state of states) {
       await expect(page.locator(`#expectations li[data-state="${state}"]`).first(), `${id}/${state}`).toBeVisible();
       await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`), `${id}/${state}`).toHaveCount(0);
     }
   }
+});
+
+// #1426 T3: server unreachable.
+test('unreachable: the card disables its three buttons and Retry clears the flag; the search failure offers Retry', async ({ page }) => {
+  for (const [id, states] of [['online-card-unreachable', ['unreachable', 'retried']], ['online-card-offline', ['offline']], ['online-card-search-running', ['search-running']], ['online-status-failures', ['unreachable']]] as const) {
+    await openCase(page, id);
+    for (const state of states) {
+      await expect(page.locator(`#expectations li[data-state="${state}"]`).first(), `${id}/${state}`).toBeVisible();
+      await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`), `${id}/${state}`).toHaveCount(0);
+    }
+  }
+  const frame = await openCase(page, 'online-card-unreachable', pristine);
+  await expect(frame.locator('#oc-quick')).toBeDisabled();
+  await expect(frame.locator('#oc-status')).toHaveText('Server nicht erreichbar');
+  await frame.locator('#oc-retry').click();
+  await event(page, 'online.retryReach');
+  await expect(frame.locator('#oc-quick')).toBeEnabled();
+  await expect(frame.locator('#oc-quick')).toBeFocused();
 });
 
 test('ranked: from 30 s Quick match is a button the player presses; signing in opens the account screen', async ({ page }) => {

@@ -5,7 +5,7 @@ import { createSignalSession } from '../../../src/app/online/signal-session';
 
 function socket() {
   let handler: (m: ServerMsg) => void = () => {};
-  const sig = { onClose() {}, onMessage(h: (m: ServerMsg) => void) { handler = h; }, close() {}, send() {} } as unknown as Signaling;
+  const sig = { onClose() {}, onOpen() {}, onMessage(h: (m: ServerMsg) => void) { handler = h; }, close() {}, send() {} } as unknown as Signaling;
   return { sig, emit: (m: ServerMsg) => handler(m) };
 }
 

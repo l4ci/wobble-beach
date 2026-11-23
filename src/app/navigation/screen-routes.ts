@@ -158,7 +158,7 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === '/leaderboard') {
-      const from = previous === 'm-profile' ? 'profile' : previous === 'm-online' ? 'lobby' : 'direct';
+      const from = previous === 'm-profile' ? 'profile' : previous === 'm-sub' ? 'play' : 'direct';
       if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(from); } else unavailable();
       return;
     }

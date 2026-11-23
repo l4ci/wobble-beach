@@ -97,6 +97,12 @@ news-steps composition
 not-found composition
 onboarding composition
 online-afk-warning composition
+online-card composition
+online-card-accounts-off composition
+online-card-offline composition
+online-card-search-running composition
+online-card-signed-out composition
+online-card-unreachable composition
 online-end composition
 online-end-afk composition
 online-end-departure composition

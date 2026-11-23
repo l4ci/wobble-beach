@@ -11,6 +11,10 @@ export interface OnlineActions {
   quick(playlist?: EventPlaylist): void;
   /** Ranked (#1330): a signed-in account takes a pass and the server pairs two accounts; a guest ends in `failed('signin')`. Never switches to Quick match by itself. */
   ranked(): void;
+  /** The search screen's Retry after `failed('unreachable')`: runs the last search, room or join again with the same arguments. */
+  retry(): void;
+  /** The Online card's Retry: forgets an unreachable server and asks the browser again; `query.online.reach` shows the result. */
+  retryReach(): void;
   currentEvent?(): Promise<WeeklyEventDescriptor>;
   eventNow?(): number;
   /** Quick match, while it waits: plays a bot match and lets the search go on; a match found then asks first (`start()`). */
@@ -23,4 +27,12 @@ export interface OnlineActions {
   endPause(): void;
   /** Closes the room or link and forgets the match; the screens decide where to go next. */
   leave(): void;
+}
+
+/** The own rating as the ranked search shows it: `unrated` before the first rated game; `error` hides the line (no session, network, 5xx, 401, timeout, invalid reply). */
+export type RatingRead = { state: 'rated'; rating: number; provisional: boolean } | { state: 'unrated' } | { state: 'error' };
+
+/** The signed-in account's rating (`GET /account/rating`, app/rating.ts); never rejects. An aborted read may still resolve: the caller ignores it. */
+export interface RatingPorts {
+  read(signal: AbortSignal): Promise<RatingRead>;
 }

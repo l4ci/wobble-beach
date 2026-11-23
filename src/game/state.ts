@@ -31,7 +31,7 @@ import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './onlin
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type ScoredDeparture } from './online-terminal';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
-import type { OnlineConnPhase, OnlineFailure, OnlinePhase, OnlineView } from '../config/online-view';
+import type { OnlineConnPhase, OnlineFailure, OnlinePhase, OnlineReach, OnlineView } from '../config/online-view';
 import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
@@ -71,6 +71,8 @@ export interface OnlineConn {
  * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
  */
 export interface OnlineState {
+  /** The client's view of the online server (`OnlineView.reach`); written only through `OnlineMatch.setReach`. */
+  reach: OnlineReach;
   playlist: WeeklyEventDescriptor | null;
   /** The side this device plays on the net (0 = host). Its own controls always drive side 0 locally, `controls()[0]`. */
   side: Side;
@@ -158,6 +160,7 @@ export interface OnlineState {
 export function createOnlineState(): OnlineState {
   const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
+    reach: 'ok',
     playlist: null,
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
