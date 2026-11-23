@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wobble Beach · Entwurf: Match, Turnier und Online im Beach-Board</title>
+<style>
+/* Echte Schriften aus dem Repo (relativ zu docs/design/), keine externen Anfragen */
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../src/styles/fonts/fredoka-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../src/styles/fonts/fredoka-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Luckiest Guy';font-style:normal;font-weight:400;font-display:swap;src:url(../../src/styles/fonts/luckiest-guy-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Luckiest Guy';font-style:normal;font-weight:400;font-display:swap;src:url(../../src/styles/fonts/luckiest-guy-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* =====================================================================
+   TOKENS: unverändert aus src/styles/base.css (Menü-Theme, #1111, #1112)
+   ===================================================================== */
+:root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb066;--o:#2f8cff;--o-fill:#2775d6;--sun:#ffd21f;--ok-fill:#35c780;--gold-text:#795000}
+:root{--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:32px;--ctl-gap:8px;--ctl-font:15px}
+:root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615;--motion-panel:200ms;--fade-size:22px}
+
+/* Szene: Tag (Standard) und Nacht, wie in 2026-11-15-overlay-screens.html. Das Board bleibt nachts Sand. */
+.frame{--sky-top:#1b4fa8;--sky-bot:#cfeeff;--sea-top:#5db7ff;--sea-bot:#2f8cff;--sand-top:#f6dfa4;--sand-bot:#ecc77f;--sun-op:1;--moon-op:0;--stars-op:0;--cloud:#fff;--cloud-op:.95;--net-mesh:rgba(29,35,64,.5)}
+.frame[data-time=night]{--sky-top:#0b1838;--sky-bot:#5b6495;--sea-top:#27458a;--sea-bot:#14285c;--sand-top:#7a7592;--sand-bot:#4f4c6b;--sun-op:0;--moon-op:1;--stars-op:1;--cloud:#a3abd2;--cloud-op:.3;--net-mesh:rgba(230,235,255,.4)}
+
+/* =====================================================================
+   Seite (Dokument-Look wie die anderen Entwurfsseiten)
+   ===================================================================== */
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px 24px 80px;background:#f6f3ea;color:#222}
+.doc{max-width:1000px}
+h1{font-size:24px;margin:0 0 6px}
+h3.sec{margin:56px 0 10px;font-size:20px;padding-top:16px;border-top:2px solid #e3dfd2}
+h4.sub{margin:22px 0 6px;font-size:15px}
+.lead{max-width:900px;margin:0 0 8px;color:#333}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#eee;color:#555;margin-left:6px;vertical-align:middle}
+.tag.pick{background:#dff5e6;color:#1d6b35}
+.tag.new{background:#fff0c2;color:#6b4a00}
+.note{background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px 16px;font-size:14px;color:#333;max-width:900px;margin:10px 0}
+.note h5{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#555}
+.note ul{margin:4px 0 0;padding-left:20px}.note li{margin:3px 0}
+.note.new{border-color:#e8cf7c;background:#fffaf0}
+.note.var{border-color:#9cc3f0;background:#f4f8ff}
+.note code,li code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
+ol.open li{margin:10px 0;max-width:900px}
+.toolbar{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin:16px 0 0;padding:10px 14px;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.08);font-size:14px}
+.toolbar button{font:600 14px system-ui,sans-serif;height:32px;padding:0 12px;border-radius:999px;border:1px solid #999;background:#fff;cursor:pointer}
+.toolbar button[aria-pressed=true]{background:#1d2340;color:#fff;border-color:#1d2340}
+.toolbar nav{display:flex;flex-wrap:wrap;gap:4px 12px}
+.toolbar nav a{color:#1d4f9a;text-decoration:none}
+
+/* Rahmen: echte Pixelgröße; Desktop wird standardmäßig auf 50 % verkleinert (Werkzeugleiste: 100 %). */
+.rack{overflow-x:auto;padding:14px 14px 22px}
+.trow{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;margin:0 0 30px}
+.trow > .tl{flex:none;writing-mode:vertical-rl;transform:rotate(180deg);font:700 12px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#777;align-self:center}
+.fig{margin:0;flex:none}
+.fig figcaption{font:600 13px system-ui,sans-serif;margin:0 0 12px;color:#444}
+.fig figcaption b{font-weight:700;color:#111}
+.scaler{position:relative}
+.scaler > .frame{position:absolute;left:0;top:0;transform-origin:0 0}
+.frame{position:relative;overflow:hidden;container-type:size;border-radius:26px;box-shadow:0 0 0 8px #11152b,0 0 0 10px #4a5070,0 14px 30px rgba(0,0,0,.28);font-family:Fredoka,system-ui,sans-serif;color:var(--ink);font-size:16px;line-height:normal;-webkit-font-smoothing:antialiased;isolation:isolate}
+.frame *{box-sizing:border-box}
+
+/* =====================================================================
+   Szene (reines CSS: Himmel, Sonne/Mond, Wolken, Meer, Sand, Netz, Ball)
+   ===================================================================== */
+.scene{position:absolute;inset:0;overflow:hidden;background:linear-gradient(var(--sky-top),var(--sky-bot) 62%);z-index:0}
+.scene i{position:absolute;display:block}
+.scene .stars{left:0;right:0;top:0;height:60%;opacity:var(--stars-op);background:
+  radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 27% 9%,#fff,transparent),radial-gradient(2px 2px at 41% 26%,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 58% 12%,#fff,transparent),radial-gradient(2px 2px at 73% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 16%,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 7% 42%,#fff,transparent),radial-gradient(1.5px 1.5px at 94% 44%,#fff,transparent),radial-gradient(1.5px 1.5px at 50% 40%,#fff,transparent)}
+.scene .sun{right:10%;top:7%;width:22cqmin;height:22cqmin;border-radius:50%;opacity:var(--sun-op);background:radial-gradient(circle,#fffbe0 0 28%,#ffd21f 30% 52%,rgba(255,200,60,.38) 54% 68%,transparent 70%)}
+.scene .moon{right:14%;top:9%;width:11cqmin;height:11cqmin;border-radius:50%;opacity:var(--moon-op);background:#f3f1d8;box-shadow:inset -2.4cqmin -.8cqmin 0 #d6d3b0}
+.scene .cloud{height:6.5cqmin;width:22cqmin;border-radius:99px;background:var(--cloud);opacity:var(--cloud-op)}
+.scene .cloud::before,.scene .cloud::after{content:"";position:absolute;border-radius:50%;background:inherit}
+.scene .cloud::before{width:8cqmin;height:8cqmin;left:16%;top:-4cqmin}
+.scene .cloud::after{width:6cqmin;height:6cqmin;left:50%;top:-3cqmin}
+.scene .c1{left:6%;top:14%}.scene .c2{left:46%;top:27%;transform:scale(.75)}.scene .c3{left:-4%;top:40%;transform:scale(.6)}
+.scene .sea{left:0;right:0;top:58%;height:13%;background:linear-gradient(var(--sea-top),var(--sea-bot))}
+.scene .sea::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:radial-gradient(circle at 10px 0,#fff 5px,transparent 6px) 0 0/20px 8px repeat-x;opacity:.8}
+.scene .sand{left:-6%;right:-6%;top:66%;bottom:0;border-radius:50% 50% 0 0/14% 14% 0 0;background:
+  radial-gradient(rgba(120,85,30,.22) 1px,transparent 1.6px) 0 0/13px 11px,radial-gradient(rgba(255,255,255,.35) 1px,transparent 1.6px) 6px 4px/17px 15px,linear-gradient(var(--sand-top),var(--sand-bot))}
+.scene .net{left:calc(50% - 2px);bottom:8%;width:4px;height:30cqh;background:var(--ink);border-top:4px solid #fff}
+.scene .net::before{content:"";position:absolute;left:-14cqmin;right:-14cqmin;top:0;height:9cqh;border:3px solid var(--ink);border-top:4px solid #fff;background:repeating-linear-gradient(0deg,transparent 0 5px,var(--net-mesh) 5px 6px),repeating-linear-gradient(90deg,transparent 0 5px,var(--net-mesh) 5px 6px)}
+.scene .ball{left:30%;top:36%;width:7cqmin;height:7cqmin;border-radius:50%;border:3px solid var(--ink);background:conic-gradient(#fff 0 25%,var(--sun) 0 50%,#fff 0 75%,var(--o) 0)}
+.scene .blob{bottom:9%;width:11cqmin;height:9cqmin;border-radius:50% 50% 42% 42%;border:3px solid var(--ink)}
+.scene .b1{left:20%;background:#ff7a1a}.scene .b2{right:20%;background:#2f8cff}
+.scrim{position:absolute;inset:0;z-index:1;background:rgba(var(--overlay-rgb),var(--overlay-alpha))}
+/* Platz für das Band (36px) und die App-Knöpfe oben rechts (72px, wie base.css bei sichtbarem Menüknopf). */
+.stage{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:36px 12px 12px}
+.appctl{position:absolute;z-index:3;top:12px;right:12px;display:flex;gap:8px}
+.appctl span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:3px solid var(--ink);background:#fff;box-shadow:0 3px 0 var(--ink);font:700 14px Fredoka,sans-serif}
+.appctl svg{width:16px;height:16px}
+
+/* =====================================================================
+   Beach-Board: .cardwrap, .ptitle (Band) und .pclose (X) aus base.css,
+   typography.css und controls.css; Sandkorn wie im freigegebenen Entwurf.
+   ===================================================================== */
+.board{position:relative;display:flex;flex-direction:column;width:min(var(--bw,720px),100%);max-height:100%;padding-top:30px;color:var(--ink);font-size:16px;
+  background:radial-gradient(120% 70% at 18% 0,rgba(255,255,255,.4),transparent 55%),
+    radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,radial-gradient(rgba(255,255,255,.4) 1px,transparent 1.6px) 6px 4px/17px 15px,
+    linear-gradient(var(--panel-fill),var(--panel-shade));
+  border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32)}
+.board.wide{--bw:980px}
+.board.narrow{--bw:440px}
+.ptitle{position:absolute;left:50%;top:0;z-index:2;transform:translate(-50%,-50%);max-width:calc(100% - 76px);height:44px;display:flex;margin:0;font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;font-weight:400;letter-spacing:.5px;white-space:nowrap;text-align:center;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.ptitle::before,.ptitle::after{content:"";position:absolute;z-index:0;top:9px;box-sizing:border-box;width:24px;height:100%;background:var(--ribbon-end);border:3px solid var(--ink)}
+.ptitle::before{left:-16px;border-radius:8px 0 0 8px}
+.ptitle::after{right:-16px;border-radius:0 8px 8px 0}
+.ptitle > span{position:relative;z-index:1;display:block;min-width:0;height:100%;padding:0 var(--space-4);line-height:38px;overflow:hidden;text-overflow:ellipsis;background:var(--ribbon-fill);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink)}
+.pclose{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;grid-template:1fr/1fr;place-items:center;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink);font-size:0}
+.pclose::before,.pclose::after{content:"";grid-area:1/1;width:14px;height:3.2px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+.pclose::after{transform:rotate(-45deg)}
+.bbody{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-4) var(--space-3);scrollbar-width:thin;scrollbar-color:var(--panel-scroll) transparent;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t,0px),#000 calc(100% - var(--fade-b,0px)),transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t,0px),#000 calc(100% - var(--fade-b,0px)),transparent 100%)}
+.bfoot{flex:none;display:flex;flex-wrap:wrap;gap:var(--ctl-gap);justify-content:flex-end;align-items:center;padding:var(--space-3) var(--space-4) var(--space-4);border-top:2px dashed var(--panel-line)}
+.bfoot .grow{margin-right:auto}
+.bfoot .status{flex:1 1 100%;margin:0;font:600 13px/1.35 Fredoka,sans-serif;color:var(--danger-text)}
+
+/* Zeilen und Controls (controls.css, 32 px Zielfläche) */
+/* .label aus typography.css: Sonne mit Tintenkontur, 20 statt 22 px im Board */
+.label{font-family:"Luckiest Guy",Impact,sans-serif;font-size:20px;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:var(--space-4) 0 var(--space-2);display:flex;align-items:center;gap:8px}
+.label:first-child{margin-top:0}
+.label .ic{width:22px;height:22px}
+.row{display:flex;align-items:center;gap:var(--space-2) var(--ctl-gap);margin:0 0 var(--space-2);flex-wrap:wrap}
+.rl{flex:none;font-family:"Luckiest Guy",Impact,sans-serif;font-size:16px;letter-spacing:.5px;color:var(--ink);min-width:96px}
+.chips{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
+.chip,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:var(--ctl-h);padding:0 var(--space-4);margin:0;white-space:nowrap;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);font:700 var(--ctl-font)/1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);cursor:pointer}
+.chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
+.btn.big{height:40px;padding:0 22px;font-size:17px}
+.btn:disabled,.chip:disabled{opacity:.45;box-shadow:none;transform:translateY(3px);cursor:default}
+.chips.locked .chip{opacity:.4;box-shadow:none;transform:translateY(3px)}
+.chips.locked .chip.on{opacity:.9}
+.lockmark{display:inline-flex;width:18px;height:18px;margin-left:2px}
+.ic{display:inline-block;flex:none;width:1.15em;height:1.15em;vertical-align:-.2em}
+.ic svg{display:block;width:100%;height:100%}
+.ic img{display:block;width:100%;height:100%;object-fit:contain}
+.mi{display:inline-block;flex:none;width:1.1em;height:1.1em;vertical-align:-.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sw .chip{width:var(--ctl-h);padding:0;border-radius:50%}
+.sw .chip.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}
+.sw .chip.rnd{width:auto;padding:0 10px;border-radius:var(--radius-pill);background:var(--surface-fill)}
+.input{height:var(--ctl-h);min-width:0;flex:1 1 140px;max-width:220px;padding:0 12px;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:#fff;font:700 var(--ctl-font) Fredoka,sans-serif;color:var(--ink);box-shadow:inset 0 2px 0 rgba(29,35,64,.12)}
+.input.codein{flex:0 0 150px;letter-spacing:.2em;text-transform:uppercase;text-align:center}
+.hint{margin:0 0 var(--space-2);color:var(--text-hint);font:600 13px/1.4 Fredoka,system-ui,sans-serif}
+.pfchip{display:inline-flex;align-items:center;gap:6px;height:var(--ctl-h);padding:0 12px 0 4px;border-radius:999px;border:3px solid var(--ink);background:var(--panel-light);font:700 14px Fredoka,sans-serif}
+.pfchip .ic{width:22px;height:16px}
+.av{display:inline-block;width:22px;height:22px;border-radius:50%;border:3px solid var(--ink);flex:none}
+.mini-card{background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:16px;padding:10px 12px;box-shadow:0 3px 0 var(--ink)}
+.dash{border-top:2px dashed var(--panel-line);margin:var(--space-3) 0}
+.new-mark{outline:3px dashed #d4a000;outline-offset:3px;border-radius:12px;position:relative}
+.new-mark::after{content:"neu";position:absolute;top:-11px;right:-8px;padding:1px 6px;border-radius:99px;background:#d4a000;color:#fff;font:700 10px/1.4 system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase}
+
+/* =====================================================================
+   Bausteine der Match-Screens (aus tournament.css, pause.css, online.css,
+   spinner.css übernommen und auf Sand gesetzt; Neues ist im Text benannt)
+   ===================================================================== */
+.vsbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink)}
+.pl{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0;font:700 16px/1.2 Fredoka,sans-serif}
+.vsbar > .pl:first-child{justify-content:flex-end;text-align:right}
+.pl b{font-weight:700;overflow-wrap:anywhere}
+.pl small{font-size:12.5px;font-weight:700;color:var(--text-hint)}
+.vsx{font:400 20px/1 "Luckiest Guy",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
+.ovl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 var(--space-3);font-size:15px}
+.ovl dt{font-family:"Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+.ovl dd{margin:0;font-weight:700;display:flex;align-items:center;gap:6px}
+.mlist{display:flex;flex-direction:column;gap:10px}
+.mlist .btn{width:100%}
+.score{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 var(--space-3);font:400 34px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:1px}
+.score small{font:700 13px Fredoka,sans-serif;color:var(--text-hint);letter-spacing:0}
+.awards{display:grid;grid-template-columns:1fr;gap:12px}
+.award{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-variant-numeric:tabular-nums}
+.award .who{display:flex;align-items:center;gap:6px;font-weight:700}
+.lvp{display:inline-flex;align-items:center;gap:8px;padding:2px 10px 2px 4px;border:3px solid var(--ink);border-radius:999px;background:#fff;font:700 13px Fredoka,sans-serif}
+.lvp b{padding:1px 6px;border-radius:99px;background:var(--o-fill);color:#fff;-webkit-text-stroke:.3px var(--ink)}
+.xpbar{width:90px;height:10px;border:2px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+.xpbar i{display:block;height:100%;width:var(--x,60%);background:var(--sun)}
+.awtotals{display:flex;justify-content:center;align-items:baseline;gap:12px}
+.plus{font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;line-height:1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.plus.gold{color:#f2a900}
+.awline{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
+.awline.up{color:var(--o-fill)}
+.slots{display:grid;grid-template-columns:1fr;gap:12px}
+.slot{display:flex;flex-direction:column;gap:8px}
+.slot .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;font:400 17px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+.slot .sub{font:700 12.5px Fredoka,sans-serif;color:var(--text-hint);margin:2px 0 -2px}
+.slot.add{align-items:center;justify-content:center;min-height:64px;border-style:dashed;background:transparent;box-shadow:none}
+.conflict{margin:var(--space-2) 0 0;padding:8px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;font:600 13.5px/1.35 Fredoka,sans-serif;display:flex;gap:8px;align-items:flex-start}
+.conflict .ic{width:20px;height:20px;margin-top:1px}
+.tnote{margin:0 0 var(--space-3);font-size:14.5px;font-weight:600;line-height:1.4}
+.next{display:grid;grid-template-columns:1fr;gap:8px;align-items:center}
+.next .bigvs{text-align:center;font:400 26px/1 "Luckiest Guy",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
+.bracket{display:flex;gap:14px;overflow-x:auto;padding:4px 4px 12px;margin:0 -4px}
+.round{display:flex;flex-direction:column;gap:10px;min-width:170px;flex:none}
+.round > .match:nth-child(2){margin-top:auto}.round > .match:last-child{margin-bottom:auto}
+.round h4{margin:0 0 2px;font:400 16px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+.match{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:14px;padding:6px 10px;font-size:14px;box-shadow:0 3px 0 var(--ink)}
+.match.nx{background:#fff4cc;box-shadow:0 3px 0 var(--ink),0 0 0 4px var(--sun)}
+.match.done{opacity:.8}
+.match .p{display:flex;justify-content:space-between;align-items:center;padding:2px 0;font-weight:600;gap:8px}
+.match .p.win{font-weight:800}
+.match .p.lose{opacity:.5;text-decoration:line-through}
+.match .p.tbd{opacity:.5;font-style:italic}
+.match .sc{font-size:12px;font-weight:700;color:var(--text-hint)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);flex:none;margin-right:4px;vertical-align:-1px}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:10px;margin:4px 0 var(--space-3)}
+.pod{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:16px;padding:8px 12px;text-align:center;min-width:92px;font-weight:700;box-shadow:0 4px 0 var(--ink)}
+.pod b{display:block;font:400 22px/1 "Luckiest Guy",Impact,sans-serif}
+.pod.p1{padding-bottom:26px;background:#fff4cc}
+table.st{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.6);border:3px solid var(--ink);border-radius:12px;overflow:hidden}
+table.st th,table.st td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--panel-line);white-space:nowrap}
+table.st th:first-child,table.st td:first-child{text-align:left}
+table.st th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
+.tblwrap{overflow-x:auto}
+.ocard{display:flex;flex-direction:column;gap:8px}
+.ocard .label{margin:0}
+.code{align-self:center;padding:4px 18px;border:3px solid var(--ink);border-radius:16px;background:#fff;font:400 42px/1.1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.18em;box-shadow:0 4px 0 var(--ink)}
+.linkbox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.linkbox .input{max-width:none;flex:1 1 180px;font-weight:600;font-size:13.5px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border:2px solid var(--ink);border-radius:999px;background:var(--panel-light);font:700 12.5px Fredoka,sans-serif}
+.otitle{margin:0;text-align:center;font:400 22px/1.15 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+.odetail{margin:0;text-align:center;font-weight:600;font-size:14.5px;color:var(--text-hint);font-variant-numeric:tabular-nums}
+.ospin{align-self:center;width:56px;height:56px;border-radius:50%;border:3px solid var(--ink);background:conic-gradient(#fff 0 25%,var(--sun) 0 50%,#fff 0 75%,var(--o) 0);animation:spin 1.4s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.ostack{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.ostack > .btn{align-self:center}
+.onote{margin:0 0 var(--space-3);padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);font:600 14px/1.4 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.afk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 var(--space-3);padding:8px 12px;border-radius:12px;background:#fff4cc;border:3px solid var(--ink);font:700 14px/1.35 Fredoka,sans-serif}
+.afk .n{flex:none;white-space:nowrap;font:400 22px/1 "Luckiest Guy",Impact,sans-serif}
+.rating{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 var(--space-3);padding:8px 12px;border:3px solid var(--ink);border-radius:14px;background:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.rating .rv{font:400 24px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+.delta{padding:2px 10px;border-radius:99px;border:2px solid var(--ink);background:var(--ok-fill);color:#fff;-webkit-text-stroke:.3px var(--ink);font-weight:700}
+.delta.neg{background:#d34330}
+.tabs{display:flex;width:100%;height:var(--ctl-h);border:var(--edge-w) solid var(--ink);border-radius:999px;background:var(--panel-light);box-shadow:0 3px 0 var(--ink);overflow:hidden;margin:0 0 var(--space-3)}
+.tab{flex:1 1 0;border:0;background:transparent;color:var(--ink);font:700 var(--ctl-font)/1 Fredoka,sans-serif;white-space:nowrap}
+.tab+.tab{border-left:2px solid rgba(29,35,64,.22)}
+.tab[aria-selected=true]{background:var(--sun)}
+/* Andockvariante (Ergebnis B, Online-Pause B): niedriges Board unten statt mittig */
+.stage.dock{align-items:flex-end;padding-bottom:16px}
+
+/* Spielmenü (mode-select.css): frei über der Szene, Kacheln im Sand-Look */
+.play{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 12px 12px;overflow:auto}
+.ptop{align-self:stretch;display:flex;align-items:center;gap:12px;margin:0 0 4px}
+.back{height:32px;padding:0 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;box-shadow:0 3px 0 var(--ink);font:700 15px Fredoka,sans-serif;color:var(--ink)}
+.screentitle{font:400 34px/.9 "Luckiest Guy",Impact,sans-serif;letter-spacing:1px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .3em rgba(0,0,0,.35);transform:rotate(-4deg);margin:0}
+.pgroups{display:flex;flex-direction:column;gap:12px;width:min(100%,640px)}
+.pg h3{margin:0 0 8px;font:400 18px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.tiles{display:flex;gap:12px}
+.modebtn{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:84px;padding:6px;color:var(--ink);background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);font:inherit}
+.modebtn.ev{background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(var(--pl),var(--p))}
+.modebtn .mi{width:34px;height:34px}
+.modebtn .nm{font:400 15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;text-align:center}
+.onl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2)}
+.onl > .mi{width:38px;height:38px}
+.onl .acts{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 260px}
+.onl .lb{margin-left:auto}
+
+/* Container-Abfragen: dieselbe Vorlage passt sich der Rahmengröße an */
+@container (min-width:640px){
+  .cols2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;align-items:start}
+  .awards{grid-template-columns:1fr 1fr}
+  .slots{grid-template-columns:1fr 1fr}
+  .next{grid-template-columns:1fr auto 1fr}
+}
+@container (max-width:430px){
+  .rl{min-width:0;flex:1 1 100%}
+  .row.inl .rl{flex:none;min-width:84px}
+  .code{font-size:36px}
+  .tiles{gap:8px}
+  .modebtn{height:76px}
+  .modebtn .nm{font-size:13px}
+  .screentitle{font-size:30px}
+}
+@container (max-height:450px){
+  .score{font-size:26px}
+  .ospin{width:40px;height:40px}
+  .code{font-size:32px}
+  .play{padding-top:12px;gap:8px}
+  .pgroups{flex-direction:row;flex-wrap:wrap;width:100%;max-width:820px;gap:10px}
+  .pg{flex:1 1 30%}
+  .pg.wide{flex:1 1 100%}
+  .modebtn{height:68px}
+  .modebtn .mi{width:26px;height:26px}
+  .screentitle{font-size:26px}
+}
+</style>
+</head>
+<body>
+<div class="doc">
+<h1>Entwurf: Match, Turnier und Online im Beach-Board <span class="tag">#1203</span><span class="tag">Entwurf zur Freigabe</span></h1>
+<p class="lead">Der Redesign-Entwurf vom 15.11. hat Start, Menüs, Shop, Umkleide und Einstellungen in das Beach-Board gebracht. Die Screens rund um ein Match fehlten (#1112). Diese Seite zeigt sie im selben Look: <b>Match-Setup, Pause, Ergebnis, Turnier-Setup, Turnier-Spielplan, Online-Lobby, Online-Status, Online-Pause und Online-Ende</b>, dazu die <b>Gruppierung des Spielmenüs</b> aus dem Hinweis des Maintainers vom 19.11. Ranked ist mit M02 live; die Online-Screens zeigen darum auch die Ranked-Zustände.</p>
+<p class="lead">Jeder Screen steht in drei Größen (Desktop 1280 × 800, Hochformat 390 × 844, Querformat 844 × 390) bei Tag und bei Nacht. Die Rahmen haben echte Pixelgröße; nur Desktop ist standardmäßig auf 50 % verkleinert (Werkzeugleiste: 100 %). Die Seite ist eigenständig: kein Build, keine externen Anfragen, Schriften aus <code>src/styles/fonts</code>, Symbole als Inline-SVG aus dem Icon-Set (<code>src/render/icons</code>, <code>src/ui/components/mode-icons.ts</code>).</p>
+<div class="note">
+  <h5>Regeln, die überall gelten</h5>
+  <ul>
+    <li><b>Ein Board-Stil:</b> Sandfläche, 4-px-Tintenkante, Band als Titel, Controls 32 px hoch, Abstand 8 px. Tokens und Regeln stammen unverändert aus <code>base.css</code>, <code>typography.css</code> und <code>controls.css</code>. Nachts ändert sich nur die Szene; das Board bleibt Sand.</li>
+    <li><b>X nur mit neutralem Zurück</b> (Entscheidung vom 19.11.): Match-Setup, Turnier-Setup, Online-Lobby, Online-Status und Pause haben das X oben rechts; in der Pause heißt es „Weiter“. Ergebnis, Turnier-Spielplan, Online-Pause und Online-Ende haben kein X, sondern beschriftete Knöpfe. Das „← Zurück“ von heute entfällt auf diesen Screens.</li>
+    <li><b>Kein zweites Kreuz:</b> „✕ Entfernen“ und „✕ Abbrechen“ verlieren ihr ✕, damit das X nur „schließen“ bedeutet.</li>
+    <li><b>Flaggen</b> stehen so da wie heute im Spiel (Emoji über <code>flagOf()</code>). Slice 4 von #1107 kann sie später zu gezeichneten Flaggen machen; der Entwurf hängt nicht davon ab.</li>
+    <li><b>Emoji in Knöpfen</b> (🎲, 👤) werden durch die gezeichneten Gegenstücke aus dem Icon-Set ersetzt (<code>mark:dice</code>, <code>mark:person</code>); beide gibt es schon.</li>
+    <li>Gelb gestrichelt mit „neu“ markiert: Stellen, die das System noch nicht hat. Jede steht zusätzlich in der Liste „Braucht Neues“ des Abschnitts.</li>
+  </ul>
+</div>
+</div>
+
+<div class="toolbar" role="group" aria-label="Ansicht">
+  <span><b>Desktop-Rahmen:</b></span>
+  <button type="button" id="ds50" aria-pressed="true">50 %</button>
+  <button type="button" id="ds100" aria-pressed="false">100 %</button>
+  <nav aria-label="Abschnitte"><a href="#s-setup">Setup</a><a href="#s-pause">Pause</a><a href="#s-result">Ergebnis</a><a href="#s-tsetup">Turnier-Setup</a><a href="#s-bracket">Spielplan</a><a href="#s-lobby">Lobby</a><a href="#s-status">Status</a><a href="#s-opause">Online-Pause</a><a href="#s-oend">Online-Ende</a><a href="#s-play">Spielmenü</a><a href="#s-open">Offene Punkte</a></nav>
+</div>
+
+<section id="s-setup">
+<h3 class="sec">A · Match-Setup (Gegen Bot, 2 Spieler, Bot vs Bot, Turnierspiel, aus der Pause)</h3>
+<p class="lead">Ein Board „Match-Setup“ mit X (zurück zum Spielmenü, aus der Pause zurück zur Pause). Die schräge Kopfzeile „Lena vs Bot“ wird zur VS-Leiste oben im Board. Darunter dieselben Zeilen wie heute: Regeln, Sätze, Tempo, Bot; Spieler mit Profil-Chip oder Namensfeld. „Anpfiff!“ steht fest im Fuß. Hauptzustand: Gegen Bot mit Profil.</p>
+<div class="rack" data-rack="setup"></div>
+<h4 class="sub">Weitere Zustände</h4>
+<div class="rack" data-rack="setup-more"></div>
+<div class="note var"><h5>Variante A / Variante B (2 Spieler, breite Rahmen)</h5>
+<ul><li><b>A:</b> eine Spalte; die beiden Spielerkarten stehen untereinander.</li>
+<li><b>B:</b> ab 640 px Breite zwei Spalten: links Spiel, rechts die Spielerkarten.</li>
+<li><b>Empfehlung: A.</b> Die Spielerkarten stehen in A schon nebeneinander (Raster ab 640 px), und die Leserichtung bleibt „erst Regeln, dann Spieler“ wie heute. B spart im Querformat etwa eine Bildschirmhöhe, trennt aber Konflikthinweis und Anpfiff von den Regeln.</li></ul></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>VS-Leiste im Board</b> (Farbpunkt, Name, Level, Flagge; „vs“): ersetzt die schräge Kopfzeile <code>#m-vs</code>. Die Namen stehen in Tinte mit Farbpunkt, weil Namensfarben wie Gelb auf Sand nicht lesbar sind.</li>
+<li><b>Gesperrte Zeile aus der Pause:</b> Schloss-Symbol (<code>mark:lock</code>, gibt es) neben der Zeilenbeschriftung und ein Hinweis „Regeln lassen sich im laufenden Spiel nicht ändern.“ (neuer Text). Heute sind die Chips nur blass.</li>
+<li><b>Konflikthinweis als Kasten</b> mit <code>mark:warning</code>; heute eine nackte Textzeile.</li>
+</ul></div>
+</section>
+
+<section id="s-pause">
+<h3 class="sec">B · Pause</h3>
+<p class="lead">Kleines Board „Pause“. Das X heißt „Weiter“ und setzt das Spiel fort, wie Esc. Oben die Übersicht von heute (Spieler, Sätze, Tempo, abweichende Regeln), darunter die drei Wege ins Menü. Im Fuß „Aufgeben“ links und „Weiter“ rechts. Im Querformat stehen Übersicht und Knöpfe nebeneinander.</p>
+<div class="rack" data-rack="pause"></div>
+<h4 class="sub">Variante A (Liste wie heute) und weitere Zustände</h4>
+<div class="rack" data-rack="pause-more"></div>
+<div class="note var"><h5>Variante A / Variante B</h5>
+<ul><li><b>A:</b> alle fünf Knöpfe als Liste in der Reihenfolge von heute (Weiter, Einstellungen, Statistik &amp; Erfolge, Quests, Aufgeben).</li>
+<li><b>B (oben gezeigt):</b> „Weiter“ und „Aufgeben“ im Fuß wie bei jedem Board, die drei Menüwege als Liste im Inhalt.</li>
+<li><b>Empfehlung: B.</b> Der Fuß ist überall der Ort für die Entscheidung; „Aufgeben“ steht so weit weg von „Weiter“ wie möglich.</li></ul></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li>Nichts Neues an Bausteinen. Offen ist nur, ob „Aufgeben“ rot (<code>.btn.danger</code>) wird; heute ist der Knopf blass (siehe Offene Punkte).</li>
+</ul></div>
+</section>
+
+<section id="s-result">
+<h3 class="sec">C · Ergebnis (Spielende)</h3>
+<p class="lead">Board ohne X. Das Band nennt den Sieger („Lena gewinnt!“, der Text steht heute nur auf dem Canvas). Darunter der Satzstand und je Seite eine Belohnungskarte wie heute (Level, XP-Balken, +XP, +Gold, Siegesserie, Level-Up, neues Teil). Im Fuß „Exit“ und „Neue Runde“; im Turnier nur „Zum Spielplan“.</p>
+<div class="rack" data-rack="result"></div>
+<h4 class="sub">Variante B und weitere Zustände</h4>
+<div class="rack" data-rack="result-more"></div>
+<div class="note var"><h5>Variante A / Variante B</h5>
+<ul><li><b>A (oben gezeigt):</b> Board mittig, wie jedes andere Board.</li>
+<li><b>B:</b> niedriges Board unten angedockt, ohne Abdunklung; der jubelnde Sieger auf dem Platz bleibt sichtbar.</li>
+<li><b>Empfehlung: A.</b> Ein Board-Stil an einem Ort; das Band trägt den Sieger, also fehlt die Szene nicht. B wird im Querformat (390 px Höhe) zu eng für zwei Belohnungskarten.</li></ul></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>Sieger im Band</b>: „{name} gewinnt!“ als einzeiliger Text (heute <code>hud.gameWin</code> mit Zeilenumbruch, nur auf dem Canvas).</li>
+<li><b>Sichtbarer Satzstand</b> („Sätze 2 : 1“ mit Satzergebnissen): die Daten gibt es (Screenreader-Ansage in <code>match-status.ts</code>), eine sichtbare Zeile nicht.</li>
+<li><b>Belohnungskarte auf Sand</b>: dieselben Inhalte wie <code>award-presenter.ts</code>, aber als helle Karte im Board statt freier Text über der Szene.</li>
+</ul></div>
+</section>
+
+<section id="s-tsetup">
+<h3 class="sec">D · Turnier-Setup</h3>
+<p class="lead">Board „Lokales Turnier“ mit X (zurück zum Spielmenü). Unter dem Band die Zeile „4 Spieler · Single Elimination“, dann Sätze, Tempo, Format und die Spielerkarten aus dem 2-Spieler-Setup (Profil oder Name, Farbe, Eingabe, „Entfernen“). Eine gestrichelte Karte „+ Spieler“ fügt jemanden hinzu. „Turnier starten“ steht im Fuß.</p>
+<div class="rack" data-rack="tsetup"></div>
+<h4 class="sub">Weitere Zustände</h4>
+<div class="rack" data-rack="tsetup-more"></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>„+ Spieler“ als gestrichelte Karte</b> im Raster der Spielerkarten (heute ein Slot-artiger Knopf ohne Board-Look).</li>
+<li><b>„Entfernen“ ohne ✕</b> als kleiner Knopf im Kopf der Karte.</li>
+</ul></div>
+</section>
+
+<section id="s-bracket">
+<h3 class="sec">E · Turnier-Spielplan</h3>
+<p class="lead">Breites Board ohne X. Oben die Runde, das letzte Ergebnis und die Karte „Nächstes Spiel“ mit beiden Spielern und ihrer Eingabe. Darunter der Spielplan, der seitlich scrollt. Im Fuß „Abbrechen“ und „Spiel starten“. Am Ende zeigt dasselbe Board Podest und Statistik mit „Hauptmenü“ und „Neues Turnier“.</p>
+<div class="rack" data-rack="bracket"></div>
+<h4 class="sub">Turnier beendet, Doppel-K.-o. und Variante B</h4>
+<div class="rack" data-rack="bracket-more"></div>
+<div class="note var"><h5>Variante A / Variante B (Hochformat)</h5>
+<ul><li><b>A (oben gezeigt):</b> eine Seite, die nach unten scrollt; der Spielplan scrollt seitlich.</li>
+<li><b>B:</b> Reiter „Nächstes Spiel | Spielplan“ (Reiterleiste aus dem Redesign).</li>
+<li><b>Empfehlung: A.</b> Der Spielplan ist Kontext, keine eigene Aufgabe; ein Reiter versteckt ihn. B lohnt sich erst, wenn der Doppel-K.-o. auf dem Handy zu lang wird.</li></ul></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>Rundentitel in Tinte</b> statt weißer Schrift mit Kontur (die stand heute auf der Szene).</li>
+<li><b>Abbrechen mit Rückfrage:</b> „✕ Abbrechen“ beendet das Turnier heute sofort. Im Board steht der Knopf im selben Fuß wie „Spiel starten“; eine Bestätigung (<code>confirm.ts</code> gibt es) wäre angebracht. Siehe Offene Punkte.</li>
+</ul></div>
+</section>
+
+<section id="s-lobby">
+<h3 class="sec">F · Online-Lobby</h3>
+<p class="lead">Board „Online“ mit X (zurück zum Spielmenü). Nach dem Hinweis des Maintainers starten Quick-Match und Ranked direkt aus dem Spielmenü (Abschnitt J); die Lobby ist dann der Weg „Freund einladen“: Raum erstellen (Regeln, Tempo, Sätze) und Code eingeben. Ab 640 px stehen beide Karten nebeneinander.</p>
+<div class="rack" data-rack="lobby"></div>
+<h4 class="sub">Variante B: Lobby wie in M02</h4>
+<div class="rack" data-rack="lobby-more"></div>
+<div class="note var"><h5>Variante A / Variante B</h5>
+<ul><li><b>A (oben gezeigt):</b> nur Raum erstellen und Code eingeben. Quick-Match, Ranked und Bestenliste sitzen auf der Online-Karte im Spielmenü.</li>
+<li><b>B:</b> die Lobby von M02: links Quick-Match und Ranked (mit „Bestenliste“), rechts Raum erstellen und Code eingeben.</li>
+<li><b>Empfehlung: A</b>, weil sie dem Hinweis vom 19.11. folgt und die Lobby kurz genug für das Querformat ohne Scrollen macht. B bleibt richtig, falls das Spielmenü nicht umgebaut wird.</li></ul></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>Karte im Board</b> (helle Fläche mit Tintenkante) für „Raum erstellen“ und „Code eingeben“; heute <code>.olcard</code> in Weiß auf der Szene.</li>
+<li><b>Code-Feld</b> im 32-px-Maß (heute größer).</li>
+</ul></div>
+</section>
+
+<section id="s-status">
+<h3 class="sec">G · Online-Status (Suche, Raum, Verbindung, Fehler)</h3>
+<p class="lead">Board „Online“ mit X; das X verlässt die Suche oder den Raum wie das „← Zurück“ von heute. Hauptzustand: Ranked-Suche mit Ball-Spinner und Uhr; nach 30 s erscheint „Lieber Quick-Match“. Die weiteren Zustände zeigen Raum mit Code, gefundenes Match und die Anmeldung für Ranked.</p>
+<div class="rack" data-rack="status"></div>
+<h4 class="sub">Weitere Zustände</h4>
+<div class="rack" data-rack="status-more"></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>Spinner im Board:</b> der Ball aus <code>spinner.css</code> steht heute mit weißem Text auf der Szene; im Board braucht die Statuszeile Tintenfarbe.</li>
+<li><b>Regel-Pillen</b> (24 px, nur Anzeige, keine Controls) als eigener kleiner Baustein.</li>
+<li><b>Wertung während der Ranked-Suche</b> wird nicht gezeigt; der Entwurf fügt nichts hinzu (siehe Offene Punkte).</li>
+</ul></div>
+</section>
+
+<section id="s-opause">
+<h3 class="sec">H · Online-Pause</h3>
+<p class="lead">Heute ein kleiner dunkler Kasten unten rechts, der das Spiel nicht blockiert. Neu: ein kleines Board ohne X und ohne Abdunklung, unten angedockt. Es trägt die Zeilen von heute (Gegner pausiert, automatisches Ende, Pausenkonto), die Inaktivitätswarnung mit Zähler und, wenn erlaubt, „Match beenden und gewinnen“.</p>
+<div class="rack" data-rack="opause"></div>
+<h4 class="sub">Weitere Zustände und Variante B</h4>
+<div class="rack" data-rack="opause-more"></div>
+<div class="note var"><h5>Variante A / Variante B</h5>
+<ul><li><b>A (oben gezeigt):</b> angedockt unten, ohne Abdunklung; das eingefrorene Spiel bleibt sichtbar.</li>
+<li><b>B:</b> mittiges Board mit Abdunklung wie die Pause.</li>
+<li><b>Empfehlung: A.</b> Wer selbst pausiert, sieht die eigene Pause (B · Pause) und darf nicht zwei Boards übereinander bekommen; angedockt passt die Online-Zeile unter das Pause-Board.</li></ul></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>Angedocktes Board</b> (unten, ohne Abdunklung, ohne X): neue Position für das Board. Die Umkleide nutzt schon ein Board ohne Abdunklung, aber am Rand.</li>
+<li><b>Band-Titel</b> „Gegner pausiert“, „Verbindung unterbrochen“, „Du pausierst“: heute steht der Zustand nur in der Zeile; das Band braucht einen kurzen Titel (Texte gibt es als Teil der Zeile).</li>
+</ul></div>
+</section>
+
+<section id="s-oend">
+<h3 class="sec">I · Online-Ende (Ranked, Abgang, Raum)</h3>
+<p class="lead">Board ohne X. Das Band nennt das Ergebnis. Hauptzustand: Ranked gewonnen mit Wertungsänderung. Ranked lässt keine Revanche zu; der Knopf bleibt gesperrt sichtbar wie in M02. Weitere Zustände: Gegner hat verlassen (Sieg gewertet), du hast verlassen (Niederlage gewertet), Raum-Match mit Rematch.</p>
+<div class="rack" data-rack="oend"></div>
+<h4 class="sub">Weitere Zustände</h4>
+<div class="rack" data-rack="oend-more"></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>Wertungsänderung</b> („Wertung 1 012 → 1 030, +18“): M02 zeigt sie nirgends, und das Protokoll liefert sie dem Client nicht. Braucht ein Feld im Endergebnis vom Server, neue Texte und den Baustein <code>.rating</code>.</li>
+<li><b>Ergebnis im Band</b> („Sieg!“, „Niederlage“, „Ohne Wertung“): neue Texte; heute steht das Ergebnis nur in der Notizzeile.</li>
+<li><b>„Nochmal Ranked“</b> als Ersatz für das gesperrte Rematch: gibt es nicht (siehe Offene Punkte). Der Entwurf zeigt das gesperrte „Rematch“ wie M02.</li>
+</ul></div>
+</section>
+
+<section id="s-play">
+<h3 class="sec">J · Spielmenü mit Gruppen (Hinweis des Maintainers vom 19.11.)</h3>
+<p class="lead">Das Spielmenü bleibt frei über der Szene wie im ersten Redesign. Neu sind drei Gruppen: <b>Allein</b> (Gegen Bot, Wochen-Event, Bot vs Bot), <b>Zu zweit an einem Gerät</b> (2 Spieler, Turnier) und <b>Online</b> als größere Karte mit drei Aktionen: „Quick-Match“ (direkt zur Suche), „Ranked“ (jetzt aktiv, weil M02 live ist) und „Freund einladen“ (öffnet die Lobby). „Bestenliste“ sitzt klein auf derselben Karte.</p>
+<div class="rack" data-rack="play"></div>
+<div class="note new"><h5>Braucht Neues</h5><ul>
+<li><b>Gruppenüberschriften</b> „Allein“, „Zu zweit an einem Gerät“, „Online“ (neue Texte, Stil wie <code>.label</code> auf der Szene).</li>
+<li><b>Online-Karte mit drei Aktionen</b>: ein neuer Baustein zwischen Kachel und Event-Banner.</li>
+<li><b>Wochen-Event als Kachel</b> in der Gruppe „Allein“ statt als breites Banner oben; das Popup bleibt.</li>
+<li>Das „← Zurück“ des Spielmenüs gehört zum ersten Redesign und bleibt hier unverändert.</li>
+</ul></div>
+</section>
+
+<section id="s-open" class="doc">
+<h3 class="sec">K · Offene Punkte für den Maintainer</h3>
+<p class="lead">Jeder Punkt hat eine Empfehlung. Eine Antwort pro Nummer genügt.</p>
+<ol class="open">
+<li><b>Match-Setup, 2 Spieler:</b> A eine Spalte oder B zwei Spalten ab 640 px? <span class="tag pick">Empfehlung: A</span></li>
+<li><b>Pause:</b> A Liste wie heute oder B Weiter/Aufgeben im Fuß? <span class="tag pick">Empfehlung: B</span></li>
+<li><b>„Aufgeben“ rot</b> (<code>.btn.danger</code>) statt blass? <span class="tag pick">Empfehlung: ja, rot, ohne Rückfrage wie heute</span></li>
+<li><b>Ergebnis:</b> A Board mittig oder B unten angedockt? <span class="tag pick">Empfehlung: A</span></li>
+<li><b>Turnier-Spielplan im Hochformat:</b> A eine Seite oder B Reiter? <span class="tag pick">Empfehlung: A</span></li>
+<li><b>„Abbrechen“ im Turnier</b> mit Rückfrage (<code>confirm.ts</code>)? <span class="tag pick">Empfehlung: ja</span></li>
+<li><b>Online-Lobby:</b> A nur Raum und Code (Quick-Match und Ranked im Spielmenü) oder B Lobby wie M02? <span class="tag pick">Empfehlung: A</span></li>
+<li><b>Bestenliste:</b> klein auf der Online-Karte im Spielmenü oder in der Lobby? <span class="tag pick">Empfehlung: Online-Karte</span></li>
+<li><b>Wertung bei der Ranked-Suche</b> anzeigen („Deine Wertung: 1 012“)? <span class="tag pick">Empfehlung: nein, erst nach dem Spiel</span></li>
+<li><b>Wertungsänderung am Ranked-Ende:</b> bauen (Serverfeld, Texte, Baustein)? <span class="tag pick">Empfehlung: ja, als eigenes Item in M02</span></li>
+<li><b>„Nochmal Ranked“</b> statt gesperrtem „Rematch“ am Ranked-Ende? <span class="tag pick">Empfehlung: ja, als eigenes Item; bis dahin gesperrtes Rematch wie M02</span></li>
+<li><b>Online-Pause:</b> A unten angedockt oder B mittig? <span class="tag pick">Empfehlung: A</span></li>
+<li><b>Spielmenü:</b> Bot vs Bot in der Gruppe „Allein“ (der Hinweis nennt es nicht)? <span class="tag pick">Empfehlung: ja</span></li>
+<li><b>Wochen-Event:</b> Kachel in „Allein“ (wie der Hinweis) oder Banner über allen Gruppen (wie heute)? <span class="tag pick">Empfehlung: Kachel</span></li>
+</ol>
+</section>
+
+<script>
+const IC={"mark:person":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"16\" cy=\"10\" r=\"7\" fill=\"#ffb066\"/><path d=\"M3 29c0-14 26-14 26 0z\" fill=\"#2f8cff\"/></svg>","mark:dice":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"4\" y=\"4\" width=\"24\" height=\"24\" rx=\"5\" fill=\"#fff\"/><g fill=\"currentColor\" stroke=\"none\"><circle cx=\"10\" cy=\"10\" r=\"2\"/><circle cx=\"22\" cy=\"10\" r=\"2\"/><circle cx=\"16\" cy=\"16\" r=\"2\"/><circle cx=\"10\" cy=\"22\" r=\"2\"/><circle cx=\"22\" cy=\"22\" r=\"2\"/></g></svg>","mark:lock":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M9 14V9a7 7 0 0 1 14 0v5\"/><rect x=\"5\" y=\"14\" width=\"22\" height=\"15\" rx=\"3\" fill=\"#ffd21f\"/><path d=\"M16 20v4\"/></svg>","mark:star":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 3l3.800 8 8.700 1-6.500 6 1.800 8.600L16 22l-7.800 4.600L10 18 3.500 12l8.700-1z\" fill=\"#ffd21f\"/></svg>","mark:warning":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M16 3L30 28H2z\" fill=\"#ffd21f\"/><path d=\"M16 11v8\"/><circle cx=\"16\" cy=\"24\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/></svg>","mark:info":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#8fd0ff\"/><path d=\"M16 15v9M13 24h6\"/><circle cx=\"16\" cy=\"9\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/></svg>","mark:bot":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 9V5\"/><circle cx=\"16\" cy=\"4.500\" r=\"2\" fill=\"#ff7a1a\"/><rect x=\"6\" y=\"9\" width=\"20\" height=\"16\" rx=\"5\" fill=\"#7fb8ff\"/><circle cx=\"12\" cy=\"16\" r=\"2.200\" fill=\"#1d2340\" stroke=\"none\"/><circle cx=\"20\" cy=\"16\" r=\"2.200\" fill=\"#1d2340\" stroke=\"none\"/><path d=\"M12 21h8\"/></svg>","mark:fire":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 3c2 6 8 9 8 16a8 8 0 0 1-16 0c0-3 2-5 3-7 1 2 2 3 3 3 1-4 1-8 2-12z\" fill=\"#ff7a1a\"/><path d=\"M16 17c2 3 4 4 4 7a4 4 0 0 1-8 0c0-3 3-4 4-7z\" fill=\"#ffd21f\"/></svg>","mark:speech":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 6h22v15H15l-6 5v-5H5z\" fill=\"#fff\"/><path d=\"M10 12h12M10 16h7\"/></svg>","rule:custom":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M8 3l6 6-5 5-6-6v6l18 15 7-7L13 4z\" fill=\"#7fb8ff\"/><path d=\"M22 3l7 7-5 5-3-3L7 27l-4-4L18 9l-2-3z\" fill=\"#ffd21f\"/></svg>","rule:turtle":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 11L6 8M8 21l-3 3M21 21l3 3M6 16H3\"/><circle cx=\"26\" cy=\"15\" r=\"4\" fill=\"#ffb066\"/><ellipse cx=\"15\" cy=\"16\" rx=\"9\" ry=\"8\" fill=\"#7fb8ff\"/><path d=\"M12 10h6l3 6-3 6h-6l-3-6zM6 16h3M21 16h3\"/></svg>","rule:bolt":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 3L8 18h7l-2 11 11-16h-8z\" fill=\"#ffd21f\"/></svg>","rule:rocket":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M12 13C16 5 23 3 29 3c0 6-2 13-10 17z\" fill=\"#fff\"/><path d=\"M12 13l-7 1-2 7 11-3m5 2-1 8 7-2 1-10\" fill=\"#ff7a1a\"/><circle cx=\"22\" cy=\"10\" r=\"3\" fill=\"#7fb8ff\"/><path d=\"M9 21l-5 7 8-4\" fill=\"#ffd21f\"/></svg>","rule:moon":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 4a12 12 0 1 0 8 17 9.500 9.500 0 0 1-8-17z\" fill=\"#ffd21f\"/></svg>","rule:planet":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"16\" cy=\"16\" r=\"9\" fill=\"#9b5cff\"/><path d=\"M7 11C-3 15 1 23 16 21s19-12 9-11l2 3c4 0-3 5-12 6S3 17 8 14z\" fill=\"#ffd21f\"/></svg>","rule:basketball":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#ff7a1a\"/><path d=\"M4 16h24M16 4v24M7 7q17 9 0 18M25 7Q8 16 25 25\"/></svg>","rule:bubbles":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"17\" cy=\"18\" r=\"8\" fill=\"#fff\"/><path d=\"M10 15c5 1 9 1 14-1M17 10c-3 5-3 11 0 16\"/><path d=\"M3 27q4-3 8 0t8 0t10 0\"/><circle cx=\"7\" cy=\"7\" r=\"3\" fill=\"#8fd0ff\"/><circle cx=\"24\" cy=\"4\" r=\"1.5\" fill=\"#8fd0ff\"/></svg>","device:mouse":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"7\" y=\"3\" width=\"18\" height=\"26\" rx=\"9\" fill=\"#fff\"/><path d=\"M7 14h18M16 3v11\"/><path d=\"M16 7v3\" stroke=\"#ff7a1a\"/></svg>","device:keyboard":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"2\" y=\"7\" width=\"28\" height=\"19\" rx=\"3\" fill=\"#fff\"/><path d=\"M7 12h1m4 0h1m4 0h1m4 0h2M7 17h1m4 0h1m4 0h1m4 0h2M9 22h14\"/></svg>","device:gamepad":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M10 8h12c4 0 5 7 6 13s-3 7-7 1H11c-4 6-8 5-7-1s2-13 6-13z\" fill=\"#7fb8ff\"/><path d=\"M8 15h6m-3-3v6\"/><circle cx=\"22\" cy=\"14\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"19\" cy=\"18\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/></svg>","device:touch":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M13 19V9a3 3 0 0 1 6 0v7c8-2 10 3 7 8l-3 5H13l-7-8c-3-4 1-6 4-3l3 3\" fill=\"#ffb066\"/><path d=\"M5 10l2-3M12 3V1m10 4 2-2\"/></svg>","device:tilt":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M6 28L27 4v24z\" fill=\"#ffd21f\"/><path d=\"M16 22l6-7v7z\" fill=\"#fff\"/><path d=\"M6 6v10m-3-3 3 3 3-3M20 5h7\"/></svg>","achievement:coin":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#ffc83d\"/><circle cx=\"16\" cy=\"16\" r=\"7\" fill=\"none\" stroke=\"#d9a400\"/><path d=\"M9 9a10 10 0 0 1 9-3\" stroke=\"#fff3b0\" stroke-linecap=\"round\"/></svg>","achievement:trophy":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 4.500h14v8a7 7 0 0 1-14 0z\" fill=\"#ffd21f\"/><path d=\"M9 7.500H4c0 5.500 2 7.500 5 7.500M23 7.500h5c0 5.500-2 7.500-5 7.500\"/><path d=\"M16 19.500v5M10 27.500h12\"/></svg>","achievement:medal":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 3l5 8 5-8\"/><circle cx=\"16\" cy=\"20\" r=\"8\" fill=\"#ffd21f\"/><path d=\"M16 15v10M12.500 20h7\"/></svg>","achievement:globe":"<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"16\" cy=\"16\" r=\"11.500\" fill=\"#8fd0ff\"/><ellipse cx=\"16\" cy=\"16\" rx=\"4.800\" ry=\"11.500\"/><path d=\"M4.500 16h23M6.500 10h19M6.500 22h19\"/></svg>","stat:bracket":"<svg data-icon=\"bracket\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 6h5v4h4M3 18h5v-4h4M12 10v4M12 12h5\"/><rect x=\"17\" y=\"9.5\" width=\"4\" height=\"5\" rx=\"1\"/></svg>","stat:coin":"<svg data-icon=\"coin\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/></svg>","mode:bot":"<rect x=\"5\" y=\"9\" width=\"14\" height=\"11\" rx=\"3.5\"/><path d=\"M12 9V5M12 4h.01M9.5 14h.01M14.5 14h.01M9.5 17h5\"/>","mode:bots":"<path d=\"M8 3l4 5 4-5\"/><rect x=\"3\" y=\"8\" width=\"18\" height=\"12\" rx=\"3\"/><path d=\"M8 20v1.5M16 20v1.5\"/>","mode:2p":"<circle cx=\"8\" cy=\"8\" r=\"3.2\"/><path d=\"M2.5 20v-1a5.5 5.5 0 0 1 11 0v1M16 5.2a3 3 0 0 1 0 5.6M18.5 14a5 5 0 0 1 3 4.5v1.5\"/>","mode:tournament":"<rect x=\"3\" y=\"5\" width=\"6\" height=\"4\" rx=\"1\"/><rect x=\"3\" y=\"15\" width=\"6\" height=\"4\" rx=\"1\"/><rect x=\"15\" y=\"10\" width=\"6\" height=\"4\" rx=\"1\"/><path d=\"M9 7h3v10H9M12 12h3\"/>","mode:online":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18\"/>","mode:weekly":"<rect x=\"4\" y=\"5\" width=\"16\" height=\"16\" rx=\"3\"/><path d=\"M8 3v4M16 3v4M4 10h16\"/><path d=\"m12 12.5 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z\"/>","mode:custom":"<g transform=\"translate(24 0) scale(-1 1)\"><path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z\"/></g>"};
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const ic=(id,cls='ic')=>`<span class="${cls}" aria-hidden="true">${IC[id]}</span>`;
+const mi=id=>`<svg class="mi" viewBox="0 0 24 24" aria-hidden="true">${IC['mode:'+id]}</svg>`;
+const SCENE='<div class="scene" aria-hidden="true"><i class="stars"></i><i class="sun"></i><i class="moon"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="sea"></i><i class="sand"></i><i class="net"></i><i class="blob b1"></i><i class="blob b2"></i><i class="ball"></i></div>';
+const SIZES={d:[1280,800,'Desktop'],p:[390,844,'Hochformat'],l:[844,390,'Querformat']};
+const C={lena:'#ff7a1a',bot:'#2f8cff',tom:'#2ecc71',mia:'#e63946',jo:'#9b5cff',kai:'#1fc8c8'};
+const av=c=>`<span class="av" style="background:${c}"></span>`;
+const dot=c=>`<span class="dot" style="background:${c}"></span>`;
+const chip=(t,on=false,extra='')=>`<button type="button" class="chip${on?' on':''}"${extra}>${t}</button>`;
+const chips=(list,on,cls='')=>`<span class="chips${cls?' '+cls:''}">${list.map((t,i)=>chip(t,i===on)).join('')}</span>`;
+const row=(label,inner,cls='')=>`<div class="row${cls?' '+cls:''}"><span class="rl">${label}</span>${inner}</div>`;
+const btn=(t,cls='',extra='')=>`<button type="button" class="btn${cls?' '+cls:''}"${extra}>${t}</button>`;
+const board=({title,close,body,foot,cls='',style=''})=>`<section class="board ${cls}" style="${style}" aria-label="${title}"><h2 class="ptitle"><span>${title}</span></h2>${close?`<button type="button" class="pclose" aria-label="${close}">${close}</button>`:''}<div class="bbody">${body}</div>${foot?`<div class="bfoot">${foot}</div>`:''}</section>`;
+
+/* Gemeinsame Zeilen */
+const SETS=['1 Satz','Best of 3','Best of 5'];
+const TEMPO=['Normal · bis 15',`${ic('rule:bolt')}Turbo · bis 10`];
+const DEV=[`${ic('device:mouse')}Maus`,`${ic('device:keyboard')}WASD`,`${ic('device:keyboard')}← ↑ →`,`${ic('device:gamepad')}Gamepad`,`${ic('device:touch')}Touch`];
+const devChips=(on,off=-1)=>`<span class="chips">${DEV.map((t,i)=>chip(t,i===on,i===off?' disabled':'')).join('')}</span>`;
+const swatches=(on,taken)=>`<span class="chips sw"><button type="button" class="chip rnd">Zufall</button>${['#e63946','#ff7a1a','#ffd21f','#2ecc71','#2f8cff','#9b5cff','#ff6fb5','#1fc8c8'].map((c,i)=>`<button type="button" class="chip${i===on?' on':''}" style="background:${c}"${i===taken?' disabled':''} aria-label="Farbe"></button>`).join('')}</span>`;
+const vsbar=(a,b)=>`<div class="vsbar new-mark">${a}<span class="vsx">vs</span>${b}</div>`;
+const plate=(name,c,sub='',flag='')=>`<span class="pl">${av(c)}<b>${name}</b>${sub?` <small>${sub}</small>`:''}${flag?` <span>${flag}</span>`:''}</span>`;
+const profileChip=(name,c,flag='🇩🇪')=>`<span class="pfchip">${av(c)}${ic('mark:person')}${name} ${flag}</span>`;
+
+/* ---------- A · Match-Setup ---------- */
+function setupGameRows({custom=false,locked=false,rules=true,bot=true}={}){
+  const L=locked?' locked':'';
+  const lk=locked?`<span class="lockmark">${ic('mark:lock')}</span>`:'';
+  let h=`<div class="label">Spiel</div>`;
+  if(locked)h+=`<p class="hint new-mark">Regeln lassen sich im laufenden Spiel nicht ändern.</p>`;
+  if(rules)h+=row(`Regeln${lk}`,chips(['Standard',`${ic('rule:custom')}Eigener Modus`],custom?1:0,L.trim()));
+  if(!custom){h+=row(`Sätze${lk}`,chips(SETS,1,L.trim()))+row(`Tempo${lk}`,chips(TEMPO,0,L.trim()));}
+  else{
+    h+=row('Tempo',chips([`${ic('rule:turtle')}Langsam`,'Normal',`${ic('rule:bolt')}Turbo`,`${ic('rule:rocket')}Hyper`],1))
+     +row('Sätze',chips(SETS,0))+row('Punkte',chips(['bis 5','bis 10','bis 15','bis 21','bis 25'],2))
+     +row('Vorsprung',chips(['2 Punkte Abstand','Egal'],0))+row('Schwerkraft',chips(['Normal',`${ic('rule:moon')}Mond`,`${ic('rule:planet')}Jupiter`],1))
+     +row('Ballgröße',chips(['Normal',`${ic('rule:basketball')}Riesig`,`${ic('rule:bubbles')}Mini`],0))+row('Berührungen',chips(['1','2','3','∞'],2));
+  }
+  if(bot)h+=row(`Bot${lk}`,chips(['Leicht','Mittel','Schwer'],1,L.trim()));
+  return h;
+}
+function slot2p(n,{profile=false,name='',c,dev,off=-1,taken=-1,col=0}){
+  let h=`<div class="slot mini-card"><div class="sh">Spieler ${n}</div>`;
+  if(profile)h+=`<div class="row">${profileChip(name,c)}${chip('Bearbeiten')}${chip('Profil lösen')}</div>`;
+  else h+=`<div class="row"><input class="input" value="${name}" aria-label="Name" placeholder="Name" maxlength="18">${chip(ic('mark:dice'),false,' aria-label="Zufallsname"')}</div><div class="row">${swatches(col,taken)}</div><div class="sub">Profil anheften</div><div class="row">${chips([`${ic('mark:person')}Mia`,`${ic('mark:person')}Jo`],-1)}</div>`;
+  return h+`<div class="sub">Eingabe</div><div class="row">${devChips(dev,off)}</div></div>`;
+}
+const S={};
+S.setupBot=()=>board({title:'Match-Setup',close:'Zurück',
+  body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Bot Kalle',C.bot,'Mittel'))+setupGameRows()
+   +row('Spieler',`${profileChip('Lena',C.lena)}${chip('Bearbeiten')}`),
+  foot:btn('Anpfiff!','primary big')});
+S.setup2p=({two=false,conflict=false}={})=>board({title:'Match-Setup',close:'Zurück',cls:two?'wide':'',
+  body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Tom',C.tom))+(two?'<div class="cols2"><div>':'')+setupGameRows({bot:false})+(two?'</div><div>':'')
+   +`<div class="label">Spieler</div><div class="slots"${two?' style="grid-template-columns:1fr"':''}>${slot2p(1,{profile:true,name:'Lena',c:C.lena,dev:1})}${slot2p(2,{name:'Tom',c:C.tom,dev:conflict?1:2,off:conflict?-1:1,taken:1,col:3})}</div>`
+   +(conflict?`<p class="conflict new-mark" role="status">${ic('mark:warning')}Beide Spieler nutzen dieselbe Eingabe. Bitte wählt unterschiedliche Eingaben.</p>`:'')+(two?'</div></div>':''),
+  foot:btn('Anpfiff!','primary big',conflict?' disabled':'')});
+S.setupCustom=()=>board({title:'Match-Setup',close:'Zurück',
+  body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Bot Kalle',C.bot,'Mittel'))+setupGameRows({custom:true})+row('Spieler',`${profileChip('Lena',C.lena)}${chip('Bearbeiten')}`),
+  foot:btn('Anpfiff!','primary big')});
+S.setupPaused=()=>board({title:'Match-Setup',close:'Zurück zur Pause',
+  body:vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Bot Kalle',C.bot,'Mittel'))+setupGameRows({locked:true})+row('Spieler',`${profileChip('Lena',C.lena)}${chip('Bearbeiten')}`),
+  foot:btn('Weiter','primary big')});
+S.setupBots=()=>board({title:'Match-Setup',close:'Zurück',
+  body:vsbar(plate('Bot Kalle',C.lena,'Mittel'),plate('Bot Ute',C.bot,'Mittel'))+setupGameRows({rules:false})
+   +`<div class="label">Farben</div>`+row('Bot Kalle',swatches(1,4))+row('Bot Ute',swatches(4,1)),
+  foot:btn('Anpfiff!','primary big')});
+S.setupTour=()=>board({title:'Match-Setup',close:'Zurück',
+  body:vsbar(plate('Mia',C.mia,'','🇦🇹'),plate('Jo',C.jo))+setupGameRows({rules:false,bot:false})
+   +`<div class="label">Eingabe</div>`+row('Mia',devChips(1))+row('Jo',devChips(2,1)),
+  foot:btn('Anpfiff!','primary big')});
+
+/* ---------- B · Pause ---------- */
+const pauseOverview=(extra='')=>vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Bot Kalle',C.bot,'Bot · Mittel'))
+  +`<dl class="ovl"><dt>Sätze</dt><dd>Best of 3</dd><dt>Tempo</dt><dd>${ic('rule:bolt')}Turbo · 1.25×</dd>${extra}</dl>`;
+S.pause=()=>board({title:'Pause',close:'Weiter',cls:'narrow',style:'--bw:520px',
+  body:`<div class="cols2"><div>${pauseOverview()}</div><div class="mlist">${btn('Einstellungen')}${btn('Statistik &amp; Erfolge')}${btn('Quests')}</div></div>`,
+  foot:btn('Aufgeben','danger grow')+btn('Weiter','primary big')});
+S.pauseList=()=>board({title:'Pause',close:'Weiter',cls:'narrow',style:'--bw:520px',
+  body:`<div class="cols2"><div>${pauseOverview()}</div><div class="mlist">${btn('Weiter','primary big')}${btn('Einstellungen')}${btn('Statistik &amp; Erfolge')}${btn('Quests')}${btn('Aufgeben')}</div></div>`});
+S.pauseCustom=()=>board({title:'Pause',close:'Weiter',cls:'narrow',style:'--bw:520px',
+  body:`<div class="cols2"><div>${vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Tom',C.tom))}<dl class="ovl"><dt>Sätze</dt><dd>1 Satz</dd><dt>Tempo</dt><dd>Normal · 1×</dd><dt>Punkte</dt><dd>bis 21</dd><dt>Schwerkraft</dt><dd>${ic('rule:moon')}Mond</dd><dt>Ballgröße</dt><dd>${ic('rule:basketball')}Riesig</dd></dl></div><div class="mlist">${btn('Einstellungen')}${btn('Statistik &amp; Erfolge')}${btn('Quests')}</div></div>`,
+  foot:btn('Aufgeben','danger grow')+btn('Weiter','primary big')});
+S.pauseOnline=()=>board({title:'Pause',close:'Weiter',cls:'narrow',style:'--bw:520px',
+  body:`<p class="onote">Du pausierst · Automatisches Ende in 48 s · Dein Pausenkonto: 52 s</p><div class="cols2"><div>${vsbar(plate('Lena',C.lena,'Lv 7','🇩🇪'),plate('Kim',C.bot,'Lv 12','🇳🇱'))}<dl class="ovl"><dt>Sätze</dt><dd>1 Satz</dd><dt>Tempo</dt><dd>Normal · 1×</dd></dl></div><div class="mlist">${btn('Einstellungen')}${btn('Statistik &amp; Erfolge')}${btn('Quests')}</div></div>`,
+  foot:btn('Aufgeben','danger grow')+btn('Weiter','primary big')});
+
+/* ---------- C · Ergebnis ---------- */
+const award=({name,c,lv,x,xp,gold,streak,up,item})=>`<div class="award mini-card new-mark"><div class="who">${av(c)}${name}</div><span class="lvp"><b>LV ${lv}</b><span class="xpbar" style="--x:${x}%"><i></i></span></span><div class="awtotals"><span class="plus">+${xp} XP</span><span class="plus gold">+${gold} Gold</span></div>${streak?`<div class="awline">${ic('mark:fire')}Siegesserie ×${streak}</div>`:''}${up?`<div class="awline up">${ic('mark:star')}${up}</div>`:''}${item?`<div class="awline">Neu: ${item}</div>`:''}</div>`;
+const scoreLine=(a,b,sets)=>`<div class="score new-mark">${a} : ${b}<small>${sets}</small></div>`;
+S.result=()=>board({title:'Lena gewinnt!',
+  body:scoreLine(2,1,'Sätze · 15:12 · 9:15 · 15:13')+`<div class="awards">${award({name:'Lena',c:C.lena,lv:8,x:20,xp:120,gold:35,streak:3,up:'Level-Up! +50 Gold',item:'Strohhut'})}${award({name:'Tom',c:C.tom,lv:4,x:65,xp:60,gold:10})}</div>`,
+  foot:btn('Exit','grow')+btn('Neue Runde','primary big')});
+S.resultBot=()=>board({title:'Bot Kalle gewinnt!',cls:'narrow',style:'--bw:520px',
+  body:scoreLine(0,1,'Sätze · 11:15')+`<div class="awards" style="grid-template-columns:1fr">${award({name:'Lena',c:C.lena,lv:7,x:80,xp:40,gold:8})}</div>`,
+  foot:btn('Exit','grow')+btn('Neue Runde','primary big')});
+S.resultTour=()=>board({title:'Mia gewinnt!',cls:'narrow',style:'--bw:520px',
+  body:scoreLine(1,0,'Sätze · 15:11')+`<div class="awards" style="grid-template-columns:1fr">${award({name:'Mia',c:C.mia,lv:5,x:40,xp:80,gold:20,streak:2})}</div>`,
+  foot:btn('Zum Spielplan','primary big')});
+
+/* ---------- D · Turnier-Setup ---------- */
+function tslot(n,{profile=false,name,c,dev,col,flag='🇩🇪'}){
+  let h=`<div class="slot mini-card"><div class="sh">Spieler ${n}${btn('Entfernen','',' style="padding:0 12px;font-size:14px"').replace('btn','btn new-mark')}</div>`;
+  if(profile)h+=`<div class="row">${profileChip(name,c,flag)}${chip('Bearbeiten')}${chip('Profil lösen')}</div>`;
+  else h+=`<div class="row"><input class="input" value="${name}" aria-label="Name" placeholder="Name">${chip(ic('mark:dice'),false,' aria-label="Zufallsname"')}</div><div class="row">${swatches(col,-1)}</div>`;
+  return h+`<div class="sub">Eingabe</div><div class="row">${devChips(dev)}</div></div>`;
+}
+S.tsetup=()=>board({title:'Lokales Turnier',close:'Zurück',cls:'wide',
+  body:`<p class="hint" style="text-align:center">4 Spieler · Single Elimination</p><div class="cols2"><div>${row('Sätze',chips(SETS,0))}${row('Tempo',chips(TEMPO,0))}</div><div>${row('Format',chips(['Single Elimination','Double Elimination'],0))}</div></div>`
+   +`<div class="label">Spieler</div><div class="slots">${tslot(1,{profile:true,name:'Lena',c:C.lena,dev:1})}${tslot(2,{name:'Tom',c:C.tom,dev:2,col:3})}${tslot(3,{profile:true,name:'Mia',c:C.mia,dev:3,flag:'🇦🇹'})}${tslot(4,{name:'Jo',c:C.jo,dev:0,col:5})}<button type="button" class="slot mini-card add new-mark"><span class="btn">+ Spieler</span></button></div>`,
+  foot:btn('Turnier starten','primary big')});
+S.tsetup2=()=>board({title:'Lokales Turnier',close:'Zurück',cls:'wide',
+  body:`<p class="hint" style="text-align:center">2 Spieler · Single Elimination</p>${row('Sätze',chips(SETS,0))}${row('Tempo',chips(TEMPO,0))}${row('Format',chips(['Single Elimination','Double Elimination'],0))}`
+   +`<div class="label">Spieler</div><div class="slots">${tslot(1,{profile:true,name:'Lena',c:C.lena,dev:1}).replace(/<button type="button" class="btn new-mark"[^>]*>Entfernen<\/button>/,'')}${tslot(2,{name:'Tom',c:C.tom,dev:2,col:3}).replace(/<button type="button" class="btn new-mark"[^>]*>Entfernen<\/button>/,'')}<button type="button" class="slot mini-card add new-mark"><span class="btn">+ Spieler</span></button></div>`,
+  foot:btn('Mindestens 3 Spieler','primary big',' disabled')});
+
+/* ---------- E · Spielplan ---------- */
+const mrow=(n,c,cls='')=>`<div class="p ${cls}"><span>${c?dot(c):''}${n}</span></div>`;
+const match=(a,b,sc,cls='')=>`<div class="match ${cls}">${a}${b}<div class="sc">${sc}</div></div>`;
+const nextCard=()=>`<div class="label">Nächstes Spiel · Halbfinale</div><div class="next"><div class="mini-card"><div class="pl">${av(C.mia)}${ic('mark:person')}<b>Mia</b> 🇦🇹</div><div class="slot"><div class="sub">Eingabe · links</div><div class="row">${devChips(1)}</div></div></div><div class="bigvs">VS</div><div class="mini-card"><div class="pl">${av(C.jo)}<b>Jo</b></div><div class="slot"><div class="sub">Eingabe · rechts</div><div class="row">${devChips(2,1)}</div></div></div></div>`;
+const bracketSE=()=>`<div class="label">Spielplan</div><div class="bracket"><div class="round"><h4>Halbfinale</h4>${match(mrow('Lena',C.lena,'win'),mrow('Tom',C.tom,'lose'),'2:1','done')}${match(mrow('Mia',C.mia),mrow('Jo',C.jo),'Spiel 2','nx')}</div><div class="round"><h4>Finale</h4>${match(mrow('Lena',C.lena),mrow('–','', 'tbd'),'')}</div><div class="round"><h4>Platz 3</h4>${match(mrow('Tom',C.tom),mrow('–','','tbd'),'')}</div></div>`;
+S.bracket=()=>board({title:'Lokales Turnier',cls:'wide',
+  body:`<p class="hint" style="text-align:center">Halbfinale · Spiel 2</p><p class="tnote">Letztes Spiel: <b>Lena</b> gewinnt 2:1 – <b>Tom</b> spielt um Platz 3.</p>${nextCard()}${bracketSE()}`,
+  foot:btn('Abbrechen','grow')+btn('Spiel starten','primary big')});
+S.bracketTabs=()=>board({title:'Lokales Turnier',cls:'wide',
+  body:`<div class="tabs new-mark" role="tablist"><button class="tab" role="tab" aria-selected="true">Nächstes Spiel</button><button class="tab" role="tab" aria-selected="false">Spielplan</button></div><p class="hint" style="text-align:center">Halbfinale · Spiel 2</p><p class="tnote">Letztes Spiel: <b>Lena</b> gewinnt 2:1 – <b>Tom</b> spielt um Platz 3.</p>${nextCard()}`,
+  foot:btn('Abbrechen','grow')+btn('Spiel starten','primary big')});
+S.bracketDE=()=>board({title:'Lokales Turnier',cls:'wide',
+  body:`<p class="hint" style="text-align:center">Verlierer-Bracket · Spiel 5</p><p class="tnote">Letztes Spiel: <b>Mia</b> gewinnt 15:9 – <b>Jo</b> wechselt ins Verlierer-Bracket.</p><p class="tnote">Ausgeschieden: Kai</p>${nextCard().replace('Halbfinale','Verlierer-Bracket')}<div class="label">Gewinner-Bracket</div><div class="bracket"><div class="round"><h4>Halbfinale</h4>${match(mrow('Lena',C.lena,'win'),mrow('Tom',C.tom,'lose'),'15:12','done')}${match(mrow('Mia',C.mia,'win'),mrow('Jo',C.jo,'lose'),'15:9','done')}</div><div class="round"><h4>Finale</h4>${match(mrow('Lena',C.lena),mrow('Mia',C.mia),'')}</div><div class="round"><h4>Grand Final</h4>${match(mrow('–','','tbd'),mrow('–','','tbd'),'')}</div></div><div class="label">Verlierer-Bracket · zweite Chance</div><div class="bracket"><div class="round"><h4>Runde 1</h4>${match(mrow('Tom',C.tom),mrow('Jo',C.jo),'Spiel 5','nx')}</div><div class="round"><h4>Runde 2</h4>${match(mrow('–','','tbd'),mrow('–','','tbd'),'')}</div></div>`,
+  foot:btn('Abbrechen','grow')+btn('Spiel starten','primary big')});
+S.bracketDone=()=>board({title:'Turnier beendet',cls:'wide',
+  body:`<p class="hint" style="text-align:center">4 Spieler · 4 Spiele</p><div class="podium"><div class="pod"><b>2.</b>${dot(C.mia)}Mia</div><div class="pod p1"><b>1.</b>${dot(C.lena)}Lena</div><div class="pod"><b>3.</b>${dot(C.tom)}Tom</div></div><div class="label">Statistik</div><div class="tblwrap"><table class="st"><thead><tr><th>Spieler</th><th>Spiele</th><th>Siege</th><th>Punkte</th><th>Ballkontakte</th><th>Schmetterbälle</th><th>Vierfach-Fehler</th></tr></thead><tbody>
+  <tr><td>${dot(C.lena)}Lena</td><td>2</td><td>2</td><td>58</td><td>141</td><td>17</td><td>1</td></tr><tr><td>${dot(C.mia)}Mia</td><td>2</td><td>1</td><td>46</td><td>120</td><td>9</td><td>3</td></tr><tr><td>${dot(C.tom)}Tom</td><td>2</td><td>1</td><td>51</td><td>133</td><td>11</td><td>2</td></tr><tr><td>${dot(C.jo)}Jo</td><td>2</td><td>0</td><td>33</td><td>98</td><td>4</td><td>5</td></tr></tbody></table></div>`,
+  foot:btn('Hauptmenü','grow')+btn('Neues Turnier','primary big','title="Noch einmal mit denselben Spielern"')});
+
+/* ---------- F · Lobby ---------- */
+const createCard=()=>`<div class="ocard mini-card new-mark"><div class="label">Raum erstellen</div>${row('Regeln',chips(['Standard',`${ic('rule:custom')}Eigener Modus`],0))}${row('Tempo',chips(TEMPO,0))}${row('Sätze',chips(SETS,0))}${btn('Raum erstellen','primary')}</div>`;
+const codeCard=()=>`<div class="ocard mini-card"><div class="label">Code eingeben</div><div class="row"><input class="input codein new-mark" placeholder="Code" aria-label="Raum-Code" maxlength="4">${btn('Beitreten','',' disabled')}</div></div>`;
+S.lobby=()=>board({title:'Online',close:'Zurück',
+  body:`<div class="cols2">${createCard()}<div style="display:flex;flex-direction:column;gap:12px">${codeCard()}</div></div>`});
+S.lobbyM02=()=>board({title:'Online',close:'Zurück',cls:'wide',
+  body:`<div class="cols2"><div style="display:flex;flex-direction:column;gap:12px"><div class="ocard mini-card"><div class="label">Quick-Match</div><p class="hint">Spiele gegen den Nächsten, der sucht. Normal, ein Satz.</p>${btn('Gegner suchen','primary')}</div><div class="ocard mini-card"><div class="label">Ranked</div><p class="hint">Gewertetes Spiel, nur mit Konto. Normal, ein Satz.</p><div class="row">${btn('Ranked spielen','primary')}${btn('Bestenliste')}</div></div></div><div style="display:flex;flex-direction:column;gap:12px">${createCard()}${codeCard()}</div></div>`});
+
+/* ---------- G · Status ---------- */
+S.statusRanked=()=>board({title:'Online',close:'Abbrechen',cls:'narrow',style:'--bw:520px',
+  body:`<div class="ostack"><div class="ospin new-mark" aria-hidden="true"></div><p class="otitle" role="status">Suche einen Ranked-Gegner …</p><p class="odetail">0:42</p><div class="pills"><span class="pill">Ranked</span><span class="pill">Normal</span><span class="pill">1 Satz</span></div>${btn('Lieber Quick-Match')}</div>`});
+S.statusHost=()=>board({title:'Online',close:'Raum verlassen',cls:'narrow',style:'--bw:520px',
+  body:`<div class="ostack"><p class="otitle" role="status">Warte auf Gegner</p><p class="odetail">Gib diesen Code weiter:</p><div class="code">K7QX</div><div class="linkbox"><input class="input" readonly value="wobble-beach.gg/r/K7QX" aria-label="Link">${btn('In Zwischenablage kopieren')}</div><div class="pills new-mark"><span class="pill">${ic('rule:bolt')}Turbo</span><span class="pill">Best of 3</span></div></div>`,
+  foot:btn('Link teilen','primary big')});
+S.statusFound=()=>board({title:'Online',close:'Raum verlassen',cls:'narrow',style:'--bw:520px',
+  body:`<div class="ostack"><p class="otitle" role="status">Match gefunden</p><p class="odetail">Warte auf den Start durch Kim</p>${vsbar(plate('Kim',C.bot,'Lv 12','🇳🇱'),plate('Lena',C.lena,'Lv 7','🇩🇪'))}<div class="pills"><span class="pill">${ic('rule:bolt')}Turbo</span><span class="pill">Best of 3</span></div><p class="odetail">Über das Netz</p></div>`});
+S.statusQuickWait=()=>board({title:'Online',close:'Abbrechen',cls:'narrow',style:'--bw:520px',
+  body:`<div class="ostack"><div class="ospin" aria-hidden="true"></div><p class="otitle" role="status">Suche Gegner …</p><p class="odetail">Noch niemand da. Teile den Link oder spiel so lange gegen den Bot.</p><div class="code">M2PD</div></div>`,
+  foot:btn('Gegen Bot spielen','grow')+btn('Link teilen','primary big')});
+S.statusSignin=()=>board({title:'Online',close:'Zurück',cls:'narrow',style:'--bw:520px',
+  body:`<div class="ostack"><p class="otitle" role="status">Für Ranked musst du angemeldet sein</p></div>`,
+  foot:btn('Anmelden','primary big')});
+S.statusError=()=>board({title:'Online',close:'Zurück',cls:'narrow',style:'--bw:520px',
+  body:`<div class="ostack"><p class="otitle" role="status">Andere Version – Seite neu laden</p></div>`,
+  foot:btn('Neu laden','primary big')});
+
+/* ---------- H · Online-Pause ---------- */
+S.opause=()=>board({title:'Gegner pausiert',cls:'narrow new-mark',style:'--bw:520px',
+  body:`<p class="onote">Gegner pausiert (Menü) · Automatisches Ende in 23 s · Dein Pausenkonto: 60 s</p>`,
+  foot:btn('Match beenden und gewinnen','primary')});
+S.opauseAfk=()=>board({title:'Inaktiv',cls:'narrow',style:'--bw:520px',
+  body:`<div class="afk" role="alert"><span>Du bist inaktiv. Bewege dich, um weiterzuspielen.</span><span class="n" aria-hidden="true">8 s</span></div>`});
+S.opauseNet=()=>board({title:'Verbindung unterbrochen',cls:'narrow',style:'--bw:520px',
+  body:`<p class="onote">Verbindung unterbrochen – noch 14 s</p>`});
+S.opauseBoth=()=>board({title:'Beide pausieren',cls:'narrow',style:'--bw:520px',
+  body:`<p class="onote">Du pausierst · Gegner pausiert (Fenster verlassen) · Automatisches Ende pausiert, solange beide pausieren (41 s) · Dein Pausenkonto: 37 s</p>`});
+
+/* ---------- I · Online-Ende ---------- */
+S.oendRanked=()=>board({title:'Sieg!',
+  body:`<p class="onote">Ranked: keine Revanche möglich.</p>${scoreLine(1,0,'Sätze · 15:11')}<div class="rating new-mark"><span>Wertung</span><span class="rv">1 012</span><span>→</span><span class="rv">1 030</span><span class="delta">+18</span></div><div class="awards" style="grid-template-columns:1fr;max-width:340px;margin:0 auto">${award({name:'Lena',c:C.lena,lv:7,x:90,xp:90,gold:25,streak:2})}</div>`,
+  foot:btn('Verlassen','grow')+btn('Rematch','',' disabled')});
+S.oendDepWin=()=>board({title:'Sieg!',
+  body:`<p class="onote">Gegner hat verlassen: Sieg gewertet · Sätze 0:0 · Spielstand 9:4</p><div class="rating new-mark"><span>Wertung</span><span class="rv">1 030</span><span>→</span><span class="rv">1 041</span><span class="delta">+11</span></div><div class="awards" style="grid-template-columns:1fr;max-width:340px;margin:0 auto">${award({name:'Lena',c:C.lena,lv:7,x:95,xp:50,gold:12})}</div>`,
+  foot:btn('Verlassen','grow')+btn('Rematch','',' disabled')});
+S.oendDepLoss=()=>board({title:'Niederlage',
+  body:`<p class="onote">Du hast verlassen: Niederlage gewertet · Sätze 0:0 · Spielstand 3:7</p><div class="rating new-mark"><span>Wertung</span><span class="rv">1 041</span><span>→</span><span class="rv">1 027</span><span class="delta neg">−14</span></div>`,
+  foot:btn('Verlassen','grow')+btn('Rematch','',' disabled')});
+S.oendRoom=()=>board({title:'Kim gewinnt!',
+  body:`<p class="onote">Sätze 1:2</p><div class="awards">${award({name:'Lena',c:C.lena,lv:7,x:70,xp:60,gold:10})}</div>`,
+  foot:btn('Verlassen','grow')+btn('Neuen Raum erstellen')+btn('Rematch','primary big')});
+S.oendVoid=()=>board({title:'Ohne Wertung',
+  body:`<p class="onote">Die Verbindung ist abgebrochen. Das Match wurde ohne Wertung beendet.</p>`,
+  foot:btn('Verlassen','grow')+btn('Neuen Raum erstellen','primary')});
+
+/* ---------- J · Spielmenü ---------- */
+S.play=()=>`<div class="play"><div class="ptop"><button type="button" class="back">← Zurück</button></div><h2 class="screentitle">Wie spielst du?</h2><div class="pgroups">
+<div class="pg"><h3 class="new-mark">Allein</h3><div class="tiles"><button type="button" class="modebtn">${mi('bot')}<span class="nm">Gegen Bot</span></button><button type="button" class="modebtn ev new-mark">${mi('weekly')}<span class="nm">Wochen-Event</span></button><button type="button" class="modebtn">${mi('bots')}<span class="nm">Bot vs Bot</span></button></div></div>
+<div class="pg"><h3>Zu zweit an einem Gerät</h3><div class="tiles"><button type="button" class="modebtn">${mi('2p')}<span class="nm">2 Spieler</span></button><button type="button" class="modebtn">${mi('tournament')}<span class="nm">Turnier</span></button></div></div>
+<div class="pg wide"><h3>Online</h3><div class="onl new-mark">${mi('online')}<div class="acts">${btn('Quick-Match','primary')}${btn('Ranked','primary')}${btn('Freund einladen')}</div>${btn(`${ic('achievement:trophy')}Bestenliste`,'lb')}</div></div>
+</div></div>`;
+
+/* ---------- Racks ---------- */
+const ALL=[['d','day'],['p','day'],['l','day'],['d','night'],['p','night'],['l','night']];
+const RACKS={
+  setup:{main:S.setupBot},
+  'setup-more':[[S.setup2p,'p','day','2 Spieler, Variante A'],[()=>S.setup2p({}),'d','day','2 Spieler, Variante A'],[()=>S.setup2p({two:true,conflict:true}),'d','night','2 Spieler, Variante B, mit Eingabekonflikt'],[()=>S.setup2p({two:true}),'l','day','2 Spieler, Variante B'],[S.setupCustom,'p','night','Eigener Modus'],[S.setupPaused,'l','night','Aus der Pause: Regeln gesperrt'],[S.setupBots,'p','day','Bot vs Bot mit Farben'],[S.setupTour,'l','day','Turnierspiel: Eingabe je Spieler']],
+  pause:{main:S.pause},
+  'pause-more':[[S.pauseList,'p','day','Variante A: Liste wie heute'],[S.pauseList,'l','night','Variante A: Liste wie heute'],[S.pauseCustom,'p','night','Eigener Modus, 2 Spieler'],[S.pauseOnline,'d','day','Online: eigene Pause mit Online-Zeile']],
+  result:{main:S.result},
+  'result-more':[[S.result,'d','day','Variante B: unten angedockt',{dock:true,scrim:false}],[S.result,'p','day','Variante B: unten angedockt',{dock:true,scrim:false}],[S.resultBot,'p','night','Gegen Bot verloren'],[S.resultTour,'l','day','Turnierspiel: nur „Zum Spielplan“']],
+  tsetup:{main:S.tsetup},
+  'tsetup-more':[[S.tsetup2,'p','day','Zwei Spieler: Start gesperrt'],[S.tsetup2,'l','night','Zwei Spieler: Start gesperrt']],
+  bracket:{main:S.bracket},
+  'bracket-more':[[S.bracketDone,'d','day','Turnier beendet'],[S.bracketDone,'p','night','Turnier beendet'],[S.bracketDE,'d','night','Doppel-K.-o.'],[S.bracketTabs,'p','day','Variante B: Reiter']],
+  lobby:{main:S.lobby},
+  'lobby-more':[[S.lobbyM02,'d','day','Variante B: Lobby wie M02'],[S.lobbyM02,'p','day','Variante B: Lobby wie M02'],[S.lobbyM02,'l','night','Variante B: Lobby wie M02']],
+  status:{main:S.statusRanked},
+  'status-more':[[S.statusHost,'p','day','Raum erstellt, warte auf Gegner'],[S.statusHost,'d','night','Raum erstellt, warte auf Gegner'],[S.statusFound,'l','day','Match gefunden (Gast)'],[S.statusQuickWait,'p','night','Quick-Match nach 20 s'],[S.statusSignin,'l','night','Ranked ohne Anmeldung'],[S.statusError,'p','day','Fehler mit Aktion']],
+  opause:{main:S.opause,opts:{dock:true,scrim:false}},
+  'opause-more':[[S.opauseAfk,'p','day','Inaktivitätswarnung',{dock:true,scrim:false}],[S.opauseNet,'l','night','Verbindung unterbrochen',{dock:true,scrim:false}],[S.opauseBoth,'d','day','Beide pausieren',{dock:true,scrim:false}],[S.opause,'p','night','Variante B: mittig mit Abdunklung']],
+  oend:{main:S.oendRanked},
+  'oend-more':[[S.oendDepWin,'p','day','Ranked: Gegner hat verlassen'],[S.oendDepLoss,'l','night','Ranked: du hast verlassen'],[S.oendRoom,'d','day','Raum-Match: Rematch möglich'],[S.oendVoid,'p','night','Ohne Wertung']],
+  play:{main:S.play,opts:{raw:true}},
+};
+function figure(fn,size,time,cap,opts={}){
+  const [w,h,name]=SIZES[size];
+  const timeName=time==='night'?'Nacht':'Tag';
+  const frame=`<div class="frame" data-time="${time}" data-size="${size}" style="width:${w}px;height:${h}px">${SCENE}${opts.raw?fn():`${opts.scrim===false?'':'<div class="scrim"></div>'}<div class="stage${opts.dock?' dock':''}">${fn()}</div>`}</div>`;
+  const inner=size==='d'?`<div class="scaler" style="width:calc(${w}px * var(--ds));height:calc(${h}px * var(--ds))">${frame.replace('class="frame"','class="frame" data-scaled')}</div>`:frame;
+  return `<figure class="fig"><figcaption><b>${timeName}</b> · ${name} ${w} × ${h}${size==='d'?' <span class="dsnote">(verkleinert auf 50 %)</span>':''}${cap?` · ${cap}`:''}</figcaption>${inner}</figure>`;
+}
+for(const el of $$('[data-rack]')){
+  const r=RACKS[el.dataset.rack];
+  if(Array.isArray(r)){
+    el.innerHTML=`<div class="trow">${r.map(([fn,s,t,cap,o])=>figure(fn,s,t,cap,o)).join('')}</div>`;
+  }else{
+    el.innerHTML=['day','night'].map(t=>`<div class="trow"><span class="tl">${t==='day'?'Tag':'Nacht'}</span>${['d','p','l'].map(s=>figure(r.main,s,t,'',r.opts)).join('')}</div>`).join('');
+  }
+}
+/* Desktop-Maßstab */
+function setScale(v){document.body.style.setProperty('--ds',v);$$('[data-scaled]').forEach(f=>f.style.transform=`scale(${v})`);$('#ds50').setAttribute('aria-pressed',v===.5);$('#ds100').setAttribute('aria-pressed',v===1);$$('.dsnote').forEach(n=>n.hidden=v===1)}
+$('#ds50').addEventListener('click',()=>setScale(.5));$('#ds100').addEventListener('click',()=>setScale(1));setScale(.5);
+/* Scroll-Fade nur dort, wo der Inhalt weitergeht (wie scroll-fade.ts) */
+function fade(el){const t=el.scrollTop>1,b=el.scrollTop+el.clientHeight<el.scrollHeight-1;el.style.setProperty('--fade-t',t?'22px':'0px');el.style.setProperty('--fade-b',b?'22px':'0px')}
+$$('.bbody').forEach(el=>{fade(el);el.addEventListener('scroll',()=>fade(el),{passive:true})});
+document.fonts&&document.fonts.ready.then(()=>$$('.bbody').forEach(fade));
+</script>
+</body></html>
