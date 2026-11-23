@@ -175,6 +175,69 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       expect(lines.join('\n')).not.toContain(f.proof.accountId);
     });
 
+    // #1332 (D1 on #88): a ranked seat outlasted past the reconnect window loses, judged from the log verified up to the quit, also at 0:0.
+    it('1332 AC-1 a ranked seat outlasted at 0:0 after a mutual checkpoint loses: the ticket settles as its departure and its rating drops', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rq1');
+      expect(await m.checkpoint(b.proof, b.device, 'rq1', { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      const scoreless = seatEnd(120, { end: { ...facts(120, [0, 0], [0, 0], 1120), evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } });
+      await m.commit(f.proof, f.device, 'rq1', input(1, { ok: true, result: null, end: scoreless }, { now: 300, length: 120 }));
+      expect(await m.read(f.proof, f.device, 'rq1')).toMatchObject({ status: 'open', mutual: { tick: 90 } });
+      expect(await m.status(f.proof, f.device, 'rq1', 250 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({
+        status: 'settled', result: { ending: 'departure', winner: 0, score: [0, 0], sets: [0, 0], ticks: 120 }, closing: { rule: 5, outlasted: 1 },
+      });
+      expect(await ratingOf(f, me(f))).toEqual({ rating: 1020, games: 1 });
+      expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
+    });
+
+    // Seat 1 leaves, seat 0 stays and commits its log. A quit uploads the leaver's final checkpoint: the first stride (tick 30)
+    // is enough, and the client counts the quit from there too (DEPARTURE_VERIFIED.quit).
+    it('1332 a ranked 0:0 quit at tick 30 (before the first 120-tick checkpoint) already settles as the departure and is rated', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rq3');
+      expect(await m.checkpoint(b.proof, b.device, 'rq3', { tick: 30, digest: lk(1030), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      const scoreless = seatEnd(45, { events: [], end: { ...facts(45, [0, 0], [0, 0], 1045), evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } });
+      await m.commit(f.proof, f.device, 'rq3', input(1, { ok: true, result: null, end: scoreless }, { now: 300, length: 45 }));
+      expect(await m.read(f.proof, f.device, 'rq3')).toMatchObject({ status: 'open', mutual: { tick: 30 } });
+      expect(await m.status(f.proof, f.device, 'rq3', 250 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({
+        status: 'settled', result: { ending: 'departure', winner: 0, score: [0, 0], ticks: 45 }, closing: { rule: 5, outlasted: 1 },
+      });
+      expect(await ratingOf(f, me(f))).toEqual({ rating: 1020, games: 1 });
+      expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
+    });
+
+    // A silent leaver (closed tab, lost network) sends only periodic checkpoints, the first at tick 120: before it the ticket
+    // has no mutual state and voids, and the client counts no departure either (DEPARTURE_VERIFIED.silent).
+    it('1332 a silent ranked 0:0 leaver at tick 30..119 sent no checkpoint: the ticket voids unattested, no rating moves', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rq4');
+      const scoreless = seatEnd(100, { events: [], end: { ...facts(100, [0, 0], [0, 0], 1100), evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } });
+      await m.commit(f.proof, f.device, 'rq4', input(1, { ok: true, result: null, end: scoreless }, { now: 300, length: 100 }));
+      expect(await m.status(f.proof, f.device, 'rq4', 300 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'open', mutual: null });
+      expect(await m.status(f.proof, f.device, 'rq4', 300 + 600_000, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'void', reason: 'unattested' });
+      expect(await ratingOf(f, me(f))).toBeNull();
+      expect(await ratingOf(f, b)).toBeNull();
+    });
+
+    it('1332 a silent ranked 0:0 leaver past its tick-120 checkpoint loses: the ticket settles as its departure and is rated', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rq5');
+      expect(await m.checkpoint(b.proof, b.device, 'rq5', { tick: 120, digest: lk(1120), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      const scoreless = seatEnd(130, { events: [], end: { ...facts(130, [0, 0], [0, 0], 1130), evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } });
+      await m.commit(f.proof, f.device, 'rq5', input(1, { ok: true, result: null, end: scoreless }, { now: 300, length: 130 }));
+      expect(await m.status(f.proof, f.device, 'rq5', 250 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({
+        status: 'settled', result: { ending: 'departure', winner: 0, score: [0, 0], ticks: 130 }, closing: { rule: 5, outlasted: 1 },
+      });
+      expect(await ratingOf(f, me(f))).toEqual({ rating: 1020, games: 1 });
+      expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
+    });
+
+    it('1332 AC-2 a ranked seat that leaves before any mutual checkpoint voids the ticket as before; no rating changes', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rq2');
+      const scoreless = seatEnd(120, { end: { ...facts(120, [0, 0], [0, 0], 1120), evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } });
+      await m.commit(f.proof, f.device, 'rq2', input(1, { ok: true, result: null, end: scoreless }, { now: 300, length: 120 }));
+      expect(await m.status(f.proof, f.device, 'rq2', 300 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'open', mutual: null });
+      expect(await m.status(f.proof, f.device, 'rq2', 300 + 600_000, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'void', reason: 'unattested' });
+      expect(await ratingOf(f, me(f))).toBeNull();
+      expect(await ratingOf(f, b)).toBeNull();
+    });
+
     it('AC-3 one account reads the same rating on two devices', async () => {
       const f = await make(), m = f.store.matches, b = await ranked(f, 'rd1');
       await m.commit(f.proof, f.device, 'rd1', input(1, ok('rd1', 'online')));
