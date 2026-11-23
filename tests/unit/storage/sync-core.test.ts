@@ -154,19 +154,24 @@ describe('decideServerDoc: claimed achievement tiers (#1406)', () => {
   const S = 'stats:p1' as DocKey;
   const doc = (b: unknown, updatedAt: number): SyncDoc => ({ key: S, body: b, updatedAt });
   const stats = (gold: number, achClaims?: Record<string, number>) => ({ ...newProfileStats(), gold, goldEarned: gold, ...(achClaims ? { achClaims } : {}) });
-  it('a newer server doc without a claim made on this device keeps the claim: the higher tier wins per achievement', () => {
-    const local = stats(70, { games: 2, wins: 1 });
-    const d = decideServerDoc(doc(stats(0, { games: 1, sun: 1 }), 9), doc(local, 5), { body: local });
-    expect(d).toMatchObject({ kind: 'union', body: { gold: 0, achClaims: { games: 2, wins: 1, sun: 1 } } });
+  const merge = (server: unknown, serverAt: number, local: unknown, localAt: number) => decideServerDoc(doc(server, serverAt), doc(local, localAt), { body: local });
+  it('only the losing device claimed: the winner keeps the claim and gets its table gold, gold and lifetime gold alike', () => {
+    expect(merge(stats(0), 9, stats(20, { games: 1 }), 5)).toMatchObject({ kind: 'union', body: { gold: 20, goldEarned: 20, achClaims: { games: 1 } } });
   });
-  it('an older server doc with a claim the local doc lacks merges into the local body', () => {
-    const local = stats(5);
-    const d = decideServerDoc(doc(stats(20, { games: 1 }), 4), doc(local, 5), { body: local });
-    expect(d).toMatchObject({ kind: 'union', body: { gold: 5, achClaims: { games: 1 } } });
+  it('the loser claimed higher tiers: the winner gets the gold of the tiers above its own claim', () => {
+    expect(merge(stats(20, { games: 1 }), 9, stats(170, { games: 3 }), 5)).toMatchObject({ kind: 'union', body: { gold: 170, goldEarned: 170, achClaims: { games: 3 } } });
   });
-  it('claims already covered by the winner: plain last write wins', () => {
-    const local = stats(5, { games: 1 });
-    expect(decideServerDoc(doc(stats(20, { games: 2 }), 9), doc(local, 5), { body: local }).kind).toBe('adopt');
+  it('both devices claimed the same tier: nothing is added, plain last write wins', () => {
+    expect(merge(stats(20, { games: 1 }), 9, stats(20, { games: 1 }), 5).kind).toBe('adopt');
+    expect(merge(stats(20, { games: 1 }), 4, stats(20, { games: 1 }), 5).kind).toBe('keepLocal');
+  });
+  it('each device claimed a different achievement: both claims and both payouts survive', () => {
+    expect(merge(stats(20, { games: 1 }), 9, stats(50, { sun: 1 }), 5)).toMatchObject({ kind: 'union', body: { gold: 70, goldEarned: 70, achClaims: { games: 1, sun: 1 } } });
+  });
+  it('a second merge of the same pair adds nothing', () => {
+    const first = merge(stats(20, { games: 1 }), 9, stats(50, { sun: 1 }), 5);
+    if (first.kind !== 'union') throw new Error(first.kind);
+    expect(merge(stats(20, { games: 1 }), 9, first.body, 10).kind).toBe('keepLocal');
   });
 });
 

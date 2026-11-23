@@ -3,6 +3,8 @@ import { projectProfile, validateDoc, wins } from './sync-docs';
 import { parseDocKey } from './doc-keys';
 import { normStats } from './stats-codec';
 import { mergeLinkJoins } from '../profile/stats';
+import { claimGoldBetween } from '../profile/achievements';
+import { applyAward } from '../profile/economy';
 import type { DocKey, SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
@@ -243,6 +245,8 @@ export type Raw = { body: unknown } | null | 'error' | 'corrupt';
 /**
  * Stats documents merge last-write-wins except two fields: `linkJoins`, a set the invite achievement counts (both devices' hashes
  * survive), and `achClaims`, the claimed achievement tiers (the higher tier wins per id, so a claim never pays twice, #1406).
+ * A tier only the loser claimed was paid only into the loser's gold, so the winner gets that tier's table gold through
+ * `applyAward` (gold and lifetime gold alike); a tier both claimed adds nothing, and a second merge finds nothing new.
  * Returns the winner's body with the merged fields when the loser adds to either, else null (plain LWW; order alone never writes).
  */
 export function unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): ProfileStats | null {
@@ -254,11 +258,14 @@ export function unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): 
   const joinsGrow = merged.some(h => !known.has(h)); // same set in any order, or a subset, adds nothing
   const claimsGrow = Object.entries(loser.achClaims ?? {}).filter(([id, tier]) => tier > (winner.achClaims?.[id] ?? 0));
   if (!joinsGrow && !claimsGrow.length) return null;
-  return {
+  const out: ProfileStats = {
     ...winner,
     ...(joinsGrow ? { linkJoins: merged } : {}),
     ...(claimsGrow.length ? { achClaims: { ...winner.achClaims, ...Object.fromEntries(claimsGrow) } } : {}),
   };
+  const gold = claimsGrow.reduce((n, [id, tier]) => n + claimGoldBetween(id, winner.achClaims?.[id] ?? 0, tier), 0);
+  applyAward(out, { gold, xp: 0 });
+  return out;
 }
 
 /**

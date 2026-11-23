@@ -91,6 +91,13 @@ describe('wire boundary', () => {
     expect(validateCurrentDoc(stats({ gold: 10, goldEarned: 50, xp: 10 }))).not.toBeNull();
     expect((validateDoc(stats({ xp: SAVE_XP_MAX + 1 }) as never)!.body as { xp: number }).xp).toBe(SAVE_XP_MAX);
   });
+  it('1406 the server path keeps claimed achievement tiers and normalises damaged ones', () => {
+    const ok = validateCurrentDoc(stats({ gold: 70, goldEarned: 70, achClaims: { games: 2, sun: 1 } }));
+    expect((ok!.body as { achClaims?: Record<string, number> }).achClaims).toEqual({ games: 2, sun: 1 });
+    const damaged = validateCurrentDoc(stats({ achClaims: { games: -3, wins: 'x' } }));
+    expect(damaged).not.toBeNull();
+    expect((damaged!.body as { achClaims?: unknown }).achClaims).toBeUndefined();
+  });
   it('gateLevelItems drops locked items next to a stats document and unequips them', () => {
     const [p] = gateLevelItems([profile(['crown:gold']) as never, stats({ xp: 0 }) as never]);
     expect((p!.body as { inventory: string[] }).inventory).not.toContain('crown:gold');

@@ -3,10 +3,10 @@ import type { ProfileStats } from '../config/types';
 import { clampStats } from './save-sanity';
 import { AFK_RECEIPT_CAP, AFK_RECEIPT_MAX_LEN, LINK_JOIN_CAP } from '../profile/stats';
 
-/** Whole number >= 0; anything else (negative, NaN, Infinity, non-numeric) becomes 0. */
 /** Bounds of the claimed-tier map: more ids, longer ids or higher tiers than any catalogue has. */
 const ACH_CLAIM_CAP = 128, ACH_CLAIM_ID_MAX_LEN = 64, ACH_CLAIM_MAX = 64;
 
+/** Whole number >= 0; anything else (negative, NaN, Infinity, non-numeric) becomes 0. */
 function wholeNonNeg(v: unknown): number { return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0; }
 
 const COUNTER_KEYS = ['games', 'wins', 'losses', 'points', 'pointsAgainst', 'touches', 'smashes', 'faults', 'longestRally', 'tournaments', 'tournamentWins', 'seconds', 'bestStreak', 'streak', 'shutouts', 'comebacks', 'turboWins', 'bo3Wins', 'cleanWins', 'maxSmashGame'] as const;
