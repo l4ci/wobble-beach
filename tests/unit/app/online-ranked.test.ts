@@ -53,7 +53,7 @@ function setup(tickets: TicketClient | undefined, opens = true) {
   const log = { info: vi.fn(), warn: vi.fn() };
   const changed = vi.fn();
   const svc = createOnlineService({
-    app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14,
+    app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2),
     openMatch() {}, changed, download() {}, startBot() {}, notify() {}, tickets, log,
     net: {
       connectSignaling: () => { const s = (opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },

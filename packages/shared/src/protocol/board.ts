@@ -1,6 +1,6 @@
 import { bool, nullable, obj, str, type Check } from './check';
 
-/** Country codes of the public board, equal to the codes of the client's `COUNTRY_FLAGS` (same order; `XX` = no flag). A unit test guards the parity. */
+/** Country codes of the public board, equal to the client's `COUNTRY_CODES` (same order; `XX` = no flag). A unit test guards the parity. */
 export const BOARD_COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
 /** Longest board name in UTF-16 code units, after trim and NFC. */
 export const BOARD_NAME_MAX = 18;
