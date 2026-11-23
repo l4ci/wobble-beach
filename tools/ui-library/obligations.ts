@@ -882,7 +882,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament', 'online'], ['mode-select', 'mode-select-two-player-locked']),
 
   // --- Match setup ---
-  at(`${U}match-setup.ts`, 'screen:m-step2', 'setup screen', ['bot', 'bots', 'local-two', 'tournament-match', 'custom-rules'], ['setup-bot', 'setup-bots', 'setup-local-two', 'setup-tournament-match', 'setup-custom-rules']),
+  at(`${U}match-setup.ts`, 'screen:m-step2', 'setup screen', ['bot', 'bots', 'local-two', 'tournament-match', 'custom-rules', 'vs-name-line', 'vs-detail-line', 'vs-two-names'], ['setup-bot', 'setup-bots', 'setup-local-two', 'setup-tournament-match', 'setup-custom-rules', 'setup-vs-bot-names', 'setup-vs-two-names']),
   ...[1, 2].flatMap(i => [
     at(`${U}match-setup.ts`, `control:button#pf-edit${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
     at(`${U}match-setup.ts`, `control:button#pf-detach${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
@@ -1127,6 +1127,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
   kase('setup-paused', 'paused-resume', 'locked-hint', 'close-to-pause'),
+  kase('setup-vs-bot-names', 'vs-name-line', 'vs-detail-line'), kase('setup-vs-two-names', 'vs-two-names'),
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow', 'turbo'),
   kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
   // profile, credits, wardrobe, shop

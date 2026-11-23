@@ -200,13 +200,13 @@ test('header flow: visible content follows the complete title at every height @d
   console.log(`HEADER-MEASUREMENTS ${info.project.name} ${JSON.stringify(measurements)}`);
 });
 
-test('match titles: the VS bar keeps one size for bot and human sides and fits long names inside the board @desktop @mobile', async ({ page }, info) => {
+test('match titles: the VS bar keeps one size for bot and human sides, one name line with its mark, and fits inside the board @desktop @mobile', async ({ page }, info) => {
   await boot(page);
   await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
   const measurements: object[] = [];
   for (const locale of ['de', 'en']) {
-    for (const [width, height] of [[1280, 800], [1024, 768], [844, 390], [390, 844]]) {
+    for (const [width, height] of [[1280, 800], [1024, 768], [844, 390], [390, 844], [375, 667], [320, 568]]) {
       await page.setViewportSize({ width, height });
       await settle(page);
       const sizes: number[] = [];
@@ -215,21 +215,34 @@ test('match titles: the VS bar keeps one size for bot and human sides and fits l
       for (const bot of [true, false]) {
         const geometry = await page.locator('#m-vs').evaluate((el, args) => {
           el.classList.toggle('bot-vs', args.bot);
-          const plate = (name: string) => `<span class="pl"><i class="dot" style="background:#e63946"></i><b>${name}</b></span>`;
-          el.innerHTML = `${plate('BeachVolleyPlayerX')}<span class="vsx">vs</span>${plate(`${args.bot ? '<span class="inline-icon" data-icon="achievement:robot"></span> ' : ''}BeachVolleyPlayerX${args.bot ? ` (${args.locale === 'de' ? 'Schwer' : 'Medium'})` : ''}`)}`;
+          // The markup match-setup.ts renders (#1441): mark + name on one line, level or difficulty below.
+          const plate = (mark: string, name: string, detail: string) => `<span class="pl"><i class="dot" style="background:#e63946"></i><span class="pn"><span class="pname"><span class="inline-icon" data-icon="${mark}"></span><b>${name}</b></span><small>${detail}</small></span></span>`;
+          const right = args.bot ? plate('achievement:robot', 'Asynchroner Prakti', args.locale === 'de' ? 'Mittel' : 'Medium') : plate('flag:NL', 'BeachVolleyPlayerX', 'Lv 12');
+          el.innerHTML = `${plate('flag:DE', 'Volker', 'Lv 1')}<span class="vsx">vs</span>${right}`;
           const bar = el.getBoundingClientRect(), board = document.querySelector('#cardwrap')!.getBoundingClientRect();
-          const names = [...el.querySelectorAll('.pl b')].map(name => { const r = document.createRange(); r.selectNodeContents(name); return r.getBoundingClientRect(); });
+          const plates = [...el.querySelectorAll('.pl')].map(pl => {
+            const name = pl.querySelector('.pname b')!, range = document.createRange(); range.selectNodeContents(name);
+            const nameBox = name.getBoundingClientRect(), mark = pl.querySelector('.pname .inline-icon')!.getBoundingClientRect(), detail = pl.querySelector('small')!.getBoundingClientRect();
+            const lines = new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size;
+            const markMid = (mark.top + mark.bottom) / 2;
+            return { lines, markOnNameLine: markMid > nameBox.top && markMid < nameBox.bottom && mark.right <= nameBox.left + 1, detailBelow: detail.top >= nameBox.bottom - 1,
+              box: pl.getBoundingClientRect() };
+          });
           return { size: parseFloat(getComputedStyle(el.querySelector('.pl b')!).fontSize), gap: document.querySelector('#m-step2 #m-game')!.getBoundingClientRect().top - bar.bottom,
-            left: Math.min(...names.map(r => r.left)), right: Math.max(...names.map(r => r.right)), boardLeft: board.left, boardRight: board.right,
-            overflow: el.scrollWidth - el.clientWidth };
+            left: Math.min(...plates.map(p => p.box.left)), right: Math.max(...plates.map(p => p.box.right)), boardLeft: board.left, boardRight: board.right,
+            overflow: el.scrollWidth - el.clientWidth, lines: plates.map(p => p.lines), markOnNameLine: plates.map(p => p.markOnNameLine), detailBelow: plates.map(p => p.detailBelow) };
         }, { bot, locale });
         sizes.push(geometry.size); gaps.push(geometry.gap);
         fits.push(geometry.left >= geometry.boardLeft && geometry.right <= geometry.boardRight && geometry.overflow <= 0);
         if (!process.env.MEASURE_HEADERS) {
-          expect(geometry.left).toBeGreaterThanOrEqual(Math.max(0, geometry.boardLeft));
-          expect(geometry.right).toBeLessThanOrEqual(Math.min(width, geometry.boardRight));
-          expect(geometry.overflow).toBeLessThanOrEqual(0);
-          expect(geometry.gap).toBeGreaterThanOrEqual(0);
+          const at = `${locale} ${width}x${height} ${bot ? 'bot' : '2p'}`;
+          expect(geometry.lines, `${at}: each name on one line`).toEqual([1, 1]);
+          expect(geometry.markOnNameLine, `${at}: the mark sits on the name line, before the name`).toEqual([true, true]);
+          expect(geometry.detailBelow, `${at}: level or difficulty on its own line below the name`).toEqual([true, true]);
+          expect(geometry.left, at).toBeGreaterThanOrEqual(Math.max(0, geometry.boardLeft));
+          expect(geometry.right, at).toBeLessThanOrEqual(Math.min(width, geometry.boardRight));
+          expect(geometry.overflow, at).toBeLessThanOrEqual(0);
+          expect(geometry.gap, at).toBeGreaterThanOrEqual(0);
         }
       }
       measurements.push({ locale, width, height, sizes, gaps, fits });

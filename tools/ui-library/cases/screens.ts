@@ -222,6 +222,18 @@ const setupCases: LibraryCase[] = [
       { state: 'custom-rules', selector: '#cu-points .chip.on', also: '#cu-speed .inline-icon svg[aria-hidden="true"], #cu-grav .inline-icon svg[aria-hidden="true"]' },
       { state: 'locked-controls', selector: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
     ]),
+  // VS bar on a phone (#1441): the frame width is the phone width, so open frame.html?case=…&verify=off at 320, 375 or 390 to see it there.
+  { ...setup('setup-vs-bot-names', 'Setup · VS bar, long bot name', 'Each plate keeps the mark and the name on one line, a long name ends in an ellipsis, and the level or difficulty sits on its own line below.', { mode: 'bot', profile: true },
+    ['vs-name-line', 'vs-detail-line'], [
+      { state: 'vs-name-line', selector: '#m-vs .pl:last-child .pname > .inline-icon[data-icon="achievement:robot"] + b', text: 'Asynchroner Prakti' },
+      { state: 'vs-detail-line', selector: '#m-vs .pl:first-child .pn > .pname + small', text: () => t('participant.level', { n: 1 }) },
+    ]), mount: fixture => mountSetup(fixture, { mode: 'bot', profile: true }, api => {
+      if (api.ctx.session.profile) api.ctx.session.profile.name = 'Volker';
+      mutableQuery(api).botName = () => 'Asynchroner Prakti'; api.render();
+    }) },
+  { ...setup('setup-vs-two-names', 'Setup · VS bar, two long names', 'Two players with long names: each stays on one line inside its plate and ends in an ellipsis instead of wrapping.', { mode: '2p', devs: ['wasd', 'arrows'] },
+    ['vs-two-names'], [{ state: 'vs-two-names', selector: '#m-vs .pl:last-child .pname b', text: 'Asynchroner Praktikant' }]),
+    mount: fixture => mountSetup(fixture, { mode: '2p', devs: ['wasd', 'arrows'] }, api => { api.ctx.session.playerNames[0] = 'BeachVolleyPlayerX'; api.ctx.session.playerNames[1] = 'Asynchroner Praktikant'; api.render(); }) },
   setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule chips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
     ['paused-resume', 'locked-hint', 'close-to-pause'], [{ state: 'paused-resume', selector: '#c-sets.locked' },
       { state: 'close-to-pause', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.setup.backToPause') }, { state: 'locked-hint', selector: '#m-locked-hint:not([hidden])', also: '#l-sets .lockmark svg' }]),

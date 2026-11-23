@@ -30,6 +30,8 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'setup-local-two-conflict': ['input-conflict', 'play-disabled'],
   'setup-tournament-match': ['tournament-match'],
   'setup-custom-rules': ['custom-rules', 'locked-controls'],
+  'setup-vs-bot-names': ['vs-name-line', 'vs-detail-line'],
+  'setup-vs-two-names': ['vs-two-names'],
   'tournament-setup': ['default', 'populated', 'long-names', 'setup-flow'],
   'onboarding': ['start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
   'profile-settings': ['settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'],

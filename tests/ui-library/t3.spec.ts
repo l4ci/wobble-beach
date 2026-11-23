@@ -591,3 +591,29 @@ test('home: empty, full and locked play histories render their declared states',
     await expect(page.locator('#diagnostics')).toHaveText('');
   }
 });
+
+// #1441: on a phone each VS plate keeps its mark and name on one line; level or difficulty sits below; nothing leaves the board.
+for (const id of ['setup-vs-bot-names', 'setup-vs-two-names']) {
+  for (const locale of ['de', 'en']) {
+    test(`${id} keeps one name line per plate at 320, 375 and 390 wide (${locale})`, async ({ page }) => {
+      for (const width of [320, 375, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/tools/ui-library/frame.html?case=${id}&verify=off&locale=${locale}`);
+        await expect(page.locator('#m-vs .pl')).toHaveCount(2);
+        const plates = await page.locator('#m-vs .pl').evaluateAll(els => els.map(pl => {
+          const name = pl.querySelector('.pname b')!, range = document.createRange(); range.selectNodeContents(name);
+          const nameBox = name.getBoundingClientRect(), mark = pl.querySelector('.pname .inline-icon')?.getBoundingClientRect() ?? null;
+          const detail = pl.querySelector('.pn > small')?.getBoundingClientRect() ?? null, board = document.getElementById('cardwrap')!.getBoundingClientRect(), box = pl.getBoundingClientRect();
+          const markMid = mark ? (mark.top + mark.bottom) / 2 : null;
+          return {
+            lines: new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size,
+            markOnNameLine: markMid === null || (markMid > nameBox.top && markMid < nameBox.bottom && mark!.right <= nameBox.left + 1),
+            detailBelow: detail === null || detail.top >= nameBox.bottom - 1,
+            inBoard: box.left >= board.left - 0.5 && box.right <= board.right + 0.5,
+          };
+        }));
+        expect(plates, `${id} ${locale} ${width}px`).toEqual(plates.map(() => ({ lines: 1, markOnNameLine: true, detailBelow: true, inBoard: true })));
+      }
+    });
+  }
+}
