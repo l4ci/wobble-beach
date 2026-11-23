@@ -36,6 +36,7 @@ const lobby: LibraryCase = {
     { state: 'default', selector: '#ol-ranked-card .label', text: key('online.ranked.title') },
     { state: 'default', selector: '#ol-ranked-card .olhint', text: key('online.ranked.hint') },
     { state: 'default', selector: '#ol-ranked', text: key('online.ranked.go') },
+    { state: 'default', selector: '#ol-ranked-card #ol-leaderboard', text: key('online.ranked.leaderboard') },
     { state: 'join-disabled', selector: '#ol-join:disabled' },
     { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row .inline-icon svg[aria-hidden="true"]', act: customOn },
     { state: 'no-rewards-notice', selector: '#ol-custom:not([hidden])', absent: '#ol-rewards', act: customOn },

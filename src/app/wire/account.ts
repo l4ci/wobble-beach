@@ -6,6 +6,7 @@ import { bindIdentityConsumers, createIdentity } from '../identity';
 import { startHeartbeat } from '../account-heartbeat';
 import { attachReplayCloud } from '../replay-cloud';
 import { createBoardEntry } from '../board-entry';
+import { createLeaderboard, type LeaderboardService } from '../leaderboard';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
 import { createSaveConflictGate } from '../save-conflict-gate';
 import type { VisitGroup } from './visits';
@@ -22,6 +23,7 @@ export interface AccountGroup {
   saveConflictGate: ReturnType<typeof createSaveConflictGate>;
   adminService: ReturnType<typeof createAdminService>;
   board: ReturnType<typeof createBoardEntry>;
+  leaderboard: LeaderboardService;
   account: { ready: boolean };
   /** The match ticket routes (#1329); null without an account API. */
   matchTickets: TicketClient | null;
@@ -32,8 +34,9 @@ interface AccountInputs {
   visits: Pick<VisitGroup, 'visits'>;
   menuScreens: { mainMenu: { render(): void } };
   profileScreens: {
-    profileScreen: { renderAccount(): void; renderBoard(): void };
+    profileScreen: { renderAccount(): void; renderBoard(): void; renderHead(): void };
     adminScreen: { render(): void };
+    leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     saveConflict: { open(): void; close(): void; render(): void; isOpen(): boolean };
   };
@@ -64,6 +67,16 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     changed: () => h.profileScreens.profileScreen.renderBoard(),
   });
   h.core.boardHook.run = () => { void board.sync(); };
+  const leaderboard = createLeaderboard({
+    origin: http.origin, fetch: http.fetch,
+    deviceToken: () => accountCloud?.deviceSecret() ?? null, session: () => identity.view.session,
+    changed: () => {
+      if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
+      h.profileScreens.profileScreen.renderHead();
+    },
+  });
+  // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).
+  identity.subscribe(who => { leaderboard.connect(who); if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh(); });
   // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
   bindIdentityConsumers(identity, {
     profile: () => h.profileScreens.profileScreen.renderAccount(), admin: () => adminService.syncAuth(), menu: () => h.menuScreens.mainMenu.render(),
@@ -93,7 +106,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     origin: http.origin, fetch: http.fetch,
     auth: { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null },
   });
-  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, account, matchTickets };
+  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, account, matchTickets };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */

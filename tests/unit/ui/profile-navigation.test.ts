@@ -19,13 +19,13 @@ function tabsOf(host: unknown): { ids: string[]; active: string } {
   return { ids: (call[1] as { id: string }[]).map(x => x.id), active: call[2] as string };
 }
 
-function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext['statsPreview'] } = {}) {
+function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext['statsPreview']; openLeaderboard?: () => void } = {}) {
   function node() {
     const listeners = new Map<string, (event: unknown) => void>();
     return { hidden: true, disabled: false, textContent: '', innerHTML: '', value: '',
       style: { removeProperty() {}, setProperty() {} }, classList: { toggle() {}, contains: () => false },
       addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
-      fire: (event: string, value?: string) => listeners.get(event)?.({ target: { value } }),
+      fire: (event: string, value?: string, target?: unknown) => listeners.get(event)?.({ target: target ?? { value } }),
       querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, add() {}, setAttribute() {}, focus() {},
     };
   }
@@ -45,7 +45,7 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
     query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show },
     recentUnlocks: { ids: () => ['wins'] },
     account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
-    actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
+    actions: { applyProfileToPlayer1, applyColors, openLeaderboard: opts.openLeaderboard, showStats: (from: 'menu' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render }, tournamentSetup: { render, syncProfiles } },
   } as unknown as UiContext;
   let stats: ReturnType<typeof mountStats> | undefined;
@@ -208,5 +208,24 @@ describe('stats screen opened from the pause list', () => {
     expect(s.home).not.toHaveBeenCalled();
     expect(s.stats.from()).toBe('menu');
     expect(s.get('m-title').textContent).toBe('Wobble Beach');
+  });
+});
+
+describe('header rank (#1388)', () => {
+  /** A click whose target sits inside the element matching `selector`. */
+  const inside = (selector: string) => ({ closest: (sel: string) => (sel === selector ? {} : null) });
+  it('a click on the rank button opens the leaderboard with the profile as opener', () => {
+    const openLeaderboard = vi.fn();
+    const s = setup({ openLeaderboard });
+    s.screen.show('step1');
+    s.get('pf-head').fire('click', undefined, inside('#pf-rank'));
+    expect(openLeaderboard).toHaveBeenCalledExactlyOnceWith('profile');
+  });
+  it('a click elsewhere in the header opens nothing', () => {
+    const openLeaderboard = vi.fn();
+    const s = setup({ openLeaderboard });
+    s.screen.show('step1');
+    s.get('pf-head').fire('click', undefined, inside('.lvring'));
+    expect(openLeaderboard).not.toHaveBeenCalled();
   });
 });

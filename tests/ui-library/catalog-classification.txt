@@ -77,6 +77,8 @@ home-purist composition
 icon-ink-comparison single-sheet-atom
 icon-set single-sheet-atom
 icon-tooltip per-state-atom
+leaderboard composition
+leaderboard-hidden composition
 level-ring per-state-atom
 menu-brand per-state-atom
 menu-button per-state-atom
@@ -123,6 +125,7 @@ profile-board-loading composition
 profile-board-signed-out composition
 profile-delete-confirm composition
 profile-purist composition
+profile-rank composition
 profile-settings composition
 profile-tabs composition
 quests-countdown-daily composition

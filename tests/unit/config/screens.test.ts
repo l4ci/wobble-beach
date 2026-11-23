@@ -27,7 +27,7 @@ describe('screen registry', () => {
   });
   it('derives the history-back click list: every back button except the shop and the 404 screen, which go straight home', () => {
     const selectors = historyBackSelector().split(', ').sort();
-    expect(selectors).toEqual(['#admin-back', '#inv-back', '#m-back', '#m-credits-back', '#m-news-back', '#m-replays-back', '#m-settings-back', '#m-sub-back', '#os-back', '#ol-back', '#pf-back', '#replay-close', '#st-back', '#t-back'].sort());
+    expect(selectors).toEqual(['#admin-back', '#inv-back', '#lb-back', '#m-back', '#m-credits-back', '#m-news-back', '#m-replays-back', '#m-settings-back', '#m-sub-back', '#os-back', '#ol-back', '#pf-back', '#replay-close', '#st-back', '#t-back'].sort());
     expect(selectors).not.toContain('#quest-close');
     expect(selectors).not.toContain('#shop-back');
     expect(selectors).not.toContain('#m-notfound-back');
@@ -35,7 +35,7 @@ describe('screen registry', () => {
   it('derives the screen lookup tables', () => {
     expect(screensWhere('zoom')).toEqual(['m-step1', 'm-settings', 'm-inventory', 'm-replays', 'm-quests-screen', 'm-stats', 'm-news', 'm-shop']);
     expect(screensWhere('brand').sort()).toEqual(['m-credits', 'm-news', 'm-profile', 'm-quests-screen', 'm-replays', 'm-settings', 'm-stats']);
-    const back = { 'm-quests-screen': 'quest-close', 'm-admin': 'admin-back', 'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-stats': 'st-back',
+    const back = { 'm-quests-screen': 'quest-close', 'm-admin': 'admin-back', 'm-leaderboard': 'lb-back', 'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-stats': 'st-back',
       'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-notfound': 'm-notfound-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-shop': 'shop-back', 'm-tour': 't-back' };
     for (const id of SCREEN_IDS) expect(backStep(id, false)).toEqual(id in back ? { click: back[id as keyof typeof back] } : id === 'm-pause' ? 'resume' : null);
     expect(backStep('m-pause', false)).toBe('resume');

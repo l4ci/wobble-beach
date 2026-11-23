@@ -14,6 +14,7 @@ export const ctxOnline = {
   'online.ranked.title': 'Title of the Ranked card in the online lobby (rated match against a signed-in opponent). "Ranked" is a product term. Keep under 16 characters.',
   'online.ranked.hint': 'One-line hint on the Ranked card: rated match, needs an account, normal speed, one set. Keep under 60 characters.',
   'online.ranked.go': 'Button (uppercase) on the Ranked card that starts the rated opponent search. Keep under 18 characters.',
+  'online.ranked.leaderboard': 'Secondary button on the Ranked card that opens the leaderboard. Max ~20 characters.',
   'online.status.searching': 'Status line while matchmaking looks for an opponent. Trailing ellipsis stays. Keep under 25 characters.',
   'online.status.rankedSearching': 'Status line while the Ranked search waits for an opponent. Trailing ellipsis stays. Keep under 36 characters.',
   'online.status.quickInstead': 'Button (uppercase) shown after 30 s of Ranked search: switches to an ordinary Quick match, only when tapped. Keep under 28 characters.',
