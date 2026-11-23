@@ -7,7 +7,7 @@ import { REGISTRY_CASES, REQUIRED_CASES } from '../../ui-library/t3-contract';
 import { COLOR_NAMES, FREE_COLORS, HAIR_TINTS as LIVE_HAIR_TINTS, PATTERN_IDS as LIVE_PATTERN_IDS } from '../../../src/data/colors';
 import { BALL_IDS } from '../../../src/data/balls';
 import { ITEMS as ITEMS_RUNTIME, ITEM_SLOT_ORDER } from '../../../src/data/items';
-import { COUNTRY_FLAGS } from '../../../src/data/countries';
+import { COUNTRY_CODES } from '../../../src/data/countries';
 import { ACH } from '../../../src/data/achievements';
 import { INPUT_ORDER } from '../../../src/profile/input-selection';
 
@@ -79,7 +79,7 @@ describe('Menu and profile cases declare the named screen states', () => {
 describe('Registry selectors enumerate every live member (computed producers included)', () => {
   const live: Record<(typeof REGISTRY_CASES)[number], readonly string[]> = {
     'registry-colors': COLOR_NAMES, 'registry-balls': BALL_IDS, 'registry-items': ITEMS_RUNTIME.map(i => i.id),
-    'registry-countries': COUNTRY_FLAGS.map(([code]) => code), 'registry-achievements': ACH.map(a => a.id), 'registry-devices': INPUT_ORDER,
+    'registry-countries': [...COUNTRY_CODES], 'registry-achievements': ACH.map(a => a.id), 'registry-devices': INPUT_ORDER,
   };
   it.each(REGISTRY_CASES)('%s declares one state per member', id => {
     expect(live[id].length).toBeGreaterThan(0);
@@ -97,7 +97,7 @@ describe('Registry selectors enumerate every live member (computed producers inc
 describe('committed registry snapshot (used by the Node checker) equals the live registries', () => {
   it.each([
     ['colours', COLORS, COLOR_NAMES], ['balls', BALLS, BALL_IDS], ['items', ITEMS, ITEMS_LIVE()], ['slots', SLOTS, ITEM_SLOT_ORDER],
-    ['countries', COUNTRIES, COUNTRY_FLAGS.map(([code]) => code)], ['achievements', ACHIEVEMENTS, ACH.map(a => a.id)],
+    ['countries', COUNTRIES, [...COUNTRY_CODES]], ['achievements', ACHIEVEMENTS, ACH.map(a => a.id)],
     ['devices', DEVICES, INPUT_ORDER], ['free colours', FREE_COLOR_NAMES, FREE_COLORS], ['pattern ids', PATTERN_IDS, LIVE_PATTERN_IDS], ['hair tints', HAIR_TINTS, Object.keys(LIVE_HAIR_TINTS)],
   ] as const)('%s', (_name, snapshot, live) => { expect([...snapshot]).toEqual([...live]); });
 });

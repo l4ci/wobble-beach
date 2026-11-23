@@ -8,7 +8,7 @@ import { CUSTOM_CHOICES as CC } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
-import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';
+import { accessibleParticipantLabel, participantLabel, type Participant, type ParticipantLabel } from '../../profile/participant-label';
 import { setupConflict, setupSides, setupView } from './match-setup-model';
 import { $, esc, replay } from '../dom';
 import { chips, type ChipOption } from '../components/chips';
@@ -16,6 +16,7 @@ import { ownedColors } from '../../profile/colors';
 import { colorOptions } from '../components/color-options';
 import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
+import { participantLabelHtml, personIcon, diceIcon } from '../components/participant-mark';
 import { t, type TextKey } from '../../i18n';
 import { diffKey } from '../text-keys';
 import { applyI18n } from '../i18n-dom';
@@ -40,7 +41,7 @@ const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKe
   ['r-cu-touch', 'cu-touch', 'menu.setup.touches', true], ['r-diff', 'c-diff', 'menu.setup.bot'],
 ];
 const rowLabelId = (row: string): string => 'l-' + row.slice(2);
-const mark = (id: 'mark:dice' | 'mark:person' | 'mark:warning', cls = 'ic'): string => `<span class="${cls}" aria-hidden="true">${icon(id, marks)}</span>`;
+const mark = (id: 'mark:warning', cls = 'ic'): string => `<span class="${cls}" aria-hidden="true">${icon(id, marks)}</span>`;
 const LOCK = `<span class="lockmark" aria-hidden="true">${icon('mark:lock', marks)}</span>`;
 
 const HTML = `<div id="m-step2" class="cv" hidden>
@@ -53,9 +54,9 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     <div class="sect" id="m-names">
       <div class="label" data-i18n="menu.setup.players"></div>
       <div class="row" id="r-prof1"><span class="rl" id="l-prof1"></span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach1" data-i18n="screens.slot.detach"></button></div>
-      <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${mark('mark:dice')}</button><span class="chips" id="pf-pick1"></span></div>
+      <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button><span class="chips" id="pf-pick1"></span></div>
       <div class="row" id="r-prof2" hidden><span class="rl" id="l-prof2">P2</span><span class="pfchip" id="pf-chip2"></span><button class="chip" id="pf-edit2" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach2" data-i18n="screens.slot.detach"></button></div>
-      <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" aria-labelledby="l-name2" maxlength="18" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd2" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${mark('mark:dice')}</button><span class="chips" id="pf-pick2"></span></div>
+      <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" aria-labelledby="l-name2" maxlength="18" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd2" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button><span class="chips" id="pf-pick2"></span></div>
     </div>
     <div class="slots" id="m-slots" hidden></div>
     <div class="sect" id="m-input">
@@ -117,7 +118,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     const aria = (p: Participant): string => ` role="img" aria-label="${esc(accessibleParticipantLabel(p, policy))}"`;
     const aria0 = aria(side0), aria1 = aria(side1);
     const [c0, c1] = view.colors;
-    const plate = (name: string, color: string, label: string): string => `<span class="pl"${label}><i class="dot" style="background:${color}"></i><b>${esc(name)}</b></span>`;
+    const plate = (name: ParticipantLabel, color: string, label: string): string => `<span class="pl"${label}><i class="dot" style="background:${color}"></i><b>${participantLabelHtml(name)}</b></span>`;
     $('m-vs').innerHTML = `${plate(n0, c0, aria0)}<span class="vsx" aria-hidden="true">vs</span>${plate(n1, c1, aria1)}`;
     if (!el.hidden) $('m-title').textContent = t(view.headerKey);
     for (const [row, , key] of GAME_ROWS) $(rowLabelId(row)).innerHTML = esc(t(key)) + (locked ? LOCK : '');
@@ -156,7 +157,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('r-prof1').hidden = !layout.profileChip; $('r-name1').hidden = !layout.nameField;
     $('r-prof2').hidden = true; $('r-name2').hidden = true;
     $('l-prof1').textContent = t('menu.player'); $('l-name1').textContent = t('menu.player');
-    if (p0) $('pf-chip1').innerHTML = `<i class="dot" style="background:${COLORS[p0.color][0]}"></i>${mark('mark:person')}${esc(p0.name)} ${flagOf(p0.country)}`;
+    if (p0) $('pf-chip1').innerHTML = `<i class="dot" style="background:${COLORS[p0.color][0]}"></i>${personIcon()} ${esc(p0.name)} ${flagOf(p0.country)}`;
     $('pf-edit1').hidden = p0 !== s.profile; $('pf-detach1').hidden = true;
     if (document.activeElement !== $('n-name1')) input('n-name1').value = s.playerNames[0];
     chips($('pf-pick1'), [], null, () => {});
@@ -188,8 +189,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     }
     $('l-dev1').textContent = tn ? tn.a.name : two ? s.playerNames[0] : t('screens.common.input');
     $('r-dev2').querySelector('.rl')!.textContent = tn ? tn.b.name : s.playerNames[1];
-    $('l-col1').textContent = two ? s.playerNames[0] : botsM ? n0 : t('menu.you');
-    $('l-col2').textContent = two ? s.playerNames[1] : bot1 ? n1 : 'Bot';
+    $('l-col1').textContent = two ? s.playerNames[0] : botsM ? n0.text : t('menu.you');
+    $('l-col2').textContent = two ? s.playerNames[1] : bot1 ? n1.text : 'Bot';
     $('r-dev2').style.display = layout.secondInput ? '' : 'none';
     const mode = s.mode;
     const concretePicker = (side: 0 | 1) => deviceSelectionChips($('c-dev' + (side + 1)), ctx, deviceOptions(ctx, side), s.devs[side], v => {

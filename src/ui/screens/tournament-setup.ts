@@ -12,6 +12,7 @@ import { COLORS, colorLabel, fallbackColor } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips } from '../components/chips';
+import { registry as marks } from '../../render/icons/mark-registry';
 import { ruleLabel } from '../components/rule-icons';
 import { renderSlot } from '../components/slot';
 import { tourDeviceOptions } from '../tournament-devices';
@@ -93,7 +94,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
       const selected = effectiveDevice(pl.device, ctx.query.tiltDenied);
       const devOpts = tourDeviceOptions(ctx, selected);
       const pickDevice = (v: typeof selected) => { pl.device = v; ctx.actions.saveSettings(); renderTourSetup(); };
-      const colors = rnd ? [{ value: pl.color, label: '🎲', title: t('menu.tsetup.colorsRandom') }]
+      const colors = rnd ? [{ value: pl.color, label: '', icon: { id: 'mark:dice' as const, registry: marks }, title: t('menu.tsetup.colorsRandom') }]
         : poolOf(pl).map(k => ({ value: k, label: '', color: COLORS[k][0], title: colorLabel(k), disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
       box.appendChild(renderSlot({
         label: t('menu.playerN', { n: i + 1 }), profile: p,

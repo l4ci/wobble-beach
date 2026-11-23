@@ -27,7 +27,7 @@ export const profile: LibraryCase[] = [
     ...profileMeta, id: 'profile-settings', title: 'Profile · settings', description: `Name, colour and country editing with the delete link on the left; stats open from the main menu, not here. Without the account service there is no tab row. ${NOTE}`, sources: profileSources, obligations: profileObligations,
     states: ['settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'], expectations: [
       { state: 'next-milestone', selector: '#pf-head .xpline.milestone' },
-      { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name' }, { state: 'tabs-hidden', selector: '#pf-tabs[hidden]' },
+      { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name' }, { state: 'settings', selector: '#pf-flag .flag-icon img[aria-hidden="true"]' }, { state: 'tabs-hidden', selector: '#pf-tabs[hidden]' },
       { state: 'delete-group', selector: '#pf-delgrp:not([style*="display: none"]) #pf-del' },
       { state: 'delete-left', selector: '#m-profile .actions > #pf-delgrp.left:first-child #pf-del', absent: '#pf-stats-open' },
     ], mount: fixture => mountProfileScreen(fixture, 'settings'),

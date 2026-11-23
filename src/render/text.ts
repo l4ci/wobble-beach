@@ -15,7 +15,12 @@ export function uiK(view: View): number { return Math.min(2, Math.max(1, 0.9 / v
 /** Nominelle Höhe einer einzeiligen Beschriftung ab `y`; darunter steht die Hinweiszeile im HUD. */
 export const LABEL_LINE_H = 17;
 const LABEL_FONT = (size: number): string => `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
-interface LabelFit { size: number; lines: readonly string[]; h: number }
+interface LabelFit { size: number; lines: readonly string[]; widths: readonly number[]; h: number }
+/**
+ * Drawn mark in front of the first line (flag, robot). `w`/`h` are its size in em of the fitted font; `gap` the space to the text.
+ * `image` null (not decoded yet or failed) keeps the space, so the text never jumps when the drawing arrives.
+ */
+export interface LabelMark { image: CanvasImageSource | null; w: number; h: number; gap: number; outline?: boolean }
 const FIT_CACHE_MAX = 64;
 const fitCache = new Map<string, LabelFit>();
 let fitHooks = false;
@@ -31,28 +36,40 @@ function hookLabelFits(): void {
 
 /** Zeichnet den Namen eingepasst und liefert die belegte Höhe ab `y` (einzeilig `LABEL_LINE_H`, zweizeilig bis zum Fuß der zweiten Zeile).
  *  Die Einpassung wird je Text, Breite und Maße gemerkt; `measureText` läuft nur beim ersten Mal. */
-export function drawFittedLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, m: LabelMetrics = { start: LABEL_LINE_H, min: 12, wrapStart: 15, wrapMin: 10, lineH: LABEL_LINE_H }): number {
+export function drawFittedLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, m: LabelMetrics = { start: LABEL_LINE_H, min: 12, wrapStart: 15, wrapMin: 10, lineH: LABEL_LINE_H }, mark?: LabelMark): number {
   hookLabelFits();
   const col = ctx.fillStyle;
   const put = (t: string, px: number, py: number) => inkText(ctx, t, px, py, col);
-  const key = `${maxW}|${m.start}|${m.min}|${m.wrapStart}|${m.wrapMin}|${m.lineH}|${text}`;
+  const lead = mark ? mark.w + mark.gap : 0;
+  const key = `${maxW}|${m.start}|${m.min}|${m.wrapStart}|${m.wrapMin}|${m.lineH}|${lead}|${text}`;
   let fit = fitCache.get(key);
   if (!fit) {
     if (fitCache.size >= FIT_CACHE_MAX) fitCache.clear();
-    fit = measureLabel(ctx, text, maxW, m);
+    fit = measureLabel(ctx, text, maxW, m, lead);
     fitCache.set(key, fit);
   }
   ctx.font = LABEL_FONT(fit.size);
-  if (fit.lines.length === 1) put(fit.lines[0], x, y);
-  else { put(fit.lines[0], x, y - 1); put(fit.lines[1], x, y + fit.size + 2); }
+  const first = fit.lines.length === 1 ? y : y - 1;
+  // The mark leads the first line; the pair stays centred on x as the old emoji-prefixed text did.
+  const shift = lead * fit.size / 2;
+  put(fit.lines[0], x + shift, first);
+  if (fit.lines.length > 1) put(fit.lines[1], x, y + fit.size + 2);
+  if (mark?.image) drawLabelMark(ctx, mark, fit.size, x - (fit.widths[0] + lead * fit.size) / 2, first);
   return fit.h;
 }
 
-function measureLabel(ctx: CanvasRenderingContext2D, text: string, maxW: number, m: LabelMetrics): LabelFit {
+function drawLabelMark(ctx: CanvasRenderingContext2D, mark: LabelMark, size: number, left: number, top: number): void {
+  const w = mark.w * size, h = mark.h * size, my = top + (size - h) / 2;
+  if (mark.outline) { const col = ctx.fillStyle; ctx.fillStyle = INK; ctx.fillRect(left - 1, my - 1, w + 2, h + 2); ctx.fillStyle = col; }
+  ctx.drawImage(mark.image!, left, my, w, h);
+}
+
+function measureLabel(ctx: CanvasRenderingContext2D, text: string, maxW: number, m: LabelMetrics, lead = 0): LabelFit {
   const fit = (t: string, size: number) => { ctx.font = LABEL_FONT(size); return ctx.measureText(t).width; };
+  const first = (t: string, size: number) => fit(t, size) + lead * size;
   let size = m.start;
-  while (size > m.min && fit(text, size) > maxW) size -= 0.5;
-  if (fit(text, size) <= maxW) return { size, lines: [text], h: m.lineH };
+  while (size > m.min && first(text, size) > maxW) size -= 0.5;
+  if (first(text, size) <= maxW) return { size, lines: [text], widths: [fit(text, size)], h: m.lineH };
   // zu lang: an der mittigsten Lücke umbrechen (ohne Lücke: hart teilen)
   const words = text.split(' ');
   let l1 = text, l2 = '';
@@ -61,6 +78,6 @@ function measureLabel(ctx: CanvasRenderingContext2D, text: string, maxW: number,
     for (let k = 1; k < words.length; k++) { const a = words.slice(0, k).join(' '), b = words.slice(k).join(' '); const d = Math.abs(a.length - b.length); if (d < best) { best = d; l1 = a; l2 = b; } }
   } else { const h = Math.ceil(text.length / 2); l1 = text.slice(0, h) + '-'; l2 = text.slice(h); }
   size = m.wrapStart;
-  while (size > m.wrapMin && Math.max(fit(l1, size), fit(l2, size)) > maxW) size -= 0.5;
-  return { size, lines: [l1, l2], h: Math.max(m.lineH, 2 * size + 2) };
+  while (size > m.wrapMin && Math.max(first(l1, size), fit(l2, size)) > maxW) size -= 0.5;
+  return { size, lines: [l1, l2], widths: [fit(l1, size), fit(l2, size)], h: Math.max(m.lineH, 2 * size + 2) };
 }

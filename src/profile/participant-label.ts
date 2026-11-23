@@ -1,4 +1,4 @@
-import { countryFlag, countryCode, countryName } from '../data/countries';
+import { countryCode, countryName, flagCode, type CountryCode } from '../data/countries';
 import type { GameMode } from '../config/rules';
 import { t } from '../i18n';
 import { accessibleBotLabel, botDifficultyName, botLabel } from './bot-label';
@@ -20,17 +20,22 @@ export function showLocalIdentity(mode: GameMode, hasProfile: readonly boolean[]
   return (mode !== 'bot' && mode !== '2p') || hasProfile.every(Boolean);
 }
 
-const flagOf = (p: { country: string | null }): string => countryFlag(p.country === null ? 'XX' : countryCode(p.country, 'XX'));
+/** Drawn mark in front of the text: the country's flag, the neutral flag, or the robot. Data only; `ui` and `render` draw it. */
+export type ParticipantMark = { kind: 'flag'; code: CountryCode } | { kind: 'bot' };
+/** Visible label: an optional drawn mark plus plain text. The text never carries game-supplied emoji. */
+export interface ParticipantLabel { mark: ParticipantMark | null; text: string }
 
-/** `🇩🇪 Name (Lv 4)` for a human, `🤖 Name (Hard)` for a bot. Name spelling and case stay untouched. */
-export function participantLabel(p: Participant, policy: LabelPolicy): string {
-  if (p.kind === 'bot') return botLabel(p.name, botDifficultyName(p.difficulty));
-  if (policy.showIdentity === false) return p.name;
+const flagOf = (p: { country: string | null }): CountryCode => flagCode(p.country === null ? 'XX' : countryCode(p.country, 'XX'));
+
+/** Flag + `Name (Lv 4)` for a human, robot + `Name (Hard)` for a bot. Name spelling and case stay untouched. */
+export function participantLabel(p: Participant, policy: LabelPolicy): ParticipantLabel {
+  if (p.kind === 'bot') return { mark: { kind: 'bot' }, text: botLabel(p.name, botDifficultyName(p.difficulty)) };
+  if (policy.showIdentity === false) return { mark: null, text: p.name };
   const suffix = policy.showLevel ? ` (${p.level === null ? t('participant.level.unknown') : t('participant.level', { n: p.level })})` : '';
-  return `${flagOf(p)} ${p.name}${suffix}`;
+  return { mark: { kind: 'flag', code: flagOf(p) }, text: `${p.name}${suffix}` };
 }
 
-/** Spoken equivalent; it never relies on how a platform pronounces an emoji. */
+/** Spoken equivalent of mark and text together; a drawn mark has no text of its own. */
 export function accessibleParticipantLabel(p: Participant, policy: LabelPolicy): string {
   if (p.kind === 'bot') return accessibleBotLabel(p.name, botDifficultyName(p.difficulty));
   if (policy.showIdentity === false) return p.name;

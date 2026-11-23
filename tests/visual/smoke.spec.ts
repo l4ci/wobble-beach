@@ -95,7 +95,7 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await picker.getByRole('button', { name: /← ↑ →/ }).click();
   await page.click('#m-settings-back');
   await page.click('#m-profile1');
-  await page.locator('#pf-switch').getByRole('button', { name: '👤 Inputs', exact: true }).click();
+  await page.locator('#pf-switch').getByRole('button', { name: 'Inputs', exact: true }).click();
   await page.click('#pf-back');
   await page.click('#settings-button');
   await page.click('#settings-tab-input');

@@ -78,13 +78,14 @@ describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
   const header = (purist: boolean): string => (mounted(purist).get('m-vs') as unknown as { html: string }).html;
   it('zeigt Flagge, Name, Level und den Bot mit Schwierigkeit', () => {
     const html = header(false);
-    expect(html).toContain('🇦🇹 Anna (Lv 5)');
-    expect(html).toContain('🤖 Bob (Schwer)');
+    expect(html).toMatch(/data-icon="flag:AT"[^]*Anna \(Lv 5\)/);
+    expect(html).toMatch(/data-icon="achievement:robot"[^]*Bob \(Schwer\)/);
+    expect(html).not.toMatch(/[\u{1F1E6}-\u{1F1FF}\u{1F916}]/u);
     expect(html).toContain('aria-label="Anna, Land: Österreich, Stufe 5"');
   });
   it('Purist blendet das Level in Text und Sprachlabel aus, die Flagge bleibt', () => {
     const html = header(true);
-    expect(html).toContain('🇦🇹 Anna');
+    expect(html).toMatch(/data-icon="flag:AT"[^]*Anna/);
     expect(html).not.toMatch(/Lv|Stufe/);
   });
 });

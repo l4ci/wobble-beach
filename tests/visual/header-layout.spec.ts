@@ -216,7 +216,7 @@ test('match titles: the VS bar keeps one size for bot and human sides and fits l
         const geometry = await page.locator('#m-vs').evaluate((el, args) => {
           el.classList.toggle('bot-vs', args.bot);
           const plate = (name: string) => `<span class="pl"><i class="dot" style="background:#e63946"></i><b>${name}</b></span>`;
-          el.innerHTML = `${plate('BeachVolleyPlayerX')}<span class="vsx">vs</span>${plate(`${args.bot ? '🤖 ' : ''}BeachVolleyPlayerX${args.bot ? ` (${args.locale === 'de' ? 'Schwer' : 'Medium'})` : ''}`)}`;
+          el.innerHTML = `${plate('BeachVolleyPlayerX')}<span class="vsx">vs</span>${plate(`${args.bot ? '<span class="inline-icon" data-icon="achievement:robot"></span> ' : ''}BeachVolleyPlayerX${args.bot ? ` (${args.locale === 'de' ? 'Schwer' : 'Medium'})` : ''}`)}`;
           const bar = el.getBoundingClientRect(), board = document.querySelector('#cardwrap')!.getBoundingClientRect();
           const names = [...el.querySelectorAll('.pl b')].map(name => { const r = document.createRange(); r.selectNodeContents(name); return r.getBoundingClientRect(); });
           return { size: parseFloat(getComputedStyle(el.querySelector('.pl b')!).fontSize), gap: document.querySelector('#m-step2 #m-game')!.getBoundingClientRect().top - bar.bottom,
