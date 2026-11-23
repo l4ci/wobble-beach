@@ -127,9 +127,10 @@ test('header flow: visible content follows the complete title at every height @d
         await page.setViewportSize({ width, height });
         await settle(page);
         const geometry = await page.locator(screen.root).evaluate((root, s) => {
-          const title = root.querySelector(s.title)!.getBoundingClientRect();
+          // Reset the scroll before reading the title: the match-setup card scrolls its VS bar with the rows (#1441).
           const content = root.querySelector<HTMLElement>(s.content)!;
           content.scrollTop = 0;
+          const title = root.querySelector(s.title)!.getBoundingClientRect();
           const firstElement = root.querySelector(s.first)!;
           const first = firstElement.getBoundingClientRect();
           const scroll = content.getBoundingClientRect();
