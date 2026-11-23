@@ -23,7 +23,7 @@ export function ratingRowModel(ranked: boolean, rating: OnlineRating | null | un
   if (!ranked) return { kind: 'none' };
   switch (rating?.kind) {
     case undefined: case 'pending': return { kind: 'pending', text: t('online.rating.pending') };
-    case 'unrated': return { kind: 'unrated', text: t('online.rating.unrated') };
+    case 'unrated': return { kind: 'unrated', text: t('online.rating.noChange') };
     case 'unknown': return { kind: 'unknown', text: t('online.rating.unknown') };
     case 'rated': {
       const first = rating.before === null;

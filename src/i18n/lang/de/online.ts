@@ -102,7 +102,7 @@ export const deOnline = {
   'online.rating.label': 'Wertung',
   'online.rating.first': 'Erste Wertung',
   'online.rating.pending': 'Wertung wird geprüft …',
-  'online.rating.unrated': 'Keine Wertungsänderung',
+  'online.rating.noChange': 'Keine Wertungsänderung',
   'online.rating.unknown': 'Wertung folgt später',
   'online.msg.abandoned': 'Die Pause war zu lang. Das Match wurde ohne Wertung beendet.',
   'online.msg.disconnected': 'Die Verbindung ist abgebrochen. Das Match wurde ohne Wertung beendet.',

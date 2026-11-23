@@ -97,7 +97,7 @@ export const trOnline = {
   "online.rating.label": "Puan",
   "online.rating.first": "İlk puan",
   "online.rating.pending": "Puan kontrol ediliyor …",
-  "online.rating.unrated": "Puan değişmedi",
+  "online.rating.noChange": "Puan değişmedi",
   "online.rating.unknown": "Puan daha sonra güncellenecek",
   "online.msg.abandoned": "Mola çok uzun sürdü. Maç sayılmadan bitti.",
   "online.msg.disconnected": "Bağlantı koptu. Maç sayılmadan bitti.",

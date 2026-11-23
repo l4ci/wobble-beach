@@ -97,7 +97,7 @@ export const esOnline = {
   'online.rating.label': 'Puntuación',
   'online.rating.first': 'Primera puntuación',
   'online.rating.pending': 'Comprobando la puntuación …',
-  'online.rating.unrated': 'Sin cambio de puntuación',
+  'online.rating.noChange': 'Sin cambio de puntuación',
   'online.rating.unknown': 'La puntuación se actualizará más tarde',
   'online.msg.abandoned': 'La pausa ha durado demasiado. El partido ha terminado sin resultado.',
   'online.msg.disconnected': 'Se ha perdido la conexión. El partido ha terminado sin resultado.',

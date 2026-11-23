@@ -96,7 +96,7 @@ export const itOnline = {
   'online.rating.label': 'Punteggio',
   'online.rating.first': 'Primo punteggio',
   'online.rating.pending': 'Verifica del punteggio …',
-  'online.rating.unrated': 'Nessuna variazione di punteggio',
+  'online.rating.noChange': 'Nessuna variazione di punteggio',
   'online.rating.unknown': 'Il punteggio verrà aggiornato più tardi',
   'online.msg.abandoned': 'La pausa è durata troppo. Partita terminata senza risultato.',
   'online.msg.disconnected': 'Connessione interrotta. Partita terminata senza risultato.',

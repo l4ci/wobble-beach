@@ -97,7 +97,7 @@ export const frOnline = {
   "online.rating.label": "Score",
   "online.rating.first": "Premier score",
   "online.rating.pending": "Vérification du score …",
-  "online.rating.unrated": "Aucun changement de score",
+  "online.rating.noChange": "Aucun changement de score",
   "online.rating.unknown": "Le score sera mis à jour plus tard",
   "online.msg.abandoned": "La pause a trop duré. Le match s’est terminé sans résultat.",
   "online.msg.disconnected": "La connexion a été coupée. Le match s’est terminé sans résultat.",

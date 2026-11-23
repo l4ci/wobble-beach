@@ -104,7 +104,7 @@ export const plOnline = {
   'online.rating.label': 'Ocena',
   'online.rating.first': 'Pierwsza ocena',
   'online.rating.pending': 'Ocena jest sprawdzana …',
-  'online.rating.unrated': 'Bez zmiany oceny',
+  'online.rating.noChange': 'Bez zmiany oceny',
   'online.rating.unknown': 'Ocena zaktualizuje się później',
   'online.msg.abandoned': "Pauza trwała zbyt długo. Mecz zakończył się bez wyniku.",
   'online.msg.disconnected': "Połączenie zostało przerwane. Mecz zakończył się bez wyniku.",

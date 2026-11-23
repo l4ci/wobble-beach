@@ -104,7 +104,7 @@ export const enOnline = {
   'online.rating.label': 'Rating',
   'online.rating.first': 'First rating',
   'online.rating.pending': 'Rating is being checked …',
-  'online.rating.unrated': 'No rating change',
+  'online.rating.noChange': 'No rating change',
   'online.rating.unknown': 'Rating will update later',
   'online.msg.abandoned': 'The pause ran too long. The match ended without a result.',
   'online.msg.disconnected': 'The connection dropped. The match ended without a result.',

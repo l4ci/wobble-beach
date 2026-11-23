@@ -61,7 +61,7 @@ describe('ratingRowModel', () => {
   it('unrated says "no change", never why and never digits', () => {
     const m = ratingRowModel(true, { kind: 'unrated' });
     expect(m.kind).toBe('unrated');
-    expect(text(m)).toBe(t('online.rating.unrated'));
+    expect(text(m)).toBe(t('online.rating.noChange'));
     expect(text(m)).not.toMatch(/\d/);
   });
 

@@ -268,7 +268,7 @@ const ratingCase: LibraryCase = {
     { state: 'provisional', selector: '[data-rating="provisional"] .lb-prov', text: '?' },
     { state: 'provisional', selector: '[data-rating="provisional"] .delta', text: '+24' },
     { state: 'pending', selector: '[data-rating="pending"]', text: key('online.rating.pending') },
-    { state: 'unrated', selector: '[data-rating="unrated"]', text: key('online.rating.unrated') },
+    { state: 'unrated', selector: '[data-rating="unrated"]', text: key('online.rating.noChange') },
     { state: 'unknown', selector: '[data-rating="unknown"]', text: key('online.rating.unknown') },
   ],
   async mount({ card }) {

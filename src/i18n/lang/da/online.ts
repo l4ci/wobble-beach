@@ -97,7 +97,7 @@ export const daOnline = {
   'online.rating.label': 'Rating',
   'online.rating.first': 'Første rating',
   'online.rating.pending': 'Rating kontrolleres …',
-  'online.rating.unrated': 'Ingen ændring i rating',
+  'online.rating.noChange': 'Ingen ændring i rating',
   'online.rating.unknown': 'Rating opdateres senere',
   'online.msg.abandoned': "Pausen var for lang. Kampen blev afsluttet uden resultat.",
   'online.msg.disconnected': "Forbindelsen blev afbrudt. Kampen blev afsluttet uden resultat.",
