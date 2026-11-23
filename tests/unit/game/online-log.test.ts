@@ -36,7 +36,7 @@ function peer(side: Side, link: FakeLink, hs: HandshakeResult, build = 'b1'): Pe
   const values = new Map<string, string>();
   const replays = new ReplayService(new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } }), () => 1234);
   const svc = createOnlineService({ app, signalUrl: 'ws://unused', iceServers: [], build: () => build, now: () => 0,
-    rng: seededRng(10), ballStyleCount: 14, openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {},
+    rng: seededRng(10), openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {},
     replay: { meta: () => ({ id: `online-${side}`, createdAt: 0, build }), save: (doc: ReplayDoc) => { replays.onMatchEnd(doc); } },
   });
   const recordReplay = () => svc.recordReplay();

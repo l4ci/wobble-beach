@@ -2,7 +2,7 @@ import type { BallId } from '../data/balls';
 import type { AppCore } from './core';
 import type { NewsEntry } from '../data/news';
 import type { Scene } from '../render/draw';
-import { BALL_STYLES } from '../render/ball-styles';
+import { BALL_STYLES, type BallStyle } from '../render/ball-styles';
 import type { ChannelProfile } from '../net/channel-profile';
 import type { NetStats } from '../net/diagnostics';
 import type { Daytime } from '../data/daytime';
@@ -17,6 +17,9 @@ import type { SkinRef } from '../config/types';
 import { setCameraTarget, type Camera } from '../game/camera';
 import { view, applyCamera, type View } from '../render/view';
 
+/** Which ball id the scene draws; the hook compares ids, not drawing objects. */
+const renderedBall = (style: BallStyle): BallId | null => (Object.keys(BALL_STYLES) as BallId[]).find(id => BALL_STYLES[id] === style) ?? null;
+
 /** Online state for tests: what both pages of a duel can compare. */
 export interface OnlineDebugApi {
   /** `idle`, `waiting`, `connecting`, `found`, `failed` before the match; `playing`, `paused-local`, `paused-remote`, `reconnecting` and `ended` during and after. */
@@ -27,7 +30,7 @@ export interface OnlineDebugApi {
   netStats(): NetStats | null;
   setProfile(profile: ChannelProfile): void;
   setFixture(fixture: 'flight' | 'set-break' | null): void;
-  world(): { server: number; ballBySide: BallId[]; renderedBallStyle: number; frame: number; ball: { x: number; y: number }; blobs: { x: number; y: number }[]; score: number[]; confirmedScore: number[]; phase: string };
+  world(): { server: number; ballBySide: BallId[]; renderedBall: BallId | null; frame: number; ball: { x: number; y: number }; blobs: { x: number; y: number }[]; score: number[]; confirmedScore: number[]; phase: string };
   /** Hex checksum of the checkpoint after tick `tick` (default 599), null until this side reached it. Equal on both sides. */
   checksum(tick?: number): string | null;
   /** What the other side shows: name, colour and skin id as the match renders them. */
@@ -130,7 +133,7 @@ export function createDebugApi(
       ticks: () => o.runner?.ticks ?? 0,
       netStats: () => o.runner?.netStats() ?? null,
       setProfile, setFixture,
-      world: () => { const m = o.phase !== 'ended' && o.phase !== 'idle' ? o.runner?.preview ?? session.match : session.match; return { server: m.server, ballBySide: [...session.ballBySide], renderedBallStyle: decor.scene ? BALL_STYLES.indexOf(decor.scene().ballStyle) : -1, frame: m.frame, ball: { x: m.ball.x, y: m.ball.y }, blobs: m.blobs.map(b => ({ x: b.x, y: b.y })), score: [...m.score], confirmedScore: [...session.match.score], phase: m.phase }; },
+      world: () => { const m = o.phase !== 'ended' && o.phase !== 'idle' ? o.runner?.preview ?? session.match : session.match; return { server: m.server, ballBySide: [...session.ballBySide], renderedBall: decor.scene ? renderedBall(decor.scene().ballStyle) : null, frame: m.frame, ball: { x: m.ball.x, y: m.ball.y }, blobs: m.blobs.map(b => ({ x: b.x, y: b.y })), score: [...m.score], confirmedScore: [...session.match.score], phase: m.phase }; },
       checksum: (tick = 599) => { const sum = o.checkpoints.get(tick); return sum === undefined ? null : `0x${sum.toString(16).padStart(8, '0')}`; },
       opponent: () => { const i = 1 - o.side, c = o.cosmetics[i]; return { name: c.name, color: c.color, skinId: session.skins[i].id }; },
       blobX: i => session.match.blobs[i].x,

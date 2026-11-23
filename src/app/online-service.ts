@@ -71,7 +71,6 @@ export interface OnlineDeps {
   rng: Rng;
   /** The seasons this device shows now; as host they go to the guest in `hello`. Default: none. */
   seasons?(): readonly SeasonId[];
-  ballStyleCount: number;
   /** Same optional device recorder destination as local matches. */
   replay?: SessionDeps['replay'];
   /** The match begins: close the menu, hide the screens. */

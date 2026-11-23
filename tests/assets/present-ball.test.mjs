@@ -36,7 +36,7 @@ test('the ball is a round wrapped present with a bow past the circle at every ru
         drawBall(ctx, ball, radius, null, style);
         return ctx.getImageData(0, 0, size, size).data;
       };
-      const actual = render(BALL_STYLES[present.style]);
+      const actual = render(BALL_STYLES[present.id]);
       const alphaAt = (lx, ly) => {
         const x = Math.floor(ball.x + lx * Math.cos(ang) - ly * Math.sin(ang));
         const y = Math.floor(ball.y + lx * Math.sin(ang) + ly * Math.cos(ang));
@@ -79,7 +79,7 @@ test('the registry thumbnail is round and keeps the bow', async () => {
   const alpha = await page.evaluate(async () => {
     const { BALL_STYLES, ballThumb } = await import('/src/render/ball-styles.ts');
     const { ballById } = await import('/src/data/balls.ts');
-    const style = BALL_STYLES[ballById('ball:present').style];
+    const style = BALL_STYLES['ball:present'];
     const image = new Image(); image.src = ballThumb(style); await image.decode();
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
     const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);

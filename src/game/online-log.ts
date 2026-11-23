@@ -1,4 +1,4 @@
-import { ballStyleIndex, type BallId } from '../data/balls';
+import { legacyBallIndex, type BallId } from '../data/balls';
 import { ONLINE_LEVEL } from '../config/rules';
 import type { Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
@@ -77,7 +77,7 @@ export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.b
   match.frame = log.initialFrame ?? 0;
   recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names, countries: [countryCode(log.cosmetics[0].country, 'XX'), countryCode(log.cosmetics[1].country, 'XX')],
     initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
-    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: ballStyleIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide],
+    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: legacyBallIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide],
     ...(log.daytime !== undefined && log.seasons !== undefined ? { scenery: { daytime: log.daytime, seasons: [...log.seasons] } } : {}) }, rng);
   restartMatch(match, cfg, rng);
   for (const frames of log.frames) recorder.record(frames, stepMatch(match, cfg, frames, rng), match);
