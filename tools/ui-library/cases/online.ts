@@ -12,7 +12,7 @@ const src = (file: string, symbol: string, selector?: string): SourceRef => ({ f
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
-const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin'];
+const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin', 'unreachable'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 };
 
@@ -78,11 +78,12 @@ const statusCases: LibraryCase[] = [
     { state: 'found', selector: '#os-title', text: key('online.status.found'), act: setConn({ phase: 'found', role: 'host', code: CODE }) },
     { state: 'failed', selector: '#os-title', text: key('online.err.other'), act: setConn({ phase: 'failed', error: null }) },
   ]),
-  status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure message; a version mismatch offers a reload.', [...FAILURES],
+  status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure message; a version mismatch offers a reload, an unreachable server Retry (emits online.retry).', [...FAILURES],
     FAILURES.flatMap((error): StateExpectation[] => [
       { state: error, selector: '#os-title', text: key(`online.err.${error}` as TextKey), act: setConn({ phase: 'failed', error }) },
       ...(error === 'version' ? [{ state: error, selector: '#os-reload:not([hidden])' }] : [{ state: error, selector: '#os-reload[hidden]' }]),
       ...(error === 'signin' ? [{ state: error, selector: '#os-signin:not([hidden])', text: key('online.status.signIn') }] : [{ state: error, selector: '#os-signin[hidden]' }]),
+      ...(error === 'unreachable' ? [{ state: error, selector: '#os-retry:not([hidden])', text: key('online.status.retry') }] : [{ state: error, selector: '#os-retry[hidden]' }]),
     ])),
   status('online-status-views', 'Online status · quick, host, guest and found', 'Searching, alternatives (share and bot), hosting with room link, guest connecting and the found screen for both roles.',
     ['quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'], [

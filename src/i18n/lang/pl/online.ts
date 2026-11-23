@@ -15,6 +15,7 @@ export const plOnline = {
   'online.status.rankedSearching': 'Szukanie rywala w Ranked …',
   'online.status.quickInstead': 'WOLĘ SZYBKI MECZ',
   'online.status.signIn': 'ZALOGUJ SIĘ',
+  'online.status.retry': 'SPRÓBUJ PONOWNIE',
   'online.status.waiting': "Oczekiwanie na rywala",
   'online.status.shareCode': "Udostępnij ten kod:",
   'online.status.creating': "Tworzenie pokoju …",
@@ -53,6 +54,7 @@ export const plOnline = {
   'online.err.other': "Błąd połączenia",
   'online.err.event-expired': "To wydarzenie tygodnia dobiegło końca. Wybierz nowe wydarzenie.",
   'online.err.event-unavailable': "Wydarzenie tygodnia jest niedostępne online. Zaktualizuj grę.",
+  'online.err.unreachable': 'Serwer niedostępny',
   // ----- host rules (the guest only reads them) -----
   'online.rule.turbo': "Turbo",
   'online.rule.normal': "Normalnie",

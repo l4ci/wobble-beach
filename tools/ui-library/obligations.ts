@@ -725,6 +725,7 @@ function account4(): Obligation[] {
     at(S, 'control:button#os-reload', 'primary button', ['version'], ['online-status-failures']),
     at(S, 'control:button#os-quick-instead', 'Quick instead', ['ranked-waiting-30'], ['online-status-ranked']),
     at(S, 'control:button#os-signin', 'primary button', ['signin'], ['online-status-failures']),
+    at(S, 'control:button#os-retry', 'primary button', ['unreachable'], ['online-status-failures']),
     at(P, 'control:button#op-end', 'overlay button', ['can-end'], ['online-pause-remote']),
     at(Q, 'control:button#oq-play', 'overlay button', ['found'], ['online-quick-bar']),
     at(Q, 'control:button#oq-cancel', 'overlay button', ['searching', 'found'], ['online-quick-bar']),
@@ -733,7 +734,7 @@ function account4(): Obligation[] {
     at(E, 'control:button#oe-leave', 'overlay button', ['rematch-available'], ['online-end']),
     ...same(S, 'StatusModel.kind', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'status kind', 'online-status-phases'),
     ...same(OV, 'OnlineConnPhase', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'connection phase', 'online-status-phases'),
-    ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin'], 'connection failure', 'online-status-failures'),
+    ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin', 'unreachable'], 'connection failure', 'online-status-failures'),
     ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
     ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
     ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
@@ -889,7 +890,12 @@ export const obligations: readonly Obligation[] = [
   at(`${C}online-card.ts`, 'state:OnlineCardModel.state.default', 'online card state', ['default'], ['online-card']),
   at(`${C}online-card.ts`, 'state:OnlineCardModel.state.signed-out', 'online card state', ['signed-out'], ['online-card-signed-out']),
   at(`${C}online-card.ts`, 'state:OnlineCardModel.state.accounts-off', 'online card state', ['accounts-off'], ['online-card-accounts-off']),
+  // Server reach and a running search (#1426 T3): the three buttons are disabled; offline and unreachable show the status line and Retry.
+  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend', 'control:button#oc-ranked', 'control:button#oc-leaderboard'].map(id => at(`${C}online-card.ts`, id, 'online card', ['unreachable', 'offline', 'search-running'], ['online-card-unreachable', 'online-card-offline', 'online-card-search-running'])),
+  at(`${C}online-card.ts`, 'control:button#oc-retry', 'online card retry', ['unreachable', 'offline', 'retried'], ['online-card-unreachable', 'online-card-offline']),
+  ...(['offline', 'unreachable', 'search-running'] as const).map(state => at(`${C}online-card.ts`, `state:OnlineCardModel.state.${state}`, 'online card state', [state], [`online-card-${state}`])),
   at('src/config/online-view.ts', 'state:OnlineReach.ok', 'online card reach', ['default'], ['online-card']),
+  ...(['offline', 'unreachable'] as const).map(reach => at('src/config/online-view.ts', `state:OnlineReach.${reach}`, 'online card reach', [reach], [`online-card-${reach}`])),
 
   // --- Match setup ---
   at(`${U}match-setup.ts`, 'screen:m-step2', 'setup screen', ['bot', 'bots', 'local-two', 'tournament-match', 'custom-rules'], ['setup-bot', 'setup-bots', 'setup-local-two', 'setup-tournament-match', 'setup-custom-rules']),
@@ -1062,7 +1068,6 @@ export const obligations: readonly Obligation[] = [
   // Prices are computed from the central tiers; the legend exercises every registry member.
   ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITIES.${rarity}`, 'rarity tier', [`rarity-${rarity}`], ['shop-rarity-help'])),
   ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
-  ...['offline', 'unreachable'].map(reach => exclusion(`src/config/online-view.ts#state:OnlineReach.${reach}`, 'No producer yet: the app always passes ok until the reach flag of #1426 T3 lands, which maps these to online-card states.')),
   ...['play', 'lobby'].map(from => exclusion(`${U}online-status.ts#state:OnlineStatusOrigin.${from}`, 'Search origin recorded by openFrom(); it only selects the screen the direct-entry Back returns to (m-sub or m-online). The status markup is identical for every origin.')),
   ...['profile', 'play', 'direct'].map(from => exclusion(`src/ui/context.ts#state:LeaderboardFrom.${from}`, 'Opener remembered by the leaderboard screen; it only selects where Back returns (closeParent and the direct-entry fallback). The leaderboard markup is identical for every opener.')),
   ...['step1', 'step2', 'tour'].map(from => exclusion(`src/ui/context.ts#state:ProfileFrom.${from}`, 'Opener recorded by showProfile(); it only selects the screen Close returns to and the leave side effects. The profile markup is identical for every opener.')),
@@ -1141,7 +1146,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
   kase('home-account-signed-in', 'account-signed-in'),
   // mode select and setup
-  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('online-card-signed-out', 'signed-out'), kase('online-card-accounts-off', 'accounts-off'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
+  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('online-card-signed-out', 'signed-out'), kase('online-card-accounts-off', 'accounts-off'), kase('online-card-unreachable', 'unreachable', 'retried'), kase('online-card-offline', 'offline'), kase('online-card-search-running', 'search-running'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
@@ -1206,7 +1211,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks'),
   kase('online-lobby', 'default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'),
   kase('online-status-phases', 'idle', 'waiting', 'connecting', 'found', 'failed'),
-  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin'),
+  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin', 'unreachable'),
   kase('online-status-ranked', 'ranked-waiting', 'ranked-waiting-30'),
   kase('online-status-views', 'quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'),
   kase('online-match-phases', 'idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'),

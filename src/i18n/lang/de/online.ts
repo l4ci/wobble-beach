@@ -13,6 +13,7 @@ export const deOnline = {
   'online.status.rankedSearching': 'Suche einen Ranked-Gegner …',
   'online.status.quickInstead': 'LIEBER QUICK-MATCH',
   'online.status.signIn': 'ANMELDEN',
+  'online.status.retry': 'ERNEUT VERSUCHEN',
   'online.status.waiting': 'Warte auf Gegner',
   'online.status.shareCode': 'Gib diesen Code weiter:',
   'online.status.creating': 'Raum wird erstellt …',
@@ -51,6 +52,7 @@ export const deOnline = {
   'online.err.other': 'Verbindung fehlgeschlagen',
   'online.err.event-expired': 'Das Wochen-Event ist abgelaufen. Wähle das neue Event.',
   'online.err.event-unavailable': 'Wochen-Event online nicht verfügbar. Bitte aktualisieren.',
+  'online.err.unreachable': 'Server nicht erreichbar',
   // ----- Regeln des Hosts (Gast sieht sie nur) -----
   'online.rule.turbo': 'Turbo',
   'online.rule.normal': 'Normal',

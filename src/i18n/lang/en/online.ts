@@ -15,6 +15,7 @@ export const enOnline = {
   'online.status.rankedSearching': 'Looking for a Ranked opponent …',
   'online.status.quickInstead': 'PLAY QUICK MATCH INSTEAD',
   'online.status.signIn': 'SIGN IN',
+  'online.status.retry': 'TRY AGAIN',
   'online.status.waiting': 'Waiting for opponent',
   'online.status.shareCode': 'Share this code:',
   'online.status.creating': 'Creating room …',
@@ -53,6 +54,7 @@ export const enOnline = {
   'online.err.other': 'Connection failed',
   'online.err.event-expired': 'This weekly event has expired. Choose the new event.',
   'online.err.event-unavailable': 'Weekly event unavailable online. Please update.',
+  'online.err.unreachable': 'Server unreachable',
   // ----- host rules (the guest only reads them) -----
   'online.rule.turbo': 'Turbo',
   'online.rule.normal': 'Normal',

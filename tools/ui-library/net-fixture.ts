@@ -63,7 +63,7 @@ export const collection = (name: string, games: number): AccountSaveCandidate['c
 
 export const onlineView = (over: OnlineOverride = {}): Writable<OnlineView> => {
   const base: Writable<OnlineView> = {
-    side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
+    reach: 'ok', side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
     cosmetics: [{ name: 'Ada', color: 'Orange', country: 'DE', level: 4 }, { name: 'Bo', color: 'Blau', country: 'GB', level: 7 }],
     phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 0, pauseHeld: false, pauseBudgetLeft: [120, 120], afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }], canEndPause: false,
     connectionAlive: true, message: '',
@@ -132,6 +132,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   // The Settings fixture's `online` port is a throwing Proxy; replace it rather than assign into it.
   (ctx.actions as { online: UiContext['actions']['online'] }).online = {
     host: action('online.host'), join: action('online.join'), quick: action('online.quick'), ranked: action('online.ranked'), playBotWhileWaiting: action('online.playBotWhileWaiting'),
+    retry: action('online.retry'), retryReach: action('online.retryReach', () => { online.reach = 'ok'; }),
     eventNow: () => options.eventClock ?? 0, currentEvent: async () => weeklyEventAt(options.eventClock ?? 0),
     start: action('online.start'), rematch: action('online.rematch', () => { online.conn.rematch.mine = true; }),
     endPause: action('online.endPause'), leave: action('online.leave'),

@@ -233,6 +233,24 @@ test('ranked: the Online card starts the search, signed out it opens sign-in; th
   }
 });
 
+// #1426 T3: server unreachable.
+test('unreachable: the card disables its three buttons and Retry clears the flag; the search failure offers Retry', async ({ page }) => {
+  for (const [id, states] of [['online-card-unreachable', ['unreachable', 'retried']], ['online-card-offline', ['offline']], ['online-card-search-running', ['search-running']], ['online-status-failures', ['unreachable']]] as const) {
+    await openCase(page, id);
+    for (const state of states) {
+      await expect(page.locator(`#expectations li[data-state="${state}"]`).first(), `${id}/${state}`).toBeVisible();
+      await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`), `${id}/${state}`).toHaveCount(0);
+    }
+  }
+  const frame = await openCase(page, 'online-card-unreachable', pristine);
+  await expect(frame.locator('#oc-quick')).toBeDisabled();
+  await expect(frame.locator('#oc-status')).toHaveText('Server nicht erreichbar');
+  await frame.locator('#oc-retry').click();
+  await event(page, 'online.retryReach');
+  await expect(frame.locator('#oc-quick')).toBeEnabled();
+  await expect(frame.locator('#oc-quick')).toBeFocused();
+});
+
 test('ranked: from 30 s Quick match is a button the player presses; signing in opens the account screen', async ({ page }) => {
   // Without the case's acts the fixture is the 65 s search: the offer is there and does nothing until pressed.
   let frame = await openCase(page, 'online-status-ranked', pristine);

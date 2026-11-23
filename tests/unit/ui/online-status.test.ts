@@ -14,7 +14,7 @@ import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lo
 import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
-  side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
+  reach: 'ok', side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '', afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }],
   conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0, ...over },
   ...rest,
@@ -98,9 +98,10 @@ describe('statusModel', () => {
     ['no-direct', 'Keine direkte Verbindung möglich'],
     ['room-expired', 'Raum abgelaufen – erstelle einen neuen'],
     ['version', 'Andere Version – Seite neu laden'],
+    ['unreachable', 'Server nicht erreichbar'],
   ])('shows %s as "%s"', (error, text) => {
     const m = statusModel(view({ phase: 'failed', error }), true);
-    expect([m.title, m.canReload]).toEqual([text, error === 'version']);
+    expect([m.title, m.canReload, m.canRetry]).toEqual([text, error === 'version', error === 'unreachable']);
   });
 });
 
@@ -114,8 +115,10 @@ describe('failureOf', () => {
   it('maps a connect timeout and an ICE failure to "no direct connection"', () => {
     expect(failureOf(new ConnectError('timeout'))).toBe('no-direct');
     expect(failureOf(new ConnectError('ice-failed'))).toBe('no-direct');
-    expect(failureOf(new ConnectError('signaling-closed'))).toBe('no-direct');
     expect(failureOf(new ConnectError('peer-left'))).toBe('no-direct');   // also what a changed peer fingerprint throws on reconnect
+  });
+  it('maps a signalling server that closed or cannot be reached to "unreachable", apart from no-direct', () => {
+    expect(failureOf(new ConnectError('signaling-closed'))).toBe('unreachable');
   });
   it('keeps the room errors apart', () => {
     expect(failureOf(new ConnectError('not-found'))).toBe('not-found');

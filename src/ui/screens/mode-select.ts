@@ -83,12 +83,13 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   const showSearch = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
   // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.
   const onlineCard = mountOnlineCard(cards, {
-    view: () => ({ online: ctx.query.online, account: ctx.account?.view ?? null, reach: 'ok' }),
+    view: () => ({ online: ctx.query.online, account: ctx.account ?? null }),
     quick: () => { searchFrom('oc-quick'); ctx.actions.online.quick(); showSearch(); },
     ranked: () => { searchFrom('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },
     signIn: () => { ctx.account?.open(); },
     friend: () => { returnFocus('oc-friend'); select('online'); },
     leaderboard: () => { returnFocus('oc-leaderboard'); ctx.actions.openLeaderboard('play'); },
+    retry: () => { ctx.actions.online.retryReach(); },
   });
   let preparedMode: GameMode | null = null;
   function select(mode: GameMode, persist = false): boolean {

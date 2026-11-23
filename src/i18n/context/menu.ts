@@ -78,6 +78,9 @@ export const ctxMenu = {
   'menu.online.ranked': 'Button on the Online card for signed-in players: starts the search for a rated (ranked) opponent. "Ranked" is a feature name; use the same term as the ranked search and end screens. Keep under 18 characters.',
   'menu.online.rankedSignIn': 'Same button as menu.online.ranked while the player is signed out: it opens sign-in, because Ranked needs an account. Means "Sign in for Ranked". Keep under 24 characters.',
   'menu.online.leaderboard': 'Small link under the Online card buttons: opens the ranked leaderboard. Keep under 20 characters.',
+  'menu.online.unreachable': 'Status line on the Online card when the last online attempt could not reach the game server; Quick-Match, Ranked and invite are disabled. Same meaning as online.err.unreachable. Keep under 30 characters.',
+  'menu.online.offline': 'Status line on the Online card when the browser reports no network; the online buttons are disabled. Keep under 30 characters.',
+  'menu.online.retry': 'Button on the Online card under the unreachable/offline status line: checks the connection again and enables the buttons. Normal case, not uppercase. Keep under 20 characters.',
 
   // match setup
   'menu.setup.settings': 'Heading of the settings section of match setup (rules and speed). Keep under 20 characters.',

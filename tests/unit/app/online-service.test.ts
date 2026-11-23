@@ -2,7 +2,7 @@ import { loadLang, setLang } from '../../../src/i18n';
 import { createFxState } from '../../../src/fx/state';
 import type { Cosmetics } from '../../../src/net/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOnlineService, type OnlineService, type OnlineDeps } from '../../../src/app/online-service';
+import { createOnlineService, failureOf, type OnlineService, type OnlineDeps } from '../../../src/app/online-service';
 import { RECONNECT_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -1093,4 +1093,37 @@ it('keeps unpublished catalogue languages out of signaling metadata', async () =
     await flush();
     expect(t.attempts[0].opts.card?.lang).toBe('en');
   } finally { t.svc.leave(); setLang('de'); }
+});
+
+describe('failureOf: an unreachable signalling server (#1426 T3)', () => {
+  it('maps a closed signalling server to unreachable, not to no-direct', () => {
+    expect(failureOf(new ConnectError('signaling-closed'))).toBe('unreachable');
+  });
+  it('a join the signalling server closed shows unreachable and marks the server unreachable; Retry runs the join again and clears the flag', async () => {
+    const { app, svc, attempts } = setup();
+    svc.join('ABCD');
+    attempts[0]!.reject(new ConnectError('signaling-closed'));
+    await flush();
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'unreachable' });
+    expect(onlineMatch(app).view().reach).toBe('unreachable');
+    svc.retry();
+    expect(attempts).toHaveLength(2);
+    expect(app.session.online.conn).toMatchObject({ error: null, code: 'ABCD' });
+    expect(onlineMatch(app).view().reach).toBe('ok');
+  });
+  it('a connect timeout leaves the server reachable', async () => {
+    const { app, svc, attempts } = setup();
+    svc.host({ mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 });
+    attempts[0]!.reject(new ConnectError('timeout'));
+    await flush();
+    expect(onlineMatch(app).view().reach).toBe('ok');
+  });
+  it('a quick search whose socket closes with nobody keeps the server reachable', async () => {
+    const { app, svc, attempts } = setup();
+    svc.quick();
+    attempts[0]!.reject(new ConnectError('signaling-closed'));
+    await flush();
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'nobody' });
+    expect(onlineMatch(app).view().reach).toBe('ok');
+  });
 });

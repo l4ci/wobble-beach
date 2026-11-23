@@ -87,6 +87,9 @@ export const plMenu = {
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedSignIn': 'Zaloguj się do Ranked',
   'menu.online.leaderboard': 'Ranking',
+  'menu.online.unreachable': 'Serwer niedostępny',
+  'menu.online.offline': 'Brak połączenia z internetem',
+  'menu.online.retry': 'Spróbuj ponownie',
 
   // match setup
   'menu.setup.settings': "Ustawienia",

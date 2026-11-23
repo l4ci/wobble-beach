@@ -82,6 +82,9 @@ export const daMenu = {
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedSignIn': 'Log ind til Ranked',
   'menu.online.leaderboard': 'Rangliste',
+  'menu.online.unreachable': 'Serveren kan ikke nås',
+  'menu.online.offline': 'Ingen internetforbindelse',
+  'menu.online.retry': 'Prøv igen',
   // match setup
   'menu.setup.settings': "Indstillinger",
   'menu.setup.game': "Spil",

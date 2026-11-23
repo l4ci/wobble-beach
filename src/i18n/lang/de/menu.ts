@@ -85,6 +85,9 @@ export const deMenu = {
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedSignIn': 'Für Ranked anmelden',
   'menu.online.leaderboard': 'Bestenliste',
+  'menu.online.unreachable': 'Server nicht erreichbar',
+  'menu.online.offline': 'Keine Internetverbindung',
+  'menu.online.retry': 'Erneut versuchen',
 
   // Match-Setup
   'menu.setup.settings': 'Einstellungen',

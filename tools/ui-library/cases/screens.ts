@@ -172,7 +172,7 @@ const modeCases: LibraryCase[] = [
   },
   {
     id: 'online-card', title: 'Online card · signed in', group: 'Screens', description: `The Online card under the mode tiles, signed in: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Bestenliste opens the leaderboard (emits leaderboard.open). ${FIXTURE_NOTE}`,
-    sources: onlineCardSources, owners: ['m-sub'], states: ['default'], obligations: ['Server-unreachable states are not part of this card yet.'],
+    sources: onlineCardSources, owners: ['m-sub'], states: ['default'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
     expectations: [
       { state: 'default', selector: '.online-card[aria-labelledby="oc-title"] #oc-title', text: () => t('menu.online.title') },
@@ -202,6 +202,43 @@ const modeCases: LibraryCase[] = [
       { state: 'accounts-off', selector: '.online-card #oc-quick:enabled', role: 'button', absent: '.online-card #oc-ranked:not([hidden]), .online-card #oc-leaderboard:not([hidden])' },
     ],
     mount: fixture => mountModes(fixture, { accountView: { enabled: false } }),
+  },
+  {
+    id: 'online-card-unreachable', title: 'Online card · server unreachable', group: 'Screens', description: `The last online attempt could not reach the signalling server: Quick-Match, Ranked and Freund einladen are disabled, "Server nicht erreichbar" and "Erneut versuchen" show; the leaderboard link stays. Retry (emits online.retryReach) clears the flag, opens the buttons and focuses Quick-Match. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['unreachable', 'retried'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view with reach unreachable; Retry sets it back to ok.',
+    expectations: [
+      { state: 'unreachable', selector: '.online-card #oc-quick:disabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-ranked:disabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-friend:disabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-leaderboard:enabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-status:not([hidden])', text: () => t('menu.online.unreachable') },
+      { state: 'unreachable', selector: '.online-card #oc-retry:enabled:not([hidden])', role: 'button', text: () => t('menu.online.retry') },
+      { state: 'retried', selector: '.online-card #oc-quick:enabled', act: () => document.querySelector<HTMLButtonElement>('#oc-retry')!.click(), absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'unreachable' } }),
+  },
+  {
+    id: 'online-card-offline', title: 'Online card · browser offline', group: 'Screens', description: `The browser reports no network: the three buttons are disabled, "Keine Internetverbindung" and "Erneut versuchen" show. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['offline'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view with reach offline.',
+    expectations: [
+      { state: 'offline', selector: '.online-card #oc-quick:disabled', role: 'button' },
+      { state: 'offline', selector: '.online-card #oc-status:not([hidden])', text: () => t('menu.online.offline') },
+      { state: 'offline', selector: '.online-card #oc-retry:not([hidden])', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'offline' } }),
+  },
+  {
+    id: 'online-card-search-running', title: 'Online card · search running', group: 'Screens', description: `A search is under way (the card renders behind the search screen): Quick-Match, Ranked and Freund einladen are disabled so no second search starts. No status line. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['search-running'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view with a waiting quick search.',
+    expectations: [
+      { state: 'search-running', selector: '.online-card #oc-quick:disabled', role: 'button', absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },
+      { state: 'search-running', selector: '.online-card #oc-ranked:disabled', role: 'button' },
+      { state: 'search-running', selector: '.online-card #oc-friend:disabled', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }),
   },
   {
     id: 'mode-select-two-player-locked', title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,

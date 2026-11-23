@@ -6,6 +6,7 @@ import { ScreenRouter } from '../../../src/ui/router';
 import type { ScreenId } from '../../../src/config/screens';
 import type { UiContext } from '../../../src/ui/context';
 import type { AccountView } from '../../../src/ui/contracts/account';
+import type { OnlineReach } from '../../../src/config/online-view';
 
 /** A small tree DOM: ids, classes, tags, `data-mode`, capture listeners and focus, enough for mode-select, the card and keyboard-nav. */
 export class Node {
@@ -76,8 +77,11 @@ export type PlayAccount = Pick<AccountView, 'enabled' | 'session'> | null;
 export const SIGNED_IN: PlayAccount = { enabled: true, session: { accountId: 'a1', isAdmin: false, csrfToken: 'x' } };
 export const SIGNED_OUT: PlayAccount = { enabled: true, session: null };
 
+/** What the card reads of the online view; `ready: false` is an account lookup that has not settled yet. */
+export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: string; readonly ready?: boolean }
+
 /** The play screen (`m-sub`) with its Online card in the tree DOM, a router, keyboard-nav and spies on every action the card reaches. */
-export function playScreen(account: PlayAccount = SIGNED_IN) {
+export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions = {}) {
   const doc = new FakeDoc();
   vi.stubGlobal('document', doc);
   vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible' }));
@@ -87,12 +91,15 @@ export function playScreen(account: PlayAccount = SIGNED_IN) {
   menu.insertAdjacentHTML('beforeend', '<div id="m-online" hidden></div>');
   const router = new ScreenRouter();
   const quick = vi.fn(), ranked = vi.fn(), openLeaderboard = vi.fn(), signIn = vi.fn(), statusRender = vi.fn(), openFrom = vi.fn();
+  const online = { reach: opts.reach ?? 'ok', conn: { phase: opts.connPhase ?? 'idle' } };
+  /** The app's Retry: the flag clears (the browser is online here). */
+  const retryReach = vi.fn(() => { online.reach = 'ok'; });
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
   const ctx = {
-    session: { mode: 'bot', tour: { players: [] } }, query: { online: {} }, router, deviceEnv: () => env,
-    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked }, openLeaderboard },
+    session: { mode: 'bot', tour: { players: [] } }, query: { online }, router, deviceEnv: () => env,
+    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach }, openLeaderboard },
     screens: { matchSetup: { render: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: statusRender, openFrom } },
-    ...(account ? { account: { ready: true, view: account, open: signIn } } : {}),
+    ...(account ? { account: { ready: opts.ready ?? true, view: account, open: signIn } } : {}),
   } as unknown as UiContext;
   const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);
   router.register(MODE_SELECT_DEF, modes.el);
@@ -104,5 +111,5 @@ export function playScreen(account: PlayAccount = SIGNED_IN) {
   const popTo = (id: ScreenId) => { router.show(id); modes.render(); };
   const $ = (id: string) => doc.getElementById(id)!;
   const enter = () => keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
-  return { doc, $, modes, router, keyboard, quick, ranked, openLeaderboard, signIn, statusRender, openFrom, popTo, enter };
+  return { doc, $, modes, router, keyboard, online, quick, ranked, retryReach, openLeaderboard, signIn, statusRender, openFrom, popTo, enter };
 }

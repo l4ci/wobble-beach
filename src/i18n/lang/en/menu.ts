@@ -87,6 +87,9 @@ export const enMenu = {
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedSignIn': 'Sign in for Ranked',
   'menu.online.leaderboard': 'Leaderboard',
+  'menu.online.unreachable': 'Server unreachable',
+  'menu.online.offline': 'No internet connection',
+  'menu.online.retry': 'Try again',
 
   // match setup
   'menu.setup.settings': 'Settings',

@@ -82,6 +82,8 @@ export interface StatusModel {
   canQuickInstead: boolean;
   /** Ranked needs an account: the way to sign in. */
   canSignIn: boolean;
+  /** The server could not be reached: Retry runs the same search, room or join again. */
+  canRetry: boolean;
 }
 
 /** From this long unpaired the Ranked search offers Quick match (a choice of the player, never automatic). */
@@ -107,11 +109,11 @@ export function statusModel(v: OnlineView, showLevel: boolean, now?: number): St
 
 function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, canQuickInstead: false, canSignIn: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, canQuickInstead: false, canSignIn: false, canRetry: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
-      return { ...base, title: onlineErrorText(error), canReload: error === 'version', canSignIn: error === 'signin' };
+      return { ...base, title: onlineErrorText(error), canReload: error === 'version', canSignIn: error === 'signin', canRetry: error === 'unreachable' };
     }
     case 'waiting':
       if (conn.quick) {
@@ -159,6 +161,7 @@ const HTML = `<div id="m-online-status" hidden>
         <button class="go" id="os-reload" data-i18n="online.status.reload" hidden></button>
         <button class="btn" id="os-quick-instead" data-i18n="online.status.quickInstead" hidden></button>
         <button class="go" id="os-signin" data-i18n="online.status.signIn" hidden></button>
+        <button class="go" id="os-retry" data-i18n="online.status.retry" hidden></button>
       </div>
     </div>
     <div class="ws-overlay" id="os-spinner" hidden></div>
@@ -211,6 +214,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     $('os-standard').hidden = !m.canStandard;
     $('os-quick-instead').hidden = !m.canQuickInstead;
     $('os-signin').hidden = !m.canSignIn || !ctx.account;
+    $('os-retry').hidden = !m.canRetry;
     if (m.showLink) showUrl(roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) showUrl(null);
   }
   /** The room link in the read-only box (hidden when null). */
@@ -247,6 +251,8 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     if (statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now()).canQuickInstead) ctx.actions.online.quick();
   });
   $('os-signin').addEventListener('click', () => ctx.account?.open());
+  // Retry hides itself with the new search: the focus moves to Cancel, which stays.
+  $('os-retry').addEventListener('click', () => { ctx.actions.online.retry(); $('os-back').focus(); });
   $('os-bot').addEventListener('click', () => ctx.actions.online.playBotWhileWaiting());
   $('os-start').addEventListener('click', () => ctx.actions.online.start());
   $('os-reload').addEventListener('click', () => location.reload());
