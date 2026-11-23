@@ -38,22 +38,23 @@ it('lists the three menu ways in the body, then the close X and the footer with 
   f.nodes.get('p-settings')!.click();
   expect(f.actions.showSettings).toHaveBeenCalledOnce();
 });
-it('is a card board: the X resumes like Escape, Give up is red on the left of the primary Resume', () => {
+it('is a narrow board on the overlay host: own ribbon, the X, Give up red on the left of the primary Resume', () => {
   const f = fixture();
-  expect(f.markup).toMatch(/^\s*<div role="dialog" aria-labelledby="m-title" id="m-pause" class="cv"/);
+  expect(f.markup).toMatch(/^\s*<div id="m-pause" class="board-host" hidden>\s*<section class="board narrow" role="dialog" aria-labelledby="m-pause-title">/);
+  expect(f.markup).toContain('<h1 id="m-pause-title" data-i18n="menu.pause.title"></h1>');
   expect(f.markup).toMatch(/<button id="p-close" class="pclose"[^>]*data-i18n="menu.pause.resume"/);
-  const footer = f.markup.slice(f.markup.indexOf('<div class="actions">'));
+  const footer = f.markup.slice(f.markup.indexOf('<div class="actions board-foot">'));
   expect(footer).toMatch(/<div class="left"><button[^>]*id="p-main"[^>]*class="danger"/);
   expect(footer).toMatch(/<button[^>]*id="p-resume"[^>]*class="primary"/);
   f.nodes.get('p-close')!.click();
   expect(f.actions.resumeGame).toHaveBeenCalledOnce();
   expect(f.actions.toMainMenu).not.toHaveBeenCalled();
 });
-it('writes its title into the shared card ribbon on every render', () => {
+it('leaves the shared card ribbon alone: the board carries its own title', () => {
   const f = fixture();
-  setLang('en');
+  f.nodes.get('m-title')!.textContent = 'Wobble Beach';
   f.screen.render();
-  expect(f.nodes.get('m-title')!.textContent).toBe('PAUSED');
+  expect(f.nodes.get('m-title')!.textContent).toBe('Wobble Beach');
 });
 it('opens stats and achievements from the entry below Settings, hidden in purist mode', () => {
   const f = fixture();

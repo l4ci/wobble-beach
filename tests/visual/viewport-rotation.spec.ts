@@ -176,9 +176,9 @@ test('landscape toolbar viewport keeps every pause action reachable @mobile', as
   await fits(page);
   await page.locator('#menubtn').tap();
   for (const id of ['p-close', 'p-settings', 'p-stats', 'p-quests', 'p-main', 'p-resume']) {
-    // Scroll only the card body (#1204: the pause is a card; X and footer stay put): scrollIntoView could move
+    // Scroll only the board body (#1204: X and footer stay put): scrollIntoView could move
     // overflow:hidden ancestors programmatically and hide an action that a real touch user cannot reach.
-    await page.locator('#m-pause').evaluate((el, buttonId) => {
+    await page.locator('#m-pause .board-body').evaluate((el, buttonId) => {
       const target = document.getElementById(buttonId)!;
       if (target.closest('.pause-list')) el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
     }, id);

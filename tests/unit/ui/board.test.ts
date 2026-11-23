@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { boardHtml } from '../../../src/ui/components/board';
+
+// #1204: the overlay host carries the same board as a menu card: ribbon, body, X only where a neutral "go back" exists, footer.
+describe('board on the overlay host', () => {
+  it('renders a hidden host with the ribbon, the body, the X and the footer in focus order', () => {
+    const html = boardHtml({ id: 'm-x', titleKey: 'menu.pause.title', close: { id: 'x-close', labelKey: 'menu.pause.resume' }, body: '<p id="b"></p>', foot: '<button id="f"></button>', size: 'narrow' });
+    expect(html).toMatch(/^<div id="m-x" class="board-host" hidden>\s*<section class="board narrow" role="dialog" aria-labelledby="m-x-title">/);
+    expect(html).toContain('<div class="ptitle"><h1 id="m-x-title" data-i18n="menu.pause.title"></h1></div>');
+    const order = ['<div class="board-body"><p id="b"></p></div>', '<button id="x-close" class="pclose" type="button" data-i18n="menu.pause.resume"></button>', '<div class="actions board-foot"><button id="f"></button></div>'].map(part => html.indexOf(part));
+    expect(order.every(i => i > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+  it('has no X and no footer unless asked, and the default width', () => {
+    const html = boardHtml({ id: 'm-y', titleKey: 'menu.pause.title', body: '' });
+    expect(html).not.toContain('pclose');
+    expect(html).not.toContain('board-foot');
+    expect(html).toContain('<section class="board" role="dialog"');
+  });
+});

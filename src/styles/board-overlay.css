@@ -1,0 +1,14 @@
+/* Game overlay host for the beach board (#1204, approach A: one board style, two hosts).
+   Panel, ribbon, X, scrolling body and footer share their rules with the menu card (#cardwrap) in base.css,
+   typography.css and controls.css; this file only places the board over the court and sizes it.
+   Markup: src/ui/components/board.ts. The host keeps the mount point of its screen (the pause stays in #menu). */
+/* The top row stays free as for a menu card over a match (base.css --panel-top 72px): app controls and toasts (top 68px) live there. */
+.board-host{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:72px 12px 12px;overflow:hidden;overflow:clip;background:rgba(var(--overlay-rgb),var(--overlay-alpha));animation:dim-in var(--motion-panel) ease}
+/* Clipped like #menu: a fixed host escapes the menu's clip, and the scroll-fade edges keep their old size for a frame after a resize. */
+.board-host[hidden]{display:none}
+.board{display:flex;width:min(var(--board-w,720px),100%);max-height:100%}
+.board.narrow{--board-w:520px}
+.board.wide{--board-w:980px}
+/* The card's footer takes its side padding from the scrolling .cv; the board's footer is the body's sibling. */
+.board > .board-foot{flex:none;margin:0;padding-left:var(--space-6);padding-right:var(--space-6);border-radius:0 0 calc(var(--panel-radius) - var(--edge-w-card)) calc(var(--panel-radius) - var(--edge-w-card))}
+.board > .board-body:not(:has(~ .board-foot)){padding-bottom:var(--space-5)}

@@ -55,7 +55,7 @@ const phaseAndMode = (pausedFrom: string | null, mode: 'bot' | 'bots'): StateExp
 async function mountPauseCase(fixture: FixtureContext, options: ServiceOptions): Promise<void> {
   const [{ mountPause }, svc] = await Promise.all([import('../../../src/ui/screens/pause'), serviceModel(fixture, { paused: true, ...options })]);
   wire(svc.ctx, fixture);
-  const handle = mountPause(fixture.card, svc.ctx);   // a card in #cardwrap, like production (#1204)
+  const handle = mountPause(menuRoot(), svc.ctx);
   svc.ctx.router.register(handle.def, handle.el);
   svc.ctx.router.show('m-pause');
   handle.render();
@@ -463,6 +463,37 @@ const levelRing: LibraryCase = {
   },
 };
 
+const boardHosts: LibraryCase = {
+  id: 'board-hosts', presentation: 'atom', title: 'Board · game overlay host beside the menu card', group: 'Screens',
+  description: 'The beach board of #1204 on the game overlay host, inside a menu card specimen so both hosts stand side by side: same panel, ribbon, X and footer rules (base.css, typography.css, controls.css share them between .cardwrap and .board). Narrow with the X (pause), default without an X (result, online end), wide without an X and without a footer (bracket body).',
+  sources: [src(`${C}board.ts`, 'boardHtml', '.board-host > .board')], owners: ['board-hosts'],
+  states: ['narrow', 'default', 'wide'], obligations: ['On screen the host fills the viewport over a dim; the specimen places it in the flow to show all sizes at once.'],
+  capabilities: 'Production boardHtml() with sample body and footer markup.',
+  expectations: [
+    { state: 'narrow', selector: '[data-board="narrow"] .board.narrow > .pclose', also: '[data-board="narrow"] .board > .board-foot .primary' },
+    { state: 'default', selector: '[data-board="default"] .board:not(.narrow):not(.wide) > .board-foot', absent: '[data-board="default"] .pclose' },
+    { state: 'wide', selector: '[data-board="wide"] .board.wide > .board-body', absent: '[data-board="wide"] .board-foot' },
+  ],
+  async mount({ card }) {
+    const [{ boardHtml }, { applyI18n }] = await Promise.all([import('../../../src/ui/components/board'), import('../../../src/ui/i18n-dom')]);
+    const root = specimen(card, 'Board hosts');
+    const body = '<p>Lorem ipsum: the scrolling body of the board.</p>';
+    const foot = '<div class="left"><button class="danger" type="button">Aufgeben</button></div><button class="primary" type="button">Weiter</button>';
+    const boards = [
+      ['narrow', boardHtml({ id: 'lib-board-narrow', titleKey: 'menu.pause.title', size: 'narrow', close: { id: 'lib-board-close', labelKey: 'menu.pause.resume' }, body, foot })],
+      ['default', boardHtml({ id: 'lib-board-default', titleKey: 'menu.pause.title', body, foot })],
+      ['wide', boardHtml({ id: 'lib-board-wide', titleKey: 'menu.pause.title', size: 'wide', body })],
+    ] as const;
+    for (const [name, html] of boards) {
+      const cell = document.createElement('div'); cell.dataset.board = name; cell.style.margin = '40px 0'; cell.innerHTML = html;
+      const host = cell.firstElementChild as HTMLElement;
+      host.hidden = false; host.style.position = 'relative'; host.style.inset = 'auto'; host.style.minHeight = '220px';   // in the flow, not over the viewport
+      root.append(cell);
+    }
+    applyI18n(root);
+  },
+};
+
 const menuBrand: LibraryCase = {
   id: 'menu-brand', presentation: 'atom', title: 'Menu brand · logo behind the home and its cards', group: 'Screens',
   description: 'The persistent logo (LOGO_HTML wordmark with the spinning ball and tagline) outside the routed home screen: visible on home, kept inert behind home-backed cards, hidden on every other screen.',
@@ -490,5 +521,5 @@ let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').
 
 export const chrome: LibraryCase[] = [
   pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourDouble, tiltHud, gameOverButtons, gameOverAwards,
-  menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, menuBrand,
+  menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];

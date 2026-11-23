@@ -35,9 +35,9 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
     await page.setViewportSize(size);
     await expect.poll(() => page.evaluate(() => { window.__tick(1); return [document.body.clientWidth, document.body.clientHeight]; })).toEqual([size.width, size.height]);
     const geometry = await page.evaluate(() => {
-      const overview = document.getElementById('p-overview')!, actions = document.querySelector('#m-pause .pause-list')!, content = document.getElementById('m-pause')!;
+      const overview = document.getElementById('p-overview')!, actions = document.querySelector('#m-pause .pause-list')!, content = document.querySelector('#m-pause .board-body')!;
       const a = overview.getBoundingClientRect(), b = actions.getBoundingClientRect();
-      return { titleBottom: document.querySelector('.cardwrap > .ptitle')!.getBoundingClientRect().bottom, contentTop: content.getBoundingClientRect().top + 16, overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+      return { titleBottom: document.querySelector('#m-pause .ptitle')!.getBoundingClientRect().bottom, contentTop: content.getBoundingClientRect().top + 16, overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
         widths: [overview, content, ...overview.querySelectorAll('strong,dd')].map(el => [el.scrollWidth, el.clientWidth]), actionBounds: [...actions.querySelectorAll('button')].map(el => { const r = el.getBoundingClientRect(); return [r.left, r.right]; }), bodyWidth: document.body.scrollWidth, width: innerWidth };
     });
     expect(geometry.overlap).toBe(false);

@@ -82,6 +82,7 @@ icon-tooltip per-state-atom
 legal-links single-sheet-atom
 legal-page single-sheet-atom
 level-ring per-state-atom
+board-hosts per-state-atom
 menu-brand per-state-atom
 menu-button per-state-atom
 mode-select composition

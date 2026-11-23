@@ -133,7 +133,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   document.addEventListener('quest-fixture-language', () => { void ctx.actions.setLanguage('en'); });
   ctx.actions.showQuests = (from, opener) => surface.open(from, opener);
   if (screen) {
-    const handle = screen === 'home' ? (await import('../../../src/ui/screens/main-menu')).mountMainMenu(document.getElementById('menu')!, ctx) : (await import('../../../src/ui/screens/pause')).mountPause(document.getElementById('cardwrap')!, ctx);
+    const handle = screen === 'home' ? (await import('../../../src/ui/screens/main-menu')).mountMainMenu(document.getElementById('menu')!, ctx) : (await import('../../../src/ui/screens/pause')).mountPause(document.getElementById('menu')!, ctx);
     ctx.router.register(handle.def, handle.el);
     ctx.router.show(handle.def.id);
     handle.render();

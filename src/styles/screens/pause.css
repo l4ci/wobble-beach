@@ -1,13 +1,12 @@
-  /* Pause (#1204): a narrow card in #cardwrap, like every menu board. The ribbon is the shared title, the X resumes,
-     the footer holds Give up (left, red) and Resume. Overview and the three menu ways sit side by side from 640px. */
-  #menu:has(#m-pause:not([hidden])) .cardwrap{width:min(640px,100%)}
+  /* Pause (#1204): a narrow board on the game overlay host (board-overlay.css), mockup section B. The X resumes; the footer holds
+     Give up (left, red) and Resume. Overview and the three menu ways sit side by side from 640px, stacked below. */
   #m-pause .pause-board{display:grid;gap:var(--space-3) var(--space-5);align-items:start}
-  @media (min-width:640px){#m-pause .pause-board{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+  @media (min-width:640px){#m-pause .pause-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
   #m-pause .pause-participants{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink)}
   #m-pause .pause-participant{display:flex;flex-direction:column;gap:2px;min-width:0}
   #m-pause .pause-participant:first-child{align-items:flex-end;text-align:right}
-  /* Names break between words; a single long word still breaks inside (max-width lets break-word act in the flex column). */
-  #m-pause .pause-participant strong{display:block;max-width:100%;font-size:16px;font-weight:700;line-height:1.2;overflow-wrap:break-word}
+  /* Names break between words, a long word by hyphenation (document language); break-word stays the last resort. */
+  #m-pause .pause-participant strong{display:block;max-width:100%;font-size:16px;font-weight:700;line-height:1.2;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
   #m-pause .pause-participant strong::before{content:"";display:inline-block;box-sizing:border-box;width:16px;height:16px;margin-right:6px;vertical-align:-2px;border-radius:50%;background:var(--participant-color);border:3px solid var(--ink)}
   #m-pause .pause-bot{font-size:12.5px;font-weight:700;color:var(--text-hint)}
   #m-pause .pause-vs{font:400 20px/1 "Luckiest Guy",Impact,sans-serif;color:#ff7a1a;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
@@ -17,9 +16,8 @@
   #m-pause .pause-rules dd{display:flex;align-items:center;gap:6px;margin:0;font-weight:700;overflow-wrap:anywhere}
   #m-pause .pause-list{display:flex;flex-direction:column;gap:10px}
   #m-pause .pause-list .btn{width:100%}
-  /* Online, the live pause note keeps its corner (a toast may hold the top); the pause card ends above it. Height: settings-ui.ts. */
-  body.pause-online-note #menu:has(#m-pause:not([hidden])){--pause-note-room:calc(var(--settings-pause-height,72px) + max(24px,calc(env(safe-area-inset-bottom) + 24px)));padding-bottom:var(--pause-note-room)}
-  body.pause-online-note #menu:has(#m-pause:not([hidden])) .cardwrap{max-height:calc(var(--app-height,100dvh) - var(--panel-top,36px) - var(--pause-note-room))}
+  /* Online, the live pause note keeps its corner (a toast may hold the top); the board ends above it. Height: settings-ui.ts. */
+  body.pause-online-note #m-pause{padding-bottom:calc(var(--settings-pause-height,72px) + max(24px,calc(env(safe-area-inset-bottom) + 24px)))}
   /* Button list of the result and the online end (still free over the scene until their own slices). */
   .plist{position:absolute;right:6vw;top:32vh;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
   .plist button{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(26px,5vw,54px);letter-spacing:1px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);background:none;border:0;cursor:pointer;transform:rotate(-4deg);transition:transform .12s,color .12s;padding:4px 0}

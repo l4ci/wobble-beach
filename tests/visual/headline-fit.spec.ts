@@ -67,11 +67,11 @@ test('headline fit: the in-game pause ribbon stays on screen at 360px, 450px and
   for (const height of [360, 450, 451]) {
     await page.setViewportSize({ width: 740, height });
     await expect.poll(() => page.evaluate(() => { window.__tick(1); return document.body.clientHeight; })).toBe(height);
-    // The pause is a card board (#1204): its title is the shared ribbon with a fixed size, not a scaled headline.
-    const ribbon = (await page.locator('.cardwrap > .ptitle').boundingBox())!;
+    // The pause is a board (#1204): its title is the board ribbon with a fixed size, not a scaled headline.
+    const ribbon = (await page.locator('#m-pause .ptitle').boundingBox())!;
     expect(ribbon.y, `pause ribbon 740x${height}`).toBeGreaterThanOrEqual(0);
     expect(ribbon.y + ribbon.height, `pause ribbon 740x${height}`).toBeLessThanOrEqual(height);
-    expect(await fontOf(page, '.cardwrap > .ptitle'), `pause ribbon 740x${height}`).toBeLessThanOrEqual(34);
+    expect(await fontOf(page, '#m-pause .ptitle'), `pause ribbon 740x${height}`).toBeLessThanOrEqual(34);
   }
 });
 

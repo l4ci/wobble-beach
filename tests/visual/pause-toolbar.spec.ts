@@ -44,18 +44,17 @@ test('a match shows an icon-only burger and no settings cog @desktop @mobile', a
 });
 
 for (const how of ['button', 'Escape'] as const) {
-  test(`the burger opens the pause list and turns into an X that resumes via ${how} @desktop`, async ({ page }) => {
+  test(`the burger opens the pause board, whose one X resumes via ${how} @desktop`, async ({ page }) => {
     await boot(page);
     await startBotMatch(page);
     await page.click('#menubtn'); await finishAnimations(page);
     await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
     const button = page.locator('#menubtn');
-    await expect(button).toBeVisible();
-    await expect(button.locator('.mb-x')).toBeVisible();
-    await expect(button.locator('.mb-burger')).toBeHidden();
-    await expect(menuName(page, 'RESUME')).toHaveCount(1);
+    // One X on the pause (#1204): the board's X resumes, the menu button steps aside.
+    await expect(button).toBeHidden();
+    await expect(page.locator('#p-close').and(page.getByRole('button', { name: 'RESUME' }))).toBeVisible();
     await expect(page.locator('#settings-button')).toBeHidden();
-    if (how === 'button') await button.click(); else await page.keyboard.press('Escape');
+    if (how === 'button') await page.click('#p-close'); else await page.keyboard.press('Escape');
     await expect(page.locator('#menu')).toHaveClass(/hidden/);
     await expect(button.locator('.mb-burger')).toBeVisible();
     await expect(menuName(page, 'Menu (Esc)')).toHaveCount(1);
@@ -129,5 +128,6 @@ test('the X is named Back while Settings is open and returns to the pause list @
   await expect(page.locator('#menubtn')).toHaveAttribute('title', back!.trim());
   await page.click('#menubtn');
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
-  await expect(menuName(page, 'RESUME')).toHaveCount(1);
+  await expect(page.locator('#menubtn')).toBeHidden();
+  await expect(page.locator('#p-close').and(page.getByRole('button', { name: 'RESUME' }))).toBeVisible();
 });

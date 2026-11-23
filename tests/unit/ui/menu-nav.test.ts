@@ -9,7 +9,7 @@ describe('backStep: Esc = eine Ebene zurück (#162 AC-2)', () => {
     ['m-credits', 'm-credits-back'], ['m-inventory', 'inv-back'], ['m-shop', 'shop-back'], ['m-tour', 't-back'],
   ];
   for (const [screen, btn] of clicks) it(`${screen} klickt ${btn}`, () => expect(backStep(screen, false)).toEqual({ click: btn }));
-  it('Pause setzt das Spiel fort', () => expect(backStep('m-pause', false)).toBe('resume'));
+  it('Pause: Esc klickt das X des Boards, das fortsetzt (#1204)', () => expect(backStep('m-pause', false)).toEqual({ click: 'p-close' }));
   it('Turnier-Overlay: nur nach dem Turnier (stage done) bricht Esc ab', () => {
     expect(backStep('tour', true)).toEqual({ click: 't-abort' });
     expect(backStep('tour', false)).toBeNull();
@@ -70,13 +70,13 @@ describe('menuBack with a modal dialog', () => {
   afterEach(() => vi.unstubAllGlobals());
   it('closes the dialog and does not leave the screen', () => {
     const t = setup(true);
-    menuBack({ router: t.router, tourDone: () => false, resumeGame() {} });
+    menuBack({ router: t.router, tourDone: () => false });
     expect(t.close).toHaveBeenCalledWith('dialog-close');
     expect(t.back.click).not.toHaveBeenCalled();
   });
   it('without a dialog clicks the back button as before', () => {
     const t = setup(false);
-    menuBack({ router: t.router, tourDone: () => false, resumeGame() {} });
+    menuBack({ router: t.router, tourDone: () => false });
     expect(t.close).not.toHaveBeenCalled();
     expect(t.back.click).toHaveBeenCalledTimes(1);
   });
