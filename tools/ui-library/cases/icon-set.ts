@@ -11,7 +11,7 @@ import { registry as achievementRegistry, GLYPH_OF } from '../../../src/render/i
 import { achievementGlyph } from '../../../src/ui/components/achievement-icons';
 import { ACH } from '../../../src/data/achievements';
 import { icon } from '../../../src/ui/components/icon';
-import { COUNTRY_FLAGS, countryName } from '../../../src/data/countries';
+import { COUNTRY_CODES, countryName } from '../../../src/data/countries';
 
 const surfaces = ['sand', 'day', 'night'] as const;
 const sizes = [16, 24, 32] as const;
@@ -110,7 +110,6 @@ const achievementEmoji: Readonly<Record<string, string>> = {
   "time": "⏱",
   "screensaver": "📺"
 };
-const flagLabels = new Map(COUNTRY_FLAGS);
 const files = ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'flag', 'achievement'];
 
 export const iconSet: LibraryCase = {
@@ -188,10 +187,10 @@ export const iconSet: LibraryCase = {
     }
     heading(`Achievements · existing canonical drawings (${ACH.length} entries)`, 'achievement');
     for (const ac of ACH) row('achievement', ac.id, ac.name, achievementEmoji[ac.id]!, achievementGlyph(ac.id));
-    heading(`Flags · ${COUNTRY_FLAGS.length - 1} countries + neutral · HUD / picker preview`, 'flag');
+    heading(`Flags · ${COUNTRY_CODES.length - 1} countries + neutral · HUD / picker preview`, 'flag');
     for (const flag of flags) {
       const name = `${flag.id} · ${countryName(flag.id)}`;
-      row('flag', flag.id, name, flagLabels.get(flag.id)!, icon(flag.iconId, flagRegistry, { label: name }), true);
+      row('flag', flag.id, name, flag.id, icon(flag.iconId, flagRegistry, { label: name }), true);
     }
     const licence = document.createElement('details'); licence.dataset.flagLicence = '';
     const summary = document.createElement('summary'); summary.textContent = 'flag-icons · MIT licence and attribution';

@@ -829,6 +829,7 @@ export const obligations: readonly Obligation[] = [
     ['toggle-switch', 'toggle-switch', 'off'],
   ] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
+  at(`${C}participant-mark.ts`, 'ui-module', 'component module', ['found-host', 'bot'], ['online-status-views', 'setup-bot']),
   at(`${C}reaction-wheel.ts`, 'ui-module', 'component module', ['open'], ['reaction-picker-touch']),
   // --- stats groups and icons (#1129) ---
   at(`${C}stat-groups.ts`, 'ui-module', 'component module', ['groups'], ['stats-icons']),
@@ -998,7 +999,7 @@ export const obligations: readonly Obligation[] = [
   ...members('src/data/colors.ts', ['registry:COLORS.*', 'registry:PALETTES.*', 'state:ColorName.*'], COLORS, 'colour', 'registry-colors'),
   ...members('src/data/colors.ts', ['registry:PATTERN_IDS.*'], PATTERN_IDS, 'body pattern', 'canvas-patterns'),
   ...members('src/config/balls.ts', ['registry:BALL_IDS.*'], BALLS, 'ball', 'registry-balls'),
-  ...members('src/data/countries.ts', ['registry:COUNTRY_FLAGS.*'], COUNTRIES, 'country', 'registry-countries'),
+  ...members('src/data/countries.ts', ['registry:COUNTRY_CODES.*'], COUNTRIES, 'country', 'registry-countries'),
   ...members('src/data/achievements.ts', ['registry:ACH.*'], ACHIEVEMENTS, 'achievement', 'registry-achievements'),
   ...members('src/profile/input-selection.ts', ['registry:INPUT_ORDER.*'], DEVICES, 'input device', 'registry-devices'),
   ...members('src/data/items.ts', ['registry:ITEM_SLOT_ORDER.*', 'state:ItemSlot.*'], SLOTS, 'item category', 'wardrobe-categories'),

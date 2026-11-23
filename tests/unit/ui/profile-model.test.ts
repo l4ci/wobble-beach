@@ -47,7 +47,7 @@ describe('profileActionGroups', () => {
 describe('profileSwitchOptions', () => {
   it('lists the profiles and then the new entry', () => {
     expect(profileSwitchOptions([{ id: 'a', name: 'Ada' }, { id: 'b', name: 'Bo' }], 'New')).toEqual([
-      { value: 'a', label: '👤 Ada' }, { value: 'b', label: '👤 Bo' }, { value: '__new', label: 'New' },
+      { value: 'a', label: 'Ada', icon: expect.objectContaining({ id: 'mark:person' }) }, { value: 'b', label: 'Bo', icon: expect.objectContaining({ id: 'mark:person' }) }, { value: '__new', label: 'New' },
     ]);
   });
 });

@@ -8,6 +8,7 @@ import { COLORS } from '../../data/colors';
 import { $, esc, replay } from '../dom';
 import { menuBtn } from '../device';
 import { flagOf } from '../components/slot';
+import { personIcon } from '../components/participant-mark';
 import { insertBefore, type ScreenHandle } from './types';
 import { tourDeviceOptions } from '../tournament-devices';
 import { effectivePairing, inputConflict } from '../../profile/player-slots';
@@ -108,7 +109,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
       const side = (pid: number | null | undefined, idx: number) => {
         const p = tour.players[pid as number];
         const pr = ctx.query.profileById(p.profileId);
-        return `<div class="mini"><div class="pfchip"><i class="dot" style="background:${COLORS[p.color][0]}"></i>${pr ? '👤 ' : ''}${esc(p.name)}${pr ? ' ' + flagOf(pr.country) : ''}</div><div class="sl">${t('menu.tour.inputSide', { side: t(idx === 0 ? 'menu.tour.left' : 'menu.tour.right') })}</div><div class="chips" id="t-dev-${idx}"></div></div>`;
+        return `<div class="mini"><div class="pfchip"><i class="dot" style="background:${COLORS[p.color][0]}"></i>${pr ? personIcon() + ' ' : ''}${esc(p.name)}${pr ? ' ' + flagOf(pr.country) : ''}</div><div class="sl">${t('menu.tour.inputSide', { side: t(idx === 0 ? 'menu.tour.left' : 'menu.tour.right') })}</div><div class="chips" id="t-dev-${idx}"></div></div>`;
       };
       $('t-next').innerHTML += `<div class="tcard"><div class="tlabel">${t('menu.tour.next', { label: esc(nm.label) })}</div><div class="vsrow">${side(nm.a, 0)}<div class="vsbig">VS</div>${side(nm.b, 1)}</div></div>`;
       const shown = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
