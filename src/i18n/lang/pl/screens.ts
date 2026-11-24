@@ -113,7 +113,7 @@ export const plScreens = {
   'screens.settings.reactions.wasd': "Przytrzymaj {key}, naciśnij kierunek (W/A/S/D) i puść {key}, by wysłać.",
   'screens.settings.reactions.arrows': "Przytrzymaj {key}, naciśnij strzałkę i puść {key}, by wysłać.",
   'screens.settings.reactions.gamepad': "Przytrzymaj {key}, wybierz drążkiem lub krzyżakiem i puść, by wysłać.",
-  'screens.settings.reactions.touch': "Dotknij 💬, a potem wybranej reakcji.",
+  'screens.settings.reactions.touch': "Dotknij {icon}, a potem wybranej reakcji.",
   'screens.settings.bindings.title': 'Przypisanie klawiszy',
   'screens.settings.bindings.set.label': 'Zestaw sterowania',
   'screens.settings.bindings.set.wasd': 'WASD',
