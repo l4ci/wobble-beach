@@ -52,6 +52,13 @@ async function setup(matches: Partial<Matches> | null = {}) {
 }
 type Rig = Awaited<ReturnType<typeof setup>>;
 
+/** Captures the `result-rejected` lines (#1469): each refused submit writes one, on stdout like `rating-unchanged`. */
+function rejectedLines(): () => unknown[] {
+  const lines: string[] = [];
+  vi.spyOn(console, 'info').mockImplementation((...args: unknown[]) => { lines.push(args.map(String).join(' ')); });
+  return () => lines.filter(l => l.startsWith('{')).map(l => JSON.parse(l) as { event?: string }).filter(l => l.event === 'result-rejected');
+}
+
 async function issue(r: Rig, a: Account, fx: ConformanceFixture) {
   r.setSeed(fx.seed);
   const res = await r.post(a, TICKETS, request(fx));
@@ -287,6 +294,7 @@ describe('match results: verification of recorded matches', () => {
   });
 
   it('rejects a truncated log with reason no-finish', async () => {
+    const rejected = rejectedLines();
     const r = await setup();
     const a = await r.account('truncated');
     const fx = fixtureOf('bot-hard-win');
@@ -294,9 +302,11 @@ describe('match results: verification of recorded matches', () => {
     const res = await r.post(a, resultUrl(t.id), { ...logOf(decodeFrames(fx.frames).slice(0, 5000)), checksum: checksumOf(fx) });
     expect(res.statusCode).toBe(422);
     expect(res.json()).toEqual({ status: 'rejected', reason: 'no-finish' });
+    expect(rejected()).toEqual([{ event: 'result-rejected', ticket: t.id, seat: 0, reason: 'no-finish' }]);
   });
 
   it('rejects frames after the game over with reason trailing-frames', async () => {
+    const rejected = rejectedLines();
     const r = await setup();
     const a = await r.account('trailing');
     const fx = fixtureOf('bot-hard-win');
@@ -305,6 +315,7 @@ describe('match results: verification of recorded matches', () => {
     const res = await r.post(a, resultUrl(t.id), { ...logOf(frames), checksum: checksumOf(fx) });
     expect(res.statusCode).toBe(422);
     expect(res.json()).toEqual({ status: 'rejected', reason: 'trailing-frames' });
+    expect(rejected()).toEqual([{ event: 'result-rejected', ticket: t.id, seat: 0, reason: 'trailing-frames' }]);
   });
 
   it('answers a repeated submit of the same log with the same 200 verdict and re-simulates once', async () => {
@@ -608,6 +619,39 @@ describe('match tickets: online seats', () => {
     const final = await r.post(a, resultUrl(t.id), submissionOf(fx()));
     expect(final.statusCode).toBe(200);
     expect(final.json()).toEqual(second.json());
+  });
+
+  it('logs each refused submit of an open online ticket with ticket id, seat and reason only (#1469)', async () => {
+    const rejected = rejectedLines();
+    const r = await setup();
+    const a = await r.account('host-refused'), b = await r.account('guest-refused');
+    const t = await issue(r, a, fx());
+    await r.post(b, joinUrl(t.id), joinBody());
+    r.advance(300_000);
+    const wrong = { ...submissionOf(fx()), checksum: (checksumOf(fx()) ^ 1) >>> 0 };
+    for (const who of [a, b]) {
+      const res = await r.post(who, resultUrl(t.id), wrong);
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toEqual({ status: 'rejected', reason: 'checksum' });
+    }
+    expect((await r.app.inject({ method: 'GET', url: `/account/matches/tickets/${t.id}`, headers: a.headers })).json()).toMatchObject({ status: 'open' });
+    expect(rejected()).toEqual([
+      { event: 'result-rejected', ticket: t.id, seat: 0, reason: 'checksum' },
+      { event: 'result-rejected', ticket: t.id, seat: 1, reason: 'checksum' },
+    ]);
+  });
+
+  it('writes no result-rejected line for an accepted or pending submit (#1469)', async () => {
+    const rejected = rejectedLines();
+    const r = await setup();
+    const a = await r.account('host-ok'), b = await r.account('guest-ok');
+    const t = await issue(r, a, fx());
+    await r.post(b, joinUrl(t.id), joinBody());
+    r.advance(300_000);
+    expect((await r.post(a, resultUrl(t.id), submissionOf(fx()))).statusCode).toBe(202);
+    expect((await r.post(b, resultUrl(t.id), submissionOf(fx()))).statusCode).toBe(200);
+    expect((await r.post(a, resultUrl(t.id), submissionOf(fx()))).statusCode).toBe(200);
+    expect(rejected()).toEqual([]);
   });
 
   it('stores a different finished log of the other seat as a divergence: no penalty now, void after one objection time', async () => {

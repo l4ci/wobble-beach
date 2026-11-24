@@ -19,8 +19,11 @@ const HTML = `<div id="m-leaderboard" class="cv" hidden>
 </div>`;
 export const LEADERBOARD_DEF: ScreenDef = { id: 'm-leaderboard', group: 'menu', primary: 'lb-back' };
 
-/** An open, visible leaderboard reloads itself this often, so a verified result shows within about a minute (#1414). */
-export const LEADERBOARD_RELOAD_MS = 60_000;
+/**
+ * An open, visible leaderboard reloads itself this often (#1414). With the server's 30 s ranking cache (`LEADERBOARD_CACHE_MS`)
+ * a verified result shows within 60 s (#1470); a test holds the sum.
+ */
+export const LEADERBOARD_RELOAD_MS = 30_000;
 
 const rating = (n: number): string => String(Math.round(n));
 /** Below this many rated games a rating is provisional; the server marks rows itself, the own line uses this. */
