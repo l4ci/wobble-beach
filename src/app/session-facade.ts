@@ -39,45 +39,32 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     return result;
   };
   /**
-   * A bot match start that takes a server ticket first. The caller has checked `wanted('bot')`. The ticket is asked for the
-   * rules and scene frame of now; the start runs when it answers (or the deadline passed) if nothing else changed meanwhile.
-   * Further starts are ignored while one waits. No ticket: the same start, on `deps.rng`.
+   * A signed-in bot match start takes the server ticket an earlier start fetched, if one fits, and asks for the next one in the
+   * background (`LocalTickets.take`). It never waits: without a ticket the start is the same, on `deps.rng`.
    */
-  let waiting = false, epoch = 0;
-  const wantsTicket = (): boolean => !!d.tickets && app.session.mode === 'bot' && !app.session.attract && d.tickets.wanted('bot');
-  const askOf = () => { const s = app.session; return { rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profileId: d.deps().profileOf(0)?.id ?? null }; };
-  function startWithTicket(start: (deps: SessionDeps) => void, after: () => void): void {
-    const tickets = d.tickets!, s = app.session;
-    waiting = true;
-    const ask = askOf(), seen = { epoch, identity: s.matchIdentity, phase: s.match.phase, mode: s.mode };
-    void tickets.issue(ask).then(ticket => {
-      waiting = false;
-      // Something else started, left or changed the match while the ticket was on its way: that decision stands, the ticket expires.
-      if (epoch !== seen.epoch || s.matchIdentity !== seen.identity || s.match.phase !== seen.phase || s.mode !== seen.mode) return;
-      const now = askOf();
-      const same = JSON.stringify([now.rules, now.level]) === JSON.stringify([ask.rules, ask.level]);
-      tracked(() => start(ticket && same ? { ...d.deps(), ticket } : d.deps())); after();
-    });
-  }
+  const startDeps = (): SessionDeps => {
+    const s = app.session;
+    if (!d.tickets || s.mode !== 'bot' || s.attract || !d.tickets.wanted('bot')) return d.deps();
+    const ticket = d.tickets.take({ rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profileId: d.deps().profileOf(0)?.id ?? null });
+    return ticket ? { ...d.deps(), ticket } : d.deps();
+  };
   return {
     newGame(): boolean { if (d.beforeNewMatch?.() === false) return false; const started = tracked(() => game.newGame(app, d.deps())); announce(); return started; },
     pauseGame(reason?: Parameters<SessionOps['pauseGame']>[2]): void { game.pauseGame(app, d.deps(), reason); announce(); },
     resumeGame(): void { game.resumeGame(app, d.deps()); announce(); },
     startOrRestart(): void {
-      if (waiting) return;
-      if (app.session.match.phase === 'over' && d.beforeNewMatch?.() === false) return;
-      if (app.session.match.phase === 'over' && wantsTicket()) { startWithTicket(deps => game.startOrRestart(app, deps), announce); return; }
-      tracked(() => game.startOrRestart(app, d.deps())); announce();
+      const over = app.session.match.phase === 'over';
+      if (over && d.beforeNewMatch?.() === false) return;
+      tracked(() => game.startOrRestart(app, over ? startDeps() : d.deps())); announce();
     },
     startMatch(): void {
-      if (waiting) return;
-      if (app.session.match.phase !== 'paused' && d.beforeNewMatch?.() === false) return;
-      if (app.session.match.phase !== 'paused' && wantsTicket()) { startWithTicket(deps => game.startMatch(app, deps), () => announce(false)); return; }
-      tracked(() => game.startMatch(app, d.deps())); announce(false);
+      const fresh = app.session.match.phase !== 'paused';
+      if (fresh && d.beforeNewMatch?.() === false) return;
+      tracked(() => game.startMatch(app, fresh ? startDeps() : d.deps())); announce(false);
     },
-    showTournament(): void { epoch++; d.rerollAfterQuit(); game.showTournament(app, d.deps()); announce(); },
-    toMainMenu(): void { epoch++; d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
-    leaveTournament(): void { epoch++; game.toMainMenu(app, d.deps()); },
+    showTournament(): void { d.rerollAfterQuit(); game.showTournament(app, d.deps()); announce(); },
+    toMainMenu(): void { d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
+    leaveTournament(): void { game.toMainMenu(app, d.deps()); },
     /** A step outside `game/` (online match opened, link state changed, start screen opened) changed what the URL should say. */
     announce(): void { announce(); },
   };

@@ -5,6 +5,7 @@ import * as G from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import { createSessionFacade } from '../../../src/app/session-facade';
 import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS } from '../../../src/app/local-tickets';
+import { ruleInputs } from '../../../src/game/match-rules';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { seededRng } from '../../../src/sim/rng';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
@@ -24,7 +25,7 @@ function manualTimers(): SeatTimers & { fire(): void } {
   return { set(fn) { due.set(++next, fn); return next; }, clear(h) { due.delete(h as number); }, fire() { const fns = [...due.values()]; due.clear(); for (const fn of fns) fn(); } };
 }
 
-function rig(opts: { usable?: boolean; issue?: (req: unknown) => Promise<Reply<MatchTicket>>; mode?: 'bot' | 'bots' | '2p' | 'tournament'; withTickets?: boolean } = {}) {
+function rig(opts: { usable?: boolean; issue?: (req: unknown) => Promise<Reply<MatchTicket>>; mode?: 'bot' | 'bots' | '2p' | 'tournament'; withTickets?: boolean; declared?: () => typeof DECLARED } = {}) {
   const rng = seededRng(5), app = createAppState({ createFxState, rng }), s = app.session;
   s.mode = opts.mode ?? 'bot'; s.streaks[s.level] = { cur: 0, best: 0 };
   s.devs = ['wasd', 'arrows'];
@@ -38,10 +39,11 @@ function rig(opts: { usable?: boolean; issue?: (req: unknown) => Promise<Reply<M
     submit: async (...a) => { submits.push(a); return { ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null }; },
   };
   const timers = manualTimers(), logs: string[] = [];
-  const tickets = createLocalTickets({ client, now: () => now, declared: () => DECLARED, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers });
+  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (() => DECLARED), log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers });
   const ended = vi.fn();
+  let profile: { id: string } | null = null;
   const deps: G.SessionDeps = {
-    rng, profileOf: () => null, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
+    rng, profileOf: () => profile as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
     openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop, ticketEnded: ended,
   };
   const announced: boolean[] = [];
@@ -49,9 +51,19 @@ function rig(opts: { usable?: boolean; issue?: (req: unknown) => Promise<Reply<M
     app, deps: () => deps, navigation: () => ({ changed: r => { announced.push(!!r); } }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
     ...(opts.withTickets === false ? {} : { tickets }),
   });
-  return { app, s, rng, deps, facade, tickets, requests, submits, timers, logs, ended, announced, advance: (ms: number) => { now += ms; } };
+  return { app, s, rng, deps, facade, tickets, requests, submits, timers, logs, ended, announced, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null) => { profile = id === null ? null : { id }; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
+
+const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+function sinksOf(r: ReturnType<typeof rig>): G.TickDeps['sinks'] {
+  return { hud: r.s.hud, faces: r.s.faces, mode: () => r.s.mode, rand: () => 0, blobColor: (i: 0 | 1) => r.s.match.blobs[i].color, nameOf: (i: 0 | 1) => r.s.playerNames[i],
+    hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop, buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
+    onGameOver: (w: 0 | 1) => G.gameOver(r.app, w, r.s.match.stats, r.deps), onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop } as unknown as G.TickDeps['sinks'];
+}
+/** Ends the running match and asks for the rematch, as the game-over screen does. */
+function rematch(r: ReturnType<typeof rig>): void { r.s.match.phase = 'over'; r.facade.startOrRestart(); }
+const failure = (status: number, error: string | null): Reply<MatchTicket> => ({ ok: false, status, error, reason: null, retryAfterMs: null });
 
 describe('local bot match tickets (#1346 slice 1)', () => {
   it('a guest or a start without a ticket client stays synchronous and draws the seed exactly as before', () => {
@@ -66,69 +78,101 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(none.wanted('bot')).toBe(false);
   });
 
-  it('a signed-in bot start asks for a ticket with the match rules and plays on its seed and frame', async () => {
-    const r = rig(); r.s.match.frame = 777;
-    r.facade.startMatch();
-    expect(r.s.matchIdentity).toBe(0);   // the start waits for the ticket
-    await tick();
-    expect(r.requests).toEqual([expect.objectContaining({ version: CANONICAL_VERSION, mode: 'bot', level: r.s.level, initialFrame: 777, declared: DECLARED, rules: { mode: 'bot', turbo: r.s.turbo, setsMode: r.s.setsMode, custom: r.s.custom } })]);
+  it('review 3 (AC-6): a signed-in bot start with a hanging ticket request starts at once and shows its first frame without delay', () => {
+    const plain = rig({ withTickets: false }), r = rig({ issue: () => new Promise(() => {}) });
+    r.facade.startMatch(); plain.facade.startMatch();
     expect(r.s.matchIdentity).toBe(1);
-    expect(r.s.match.frame).toBe(777);
-    expect(r.s.ticketLog).toEqual({ id: 't1', frames: [] });
+    expect(r.s.match.phase).toBe(plain.s.match.phase);
+    expect(r.s.ticketLog).toBeNull();
+    // the seed is drawn exactly as without tickets
+    expect(r.s.localRng!.state()).toBe(plain.s.localRng!.state());
+    const frame = r.s.match.frame;
+    G.tickGame(r.app, { rng: seededRng(1), controls: () => [idle, idle], updateDecor: noop, sinks: sinksOf(r) });
+    expect(r.s.match.frame).toBe(frame + 1);
     expect(r.announced).toEqual([false]);
   });
 
-  it('a second start while the ticket is on its way issues nothing more', async () => {
-    const r = rig();
-    r.facade.startMatch(); r.facade.startMatch(); r.facade.startOrRestart();
-    await tick();
-    expect(r.requests).toHaveLength(1);
-    expect(r.s.matchIdentity).toBe(1);
+  it('review 2: a ticket request that throws or rejects never blocks a start', async () => {
+    const threw = rig({ declared: () => { throw new Error('no profile'); } });
+    const rejected = rig({ issue: () => Promise.reject(new Error('offline')) });
+    for (const r of [threw, rejected]) {
+      r.facade.startMatch();
+      expect(r.s.matchIdentity).toBe(1);
+      await tick();
+      rematch(r);
+      expect(r.s.matchIdentity).toBe(2);
+      await tick();
+      r.s.match.phase = 'over'; r.facade.startOrRestart();
+      expect(r.s.matchIdentity).toBe(3);
+      expect(r.s.ticketLog).toBeNull();
+    }
   });
 
-  it('a rematch after game over takes a new ticket', async () => {
-    const r = rig();
-    r.s.match.phase = 'over';
-    r.facade.startOrRestart();
-    expect(r.s.matchIdentity).toBe(0);
-    await tick();
-    expect(r.requests).toHaveLength(1); expect(r.s.matchIdentity).toBe(1); expect(r.s.ticketLog?.id).toBe('t1');
-  });
-
-  it('no answer within the deadline starts the match without a ticket', async () => {
-    const r = rig({ issue: () => new Promise(() => {}) });
-    r.facade.startMatch();
-    await tick();
-    expect(r.s.matchIdentity).toBe(0);
-    r.timers.fire(); await tick();
-    expect(r.s.matchIdentity).toBe(1);
-    expect(r.s.ticketLog).toBeNull();
-    expect(r.logs.some(l => l.includes('no answer in time'))).toBe(true);
+  it('review 3: every failed or slow ticket request sets the backoff, and no start waits for it', async () => {
+    const slow = rig({ issue: () => new Promise(() => {}) });
+    slow.facade.startMatch(); slow.timers.fire(); await tick();
+    expect(slow.tickets.wanted('bot')).toBe(false);
+    expect(slow.logs.some(l => l.includes('no answer in time'))).toBe(true);
     expect(LOCAL_TICKET_DEADLINE_MS).toBe(1500);
+    for (const [status, error] of [[500, 'internal'], [429, 'too-many-tickets'], [400, 'unknown-profile'], [404, 'not-found'], [0, 'network']] as const) {
+      const r = rig({ issue: async () => failure(status, error) });
+      r.facade.startMatch(); expect(r.s.matchIdentity).toBe(1);
+      await tick();
+      expect(r.tickets.wanted('bot'), `${status}`).toBe(false);
+      rematch(r);
+      expect(r.s.matchIdentity).toBe(2);
+      expect(r.requests, `${status}`).toHaveLength(1);
+      r.advance(TICKETS_OFF_MS); expect(r.tickets.wanted('bot')).toBe(true);
+    }
   });
 
-  it('a 404 switches tickets off for TICKETS_OFF_MS and the match starts as before', async () => {
-    const r = rig({ issue: async () => ({ ok: false, status: 404, error: 'not-found', reason: null, retryAfterMs: null }) });
-    r.facade.startMatch(); await tick();
+  it('the next start plays on the ticket fetched during the previous one: its seed and frame', async () => {
+    const r = rig(); r.s.match.frame = 777;
+    r.facade.startMatch();
     expect(r.s.matchIdentity).toBe(1); expect(r.s.ticketLog).toBeNull();
-    expect(r.tickets.wanted('bot')).toBe(false);
-    r.s.match.phase = 'over';
-    r.facade.startOrRestart();
-    expect(r.s.matchIdentity).toBe(2);   // synchronous again: no second request
-    expect(r.requests).toHaveLength(1);
-    r.advance(TICKETS_OFF_MS); expect(r.tickets.wanted('bot')).toBe(true);
+    expect(r.requests).toEqual([expect.objectContaining({ version: CANONICAL_VERSION, mode: 'bot', level: r.s.level, initialFrame: 777, declared: DECLARED, rules: { mode: 'bot', turbo: r.s.turbo, setsMode: r.s.setsMode, custom: r.s.custom } })]);
+    await tick();
+    r.s.match.frame = 900;
+    rematch(r);
+    expect(r.s.matchIdentity).toBe(2);
+    expect(r.s.match.frame).toBe(777);
+    expect(r.s.ticketLog).toEqual({ id: 't1', frames: [] });
+    expect(r.requests).toHaveLength(2);   // the following start's ticket is on its way
   });
 
-  it('a refused or mismatching ticket runs the match without one', async () => {
+  it('a fetched ticket for other rules, another level or another profile is not used', async () => {
+    for (const change of [
+      (r: ReturnType<typeof rig>) => { r.s.turbo = !r.s.turbo; },
+      (r: ReturnType<typeof rig>) => { r.s.level = r.s.level === 1 ? 2 : 1; r.s.streaks[r.s.level] = { cur: 0, best: 0 }; },
+      (r: ReturnType<typeof rig>) => { r.setProfile('other'); },
+    ]) {
+      const r = rig();
+      r.facade.startMatch(); await tick();
+      change(r);
+      rematch(r);
+      expect(r.s.matchIdentity).toBe(2); expect(r.s.ticketLog).toBeNull();
+      expect(r.requests[1]).toMatchObject({ rules: { turbo: ruleInputs(r.s).turbo } });
+    }
+  });
+
+  it('a refused or mismatching ticket is not kept', async () => {
     for (const body of [(app: ReturnType<typeof createAppState>) => ticketFor(app, { side: 1 }), (app: ReturnType<typeof createAppState>) => ticketFor(app, { initialFrame: 5 + app.session.match.frame })]) {
       const r = rig({ issue: async () => ({ ok: true, status: 201, body: body(r.app) }) });
       r.facade.startMatch(); await tick();
-      expect(r.s.matchIdentity).toBe(1); expect(r.s.ticketLog).toBeNull();
+      rematch(r);
+      expect(r.s.matchIdentity).toBe(2); expect(r.s.ticketLog).toBeNull();
     }
-    const refused = rig({ issue: async () => ({ ok: false, status: 400, error: 'unknown-profile', reason: null, retryAfterMs: null }) });
-    refused.facade.startMatch(); await tick();
-    expect(refused.s.matchIdentity).toBe(1); expect(refused.s.ticketLog).toBeNull();
-    expect(refused.tickets.wanted('bot')).toBe(true);
+  });
+
+  it('review 4: leaving or changing the match while a ticket is on its way never drops a start', async () => {
+    const r = rig();
+    r.facade.startMatch(); r.facade.toMainMenu();
+    expect(r.s.matchIdentity).toBe(1);
+    r.facade.startMatch();
+    expect(r.s.matchIdentity).toBe(2);
+    await tick();
+    r.facade.startMatch(); r.facade.startMatch();
+    expect(r.s.matchIdentity).toBeGreaterThanOrEqual(3);
   });
 
   it('bots, 2p and tournament starts ask for nothing and stay synchronous', () => {
@@ -149,7 +193,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
 
   it('leaving the match uploads nothing; the open log is dropped', async () => {
     const r = rig();
-    r.facade.startMatch(); await tick();
+    r.facade.startMatch(); await tick(); rematch(r);
     expect(r.s.ticketLog).not.toBeNull();
     r.facade.toMainMenu();
     expect(r.s.ticketLog).toBeNull();
@@ -157,21 +201,11 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(r.ended).not.toHaveBeenCalled(); expect(r.submits).toHaveLength(0);
   });
 
-  it('leaving to the menu while the ticket is on its way drops that start', async () => {
-    const r = rig();
-    r.facade.startMatch(); r.facade.toMainMenu(); await tick();
-    expect(r.s.matchIdentity).toBe(0); expect(r.s.ticketLog).toBeNull();
-  });
-
   it('game over hands the log and checksum to ticketEnded once and clears it', async () => {
     const r = rig();
-    r.facade.startMatch(); await tick();
+    r.facade.startMatch(); await tick(); rematch(r);
     const frames = r.s.ticketLog!.frames;
-    const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
-    const sinks = { hud: r.s.hud, faces: r.s.faces, mode: () => r.s.mode, rand: () => 0, blobColor: (i: 0 | 1) => r.s.match.blobs[i].color, nameOf: (i: 0 | 1) => r.s.playerNames[i],
-      hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop, buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
-      onGameOver: (w: 0 | 1) => G.gameOver(r.app, w, r.s.match.stats, r.deps), onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop } as unknown as G.TickDeps['sinks'];
-    for (let i = 0; i < 3; i++) G.tickGame(r.app, { rng: seededRng(1), controls: () => [idle, idle], updateDecor: noop, sinks });
+    for (let i = 0; i < 3; i++) G.tickGame(r.app, { rng: seededRng(1), controls: () => [idle, idle], updateDecor: noop, sinks: sinksOf(r) });
     expect(frames).toHaveLength(3);   // one frame pair per tick that ran the sim
     r.s.match.score = [0, 0]; r.s.match.phase = 'play';
     G.gameOver(r.app, 1, r.s.match.stats, r.deps);
