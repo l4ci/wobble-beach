@@ -1,4 +1,4 @@
-import { CATALOGUE_VERSION, activeSeasons, saleCatalogue, type SeasonId } from '@wobble/shared/match';
+import { CATALOGUE_VERSION, COSMETIC_SETS, activeSeasons, saleCatalogue, setPrice, type SeasonId } from '@wobble/shared/match';
 
 /**
  * The server's sale catalogue (#1344): the client's own (`saleCatalogue`, `src/data` prices) at `CATALOGUE_VERSION`, built once.
@@ -18,6 +18,24 @@ export function quote(itemId: string, version: number): Quote {
   if (version !== CATALOGUE_VERSION) return { kind: 'stale', version: CATALOGUE_VERSION };
   const item = SALE.get(itemId);
   return item ? { kind: 'ok', price: item.price, season: item.season } : { kind: 'not-for-sale' };
+}
+
+const SETS: ReadonlyMap<string, readonly string[]> = new Map(COSMETIC_SETS.map(s => [s.id, s.items]));
+
+export type SetQuote = { kind: 'ok'; price: number; missing: string[]; seasons: SeasonId[] } | { kind: 'stale'; version: number } | { kind: 'not-for-sale' };
+
+/**
+ * The price of set `setId` for an inventory that owns `owned`, under the quote's catalogue version (#1433). Stale for any
+ * other version; not for sale for an unknown set or one with a part the shop does not sell. `missing` are the parts the
+ * purchase adds, `seasons` the seasons its parts need on sale.
+ */
+export function quoteSet(setId: string, owned: readonly string[], version: number): SetQuote {
+  if (version !== CATALOGUE_VERSION) return { kind: 'stale', version: CATALOGUE_VERSION };
+  const parts = SETS.get(setId)?.map(id => ({ id, item: SALE.get(id) }));
+  if (!parts || parts.some(p => !p.item)) return { kind: 'not-for-sale' };
+  const missing = parts.filter(p => !owned.includes(p.id));
+  const seasons = [...new Set(parts.flatMap(p => p.item?.season ? [p.item.season] : []))];
+  return { kind: 'ok', price: setPrice(missing.map(p => p.item!.price)), missing: missing.map(p => p.id), seasons };
 }
 
 const HOUR = 3_600_000;
