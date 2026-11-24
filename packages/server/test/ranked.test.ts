@@ -77,6 +77,38 @@ describe('ranked queue', () => {
   });
 });
 
+// The queue is keyed by build (#1471): two accounts on two builds wait apart, the same two on one build pair.
+describe('ranked queue: one build per pairing', () => {
+  /** The id of the first ranked ticket a rig issues (`newId` counts from 1). */
+  const FIRST_TICKET = 'ranked-ticket-1';
+
+  it('never pairs two accounts on two different builds: both wait as hosts and neither holds a ticket', async () => {
+    const r = await setup();
+    const [a, b] = [await r.account('build-a'), await r.account('build-b')];
+    const first = await queue(r, a, BUILD), second = await queue(r, b, OTHER_BUILD);
+    const [roomA, roomB] = [await first.next(), await second.next()];
+    expect(roomA).toMatchObject({ t: 'room', code: expect.any(String) });
+    expect(roomB).toMatchObject({ t: 'room', code: expect.any(String) });
+    expect((roomB as { code: string }).code).not.toBe((roomA as { code: string }).code);
+    expect(await r.stored(a, FIRST_TICKET)).toBeNull();
+    expect(await r.stored(b, FIRST_TICKET)).toBeNull();
+  });
+
+  it('pairs the same two accounts on one build and issues the ticket to both', async () => {
+    const r = await setup();
+    const [a, b] = [await r.account('build-a'), await r.account('build-b')];
+    const host = await queue(r, a, BUILD);
+    expect(await host.next()).toMatchObject({ t: 'room' });
+    const guest = await queue(r, b, BUILD);
+    expect(await guest.next()).toMatchObject({ t: 'joined', role: 'guest' });
+    expect(await host.next()).toMatchObject({ t: 'peer-joined' });
+    const t0 = ticketOf(await host.next()), t1 = ticketOf(await guest.next());
+    expect([t0.id, t1.id]).toEqual([FIRST_TICKET, FIRST_TICKET]);
+    expect(await r.stored(a, FIRST_TICKET)).toMatchObject({ ranked: true });
+    expect(await r.stored(b, FIRST_TICKET)).toMatchObject({ ranked: true });
+  });
+});
+
 describe('ranked queue: refusals', () => {
   it('answers ranked-pass to a missing, forged, used, expired or revoked pass', async () => {
     const r = await setup();

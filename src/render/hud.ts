@@ -5,11 +5,11 @@ import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import { t } from '../i18n';
 import { participantLabel, showLocalIdentity, type Participant, type ParticipantLabel } from '../profile/participant-label';
-import { labelMark } from './participant-marks';
+import { labelMark, markHeld } from './participant-marks';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
-import { drawFittedLabel, inkText, uiK } from './text';
+import { drawFittedLabel, fittedLabelHeight, inkText, uiK } from './text';
 import { hudMetrics, type HudMetrics, type HudSize } from './hud-layout';
 import type { View } from './view';
 
@@ -94,7 +94,10 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;
     if (badges) drawParticipantBadge(ctx, i, cols[i] + (i === 0 ? -64 : 64), m.nameY);
-    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i].text, cols[i], m.nameY, m.nameMaxW, m.label, labelMark(labels[i].mark)));
+    // A mark still decoding holds its whole label back, but keeps its room: no frame draws a name without its mark (#1460).
+    const mark = labelMark(labels[i].mark), text = labels[i].text;
+    const h = markHeld(labels[i].mark) ? fittedLabelHeight(ctx, text, m.nameMaxW, m.label, mark) : drawFittedLabel(ctx, text, cols[i], m.nameY, m.nameMaxW, m.label, mark);
+    labelH = Math.max(labelH, h);
   }
 
   if (reasonTimer > 0) {
