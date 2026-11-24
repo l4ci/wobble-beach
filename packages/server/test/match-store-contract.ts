@@ -10,7 +10,7 @@ const declared = (skin = 'plain', daily = '2026-11-19'): MatchDeclared =>
   ({ loadout: { skin, parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily, weekly: '2026-11-16' } });
 const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
 const ticket = (id: string, mode: MatchTicketMode = 'bot', issuedAt = 100): NewTicket =>
-  ({ id, profileId: null, declared: declared(), mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt, expiresAt: issuedAt + 1000 });
+  ({ id, profileId: null, declared: declared(), mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt, expiresAt: issuedAt + 1000, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: 'v1', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
 /** The state facts of a verified log at `tick` (slice 3's ends). */
@@ -53,6 +53,21 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'a1')).toMatchObject({ id: 'a1' });
       expect(await m.read(foreign, second, 'a1')).toBeNull();
       expect(await m.read(f.proof, f.device, 'missing')).toBeNull();
+    });
+
+    it('1330 stores the ranked flag at issue and lets only a ranked join bind a ranked ticket (and only an ordinary join an unranked one)', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('ranked-guest');
+      expect(await m.issue(f.proof, f.device, { ...ticket('r1', 'online'), ranked: true }, limits)).toMatchObject({ kind: 'ok', ticket: { id: 'r1', ranked: true } });
+      expect(await m.issue(f.proof, f.device, ticket('r2', 'online'), limits)).toMatchObject({ kind: 'ok', ticket: { id: 'r2', ranked: false } });
+      expect(await m.read(f.proof, f.device, 'r1')).toMatchObject({ ranked: true });
+      expect(await m.read(f.proof, f.device, 'r2')).toMatchObject({ ranked: false });
+      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') };
+      expect(await m.join(b, bd, 'r1', join)).toEqual({ kind: 'not-found' });
+      expect(await m.join(b, bd, 'r2', { ...join, ranked: true })).toEqual({ kind: 'not-found' });
+      expect(await m.join(b, bd, 'r1', { ...join, ranked: true })).toMatchObject({ kind: 'ok', ticket: { id: 'r1', ranked: true, opponentAccountId: b.accountId } });
+      expect(await m.join(b, bd, 'r2', join)).toMatchObject({ kind: 'ok', ticket: { id: 'r2', ranked: false } });
+      expect(await m.read(b, bd, 'r1')).toMatchObject({ ranked: true });
     });
 
     it('checks the session and the device like the other account stores', async () => {
@@ -173,6 +188,44 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       await m.commit(f.proof, f.device, 'd1', input(1, ok('d1')));
       expect(await m.commit(f.proof, f.device, 'd1', pre())).toEqual({ kind: 'digest' });
       expect(await m.read(f.proof, f.device, 'd1')).toMatchObject({ status: 'settled' });
+    });
+
+    it('1330 issueRanked stores both seats in one step, and a refused seat leaves no ticket on either account', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('ranked-pair');
+      const host = { proof: f.proof, device: f.device, profileId: null, declared: declared() };
+      const guest = { proof: b, device: bd, profileId: null, declared: declared('spiky') };
+      const rt = (id: string) => ({ ...ticket(id, 'online'), ranked: true });
+      // refusals first, each with the host at one open slot: a stored orphan would make the last issue below `too-many`
+      expect(await m.issueRanked(host, { ...guest, profileId: 'missing' }, rt('rk1'), 150, 1)).toEqual({ kind: 'unknown-profile' });
+      await expect(m.issueRanked(host, { ...guest, proof: { ...b, sessionHash: 'ended' } }, rt('rk2'), 150, 1)).rejects.toMatchObject({ code: 'unauthorized' });
+      expect(await m.issueRanked(host, { ...guest, proof: f.proof, device: f.device }, rt('rk3'), 150, 1)).toEqual({ kind: 'same-account' });
+      for (const id of ['rk1', 'rk2', 'rk3']) { expect(await m.read(f.proof, f.device, id)).toBeNull(); expect(await m.read(b, bd, id)).toBeNull(); }
+      await withProfile(f, b, bd, 'theirs');
+      const done = await m.issueRanked(host, { ...guest, profileId: 'theirs' }, rt('rk4'), 150, 1);
+      expect(done).toMatchObject({ kind: 'ok', ticket: { id: 'rk4', ranked: true, status: 'open', accountId: f.proof.accountId, opponentAccountId: b.accountId, opponentProfileId: 'theirs', declared: declared(), opponentDeclared: declared('spiky'), joinedAt: 150 } });
+      expect(await m.read(b, bd, 'rk4')).toMatchObject({ ranked: true, opponentAccountId: b.accountId });
+      expect(await m.issueRanked(host, guest, rt('rk5'), 150, 1)).toEqual({ kind: 'too-many' });
+      expect(await m.read(b, bd, 'rk5')).toBeNull();
+      // the pass route's profile check
+      expect(await m.ownsProfile(b, bd, 'theirs')).toBe(true);
+      expect(await m.ownsProfile(b, bd, 'missing')).toBe(false);
+      expect(await m.ownsProfile(f.proof, f.device, 'theirs')).toBe(false);
+    });
+
+    it('1363 voidOpen closes an open ticket as void, frees its open slot, and leaves a closed or unknown one alone', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('ranked-void');
+      const host = { proof: f.proof, device: f.device, profileId: null, declared: declared() };
+      const guest = { proof: b, device: bd, profileId: null, declared: declared('spiky') };
+      const rt = (id: string) => ({ ...ticket(id, 'online'), ranked: true });
+      await m.issueRanked(host, guest, rt('vo1'), 150, 1);
+      expect(await m.issueRanked(host, guest, rt('vo2'), 150, 1)).toEqual({ kind: 'too-many' });
+      expect(await m.voidOpen('vo1', 160)).toBe(true);
+      expect(await m.read(f.proof, f.device, 'vo1')).toMatchObject({ status: 'void', reason: 'interrupted', closedAt: 160 });
+      expect(await m.voidOpen('vo1', 170)).toBe(false);
+      expect(await m.voidOpen('nope', 170)).toBe(false);
+      expect(await m.issueRanked(host, guest, rt('vo3'), 180, 1)).toMatchObject({ kind: 'ok' });
     });
 
     it('binds a profile id only when the account\'s stored collection holds that profile', async () => {

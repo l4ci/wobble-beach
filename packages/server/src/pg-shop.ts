@@ -10,8 +10,8 @@ interface PriorRow { profile_id: string; item_id: string; gold: string; booked_a
 /**
  * Purchases on PostgreSQL (#1344), one transaction per request. Lock order (docs/accounts.md, the ledger's single order for
  * every path that books): (1) the own account row, `FOR NO KEY UPDATE` (`withAccountTransaction`; it serialises every
- * purchase of the account, so the request-id and ownership reads cannot race), (2) no seats, (3) no ticket, (4) the
- * profile's balance row `FOR UPDATE`, which a concurrent ticket booking of the same profile also takes. The unique indexes of
+ * purchase of the account, so the request-id and ownership reads cannot race), (2) no seats, (3) no ticket, (4) no ending counts, (5) no
+ * ratings, (6) the profile's balance row `FOR UPDATE`, which a concurrent ticket booking of the same profile also takes. The unique indexes of
  * migration 025 on (account, request id) and on a profile's purchased item are the last fence.
  */
 export function pgShopStore(pool: pg.Pool): ShopStore {

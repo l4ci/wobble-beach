@@ -1,6 +1,9 @@
-import type { AccountCollection, MatchDeclared, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
+import type { AccountCollection, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
+import { logRatingSkip, ratingDecision, type RatingBooker } from './rating';
+import { endingOf, heldPair, type EndingCounter } from './ending-counts';
+import { isConnectionFault } from './pg-ledger';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
   type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
@@ -21,6 +24,8 @@ export interface StoredTicket {
    */
   profileId: string | null;
   opponentAccountId: string | null;
+  /** Issued by the server's ranked queue (#1330): only `ranked.ts` sets it, and only a ranked join may bind such a ticket. */
+  ranked: boolean;
   opponentProfileId: string | null;
   /**
    * Each seat's claim at match start (loadout, quest period): DECLARED, shape-checked only, never verified or changed
@@ -67,10 +72,11 @@ export interface StoredTicket {
   /** Online: what closed the ticket (rule, tail, presence, divergence), for slice 4. */
   closing: ClosingRecord | null;
 }
-export type NewTicket = Pick<StoredTicket, 'id' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
+export type NewTicket = Pick<StoredTicket, 'id' | 'ranked' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
 
 export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'too-many' | 'unknown-profile' };
-export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared }
+export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared;
+  /** Only the server's ranked queue passes true: a ranked ticket binds only a ranked join, any other ticket only an ordinary one. */ ranked?: boolean }
 export type JoinResult =
   | { kind: 'ok'; ticket: StoredTicket }
   | { kind: 'not-found' | 'same-account' | 'taken' | 'expired' | 'version' | 'unknown-profile' | 'void' };
@@ -103,11 +109,27 @@ export type CommitResult =
   | { kind: 'verify'; ticket: StoredTicket }
   | { kind: 'verdict'; verdict: MatchVerdict };
 
+/** One seat of a ranked ticket: who acts, and the claim that seat stores. */
+export interface RankedSeat { proof: AccountProof; device: string; profileId: string | null; declared: MatchDeclared }
+
 export interface MatchStore {
   /** Stores a ticket; `too-many` when the account holds `maxOpen` open unexpired tickets, `unknown-profile` when `profileId` is no live profile of its collection. */
   issue(proof: AccountProof, device: string, ticket: NewTicket, maxOpen: number): Promise<IssueResult>;
   /** Binds seat 1 of an online ticket atomically. */
   join(proof: AccountProof, device: string, id: string, input: JoinInput): Promise<JoinResult>;
+  /**
+   * The ranked queue's ticket (#1330): stores `ticket` as `host` and binds `guest` as seat 1 in one step, under both
+   * accounts' session, device and fence checks. Anything that refuses either seat stores nothing, so a failed pairing
+   * leaves no open ticket on either account. `too-many` counts the host's open tickets only, as `issue` does.
+   */
+  issueRanked(host: RankedSeat, guest: RankedSeat, ticket: NewTicket, joinedAt: number, maxOpen: number): Promise<IssueResult | { kind: 'same-account' }>;
+  /**
+   * Closes the open ticket `id` as void (`interrupted`, no penalty), without a session: the ranked queue calls it for a ticket whose pairing
+   * broke while it was issued (#1363). A void ticket counts toward no open-ticket limit. False when no open ticket `id` exists.
+   */
+  voidOpen(id: string, now: number): Promise<boolean>;
+  /** Whether `profileId` is a live profile of the account's synced collection, read under its session and device check. */
+  ownsProfile(proof: AccountProof, device: string, profileId: string): Promise<boolean>;
   /** One atomic step of a submit under the ticket's row lock; see `commitStep`. */
   commit(proof: AccountProof, device: string, id: string, input: CommitInput): Promise<CommitResult>;
   /** A ticket the account holds a seat of; null otherwise. */
@@ -125,6 +147,13 @@ export interface MatchStore {
 export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
   t.accountId === accountId ? 0 : t.opponentAccountId === accountId ? 1 : null;
 const digestOf = (t: StoredTicket, seat: 0 | 1): Buffer | null => (seat === 0 ? t.digest0 : t.digest1);
+/** What a seat reads of its ticket. */
+export const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
+  id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
+  // The seat's own claim exactly as stored at issue/join (a repeat never changes it).
+  declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,
+});
+
 /** Whether a stored account collection holds a live (not tombstoned) profile document `id`. */
 export const holdsProfile = (collection: AccountCollection | undefined, id: string): boolean =>
   !!collection?.some(d => d.key === `profile:${id}` && d.body !== null);
@@ -140,7 +169,7 @@ export const declaredCopy = (d: MatchDeclared): MatchDeclared => ({
  * void first, because its version is no longer this server's (the same rule as a submit, before any seat question).
  */
 export function joinStep(t: StoredTicket | null, accountId: string, input: JoinInput): JoinResult | { kind: 'bind'; ticket: StoredTicket } | { kind: 'void-now'; ticket: StoredTicket } {
-  if (!t || t.mode !== 'online') return { kind: 'not-found' };
+  if (!t || t.mode !== 'online' || t.ranked !== (input.ranked === true)) return { kind: 'not-found' };
   if (t.status === 'void') return { kind: 'void' };
   if (t.status === 'open' && t.version !== input.serverVersion) return { kind: 'void-now', ticket: t };
   if (t.accountId === accountId) return { kind: 'same-account' };
@@ -379,6 +408,45 @@ const copyTicket = (t: StoredTicket): StoredTicket => ({
   seen: [t.seen[0], t.seen[1]], received: structuredClone(t.received), diverged: t.diverged && { ...t.diverged }, closing: t.closing && structuredClone(t.closing),
 });
 
+/**
+ * One line for a due ticket the sweep could not decide this run (#1331): its settlement failed and was rolled back, the ticket
+ * stays open, and the run goes on with the next ticket. `retry`: a lock conflict, decided by a later run or request. Otherwise a
+ * persistent fault (a rating that cannot be written, say) that needs a look. The ticket id and the error code only.
+ */
+export const logSweepSkip = (ticket: string, e: unknown, retry: boolean, log: (line: string) => void = line => console.error(line)): void => {
+  const code = typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : e instanceof Error ? e.name : 'unknown';
+  log(JSON.stringify({ event: 'sweep-skipped', ticket, why: retry ? 'lock-conflict' : 'error', code }));
+};
+
+/** Faults (runs 30 s apart: 5 minutes) after which the sweep gives up a ticket that never settles. */
+export const SWEEP_MAX_FAILURES = 10;
+/** Tickets the failure count is kept for at once; the oldest goes first, so a burst of faulty tickets cannot grow it. */
+const SWEEP_TRACKED = 1000;
+
+/**
+ * The sweep's failure count per ticket (#1339, review of #1387). Every error of the ticket's settlement adds one, except a lock
+ * conflict (a later run settles it) and a connection fault (it fails the whole run); a settlement clears it. At `max` failures
+ * before a settlement the ticket is given up: one `sweep-gave-up` line, and the sweep
+ * leaves it out from then on, so it no longer takes one of every run's slots. Kept in memory: a restart tries each ticket again,
+ * and a request on the ticket still settles it.
+ */
+export function sweepFailures(max = SWEEP_MAX_FAILURES, log: (line: string) => void = line => console.error(line)) {
+  const failures = new Map<string, number>();
+  return {
+    /** The tickets given up, for the sweep to leave out. */
+    givenUp(): string[] { return [...failures].filter(([, n]) => n >= max).map(([id]) => id); },
+    failed(ticket: string): void {
+      const n = (failures.get(ticket) ?? 0) + 1;
+      failures.delete(ticket);
+      failures.set(ticket, n);
+      if (failures.size > SWEEP_TRACKED) failures.delete(failures.keys().next().value!);
+      if (n === max) log(JSON.stringify({ event: 'sweep-gave-up', ticket, failures: n }));
+    },
+    /** The ticket settled: its count goes. */
+    settled(ticket: string): void { failures.delete(ticket); },
+  };
+}
+
 /** The local two-player idle sides a commit's verified outcome carries; null otherwise. */
 export const idleOf = (input: Pick<CommitInput, 'outcome'>): [boolean, boolean] | null => (input.outcome?.ok && input.outcome.idle) || null;
 
@@ -391,17 +459,30 @@ export function memoryMatchStore(
   wait: () => Promise<void> | undefined = () => undefined,
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
   ledger: LedgerBooker | null = null,
+  ratings: RatingBooker | null = null,
+  endings: EndingCounter | null = null,
 ): MatchStore {
-  const tickets = new Map<string, StoredTicket>();
-  /** Applies a patch; one that settles the ticket books it in the same step (the ledger, #1343). */
-  const write = (t: StoredTicket, patch: TicketPatch, now: number, idle: [boolean, boolean] | null = null): void => {
+  const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
+  /**
+   * Applies a patch; a closing of a two-seat online ticket is counted (#1339), and one that settles the ticket rates a ranked
+   * one (#1331) unless the counted pair is suspicious under `lim`'s rule, and books it (the ledger, #1343) in the same step.
+   * The count is stored and the rating made first: a rating that throws leaves the ticket and the counts as they were, like
+   * the rolled-back PostgreSQL transaction.
+   */
+  const write = (t: StoredTicket, patch: TicketPatch, now: number, lim: EndingLimits, idle: [boolean, boolean] | null = null): void => {
+    const ending = endingOf(t, patch), count = ending && endings ? endings.count(t, ending) : null;
+    const rating = ratingDecision(t, patch, heldPair(count?.pair ?? null, t, patch, lim));
+    if (rating?.kind === 'rate') ratings?.rate(t, rating.result, patch.closedAt ?? now);
+    else if (rating?.kind === 'hold') ratings?.hold(t, patch.closedAt ?? now);
+    count?.commit();
     applyPatch(t, patch);
+    if (rating && rating.kind !== 'rate') logRatingSkip(t, rating.why);
     if (patch.status === 'settled' && patch.result) ledger?.book(t, patch.result, patch.closedAt ?? now, idle);
   };
   /** `versionStep` before a request. */
-  const version = (t: StoredTicket, now: number, serverVersion: string): void => {
+  const version = (t: StoredTicket, now: number, serverVersion: string, lim: EndingLimits): void => {
     const patch = versionStep(t, now, serverVersion);
-    if (patch) write(t, patch, now);
+    if (patch) write(t, patch, now, lim);
   };
   const guard = async (proof: AccountProof, device: string): Promise<void> => { const pending = wait(); if (pending) await pending; authorize(proof, device); };
   return {
@@ -418,7 +499,8 @@ export function memoryMatchStore(
     async join(proof, device, id, input) {
       await guard(proof, device);
       const t = tickets.get(id) ?? null, step = joinStep(t, proof.accountId, input);
-      if (step.kind === 'void-now') { write(step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now); return { kind: 'void' }; }
+      // A void (R0): it counts, but rates nothing, so the rule's thresholds are never read.
+      if (step.kind === 'void-now') { write(step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now, DEFAULT_ENDINGS); return { kind: 'void' }; }
       if (step.kind !== 'bind') return step.kind === 'ok' ? { kind: 'ok', ticket: copyTicket(step.ticket) } : step;
       if (input.profileId !== null && !holdsProfile(collectionOf(proof.accountId), input.profileId)) return { kind: 'unknown-profile' };
       step.ticket.opponentAccountId = proof.accountId;
@@ -427,15 +509,37 @@ export function memoryMatchStore(
       step.ticket.joinedAt = input.now;
       return { kind: 'ok', ticket: copyTicket(step.ticket) };
     },
+    async issueRanked(host, guest, t, joinedAt, maxOpen) {
+      await guard(host.proof, host.device);
+      await guard(guest.proof, guest.device);
+      if (host.proof.accountId === guest.proof.accountId) return { kind: 'same-account' };
+      for (const seat of [host, guest]) if (seat.profileId !== null && !holdsProfile(collectionOf(seat.proof.accountId), seat.profileId)) return { kind: 'unknown-profile' };
+      let open = 0;
+      for (const row of tickets.values()) if (row.accountId === host.proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt) open++;
+      if (open >= maxOpen) return { kind: 'too-many' };
+      const row: StoredTicket = { ...t, ranked: true, profileId: host.profileId, declared: declaredCopy(host.declared), accountId: host.proof.accountId, opponentAccountId: guest.proof.accountId, opponentProfileId: guest.profileId, opponentDeclared: declaredCopy(guest.declared), status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
+      tickets.set(row.id, copyTicket(row));
+      return { kind: 'ok', ticket: copyTicket(row) };
+    },
+    async voidOpen(id, now) {
+      const t = tickets.get(id);
+      if (!t || t.status !== 'open') return false;
+      write(t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now, DEFAULT_ENDINGS);
+      return true;
+    },
+    async ownsProfile(proof, device, profileId) {
+      await guard(proof, device);
+      return holdsProfile(collectionOf(proof.accountId), profileId);
+    },
     async commit(proof, device, id, input0) {
       await guard(proof, device);
       const input = underLock(input0);
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return { kind: 'not-found' };
-      version(t, input.now, input.serverVersion);
+      version(t, input.now, input.serverVersion, input.endings);
       const step = commitStep(t, seat, input);
       if (step.result.kind === 'verify') return { kind: 'verify', ticket: copyTicket(t) };
-      if (step.act === 'write') write(t, step.patch, input.now, idleOf(input));
+      if (step.act === 'write') write(t, step.patch, input.now, input.endings, idleOf(input));
       return step.result;
     },
     async read(proof, device, id) {
@@ -448,9 +552,9 @@ export function memoryMatchStore(
       const now = clock?.() ?? now0;
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return null;
-      version(t, now, serverVersion);
+      version(t, now, serverVersion, endings);
       const patch = statusPatch(t, seat, now, endings);
-      if (patch) write(t, patch, now);
+      if (patch) write(t, patch, now, endings);
       return copyTicket(t);
     },
     async checkpoint(proof, device, id, input0, endings) {
@@ -458,20 +562,27 @@ export function memoryMatchStore(
       const input = underLock(input0);
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return { kind: 'not-found' };
-      version(t, input.now, input.serverVersion);
+      version(t, input.now, input.serverVersion, endings);
       const { patch, result } = checkpointPatch(t, seat, input, endings);
-      if (patch) write(t, patch, input.now);
+      if (patch) write(t, patch, input.now, endings);
       return result;
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
       let n = 0, looked = 0;
+      const givenUp = new Set(failures.givenUp());
       for (const t of tickets.values()) {
         if (looked >= max) break;
-        if (t.status !== 'open' || t.dueAt === null || t.dueAt > now) continue;
+        if (t.status !== 'open' || t.dueAt === null || t.dueAt > now || givenUp.has(t.id)) continue;
         looked++;
         const at = clock?.() ?? now, patch = refreshStep(t, at, serverVersion, endings);
-        if (patch) write(t, patch, at);
-        if (patch?.status) n++;
+        // As on PostgreSQL: a connection fault fails the run; any other error is the ticket's, skipped and counted.
+        try { if (patch) write(t, patch, at, endings); } catch (e) {
+          if (isConnectionFault(e)) throw e;
+          logSweepSkip(t.id, e, false);
+          failures.failed(t.id);
+          continue;
+        }
+        if (patch?.status) { failures.settled(t.id); n++; }
       }
       return n;
     },

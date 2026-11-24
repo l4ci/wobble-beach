@@ -14,11 +14,7 @@ const HTML = `<div id="m-online" hidden>
     <button class="back btn" id="ol-back" data-i18n="menu.back"></button>
     <div class="screentitle head" data-i18n="online.title"></div>
     <div class="olwrap fly d1">
-      <div class="olcard" id="ol-quick-card">
-        <div class="label" data-i18n="online.quick.title"></div>
-        <div class="olhint" data-i18n="online.quick.hint"></div>
-        <button class="go" id="ol-quick" data-i18n="online.quick.go"></button>
-      </div>
+      <div class="olcol">
       <div class="olcard" id="ol-create-card">
         <div class="label" data-i18n="online.create.title"></div>
         <div class="row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="ol-rules"><button class="chip" type="button"></button><button class="chip" type="button"></button></span></div>
@@ -32,10 +28,11 @@ const HTML = `<div id="m-online" hidden>
         <input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="online.join.codePlaceholder" data-i18n-aria-label="online.join.codeAria">
         <button class="go" id="ol-join" data-i18n="online.join.go" disabled></button>
       </div>
+      </div>
     </div>
   </div>`;
 
-export const ONLINE_LOBBY_DEF: ScreenDef = { id: 'm-online', group: 'menu', primary: 'ol-quick' };
+export const ONLINE_LOBBY_DEF: ScreenDef = { id: 'm-online', group: 'menu', primary: 'ol-create' };
 
 /** Turns what was typed into a room code: upper case, only characters the server hands out, at most `ROOM_CODE_LENGTH`. */
 export function normalizeCode(raw: string): string {
@@ -108,11 +105,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const sync = (): void => { code.value = normalizeCode(code.value); join.disabled = !isCompleteCode(code.value); };
   code.addEventListener('input', sync);
   code.addEventListener('keydown', e => { if (e.key === 'Enter' && !join.disabled) join.click(); });
-  const showStatus = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
-  $('ol-quick').addEventListener('click', () => {
-    ctx.actions.online.quick();
-    showStatus();
-  });
+  const showStatus = (): void => { ctx.screens.onlineStatus.openFrom('lobby'); ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
   $('ol-create').addEventListener('click', () => {
     ctx.actions.online.host({ ...rules, custom: { ...custom } });
     showStatus();

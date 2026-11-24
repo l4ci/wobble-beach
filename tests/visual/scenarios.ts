@@ -99,8 +99,9 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         await page.routeWebSocket(/.*/, () => {});
       }
       if (screen === 'modes') await openModes(page);
-      else await openSetup(page, screen === 'room' ? 'online' : screen);
-      if (screen === 'room') await click(page, '#ol-quick');
+      // Online has no tile: the lobby opens from the Online card, Quick-Match (room) starts there too (#1426).
+      else if (screen === 'online' || screen === 'room') { await openModes(page); await click(page, screen === 'room' ? '#oc-quick' : '#oc-friend'); await tick(page, 2); }
+      else await openSetup(page, screen);
       await setViewport(page, layout === 'desktop' ? { width: 1280, height: 800 }
         : layout === 'compact' ? { width: 844, height: 390 } : layout === 'short' ? { width: 844, height: 240 } : { width: 390, height: 844 });
       if (layout === 'short') {
@@ -115,7 +116,7 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         });
       }
       await page.mouse.move(0, 0);
-      await page.addStyleTag({ content: '#m-sub .modebtn{opacity:1;transform:none}' });
+      await page.addStyleTag({ content: '#m-sub :is(.modebtn,.online-card){opacity:1;transform:none}' });
       await tick(page, 1);
     },
   })));
@@ -572,7 +573,7 @@ export const SCENARIOS: Scenario[] = [
     await openModes(page);
     await page.mouse.move(0, 0);
     // capture() disables animations; retain cardIn's final state rather than the initial opacity:0.
-    await page.addStyleTag({ content: '#m-sub .modebtn { opacity: 1; transform: none; }' });
+    await page.addStyleTag({ content: '#m-sub :is(.modebtn, .online-card) { opacity: 1; transform: none; }' });
   } },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
   { ...setup('setup-bot-custom', 'bot'), compare: 'ref', run: async page => {
@@ -682,6 +683,26 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 2);
     },
   },
+  // #1425: the online end after a ranked match, signed in: Nochmal Ranked in place of the locked Rematch.
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: viewport === 'desktop' ? 'online-end-ranked' : 'online-end-ranked-mobile', preset: 'player', viewport, compare: 'ref', cloud: true, signedIn: true,
+    run: async (page) => {
+      await startMatch(page, 'bot');
+      await tick(page, 240);   // past the countdown and the control hints
+      await page.evaluate(() => {
+        const { S } = window.__wbDebug!.core!.host;
+        S.match.phase = 'over'; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]]; S.match.score = [15, 9];
+        S.online.cosmetics[0].name = 'Ann'; S.online.cosmetics[1].name = 'Ben';
+        S.hud.zoomFx = null; S.hud.scoreFx = null;   // no serve banner over the end screen
+        S.mode = 'online'; S.online.side = 0; S.online.phase = 'ended'; S.online.endReason = 'over'; S.online.connectionAlive = true;
+        S.online.conn.ranked = true;
+        window.__tick(2);
+      });
+      await page.waitForFunction(() => document.querySelector<HTMLButtonElement>('#oe-rematch')?.disabled === false);
+      await finishAnimations(page);
+      await tick(page, 2);
+    },
+  })),
   {
     name: 'tournament-overlay',
     preset: 'tournament',

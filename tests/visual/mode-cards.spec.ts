@@ -3,7 +3,7 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { openPlay } from './menu-entry';
 
-const modes = ['bot', 'bots', '2p', 'tournament', 'online'] as const;
+const modes = ['bot', 'bots', '2p', 'tournament'] as const;
 
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
@@ -15,7 +15,7 @@ for (const locale of ['de-DE', 'en-US']) {
       await page.goto('/dist/index.html');
       await openPlay(page);
       await finishAnimations(page);
-      await expect(page.locator('.modebtn .mode-art')).toHaveCount(5);
+      await expect(page.locator('.modebtn .mode-art')).toHaveCount(4);
       await expect(page.locator('.modebtn canvas, .modebtn .pic')).toHaveCount(0);
       const drawn = new Set<string>();
       for (const mode of modes) {
@@ -30,10 +30,10 @@ for (const locale of ['de-DE', 'en-US']) {
           continue;
         }
         if (info.project.use.hasTouch) await card.tap(); else await card.click();
-        const target = mode === 'online' ? '#m-online' : mode === 'tournament' ? '#m-tour' : '#m-step2';
+        const target = mode === 'tournament' ? '#m-tour' : '#m-step2';
         await expect(page.locator(target)).toHaveJSProperty('hidden', false);
         await expect(page.locator(target).getByRole('button').first()).toBeVisible();
-        await page.click(mode === 'online' ? '#ol-back' : mode === 'tournament' ? '#t-back' : '#m-back');
+        await page.click(mode === 'tournament' ? '#t-back' : '#m-back');
         await finishAnimations(page);
       }
       expect(drawn.size, 'every mode tile has its own icon').toBe(modes.length);
@@ -42,7 +42,7 @@ for (const locale of ['de-DE', 'en-US']) {
 }
 
 for (const [width, height] of [[390, 844], [375, 667], [320, 568], [844, 390]] as const) {
-  test(`play screen at ${width}x${height}: banner and five tiles fit, nothing scrolls @desktop @mobile`, async ({ page }) => {
+  test(`play screen at ${width}x${height}: banner, four tiles and the Online card fit, nothing scrolls @desktop @mobile`, async ({ page }) => {
     await page.addInitScript(preset => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     }, PRESETS.player);
@@ -53,7 +53,7 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [844, 390]] a
     await page.evaluate(() => document.fonts.ready);
     const facts = await page.locator('#m-sub').evaluate(root => {
       const cards = root.querySelector<HTMLElement>('.cards')!;
-      const boxes = [...root.querySelectorAll('.modebtn, #weekly-event-toggle')].map(e => e.getBoundingClientRect());
+      const boxes = [...root.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
       const back = root.querySelector('.back')!.getBoundingClientRect();
       return { scrolls: cards.scrollHeight > cards.clientHeight + 1, count: boxes.length,
         cut: boxes.some(b => b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > innerHeight), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom };
@@ -61,7 +61,7 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [844, 390]] a
     expect(facts).toEqual({ scrolls: false, count: 6, cut: false, belowControls: true });
     const geometry = await page.locator('#m-sub .cards').evaluate(cards => {
       const area = cards.getBoundingClientRect();
-      const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle')].map(el => el.getBoundingClientRect());
+      const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
       return { viewportHeight: innerHeight, contentHeight: cards.scrollHeight, availableHeight: cards.clientHeight,
         contentExtent: Math.max(...tiles.map(b => b.bottom)) - area.top,
         tilesNeedingScroll: tiles.filter(b => b.top < area.top - 1 || b.bottom > area.bottom + 1).length };

@@ -1,6 +1,7 @@
 import { isEventPlaylist, isWeeklyEventDescriptor, type EventPlaylist, type WeeklyEventDescriptor } from '../weekly-event';
 /** Room codes: 4 characters, no 0/O/1/I so a code survives being read aloud. */
 import { isIceReply, type IceServerEntry } from './ice';
+import { isMatchTicket, type MatchTicket } from './match';
 import { isObj, lit, opt, str, tagged, variant, type Check } from './check';
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
@@ -18,12 +19,14 @@ export const EVENT_ADMISSION_GRACE_MS = 45_000;
 export const SIGNAL_NAME_MAX = 18;
 export type SignalLang = 'de' | 'en';
 export type SignalRole = 'host' | 'guest';
-export const SIGNAL_ERROR_CODES = ['not-found', 'full', 'too-large', 'bad-request', 'queue-full', 'expired', 'event-expired', 'event-unavailable'] as const;
+export const SIGNAL_ERROR_CODES = ['not-found', 'full', 'too-large', 'bad-request', 'queue-full', 'expired', 'event-expired', 'event-unavailable', 'ranked-pass', 'ranked-failed'] as const;
 export type SignalErrorCode = typeof SIGNAL_ERROR_CODES[number];
 /** Longest seat token a `join` may carry. */
 export const SIGNAL_SEAT_MAX = 64;
 /** Longest build id a `quick` message may carry. */
 export const SIGNAL_BUILD_MAX = 64;
+/** Longest ranked pass a `ranked` message may carry. */
+export const SIGNAL_PASS_MAX = 64;
 
 /** What one side tells the other while they look for a route: a session description or an ICE candidate. */
 export type SignalPayload =
@@ -45,6 +48,8 @@ export type ClientMsg =
   | { t: 'join'; code: string; seat?: string; turnUser?: string }
   /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
   | { t: 'quick'; build: string; turnUser?: string; playlist?: EventPlaylist }
+  /** Ranked queue (#1330): `pass` comes from `matchRankedPass`, single use. Answered with `room` or `joined`, then `ticket`; no playlist. */
+  | { t: 'ranked'; build: string; pass: string; turnUser?: string }
   | { t: 'event-info' }
   | { t: 'playlist'; playlist: EventPlaylist }
   | { t: 'signal'; data: SignalPayload }
@@ -66,6 +71,8 @@ export type ServerMsg =
   | { t: 'playlist'; playlist: WeeklyEventDescriptor; serverTime: number }
   | { t: 'turn'; ice?: IceServerEntry[]; request?: number; turnUnavailable?: 'address' | 'global' }
   | { t: 'peer-left' }
+  /** The ranked ticket of this seat, sent once both seats of a ranked room are paired and the server issued it. */
+  | { t: 'ticket'; ticket: MatchTicket }
   | { t: 'signal'; data: SignalPayload }
   | { t: 'error'; code: SignalErrorCode };
 
@@ -88,6 +95,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   playlist: variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),
   turn: variant({ ice: opt(SIGNAL_ICE), turnUnavailable: opt(lit('address', 'global')), request: opt((v): v is number => Number.isSafeInteger(v) && (v as number) >= 1) }),
   'peer-left': variant({}),
+  ticket: variant({ ticket: isMatchTicket }),
   signal: variant({ data: SIGNAL_PAYLOAD }),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),
 });
@@ -136,6 +144,9 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (playlist === null) return null;
       return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build, ...turnUser, ...(playlist ? { playlist } : {}) } : null;
     }
+    case 'ranked':
+      return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= SIGNAL_PASS_MAX
+        ? { t: 'ranked', build: v.build, pass: v.pass, ...turnUser } : null;
     case 'signal': return SIGNAL_PAYLOAD(v.data) ? { t: 'signal', data: v.data } : null;
     default: return null;
   }

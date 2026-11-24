@@ -1,5 +1,6 @@
 import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
+import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS, newsText, type NewsEntry } from '../../../src/data/news';
 import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
@@ -137,8 +138,9 @@ const homeCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Mode select
-async function mountModes(fixture: FixtureContext, options: ScreenOptions, event = false): Promise<void> {
-  const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), screenModel(fixture, options)]);
+async function mountModes(fixture: FixtureContext, options: ServiceOptions, event = false): Promise<void> {
+  // The service model gives the Online card its online view and emitting online actions.
+  const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
   if (event) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
     model.ctx.weeklyEvent = {
@@ -153,18 +155,100 @@ async function mountModes(fixture: FixtureContext, options: ScreenOptions, event
   modes.render();
 }
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
+const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
 const modeCases: LibraryCase[] = [
   {
-    id: 'mode-select', title: 'Mode select · event banner and tiles', group: 'Screens', description: `The play screen: weekly event banner and five icon tiles, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online'],
+    id: 'mode-select', title: 'Mode select · event banner, tiles and Online card', group: 'Screens', description: `The play screen: weekly event banner, four icon tiles and the Online card, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'],
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
     expectations: [
       { state: 'all-modes', selector: '#m-sub .cards' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
-      ...(['bot', 'bots', '2p', 'tournament', 'online'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
+      ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
+      { state: 'online-card', selector: '#m-sub .cards > .tiles + .online-card #oc-quick', role: 'button' },
     ],
     mount: fixture => mountModes(fixture, {}, true),
+  },
+  {
+    id: 'online-card', title: 'Online card · signed in', group: 'Screens', description: `The Online card under the mode tiles, signed in: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Bestenliste opens the leaderboard (emits leaderboard.open). ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['default'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
+    expectations: [
+      { state: 'default', selector: '.online-card[aria-labelledby="oc-title"] #oc-title', text: () => t('menu.online.title') },
+      { state: 'default', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'default', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.ranked') },
+      { state: 'default', selector: '.online-card #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
+      { state: 'default', selector: '.online-card #oc-leaderboard:enabled', role: 'button', text: () => t('menu.online.leaderboard') },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in' }),
+  },
+  {
+    id: 'online-card-signed-out', title: 'Online card · signed out', group: 'Screens', description: `Accounts on, nobody signed in: Ranked reads "Für Ranked anmelden" and opens sign-in (emits account.open), never the ranked search. Quick-Match stays open to guests. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['signed-out'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view and signed-out account.',
+    expectations: [
+      { state: 'signed-out', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.rankedSignIn') },
+      { state: 'signed-out', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'signed-out', selector: '.online-card #oc-leaderboard:enabled', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-out' }),
+  },
+  {
+    id: 'online-card-lookup', title: 'Online card · account lookup pending', group: 'Screens', description: `Accounts on, the first account lookup has not answered: Ranked reads Ranked but stays disabled until it is known whether to search or to ask for sign-in (rankedStart: wait). Quick-Match stays open. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['lookup-pending'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view and an account lookup that has not settled.',
+    expectations: [
+      { state: 'lookup-pending', selector: '.online-card #oc-ranked:disabled', role: 'button', text: () => t('menu.online.ranked') },
+      { state: 'lookup-pending', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'loading' }),
+  },
+  {
+    id: 'online-card-accounts-off', title: 'Online card · accounts off', group: 'Screens', description: `Without the account service there is no Ranked and no leaderboard link; Quick-Match and Freund einladen stay. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['accounts-off'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture account view with accounts disabled.',
+    expectations: [
+      { state: 'accounts-off', selector: '.online-card #oc-quick:enabled', role: 'button', absent: '.online-card #oc-ranked:not([hidden]), .online-card #oc-leaderboard:not([hidden])' },
+    ],
+    mount: fixture => mountModes(fixture, { accountView: { enabled: false } }),
+  },
+  {
+    id: 'online-card-unreachable', title: 'Online card · server unreachable', group: 'Screens', description: `The last online attempt could not reach the signalling server: Quick-Match, Ranked and Freund einladen are disabled, "Server nicht erreichbar" and "Erneut versuchen" show; the leaderboard link stays. Retry (emits online.retryReach) clears the flag, opens the buttons and focuses Quick-Match. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['unreachable', 'retried'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view with reach unreachable; Retry sets it back to ok.',
+    expectations: [
+      { state: 'unreachable', selector: '.online-card #oc-quick:disabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-ranked:disabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-friend:disabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-leaderboard:enabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-status:not([hidden])', text: () => t('menu.online.unreachable') },
+      { state: 'unreachable', selector: '.online-card #oc-retry:enabled:not([hidden])', role: 'button', text: () => t('menu.online.retry') },
+      { state: 'retried', selector: '.online-card #oc-quick:enabled', act: () => document.querySelector<HTMLButtonElement>('#oc-retry')!.click(), absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'unreachable' } }),
+  },
+  {
+    id: 'online-card-offline', title: 'Online card · browser offline', group: 'Screens', description: `The browser reports no network: the three buttons are disabled, "Keine Internetverbindung" and "Erneut versuchen" show. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['offline'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view with reach offline.',
+    expectations: [
+      { state: 'offline', selector: '.online-card #oc-quick:disabled', role: 'button' },
+      { state: 'offline', selector: '.online-card #oc-status:not([hidden])', text: () => t('menu.online.offline') },
+      { state: 'offline', selector: '.online-card #oc-retry:not([hidden])', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'offline' } }),
+  },
+  {
+    id: 'online-card-search-running', title: 'Online card · search running', group: 'Screens', description: `A search is under way (the card renders behind the search screen): Quick-Match, Ranked and Freund einladen are disabled so no second search starts. No status line. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['search-running'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view with a waiting quick search.',
+    expectations: [
+      { state: 'search-running', selector: '.online-card #oc-quick:disabled', role: 'button', absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },
+      { state: 'search-running', selector: '.online-card #oc-ranked:disabled', role: 'button' },
+      { state: 'search-running', selector: '.online-card #oc-friend:disabled', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }),
   },
   {
     id: 'mode-select-two-player-locked', title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,

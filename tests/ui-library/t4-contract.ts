@@ -31,11 +31,14 @@ export const REQUIRED_ACCOUNT_CASES: Readonly<Record<string, readonly string[]>>
   'replay-viewer': ['paused', 'playing', 'loading', 'seeked', 'marks'],
   'online-lobby': ['default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'],
   'online-status-phases': ['idle', 'waiting', 'connecting', 'found', 'failed'],
-  'online-status-failures': ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable'],
+  'online-status-failures': ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'signin', 'ranked', 'unreachable'],
+  'online-status-ranked': ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error'],
   'online-status-views': ['quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'],
   'online-match-phases': ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'],
   'online-pause-remote': ['menu', 'focus', 'held', 'can-end'],
-  'online-end': ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice'],
+  'online-end': ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'ranked-rated'],
+  'online-end-ranked': ['ranked-again'],
+  'rating-change': ['gain', 'loss', 'first', 'provisional', 'pending', 'unrated', 'unknown'],
   'online-quick-bar': ['searching', 'found'],
 };
 /** Exported domains whose every scanned member must be mapped (prefix of the candidate key after the file). */

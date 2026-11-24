@@ -680,6 +680,7 @@ function t5(): Obligation[] {
 function account4(): Obligation[] {
   const A = `${U}account.ts`, M = `${U}admin.ts`, R = `${U}replays.ts`, V = `${U}replay-viewer.ts`;
   const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, XA = 'src/ui/contracts/account.ts', XM = 'src/ui/contracts/admin.ts', OV = 'src/config/online-view.ts';
+  const LB = `${U}leaderboard.ts`, XL = 'src/ui/contracts/leaderboard.ts';
   return [
     at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
     at(A, 'control:button#account-send', 'submit button', ['anonymous', 'invalid-link-form', 'busy'], ['account-session', 'account-busy']),
@@ -712,7 +713,6 @@ function account4(): Obligation[] {
     at(V, 'control:button#replay-close', 'back button', ['paused'], ['replay-viewer']),
     at(L, 'screen:m-online', 'online lobby', ['default', 'custom-rules'], ['online-lobby']),
     at(L, 'control:button#ol-back', 'back button', ['default'], ['online-lobby']),
-    at(L, 'control:button#ol-quick', 'primary button', ['default'], ['online-lobby']),
     at(L, 'control:button.chip', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
     at(L, 'control:button.chip@2', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
     at(L, 'control:button#ol-create', 'primary button', ['default', 'custom-rules'], ['online-lobby']),
@@ -725,15 +725,19 @@ function account4(): Obligation[] {
     at(S, 'control:button#os-standard', 'Standard quick match', ['event-search', 'event-no-opponent', 'event-found'], ['online-event-status']),
     at(S, 'control:button#os-bot', 'primary button', ['quick-alternatives'], ['online-status-views']),
     at(S, 'control:button#os-reload', 'primary button', ['version'], ['online-status-failures']),
+    at(S, 'control:button#os-quick-instead', 'Quick instead', ['ranked-waiting-30'], ['online-status-ranked']),
+    at(S, 'control:button#os-signin', 'primary button', ['signin'], ['online-status-failures']),
+    at(S, 'control:button#os-retry', 'primary button', ['unreachable'], ['online-status-failures']),
     at(P, 'control:button#op-end', 'overlay button', ['can-end'], ['online-pause-remote']),
     at(Q, 'control:button#oq-play', 'overlay button', ['found'], ['online-quick-bar']),
     at(Q, 'control:button#oq-cancel', 'overlay button', ['searching', 'found'], ['online-quick-bar']),
-    at(E, 'control:button#oe-rematch', 'overlay button', ['rematch-available', 'rematch-requested', 'connection-lost'], ['online-end']),
+    at(E, 'control:button#oe-rematch', 'overlay button', ['rematch-available', 'rematch-requested', 'connection-lost', 'ranked-no-rematch'], ['online-end']),
+    at(E, 'control:button#oe-rematch', 'overlay button', ['ranked-again'], ['online-end-ranked']),
     at(E, 'control:button#oe-newroom', 'overlay button', ['connection-lost'], ['online-end']),
     at(E, 'control:button#oe-leave', 'overlay button', ['rematch-available'], ['online-end']),
     ...same(S, 'StatusModel.kind', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'status kind', 'online-status-phases'),
     ...same(OV, 'OnlineConnPhase', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'connection phase', 'online-status-phases'),
-    ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable'], 'connection failure', 'online-status-failures'),
+    ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin', 'unreachable'], 'connection failure', 'online-status-failures'),
     ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
     ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
     ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
@@ -749,6 +753,11 @@ function account4(): Obligation[] {
     ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
     ...same(XM, 'AdminView.accountsStatus', ['idle', 'loading', 'ready', 'error', 'denied'], 'account list status', 'admin-accounts'),
     ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied'], 'admin status', 'admin-status'),
+    // Leaderboard (#1334): every LeaderboardView status has a same-named state of the leaderboard case.
+    at(LB, 'screen:m-leaderboard', 'leaderboard screen', ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
+    at(LB, 'control:button#lb-retry', 'retry button', ['error'], ['leaderboard']),
+    at(`${U}profile.ts`, 'control:button#pf-rank', 'header rank button', ['default', 'focus'], ['profile-rank']),
+    ...same(XL, 'LeaderboardView.status', ['off', 'signin', 'loading', 'ready', 'error'], 'leaderboard status', 'leaderboard'),
     ...same('src/storage/replay-codec.ts', 'ReplayVerdict', ['ok', 'checksum', 'invalid'], 'replay verdict', 'replays-verdict'),
   ];
 }
@@ -796,7 +805,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}online-end.ts`, 'ui-module', 'online end module', ['rematch-available', 'event-rematch', 'event-new-week'], ['online-end', 'online-event-end', 'online-event-end-expired']),
   // Module obligations catch text-only producers too; detailed occurrences below still govern variants.
   ...([
-    ['account', 'account-session', 'anonymous'], ['admin', 'admin-status', 'ready'],
+    ['account', 'account-session', 'anonymous'], ['admin', 'admin-status', 'ready'], ['leaderboard', 'leaderboard', 'ready'],
     ['control-hint', 'control-hint', 'keyboard'], ['credits', 'credits', 'default'],
     ['game-over', 'game-over-awards', 'one-award'], ['inventory', 'wardrobe-owned', 'owned'],
     ['inventory-model', 'wardrobe-owned', 'owned'],
@@ -820,7 +829,7 @@ export const obligations: readonly Obligation[] = [
     ['device-icons', 'registry-devices', 'mouse'], ['rule-icons', 'pause-overview', 'custom-rules'],
     ['device-options', 'settings-default', 'default'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'],
     ['icon-tooltip', 'icon-tooltip', 'hover'], ['gold-chip', 'wardrobe-sheet', 'sheet-gold'],
-    ['input-selection', 'setup-local-two', 'input-free'], ['level-ring', 'level-ring', 'partial'],
+    ['input-selection', 'setup-local-two', 'input-free'], ['level-ring', 'level-ring', 'partial'], ['rating-change', 'rating-change', 'gain'],
     ['lock-reason', 'mode-select-two-player-locked', '2p-locked'], ['login-code', 'account-code', 'code-field'],
     ['logo', 'menu-brand', 'home'], ['mode-icons', 'foundation-mode-icons', 'bot'], ['match-status', 'canvas-hud', 'accessibility-description'],
     ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open'],
@@ -881,7 +890,27 @@ export const obligations: readonly Obligation[] = [
   // --- Mode select ---
   at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes'], ['mode-select']),
   at(`${U}mode-select.ts`, 'control:button#m-sub-back', 'back button', ['all-modes'], ['mode-select']),
-  at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament', 'online'], ['mode-select', 'mode-select-two-player-locked']),
+  at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament'], ['mode-select', 'mode-select-two-player-locked']),
+  // Online card (#1426): Quick-Match and Freund einladen under the tiles.
+  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out', 'accounts-off'], ['online-card', 'online-card-signed-out', 'online-card-accounts-off'])),
+  // Ranked and the leaderboard link (#1426 T2): signed in, signed out (Ranked opens sign-in); not rendered with accounts off.
+  ...['control:button#oc-ranked', 'control:button#oc-leaderboard'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out'], ['online-card', 'online-card-signed-out'])),
+  at(`${C}online-card.ts`, 'state:OnlineCardModel.state.default', 'online card state', ['default'], ['online-card']),
+  at(`${C}online-card.ts`, 'state:OnlineCardModel.state.signed-out', 'online card state', ['signed-out'], ['online-card-signed-out']),
+  at(`${C}online-card.ts`, 'state:OnlineCardModel.state.accounts-off', 'online card state', ['accounts-off'], ['online-card-accounts-off']),
+  // Server reach and a running search (#1426 T3): the three buttons are disabled; offline and unreachable show the status line and Retry.
+  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend', 'control:button#oc-ranked', 'control:button#oc-leaderboard'].map(id => at(`${C}online-card.ts`, id, 'online card', ['unreachable', 'offline', 'search-running'], ['online-card-unreachable', 'online-card-offline', 'online-card-search-running'])),
+  at(`${C}online-card.ts`, 'control:button#oc-retry', 'online card retry', ['unreachable', 'offline', 'retried'], ['online-card-unreachable', 'online-card-offline']),
+  ...(['offline', 'unreachable', 'search-running'] as const).map(state => at(`${C}online-card.ts`, `state:OnlineCardModel.state.${state}`, 'online card state', [state], [`online-card-${state}`])),
+  at('src/config/online-view.ts', 'state:OnlineReach.ok', 'online card reach', ['default'], ['online-card']),
+  // The one rule for whether a ranked search can start (#1425): the Online card and Nochmal Ranked on the online end screen.
+  at(`${C}online-card.ts`, 'control:button#oc-ranked', 'online card', ['lookup-pending'], ['online-card-lookup']),
+  at(`${C}online-card.ts`, 'state:RankedStart.hidden', 'ranked start rule', ['accounts-off'], ['online-card-accounts-off']),
+  at(`${C}online-card.ts`, 'state:RankedStart.wait', 'ranked start rule', ['lookup-pending'], ['online-card-lookup']),
+  at(`${C}online-card.ts`, 'state:RankedStart.sign-in', 'ranked start rule', ['signed-out'], ['online-card-signed-out']),
+  at(`${C}online-card.ts`, 'state:RankedStart.blocked', 'ranked start rule', ['unreachable', 'offline'], ['online-card-unreachable', 'online-card-offline']),
+  at(`${C}online-card.ts`, 'state:RankedStart.search', 'ranked start rule', ['default', 'ranked-again'], ['online-card', 'online-end-ranked']),
+  ...(['offline', 'unreachable'] as const).map(reach => at('src/config/online-view.ts', `state:OnlineReach.${reach}`, 'online card reach', [reach], [`online-card-${reach}`])),
 
   // --- Match setup ---
   at(`${U}match-setup.ts`, 'screen:m-step2', 'setup screen', ['bot', 'bots', 'local-two', 'tournament-match', 'custom-rules', 'vs-name-line', 'vs-detail-line', 'vs-two-names'], ['setup-bot', 'setup-bots', 'setup-local-two', 'setup-tournament-match', 'setup-custom-rules', 'setup-vs-bot-names', 'setup-vs-two-names']),
@@ -929,6 +958,11 @@ export const obligations: readonly Obligation[] = [
   at(`${U}profile.ts`, 'control:input#pf-name', 'name field', ['settings'], ['profile-settings']),
   at(`${U}profile.ts`, 'control:button#pf-rnd', 'random-name button', ['settings'], ['profile-settings']),
   at(`${U}profile.ts`, 'control:select#pf-country', 'country select', ['settings'], ['profile-settings']),
+  at(`${U}profile.ts`, 'control:select#pf-board-profile', 'leaderboard profile select', ['board-picker', 'board-loading', 'board-error'], ['profile-board', 'profile-board-loading', 'profile-board-error']),
+  at('src/ui/contracts/board.ts', 'state:BoardView.status.off', 'leaderboard status', ['board-signed-out'], ['profile-board-signed-out']),
+  at('src/ui/contracts/board.ts', 'state:BoardView.status.loading', 'leaderboard status', ['board-loading'], ['profile-board-loading']),
+  at('src/ui/contracts/board.ts', 'state:BoardView.status.ready', 'leaderboard status', ['board-visible', 'board-hidden'], ['profile-board', 'profile-board-hidden']),
+  at('src/ui/contracts/board.ts', 'state:BoardView.status.error', 'leaderboard status', ['board-error'], ['profile-board-error']),
 
   // --- Settings ---
   at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages', 'locale-review'], ['settings-default', 'settings-eight-languages', 'settings-locale-review']),
@@ -1048,6 +1082,8 @@ export const obligations: readonly Obligation[] = [
   // Prices are computed from the central tiers; the legend exercises every registry member.
   ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITIES.${rarity}`, 'rarity tier', [`rarity-${rarity}`], ['shop-rarity-help'])),
   ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
+  ...['play', 'lobby'].map(from => exclusion(`${U}online-status.ts#state:OnlineStatusOrigin.${from}`, 'Search origin recorded by openFrom(); it only selects the screen the direct-entry Back returns to (m-sub or m-online). The status markup is identical for every origin.')),
+  ...['profile', 'play', 'direct'].map(from => exclusion(`src/ui/context.ts#state:LeaderboardFrom.${from}`, 'Opener remembered by the leaderboard screen; it only selects where Back returns (closeParent and the direct-entry fallback). The leaderboard markup is identical for every opener.')),
   ...['step1', 'step2', 'tour'].map(from => exclusion(`src/ui/context.ts#state:ProfileFrom.${from}`, 'Opener recorded by showProfile(); it only selects the screen Close returns to and the leave side effects. The profile markup is identical for every opener.')),
   ...['tour', 'onboarding', 'profile', 'tournamentSetup', 'settings', 'onlineLobby', 'matchSetup'].map(owner => exclusion(`src/ui/menu-nav.ts#state:ChipOwner.${owner}`, 'Return value of chipOwner() choosing which owning screen re-renders after a chip click. Chip markup is identical in every owner and is shown by that owner\'s own case.')),
   ...['menu', 'overlay'].map(group => exclusion(`src/ui/router.ts#state:ScreenGroup.${group}`, 'Router grouping that decides which sibling panel is hidden on show(); it has no markup, and every panel is covered by its own screen case.')),
@@ -1124,7 +1160,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
   kase('home-account-signed-in', 'account-signed-in'),
   // mode select and setup
-  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
+  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('online-card-lookup', 'lookup-pending'), kase('online-card-signed-out', 'signed-out'), kase('online-card-accounts-off', 'accounts-off'), kase('online-card-unreachable', 'unreachable', 'retried'), kase('online-card-offline', 'offline'), kase('online-card-search-running', 'search-running'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
@@ -1135,6 +1171,8 @@ export const caseDecls: readonly CaseDecl[] = [
   // profile, credits, wardrobe, shop
     kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'no-stats-button'),
+  kase('profile-board', 'board-visible', 'board-picker'), kase('profile-board-hidden', 'board-hidden'), kase('profile-board-loading', 'board-loading'), kase('profile-board-error', 'board-error'), kase('profile-board-signed-out', 'board-signed-out'),
+  kase('profile-rank', 'default', 'focus'),
   kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-icons', ...STAT_ICON_NAMES.map(n => `icon-${n}`), ...STAT_NAMES.map(n => `stat-${n}`), ...STAT_GROUP_NAMES.map(n => `group-${n}`), 'groups'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done'),
   kase('stats-achievement-claim', 'row-claimable', 'tier-gold', 'unpaid', 'claimed', 'claim-focus', 'pause-no-claim'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
   kase('stats-seasonal-wardrobe', 'seasonal-excluded'),
@@ -1181,17 +1219,20 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('account-save-status', 'disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),
   kase('save-conflict', 'selection', 'confirm', 'tab'),
   kase('admin-accounts', 'ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'), kase('admin-tracking', 'recorded', 'zero', 'unavailable', 'older-server'), kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'), kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value'),
+  kase('leaderboard', 'off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name'), kase('leaderboard-hidden', 'hidden'),
   kase('replays-empty', 'empty'), kase('replays-one', 'one'), kase('replays-long', 'long'), kase('replays-list', 'playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'),
   kase('replays-verdict', 'ok', 'checksum', 'invalid'), kase('replays-share-denied', 'clipboard-denied'),
   kase('replays-share-too-large', 'too-large'), kase('replays-share-try-later', 'try-later'),
   kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks'),
   kase('online-lobby', 'default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'),
   kase('online-status-phases', 'idle', 'waiting', 'connecting', 'found', 'failed'),
-  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable'),
+  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'unreachable', 'signin'),
+  kase('online-status-ranked', 'ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error'),
   kase('online-status-views', 'quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'),
   kase('online-match-phases', 'idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'),
   kase('online-pause-remote', 'menu', 'focus', 'held', 'can-end'),
-  kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice'),
+  kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'ranked-rated'),
+  kase('rating-change', 'gain', 'loss', 'first', 'provisional', 'pending', 'unrated', 'unknown'),
   kase('online-quick-bar', 'searching', 'found'),
   // chrome, online AFK and canvas
   kase('pause-overview', 'bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'),
@@ -1208,6 +1249,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'), kase('board-hosts', 'narrow', 'default', 'wide', 'title-text'),
   kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
   kase('online-turn-unavailable', 'relay-unavailable'),
+  kase('online-end-ranked', 'ranked-again'),
   kase('online-end-departure', 'departure-win', 'departure-loss'),
   kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'),
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse'),

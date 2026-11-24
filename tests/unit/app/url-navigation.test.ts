@@ -303,13 +303,16 @@ describe('route parsing and history transactions', () => {
 });
 
 describe('closeParent', () => {
-  const base = { statsFrom: 'home', profileFrom: 'step1' as const, matchSetupRoute: '/play/bot', pauseRoute: '/match/bot/pause', profileClosesToOpener: true };
+  const base = { statsFrom: 'home', profileFrom: 'step1' as const, leaderboardFrom: 'direct' as const, matchSetupRoute: '/play/bot', pauseRoute: '/match/bot/pause', profileClosesToOpener: true };
   it.each([['step1', ''], ['step2', '/play/bot'], ['tour', '/play/tournament']] as const)('sends Profile Close from %s to the opener route', (profileFrom, route) => {
     expect(closeParent({ ...base, button: 'pf-back', profileFrom })).toBe(route);
   });
   it('sends Stats Close from the pause list back to the pause route, whatever chip is open', () => {
     expect(closeParent({ ...base, button: 'st-back', statsFrom: 'pause' })).toBe('/match/bot/pause');
     expect(closeParent({ ...base, button: 'st-back', statsFrom: 'home' })).toBe('');
+  });
+  it.each([['play', '/play'], ['direct', '/play/online'], ['profile', undefined]] as const)('sends leaderboard Back opened from %s to %s (#1388, #1426; undefined = one step back onto the profile entry)', (leaderboardFrom, route) => {
+    expect(closeParent({ ...base, button: 'lb-back', leaderboardFrom })).toBe(route);
   });
   it('keeps one-step Back when a profile close rule applies', () => {
     expect(closeParent({ ...base, button: 'pf-back', profileClosesToOpener: false })).toBeUndefined();

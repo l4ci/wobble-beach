@@ -106,9 +106,15 @@ For ranked matches your game sends the server the log of your inputs. The server
 
 Legal basis: Art. 6 (1) (b) GDPR; for preventing cheating Art. 6 (1) (f) GDPR.
 
+For online matches between two accounts, the server counts how the matches end. It keeps counters per account and per pair of accounts: how often the two have played each other, how the matches ended (normally or suspiciously, for example because a player left the match or did not send a complete input log) and how many suspicious ranked results count against each of the two. The counters serve to detect arranged or manipulated results, so that ratings stay fair (section 15). The counters of an account are deleted with the account, the counters of a pair as soon as either of the two accounts is deleted. Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is a fair rating without cheating.
+
 ## 7. Leaderboard and profile name
 
-If you take part in ranked online duels, your profile name, your look in the game and your rating appear on the public leaderboard. Choose a name that does not identify you if you do not want to be recognised. In the profile settings you can turn off your listing on the leaderboard.
+From your first ranked match, your account has a rating under the Elo system. It changes only through ranked online duels whose result the server has verified (section 6). For each ranked online duel the server stores your rating before and after the match, or that your rating did not change. The end screen uses this to show you the change. Only your account reads these entries; they are deleted with the account.
+
+If you are signed in, the server stores an entry for the leaderboard: name and flag of the profile you choose for it in the profile settings, otherwise of your active profile. If you are among the first 100, all signed-in players see on the leaderboard your rank, this name, this flag, your rating, the number of your ranked matches and whether your rating is still provisional. You always see your own entry with your rank there, also outside the first 100. The leaderboard does not show your e-mail address, your account ID or your look in the game. Choose a name that does not identify you if you do not want to be recognised.
+
+In the profile settings you can hide yourself from the leaderboard. Your entry then does not appear there. Your rating keeps counting; you see it and the number of your matches, but no rank. Rating and entry are deleted with the account.
 
 Legal basis: Art. 6 (1) (b) GDPR.
 
@@ -131,7 +137,7 @@ You can delete your account yourself in the game. You confirm the deletion throu
 
 ## 11. Recipients
 
-Your data goes only to the processors named above (hosting, e-mail sending). I do not sell data and do not pass it on for advertising.
+Your data goes only to the processors named above (hosting, e-mail sending) and, as described in sections 7 and 8, to other players. I do not sell data and do not pass it on for advertising.
 
 ## 12. Your rights
 
@@ -153,9 +159,9 @@ Wobble Beach is not aimed at children under 16. If you are younger, ask your par
 
 ## 15. Automated decisions
 
-There is no automated decision-making within the meaning of Art. 22 GDPR.
+A fixed rule decides, without human review of the individual case, whether a ranked result changes your rating. It is based on the counters from section 6. If many suspicious results count against an account in its ranked matches against the same opponent, and they make up a large share of those matches, the account counts as suspicious for that pair. If it wins a ranked match against that opponent, the rating of neither player changes. The rule does not block any account and restricts nothing else. If you think such a decision is wrong, write to [admin@volkerotto.net](mailto:admin@volkerotto.net). It is not a decision with legal or similarly significant effect within the meaning of Art. 22 GDPR.
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 22 November 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 24 November 2026.
 `;

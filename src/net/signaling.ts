@@ -8,6 +8,8 @@ export interface Signaling {
   onMessage(cb: (msg: ServerMsg) => void): () => void;
   /** Once, when the connection ends for any reason, including a failed open. */
   onClose(cb: () => void): () => void;
+  /** Once, when the socket opens; never for a socket that could not be opened. A late listener on an open socket still hears it. */
+  onOpen(cb: () => void): () => void;
   close(): void;
 }
 
@@ -17,9 +19,15 @@ export function connectSignaling(url: string): Signaling {
   const queue: string[] = [];
   const messageCbs = new Set<(msg: ServerMsg) => void>();
   const closeCbs = new Set<() => void>();
-  let closed = false;
+  const openCbs = new Set<() => void>();
+  let closed = false, opened = false;
 
-  ws.addEventListener('open', () => { for (const raw of queue.splice(0)) ws.send(raw); });
+  ws.addEventListener('open', () => {
+    opened = true;
+    for (const raw of queue.splice(0)) ws.send(raw);
+    for (const cb of [...openCbs]) cb();
+    openCbs.clear();
+  });
   ws.addEventListener('message', e => {
     const msg = typeof e.data === 'string' ? parseServerMsg(e.data) : null;
     if (msg) for (const cb of [...messageCbs]) cb(msg);
@@ -43,6 +51,11 @@ export function connectSignaling(url: string): Signaling {
       if (closed) { queueMicrotask(cb); return () => {}; }
       closeCbs.add(cb);
       return () => { closeCbs.delete(cb); };
+    },
+    onOpen(cb) {
+      if (opened) { queueMicrotask(cb); return () => {}; }
+      openCbs.add(cb);
+      return () => { openCbs.delete(cb); };
     },
     close() { ws.close(); },
   };

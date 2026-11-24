@@ -77,10 +77,18 @@ export interface EndingLimits {
   /** Ticks a client may have played: (server ms since the join) × `tickHz` / 1000 × `rateSlack` + `allowanceTicks`. */
   rateSlack: number;
   allowanceTicks: number;
+  /**
+   * The suspicious-pair rule (#1339, `ending-counts.ts`): an account is suspicious in a pair once at least `suspectMin` of the
+   * pair's ranked suspect results count against it (its one-receipt wins, its departures) and they make up at least
+   * `suspectShare` of the pair's ranked results. A ranked result whose winner is suspicious changes no Elo. With 8 and 0.6 no
+   * account of an honest pair whose endings are up to one in five suspect ever trips it (AC-3, `test/ending-counts.test.ts`).
+   */
+  suspectMin: number;
+  suspectShare: number;
 }
 export const DEFAULT_ENDINGS: EndingLimits = {
   objectionMs: 90_000, silenceMs: 90_000, pendingMaxMs: 30_000, decideMaxMs: 600_000, maxTailTicks: 240,
-  afkMs: 30_000, afkSlackMs: 1_000, rateSlack: 1.05, allowanceTicks: 300,
+  afkMs: 30_000, afkSlackMs: 1_000, rateSlack: 1.05, allowanceTicks: 300, suspectMin: 8, suspectShare: 0.6,
 };
 
 /** Ticks per second of the ticket's match: 60 × the rules' speed (turbo 1.25, custom 0.75 to 1.5). */
@@ -133,7 +141,8 @@ const pend = (t: Pick<StoredTicket, 'received'>, q: 0 | 1, now: number, lim: End
 /** The ticket's first evidence + `decideMaxMs`: stored once, so nothing a seat sends later moves or removes it; null without evidence. */
 const capOf = (t: Pick<StoredTicket, 'evidenceAt'>, lim: EndingLimits): number | null => (t.evidenceAt === null ? null : t.evidenceAt + lim.decideMaxMs);
 /** The one finished log, when exactly one seat sent one. */
-function oneFinished(t: Pick<StoredTicket, 'ends'>): 0 | 1 | null {
+/** The one seat whose stored log is finished; null with none or two. */
+export function oneFinished(t: Pick<StoredTicket, 'ends'>): 0 | 1 | null {
   const f0 = !!t.ends[0]?.finished, f1 = !!t.ends[1]?.finished;
   return f0 === f1 ? null : f0 ? 0 : 1;
 }
@@ -232,7 +241,8 @@ export function decide(t: StoredTicket, now: number, lim: EndingLimits): Decisio
     for (const s of [0, 1] as const) {
       const o = otherOf(s), e = t.ends[s];
       if (!e || !outlasted(t, o, lim) || pend(t, o, now, lim)) continue;
-      const closing: Closing = untouched(e.end.evidence) ? { status: 'void', reason: 'untouched' } : { status: 'settled', result: resultAt(t, e.end, s, { ending: 'departure' }), from: s };
+      // A ranked departure is a loss at any score, also 0:0 (#1332, D1 on #88); other tickets void a scoreless one.
+      const closing: Closing = untouched(e.end.evidence) && !t.ranked ? { status: 'void', reason: 'untouched' } : { status: 'settled', result: resultAt(t, e.end, s, { ending: 'departure' }), from: s };
       return { closing, record: recordOf(t, 5, o) };
     }
   }

@@ -1,6 +1,8 @@
 import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
+import type { BoardUi } from '../contracts/board';
+import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import { COLORS } from '../../data/colors';
 import { countries, flagCode } from '../../data/countries';
 import { levelProgress, nextMilestone } from '../../profile/economy';
@@ -8,6 +10,7 @@ import { itemLabel } from '../item-label';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
 import { chips, renderChipLabel, type ChipOption } from '../components/chips';
+import { toggleSwitch } from '../components/toggle-switch';
 import { tabRow } from '../components/tab-row';
 import { toast } from '../components/toast';
 import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confirm';
@@ -27,6 +30,10 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
         <div class="row" id="pf-switchrow"><span class="rl" data-i18n="screens.profile.profiles"></span><span class="chips" id="pf-switch"></span></div>
         <div class="row prow"><label class="rl" for="pf-name" data-i18n="screens.common.name"></label><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select><span class="flag-preview" id="pf-flag" aria-hidden="true"></span></div>
+        <div class="row" id="pf-board-headrow" hidden><span class="rl" data-i18n="screens.profile.boardTitle"></span></div>
+        <div class="row" id="pf-board-profilerow" hidden><label class="rl" id="l-board-profile" for="pf-board-profile" data-i18n="screens.profile.boardProfile"></label><select id="pf-board-profile"></select></div>
+        <div class="row" id="pf-board-hiddenrow" hidden><span class="rl" id="l-board-hidden" data-i18n="screens.profile.boardHidden"></span><span class="swhost" id="pf-board-hidden"></span></div>
+        <div class="row" id="pf-board-hintrow" hidden><span id="pf-board-hint" data-i18n="screens.profile.boardHiddenHint"></span></div>
       </div>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="actions">
@@ -36,12 +43,20 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
     </div>`;
 
 /** Kopfzeile des Profils: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
-export function profileHeader(profile: Profile, xp: number): string {
+/** `rank`: the leaderboard position, shown only when given, as a button that opens the leaderboard. */
+export function profileHeader(profile: Profile, xp: number, rank?: number | null): string {
   const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10, m = nextMilestone(level);
   return `${levelRing(xp, 56)}<div class="meta"><span class="name">${esc(profile.name)} ${flagOf(profile.country)}</span>`
+    + (typeof rank === 'number' ? `<button type="button" id="pf-rank" class="pf-rank">${esc(t('screens.profile.rank', { rank }))}</button>` : '')
     + `<div class="xpbar"><i style="width:${pct}%"></i></div>`
     + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div>`
     + `<div class="xpline milestone">${t('screens.profile.milestone', { level: m.level, reward: esc(m.item ? itemLabel(m.item) : t('screens.common.gold', { n: m.gold })) })}</div></div>`;
+}
+
+/** The leaderboard rank the profile header shows: only for the board profile while the account is listed. */
+export function profileRank(view: LeaderboardView | null, boardProfileId: string | null, profileId: string): number | null {
+  const me = view?.reply?.me;
+  return me?.state === 'listed' && boardProfileId === profileId ? me.row.rank : null;
 }
 
 /** Title of the player overlay: the pill header names the player; purist mode has no pill and shows "Spieler". */
@@ -115,14 +130,20 @@ export interface ProfileHandle extends ScreenHandle {
   close(): void;
   /** Re-render the Konto tab after an account change, only while it is visible. */
   renderAccount(): void;
+  /** Repaint the leaderboard controls after the board entry changed, only while the settings tab is visible. */
+  renderBoard(): void;
+  /** Repaint the header (level, rank) after the leaderboard changed, only while the profile is visible. */
+  renderHead(): void;
   /** Run close cleanup without navigating or rendering the originating setup. */
   leave(): void;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ProfilePorts extends AccountPorts {
+  board?: BoardUi;
+  leaderboard?: LeaderboardUi;
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1'>;
+  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard'>;
   profileActions: Pick<ProfileActions, 'create' | 'deleteActive' | 'refreshButton' | 'setCountry' | 'setName' | 'switchTo'>;
   query: Pick<SessionQuery, 'features' | 'phase'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onboarding' | 'tournamentSetup'>;
@@ -137,6 +158,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   const accountOn = () => !!ctx.account?.view.enabled;
   let pfTab: ProfileTab = 'settings', pfDirty = false, active = false;
   let profileFrom: ProfileFrom = 'step1';
+  let shownHead: string | null = null;
 
   /** Texte, die von der Sprache abhängen (Titel, Schließen-Knopf, Löschen-Satz). */
   function renderTabTexts(): void {
@@ -147,7 +169,11 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   function renderHead(): void {
     const on = ctx.query.features.progression && !!s.profile;   // Puristen-Modus: keine Level-Kopfzeile
     $('pf-head').style.display = on ? '' : 'none';
-    if (on) $('pf-head').innerHTML = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0);
+    if (!on) return;
+    const rank = profileRank(ctx.leaderboard?.view() ?? null, ctx.board?.view().boardProfileId ?? null, s.profile!.id);
+    const head = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0, rank);
+    // Identical markup keeps its nodes (a leaderboard refresh re-renders the header): WebKit drops a click whose pressed node was replaced.
+    if (head !== shownHead) { shownHead = head; $('pf-head').innerHTML = head; }
   }
   /** One tab per available pane; the row is repainted in place, so focus survives a tab switch. */
   function renderTabs(): void {
@@ -179,6 +205,20 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     if (document.activeElement !== $('pf-name')) $<HTMLInputElement>('pf-name').value = profile.name;
     renderCountrySelect($<HTMLSelectElement>('pf-country'), profile.country, $('pf-flag'));
     renderHead();
+    renderBoard();
+  }
+  /** The leaderboard group of the settings tab: only for a signed-in account whose collection is in place. */
+  function renderBoard(): void {
+    const board = ctx.board, view = board?.view();
+    const on = !!board && !!view && view.status !== 'off' && s.profiles.length > 0;
+    for (const id of ['pf-board-headrow', 'pf-board-profilerow', 'pf-board-hiddenrow', 'pf-board-hintrow']) $(id).hidden = !on;
+    if (!board || !view || !on) return;
+    const sel = $<HTMLSelectElement>('pf-board-profile');
+    sel.innerHTML = ''; for (const p of s.profiles) sel.add(new Option(p.name, p.id, false, p.id === (view.boardProfileId ?? s.profile?.id)));
+    sel.disabled = view.status !== 'ready' || view.saving;
+    toggleSwitch($('pf-board-hidden'), view.hidden, v => {
+      void board.setHidden(v).catch(() => { toast(t('screens.profile.boardError')); renderBoard(); });
+    }, { labelledBy: 'l-board-hidden', disabled: view.status !== 'ready' || view.saving });
   }
   /** `entered`: the overlay was just shown, so an account tab reads its session even without a tab change. */
   function setProfileTab(next: ProfileTab, entered = false): void {
@@ -199,6 +239,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     profileFrom = from; pfDirty = false; active = true;
     if (s.profile) $<HTMLInputElement>('pf-name').value = s.profile.name;
     ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab, true);
+    void ctx.leaderboard?.refresh();   // the rank in the header; the server reads the board live, so a settled match shows here
   }
   function reopenProfile(tab: ProfileTab = 'settings'): void {
     if (!active) { showProfile('step1', tab); return; }
@@ -226,6 +267,11 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector<HTMLButtonElement>('.chip.on'); if (on) renderChipLabel(on, personOption(s.profile!.id, s.profile!.name)); pfDirty = true; } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; showFlagPreview($('pf-flag'), v); ctx.profileActions.setCountry(v); });
+  // The rank is re-rendered with the header, so the click is taken on the stable header element.
+  $('pf-head').addEventListener('click', e => { if ((e.target as Element | null)?.closest?.('#pf-rank')) ctx.actions.openLeaderboard('profile'); });
+  $('pf-board-profile').addEventListener('change', e => {
+    void ctx.board?.choose((e.target as HTMLSelectElement).value).catch(() => toast(t('screens.profile.boardError'))).finally(renderBoard);
+  });
   // The sentence names the profile as it is now, so a rename without a re-render is covered.
   $('pf-del').addEventListener('click', renderTabTexts);
   setupConfirm('pf-del', 'screens.profile.deleteGo', () => {
@@ -240,6 +286,8 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   }, { box: 'pf-del-box' });
   applyI18n(el);
   const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, reopen: reopenProfile, setTab: setProfileTab, tab: () => pfTab, from: () => profileFrom,
-    close: closeProfile, leave: leaveProfile, renderAccount: () => { if (!el.hidden && pfTab === 'account') accountTab.render(); } };
+    close: closeProfile, leave: leaveProfile, renderAccount: () => { if (!el.hidden && pfTab === 'account') accountTab.render(); },
+    renderBoard: () => { if (!el.hidden && pfTab === 'settings') renderBoard(); },
+    renderHead: () => { if (!el.hidden) renderHead(); } };
   return handle;
 }

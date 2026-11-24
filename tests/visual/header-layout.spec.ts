@@ -36,7 +36,7 @@ async function settle(page: Page) {
 }
 
 const screens = [
-  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '.modebtn[data-mode="online"]' },
+  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '.online-card' },
   { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
   // Match setup is a card (#1441): the card scrolls inside #cardwrap, the VS bar heads it and its X is the back control.
@@ -110,6 +110,33 @@ for (const mode of ['bot', '2p', 'tournament']) {
   });
 }
 
+// #1330 review: with the Ranked card the desktop lobby's frame cut "Raum erstellen" through its button. Geometry, not pixels:
+// at 1280x800, without scrolling, every primary button of the lobby and the card around it are wholly inside the viewport and
+// inside the visible part of the cards' scroll frame, and a click at the button's centre reaches it. 960x780 is the smallest
+// viewport of the two-column layout (online.css), so its boundary is held too.
+for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online lobby: every primary button and its card are fully inside the ${width}x${height} frame @desktop @mobile`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height });
+  await boot(page);
+  await openPlay(page);
+  await page.click('#oc-friend');
+  await settle(page);
+  const buttons = await page.locator('#m-online .olcard .go').evaluateAll(els => els.map(el => {
+    const r = el.getBoundingClientRect(), frame = el.closest('.olwrap')!.getBoundingClientRect(), card = el.closest('.olcard')!.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return {
+      id: el.id, box: [r.left, r.top, r.right, r.bottom].map(Math.round), frame: [frame.top, frame.bottom].map(Math.round),
+      card: [card.top, card.bottom].map(Math.round),
+      // The whole card, not only the button: font metrics differ by platform (the refs are macOS), and a card whose edge
+      // the frame cuts leaves its button a few pixels from being cut on another machine.
+      inside: r.height > 0 && card.left >= 0 && card.right <= innerWidth && card.top >= Math.max(0, frame.top) && card.bottom <= Math.min(innerHeight, frame.bottom),
+      reached: hit === el || el.contains(hit),
+    };
+  }));
+  console.log(`LOBBY-BUTTONS ${info.project.name} ${width}x${height} ${JSON.stringify(buttons)}`);
+  expect(buttons.map(b => b.id)).toEqual(['ol-create', 'ol-join']);
+  for (const b of buttons) expect(b, `${b.id} inside the frame and reachable`).toMatchObject({ inside: true, reached: true });
+});
+
 test('header flow: visible content follows the complete title at every height @desktop @mobile', async ({ page }, info) => {
   await boot(page);
   const measurements: object[] = [];
@@ -119,8 +146,8 @@ test('header flow: visible content follows the complete title at every height @d
     await waitForBuildBoot(page, test.info().timeout);
     await page.evaluate(() => window.__tick(1));
     await openPlay(page);
-    if (screen.mode) await page.click(`.modebtn[data-mode="${screen.mode === 'status' ? 'online' : screen.mode}"]`);
-    if (screen.mode === 'status') await page.click('#ol-quick');
+    // The Online card starts Quick-Match (status) or opens the lobby (online); the other modes are tiles.
+    if (screen.mode) await page.click(screen.mode === 'status' ? '#oc-quick' : screen.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${screen.mode}"]`);
     for (const width of [1280, 844, 390]) {
       const gaps: number[] = [];
       for (const height of [480, 520, 600, 800, 1100, 1200]) {

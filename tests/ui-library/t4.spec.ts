@@ -136,7 +136,7 @@ test('replay viewer: seek by timeline, keys and loading state', async ({ page })
 });
 
 test('online lobby: code is normalized, join needs a complete code, Enter joins', async ({ page }) => {
-  const frame = await openCase(page, 'online-lobby', pristine);
+  let frame = await openCase(page, 'online-lobby', pristine);
   await expect(frame.locator('#ol-join')).toBeDisabled();
   const code = frame.locator('#ol-code');
   await code.fill('abc');
@@ -147,7 +147,10 @@ test('online lobby: code is normalized, join needs a complete code, Enter joins'
   await expect(frame.locator('#ol-join')).toBeEnabled();
   await code.press('Enter');
   await event(page, 'online.join');
-  await frame.locator('#ol-quick').click();
+  await expect(frame.locator('#ol-quick, #ol-ranked, #ol-leaderboard')).toHaveCount(0);
+  // Quick-Match moved to the Online card of the play screen (#1426).
+  frame = await openCase(page, 'online-card');
+  await frame.locator('#oc-quick').click();
   await event(page, 'online.quick');
 });
 
@@ -206,4 +209,70 @@ test('995 admin account paging uses the production action and UUIDs fit a narrow
   await frame.locator('#admin-accounts-next').click();
   await event(page, 'admin.loadAccounts: "fixture-cursor"');
   expect(await frame.locator('body').evaluate(el => el.scrollWidth <= innerWidth)).toBe(true);
+});
+
+// #1330: Ranked.
+test('ranked: the Online card starts the search, signed out it opens sign-in; the status cases verify each visible text', async ({ page }) => {
+  let frame = await openCase(page, 'online-card', pristine);
+  await expect(frame.locator('#oc-ranked')).toHaveText('Ranked');
+  await frame.locator('#oc-leaderboard').click();
+  await event(page, 'leaderboard.open: "play"');
+  await frame.locator('#oc-ranked').click();
+  await event(page, 'online.ranked');
+  frame = await openCase(page, 'online-card-signed-out');
+  await expect(frame.locator('#oc-ranked')).toHaveText('Für Ranked anmelden');
+  await frame.locator('#oc-ranked').click();
+  await event(page, 'account.open');
+
+  for (const [id, states] of [['online-card', ['default']], ['online-card-signed-out', ['signed-out']], ['online-card-accounts-off', ['accounts-off']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']], ['online-end-ranked', ['ranked-again']]] as const) {
+    await openCase(page, id);
+    for (const state of states) {
+      await expect(page.locator(`#expectations li[data-state="${state}"]`).first(), `${id}/${state}`).toBeVisible();
+      await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`), `${id}/${state}`).toHaveCount(0);
+    }
+  }
+});
+
+test('ranked (#1425): after a ranked match, signed in, Nochmal Ranked leaves the pairing and starts a new ranked search', async ({ page }) => {
+  const frame = await openCase(page, 'online-end-ranked', pristine);
+  await expect(frame.locator('#oe-rematch')).toBeEnabled();
+  await expect(frame.locator('#oe-newroom')).toBeHidden();
+  await frame.locator('#oe-rematch').click();
+  await event(page, 'online.leave');
+  await event(page, 'online.ranked');
+  await expect(page.locator('#events li', { hasText: 'online.rematch' })).toHaveCount(0);
+});
+
+// #1426 T3: server unreachable.
+test('unreachable: the card disables its three buttons and Retry clears the flag; the search failure offers Retry', async ({ page }) => {
+  for (const [id, states] of [['online-card-unreachable', ['unreachable', 'retried']], ['online-card-offline', ['offline']], ['online-card-search-running', ['search-running']], ['online-status-failures', ['unreachable']]] as const) {
+    await openCase(page, id);
+    for (const state of states) {
+      await expect(page.locator(`#expectations li[data-state="${state}"]`).first(), `${id}/${state}`).toBeVisible();
+      await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`), `${id}/${state}`).toHaveCount(0);
+    }
+  }
+  const frame = await openCase(page, 'online-card-unreachable', pristine);
+  await expect(frame.locator('#oc-quick')).toBeDisabled();
+  await expect(frame.locator('#oc-status')).toHaveText('Server nicht erreichbar');
+  await frame.locator('#oc-retry').click();
+  await event(page, 'online.retryReach');
+  await expect(frame.locator('#oc-quick')).toBeEnabled();
+  await expect(frame.locator('#oc-quick')).toBeFocused();
+});
+
+test('ranked: from 30 s Quick match is a button the player presses; signing in opens the account screen', async ({ page }) => {
+  // Without the case's acts the fixture is the 65 s search: the offer is there and does nothing until pressed.
+  let frame = await openCase(page, 'online-status-ranked', pristine);
+  await expect(frame.locator('#os-title')).toHaveText('Suche einen Ranked-Gegner …');
+  await expect(frame.locator('#os-detail')).toContainText('1:');
+  await expect(frame.locator('#os-quick-instead')).toBeVisible();
+  await expect(page.locator('#events li', { hasText: 'online.quick' })).toHaveCount(0);
+  await frame.locator('#os-quick-instead').click();
+  await event(page, 'online.quick');
+  // The failures case ends on its last state, `signin`.
+  frame = await openCase(page, 'online-status-failures');
+  await expect(frame.locator('#os-title')).toHaveText('Für Ranked musst du angemeldet sein');
+  await frame.locator('#os-signin').click();
+  await event(page, 'account.open');
 });
