@@ -7,3 +7,9 @@
 .rating .delta.neg{background:var(--danger-text);color:#fff}
 .rating .delta.even{background:var(--panel-shade);color:var(--ink)}
 /* The provisional "?" mark uses the one shared .lb-prov rule in screens/leaderboard.css. */
+/* #1456: on a portrait phone the bottom stack has no room for the row below the painted stats lines (320 px wide: stats, row and two
+   buttons do not fit). The row moves to the empty sky under the score and names; the canvas scales with the width there, so vw holds
+   for the top. The width comes from the 16px insets, not from vw: the row never leaves its box, and a long text wraps evenly. */
+@media (max-width:600px) and (orientation:portrait){
+  #online-end .rating{position:absolute;top:calc(max(0px,env(safe-area-inset-top)) + 25vw + 24px);left:16px;right:16px;margin:0 auto;width:fit-content;max-width:440px;box-sizing:border-box;text-wrap:balance}
+}
