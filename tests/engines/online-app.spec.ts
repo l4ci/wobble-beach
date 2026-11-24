@@ -368,7 +368,8 @@ test.describe('online duel in the app', () => {
   const noteClearOfPauseMenu = (page: Page) => page.evaluate(() => {
     const note = document.getElementById('online-pause')!;
     const n = note.getBoundingClientRect();
-    const menu = [...document.querySelectorAll('#m-pause .pausehead, #m-pause .plist button')]
+    // The pause is a board (#1204): the whole panel and its X must stay clear of the note.
+    const menu = [...document.querySelectorAll('#m-pause .board, #m-pause .pclose')]
       .map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
     return {
       menu: menu.length,

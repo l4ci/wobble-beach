@@ -59,16 +59,19 @@ async function boot(page: Page, preset: keyof typeof PRESETS, width: number, hei
 }
 const fontOf = (page: Page, selector: string) => page.locator(selector).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
 
-test('headline fit: in-game pause headline is capped at 360px and 450px height, not at 451px @desktop', async ({ page }) => {
+test('headline fit: the in-game pause ribbon stays on screen at 360px, 450px and 451px height @desktop', async ({ page }) => {
   await boot(page, 'player', 740, 360);
   await openPlay(page); await page.click('[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(10)); await page.keyboard.press('Escape'); await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);
-  for (const [height, capped] of [[360, true], [450, true], [451, false]] as const) {
+  for (const height of [360, 450, 451]) {
     await page.setViewportSize({ width: 740, height });
     await expect.poll(() => page.evaluate(() => { window.__tick(1); return document.body.clientHeight; })).toBe(height);
-    const font = await fontOf(page, '#m-pause .pausehead');
-    if (capped) expect(font, `pause 740x${height}`).toBeLessThanOrEqual(34); else expect(font, `pause 740x${height}`).toBeGreaterThan(34);
+    // The pause is a board (#1204): its title is the board ribbon with a fixed size, not a scaled headline.
+    const ribbon = (await page.locator('#m-pause .ptitle').boundingBox())!;
+    expect(ribbon.y, `pause ribbon 740x${height}`).toBeGreaterThanOrEqual(0);
+    expect(ribbon.y + ribbon.height, `pause ribbon 740x${height}`).toBeLessThanOrEqual(height);
+    expect(await fontOf(page, '#m-pause .ptitle'), `pause ribbon 740x${height}`).toBeLessThanOrEqual(34);
   }
 });
 

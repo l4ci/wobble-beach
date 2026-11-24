@@ -75,7 +75,7 @@ test('the opening state fails when the panel does not animate', async ({ page })
   test.setTimeout(60_000);
   await page.route(/\.css(\?|$)/, async route => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replace(/\.cardwrap\s*\{\s*animation:\s*panel-fade[^}]*\}/, '.cardwrap{}') });
+    await route.fulfill({ response, body: (await response.text()).replace(/\.cardwrap,\.board\s*\{\s*animation:\s*panel-fade[^}]*\}/, '.cardwrap,.board{}') });   // one rule for both board hosts (#1204)
   });
   await page.goto('/tools/ui-library/index.html?case=panel-transition&viewport=1280x800');
   // A missing transition makes each act wait out its 5 s signal timeout, so the frame renders late.

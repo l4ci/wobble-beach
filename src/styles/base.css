@@ -20,11 +20,13 @@
   /* While the shared app controls (menu button, 32px at 12px) are on screen the close X must clear them, else the controls cover it. */
   body:not(.settings-online-pause):has(#app-controls #menubtn:not(.hidden)) #menu:has(.cv:not([hidden])){--panel-top:72px}
   /* #cardwrap is the frame: it stays overflow:visible so the ribbon and the close X can overlap its edge. The visible .cv card scrolls inside it. */
-  .cardwrap{display:none;position:relative;flex-direction:column;box-sizing:border-box;width:min(720px,100%);max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - var(--panel-top,36px) - 12px));color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);padding:30px 0 0;font-size:16px;box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32)}
+  /* The board panel (#1204): one rule set for both hosts, the menu card (#cardwrap) and the game overlay (.board, board-overlay.css). */
+  .cardwrap{display:none}
+  .cardwrap,.board{position:relative;flex-direction:column;box-sizing:border-box;width:min(720px,100%);max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - var(--panel-top,36px) - 12px));color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);padding:30px 0 0;font-size:16px;box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32)}
   .cardwrap.wide{width:min(980px,100%)}
   /* One open and close transition for panels (#1116, docs/design/2026-11-15-overlay-game-feel.html): fade plus a 14px lift and 4% scale in 200ms.
      Opening runs when the panel is displayed; between two card screens it stays displayed and does not replay. Closing plays on the real panel (ui/panel-close.ts), so the screen behind takes input at once. The wardrobe side panel keeps its own layout and skips both. */
-  .cardwrap{animation:panel-fade var(--motion-panel) ease backwards,panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
+  .cardwrap,.board{animation:panel-fade var(--motion-panel) ease backwards,panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
   #menu:has(#m-inventory:not([hidden])) .cardwrap{animation:none}
   /* Closing: the change already hid the card; panel-close.ts keeps both shown at their old box for the out animation. Without the animation (the harness) it stays invisible. */
   .cardwrap.is-closing{position:fixed;z-index:30;display:flex;max-height:none;pointer-events:none;opacity:0;
@@ -50,7 +52,7 @@
   #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden])) .cardwrap{position:relative;z-index:2}
   #m-brand[inert]{pointer-events:none}
   /* Der Titel ist das Band auf der Oberkante; der Inhalt (.cv) scrollt im Panel, sein Fuß bleibt unten stehen. .cv ist nicht positioniert und clippt darum das Schließen-X (.pclose) nicht: dessen Bezugsrahmen ist #cardwrap. */
-  .cardwrap > .cv:not(#m-inventory){flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;border-radius:0 0 calc(var(--panel-radius) - var(--edge-w-card)) calc(var(--panel-radius) - var(--edge-w-card));scrollbar-width:thin;scrollbar-color:var(--panel-scroll) transparent}
+  .cardwrap > .cv:not(#m-inventory),.board > .board-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;border-radius:0 0 calc(var(--panel-radius) - var(--edge-w-card)) calc(var(--panel-radius) - var(--edge-w-card));scrollbar-width:thin;scrollbar-color:var(--panel-scroll) transparent}
   /* Default bottom padding (#1234): a card without its own sticky footer keeps the footer's 20px below its last row; the footer brings its own. */
   .cardwrap > .cv:not(#m-inventory):not(:has(> .actions:not([hidden]),> .ob-body:not([hidden]) > .actions)){padding-bottom:var(--space-5)}
   /* Scroll fade (#1113): src/ui/components/scroll-fade.ts puts one overlay per edge beside each scrolling area and switches them (data-on) where content continues. Drawn, not masked: a mask clips the close X, which overhangs the card body, and WebKit ignores mask-clip:no-clip. The overlays take no pointer events, sit under the ribbon (z 2) and the X (z 3), and the bottom one ends above the card's sticky footer. A focused control scrolls clear of the fade (scroll-padding). */
@@ -66,7 +68,7 @@
   .scroll-fade-edge[data-edge="r"]{background:linear-gradient(to left,var(--fade-top-color,var(--panel-fill)),transparent)}
   [data-fade]{scroll-padding-block:var(--fade-size)}
   .inv-cats[data-fade]{scroll-padding-inline:var(--fade-size)}
-  .cardwrap > .cv[data-fade]{scroll-padding-bottom:calc(var(--fade-size) + var(--fade-foot,0px))}
+  .cardwrap > .cv[data-fade],.board > .board-body[data-fade]{scroll-padding-bottom:calc(var(--fade-size) + var(--fade-foot,0px))}
   #menu:has(#m-inventory:not([hidden])) .cardwrap{--fade-top-color:var(--panel-fill);--fade-bottom-color:var(--panel-fill)}
   /* Only the card's own footer row sticks (a card, or an onboarding view, directly holds it); nested .actions rows such as the account deletion stay in the flow. */
-  .cardwrap > .cv > .actions,.cardwrap > .cv > .ob-body > .actions{position:sticky;bottom:0;z-index:1;background:var(--panel-shade);padding-top:var(--space-3);padding-bottom:var(--space-5);border-top:2px dashed var(--panel-line)}
+  .cardwrap > .cv > .actions,.cardwrap > .cv > .ob-body > .actions,.board > .board-foot{position:sticky;bottom:0;z-index:1;background:var(--panel-shade);padding-top:var(--space-3);padding-bottom:var(--space-5);border-top:2px dashed var(--panel-line)}

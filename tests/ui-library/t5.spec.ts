@@ -46,6 +46,39 @@ test('pause: resume and settings emit their ports; leaving an offline match does
   await expect(frame.locator('#p-overview .pause-participant')).toHaveCount(2);
 });
 
+test('board hosts: the overlay board shares the card panel, places its X at the corner and keeps a title text (#1204)', async ({ page }) => {
+  const frame = await openCase(page, 'board-hosts', pristine);
+  const narrow = frame.locator('[data-board="narrow"] .board');
+  await expect(narrow).toBeVisible();
+  // One rule set for both hosts: the board paints like a menu card panel (.cardwrap) in the same frame.
+  const [board, card] = await narrow.evaluate(el => {
+    const paint = (e: Element) => { const c = getComputedStyle(e); return [c.backgroundImage, c.borderTopWidth, c.borderTopColor, c.borderTopLeftRadius, c.boxShadow, c.paddingTop].join(' | '); };
+    // Atoms sit on the white sheet (tools/ui-library/sheet.ts), which flattens .cardwrap: measure the reference card without it.
+    const doc = el.ownerDocument, sheet = doc.getElementById('ui-library-sheet') as HTMLStyleElement | null;
+    const ref = doc.createElement('div'); ref.className = 'cardwrap'; doc.body.append(ref);
+    if (sheet) sheet.media = 'not all';
+    const both = [paint(el), paint(ref)];
+    if (sheet) sheet.media = ''; ref.remove(); return both;
+  });
+  expect(board).toBe(card);
+  expect(await narrow.evaluate(el => (el as HTMLElement).offsetWidth)).toBe(520);   // layout width; the open animation may still scale the box
+  // The X overhangs the top right corner, as on a card; the footer sits below the body.
+  const [box, x, body, foot] = await Promise.all(['', ' > .pclose', ' > .board-body', ' > .board-foot'].map(s => frame.locator(`[data-board="narrow"] .board${s}`).boundingBox()));
+  expect(x!.y).toBeLessThan(box!.y);
+  expect(x!.x + x!.width).toBeGreaterThan(box!.x + box!.width);
+  expect(foot!.y).toBeGreaterThanOrEqual(body!.y + body!.height - 1);
+  await expect(frame.locator('[data-board="default"] .pclose')).toHaveCount(0);
+  await expect(frame.locator('[data-board="wide"] .board-foot')).toHaveCount(0);
+  await expect(frame.locator('[data-board="title-text"] .ptitle > h1')).toHaveText('Lena gewinnt!');
+});
+
+test('pause: the board X resumes like Escape and leaves nothing (#1204)', async ({ page }) => {
+  const frame = await openCase(page, 'pause-actions', pristine);
+  await frame.locator('#p-close').click();
+  await event(page, 'match.resume');
+  await expect(page.locator('#events li', { hasText: 'match.toMainMenu' })).toHaveCount(0);
+});
+
 test('pause: giving up an online match tells the other side before the link goes', async ({ page }) => {
   const frame = await openCase(page, 'pause-online', pristine);
   await frame.locator('#p-main').click();
