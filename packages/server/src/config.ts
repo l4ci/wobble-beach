@@ -198,6 +198,10 @@ export function loadPoolConfig(env: Readonly<Record<string, string | undefined>>
   return out;
 }
 
-/** Match tickets and result verification (#1078, slice 2) are dark: the routes exist only with `MATCH_VERIFY=1`; anything else is off. */
-export interface MatchConfig { enabled: boolean }
-export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>>): MatchConfig => ({ enabled: env.MATCH_VERIFY === '1' });
+/**
+ * Match tickets and result verification (#1078, slice 2) are dark: the routes exist only with `MATCH_VERIFY=1`; anything else is off.
+ * `economyLive` (#1346): only `ECONOMY_LIVE=1` lets the economy read serve the ledger's numbers; the maintainer sets it at the
+ * cutover (#1347). #1445 reads the same switch.
+ */
+export interface MatchConfig { enabled: boolean; economyLive: boolean }
+export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>>): MatchConfig => ({ enabled: env.MATCH_VERIFY === '1', economyLive: env.ECONOMY_LIVE === '1' });
