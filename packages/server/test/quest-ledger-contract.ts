@@ -17,7 +17,7 @@ const V = CANONICAL_VERSION;
 const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } };
 const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
 export const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, issuedAt = 100): NewTicket =>
-  ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt, expiresAt: issuedAt + MATCH_TICKET_TTL_MS });
+  ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt, expiresAt: issuedAt + MATCH_TICKET_TTL_MS, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], touches: [30, 12], ticks: 100, playSeconds: 2, checksum: 123 });
 const facts = () => ({ tick: 100, checksum: 123, evidence: { sets: [1, 0] as [number, number], score: [15, 3] as [number, number], setScores: [[15, 3]] as [number, number][] }, smashes: [1, 2] as [number, number], playSeconds: 2, lastActive: [90, 95] as [number | null, number | null] });

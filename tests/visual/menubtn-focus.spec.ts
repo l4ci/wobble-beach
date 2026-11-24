@@ -21,7 +21,9 @@ test('menu button shows no ring after the pause menu closes by pointer @desktop 
   await startMatch(page);
   await page.click('#menubtn'); await finishAnimations(page);
   await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
-  await page.click('#menubtn'); await finishAnimations(page);
+  // The pause board hides the menu button and carries the only X (#1204); the pointer closes the pause there.
+  await expect(page.locator('#menubtn')).toBeHidden();
+  await page.click('#p-close'); await finishAnimations(page);
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect(page.locator('#menubtn')).not.toBeFocused();
   expect(await ring(page)).toBe('none');
@@ -38,8 +40,11 @@ test('menu button opened by pointer shows no ring when Esc closes the pause menu
 test('menu button keeps its keyboard ring @desktop', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'WebKit does not Tab onto buttons by default');
   await startMatch(page);
-  await page.locator('#menubtn').focus();
-  await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
+  // In a match the menu button is the only focusable control: one Tab from the page reaches it. Tabbing past it
+  // leaves the page, and the blur pauses the match (the pause board then hides the button, #1204).
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Tab');
   await expect(page.locator('#menubtn')).toBeFocused();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
   expect(await ring(page)).toBe('solid');
 });

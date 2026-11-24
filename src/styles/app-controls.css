@@ -21,16 +21,11 @@ body.settings-online-pause:has(#settings-button:not([hidden])) #online-pause{top
 @container app-viewport (min-width:901px){
   body:has(#settings-button:not([hidden])) #online-quick-bar{max-width:calc(100% - 360px)}
 }
-/* A short pause header can share the toolbar row; keep its painted edge clear. */
-@container app-viewport (min-width:701px){
-  @media (max-height:400px){
-    body:has(#app-controls #menubtn:not(.hidden)) #m-pause .pausehead{right:max(6vw,68px)}
-  }
-  body.viewport-constrained:has(#app-controls #menubtn:not(.hidden)) #m-pause .pausehead{right:max(6vw,68px)}
-}
 /* The separate sensor-permission action stays below the shared controls. */
 body:has(#settings-button:not([hidden])) #tilthud{top:max(68px,calc(env(safe-area-inset-top) + 68px));max-width:calc(100% - 24px)}
 /* Narrow award notices leave the shared control row visible. */
 @container app-viewport (max-width:480px){
   body:has(#settings-button:not([hidden])) #toast.achtoast{top:max(68px,calc(env(safe-area-inset-top) + 68px))}
 }
+/* One X on the pause (#1204): the board's own X resumes, so the menu button (an X while the menu is open in a match) steps aside. */
+body:has(#menu:not(.hidden) #m-pause:not([hidden])) #app-controls #menubtn{display:none}

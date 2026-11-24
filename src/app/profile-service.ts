@@ -33,7 +33,7 @@ import { cosmeticSetKey, seasonKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { ruleInputs } from '../game/session';
-import { onlineProfileAt } from '../game/online-match';
+import { departureCounts, onlineProfileAt } from '../game/online-match';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
@@ -57,6 +57,8 @@ export interface ProfileServiceDeps {
   host: Pick<Host, 'app' | 'repo' | 'applyColors' | 'twoHumans'>;
   persistence: Pick<Persistence, 'reportSave' | 'saveProfile' | 'saveStatsOf'>;
   quests: Pick<Quests, 'activateQuestProfile' | 'settleQuestMatch'> & { quests: Pick<Quests['quests'], 'claim'> };
+  /** Called after every profile save (rename, country, switch, create, delete); the public board entry follows from it. */
+  boardChanged?: () => void;
 }
 
 export type ProfileService = ReturnType<typeof createProfileService>;
@@ -66,7 +68,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   const { app, repo, applyColors, twoHumans } = d.host;
   const S = app.session;
   const { devs, playerNames, tour, match } = S;
-  const { reportSave, saveProfile, saveStatsOf } = d.persistence;
+  const { reportSave, saveStatsOf } = d.persistence;
+  const saveProfile = (): void => { d.persistence.saveProfile(); d.boardChanged?.(); };
   const { activateQuestProfile, settleQuestMatch } = d.quests;
   // ---------- Profil, Statistiken, Erfolge ----------
   // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
@@ -373,9 +376,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   function recordLocalDeparture(): void {
     void afkSettlement.track();
     if (S.mode !== 'online' || !matchLiveness(S).live) return;
-    const evidence = evidenceOf(match);
-    if (!evidence.score.some(n => n > 0) && !evidence.sets.some(n => n > 0) && !evidence.setScores.some(p => p.some(n => n > 0))) return;
-    void afkSettlement.record({ kind: 'departure', id: `${S.online.seed}:departure`, winner: S.online.side === 0 ? 1 : 0, evidence });
+    if (!departureCounts(S.online, match, 'quit')) return;
+    void afkSettlement.record({ kind: 'departure', id: `${S.online.seed}:departure`, winner: S.online.side === 0 ? 1 : 0, evidence: evidenceOf(match) });
   }
 
   /** Credit only the unrecorded part: game over followed by End game must not count twice. */

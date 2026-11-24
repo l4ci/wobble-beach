@@ -23,6 +23,7 @@ import { mountNews } from '../../ui/screens/news';
 import { mountInventory } from '../../ui/screens/inventory';
 import { mountShop } from '../../ui/screens/shop';
 import { mountAdmin } from '../../ui/screens/admin';
+import { mountLeaderboard } from '../../ui/screens/leaderboard';
 import { mountReplays } from '../../ui/screens/replays';
 import { mountReplayViewer } from '../../ui/screens/replay-viewer';
 import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
@@ -82,6 +83,7 @@ export interface ProfileScreens {
   replayViewer: ReturnType<typeof mountReplayViewer>;
   settingsScreen: ReturnType<typeof mountSettings>;
   adminScreen: ReturnType<typeof mountAdmin>;
+  leaderboardScreen: ReturnType<typeof mountLeaderboard>;
   shop: ReturnType<typeof mountShop>;
   openReplay(doc: ReplayDoc): Promise<void>;
 }
@@ -91,7 +93,7 @@ interface ProfileScreensInputs {
   context: Pick<UiContextGroup, 'uiCtx' | 'replayState'>;
   routing: Pick<RoutingGroup, 'router'>;
   account: Pick<AccountGroup, 'saveConflictGate' | 'identity'>;
-  menuScreens: Pick<MenuScreens, 'mainMenu' | 'pauseMenu'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
   menu: Pick<MenuGroup, 'menu'>;
   navigation: Pick<NavigationGroup, 'closePlayer'>;
   match: Pick<MatchGroup, 'navigation'>;
@@ -125,7 +127,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   h.match.debug.attach({ addNews: entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); } });
   h.routing.menuBrandSlot.bind(createMenuBrand($('m-brand'), menuEl));
   const modeSelect = mountModeSelect(menuEl, h.context.uiCtx);
-  const matchSetup = mountMatchSetup(menuEl, h.context.uiCtx);
+  const matchSetup = mountMatchSetup($('cardwrap'), h.context.uiCtx);   // a card (#1441)
   const onlineLobby = mountOnlineLobby(menuEl, h.context.uiCtx);
   const onlineStatus = mountOnlineStatus(menuEl, h.context.uiCtx);
   const tournamentSetup = mountTournamentSetup(menuEl, h.context.uiCtx);
@@ -164,6 +166,12 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   replayService.setOpener(doc => { void openReplay(doc); });
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { h.menuScreens.mainMenu.render(); h.routing.router.show('m-step1'); });
+  // Back without a history entry to step onto (direct entry): the profile when opened from its header, the play screen from its Online card, else the lobby.
+  const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, from => {
+    if (from === 'profile') { profileScreen.reopen(); return; }
+    if (from === 'play') { h.routing.router.show('m-sub'); h.menuScreens.modeSelect.render(); replay($('m-sub'), true); return; }
+    h.routing.router.show('m-online'); h.menuScreens.onlineLobby.render(); replay($('m-online'), true);
+  });
   onAccountCloudChange(() => {
     profileScreen.renderAccount();
     h.account.saveConflictGate.check();
@@ -171,7 +179,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   const shop = mountShop(cardwrap, uiCtx);
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, settingsScreen, adminScreen, shop, openReplay };
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {

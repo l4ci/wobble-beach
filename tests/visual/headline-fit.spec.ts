@@ -9,8 +9,9 @@ const screens = [
   { mode: '', root: '#m-sub', title: '.mode-heading .screentitle', content: '.cards', phone: 30 },
   { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', phone: 30 },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', phone: 30 },
-  { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', phone: 20 },
-  { mode: '2p', root: '#m-step2', title: '.vs', content: '.setup', phone: 34 },
+  // Match setup is a card (#1441): its headline is the shared ribbon of #cardwrap, a fixed 24px band.
+  { mode: 'bot', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
+  { mode: '2p', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
   { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', phone: 34 },
 ];
 
@@ -24,8 +25,8 @@ for (const s of screens) {
       await waitForBuildBoot(page, test.info().timeout);
       await page.evaluate(() => window.__tick(1));
       await openPlay(page);
-      if (s.mode) await page.click(`.modebtn[data-mode="${s.mode === 'status' ? 'online' : s.mode}"]`);
-      if (s.mode === 'status') await page.click('#ol-quick');
+      // The Online card starts Quick-Match (status) or opens the lobby (online); the other modes are tiles.
+      if (s.mode) await page.click(s.mode === 'status' ? '#oc-quick' : s.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${s.mode}"]`);
       await finishAnimations(page);
       await page.evaluate(() => document.fonts.ready);
       const r = await page.locator(s.root).evaluate((root, sc) => {
@@ -59,16 +60,19 @@ async function boot(page: Page, preset: keyof typeof PRESETS, width: number, hei
 }
 const fontOf = (page: Page, selector: string) => page.locator(selector).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
 
-test('headline fit: in-game pause headline is capped at 360px and 450px height, not at 451px @desktop', async ({ page }) => {
+test('headline fit: the in-game pause ribbon stays on screen at 360px, 450px and 451px height @desktop', async ({ page }) => {
   await boot(page, 'player', 740, 360);
   await openPlay(page); await page.click('[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(10)); await page.keyboard.press('Escape'); await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);
-  for (const [height, capped] of [[360, true], [450, true], [451, false]] as const) {
+  for (const height of [360, 450, 451]) {
     await page.setViewportSize({ width: 740, height });
     await expect.poll(() => page.evaluate(() => { window.__tick(1); return document.body.clientHeight; })).toBe(height);
-    const font = await fontOf(page, '#m-pause .pausehead');
-    if (capped) expect(font, `pause 740x${height}`).toBeLessThanOrEqual(34); else expect(font, `pause 740x${height}`).toBeGreaterThan(34);
+    // The pause is a board (#1204): its title is the board ribbon with a fixed size, not a scaled headline.
+    const ribbon = (await page.locator('#m-pause .ptitle').boundingBox())!;
+    expect(ribbon.y, `pause ribbon 740x${height}`).toBeGreaterThanOrEqual(0);
+    expect(ribbon.y + ribbon.height, `pause ribbon 740x${height}`).toBeLessThanOrEqual(height);
+    expect(await fontOf(page, '#m-pause .ptitle'), `pause ribbon 740x${height}`).toBeLessThanOrEqual(34);
   }
 });
 
@@ -82,7 +86,7 @@ test('headline fit: running-tournament overlay headline (#t-title) is capped at 
 
 test('headline fit: boundary, the cap applies at 450px height and not at 451px @desktop', async ({ page }) => {
   await boot(page, 'player', 740, 450);
-  await openPlay(page); await page.click('[data-mode="online"]');
+  await openPlay(page); await page.click('#oc-friend');
   await finishAnimations(page);
   expect(await fontOf(page, '#m-online .screentitle')).toBeLessThanOrEqual(34);
   await page.setViewportSize({ width: 740, height: 451 });

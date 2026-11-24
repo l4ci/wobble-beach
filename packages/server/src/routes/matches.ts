@@ -1,17 +1,19 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-  MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
-  isMatchCheckpoint, isMatchJoinRequest, isMatchTicketRequest, isQuestVisitRequest,
-  type MatchRejectReason, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
+  MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, RATING_PROVISIONAL_GAMES, ROUTES,
+  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest, isQuestVisitRequest,
+  type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchVerdict, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
+import type { AccountProof } from '../account-save-store';
 import { authenticate } from '../http/auth';
 import { matchChain, matchDigest } from '../match-digest';
 import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
 import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
-import { storedVerdict, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
+import { storedVerdict, ticketOf, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
+import { createRanked, type Ranked } from '../ranked';
 import { AuthBudgets } from './accounts';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
@@ -31,12 +33,6 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
     custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches },
   };
 }
-
-const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
-  id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
-  // The seat's own claim exactly as stored at issue/join (a repeat never changes it).
-  declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,
-});
 
 /** The verified result of a finished log, from the state of its game-over tick. */
 function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<CanonicalOutcome['finish']> }): VerifiedResult {
@@ -79,9 +75,28 @@ function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
   return { status: t.status, verdict: storedVerdict(t) };
 }
 
-export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+/**
+ * The reading seat's own step in a settled ranked ticket (#1424), from the row its settlement wrote: `rated`, or `unrated` when
+ * the result changed no rating (the reason, a held pair, stays in the server log). Undefined for an unranked ticket and for one
+ * that kept no step (settled before #1424): the client then shows the step as unknown, never as "no change".
+ */
+async function seatRating(deps: AppDeps, proof: AccountProof, device: string, t: Pick<StoredTicket, 'id' | 'ranked'>): Promise<MatchSeatRating | undefined> {
+  if (!t.ranked) return undefined;
+  const c = await deps.store.ratings.change(proof, device, t.id);
+  if (!c) return undefined;
+  if (c.kind === 'unrated') return c;
+  return { kind: 'rated', before: c.games === 1 ? null : c.before, after: c.after, games: c.games, provisional: c.games < RATING_PROVISIONAL_GAMES };
+}
+/** `v` with the reading seat's `rating` when it is an accepted verdict of a ranked ticket. */
+async function withRating(deps: AppDeps, proof: AccountProof, device: string, t: Pick<StoredTicket, 'id' | 'ranked'> | null, v: MatchVerdict): Promise<MatchVerdict> {
+  if (v.status !== 'accepted' || !t) return v;
+  const rating = await seatRating(deps, proof, device, t);
+  return rating ? { ...v, rating } : v;
+}
+
+export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
   const cfg = deps.matches;
-  if (!cfg?.enabled) return;
+  if (!cfg?.enabled) return undefined;
   const limits: MatchLimits = { ...DEFAULT_MATCH_LIMITS, ...cfg.limits };
   const now = cfg.now ?? deps.auth?.now ?? Date.now;
   const serverVersion = cfg.version ?? CANONICAL_VERSION;
@@ -132,7 +147,8 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     // initialFrame is the client's scene clock, fixed here before the client learns the seed, so it cannot be searched
     // against the bot's random draws; any value in range is one an honest client reaches by idling in the menus.
     const issued = await store.issue(proof, device, {
-      id: newId(), profileId: body.profileId ?? null, declared: body.declared, mode: body.mode, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
+      // Whatever the body holds: only the server's own ranked queue (`ranked.ts`) issues a ranked ticket.
+      id: newId(), ranked: false, profileId: body.profileId ?? null, declared: body.declared, mode: body.mode, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
       version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS,
     }, limits.maxOpenTickets);
     switch (issued.kind) {
@@ -140,6 +156,20 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
       case 'unknown-profile': return reply.code(400).send({ error: 'unknown-profile' });
       case 'too-many': return reply.code(429).send({ error: 'too-many-tickets' });
     }
+  });
+
+  const ranked = createRanked({ now, store, newId, newSeed, serverVersion, maxOpen: limits.maxOpenTickets, log: line => { app.log.warn(line); } });
+  // The pass is how an account tells the signal socket (which carries none) who it is: single use, 60 s, one live per account.
+  app.post(ROUTES.matchRankedPass.path, small, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    if (!issueJoinBudget(proof.accountId)) return rateLimited(reply);
+    if (!isMatchRankedPassRequest(req.body)) return reply.code(400).send({ error: 'invalid-pass-request' });
+    const body = req.body;
+    if (body.version !== serverVersion) return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
+    // The same profile check as issue and join, so a pass never carries a claim the ticket would refuse.
+    if (body.profileId !== undefined && !(await store.ownsProfile(proof, device, body.profileId))) return reply.code(400).send({ error: 'unknown-profile' });
+    return reply.code(201).send(ranked.pass({ accountId: proof.accountId, proof, device, profileId: body.profileId ?? null, declared: body.declared, version: body.version }));
   });
 
   // Server quests (#1345), shadow: the W01 visit event. The day is the server's, in the profile's stored zone; the body names
@@ -217,7 +247,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     }
     switch (res.kind) {
       case 'verdict': {
-        const v = res.verdict;
+        const v = res.verdict.status === 'accepted' ? await withRating(deps, proof, device, await store.read(proof, device, id), res.verdict) : res.verdict;
         return reply.code(v.status === 'accepted' ? 200 : v.status === 'pending' ? 202 : 422).send(v);
       }
       case 'not-found': return reply.code(404).send({ error: 'not-found' });
@@ -264,6 +294,9 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     // The time the store read under the lock also derives `expired`, so that answer is final for every later request.
     let at = now();
     const t = await store.status(proof, device, req.params.id, at, serverVersion, endings, () => (at = now()));
-    return t ? reply.code(200).send(statusOf(t, at)) : reply.code(404).send({ error: 'not-found' });
+    if (!t) return reply.code(404).send({ error: 'not-found' });
+    const body = statusOf(t, at);
+    return reply.code(200).send('verdict' in body ? { ...body, verdict: await withRating(deps, proof, device, t, body.verdict) } : body);
   });
+  return ranked;
 }

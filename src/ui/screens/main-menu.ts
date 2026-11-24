@@ -110,7 +110,7 @@ export interface MainMenuPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
-  screens: { modeSelect: ScreenHandle & { openEvent?(): void } };
+  screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode'>;
   quests?: UiContext['quests'];
   account?: AccountUi;
@@ -214,7 +214,10 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-playbig').addEventListener('click', openPlay);
   // The weekly event chip opens the play screen with the event details popup (#1115).
   $('m-event').addEventListener('click', () => { openPlay(); ctx.screens.modeSelect.openEvent?.(); });
+  // A mode chip clicks its tile on the play screen. Online has no tile: the chip opens the play screen on its Online card's Quick-Match and starts no search.
   el.querySelectorAll<HTMLElement>('.home-quick [data-quick]').forEach(b => b.addEventListener('click', () => {
+    // render() after show() focuses the target for pointer input too; the delayed keyboard refocus reads it through `primary`.
+    if (b.dataset.quick === 'online') { ctx.screens.modeSelect.returnFocus?.('oc-quick'); openPlay(); ctx.screens.modeSelect.render(); return; }
     const card = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (card) card.click();
   }));
   $('m-shop1').addEventListener('click', () => ctx.actions.openShop());

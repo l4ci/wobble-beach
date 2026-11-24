@@ -1,5 +1,6 @@
 import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
+import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS, newsText, type NewsEntry } from '../../../src/data/news';
 import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
@@ -137,8 +138,9 @@ const homeCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Mode select
-async function mountModes(fixture: FixtureContext, options: ScreenOptions, event = false): Promise<void> {
-  const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), screenModel(fixture, options)]);
+async function mountModes(fixture: FixtureContext, options: ServiceOptions, event = false): Promise<void> {
+  // The service model gives the Online card its online view and emitting online actions.
+  const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
   if (event) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
     model.ctx.weeklyEvent = {
@@ -153,18 +155,100 @@ async function mountModes(fixture: FixtureContext, options: ScreenOptions, event
   modes.render();
 }
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
+const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
 const modeCases: LibraryCase[] = [
   {
-    id: 'mode-select', title: 'Mode select · event banner and tiles', group: 'Screens', description: `The play screen: weekly event banner and five icon tiles, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online'],
+    id: 'mode-select', title: 'Mode select · event banner, tiles and Online card', group: 'Screens', description: `The play screen: weekly event banner, four icon tiles and the Online card, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'],
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
     expectations: [
       { state: 'all-modes', selector: '#m-sub .cards' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
-      ...(['bot', 'bots', '2p', 'tournament', 'online'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
+      ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
+      { state: 'online-card', selector: '#m-sub .cards > .tiles + .online-card #oc-quick', role: 'button' },
     ],
     mount: fixture => mountModes(fixture, {}, true),
+  },
+  {
+    id: 'online-card', title: 'Online card · signed in', group: 'Screens', description: `The Online card under the mode tiles, signed in: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Bestenliste opens the leaderboard (emits leaderboard.open). ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['default'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
+    expectations: [
+      { state: 'default', selector: '.online-card[aria-labelledby="oc-title"] #oc-title', text: () => t('menu.online.title') },
+      { state: 'default', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'default', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.ranked') },
+      { state: 'default', selector: '.online-card #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
+      { state: 'default', selector: '.online-card #oc-leaderboard:enabled', role: 'button', text: () => t('menu.online.leaderboard') },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in' }),
+  },
+  {
+    id: 'online-card-signed-out', title: 'Online card · signed out', group: 'Screens', description: `Accounts on, nobody signed in: Ranked reads "Für Ranked anmelden" and opens sign-in (emits account.open), never the ranked search. Quick-Match stays open to guests. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['signed-out'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view and signed-out account.',
+    expectations: [
+      { state: 'signed-out', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.rankedSignIn') },
+      { state: 'signed-out', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'signed-out', selector: '.online-card #oc-leaderboard:enabled', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-out' }),
+  },
+  {
+    id: 'online-card-lookup', title: 'Online card · account lookup pending', group: 'Screens', description: `Accounts on, the first account lookup has not answered: Ranked reads Ranked but stays disabled until it is known whether to search or to ask for sign-in (rankedStart: wait). Quick-Match stays open. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['lookup-pending'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view and an account lookup that has not settled.',
+    expectations: [
+      { state: 'lookup-pending', selector: '.online-card #oc-ranked:disabled', role: 'button', text: () => t('menu.online.ranked') },
+      { state: 'lookup-pending', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'loading' }),
+  },
+  {
+    id: 'online-card-accounts-off', title: 'Online card · accounts off', group: 'Screens', description: `Without the account service there is no Ranked and no leaderboard link; Quick-Match and Freund einladen stay. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['accounts-off'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture account view with accounts disabled.',
+    expectations: [
+      { state: 'accounts-off', selector: '.online-card #oc-quick:enabled', role: 'button', absent: '.online-card #oc-ranked:not([hidden]), .online-card #oc-leaderboard:not([hidden])' },
+    ],
+    mount: fixture => mountModes(fixture, { accountView: { enabled: false } }),
+  },
+  {
+    id: 'online-card-unreachable', title: 'Online card · server unreachable', group: 'Screens', description: `The last online attempt could not reach the signalling server: Quick-Match, Ranked and Freund einladen are disabled, "Server nicht erreichbar" and "Erneut versuchen" show; the leaderboard link stays. Retry (emits online.retryReach) clears the flag, opens the buttons and focuses Quick-Match. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['unreachable', 'retried'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view with reach unreachable; Retry sets it back to ok.',
+    expectations: [
+      { state: 'unreachable', selector: '.online-card #oc-quick:disabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-ranked:disabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-friend:disabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-leaderboard:enabled', role: 'button' },
+      { state: 'unreachable', selector: '.online-card #oc-status:not([hidden])', text: () => t('menu.online.unreachable') },
+      { state: 'unreachable', selector: '.online-card #oc-retry:enabled:not([hidden])', role: 'button', text: () => t('menu.online.retry') },
+      { state: 'retried', selector: '.online-card #oc-quick:enabled', act: () => document.querySelector<HTMLButtonElement>('#oc-retry')!.click(), absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'unreachable' } }),
+  },
+  {
+    id: 'online-card-offline', title: 'Online card · browser offline', group: 'Screens', description: `The browser reports no network: the three buttons are disabled, "Keine Internetverbindung" and "Erneut versuchen" show. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['offline'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view with reach offline.',
+    expectations: [
+      { state: 'offline', selector: '.online-card #oc-quick:disabled', role: 'button' },
+      { state: 'offline', selector: '.online-card #oc-status:not([hidden])', text: () => t('menu.online.offline') },
+      { state: 'offline', selector: '.online-card #oc-retry:not([hidden])', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'offline' } }),
+  },
+  {
+    id: 'online-card-search-running', title: 'Online card · search running', group: 'Screens', description: `A search is under way (the card renders behind the search screen): Quick-Match, Ranked and Freund einladen are disabled so no second search starts. No status line. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], states: ['search-running'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture online view with a waiting quick search.',
+    expectations: [
+      { state: 'search-running', selector: '.online-card #oc-quick:disabled', role: 'button', absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },
+      { state: 'search-running', selector: '.online-card #oc-ranked:disabled', role: 'button' },
+      { state: 'search-running', selector: '.online-card #oc-friend:disabled', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }),
   },
   {
     id: 'mode-select-two-player-locked', title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,
@@ -181,7 +265,7 @@ async function mountSetup(fixture: FixtureContext, options: ScreenOptions, after
     const players = tourPlayers(['Ada', 'Bo', 'Cy']);
     Object.assign(model.ctx.session.tour, { players, stage: 'running', cur: { a: players[0], b: players[1], m: { a: 0, b: 1, srcA: null, srcB: null, winner: null, done: false, score: '', label: 'Final' } } });
   }
-  const setup = mountMatchSetup(menuRoot(), model.ctx);
+  const setup = mountMatchSetup(cardRoot(), model.ctx);
   model.ctx.router.register(setup.def, setup.el);
   model.ctx.router.show('m-step2');
   setup.render();
@@ -191,19 +275,20 @@ async function mountSetup(fixture: FixtureContext, options: ScreenOptions, after
 interface SetupApi { ctx: Awaited<ReturnType<typeof screenModel>>['ctx']; render(): void }
 declare global { interface Window { __wbSetup?: SetupApi } }
 const setupApi = (): SetupApi => window.__wbSetup!;
-const setupSources = [src('match-setup.ts', 'mountMatchSetup / renderStep2', '#m-step2 .setup-flow'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips' }];
+const setupSources = [src('match-setup.ts', 'mountMatchSetup / renderStep2', '#m-step2'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips' }];
 const mutableQuery = (api: SetupApi) => api.ctx.query as { -readonly [K in keyof typeof api.ctx.query]: (typeof api.ctx.query)[K] };
 const setup = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`, sources: setupSources, owners: ['m-step2'], states, expectations,
-  obligations: ['The card/backdrop composition behind setup is not part of this frame.', ...obligations], capabilities: 'Real match-setup factory and chips; session mutations stay in the fixture session.',
+  obligations, capabilities: 'Real match-setup factory and chips; session mutations stay in the fixture session.',
   mount: fixture => mountSetup(fixture, options),
 });
 const setupCases: LibraryCase[] = [
   setup('setup-bot', 'Setup · vs bot', 'Single player: profile slot first, then the same screen with a guest name field.', { mode: 'bot', profile: true },
-    ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'], [
+    ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'], [
       { state: 'bot', selector: '#m-vs.bot-vs' }, { state: 'bot', selector: '#m-vs [data-icon="achievement:robot"] > svg' }, { state: 'profile-slot', selector: '#r-prof1:not([hidden])' }, { state: 'profile-slot', selector: '#pf-chip1 .flag-icon img[alt]:not([alt=""])' },
       { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
-      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 .setup-flow #m-play' },
+      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary.big' },
+      { state: 'close-x', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.back') },
     ]),
   setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, ['bots'], [{ state: 'bots', selector: '#m-vs.bot-vs' }]),
   setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },
@@ -212,7 +297,7 @@ const setupCases: LibraryCase[] = [
     ]),
   setup('setup-local-two-conflict', 'Setup · local two, input conflict', 'Both players on WASD: the explanation appears and Play is disabled.', { mode: '2p', devs: ['wasd', 'wasd'] },
     ['input-conflict', 'play-disabled'], [
-      { state: 'input-conflict', selector: '#m-input-conflict:not([hidden])' }, { state: 'play-disabled', selector: '#m-play:disabled' },
+      { state: 'input-conflict', selector: '#m-input-conflict:not([hidden])', also: '#m-input-conflict .ic svg' }, { state: 'play-disabled', selector: '#m-play:disabled' },
     ]),
   setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows.', { mode: 'tournament' }, ['tournament-match'],
     [{ state: 'tournament-match', selector: '#m-vs' }], ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
@@ -221,8 +306,21 @@ const setupCases: LibraryCase[] = [
       { state: 'custom-rules', selector: '#cu-points .chip.on', also: '#cu-speed .inline-icon svg[aria-hidden="true"], #cu-grav .inline-icon svg[aria-hidden="true"]' },
       { state: 'locked-controls', selector: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
     ]),
-  setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume and the rule chips are locked.', { mode: 'bot', paused: true, profile: true },
-    ['paused-resume'], [{ state: 'paused-resume', selector: '#c-sets.locked' }]),
+  // VS bar on a phone (#1441): the frame width is the phone width, so open frame.html?case=…&verify=off at 320, 375 or 390 to see it there.
+  { ...setup('setup-vs-bot-names', 'Setup · VS bar, long bot name', 'Each plate keeps the mark and the name on one line, a long name ends in an ellipsis, and the level or difficulty sits on its own line below.', { mode: 'bot', profile: true },
+    ['vs-name-line', 'vs-detail-line'], [
+      { state: 'vs-name-line', selector: '#m-vs .pl:last-child .pname > .inline-icon[data-icon="achievement:robot"] + b', text: 'Asynchroner Prakti' },
+      { state: 'vs-detail-line', selector: '#m-vs .pl:last-child .pn > .pname + small', text: () => t('menu.diff.1') },
+    ]), mount: fixture => mountSetup(fixture, { mode: 'bot', profile: true }, api => {
+      if (api.ctx.session.profile) api.ctx.session.profile.name = 'Volker';
+      mutableQuery(api).botName = () => 'Asynchroner Prakti'; api.render();
+    }) },
+  { ...setup('setup-vs-two-names', 'Setup · VS bar, two long names', 'Two players with long names: each stays on one line inside its plate and ends in an ellipsis instead of wrapping.', { mode: '2p', devs: ['wasd', 'arrows'] },
+    ['vs-two-names'], [{ state: 'vs-two-names', selector: '#m-vs .pl:last-child .pname b', text: 'Asynchroner Praktikant' }]),
+    mount: fixture => mountSetup(fixture, { mode: '2p', devs: ['wasd', 'arrows'] }, api => { api.ctx.session.playerNames[0] = 'BeachVolleyPlayerX'; api.ctx.session.playerNames[1] = 'Asynchroner Praktikant'; api.render(); }) },
+  setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule chips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
+    ['paused-resume', 'locked-hint', 'close-to-pause'], [{ state: 'paused-resume', selector: '#c-sets.locked' },
+      { state: 'close-to-pause', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.setup.backToPause') }, { state: 'locked-hint', selector: '#m-locked-hint:not([hidden])', also: '#l-sets .lockmark svg' }]),
 ];
 
 // ---------------------------------------------------------------- Tournament setup

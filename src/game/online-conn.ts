@@ -16,6 +16,8 @@ export interface OnlineConnOps {
   searching(): void;
   /** A quick match starts (before its first try). */
   quick(): void;
+  /** A ranked search starts (before its pass): `since` is the monotonic time shown as elapsed. */
+  ranked(since: number): void;
   /** The server seated this side in a quick match. */
   seated(role: 'host' | 'guest', code: string): void;
   /** The server made the room. */
@@ -48,12 +50,13 @@ export function onlineConn(app: AppState): OnlineConnOps {
       app.session.online.playlist = null;
       c.turnUnavailable = false;
       c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
-      c.rematch.mine = false; c.quick = false; c.alternatives = false; c.background = false; c.acceptLeft = null;
+      c.rematch.mine = false; c.quick = false; c.alternatives = false; c.background = false; c.acceptLeft = null; c.ranked = false; c.searchSince = 0;
     },
     hosting() { c.role = 'host'; c.phase = 'waiting'; },
     joining(code) { c.role = 'guest'; c.phase = 'connecting'; c.code = code; },
     searching() { c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null; },
     quick() { c.quick = true; },
+    ranked(since) { c.quick = true; c.ranked = true; c.searchSince = since; },
     seated(role, code) { c.role = role; c.code = code; if (role === 'guest') c.phase = 'connecting'; },
     roomCode(code) { c.code = code; },
     connecting() { c.phase = 'connecting'; },

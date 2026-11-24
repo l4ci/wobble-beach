@@ -15,10 +15,12 @@ export const buildUrl = (s: Scenario) => `${s.cloud ? CLOUD_BUILD : BUILD}?wbdeb
 /**
  * One scenario's page, set up once and shared by the pixel compare and the control-size walk:
  * fresh context with the project's device, guest API routes, preset and determinism scripts,
- * boot, pinned daytime and season, then the scenario's own `run`. The caller closes `context`.
+ * boot, pinned daytime and season, then the scenario's own `run`. The caller closes `context`. `override` opens it at another
+ * viewport (no resize after boot) or with another preset.
  */
-export async function openScenario(browser: Browser, info: TestInfo, s: Scenario, url: string): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
-  const { baseURL, viewport, userAgent, isMobile, hasTouch } = info.project.use;
+export async function openScenario(browser: Browser, info: TestInfo, s: Scenario, url: string, override: { viewport?: { width: number; height: number }; preset?: Record<string, string> } = {}): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
+  const { baseURL, userAgent, isMobile, hasTouch } = info.project.use;
+  const viewport = override.viewport ?? info.project.use.viewport;
   const context = await browser.newContext({
     baseURL,
     viewport,
@@ -37,7 +39,7 @@ export async function openScenario(browser: Browser, info: TestInfo, s: Scenario
     await s.routes?.(context);
     const page = await context.newPage();
     const errors = collectErrors(page);
-    await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
+    await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, override.preset ?? PRESETS[s.preset]);
     await page.addInitScript({ path: DETERMINISM });
     await page.goto(url);
     // Async storage boot must finish before the frozen clock advances.

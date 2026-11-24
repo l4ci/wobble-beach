@@ -29,6 +29,7 @@ const SCREEN_META = {
   'm-online-status': { path: '/play/online/status', backButton: 'os-back', toolbar: true },
   'm-settings': { path: '/settings', backButton: 'm-settings-back', brand: true, zoom: true, deviceBound: true, rerender: true },
   'm-admin': { path: '/admin', backButton: 'admin-back', rerender: true },
+  'm-leaderboard': { path: '/leaderboard', backButton: 'lb-back', rerender: true },
   'm-onboard': { path: '/onboarding', deviceBound: true, rerender: true },
   'm-inventory': { path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
   'm-credits': { path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
@@ -37,7 +38,8 @@ const SCREEN_META = {
   'm-profile': { backButton: 'pf-back', brand: true, rerender: true },
   'm-quests-screen': { backButton: 'quest-close', directBack: true, brand: true, zoom: true, rerender: true },
   'm-stats': { backButton: 'st-back', brand: true, zoom: true, rerender: true },
-  'm-pause': {},
+  // The pause board's X resumes (#1204); Escape and pad B click it. Resuming is no history step.
+  'm-pause': { backButton: 'p-close', directBack: true },
   'm-news': { backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
   'm-notfound': { backButton: 'm-notfound-back', directBack: true, rerender: true },
   'm-shop': { backButton: 'shop-back', directBack: true, zoom: true, rerender: true },

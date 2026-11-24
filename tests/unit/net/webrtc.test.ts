@@ -571,6 +571,40 @@ describe('connectPeer: quick match', () => {
   });
 });
 
+describe('connectPeer: ranked (#1330)', () => {
+  const TICKET = { id: 'T1', side: 0, mode: 'online', seed: 5, rules: {}, initialFrame: 0, version: 'v', expiresAt: 0, declared: {} } as never;
+  const rankedOpts = (tickets: unknown[] = []) => ({
+    role: 'quick' as const, timeoutMs: 0,
+    quick: { build: 'b1', pairedTimeoutMs: 15_000, onSeat: () => {}, ranked: { pass: 'P1', onTicket: (t: unknown) => { tickets.push(t); } } },
+  });
+
+  it('sends ranked with the pass instead of quick', () => {
+    const sig = fakeSignaling();
+    track(start(sig, rankedOpts()));
+    expect(sig.sent).toEqual([{ t: 'ranked', build: 'b1', pass: 'P1' }]);
+  });
+
+  it('hands the ticket on, also after the channel is open', async () => {
+    const sig = fakeSignaling(), tickets: unknown[] = [];
+    const r = track(start(sig, rankedOpts(tickets)));
+    sig.emit({ t: 'room', code: 'ABCD' }); sig.emit({ t: 'peer-joined' });
+    sig.emit({ t: 'ticket', ticket: TICKET });
+    await flush();
+    FakePeerConnection.all[0]!.channel!.open();
+    await flush();
+    expect(r.state).toBe('ok');
+    sig.emit({ t: 'ticket', ticket: TICKET });
+    expect(tickets).toEqual([TICKET, TICKET]);
+  });
+
+  it.each(['ranked-pass', 'ranked-failed'] as const)('fails with %s', async code => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, rankedOpts()));
+    sig.emit({ t: 'error', code });
+    await flush();
+    expect(r.error).toMatchObject({ reason: code });
+  });
+});
 
 it('preserves TURN credentials and leaves direct candidates eligible', async () => {
   const sig = fakeSignaling();

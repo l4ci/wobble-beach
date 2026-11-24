@@ -65,6 +65,8 @@ export function createIdentity(d: IdentityDeps): Identity {
 export interface IdentityConsumers {
   profile(): void; admin(): void; menu(): void;
   replays: Reaction; cloud: Reaction;
+  /** After the cloud: the board entry resets on a real identity change. */
+  board?: Reaction;
 }
 
 /** Registers the consumers in the one order that matters (views first; replays before the cloud), shared by `wire()` and the lifecycle test. */
@@ -74,4 +76,5 @@ export function bindIdentityConsumers(identity: Identity, c: IdentityConsumers):
   identity.onChange(c.menu);
   identity.subscribe(c.replays);
   identity.subscribe(c.cloud);
+  if (c.board) identity.subscribe(c.board);
 }

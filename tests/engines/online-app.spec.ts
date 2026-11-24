@@ -84,10 +84,17 @@ const expectServingBall = async (page: Page) => {
   expect(w.ballBySide).toEqual(['ball:earth', 'ball:swirl']);
   expect(w.renderedBall).toBe(w.server === 0 ? 'ball:earth' : 'ball:swirl');
 };
+/** The play screen (`m-sub`) with the Online card. */
+const openPlay = async (page: Page) => {
+  if (await page.locator('#m-sub').evaluate(e => !(e as HTMLElement).hidden)) return;
+  await page.click('#m-playbig'); await shown(page, '#m-sub');
+};
 const openLobby = async (page: Page) => {
   if (await page.locator('#m-online').evaluate(e => !(e as HTMLElement).hidden)) return;
-  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="online"]'); await shown(page, '#m-online');
+  await openPlay(page); await page.click('#oc-friend'); await shown(page, '#m-online');
 };
+/** Quick-Match as players start it: from the Online card of the play screen. */
+const quickMatch = async (page: Page) => { await openPlay(page); await page.click('#oc-quick'); };
 const profileOf = (page: Page) => page.evaluate(() => {
   const p = (JSON.parse(localStorage.getItem('bv.identities')!) as { name: string; color: string; skin: { id: string } }[])[0];
   return { name: p.name, color: p.color, skinId: p.skin.id };
@@ -158,11 +165,11 @@ test.describe('online duel in the app', () => {
       await freezeBoth(pages);
       await a.page.click('#os-start');
     } else {
-      await openLobby(a.page); await a.page.click('#ol-quick');
-      await openLobby(b.page);
+      await quickMatch(a.page);
+      await openPlay(b.page);
       // Freeze before the second Quick action can pair and auto-start either peer.
       await freezeBoth(pages);
-      await b.page.click('#ol-quick');
+      await b.page.click('#oc-quick');
     }
     // The handshake runs in real time while only the app clock is driven: the wait ends on the state, the test timeout bounds it.
     await driveUntil(pages, async () => (await Promise.all(pages.map(phase))).every(p => p === 'playing'), 0);
@@ -368,7 +375,8 @@ test.describe('online duel in the app', () => {
   const noteClearOfPauseMenu = (page: Page) => page.evaluate(() => {
     const note = document.getElementById('online-pause')!;
     const n = note.getBoundingClientRect();
-    const menu = [...document.querySelectorAll('#m-pause .pausehead, #m-pause .plist button')]
+    // The pause is a board (#1204): the whole panel and its X must stay clear of the note.
+    const menu = [...document.querySelectorAll('#m-pause .board, #m-pause .pclose')]
       .map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
     return {
       menu: menu.length,
@@ -507,12 +515,12 @@ test.describe('online duel in the app', () => {
         await shown(b.page, '#m-settings');
         await a.page.click('#os-start');
       } else {
-        await openLobby(b.page); await b.page.click('#ol-quick');
+        await quickMatch(b.page);
         await expect(b.page.locator('#os-title')).toHaveText('Suche Gegner …');
         room = await b.page.evaluate(() => window.__wbDebug!.online.code);
         await b.page.click('#settings-button');
         await shown(b.page, '#m-settings');
-        await openLobby(a.page); await a.page.click('#ol-quick');
+        await quickMatch(a.page);
       }
       await expect.poll(() => phase(b.page), { timeout: 20_000 }).toBe('paused-local');
       await expect.poll(() => phase(a.page)).toBe('paused-remote');
@@ -1054,7 +1062,7 @@ test.describe('online duel in the app', () => {
       const st = JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}') as { wins?: number; losses?: number };
       return { name: n, wins: st.wins ?? 0, losses: st.losses ?? 0 };
     }, name);
-    const quick = async (page: Page) => { await openLobby(page); await page.click('#ol-quick'); };
+    const quick = quickMatch;
 
     for (const locale of ['de-DE', 'en-US']) {
       test(`quick bar buttons and menu stay independently reachable on phones (${locale})`, async ({ browser }) => {
@@ -1210,8 +1218,16 @@ test.describe('online duel in the app', () => {
       const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
       await quick(a.page);
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
-      // Retrying the search must also keep the quick-room code out of the address bar.
+      // Cancel pops the search entry: back on the play screen, focus on Quick-Match, no new history entry (#1426).
+      const entries = await a.page.evaluate(() => history.length);
       await a.page.click('#os-back');
+      await shown(a.page, '#m-sub');
+      await expect(a.page.locator('#oc-quick')).toBeFocused();
+      expect(await a.page.evaluate(() => history.length)).toBe(entries);
+      expect(new URL(a.page.url()).hash).toBe('#/play');
+      await a.page.goBack();
+      await shown(a.page, '#m-step1');
+      // Retrying the search must also keep the quick-room code out of the address bar.
       await quick(a.page);
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
       await expect(a.page.locator('#os-share')).toBeHidden();
@@ -1282,8 +1298,8 @@ test.describe('online duel in the app', () => {
 
     test('quick match and the code field are reachable on a phone in landscape', async ({ browser }) => {
       const a = await openApp(browser, 'Anna', 0, { hasTouch: true, viewport: { width: 844, height: 390 } });
-      await openLobby(a.page);
-      for (const sel of ['#ol-quick', '#ol-join']) {
+      for (const [open, sel] of [[openPlay, '#oc-quick'], [openLobby, '#ol-join']] as const) {
+        await open(a.page);
         await a.page.locator(sel).scrollIntoViewIfNeeded();
         await expect(a.page.locator(sel)).toBeInViewport();
       }

@@ -58,7 +58,9 @@ export type NetMsg =
       /** The host's sky: both sides show it for the whole match, so the shared scenery looks the same. */
       daytime: Daytime; seasons: SeasonId[];
       /** The host's invite token; a guest that came through the room link answers with a hash of it (`welcome.linkJoin`). */
-      invite?: string; playlist?: EventPlaylist }
+      invite?: string; playlist?: EventPlaylist;
+      /** The server match ticket the host took for this match (#1329); `seed` is its seed. The guest joins it before `welcome`. */
+      ticket?: string }
   /** `linkJoin.id`: `inviteHash(guest profile id, hello.invite)`; only a guest that joined through `?room=CODE` sends it. */
   | { t: 'welcome'; cosmetics: Cosmetics; linkJoin?: { id: string } }
   | { t: 'reject'; reason: RejectReason }
@@ -126,7 +128,7 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   'afk-cancel': variant({ match, epoch: count() }),
   input: variant({ tick: count(), frame: isFrame }),
   checksum: variant({ tick: count(), sum: count(0xffffffff), inputs: count(0xffffffff) }),
-  hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), daytime: unchecked(), seasons: unchecked(), cosmetics: unchecked(), invite: unchecked(), playlist: unchecked() }),
+  hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), daytime: unchecked(), seasons: unchecked(), cosmetics: unchecked(), invite: unchecked(), playlist: unchecked(), ticket: unchecked() }),
   welcome: variant({ cosmetics: unchecked(), linkJoin: unchecked() }),
   reject: variant({ reason: str() as Check<RejectReason> }),
   react: variant({ match, id: lit<ReactionId>(...REACTION_IDS) }),

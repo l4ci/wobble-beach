@@ -1,7 +1,11 @@
 import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
+import { memoryBoardEntryStore } from './board-entry-store';
 import { memoryMatchStore } from './match-store';
 import { memoryLedgerStore } from './ledger';
+import { memoryRatingStore } from './rating';
+import { memoryEndingCounts } from './ending-counts';
+import { memoryLeaderboardStore } from './leaderboard';
 import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
@@ -44,16 +48,23 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     if(!collection)throw new Error('invalid stored device collection');return collection;
   }
   const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  const boardEntries=memoryBoardEntryStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  const ratings=memoryRatingStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  const endings=memoryEndingCounts();
+  const leaderboard=memoryLeaderboardStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced:id=>pendingDeletions.has(id)});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   // A settled ticket books its awards, then credits its quests (#1345), in the same write.
   const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2]);}};
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker);
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings);
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
+    await boardEntries.deleteAllForAccount(intent.accountId);
     await matches.deleteAllForAccount(intent.accountId);
     await ledger.deleteAllForAccount(intent.accountId);
+    await ratings.deleteAllForAccount(intent.accountId);
+    await endings.deleteAllForAccount(intent.accountId);
     await quests.deleteAllForAccount(intent.accountId);
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
       revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);
@@ -63,8 +74,12 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   }
   return {
     replays,
+    boardEntries,
     matches,
     ledger,
+    ratings,
+    endings,
+    leaderboard,
     quests,
     shop,
     achievements,

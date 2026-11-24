@@ -22,15 +22,24 @@ import { canonicalEventDescriptor, EventConnectError, ConnectError, connectPeer,
 import type { Rng } from '../sim/rng';
 import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-report';
 import { createAttempts, type Attempt } from './online/attempt';
-import { createQuickMatch, QuickNobody, QuickUnanswered, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
+import { createQuickMatch, QuickNobody, QuickUnanswered, RankedFailed, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createSignalLifecycle } from './online/signal-lifecycle';
 import { createCosmetics, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
 import { createEventSession } from './online/event-session';
+import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
+import type { MatchDeclared, MatchStoredRules, MatchTicket } from '@wobble/shared/protocol';
+import { CANONICAL_VERSION } from '../profile/canonical-match';
+import { calendarAt } from '../profile/quest-calendar';
+import type { HandshakePreview } from '../net/handshake';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
 export const HOST_WAIT_MS = SIGNAL_IDLE_MS;
 export const GUEST_CONNECT_MS = CONNECT_TIMEOUT_MS;
+/** How long a host waits for its ticket before `hello`, and a guest for its join before `welcome`: past it the match runs unverified. */
+export const TICKET_DEADLINE_MS = 3_000;
+/** After a 404 (the server runs without `MATCH_VERIFY`) no ticket is asked for this long. */
+export const TICKETS_OFF_MS = 10 * 60_000;
 
 /** What the player sees for a way the connection or handshake ended. */
 export function failureOf(e: unknown): OnlineFailure {
@@ -41,10 +50,13 @@ export function failureOf(e: unknown): OnlineFailure {
       case 'full': return 'full';
       case 'queue-full': return 'queue-full';
       case 'room-expired': return 'room-expired';
-      default: return 'no-direct';   // timeout, ICE, or a signaling server that cannot be reached
+      case 'ranked-pass': case 'ranked-failed': return 'ranked';
+      case 'signaling-closed': return 'unreachable';
+      default: return 'no-direct';   // timeout, ICE, or the peer that left
     }
   }
   if (e instanceof QuickNobody) return 'nobody';
+  if (e instanceof RankedFailed) return 'ranked';
   if (e instanceof HandshakeError) return e.reason === 'version' ? 'version' : e.reason === 'closed' ? 'closed' : 'other';
   return 'other';
 }
@@ -94,6 +106,10 @@ export interface OnlineDeps {
   invite?: InviteDeps;
   /** `certificate`: the page's one DTLS certificate (`pageCertificate`); without it every link shows a new fingerprint and no reconnect is accepted. */
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer; certificate?: () => Promise<RTCCertificate | null> };
+  /** The match ticket routes (#1329); absent without an account API. A seat that is signed out never calls them. */
+  tickets?: TicketClient;
+  /** Where ticket verdicts are logged. Default: the console. */
+  log?: SeatLog;
 }
 
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
@@ -120,10 +136,16 @@ interface OnlineAttemptState {
   viaLink: boolean;
   /** The failure report of the connect in progress; null once the match began. */
   report: ConnectAttempt | null;
+  /** The server ticket of the next match: the host's issued one, the guest's joined one (#1329). Taken by `begin`. */
+  ticket: MatchTicket | null;
+  /** Ranked (#1330): the ticket the server sent on the socket for this pairing, and who waits for it. */
+  rankedTicket: MatchTicket | null;
+  rankedWaiter: ((t: MatchTicket) => void) | null;
 }
 type OnlineAttempt = Attempt<OnlineAttemptState>;
 
-export interface OnlineService extends OnlineActions {
+/** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
+export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   currentEvent(): Promise<WeeklyEventDescriptor>;
   eventNow(): number;
   /** Called at the confirmed game-over boundary, once per runner. */
@@ -174,12 +196,86 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     return sig;
   };
   const { own, inviteOffer, linkJoinOf, countLinkJoin, newSeed } = createCosmetics({ session: S, rng: d.rng, invite: d.invite });
+  const tickets = d.tickets ?? null;
+  const seatLog: SeatLog = d.log ?? { info: line => console.info(line), warn: line => console.warn(line) };
+  const seatTimers: SeatTimers = { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
+  let ticketsOffUntil = -Infinity;
+  /** What this seat claims at match start, stored unverified by the server (slice 4 checks it). */
+  const declared = (): MatchDeclared => {
+    const c = own(), cal = calendarAt(d.wallNow?.() ?? Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+    return { loadout: { skin: c.skin.id, parts: [...c.skin.parts], color: c.color, ball: c.ball }, questPeriod: { daily: cal.day, weekly: cal.week } };
+  };
+  /** Settles within `TICKET_DEADLINE_MS`; null when the request did not answer in time. */
+  const bounded = <T>(p: Promise<T>): Promise<T | null> => new Promise(resolve => {
+    const timer = setTimeout(() => resolve(null), TICKET_DEADLINE_MS);
+    void p.then(v => { clearTimeout(timer); resolve(v); }, () => { clearTimeout(timer); resolve(null); });
+  });
+  const sameRules = (t: MatchStoredRules, r: RuleInputs): boolean => t.mode === 'online' && t.turbo === r.turbo && t.setsMode === r.setsMode
+    && (Object.keys(r.custom) as (keyof RuleInputs['custom'])[]).every(k => Object.is(t.custom[k], r.custom[k]));
+  /** The host's ticket for a match under `rules`, or null: signed out, routes off (404), refused or too slow. Never fails the handshake. */
+  /** False keeps the handshake synchronous, exactly as without tickets: signed out, no account API, or routes off (404). */
+  const ticketWanted = (): boolean => !!tickets?.usable() && d.now() >= ticketsOffUntil;
+  async function issueTicket(rules: RuleInputs): Promise<MatchTicket | null> {
+    if (!tickets || !ticketWanted()) return null;
+    const reply = await bounded(tickets.issue({ version: CANONICAL_VERSION, declared: declared(), mode: 'online', rules: { mode: 'online', custom: { ...rules.custom }, turbo: rules.turbo, setsMode: rules.setsMode } }));
+    if (reply?.ok) {
+      if (reply.body.side === 0 && reply.body.mode === 'online' && reply.body.initialFrame === 0 && sameRules(reply.body.rules, rules)) return reply.body;
+      seatLog.warn(`match ticket ${reply.body.id}: differs from the match, not verified`); return null;
+    }
+    if (reply?.status === 404) { ticketsOffUntil = d.now() + TICKETS_OFF_MS; return null; }
+    seatLog.warn(`match ticket: not issued (${reply ? reply.error ?? reply.status : 'no answer in time'}), the match is not verified`);
+    return null;
+  }
+  /** The guest joins the host's ticket before `welcome`, so the join precedes `start` (the server bounds checkpoints from the join). */
+  async function admitTicket(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
+    g.run(r => { r.ticket = null; });
+    const id = preview.ticket;
+    if (id === undefined || !tickets?.usable()) return;
+    const reply = await bounded(tickets.join(id, { version: CANONICAL_VERSION, declared: declared() }));
+    if (!reply?.ok) { seatLog.warn(`match ticket ${id}: not joined (${reply ? reply.error ?? reply.status : 'no answer in time'}), the match is not verified`); return; }
+    const t = reply.body;
+    if (t.id !== id || t.side !== 1 || t.mode !== 'online' || t.seed !== preview.seed || t.initialFrame !== 0 || !sameRules(t.rules, preview.rules)) {
+      seatLog.warn(`match ticket ${id}: differs from the host's hello, the match is not verified`); return;
+    }
+    g.run(r => { r.ticket = t; });
+  }
+  /** The seat of this match's ticket, when both sides agreed on it. */
+  function seatFor(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1): ReturnType<typeof createMatchSeat> | null {
+    const ticket = g.run(r => { const t = r.ticket; r.ticket = null; return t; }) ?? null;
+    if (!ticket || !tickets) return null;
+    if (ticket.side !== side || ticket.seed !== result.seed) { seatLog.warn(`match ticket ${ticket.id}: not this match, not verified`); return null; }
+    const seat: ReturnType<typeof createMatchSeat> = createMatchSeat({
+      client: tickets, ticket, timers: seatTimers, log: seatLog,
+      onRating: r => { match.rate(seat, r); d.changed(); },   // the end screen shows it; a seat of an earlier match lands nowhere
+    });
+    return seat;
+  }
+  /** Ranked: the server's ticket for this pairing, within `TICKET_DEADLINE_MS` of asking; null when it did not come. */
+  function awaitRankedTicket(g: OnlineAttempt): Promise<MatchTicket | null> {
+    const have = g.run(r => r.rankedTicket);
+    if (have) return Promise.resolve(have);
+    return bounded(new Promise<MatchTicket>(resolve => { g.run(r => { r.rankedWaiter = resolve; }); }));
+  }
+  function rankedTicketIs(t: MatchTicket, side: 0 | 1, rules: RuleInputs): boolean {
+    return t.side === side && t.mode === 'online' && t.initialFrame === 0 && sameRules(t.rules, rules);
+  }
+  /** Ranked guest: the ticket is the server's; hello must name exactly it. A mismatch ends the pairing, never an unverified match. */
+  async function admitRanked(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
+    g.run(r => { r.ticket = null; });
+    const t = await awaitRankedTicket(g);
+    if (!g.isCurrent()) return;
+    if (!t || !rankedTicketIs(t, 1, preview.rules) || t.id !== preview.ticket || t.seed !== preview.seed || !sameRules(t.rules, QUICK_RULES)) {
+      seatLog.warn(`ranked ticket ${t?.id ?? '(none)'}: ${t ? 'differs from the host\'s hello' : 'did not come'}, the pairing is dropped`);
+      fail(g, new RankedFailed()); return;
+    }
+    g.run(r => { r.ticket = t; });
+  }
   /**
    * Every reset supersedes the attempt: a late promise of an earlier one sees it is not current and does nothing, and
    * cannot reach the state below. Superseding releases the old attempt's handshake, socket, link and inbox.
    */
   const attempts = createAttempts<OnlineAttemptState>({
-    fresh: () => ({ playlistChecked: false, rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, report: null }),
+    fresh: () => ({ playlistChecked: false, rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, report: null, ticket: null, rankedTicket: null, rankedWaiter: null }),
     release(r) {
       r.hs?.shake.close(); r.hs = null;
       closeSignal();
@@ -208,7 +304,17 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
   }
 
+  /** Ranked search: the status screen shows the elapsed time, so it is asked to redraw once a second until a pair is seated. */
+  let rankedTicker: ReturnType<typeof setInterval> | undefined;
+  const stopRankedTicker = (): void => { if (rankedTicker !== undefined) { clearInterval(rankedTicker); rankedTicker = undefined; } };
+
+  /** The last search, room or join the player started: what Retry on the search screen runs again. */
+  let lastStart: (() => void) | null = null;
+
   function reset(): void {
+    // A new attempt is the new "last online attempt": an earlier unreachable server no longer counts. Offline stays the browser's.
+    if (o.reach === 'unreachable') match.setReach('ok');
+    stopRankedTicker();
     clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
     events.cancel(); selectedEvent = null; roomEvent = null;
     quick.clearWatchdog();
@@ -224,10 +330,17 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
     if (quick.searching && selectedEvent && !eventAdmits(selectedEvent, 'searching', events.now())) e = new EventConnectError('event-expired');
     reportFailure(g, e);
+    stopRankedTicker();
+    // The signalling server closed on us. A socket that never opened never reached the server: unreachable, in a search too.
+    // Only a search socket that opened and closed with nobody seated is the queue that ran out (`QuickNobody`).
+    const closed = failureOf(e) === 'unreachable', neverOpened = closed && !signal.opened;
+    const unreachable = closed && (!quick.searching || signal.paired || neverOpened);
+    if (unreachable) match.setReach('unreachable');
+    if (c.ranked && !unreachable) e = new RankedFailed();   // whatever else went wrong, the player taps Ranked again
     if (quick.searching) {
-      const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired;
+      const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired && !neverOpened;
       const retry = !(e instanceof EventConnectError) && (!selectedEvent || eventAdmits(selectedEvent, 'searching', events.now()))
-        && !lonely && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
+        && !lonely && !neverOpened && !c.ranked && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
       if (retry) { const next = attempts.supersede(); quick.clearWatchdog(); quick.clearAccepts(); startQuickAttempt(next); return; }
       if (lonely) e = new QuickNobody();
       quick.stopSearch(); quick.clearWatchdog();
@@ -313,9 +426,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       r.inbox?.clear();
     });
     match.conn.rematchAsked(false);
+    stopRankedTicker();
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });
-    match.start({ result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone });
+    const seat = seatFor(g, result, side);
+    match.start({ result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
     d.openMatch();
   }
@@ -356,14 +471,26 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   async function hostLink(g: OnlineAttempt, l: PeerLink, rules: RuleInputs): Promise<void> {
     if (selectedEvent && (!g.run(r => r.playlistChecked) || !sameEventPlaylist(selectedEvent, roomEvent))) { l.close(); throw new EventConnectError('event-unavailable'); }
     if (roomEvent) rules = eventRuleInputs(roomEvent, 'online');
-    const host = g.run(r => {
+    const linked = g.run(r => {
       if (r.report) r.report.stage = 'handshake';
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       if (quick.searching) l.channel.onMessage(m => { if (g.run(s => l === s.link) && m.t === 'accept') { quick.acceptPeer(); tryStart(g); } });
       match.conn.connecting(); d.changed();
-      if (!g.isCurrent()) return undefined;   // superseded by a screen update: the release already closed `l`, store nothing on the old state
-      const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer(), playlist: roomEvent ?? undefined });
+      return g.isCurrent();   // superseded by a screen update: the release already closed `l`, store nothing on the old state
+    });
+    if (!linked) { l.close(); return; }
+    // The server re-simulates with the ticket's seed, so the ticket comes before `hello` (#1329).
+    const ranked = c.ranked;
+    const ticket = ranked ? await awaitRankedTicket(g) : ticketWanted() ? await issueTicket(rules) : null;
+    if (ranked && g.isCurrent() && (!ticket || !rankedTicketIs(ticket, 0, QUICK_RULES))) {
+      seatLog.warn(`ranked ticket ${ticket?.id ?? '(none)'}: ${ticket ? 'not for this seat or these rules' : 'did not come'}, the room never runs`);
+      l.close(); fail(g, new RankedFailed()); return;   // a ranked room never runs without its ticket
+    }
+    const host = g.run(r => {
+      if (r.link !== l) return undefined;   // the link closed while the ticket was asked for
+      r.ticket = ticket;
+      const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer(), playlist: roomEvent ?? undefined, ...(ticket ? { ticket: ticket.id } : {}) });
       r.hs = { role: 'host', shake: host };
       return host;
     });
@@ -393,7 +520,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);
-      const guest = guestHandshake({ channel: r.inbox.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink),
+      const guest = guestHandshake({ channel: r.inbox.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), admit: p => c.ranked ? admitRanked(g, p) : admitTicket(g, p),
         expectPlaylist: roomEvent ?? undefined, ...(roomEvent ? { expectRules: eventRuleInputs(roomEvent, 'online') } : quick.searching ? { expectRules: QUICK_RULES } : {}) });
       r.hs = { role: 'guest', shake: guest };
       return guest;
@@ -433,7 +560,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   /** One pairing try on a new socket: the server seats us, then it is an ordinary host or guest link. */
-  function startQuickAttempt(g: OnlineAttempt): void {
+  function startQuickAttempt(g: OnlineAttempt, pass?: string): void {
     if (selectedEvent && !eventAdmits(selectedEvent, 'searching', events.now())) { fail(g, new EventConnectError('event-expired')); return; }
     if (selectedEvent) armEventExpiry(g, selectedEvent);
     g.run(r => { r.report = { started: d.now(), role: 'quick', stage: 'transport', finished: false }; });
@@ -448,7 +575,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         playlist: selectedEvent ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
         quick: {
           build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
+          ...(pass !== undefined ? { ranked: { pass, onTicket: (t: MatchTicket) => { g.run(r => { r.rankedTicket = t; r.rankedWaiter?.(t); r.rankedWaiter = null; }); } } } : {}),
           onSeat: (role, code) => g.run(() => {
+            stopRankedTicker();
             match.conn.seated(role, code);
             announceMatch();
             d.changed();
@@ -491,7 +620,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     eventNow: events.now,
     endPause() { match.endPause(); d.changed(); },
     dropLink() { attempts.current().run(r => r.link?.close()); },
+    retry() { lastStart?.(); },
     host(rules, playlist) {
+      lastStart = () => api.host(rules, playlist);
       reset();
       const g = attempts.current();
       match.conn.hosting();
@@ -504,6 +635,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       });
     },
     quick(playlist) {
+      lastStart = () => api.quick(playlist);
       reset();
       const g = attempts.current();
       match.conn.quick(); quick.startSearch();   // the alternatives timer survives a failed try (the attempt is superseded); reset() clears it
@@ -512,13 +644,30 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         startQuickAttempt(g);
       });
     },
+    ranked() {
+      lastStart = () => api.ranked();
+      reset();
+      if (!tickets?.usable()) { match.conn.failed('signin'); d.changed(); return; }
+      const g = attempts.current();
+      match.conn.ranked(d.now()); quick.startSearch(false);   // no bot or share offer; a failed try ends the search (`fail`)
+      match.conn.searching();
+      rankedTicker = setInterval(() => d.changed(), 1000);
+      d.changed();
+      void bounded(tickets.rankedPass({ version: CANONICAL_VERSION, declared: declared() })).then(reply => {
+        if (!g.isCurrent()) return;
+        if (!reply?.ok) { fail(g, new RankedFailed()); return; }
+        match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()], playlist: null });
+        startQuickAttempt(g, reply.body.pass);
+      });
+    },
     playBotWhileWaiting() {
-      if (!c.quick || !quick.searching || c.phase !== 'waiting' || c.background) return;
+      if (!c.quick || c.ranked || !quick.searching || c.phase !== 'waiting' || c.background) return;
       match.conn.background(true);
       d.startBot(selectedEvent ?? undefined);
       d.changed();
     },
     join(code, fromLink = false) {
+      lastStart = () => api.join(code, fromLink);
       reset();
       const g = attempts.current();
       g.run(r => { r.viaLink = fromLink; });
@@ -535,6 +684,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       startHost(g, s.result, s.host, s.link);
     },
     rematch(playlist) {
+      if (c.ranked) return;   // one pairing, one ticket: Ranked offers no rematch
       const g = attempts.current();
       const l = g.run(r => (r.linkAlive ? r.link : null));
       if (!l || o.phase !== 'ended' || c.rematch.mine || c.error) return;
@@ -598,9 +748,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function askRematch(g: OnlineAttempt, l: PeerLink, event?: WeeklyEventDescriptor): void {
     const token = g.run(r => r.rematchToken);
     const current = () => g.isCurrent() && g.run(r => r.rematchToken) === token;
-    g.run(r => {
-      if (c.role === 'host') {
-        const host = hostHandshake({ channel: l.channel, build: d.build(), rules: event ? eventRuleInputs(event, 'online') : o.rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer(), playlist: event });
+    const rules = event ? eventRuleInputs(event, 'online') : o.rules;
+    if (c.role === 'host') {
+      // Every rematch is a new match on a new ticket (#1329).
+      const hostRematch = (ticket: MatchTicket | null) => g.run(r => {
+        if (!current()) return;
+        r.ticket = ticket;
+        const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer(), playlist: event, ...(ticket ? { ticket: ticket.id } : {}) });
         r.hs = { role: 'host', shake: host };
         // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
         void host.result.then(result => {
@@ -608,8 +762,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           countLinkJoin(host);
           if (startHost(g, result, host, l)) d.rematchStarted?.();
         }, e => { if (current()) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
-      } else {
-        const guest = guestHandshake({ channel: r.inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), expectRules: event ? eventRuleInputs(event, 'online') : o.rules, expectPlaylist: event });
+      });
+      if (ticketWanted()) void issueTicket(rules).then(hostRematch); else hostRematch(null);
+    }
+    g.run(r => {
+      if (c.role !== 'host') {
+        const guest = guestHandshake({ channel: r.inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), expectRules: rules, expectPlaylist: event, admit: p => admitTicket(g, p) });
         r.hs = { role: 'guest', shake: guest };
         void guest.preview.catch(e => { if (current()) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
         void guest.started.then(result => { if (current()) { begin(g, result, 1, l); d.rematchStarted?.(); } }, () => {});

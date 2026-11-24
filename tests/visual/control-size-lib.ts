@@ -37,13 +37,18 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.go, .plist button, .slot.add', reason: 'display-type call-to-action and pause-list buttons (Luckiest Guy, 24 to 38px): not drawn in the mockup, maintainer decision pending' },
 ];
 
+/** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply. */
+export const OWN_HEIGHT: readonly { selector: string; height: number; reason: string }[] = [
+  { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
+];
+
 /** Ancestors that scale or rotate the screen. They are laid flat before measuring and their scale is annotated; any other transformed ancestor fails the walk. */
 export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[] = [];
 
 /** Scenarios that truly show no menu control (a bare canvas). */
 export const NO_CONTROL_SCENARIOS = new Set<string>([]);
 
-export interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null; popup: boolean }
+export interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null; popup: boolean; height: number }
 
 async function settle(page: Page): Promise<void> {
   await finishAnimations(page);
@@ -68,7 +73,7 @@ async function settle(page: Page): Promise<void> {
 }
 
 export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }> {
-  return page.evaluate(({ controls, exempt, stages, popupSelector }) => {
+  return page.evaluate(({ controls, exempt, ownHeight, stages, popupSelector, controlHeight }) => {
     const label = (el: Element): string => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : ''}${el.parentElement?.id ? ' in #' + el.parentElement.id : (el.parentElement?.className ? ' in .' + String(el.parentElement.className).trim().split(/\s+/)[0] : '')} "${(el.textContent ?? '').trim().slice(0, 24)}"`;
     const visible = (el: Element): boolean => {
       const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
@@ -124,14 +129,14 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
         return copy.clientWidth <= 0 || copy.clientHeight <= 0 || copy.scrollWidth > copy.clientWidth + 1 || copy.scrollHeight > copy.clientHeight + 1
           || c.top < r.top - 1 || c.bottom > r.bottom + 1;
       });
-      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: r.height, x, y: r.y, w, h: r.height, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup });
+      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: r.height, x, y: r.y, w, h: r.height, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight });
     }
     return { boxes, skipped: [...skipped, ...stageScales.map(x => `stage laid flat: ${x}`)] };
-  }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), stages: TRANSFORMED_STAGES.map(s => s.selector), popupSelector: POPUP_CONTROL });
+  }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), ownHeight: OWN_HEIGHT.map(o => ({ selector: o.selector, height: o.height })), controlHeight: CONTROL_HEIGHT, stages: TRANSFORMED_STAGES.map(s => s.selector), popupSelector: POPUP_CONTROL });
 }
 
 export function problems(boxes: Box[]): { small: string[]; wrong: string[]; overlaps: string[]; tight: string[]; cut: string[]; unnamed: string[] } {
-  const wrong = boxes.filter(b => !b.popup && Math.abs(b.paintedHeight - CONTROL_HEIGHT) > 0.5).map(b => `${b.label} is ${b.paintedHeight}px`);
+  const wrong = boxes.filter(b => !b.popup && Math.abs(b.paintedHeight - b.height) > 0.5).map(b => `${b.label} is ${b.paintedHeight}px`);
   const unnamed = boxes.filter(b => b.staged?.startsWith('UNNAMED')).map(b => `${b.label} sits under ${b.staged}`);
   const overlaps: string[] = [], tight: string[] = [];
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {

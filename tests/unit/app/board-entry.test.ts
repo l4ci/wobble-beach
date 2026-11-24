@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { createBoardEntry } from '../../../src/app/board-entry';
+import type { Profile } from '../../../src/config/types';
+import type { AccountSession } from '../../../src/ui/contracts/account';
+
+const session: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
+const profile = (id: string, name: string, country = 'DE'): Profile => ({ id, name, country } as Profile);
+interface Req { method: string; path: string; body: Record<string, unknown> | null; headers: Record<string, string> }
+type Entry = { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean };
+
+/** A fake account API: one stored entry, hidden owned by the server, requests recorded. */
+function rig(opts: { signedIn?: boolean; scope?: string | null; profiles?: Profile[]; stored?: Entry; refuse?: (body: Record<string, unknown>) => boolean } = {}) {
+  const profiles = opts.profiles ?? [profile('p1', 'Ada'), profile('p2', 'Bo')];
+  const st = { session: opts.signedIn === false ? null : session, scope: opts.scope === undefined ? 'a-1' : opts.scope, profiles, active: profiles[0] as Profile | null };
+  const server: Entry = opts.stored ?? { profileId: null, name: null, country: null, chosen: false, hidden: false };
+  const requests: Req[] = [];
+  const gate: { hold: Promise<void> | null } = { hold: null };
+  const fetch = (async (url: string, init: RequestInit) => {
+    const method = init.method ?? 'GET';
+    const body = init.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
+    requests.push({ method, path: new URL(url, 'https://x.test').pathname, body, headers: init.headers as Record<string, string> });
+    if (gate.hold && method === 'PUT' && !url.endsWith('/hidden')) await gate.hold;
+    if (method === 'PUT' && url.endsWith('/hidden')) server.hidden = body!.hidden as boolean;
+    else if (method === 'PUT') {
+      if (opts.refuse?.(body!)) return new Response('{}', { status: 400 });
+      Object.assign(server, { profileId: body!.profileId, name: String(body!.name).trim(), country: body!.country, chosen: body!.chosen });
+    }
+    return new Response(JSON.stringify(server), { status: 200 });
+  }) as unknown as typeof globalThis.fetch;
+  let changes = 0;
+  const svc = createBoardEntry({
+    origin: '/api', fetch, deviceToken: () => 'device', session: () => st.session, scope: () => st.scope,
+    profiles: () => st.profiles, active: () => st.active, changed: () => { changes++; },
+  });
+  svc.connect(st.session);
+  const puts = (): Req[] => requests.filter(r => r.method === 'PUT' && r.path === '/api/account/board-entry');
+  return { svc, st, server, requests, puts, gate, changes: () => changes };
+}
+
+describe('board entry service', () => {
+  it('starts signed in: reads once and publishes the active profile once', async () => {
+    const r = rig();
+    await r.svc.sync();
+    expect(r.requests.filter(q => q.method === 'GET')).toHaveLength(1);
+    expect(r.puts()).toHaveLength(1);
+    expect(r.puts()[0].body).toEqual({ profileId: 'p1', name: 'Ada', country: 'DE', chosen: false });
+    expect(r.puts()[0].headers).toMatchObject({ Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf-1' });
+    expect(r.svc.view()).toMatchObject({ status: 'ready', boardProfileId: 'p1' });
+    expect(r.changes()).toBeGreaterThan(0);
+  });
+  it('a guest requests nothing and shows off', async () => {
+    const r = rig({ signedIn: false });
+    await r.svc.sync();
+    expect(r.requests).toEqual([]);
+    expect(r.svc.view().status).toBe('off');
+  });
+  it('requests nothing while the account collection is not in place (scope differs)', async () => {
+    const r = rig({ scope: 'guest-device' });
+    await r.svc.sync();
+    expect(r.requests).toEqual([]);
+    expect(r.svc.view().status).toBe('off');
+    r.st.scope = 'a-1';
+    await r.svc.sync();
+    expect(r.puts()).toHaveLength(1);
+  });
+  it('a second sync with equal values publishes nothing and reads nothing again', async () => {
+    const r = rig();
+    await r.svc.sync(); await r.svc.sync();
+    expect(r.requests).toHaveLength(2);
+  });
+  it('a rename of the active profile publishes once with the new name', async () => {
+    const r = rig();
+    await r.svc.sync();
+    r.st.active!.name = 'Eve';
+    await r.svc.sync();
+    expect(r.puts()).toHaveLength(2);
+    expect(r.puts()[1].body).toMatchObject({ name: 'Eve' });
+  });
+  it('a rename during an in-flight publish ends with exactly one more publish with the latest name', async () => {
+    const r = rig();
+    let release!: () => void;
+    r.gate.hold = new Promise<void>(res => { release = res; });
+    const first = r.svc.sync();
+    await new Promise(res => setTimeout(res, 0));
+    r.st.active!.name = 'Eve'; void r.svc.sync();
+    r.st.active!.name = 'Eva'; void r.svc.sync();
+    r.gate.hold = null; release();
+    await first;
+    await r.svc.sync();
+    expect(r.puts().map(p => p.body!.name)).toEqual(['Ada', 'Eva']);
+  });
+  it('a 400 is not resent for the same value', async () => {
+    const r = rig({ refuse: () => true });
+    await r.svc.sync(); await r.svc.sync(); await r.svc.sync();
+    expect(r.puts()).toHaveLength(1);
+    r.st.active!.name = 'Other';
+    await r.svc.sync();
+    expect(r.puts()).toHaveLength(2);
+  });
+  it('device B reads hidden:true from the server and publishes never carry hidden', async () => {
+    const r = rig({ stored: { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: true } });
+    await r.svc.sync();
+    expect(r.svc.view().hidden).toBe(true);
+    r.st.active!.name = 'Eve';
+    await r.svc.sync();
+    expect(r.puts()).toHaveLength(1);
+    expect(r.puts()[0].body).not.toHaveProperty('hidden');
+    expect(r.svc.view().hidden).toBe(true);
+  });
+  it('setHidden writes the hidden route and updates the view; a failure keeps the old value and rejects', async () => {
+    const r = rig();
+    await r.svc.sync();
+    await r.svc.setHidden(true);
+    expect(r.requests.at(-1)).toMatchObject({ method: 'PUT', path: '/api/account/board-entry/hidden', body: { hidden: true } });
+    expect(r.svc.view().hidden).toBe(true);
+    const failing = createBoardEntry({
+      origin: '/api', fetch: (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch, deviceToken: () => 'd',
+      session: () => session, scope: () => 'a-1', profiles: () => [profile('p1', 'Ada')], active: () => profile('p1', 'Ada'), changed() {},
+    });
+    failing.connect(session);
+    await expect(failing.setHidden(true)).rejects.toThrow();
+    expect(failing.view().hidden).toBe(false);
+  });
+  it('choose publishes that profile with chosen:true; an active switch then publishes nothing', async () => {
+    const r = rig();
+    await r.svc.sync();
+    await r.svc.choose('p2');
+    expect(r.puts().at(-1)!.body).toEqual({ profileId: 'p2', name: 'Bo', country: 'DE', chosen: true });
+    expect(r.svc.view().boardProfileId).toBe('p2');
+    const n = r.puts().length;
+    r.st.active = r.st.profiles[1]; r.st.active = r.st.profiles[0];
+    await r.svc.sync();
+    expect(r.puts()).toHaveLength(n);
+  });
+  it('a rename of a non-board profile publishes nothing once another is chosen', async () => {
+    const r = rig();
+    await r.svc.sync(); await r.svc.choose('p2');
+    const n = r.puts().length;
+    r.st.profiles[0].name = 'Renamed';
+    await r.svc.sync();
+    expect(r.puts()).toHaveLength(n);
+  });
+  it('a deleted chosen profile falls back to the active profile with chosen:false', async () => {
+    const r = rig();
+    await r.svc.sync(); await r.svc.choose('p2');
+    r.st.profiles = [r.st.profiles[0]];
+    await r.svc.sync();
+    expect(r.puts().at(-1)!.body).toEqual({ profileId: 'p1', name: 'Ada', country: 'DE', chosen: false });
+  });
+  it('connect resets: a new identity reads again', async () => {
+    const r = rig();
+    await r.svc.sync();
+    r.svc.connect(null);
+    expect(r.svc.view().status).toBe('off');
+    r.svc.connect(session);
+    await r.svc.sync();
+    expect(r.requests.filter(q => q.method === 'GET')).toHaveLength(2);
+  });
+});

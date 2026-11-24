@@ -1,3 +1,4 @@
+import type { MatchTicket } from '@wobble/shared/protocol';
 import type { IceServer } from '../config/net';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
@@ -6,7 +7,7 @@ import { eventForWeek, isWeeklyEventDescriptor, sameEventPlaylist, type EventPla
 import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
 import { eventAdmits } from './event-admission';
 
-export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full' | 'room-expired';
+export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full' | 'room-expired' | 'ranked-pass' | 'ranked-failed';
 
 export class ConnectError extends Error {
   /** `diagnostics` is what the attempt saw (states and candidate types); it is already in the console, the UI does not use it. */
@@ -86,6 +87,12 @@ export interface QuickOptions {
   build: string;
   onSeat: (role: 'host' | 'guest', code: string) => void;
   pairedTimeoutMs: number;
+  /**
+   * Ranked (#1330): the socket sends `ranked` with this single-use `pass` instead of `quick` (and no playlist). The server
+   * sends the ticket of the pairing after `room`/`joined`, possibly after the channel is up: `onTicket` hears it for as long
+   * as the socket lives. `ranked-pass` / `ranked-failed` fail the connect.
+   */
+  ranked?: { pass: string; onTicket(ticket: MatchTicket): void };
 }
 
 /** A field the variant does not take. `?: undefined` keeps an explicit `undefined` (a caller's ternary) legal. */
@@ -458,7 +465,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
           if (msg.code === 'event-expired' || msg.code === 'event-unavailable') { failEvent(msg.code); break; }
           if (exchanged) break;   // a relay to a peer that already left
           if (rejoin && msg.code === 'bad-request') break;   // a relay met an empty seat: its owner hears `ready` when it is back
-          fail(msg.code === 'not-found' || msg.code === 'full' || msg.code === 'queue-full' ? msg.code : msg.code === 'expired' ? 'room-expired' : 'signaling-closed');
+          fail(msg.code === 'not-found' || msg.code === 'full' || msg.code === 'queue-full' || msg.code === 'ranked-pass' || msg.code === 'ranked-failed' ? msg.code : msg.code === 'expired' ? 'room-expired' : 'signaling-closed');
           break;
       }
     }
@@ -486,7 +493,12 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       signaling.send({ t: 'turn', ...reuseHint, request: refreshRequest });
     }
     if (!isCurrent()) { fail('signaling-closed'); return; }
-    if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
+    if (options.role === 'quick' && options.quick.ranked) {
+      const { pass, onTicket } = options.quick.ranked;
+      // Not in `offs`: the ticket may come after the channel opened, while the caller still owns the socket.
+      signaling.onMessage(msg => { if (msg.t === 'ticket' && isCurrent()) onTicket(msg.ticket); });
+      signaling.send({ t: 'ranked', build: options.quick.build, pass, ...reuseHint });
+    } else if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
     else if (options.rejoin) {
       if (!options.rejoin.reuse) signaling.send({ t: 'join', code: options.code, seat: options.rejoin.seat, ...reuseHint });
       else {

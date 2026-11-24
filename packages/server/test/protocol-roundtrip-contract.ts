@@ -16,7 +16,7 @@ import { initializeDeletionJournal } from '../src/deletion-journal';
 import { memoryVisitStore } from '../src/visit-store';
 
 /** The routes of the table that exist only with `MATCH_VERIFY=1` (#1078, dark). Every other route is always registered. */
-const MATCH_VERIFY_ROUTES = { matchTicket: true, matchJoin: true, matchResult: true, matchCheckpoint: true, matchStatus: true, questVisit: true, shopPurchase: true, achievementClaim: true } satisfies Partial<Record<keyof typeof ROUTES, true>>;
+const MATCH_VERIFY_ROUTES = { matchTicket: true, matchJoin: true, matchResult: true, matchCheckpoint: true, matchStatus: true, matchRankedPass: true, questVisit: true, shopPurchase: true, achievementClaim: true } satisfies Partial<Record<keyof typeof ROUTES, true>>;
 
 type Backend = { store: NonNullable<AppDeps['store']>; authStore: NonNullable<AppDeps['auth']>['store'] };
 

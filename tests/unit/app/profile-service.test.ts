@@ -379,6 +379,31 @@ describe('match end through the host path (profile-service + MemoryRepository)',
 describe('online statistics count the played rules, not the local settings', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
 
+  // #1332: leaving a ranked match counts as a loss also at 0:0, once both seats verified the first stride (tick 30).
+  it('1332 a local ranked leave at 0:0 records a loss after the first stride; before it, or unranked, nothing', async () => {
+    const opponent = createProfile({ name: 'Opponent', color: 'Pink', inputs: ['arrows'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const mine = createProfile({ name: 'Mine', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const o = S.online, verified = { tick: 0 };
+    S.mode = 'online'; o.side = 0; o.phase = 'playing'; o.seed = 1332;
+    S.coopProf = [mine.id, opponent.id];
+    S.match.score = [0, 0]; S.match.sets = [0, 0]; S.match.setScores = [];
+    o.runner = { get verifiedThrough() { return verified.tick; } } as unknown as typeof o.runner;
+    const losses = () => S.stats[mine.id]!.losses;
+    const before = losses();
+    for (const [ranked, tick] of [[true, -1], [false, 600]] as const) {
+      o.conn.ranked = ranked; verified.tick = tick; S.matchIdentity++;
+      profileService.recordLocalDeparture();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(losses(), `ranked ${ranked} at ${tick}`).toBe(before);
+    }
+    o.conn.ranked = true; verified.tick = 29; S.matchIdentity++;
+    profileService.recordLocalDeparture();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(losses()).toBe(before + 1);
+    expect(S.stats[mine.id]!.afkReceipts).toContain('1332:departure');
+    o.runner = null; o.phase = 'idle'; o.conn.ranked = false; S.mode = 'bot';
+  });
+
   it('222 forfeit stats without rewards', async () => {
     const recordForfeit = (profileService as Partial<{ recordProfileForfeit: (winner: number) => void }>).recordProfileForfeit;
     expect(recordForfeit).toBeTypeOf('function');

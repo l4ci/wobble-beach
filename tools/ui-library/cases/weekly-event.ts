@@ -1,6 +1,6 @@
 import type { LibraryCase } from '../types';
 import { t } from '../../../src/i18n';
-import { screenModel } from '../screen-fixture';
+import { serviceModel } from '../net-fixture';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { menuBack } from '../../../src/ui/menu-nav';
@@ -23,7 +23,8 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
   ],
   async mount(fixture) {
     const { mountModeSelect } = await import('../../../src/ui/screens/mode-select');
-    const model = await screenModel(fixture, { profile: state !== 'no-profile', purist: state === 'purist' });
+    // The service model: the play screen's Online card reads the online view and the account port.
+    const model = await serviceModel(fixture, { account: 'signed-in', profile: state !== 'no-profile', purist: state === 'purist' });
     let clock = Date.parse('2026-11-12T12:00:00Z');
     if (state !== 'compound') {
       while (weeklyEventAt(clock).rules.gravity !== 1 && weeklyEventAt(clock).rules.ball !== 1 || weeklyEventAt(clock).rules.speed !== 1) clock += 604800000;
@@ -43,7 +44,7 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
     model.ctx.router.register(screen.def, screen.el); model.ctx.router.show('m-sub'); screen.render();
     screen.el.querySelector<HTMLButtonElement>('#weekly-event-toggle')!.click();
     // The real menu keyboard (gamepad and Escape reach it as menuAction) and the real Escape step, so the popup is proven against both.
-    const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router, () => menuBack({ router: model.ctx.router, tourDone: () => false, resumeGame() {} }));
+    const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router, () => menuBack({ router: model.ctx.router, tourDone: () => false }));
     window.__weeklyEventFixture = {
       rollover: () => { clock = weeklyEventAt(clock).endsAt; screen.render(); }, refresh: () => screen.render(),
       menuAction: action => keyboard.menuAction(action as never), leave: () => model.ctx.router.hide('m-sub'), enter: () => model.ctx.router.show('m-sub'),

@@ -1,0 +1,124 @@
+import type { OnlineReach, OnlineView } from '../../config/online-view';
+import { t, type TextKey } from '../../i18n';
+import type { AccountUi } from '../contracts/account';
+import { applyI18n } from '../i18n-dom';
+import { modeIcon } from './mode-icons';
+
+/** One card action: hidden actions are not rendered, disabled ones stay visible. */
+export interface OnlineCardAction { readonly shown: boolean; readonly disabled: boolean }
+
+/**
+ * What the Online card shows. `signed-out`: Ranked asks for sign-in instead of searching. `accounts-off`: no account
+ * service, so neither Ranked nor the leaderboard link. Quick-Match and Freund einladen stay open to guests.
+ * `offline` / `unreachable` (`OnlineView.reach`): the three buttons are disabled, a status line and Retry show.
+ * `search-running`: a search is under way, so the three buttons are disabled and no second search starts.
+ */
+export interface OnlineCardModel {
+  readonly state: 'default' | 'signed-out' | 'accounts-off' | 'offline' | 'unreachable' | 'search-running';
+  /** Ranked opens sign-in: accounts on, the initial lookup settled, nobody signed in. Until it settles Ranked reads Ranked and is disabled. */
+  readonly signIn: boolean;
+  readonly quick: OnlineCardAction;
+  readonly ranked: OnlineCardAction;
+  readonly friend: OnlineCardAction;
+  readonly leaderboard: OnlineCardAction;
+  readonly retry: OnlineCardAction;
+}
+
+const ENABLED: OnlineCardAction = { shown: true, disabled: false };
+const DISABLED: OnlineCardAction = { shown: true, disabled: true };
+const HIDDEN: OnlineCardAction = { shown: false, disabled: false };
+/** Search phases between the start and the end: the card must not start another one. */
+const SEARCHING: ReadonlySet<string> = new Set(['waiting', 'connecting', 'found']);
+
+/** What the card reads of the account port: null without the account service. */
+export type OnlineCardAccount = Pick<AccountUi, 'ready'> & { readonly view: Pick<AccountUi['view'], 'enabled' | 'session'> };
+
+/**
+ * Whether a ranked search can start, the one rule for every Ranked control (this card, Nochmal Ranked on the online end screen).
+ * `hidden`: no account service, so no Ranked at all. `wait`: the first account lookup has not answered. `sign-in`: nobody is
+ * signed in, so Ranked would end in `failed('signin')`. `blocked`: the browser is offline or the server unreachable. `search`: it can start.
+ */
+export type RankedStart = 'hidden' | 'wait' | 'sign-in' | 'blocked' | 'search';
+export function rankedStart(reach: OnlineReach, account: OnlineCardAccount | null | undefined): RankedStart {
+  if (!account?.view.enabled) return 'hidden';
+  if (!account.ready) return 'wait';
+  if (!account.view.session) return 'sign-in';
+  return reach === 'ok' ? 'search' : 'blocked';
+}
+
+/** Pure: the card state from the online view (search phase and server reach) and the account port. */
+export function onlineCardModel(online: OnlineView, account: OnlineCardAccount | null): OnlineCardModel {
+  const ranked = rankedStart(online.reach, account);
+  const off = ranked === 'hidden';
+  const signIn = ranked === 'sign-in';
+  const blocked = online.reach !== 'ok' ? online.reach : SEARCHING.has(online.conn.phase) ? 'search-running' : null;
+  const act = blocked ? DISABLED : ENABLED;
+  return {
+    state: blocked ?? (off ? 'accounts-off' : signIn ? 'signed-out' : 'default'), signIn,
+    quick: act, ranked: off ? HIDDEN : ranked === 'wait' ? DISABLED : act, friend: act, leaderboard: off ? HIDDEN : ENABLED,
+    retry: online.reach !== 'ok' ? ENABLED : HIDDEN,
+  };
+}
+
+/** The live inputs of `onlineCardModel`; read on every render. */
+export interface OnlineCardInput { readonly online: OnlineView; readonly account: OnlineCardAccount | null }
+
+export interface OnlineCardPorts {
+  view(): OnlineCardInput;
+  /** Quick-Match: starts the search and shows the search screen. */
+  quick(): void;
+  /** Ranked (signed in): starts the ranked search and shows the search screen. */
+  ranked(): void;
+  /** Ranked while signed out: opens sign-in; the ranked search is never reached. */
+  signIn(): void;
+  /** Freund einladen: opens the lobby (room and code). */
+  friend(): void;
+  /** Bestenliste: opens the leaderboard. */
+  leaderboard(): void;
+  /** Erneut versuchen: forgets the unreachable server and checks the browser again; the card renders after it. */
+  retry(): void;
+}
+
+export interface OnlineCardHandle { readonly el: HTMLElement; render(): void }
+
+const HTML = `<span class="oc-art" aria-hidden="true">${modeIcon('online')}</span>
+  <h2 class="oc-title" id="oc-title" data-i18n="menu.online.title"></h2>
+  <div class="oc-acts">
+    <button type="button" class="btn primary" id="oc-quick" data-i18n="menu.online.quick"></button>
+    <button type="button" class="btn primary" id="oc-ranked"></button>
+    <button type="button" class="btn" id="oc-friend" data-i18n="menu.online.friend"></button>
+  </div>
+  <p class="oc-status" id="oc-status" role="status" hidden></p>
+  <button type="button" class="btn" id="oc-retry" data-i18n="menu.online.retry" hidden></button>
+  <button type="button" class="oc-link" id="oc-leaderboard" data-i18n="menu.online.leaderboard"></button>`;
+
+/** The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Freund einladen opens the lobby, the link opens the leaderboard. */
+export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts): OnlineCardHandle {
+  const el = document.createElement('section');
+  el.className = 'online-card'; el.setAttribute('aria-labelledby', 'oc-title');
+  el.innerHTML = HTML;
+  container.append(el);
+  const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
+  const quick = button('oc-quick'), ranked = button('oc-ranked'), friend = button('oc-friend'), leaderboard = button('oc-leaderboard'), retry = button('oc-retry');
+  const status = el.querySelector<HTMLElement>('#oc-status')!;
+  const model = (): OnlineCardModel => { const { online, account } = ports.view(); return onlineCardModel(online, account); };
+  quick.addEventListener('click', () => { if (!quick.disabled) ports.quick(); });
+  // The click reads the model again: a sign-in that finished since the last render must not open sign-in once more.
+  ranked.addEventListener('click', () => { if (!ranked.disabled) { if (model().signIn) ports.signIn(); else ports.ranked(); } });
+  friend.addEventListener('click', () => { if (!friend.disabled) ports.friend(); });
+  leaderboard.addEventListener('click', () => { if (!leaderboard.disabled) ports.leaderboard(); });
+  // Retry hides itself: the focus moves to Quick-Match, or stays on Retry while the browser is still offline.
+  retry.addEventListener('click', () => { ports.retry(); render(); if (!quick.disabled) quick.focus(); });
+  function render(): void {
+    const m = model();
+    for (const [b, action] of [[quick, m.quick], [ranked, m.ranked], [friend, m.friend], [leaderboard, m.leaderboard], [retry, m.retry]] as const) {
+      b.hidden = !action.shown; b.disabled = action.disabled;
+    }
+    const line: TextKey | null = m.state === 'offline' ? 'menu.online.offline' : m.state === 'unreachable' ? 'menu.online.unreachable' : null;
+    status.hidden = !line; status.textContent = line ? t(line) : '';
+    const rankedLabel: TextKey = m.signIn ? 'menu.online.rankedSignIn' : 'menu.online.ranked';
+    if (ranked.dataset.i18n !== rankedLabel) { ranked.dataset.i18n = rankedLabel; ranked.textContent = t(rankedLabel); }
+  }
+  applyI18n(el); render();
+  return { el, render };
+}

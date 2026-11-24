@@ -1,4 +1,6 @@
 import { createOnlineService, signalUrlFor } from '../online-service';
+import { watchReach } from '../online-reach';
+import { onlineMatch } from '../../game/online-match';
 import { saveFile } from '../download';
 import { recordStartedPlay } from '../play-history';
 import * as G from '../../game/session';
@@ -14,6 +16,7 @@ import type { MenuGroup } from './menu';
 import type { MatchScreens, MenuScreens } from './screens';
 import type { NavigationGroup, DestinationState } from '../navigation/wire';
 import type { AppCore } from '../core';
+import type { AccountGroup } from './account';
 
 export interface OnlineGroup {
   online: { service: ReturnType<typeof createOnlineService> | null };
@@ -27,9 +30,10 @@ interface OnlineInputs {
   input: Pick<InputGroup, 'settingsUi'>;
   menu: Pick<MenuGroup, 'menu'>;
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
-  menuScreens: Pick<MenuScreens, 'onlineStatus'>;
+  menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: DestinationState };
+  account: Pick<AccountGroup, 'matchTickets'>;
 }
 
 /** Online area: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
@@ -53,6 +57,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
     signalUrl: debug.signalUrl || signalUrlFor(location),
+    ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
       recordStartedPlay(S, savePlayHistory);
@@ -85,5 +90,10 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
 
 function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online'>): UiContext['actions']['online'] {
   const svc = () => h.online.service ??= createOnlineService_(h);
-  return { endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: () => h.online.service?.eventNow() ?? Date.now() };
+  // Installed at start, not with the lazy service: the card must show an offline browser before any online attempt.
+  const reach = watchReach(window, {
+    set: r => onlineMatch(h.core.host.app).setReach(r),
+    changed: () => { const modes = h.menuScreens.modeSelect; if (!modes.el.hidden) modes.render(); },
+  });
+  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), ranked: () => svc().ranked(), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: () => h.online.service?.eventNow() ?? Date.now() };
 }

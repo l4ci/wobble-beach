@@ -45,6 +45,7 @@ const wired = (): Wired => ({
   menu: { openMenu: vi.fn(() => calls.push('openMenu')) } as unknown as Wired['menu'],
   openRoomLink: vi.fn(), prepareCollectionReload: vi.fn(), fpsVisible: () => true,
   startAccount: vi.fn(async () => { calls.push('startAccount'); }),
+  syncBoard: vi.fn(),
   refreshAccountViews: vi.fn(),
 });
 

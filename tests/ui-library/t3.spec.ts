@@ -135,11 +135,14 @@ test('home: account nudge shows and dismisses on a keystroke without leaving foc
   await expect(signedIn.locator('#m-account-nudge')).toBeHidden();
 });
 
-test('mode select: every tile is a native button and emits its mode', async ({ page }) => {
+test('mode select: every tile is a native button and emits its mode; the Online card holds Quick-Match and Freund einladen', async ({ page }) => {
   const frame = await openCase(page, 'mode-select');
-  for (const mode of ['bot', 'bots', '2p', 'tournament', 'online']) {
+  for (const mode of ['bot', 'bots', '2p', 'tournament']) {
     await expect(frame.locator(`button.modebtn[data-mode="${mode}"]`)).toBeVisible();
   }
+  for (const id of ['oc-quick', 'oc-friend']) await expect(frame.locator(`.online-card button#${id}`)).toBeVisible();
+  await frame.locator('#oc-quick').click();
+  await expect(page.locator('#events')).toContainText('online.quick');
   await frame.locator('button.modebtn[data-mode="bots"]').click();
   await expect(page.locator('#events')).toContainText('mode.pick: "bots"');
   const locked = await openCase(page, 'mode-select-two-player-locked');
@@ -161,7 +164,7 @@ for (const viewport of ['390x844', '375x667', '320x568']) {
       });
       const fit = await frame.locator('#m-sub .cards').evaluate(cards => {
         const area = cards.getBoundingClientRect();
-        const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle')].map(el => el.getBoundingClientRect());
+        const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
         return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
           usable: area.height > 0 && area.top >= 0 && area.bottom <= innerHeight + 1 && area.left >= 0 && area.right <= innerWidth + 1,
           cut: tiles.some(b => b.width === 0 || b.height === 0 || b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
@@ -212,9 +215,10 @@ test('setup: a valid native input choice is accepted, a conflicting one is rejec
   // Mount-time ports (coop.apply) may already be listed; only the start action must be absent.
   await expect(page.locator('#events li', { hasText: 'match.start' })).toHaveCount(0);
   frame = await openCase(page, 'setup-bot', '&verify=off');
-  // PR484: the setup content is wrapped in .setup-flow.
-  await expect(frame.locator('#m-step2 .setup-flow #m-vs')).toBeVisible();
-  await expect(frame.locator('#m-step2 .setup-flow #m-play')).toBeVisible();
+  // #1441: the setup is a card with the VS bar on top, Play in the footer and the X as its back button.
+  await expect(frame.locator('#m-step2.cv > #m-vs.vsbar')).toBeVisible();
+  await expect(frame.locator('#m-step2 > .actions #m-play')).toBeVisible();
+  await expect(frame.locator('#m-step2 > #m-back.pclose')).toBeVisible();
   await frame.locator('#m-play').click();
   await expect(page.locator('#events')).toContainText('match.start');
 });
@@ -225,6 +229,19 @@ test('setup: tournament long names stay inside a narrow viewport', async ({ page
   await expect(frame.locator('#m-tour .setup-flow #t-start')).toBeVisible();
   const overflow = await frame.locator('html').evaluate(node => node.scrollWidth - node.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('profile: leaderboard group shows the picker and the hide switch, emits board events, and is absent signed out', async ({ page }) => {
+  let frame = await openCase(page, 'profile-board');   // verification on: board-visible and board-picker are checked against the DOM
+  await expect(frame.locator('#pf-board-profile option')).toHaveCount(2);
+  await expect(frame.locator('#pf-board-hidden button[role=switch]')).toHaveAttribute('aria-checked', 'false');
+  await frame.locator('#pf-board-hidden button[role=switch]').click();
+  await expect(frame.locator('#pf-board-hidden button[role=switch]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#events')).toContainText('board.setHidden');
+  await frame.locator('#pf-board-profile').selectOption('p-bo');
+  await expect(page.locator('#events')).toContainText('board.choose');
+  frame = await openCase(page, 'profile-board-signed-out');
+  await expect(frame.locator('#pf-board-hiddenrow')).toBeHidden();
 });
 
 test('profile: Profil and Konto tabs, no stats button, purist; delete confirmation arms, cancels and releases', async ({ page }) => {
@@ -590,3 +607,29 @@ test('home: empty, full and locked play histories render their declared states',
     await expect(page.locator('#diagnostics')).toHaveText('');
   }
 });
+
+// #1441: on a phone each VS plate keeps its mark and name on one line; level or difficulty sits below; nothing leaves the board.
+for (const id of ['setup-vs-bot-names', 'setup-vs-two-names']) {
+  for (const locale of ['de', 'en']) {
+    test(`${id} keeps one name line per plate at 320, 375 and 390 wide (${locale})`, async ({ page }) => {
+      for (const width of [320, 375, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/tools/ui-library/frame.html?case=${id}&verify=off&locale=${locale}`);
+        await expect(page.locator('#m-vs .pl')).toHaveCount(2);
+        const plates = await page.locator('#m-vs .pl').evaluateAll(els => els.map(pl => {
+          const name = pl.querySelector('.pname b')!, range = document.createRange(); range.selectNodeContents(name);
+          const nameBox = name.getBoundingClientRect(), mark = pl.querySelector('.pname .inline-icon')?.getBoundingClientRect() ?? null;
+          const detail = pl.querySelector('.pn > small')?.getBoundingClientRect() ?? null, board = document.getElementById('cardwrap')!.getBoundingClientRect(), box = pl.getBoundingClientRect();
+          const markMid = mark ? (mark.top + mark.bottom) / 2 : null;
+          return {
+            lines: new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size,
+            markOnNameLine: markMid === null || (markMid > nameBox.top && markMid < nameBox.bottom && mark!.right <= nameBox.left + 1),
+            detailBelow: detail === null || detail.top >= nameBox.bottom - 1,
+            inBoard: box.left >= board.left - 0.5 && box.right <= board.right + 0.5,
+          };
+        }));
+        expect(plates, `${id} ${locale} ${width}px`).toEqual(plates.map(() => ({ lines: 1, markOnNameLine: true, detailBelow: true, inBoard: true })));
+      }
+    });
+  }
+}

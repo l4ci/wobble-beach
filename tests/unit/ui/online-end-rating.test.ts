@@ -1,0 +1,52 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UiContext } from '../../../src/ui/context';
+import type { OnlineRating } from '../../../src/config/online-view';
+import { mountOnlineEnd } from '../../../src/ui/screens/online-end';
+import { setLang } from '../../../src/i18n';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+
+// #1424: the end overlay mounts ONE rating element and fills it from the view's rating outcome.
+beforeEach(() => setLang('en'));
+afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
+
+function mount(over: { ranked: boolean; rating?: OnlineRating | null }) {
+  const button = () => ({ hidden: false, disabled: false, textContent: '', addEventListener: vi.fn() });
+  const rating = { hidden: true, dataset: {} as Record<string, string>, innerHTML: '' };
+  const awards = { replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn() };
+  const nodes: Record<string, unknown> = { '#oe-rematch': button(), '#oe-leave': button(), '#oe-note': button(), '#oe-newroom': button(), '#oe-rating': rating, '.awards': awards };
+  const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
+  vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+  const online = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, phase: 'ended', message: '', connectionAlive: true, side: 0, rating: over.rating, conn: { rematch: { mine: false }, error: null, ranked: over.ranked } };
+  const ctx = { session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online }, actions: { online: { rematch: vi.fn() } } } as unknown as UiContext;
+  const screen = mountOnlineEnd(ctx);
+  return { screen, rating, online };
+}
+
+describe('the rating row of the online end overlay', () => {
+  it('shows old, new and the delta of a ranked match once the outcome is in', () => {
+    const m = mount({ ranked: true, rating: { kind: 'rated', before: 1012, after: 1030, provisional: false } });
+    m.screen.render();
+    expect(m.rating.hidden).toBe(false);
+    expect(m.rating.innerHTML).toContain('1012');
+    expect(m.rating.innerHTML).toContain('1030');
+    expect(m.rating.innerHTML).toContain('+18');
+  });
+
+  it('is pending while the outcome is not in, then updates in place', () => {
+    const m = mount({ ranked: true, rating: null });
+    m.screen.render();
+    expect(m.rating.hidden).toBe(false);
+    expect(m.rating.innerHTML).toContain('Rating is being checked');
+    m.online.rating = { kind: 'rated', before: 1030, after: 1016, provisional: false };
+    m.screen.render();
+    expect(m.rating.innerHTML).toContain('−14');
+    expect(m.rating.innerHTML).toContain('delta neg');
+  });
+
+  it('stays hidden in an unranked match, even with an outcome', () => {
+    const m = mount({ ranked: false, rating: { kind: 'rated', before: 1012, after: 1030, provisional: false } });
+    m.screen.render();
+    expect(m.rating.hidden).toBe(true);
+    expect(m.rating.innerHTML).toBe('');
+  });
+});
