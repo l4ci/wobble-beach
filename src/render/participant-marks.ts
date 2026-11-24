@@ -1,39 +1,35 @@
-import { COUNTRY_CODES } from '../data/countries';
+import type { CountryCode } from '../data/countries';
 import type { ParticipantMark } from '../profile/participant-label';
-import { prepareCanvasIcon } from './icons/canvas';
+import { onDemandDrawings, prepareCanvasIcon } from './icons/canvas';
 import { registry as flags } from './icons/flag-registry';
 import { registry as marks } from './icons/mark-registry';
 import type { LabelMark } from './text';
 
-/** Canvas images of every participant mark, decoded once. Missing entries (not decoded yet, or failed) draw as reserved space. */
-const images = new Map<string, HTMLImageElement>();
-let ready: Promise<void> | null = null;
-
-/** Longest the boot waits for the decodes; a drawing that is not ready by then draws as reserved space until it is. */
+/** Longest a decode holds its label back, and longest the boot waits for its marks; a drawing not ready by then draws as reserved space until it is. */
 export const MARKS_TIMEOUT_MS = 1500;
 
-const keyOf = (mark: ParticipantMark): string => mark.kind === 'flag' ? `flag:${mark.code}` : 'bot';
+type MarkKey = 'bot' | `flag:${CountryCode}`;
+const keyOf = (mark: ParticipantMark): MarkKey => mark.kind === 'flag' ? `flag:${mark.code}` : 'bot';
+const keysOf = (list: readonly (ParticipantMark | null)[]): MarkKey[] => list.flatMap(mark => mark ? [keyOf(mark)] : []);
+
+/** Canvas images of the participant marks: only the marks a label asks for are decoded (#1460, see `onDemandDrawings`). */
+const drawings = onDemandDrawings<MarkKey>(key => key === 'bot' ? prepareCanvasIcon('achievement:robot', marks) : prepareCanvasIcon(key, flags), MARKS_TIMEOUT_MS);
+
+/** Starts decoding the given marks; the frame calls it for the labels it is about to draw. */
+export function requestParticipantMarks(list: readonly (ParticipantMark | null)[]): void { drawings.request(keysOf(list)); }
 
 /**
- * Decodes all 34 flags and the robot. Idempotent; never rejects, a drawing that fails to decode is left out.
- * The boot awaits it, so the first HUD frame (and every pixel capture) already has the drawings.
- * Settles after `MARKS_TIMEOUT_MS` at the latest, so a stalled decode never keeps the start menu closed.
+ * Decodes the given marks; settles when each is ready, failed or timed out, never rejects.
+ * The boot awaits it for the marks the first frames need, so no HUD frame (and no pixel capture) draws a name without its mark.
  */
-export function prepareParticipantMarks(): Promise<void> {
-  ready ??= Promise.race([decodeAll(), new Promise<void>(resolve => { setTimeout(resolve, MARKS_TIMEOUT_MS); })]);
-  return ready;
-}
+export function prepareParticipantMarks(list: readonly (ParticipantMark | null)[]): Promise<void> { return drawings.prepare(keysOf(list)); }
 
-function decodeAll(): Promise<void> {
-  return Promise.all([
-    ...COUNTRY_CODES.map(code => prepareCanvasIcon(`flag:${code}`, flags).then(image => { images.set(`flag:${code}`, image); })),
-    prepareCanvasIcon('achievement:robot', marks).then(image => { images.set('bot', image); }),
-  ].map(job => job.catch(() => undefined))).then(() => undefined);
-}
+/** True while a requested mark still decodes: the HUD holds the whole label back meanwhile. A mark never requested is not held. */
+export function markHeld(mark: ParticipantMark | null): boolean { return mark !== null && drawings.held(keyOf(mark)); }
 
 /** Layout of a mark in em of the label font: flags 4:3 with an ink edge, the robot square. */
 export function labelMark(mark: ParticipantMark | null): LabelMark | undefined {
   if (!mark) return undefined;
-  const image = images.get(keyOf(mark)) ?? null;
+  const image = drawings.image(keyOf(mark));
   return mark.kind === 'flag' ? { image, w: 1, h: 0.75, gap: 0.3, outline: true } : { image, w: 1, h: 1, gap: 0.25 };
 }

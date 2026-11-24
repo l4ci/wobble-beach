@@ -5,7 +5,7 @@ import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import { t } from '../i18n';
 import { participantLabel, showLocalIdentity, type Participant, type ParticipantLabel } from '../profile/participant-label';
-import { labelMark } from './participant-marks';
+import { labelMark, markHeld } from './participant-marks';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
@@ -94,6 +94,8 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;
     if (badges) drawParticipantBadge(ctx, i, cols[i] + (i === 0 ? -64 : 64), m.nameY);
+    // A mark still decoding holds its whole label back: no frame draws a name without its mark (#1460).
+    if (markHeld(labels[i].mark)) continue;
     labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i].text, cols[i], m.nameY, m.nameMaxW, m.label, labelMark(labels[i].mark)));
   }
 

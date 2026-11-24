@@ -1,6 +1,6 @@
 import { BLOB_UP_Y } from '../config/constants';
-import { REACTION_IDS, type ReactionId } from '../config/reactions';
-import { drawCanvasIcon, prepareCanvasIcon } from './icons/canvas';
+import type { ReactionId } from '../config/reactions';
+import { drawCanvasIcon, onDemandDrawings, prepareCanvasIcon } from './icons/canvas';
 import { glyphs, registry } from './icons/reaction-registry';
 
 /** What the canvas needs of a reaction bubble; `game/reactions` produces it. */
@@ -8,28 +8,21 @@ export interface BubbleView { id: ReactionId; /** Opacity 0..1. */ alpha: number
 
 const W = 46, H = 38, TAIL = 9, GAP = 30, ICON = 26;
 
-/** Canvas images of the six reaction drawings, decoded once. A missing entry (not decoded yet, or failed) leaves the bubble empty. */
-const images = new Map<ReactionId, HTMLImageElement>();
-let ready: Promise<void> | null = null;
-
-/** Longest the boot waits for the decodes; a drawing that is not ready by then shows once it is. */
+/** Longest a decode holds its bubble back; a drawing that is not ready by then shows once it is. */
 export const BUBBLES_TIMEOUT_MS = 1500;
 
-/** Decodes the six drawings. Idempotent; never rejects. The boot awaits it next to the participant marks. */
-export function prepareReactionBubbles(): Promise<void> {
-  ready ??= Promise.race([decodeAll(), new Promise<void>(resolve => { setTimeout(resolve, BUBBLES_TIMEOUT_MS); })]);
-  return ready;
-}
+/** Canvas images of the reaction drawings: only reactions that are shown or picked are decoded (#1460, see `onDemandDrawings`). */
+const drawings = onDemandDrawings<ReactionId>(id => prepareCanvasIcon(glyphs.find(g => g.id === id)!.iconId, registry), BUBBLES_TIMEOUT_MS);
 
-function decodeAll(): Promise<void> {
-  return Promise.all(REACTION_IDS.map(id => {
-    const iconId = glyphs.find(g => g.id === id)!.iconId;
-    return prepareCanvasIcon(iconId, registry).then(image => { images.set(id, image); }, () => undefined);
-  })).then(() => undefined);
-}
+/** Starts decoding the given drawings: the frame calls it for the bubbles it is about to draw, the open reaction wheel for all six. */
+export function requestReactionBubbles(ids: Iterable<ReactionId>): void { drawings.request(ids); }
+
+/** Decodes the given drawings; settles when each is ready, failed or timed out, never rejects. */
+export function prepareReactionBubbles(ids: Iterable<ReactionId>): Promise<void> { return drawings.prepare(ids); }
 
 /** Speech bubble above a blob (world coordinates), following the blob each frame. */
 export function drawReactionBubble(ctx: CanvasRenderingContext2D, blob: { x: number; y: number }, bubble: BubbleView): void {
+  if (drawings.held(bubble.id)) return;   // no frame shows an empty bubble while its drawing decodes
   const top = blob.y - BLOB_UP_Y - GAP - H - TAIL, left = blob.x - W / 2;
   ctx.save();
   ctx.globalAlpha = bubble.alpha;
@@ -39,7 +32,7 @@ export function drawReactionBubble(ctx: CanvasRenderingContext2D, blob: { x: num
   ctx.moveTo(blob.x - 7, top + H); ctx.lineTo(blob.x, top + H + TAIL); ctx.lineTo(blob.x + 7, top + H);
   ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.fillRect(blob.x - 6, top + H - 2, 12, 4);   // joins the tail to the box
-  const image = images.get(bubble.id);
+  const image = drawings.image(bubble.id);
   if (image) drawCanvasIcon(ctx, image, blob.x - ICON / 2, top + (H - ICON) / 2, ICON);
   ctx.restore();
 }
