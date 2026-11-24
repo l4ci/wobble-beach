@@ -130,7 +130,7 @@ export const ctxScreens = {
   'screens.settings.reactions.wasd': REACTION + ' Device: keyboard WASD. {key} is the name of the reaction key, repeated twice; keep both.',
   'screens.settings.reactions.arrows': REACTION + ' Device: keyboard arrow keys. {key} is the reaction key name, used twice.',
   'screens.settings.reactions.gamepad': REACTION + ' Device: gamepad. {key} is the button name, used once.',
-  'screens.settings.reactions.touch': REACTION + ' Device: touch; keep the speech-bubble emoji.',
+  'screens.settings.reactions.touch': REACTION + ' Device: touch. {icon} becomes the drawn speech bubble of the reaction button, read aloud by its name ("Send a reaction"); keep it where the button is named.',
   'screens.settings.bindings.title': 'Heading above the rebindable controls in Settings > Input. Short noun phrase. Max ~35 characters.',
   'screens.settings.bindings.set.label': 'Screen-reader label of the tab row that picks which control set is shown (WASD, arrow keys or gamepad). Short noun phrase. Max ~35 characters.',
   'screens.settings.bindings.set.wasd': 'Tab label for the keyboard set that uses the W, A, S and D keys. Keep WASD as is. Max ~8 characters. Max ~25 characters.',

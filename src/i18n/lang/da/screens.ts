@@ -106,7 +106,7 @@ export const daScreens = {
   'screens.settings.reactions.wasd': "Hold {key} nede, tryk på en retningstast (W/A/S/D), slip {key} for at sende.",
   'screens.settings.reactions.arrows': "Hold {key} nede, tryk på en piletast, slip {key} for at sende.",
   'screens.settings.reactions.gamepad': "Hold {key} nede, sigt med stick eller D-pad, slip for at sende.",
-  'screens.settings.reactions.touch': "Tryk på 💬, og tryk derefter på en reaktion.",
+  'screens.settings.reactions.touch': "Tryk på {icon}, og tryk derefter på en reaktion.",
   'screens.settings.bindings.title': 'Tastetildeling',
   'screens.settings.bindings.set.label': 'Styringssæt',
   'screens.settings.bindings.set.wasd': 'WASD',

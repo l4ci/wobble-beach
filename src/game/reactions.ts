@@ -1,6 +1,6 @@
-import { REACTIONS, type ReactionId } from '../config/reactions';
+import { REACTION_IDS, type ReactionId } from '../config/reactions';
 
-export { REACTIONS, type ReactionId };
+export { REACTION_IDS, type ReactionId };
 
 /** Bubble lifetime and the last part of it that fades out. */
 export const BUBBLE_MS = 3000, BUBBLE_FADE_MS = 500;
@@ -19,7 +19,7 @@ export function aimToSlot(x: number, y: number, dead = AIM_DEAD): number | null 
   return ((Math.round((90 - deg) / 60 + 1e-9) % 6) + 6) % 6;
 }
 
-export interface Bubble { id: ReactionId; emoji: string; /** 0 fresh .. 1 gone. */ age: number; /** Opacity 0..1. */ alpha: number }
+export interface Bubble { id: ReactionId; /** 0 fresh .. 1 gone. */ age: number; /** Opacity 0..1. */ alpha: number }
 
 interface SideState { sends: number; quietFrom: number; lockUntil: number; shown: { id: ReactionId; at: number } | null }
 const fresh = (): SideState => ({ sends: 0, quietFrom: 0, lockUntil: 0, shown: null });
@@ -56,7 +56,7 @@ export function createReactions(): Reactions {
       const s = sides[side].shown; if (!s) return null;
       const age = now - s.at;
       if (age < 0 || age >= BUBBLE_MS) return null;
-      return { id: s.id, emoji: REACTIONS.find(r => r.id === s.id)!.emoji, age: age / BUBBLE_MS, alpha: Math.min(1, (BUBBLE_MS - age) / BUBBLE_FADE_MS) };
+      return { id: s.id, age: age / BUBBLE_MS, alpha: Math.min(1, (BUBBLE_MS - age) / BUBBLE_FADE_MS) };
     },
     clear() { sides[0] = fresh(); sides[1] = fresh(); },
   };

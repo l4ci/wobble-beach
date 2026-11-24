@@ -106,7 +106,7 @@ export const frScreens = {
   "screens.settings.reactions.wasd": "Maintiens {key}, appuie sur une direction (W/A/S/D), relâche {key} pour envoyer.",
   "screens.settings.reactions.arrows": "Maintiens {key}, appuie sur une flèche, relâche {key} pour envoyer.",
   "screens.settings.reactions.gamepad": "Maintiens {key}, vise avec le stick ou la croix, relâche pour envoyer.",
-  "screens.settings.reactions.touch": "Touche 💬, puis une réaction.",
+  "screens.settings.reactions.touch": "Touche {icon}, puis une réaction.",
   "screens.settings.bindings.title": "Attribution des touches",
   "screens.settings.bindings.set.label": "Jeu de commandes",
   "screens.settings.bindings.set.wasd": "WASD",

@@ -1,5 +1,13 @@
-import { REACTIONS } from '../../config/reactions';
-import { t } from '../../i18n';
+import { REACTION_IDS, type ReactionId } from '../../config/reactions';
+import { t, type TextKey } from '../../i18n';
+import { icon } from './icon';
+import { glyphs, registry } from './reaction-glyphs';
+
+/** Accessible name of each reaction; the slot shows only its drawing. */
+const NAMES: Readonly<Record<ReactionId, TextKey>> = {
+  thumbs: 'reaction.thumbs', laugh: 'reaction.laugh', handshake: 'reaction.handshake', sad: 'reaction.sad', wave: 'reaction.wave', target: 'reaction.target',
+};
+const drawing = (id: ReactionId): string => icon(glyphs.find(g => g.id === id)!.iconId, registry);
 
 /** Wheel radius (CSS px) from the centre to a slot centre. */
 const RADIUS = 62;
@@ -35,10 +43,11 @@ export function centreOf(el: Element): { x: number; y: number } {
 export function mountReactionWheel(root: HTMLElement, onPick: (slot: number) => void): ReactionWheel {
   const el = document.createElement('div');
   el.className = 'reaction-wheel'; el.hidden = true; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', t('reaction.wheel'));
-  const slots = REACTIONS.map((r, k) => {
+  const slots = REACTION_IDS.map((id, k) => {
     const b = document.createElement('button');
     const a = (90 - 60 * k) * Math.PI / 180;
-    b.type = 'button'; b.className = 'reaction-slot'; b.textContent = r.emoji; b.dataset.slot = String(k); b.setAttribute('role', 'menuitem');
+    b.type = 'button'; b.className = 'reaction-slot'; b.innerHTML = drawing(id); b.dataset.slot = String(k); b.setAttribute('role', 'menuitem');
+    b.setAttribute('aria-label', t(NAMES[id]));
     b.style.left = `${Math.round(Math.cos(a) * RADIUS)}px`; b.style.top = `${Math.round(-Math.sin(a) * RADIUS)}px`;
     b.addEventListener('click', () => { if (b.getAttribute('aria-disabled') !== 'true') onPick(k); });
     el.append(b);
