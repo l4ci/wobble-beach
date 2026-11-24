@@ -285,7 +285,7 @@ Cache im Prozess, kein Index (#1411): Die Liste aller gelisteten Konten (`packag
 
 **Sperrreihenfolge.** Nummeriert wie in `lockTicket` (Konten, Ticket, Endzähler, Wertungen, Stand Schritt 6, Queststand Schritt 7): (1) die eigene Kontozeile (`FOR NO KEY UPDATE`, über `withAccountTransaction`), dann (6) die Standzeile des Profils, angelegt falls nötig. Die Kontosperre reiht alle Einlösungen und Käufe eines Kontos hintereinander. Code: `pgAchievementClaimStore` in `packages/server/src/pg-achievement-claims.ts`.
 
-**Speicherung.** Migration `029_achievement_claims.sql` erweitert nur `ledger_entries`: die Quellenprüfung mit der vollen reservierten Liste (`match, afk, departure, streak, level, purchase, quest, achievement, tournament`; dieselbe Liste wie `LEDGER_SOURCES` in `packages/server/src/ledger.ts`, damit 029, 030 und 031 in jeder Reihenfolge dieselbe Prüfung ergeben) und `ledger_entries_achievement`: Beleg und `requestId` Pflicht, kein Item, positives Gold, 0 XP. Einlösungen gehen mit dem Konto wie alle Einträge.
+**Speicherung.** Migration `029_achievement_claims.sql` erweitert nur `ledger_entries`: die Quellenprüfung mit der vollen reservierten Liste (`match, afk, departure, streak, level, purchase, quest, achievement, tournament, held`; `held` aus #1445; dieselbe Liste wie `LEDGER_SOURCES` in `packages/server/src/ledger.ts`, damit 029 bis 032 in jeder Reihenfolge dieselbe Prüfung ergeben) und `ledger_entries_achievement`: Beleg und `requestId` Pflicht, kein Item, positives Gold, 0 XP. Einlösungen gehen mit dem Konto wie alle Einträge.
 
 ### Serverquests (#1345, #1341 Slice 3, dunkel)
 
