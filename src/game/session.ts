@@ -1,4 +1,4 @@
-import { DEFAULT_BALL, equippedBall, ballStyleIndex } from '../data/balls';
+import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
 import { inputConflict, type InputEnvironment } from '../profile/player-slots';
 import * as R from '../config/rules';
@@ -163,7 +163,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   if (recorder && deps.replay) try {
     recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
-      colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: ballStyleIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
+      colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: legacyBallIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
     s.replayRecorder = recorder;
   } catch (error) { replayFailed(s, error); }
   restartMatch(s.match, matchConfig(app), s.localRng);

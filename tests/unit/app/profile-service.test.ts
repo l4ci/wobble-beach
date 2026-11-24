@@ -52,7 +52,7 @@ const activateQuestProfile = vi.fn(), settleQuestMatch = vi.fn<(winner: 0 | 1, s
 const profileService = createProfileService({
   host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
   persistence: { reportSave, saveProfile, saveStatsOf },
-  quests: { activateQuestProfile, settleQuestMatch },
+  quests: { activateQuestProfile, settleQuestMatch, quests: { claim: vi.fn(async () => 0) } },
 });
 const { profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = profileService;
 

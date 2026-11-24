@@ -6,7 +6,6 @@ import { recordStartedPlay } from '../play-history';
 import * as G from '../../game/session';
 import { clearWeeklyEvent, selectWeeklyEvent } from '../../game/weekly-event';
 import { mathRng } from '../../sim/rng';
-import { BALL_STYLES } from '../../render/ball-styles';
 import { ICE_SERVERS } from '../../config/net';
 import { toast } from '../../ui/components/toast';
 import type { UiContext } from '../../ui/context';
@@ -56,7 +55,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     app,
     iceServers: ICE_SERVERS,
     allowTurn: !debug.stunOnlyIce,
-    rng: mathRng, seasons: h.match.seasons, ballStyleCount: BALL_STYLES.length, now: () => performance.now(), wallNow: () => Date.now(),
+    rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
     signalUrl: debug.signalUrl || signalUrlFor(location),
     ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
     build: debug.build, replay: deps.replay,

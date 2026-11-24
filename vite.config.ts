@@ -97,6 +97,23 @@ function languageEntriesPlugin(): Plugin {
   };
 }
 
+/**
+ * The game draws lipis/flag-icons flags (MIT), and the minifier drops their in-module `@license` comment.
+ * MIT asks for the notice in every copy, so the build ships it as `licenses/flag-icons.txt` (tests/deploy/third-party-notices.mjs).
+ */
+function thirdPartyNoticesPlugin(): Plugin {
+  return {
+    name: 'wobble-third-party-notices',
+    apply: 'build',
+    generateBundle() {
+      const licence = readFileSync('src/ui/components/FLAG-ICONS-LICENSE.txt', 'utf8');
+      const source = 'flag-icons by Panayiotis Lipiridis, https://github.com/lipis/flag-icons\n'
+        + 'Flags from flags/4x3, commit ac7e0eb3259eb62aa6100c435607e2fe03896a97, unchanged SVG.\n\n';
+      this.emitFile({ type: 'asset', fileName: 'licenses/flag-icons.txt', source: source + licence });
+    },
+  };
+}
+
 const BUILD_ID = buildId();
 
 export default defineConfig({
@@ -105,7 +122,7 @@ export default defineConfig({
   define: { __WB_BUILD__: JSON.stringify(BUILD_ID), __WB_DEBUG_HOOK__: JSON.stringify(process.env.WB_DEBUG_HOOK === '1') },
   // Not the `node_modules/@wobble/shared` link: worktrees share it, and it leads into one of them.
   resolve: { alias: sharedAliases },
-  plugins: [versionPlugin(), languageEntriesPlugin(), buildIdFilePlugin(BUILD_ID)],
+  plugins: [versionPlugin(), languageEntriesPlugin(), thirdPartyNoticesPlugin(), buildIdFilePlugin(BUILD_ID)],
   build: {
     target: 'es2022',
     outDir: 'dist',

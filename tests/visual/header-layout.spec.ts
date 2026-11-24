@@ -240,12 +240,28 @@ test('match titles: desktop shares a size and fits long names without changing c
       for (const bot of [true, false]) {
         const geometry = await page.locator('#m-vs').evaluate((el, args) => {
           el.classList.toggle('bot-vs', args.bot);
-          el.innerHTML = `<i>${'BeachVolleyPlayerX'}</i> vs <em>${args.bot ? '🤖 ' : ''}${'BeachVolleyPlayerX'}${args.bot ? ` (${args.locale === 'de' ? 'Schwer' : 'Medium'})` : ''}</em><small>Match setup</small>`;
+          // Where the title font puts its baseline in a line of pure text: a zero-size inline-block sits on it.
+          el.innerHTML = '<i><span style="display:inline-block;width:0;height:0"></span>BeachVolleyPlayerX</i><small>Match setup</small>';
+          const style = getComputedStyle(el);
+          const lineHeight = parseFloat(style.lineHeight);
+          const textAbove = el.querySelector('span')!.offsetTop - parseFloat(style.paddingTop); // offsetTop ignores the title's rotate(-3deg)
+          el.innerHTML = `<i>${'BeachVolleyPlayerX'}</i> vs <em>${args.bot ? '<span class="inline-icon" data-icon="achievement:robot"></span> ' : ''}${'BeachVolleyPlayerX'}${args.bot ? ` (${args.locale === 'de' ? 'Schwer' : 'Medium'})` : ''}</em><small>Match setup</small>`;
+          // Decision of 2026-11-23 on #1107 (accept the growth): the drawn robot is an inline-block 1em tall, lowered by its
+          // vertical-align (-.125em), and reaches above the text's half of the line-height, so the one line grows by about 5 px
+          // (41.7 instead of 36.6 at 1280x800). A single line is the text's part above the baseline or each mark's, whichever
+          // is taller, plus the same below; a wrap to a second line still fails.
+          let above = textAbove, below = lineHeight - textAbove;
+          for (const mark of el.querySelectorAll<HTMLElement>('.inline-icon')) {
+            const markStyle = getComputedStyle(mark);
+            const drop = -parseFloat(markStyle.verticalAlign);
+            above = Math.max(above, parseFloat(markStyle.height) - drop);
+            below = Math.max(below, drop);
+          }
           const title = el.getBoundingClientRect();
           const names = [...el.querySelectorAll('i,em')].map(name => { const r = document.createRange(); r.selectNodeContents(name); return r.getBoundingClientRect(); });
           return { size: parseFloat(getComputedStyle(el).fontSize), gap: document.querySelector('#m-step2 .setup')!.getBoundingClientRect().top - title.bottom,
             left: Math.min(...names.map(r => r.left)), right: Math.max(...names.map(r => r.right)),
-            height: el.clientHeight, singleLineHeight: parseFloat(getComputedStyle(el).lineHeight) + el.querySelector<HTMLElement>('small')!.offsetHeight + 6 };
+            height: el.clientHeight, singleLineHeight: above + below + el.querySelector<HTMLElement>('small')!.offsetHeight + 6 };
         }, { bot, locale });
         sizes.push(geometry.size); gaps.push(geometry.gap);
         fits.push(geometry.height <= geometry.singleLineHeight + 1 && geometry.left >= 0 && geometry.right <= width);

@@ -99,7 +99,7 @@ const statusCases: LibraryCase[] = [
       { state: 'host-waiting', selector: '#os-url:not([hidden]) button#os-copy' },
       { state: 'guest-connecting', selector: '#os-detail', text: key('online.status.room', { code: CODE }), act: setConn({ phase: 'connecting', role: 'guest', code: CODE }) },
       { state: 'found-host', selector: '#os-start:not([hidden])', act: setConn({ phase: 'found', role: 'host', code: CODE, pairType: 'host' }) },
-      { state: 'found-host', selector: '#os-players .osp' }, { state: 'found-host', selector: '#os-rules .pill' }, { state: 'found-host', selector: '#os-link', text: key('online.link.lan') },
+      { state: 'found-host', selector: '#os-players .osp' }, { state: 'found-host', selector: '#os-players .osp .flag-icon img' }, { state: 'found-host', selector: '#os-rules .pill' }, { state: 'found-host', selector: '#os-link', text: key('online.link.lan') },
       { state: 'found-guest', selector: '#os-detail', text: key('online.status.waitStart', { name: 'Ada' }), act: setConn({ phase: 'found', role: 'guest', code: CODE }) },
       { state: 'found-guest', selector: '#os-start[hidden]' },
     ], { online: { phase: 'idle', conn: { phase: 'found', role: 'host', code: CODE, pairType: 'host' } } }),

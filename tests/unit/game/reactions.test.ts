@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REACTIONS, BUBBLE_MS, aimToSlot, createReactions } from '../../../src/game/reactions';
+import { REACTION_IDS, BUBBLE_MS, aimToSlot, createReactions } from '../../../src/game/reactions';
 
 const S = 1000;
 
@@ -55,7 +55,7 @@ describe('bubble', () => {
     const r = createReactions();
     expect(r.bubble(0, 0)).toBeNull();
     r.send(0, 'laugh', 1000);
-    expect(r.bubble(0, 1000)).toMatchObject({ id: 'laugh', emoji: '😂', alpha: 1 });
+    expect(r.bubble(0, 1000)).toEqual({ id: 'laugh', age: 0, alpha: 1 });
     expect(r.bubble(0, 1000 + BUBBLE_MS - 250)!.alpha).toBeCloseTo(0.5);
     expect(r.bubble(0, 1000 + BUBBLE_MS)).toBeNull();
     r.send(0, 'thumbs', 2000);
@@ -87,5 +87,7 @@ describe('aimToSlot', () => {
     expect(aimToSlot(0, 0)).toBeNull();
     expect(aimToSlot(0.2, -0.2)).toBeNull();
   });
-  it('has exactly six reactions', () => { expect(REACTIONS).toHaveLength(6); });
+  it('has exactly six reactions, by wire ID in slot order (the IDs travel on the wire; never rename them)', () => {
+    expect(REACTION_IDS).toEqual(['thumbs', 'laugh', 'handshake', 'sad', 'wave', 'target']);
+  });
 });

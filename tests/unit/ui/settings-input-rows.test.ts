@@ -72,12 +72,14 @@ describe('Settings input-dependent rows', () => {
     });
 });
 
-const lines = (d: ReturnType<typeof dom>, id = 'c-react-hint') => (d.get(id).children as { textContent: string }[]).map(c => c.textContent);
+const lines = (d: ReturnType<typeof dom>, id = 'c-react-hint') => (d.get(id).children as { innerHTML: string }[]).map(c => c.innerHTML);
+/** The touch hint shows the opener's drawing (the speech bubble), named like the button, where the 💬 emoji stood (#1107). */
+const SPEECH = /^[^<]*<span class="inline-icon" data-icon="achievement:bubble"><svg role="img" aria-label="Reaktion senden" [^]*<\/svg><\/span>[^<]*$/;
 
 describe('Settings reaction hint (#929)', () => {
   const caps = { hasTilt: true, hasCoarse: true };
   it.each([
-    [['mouse'], /rechte|Maus/i], [['wasd'], /Q/], [['arrows'], /\./], [['gamepad'], /Y/], [['touch'], /💬/], [['tilt'], /💬/],
+    [['mouse'], /rechte|Maus/i], [['wasd'], /Q/], [['arrows'], /\./], [['gamepad'], /Y/], [['touch'], SPEECH], [['tilt'], SPEECH],
   ])('%j names its real trigger', (inputs, trigger) => {
     const d = render(inputs, caps);
     expect(d.get('r-react-hint').hidden).toBe(false);

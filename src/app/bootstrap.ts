@@ -7,6 +7,8 @@ import { applySettings } from '../game/settings-store';
 import { newPlayerStats } from '../tournament/model';
 import { view, resize } from '../render/view';
 import { drawFpsOverlay } from '../render/hud';
+import { prepareParticipantMarks } from '../render/participant-marks';
+import { prepareReactionBubbles } from '../render/reaction-bubble';
 import { audio } from '../audio/context';
 import { resolveActiveRef } from '../profile/player-slots';
 import { createHost } from './host';
@@ -37,6 +39,9 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
   await applyLanguage(null, (navigator.languages?.length ? navigator.languages : navigator.language), languageFromPath(location.pathname));
   applyDocumentLanguage();
+  // Flags and robot for the canvas HUD, and the reaction drawings for the bubbles, decode beside the storage loads;
+  // the start screen waits for them, so no frame draws a name without its mark or an empty reaction bubble.
+  const marksReady = Promise.all([prepareParticipantMarks(), prepareReactionBubbles()]);
   const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard } = wireApp(core);
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const inputsReady = await repo.initializeInputs(localInputCapabilities());
@@ -59,6 +64,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // 3. Render-Assets sind in createHost() entstanden; Audio initialisiert lazy beim ersten Ton
   // 4. Farben, Startmenü (Screens sind in wire() gemountet)
   applyColors(true);
+  await marksReady;
   menu.openMenu('start');
   openRoomLink();
   // 5. Skalierung, Startpositionen, Schrift, Schleife

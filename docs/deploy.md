@@ -6,7 +6,7 @@ Client, API und Postgres per Docker Compose, Edge-Modus: 80/443 und TLS gehören
 
 Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, ein Edge-Caddy auf 80/443, DNS für `wobble-beach.gg` und `www.wobble-beach.gg` zeigt auf den VPS (Eve: IPv4 `46.62.212.243`; AAAA nur mit erreichbarer IPv6-Adresse). Der Edge-Caddy importiert das Snippet aus `deploy/caddy/wobble-beach.fun.caddy` (Kopie nach `/etc/caddy/`, dort `import wobble-beach.fun.caddy` im `Caddyfile`, danach Caddy neu laden). Es leitet `/api/*` ohne Präfix direkt an `127.0.0.1:8093` (API und Signaling, damit stimmt auch die Client-IP) und alles andere an `127.0.0.1:8092`.
 
-Die öffentliche Origin ist `https://wobble-beach.gg`. `www.wobble-beach.gg` leitet auf Eve dauerhaft auf diese Adresse weiter; Pfad und Query bleiben erhalten. Die Weiterleitung der alten `.fun`-Domain wird separat bei Hover verwaltet, nicht auf Eve. Der historische Snippet-Dateiname bleibt bestehen, weil Eves gemeinsam genutztes Caddyfile ihn importiert. Änderungen nur im Wobble-Snippet vornehmen, die vollständige Caddy-Konfiguration validieren und anschließend `edge-caddy` neu laden.
+Die öffentliche Origin ist `https://wobble-beach.gg`. `www.wobble-beach.gg` leitet auf Eve dauerhaft auf diese Adresse weiter; Pfad und Query bleiben erhalten. `wobble-beach.fun` und `www.wobble-beach.fun` zeigen per A- und AAAA-Eintrag auf Eve; das Edge-Snippet leitet sie dauerhaft auf `https://wobble-beach.gg` um, Pfad und Query bleiben erhalten. Der historische Snippet-Dateiname bleibt bestehen, weil Eves gemeinsam genutztes Caddyfile ihn importiert. Änderungen nur im Wobble-Snippet vornehmen, die vollständige Caddy-Konfiguration validieren und anschließend `edge-caddy` neu laden.
 
 `PUBLIC_ORIGIN=https://wobble-beach.gg` und `SMTP_FROM="Wobble Beach <login@wobble-beach.gg>"` müssen in `deploy/.env` gesetzt sein. Resend benötigt eine eigene Verifikation der neuen Domain und einen Sending-Key, der sie freigibt. Nach einer Änderung der Umgebung den API-Container mit `docker compose -f deploy/docker-compose.yml up -d --no-deps api` neu erstellen; ein bloßer Neustart übernimmt keine neuen Variablen. Browser-Speicher und Cookies bleiben an ihre jeweilige Domain gebunden; beim Wechsel von `.fun` werden sie nicht migriert.
 
@@ -144,6 +144,18 @@ ssh eve 'cat /etc/caddy/wobble-beach.fun.caddy' | diff -u - deploy/caddy/wobble-
 ```
 
 Eine Abweichung ist kein Fehler des Repositorys, solange der Maintainer sie nicht klärt. Das Skript ändert Caddy nie. Änderungen am Snippet bleiben eine Handarbeit: Datei kopieren, die vollständige Caddy-Konfiguration validieren, `edge-caddy` neu laden (nur das Wobble-Snippet anfassen, das Caddyfile gehört auch einem anderen Projekt).
+
+### Edge-Logging und Ausnahmen außerhalb des Snippets (#1401)
+
+- Das Snippet hat einen Site-Block für die zwei alten Namen. Ein Site-Block ohne `log` hält seine Hosts aus dem Standard-Zugriffslog des Edge heraus, auch beim automatischen Port-80-Redirect.
+- Am 2026-11-23 wurden zwei Änderungen außerhalb des Snippets gemacht: Im globalen Block des gemeinsamen `/etc/caddy/Caddyfile` steht `log default { exclude http.log.access }`, damit Anfragen für Hosts ohne Site-Block (nackte IP, Scanner-Subdomains) nicht geloggt werden. `/srv/woolf/edge/compose.yaml` begrenzt das Log des Edge-Containers auf json-file, 10 MiB × 3 Dateien.
+- Beide Dateien gehören zum Repository des anderen Projekts; dessen nächster Push oder Sync kann sie überschreiben. Die Änderungen müssen dort übernommen werden.
+- Prüfen:
+
+```sh
+docker inspect edge-caddy --format '{{json .HostConfig.LogConfig}}'
+docker exec edge-caddy caddy adapt --config /etc/caddy/Caddyfile | grep -c '"http.log.access"'
+```
 
 ## CI
 

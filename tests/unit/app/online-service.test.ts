@@ -47,7 +47,7 @@ function setup(download: (name: string, text: string) => void = () => {}, profil
   const signal = { opens: true };
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
   const svc: OnlineService = createOnlineService({
-    app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download, startBot() {}, notify() {},
+    app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed() {}, download, startBot() {}, notify() {},
     net: {
       connectSignaling: () => { const s = (signal.opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
@@ -374,7 +374,7 @@ describe('710 a stranger in the freed seat', () => {
     const attempts: Attempt[] = [];
     const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
     const svc = createOnlineService({
-      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
+      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
       net: {
         connectSignaling: () => fakeSignaling(), certificate: () => Promise.resolve(cert),
         connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
@@ -705,7 +705,7 @@ describe('quick match in the background (issue 205)', () => {
     const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
     const calls = { bot: 0, notes: [] as string[] };
     const svc: OnlineService = createOnlineService({
-      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download() {},
+      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed() {}, download() {},
       startBot: () => { calls.bot++; app.session.mode = 'bot'; }, notify: text => { calls.notes.push(text); },
       net: {
         connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
@@ -887,7 +887,7 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
       const app: AppState = createAppState({ createFxState, rng: seededRng(seed) });
       const rematches = { n: 0 };
       const svc: OnlineService = createOnlineService({
-        app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {},
+        app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), openMatch() {}, changed() {},
         download() {}, startBot: () => { app.session.mode = 'bot'; }, notify() {}, rematchStarted: () => { rematches.n++; },
         net: {
           connectSignaling: () => fakeSignaling(),
@@ -1038,7 +1038,7 @@ describe('invite achievement wiring', () => {
     const sockets: FakeSignaling[] = [];
     const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
     const svc = createOnlineService({
-      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
+      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
       invite: { token: () => 'tok', guestId: () => 'me', record: h => recorded.push(h) },
       net: {
         connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
