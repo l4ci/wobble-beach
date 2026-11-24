@@ -355,14 +355,16 @@ const pickerState = (state: 'closed' | 'open' | 'locked') => (): void => {
 };
 const reactionPickerTouch: LibraryCase = {
   id: 'reaction-picker-touch', presentation: 'atom', title: 'Touch controls · reaction picker', group: 'Controls',
-  description: 'The touch reaction opener above the jump button and the picker it opens: closed, open with an aimed emoji, and locked by the cooldown. The picker opens at the opener, so one thumb taps or slides to an emoji.',
+  description: 'The touch reaction opener above the jump button and the picker it opens: closed, open with an aimed reaction, and locked by the cooldown. The picker opens at the opener, so one thumb taps or slides to a reaction. Opener and slots show drawings (#1107); each slot is named by its reaction.',
   sources: [src(`${U}touch-sticks.ts`, 'mountTouchSticks', '#react-btn'), src(`${C}reaction-wheel.ts`, 'mountReactionWheel (touch)', '.reaction-wheel.touch')],
   owners: ['react-btn'], states: ['closed', 'open', 'locked'],
   obligations: ['The press, slide and release gesture belongs to src/app/reaction-controller.ts and its unit tests; the catalog shows the resulting views.'],
   capabilities: 'Real opener and real picker, anchored at the opener the way the reaction controller anchors it.',
   expectations: [
     { state: 'closed', selector: '#react-btn.reactbtn:not([hidden])', act: pickerState('closed') },
+    { state: 'closed', selector: '#react-btn > .inline-icon[data-icon="achievement:bubble"][aria-hidden=true] > svg' },
     { state: 'open', selector: '.reaction-wheel.touch:not([hidden]) .reaction-slot.on', act: pickerState('open') },
+    { state: 'open', selector: '.reaction-wheel.touch:not([hidden]) .reaction-slot.on[aria-label] > svg[aria-hidden=true]', role: 'menuitem' },
     { state: 'locked', selector: '.reaction-wheel.touch.locked .reaction-wait', act: pickerState('locked') },
   ],
   async mount({ card }) {

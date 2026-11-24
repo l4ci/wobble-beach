@@ -36,7 +36,7 @@ export function countryCode(raw: unknown, fallback = 'DE'): string {
   const flagLess = s.replace(/^[^\p{L}\p{N}]+/u, '');
   return BY_NAME.get(norm(flagLess)) ?? codeOfFlag(s) ?? fallback;
 }
-/** Nur Flagge ohne Namen ("🇩🇪"): Code über die Flagge finden. */
+/** Nur Flagge ohne Namen (das Flaggen-Emoji eines alten Spielstands): Code über LEGACY_FLAG_EMOJI finden. */
 function codeOfFlag(s: string): string | undefined {
   const flag = s.split(/\s/)[0];
   return COUNTRY_CODES.find(c => LEGACY_FLAG_EMOJI[c] === flag);

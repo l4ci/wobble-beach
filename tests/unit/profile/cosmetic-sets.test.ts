@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itemById, type Item } from '../../../src/data/items';
 import { activeSeasons } from '../../../src/data/seasons';
 import { COSMETIC_SETS, cosmeticSetById, completeSets } from '../../../src/data/cosmetic-sets';
-import { setOffer } from '../../../src/profile/cosmetic-sets';
+import { setOffer, setPrice } from '../../../src/profile/cosmetic-sets';
 import { buy, buySet, buyStatus, setBuyStatus } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
@@ -13,15 +13,12 @@ const price = (id: string) => itemById(id)!.price;
 const profile = (inventory: string[] = ['bumps']): Profile => ({ id: 'p', name: 'Ada', color: 'Blau', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory });
 const stats = (gold: number) => ({ ...newProfileStats(), gold });
 
+it('setPrice: the missing parts minus 20 %, floored on the sum, not per part', () => {
+  expect(setPrice([150, 121, 202])).toBe(378);   // 473 × 0.8 = 378.4; per part it would be 120 + 96 + 161 = 377
+  expect(setPrice([])).toBe(0);
+});
+
 describe('setOffer', () => {
-  it('prices a set at the missing parts minus 20 %, floored on the sum, not per part', () => {
-    const catalog: Item[] = [
-      { id: 'a', slot: 'head-top', part: 'a', price: 150 }, { id: 'b', slot: 'mouth', part: 'b', price: 121 }, { id: 'c', slot: 'body', part: 'c', price: 202 },
-    ];
-    const offer = setOffer([], { id: 't', items: ['a', 'b', 'c'] }, [], catalog);
-    expect(offer.fullPrice).toBe(473);
-    expect(offer.price).toBe(378);   // 473 × 0.8 = 378.4; per part it would be 120 + 96 + 161 = 377
-  });
 
   it('lists owned and missing parts; an owned part lowers the price', () => {
     const full = setOffer(['bumps'], santa, winter);
