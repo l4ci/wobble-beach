@@ -4,8 +4,8 @@
 -- (ticket_id, account_id, profile_id, source) pays a tier once; request_id is the client's request id (unique per account,
 -- 025's index); positive gold from the shared tier table, no XP, no item.
 -- The source check is written with the FULL reserved list (#1346 plan: match, afk, departure, streak, level, purchase, quest,
--- achievement, tournament), the same list every later migration that recreates it writes, so 029, 030 and 031 give the same
--- check in any order. `LEDGER_SOURCES` in packages/server/src/ledger.ts holds the same list.
+-- achievement, tournament; held from #1445), the same list every later migration that recreates it writes, so 029 to 032
+-- give the same check in any order. `LEDGER_SOURCES` in packages/server/src/ledger.ts holds the same list.
 ALTER TABLE ledger_entries DROP CONSTRAINT ledger_entries_source_check;
-ALTER TABLE ledger_entries ADD CONSTRAINT ledger_entries_source_check CHECK (source IN ('match','afk','departure','streak','level','purchase','quest','achievement','tournament'));
+ALTER TABLE ledger_entries ADD CONSTRAINT ledger_entries_source_check CHECK (source IN ('match','afk','departure','streak','level','purchase','quest','achievement','tournament','held'));
 ALTER TABLE ledger_entries ADD CONSTRAINT ledger_entries_achievement CHECK (source <> 'achievement' OR (ticket_id IS NOT NULL AND request_id IS NOT NULL AND item_id IS NULL AND gold > 0 AND xp = 0));
