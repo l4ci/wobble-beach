@@ -877,6 +877,7 @@ export const obligations: readonly Obligation[] = [
   ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
   at(`${U}main-menu.ts`, 'control:button#m-event', 'event chip', ['event-chip'], ['home-event']),
   at(`${U}main-menu.ts`, 'control:button#m-gold', 'gold balance, opens the shop', ['gold-chip'], ['home-profile']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'gold chip note: gold waiting to be booked (#1346)', ['gold-pending'], ['home-gold-pending']),
   at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-purist', 'label button', ['purist-label'], ['home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-shop1', 'dock icon', ['shop-hidden', 'shop-visible', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
@@ -1151,7 +1152,7 @@ export const caseDecls: readonly CaseDecl[] = [
   // home
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'),
   kase('home-locale-review', 'locale-review', 'label-fit'),
-  kase('home-ach-claims', 'claims-open'), kase('home-ach-claims-none', 'claims-none'),
+  kase('home-gold-pending', 'gold-pending'), kase('home-ach-claims', 'claims-open'), kase('home-ach-claims-none', 'claims-none'),
   kase('home-history-empty', 'history-empty'),
   kase('home-history-full', 'history-full'),
   kase('home-history-locked', 'history-locked'),

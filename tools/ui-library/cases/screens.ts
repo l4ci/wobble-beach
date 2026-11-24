@@ -46,6 +46,12 @@ const homeCases: LibraryCase[] = [
   // #1406: the achievements entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
   home('home-ach-claims', 'Home · achievement rewards to claim', 'The Achievements entry carries a badge with the number of achievements whose reward is not claimed yet; its accessible name says the count.',
     { profile: true, openClaims: true }, ['claims-open'], [{ state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' }]),
+  // #1346: the server's economy is live and a finished match waits to be booked (the device was offline).
+  home('home-gold-pending', 'Home · gold waiting to be booked', 'The gold chip shows the server balance, followed by a small note with the gold of finished matches the server has not booked yet. Hidden when nothing waits or the economy is not live.',
+    { profile: true, economy: { gold: 300, pending: 12 } }, ['gold-pending'], [
+      { state: 'gold-pending', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '300' },
+      { state: 'gold-pending', selector: 'button#m-gold:not([hidden]) #m-gold-pending:not([hidden])', text: () => t('screens.menu.goldPending', { n: 12 }) },
+    ]),
   home('home-ach-claims-none', 'Home · no achievement rewards to claim', 'Every reached tier claimed: the Achievements entry shows no badge and only its visible label names it.',
     { profile: true }, ['claims-none'], [{ state: 'claims-none', selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' }]),
   home('home-locale-review', 'Home · locale review', 'Select any language in the catalog toolbar to review the home screen translation at desktop and phone sizes.',

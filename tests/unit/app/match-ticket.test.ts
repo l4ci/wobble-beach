@@ -37,15 +37,15 @@ function rig(over: Partial<TicketClient> = {}) {
     status: vi.fn((): Promise<Reply<MatchTicketStatus>> => Promise.resolve(ok(OPEN))),
     ...over,
   } as unknown as TicketClient & Record<'checkpoint' | 'submit' | 'status', ReturnType<typeof vi.fn>>;
-  const t = timers(), log = { info: vi.fn(), warn: vi.fn() }, onRating = vi.fn();
-  const seat = createMatchSeat({ client, ticket: TICKET, timers: t, log, onRating });
+  const t = timers(), log = { info: vi.fn(), warn: vi.fn() }, onRating = vi.fn(), onUnsent = vi.fn();
+  const seat = createMatchSeat({ client, ticket: TICKET, timers: t, log, onRating, onUnsent });
   /** Lets the seat's queued requests answer (a retry may be waiting on a timer, so not `flush`). */
   const settle = () => new Promise<void>(resolve => { setTimeout(resolve, 0); });
   /** Runs every due timer and lets the seat's requests answer. */
   const step = async (n = 1) => { for (let i = 0; i < n; i++) { await settle(); await t.run(); } await settle(); };
   /** Plays `n` ticks in real-time order: each stride's requests answer before the next stride (2 s of play apart). */
   const play = async (n: number) => { for (let i = 0; i < n; i++) { seat.confirmed(i, frames(1)[0]!); if ((i + 1) % 30 === 0) await settle(); } await settle(); };
-  return { client, t, log, seat, step, play, onRating };
+  return { client, t, log, seat, step, play, onRating, onUnsent };
 }
 
 describe('presence while the match stands', () => {
@@ -150,6 +150,37 @@ describe('the log at the end', () => {
     expect(r.client.status).toHaveBeenCalledTimes(STATUS_READS_MAX);
     expect(r.seat.state).toBe('closed');
     expect(r.log.warn.mock.calls.at(-1)![0]).toContain('no verdict');
+  });
+});
+
+describe('a log the server never took (#1346)', () => {
+  const body = { length: 30, body: expect.any(String), checksum: 1 };
+  it('hands the log over once when the network gives up', async () => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(refused(0, 'network'))) });
+    r.seat.ended({ frames: frames(30), checksum: 1, leaving: false });
+    await r.step(5);
+    expect(r.onUnsent).toHaveBeenCalledTimes(1);
+    expect(r.onUnsent).toHaveBeenCalledWith(body);
+  });
+  it.each([[503, 'verifier-busy'], [429, 'rate-limit']])('hands the log over once when %s outlasts the busy retries', async (status, error) => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(refused(status, error, 1))) });
+    r.seat.ended({ frames: frames(30), checksum: 1, leaving: false });
+    await r.step(14);
+    expect(r.client.submit).toHaveBeenCalledTimes(11);
+    expect(r.onUnsent).toHaveBeenCalledTimes(1);
+    expect(r.onUnsent).toHaveBeenCalledWith(body);
+  });
+  it('keeps the log when a later try lands, and for refusals no retry can change', async () => {
+    const late = rig({ submit: vi.fn().mockResolvedValueOnce(refused(0, 'network')).mockResolvedValue(ok({ status: 'pending' }, 202)) });
+    late.seat.ended({ frames: frames(30), checksum: 1, leaving: false });
+    await late.step(3);
+    expect(late.onUnsent).not.toHaveBeenCalled();
+    for (const error of ['ticket-void', 'ticket-expired', 'ticket-used']) {
+      const r = rig({ submit: vi.fn(() => Promise.resolve(refused(409, error, null, 'version'))) });
+      r.seat.ended({ frames: frames(30), checksum: 1, leaving: false });
+      await r.step(2);
+      expect(r.onUnsent, error).not.toHaveBeenCalled();
+    }
   });
 });
 

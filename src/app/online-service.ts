@@ -28,6 +28,7 @@ import { createCosmetics, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
 import { createEventSession } from './online/event-session';
 import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
+import type { QueuedResult } from '../storage/account-economy';
 import type { MatchDeclared, MatchStoredRules, MatchTicket } from '@wobble/shared/protocol';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
 import { calendarAt } from '../profile/quest-calendar';
@@ -108,6 +109,10 @@ export interface OnlineDeps {
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer; certificate?: () => Promise<RTCCertificate | null> };
   /** The match ticket routes (#1329); absent without an account API. A seat that is signed out never calls them. */
   tickets?: TicketClient;
+  /** A finished match whose log the server never took (#1346): the result queue holds it and sends it later. */
+  unsent?(e: Omit<QueuedResult, 'state' | 'accountId'>): void;
+  /** This device's seat of a match closed (any way): the economy of that profile may have changed on the server. */
+  seatClosed?(profileId: string): void;
   /** Where ticket verdicts are logged. Default: the console. */
   log?: SeatLog;
 }
@@ -244,9 +249,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const ticket = g.run(r => { const t = r.ticket; r.ticket = null; return t; }) ?? null;
     if (!ticket || !tickets) return null;
     if (ticket.side !== side || ticket.seed !== result.seed) { seatLog.warn(`match ticket ${ticket.id}: not this match, not verified`); return null; }
+    const profileId = S.profile?.id ?? null;   // this device's seat is the active profile's, whoever is active when the match ends
     const seat: ReturnType<typeof createMatchSeat> = createMatchSeat({
       client: tickets, ticket, timers: seatTimers, log: seatLog,
-      onRating: r => { match.rate(seat, r); d.changed(); },   // the end screen shows it; a seat of an earlier match lands nowhere
+      onRating: r => { match.rate(seat, r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },   // the end screen shows it; a seat of an earlier match lands nowhere
+      onUnsent: submission => {
+        if (profileId === null) return;
+        const award = S.lastAwards[side];
+        d.unsent?.({ ticketId: ticket.id, profileId, submission, expiresAt: ticket.expiresAt, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } });
+      },
     });
     return seat;
   }

@@ -7,6 +7,7 @@ import { afkBase, departureBase, fullMatchOf } from '../profile/economy';
 import { settleGame } from '../profile/settle';
 
 import type { Session } from '../game/state';
+import type { Profile, ProfileStats } from '../config/types';
 import type { ScoredAfk, ScoredDeparture } from '../game/online-terminal';
 import type { AchievementUnlock } from '../profile/achievements';
 import type { SaveRepository, SaveResult } from '../storage/repository';
@@ -20,6 +21,8 @@ export interface AfkSettlementDeps {
   saveProfile: () => void;
   announceUnlocks: (profileId: string, unlocks: readonly AchievementUnlock[]) => void;
   refreshProfileButton: () => void;
+  /** The award guard of #1346: runs the settlement so that a live profile keeps its server gold, XP and items. Absent: runs it plain. */
+  keepServerEconomy?: <T>(p: Profile, st: ProfileStats, run: () => T) => T;
 }
 
 /** Owns the AFK write/retry and the match claim shared with the other result paths. */
@@ -115,7 +118,8 @@ export function createAfkSettlement(deps: AfkSettlementDeps) {
     const openScore = outcome.kind === 'departure' && (match.phase === 'setend' || match.phase === 'over') ? [0, 0] as const : evidence.score;
     const base = outcome.kind === 'departure' ? departureBase(end, outcome.winner, side, rules, openScore) : afkBase(end, outcome.winner, side, rules);
     const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + openScore[i]) as [number, number];
-    const { view, unlocks } = settleGame(st, { kind: outcome.kind === 'departure' ? 'departure' : 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id, full: fullMatchOf(rules) }, { hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
+    const settle = () => settleGame(st, { kind: outcome.kind === 'departure' ? 'departure' : 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id, full: fullMatchOf(rules) }, { hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
+    const { view, unlocks } = deps.keepServerEconomy ? deps.keepServerEconomy(p, st, settle) : settle();
     const publish = (): void => {
       S.lastAwards = side === 0 ? [view, null] : [null, view];
       deps.announceUnlocks(p.id, unlocks);

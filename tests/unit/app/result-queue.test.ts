@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import type { KeyValueStore } from '../../../src/storage/kv-repository';
+import { KEYS } from '../../../src/storage/keys';
+import { readResultQueue, type QueuedResult } from '../../../src/storage/account-economy';
+import { createResultQueue } from '../../../src/app/result-queue';
+import { economyRig, fetchVia, type Held } from './economy-rig';
+
+// The offline result queue of #1346 against the real match routes: a finished bot match whose upload failed is sent later, once.
+const memory = (): KeyValueStore => {
+  const map = new Map<string, string>();
+  return { get: k => map.get(k) ?? null, set: (k, v) => { map.set(k, v); }, remove: k => { map.delete(k); } };
+};
+type Rig = Awaited<ReturnType<typeof economyRig>>;
+
+async function setup() {
+  const r = await economyRig({ economyLive: true });
+  const a = await r.account('queue', 'p1');
+  const t = await r.ticketAndLog(a, 'p1');
+  const entry = { profileId: 'p1', ticketId: t.ticket.id, submission: t.submission, expiresAt: t.ticket.expiresAt, estimate: { gold: 30, xp: 20 } };
+  return { r, a, t, entry };
+}
+/** A queue on `kv` whose client sees `fault` (per request), and the book of everything it did. */
+function queueOf(r: Rig, a: Held, kv: KeyValueStore, over: { fail?(url: string, method: string): 'before' | 'after' | null; account?: () => string | null } = {}) {
+  const booked: string[] = [], notBooked: QueuedResult[] = [], timers: { ms: number; fn: () => void }[] = [], sent: string[] = [];
+  const client = r.client(a, fetchVia(r.app, a, { fail: (u, m) => { if (m === 'POST' || u.includes('/tickets/')) sent.push(`${m} ${u}`); return over.fail?.(u, m) ?? null; } }));
+  const queue = createResultQueue({
+    kv, client, account: over.account ?? (() => a.id), now: r.now, schedule: (ms, fn) => { timers.push({ ms, fn }); },
+    onBooked: id => booked.push(id), onNotBooked: e => notBooked.push(e),
+  });
+  return { queue, booked, notBooked, timers, sent };
+}
+const matchRows = async (r: Rig, a: Held) => (await r.ledgerRows(a)).filter(e => e.source === 'match');
+
+describe('result queue', () => {
+  it('a result whose upload failed twice is booked once after a reload', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    const first = queueOf(r, a, kv, { fail: () => 'before' });
+    first.queue.enqueue(entry);
+    await first.queue.drain();
+    expect(await matchRows(r, a)).toHaveLength(0);
+    expect(first.timers).toHaveLength(1);
+    await first.queue.drain();
+    expect(first.booked).toEqual([]);
+    expect(readResultQueue(kv).entries).toHaveLength(1);
+    // The page reloads: a new queue on the same store sends it.
+    const second = queueOf(r, a, kv);
+    await second.queue.drain();
+    expect(await matchRows(r, a), 'expected 1 ledger row').toHaveLength(1);
+    expect(second.booked).toEqual(['p1']);
+    expect(readResultQueue(kv).entries).toEqual([]);
+    expect(second.queue.pending('p1')).toBe(0);
+  });
+
+  it('a reply lost after the server booked the result books it once: the retry reads the ticket', async () => {
+    const { r, a, entry } = await setup();
+    let lost = true;
+    const kv = memory();
+    const q = queueOf(r, a, kv, { fail: (u, m) => { if (m === 'POST' && u.endsWith('/result') && lost) { lost = false; return 'after'; } return null; } });
+    q.queue.enqueue(entry);
+    await q.queue.drain();
+    expect(await matchRows(r, a)).toHaveLength(1);
+    expect(q.booked).toEqual([]);
+    await q.queue.drain();
+    expect(await matchRows(r, a)).toHaveLength(1);
+    expect(q.booked).toEqual(['p1']);
+    expect(q.notBooked).toEqual([]);
+    expect(readResultQueue(kv).entries).toEqual([]);
+  });
+
+  it('a result that expires offline is dropped and reported once', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    const q = queueOf(r, a, kv, { fail: () => 'before' });
+    q.queue.enqueue(entry);
+    await q.queue.drain();
+    r.advance(25 * 60 * 60 * 1000);
+    const later = queueOf(r, a, kv);
+    await later.queue.drain();
+    await later.queue.drain();
+    expect(later.notBooked.map(e => e.ticketId)).toEqual([entry.ticketId]);
+    expect(later.booked).toEqual([]);
+    expect(later.sent).toEqual([]);
+    expect(readResultQueue(kv).entries).toEqual([]);
+    expect(await matchRows(r, a)).toHaveLength(0);
+  });
+
+  it('signed out it sends nothing and ignores new results; the same account signing in again drains', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    let who: string | null = a.id;
+    const q = queueOf(r, a, kv, { account: () => who, fail: () => 'before' });
+    q.queue.enqueue(entry);
+    await q.queue.drain();
+    who = null;
+    const sentBefore = q.sent.length;
+    q.queue.enqueue({ ...entry, ticketId: 'other-ticket' });
+    await q.queue.drain();
+    expect(q.sent.length).toBe(sentBefore);
+    expect(readResultQueue(kv).entries.map(e => e.ticketId)).toEqual([entry.ticketId]);
+    expect(q.queue.pending('p1')).toBe(0);
+    who = a.id;
+    const again = queueOf(r, a, kv, { account: () => who });
+    await again.queue.drain();
+    expect(again.booked).toEqual(['p1']);
+    expect(await matchRows(r, a)).toHaveLength(1);
+  });
+
+  it('never sends the entries of another account', async () => {
+    const { r, a, entry } = await setup();
+    const b = await r.account('queue-b', 'p1');
+    const kv = memory();
+    const mine = queueOf(r, a, kv, { fail: () => 'before' });
+    mine.queue.enqueue(entry);
+    await mine.queue.drain();
+    const other = queueOf(r, b, kv);
+    await other.queue.drain();
+    expect(other.sent).toEqual([]);
+    expect(other.queue.pending('p1')).toBe(0);
+    expect(readResultQueue(kv).entries.map(e => e.accountId)).toEqual([a.id]);
+    expect(await matchRows(r, a)).toHaveLength(0);
+  });
+
+  it('counts the pending gold of the profile and dropProfile removes it', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    const q = queueOf(r, a, kv, { fail: () => 'before' });
+    q.queue.enqueue(entry);
+    q.queue.enqueue({ ...entry, ticketId: 'second', profileId: 'p2', estimate: { gold: 5, xp: 1 } });
+    q.queue.enqueue(entry);
+    await q.queue.drain();
+    expect(q.queue.pending('p1')).toBe(30);
+    expect(q.queue.pending('p2')).toBe(5);
+    expect(readResultQueue(kv).entries).toHaveLength(2);   // the same ticket id is queued once
+    q.queue.dropProfile('p1');
+    expect(q.queue.pending('p1')).toBe(0);
+    expect(q.queue.pending('p2')).toBe(5);
+    expect(readResultQueue(kv).entries.map(e => e.profileId)).toEqual(['p2']);
+  });
+
+  it('the retry timer doubles from 30 s to 30 min and starts again after progress', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    let down = true;
+    const q = queueOf(r, a, kv, { fail: () => (down ? 'before' : null) });
+    q.queue.enqueue(entry);
+    await q.queue.drain();
+    for (let i = 0; i < 8; i++) { const t = q.timers.at(-1)!; t.fn(); await q.queue.drain(); }
+    expect(q.timers.map(t => t.ms / 1000)).toEqual([30, 60, 120, 240, 480, 960, 1800, 1800, 1800]);
+    down = false;
+    q.timers.at(-1)!.fn();
+    await q.queue.drain();
+    expect(q.booked).toEqual(['p1']);
+    expect(q.timers).toHaveLength(9);
+    // A second result: progress reset the delay.
+    down = true;
+    q.queue.enqueue({ ...entry, ticketId: 'later' });
+    await q.queue.drain();
+    expect(q.timers.at(-1)!.ms).toBe(30_000);
+    expect(KEYS.results).toBe('bv.results.v1');
+  });
+});

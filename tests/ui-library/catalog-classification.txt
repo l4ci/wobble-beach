@@ -65,6 +65,7 @@ home-account-signed-out composition
 home-ach-claims composition
 home-ach-claims-none composition
 home-event composition
+home-gold-pending composition
 home-guest composition
 home-history-empty composition
 home-history-full composition

@@ -131,7 +131,9 @@ const UNRATED: OnlineRating = { kind: 'unrated' };
  * end, uploads the log and reads the status until the ticket closes. A refused request is never presence: the reads keep their
  * 15 s cadence (longer after `Retry-After`) whatever the server answered.
  */
-export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicket; timers: SeatTimers; log: SeatLog; onRating?(r: OnlineRating): void }): MatchSeat {
+export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicket; timers: SeatTimers; log: SeatLog; onRating?(r: OnlineRating): void;
+  /** The final upload gave up because of the network or a busy server: the log is not on the server yet. Called once. */
+  onUnsent?(s: MatchSubmission): void }): MatchSeat {
   const { client, ticket, timers, log } = deps, id = ticket.id;
   const chain = createMatchChain(id);
   let state: SeatState = 'live';
@@ -205,7 +207,11 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
         case 'ticket-expired': close('closed', `match ticket ${id}: expired`, true, UNRATED); return;
         case 'ticket-unjoined': close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true, UNRATED); return;
         case 'ticket-used': return;   // this seat's log is stored already: the reads tell the verdict
-        default: log.warn(`match ticket ${id}: log upload failed (${reply.error ?? reply.status})`); return;
+        default:
+          log.warn(`match ticket ${id}: log upload failed (${reply.error ?? reply.status})`);
+          // The server never took the log (no network, or busy past the retries): the result queue sends it later (#1346).
+          if (reply.status === 0 || reply.status === 429 || reply.status >= 500) deps.onUnsent?.(body);
+          return;
       }
     }
   }

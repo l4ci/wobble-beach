@@ -1,0 +1,62 @@
+import type { MatchSubmission } from '@wobble/shared/protocol';
+import type { KeyValueStore } from './kv-repository';
+import { KEYS } from './keys';
+
+export interface EconomyEntry { gold: number; xp: number; owned: string[]; revision: number }
+export interface EconomyCache { version: 1; accounts: Record<string, Record<string, EconomyEntry>> }
+export interface QueuedResult {
+  accountId: string; profileId: string; ticketId: string; submission: MatchSubmission; expiresAt: number;
+  estimate: { gold: number; xp: number }; state: 'queued' | 'pending';
+}
+export interface ResultQueue { version: 1; entries: QueuedResult[] }
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
+const isNonNegInt = (v: unknown): v is number => isInt(v) && v >= 0;
+
+function load(kv: KeyValueStore, key: string): Record<string, unknown> | null {
+  try {
+    const raw = kv.get(key);
+    if (raw === null) return null;
+    const v: unknown = JSON.parse(raw);
+    return isObj(v) && v.version === 1 ? v : null;
+  } catch {
+    return null;
+  }
+}
+function save(kv: KeyValueStore, key: string, value: unknown): void {
+  try { kv.set(key, JSON.stringify(value)); } catch { /* a full or blocked store: the cache is a convenience, the queue retries on the next change */ }
+}
+
+const isEntry = (v: unknown): v is EconomyEntry =>
+  isObj(v) && isInt(v.gold) && isNonNegInt(v.xp) && isNonNegInt(v.revision) && Array.isArray(v.owned) && v.owned.every(i => typeof i === 'string');
+
+/** The cached live view per account and profile. Invalid or missing data reads as an empty cache; never throws. */
+export function readEconomyCache(kv: KeyValueStore): EconomyCache {
+  const root = load(kv, KEYS.economy), out: EconomyCache = { version: 1, accounts: {} };
+  if (!root || !isObj(root.accounts)) return out;
+  for (const [accountId, profiles] of Object.entries(root.accounts)) {
+    if (!isObj(profiles)) continue;
+    const kept: Record<string, EconomyEntry> = {};
+    for (const [profileId, e] of Object.entries(profiles)) if (isEntry(e)) kept[profileId] = { gold: e.gold, xp: e.xp, owned: [...e.owned], revision: e.revision };
+    out.accounts[accountId] = kept;
+  }
+  return out;
+}
+export function writeEconomyCache(kv: KeyValueStore, cache: EconomyCache): void { save(kv, KEYS.economy, cache); }
+
+const isSubmission = (v: unknown): v is MatchSubmission => isObj(v) && isInt(v.length) && v.length >= 1 && typeof v.body === 'string' && isNonNegInt(v.checksum) && v.checksum <= 2 ** 32 - 1;
+const isQueued = (v: unknown): v is QueuedResult =>
+  isObj(v) && typeof v.accountId === 'string' && v.accountId !== '' && typeof v.profileId === 'string' && v.profileId !== '' && typeof v.ticketId === 'string' && v.ticketId !== ''
+  && isSubmission(v.submission) && isInt(v.expiresAt) && isObj(v.estimate) && isInt(v.estimate.gold) && isInt(v.estimate.xp) && (v.state === 'queued' || v.state === 'pending');
+
+/** The results waiting for the server. Entries that fail validation are dropped; invalid or missing data reads as an empty queue. */
+export function readResultQueue(kv: KeyValueStore): ResultQueue {
+  const root = load(kv, KEYS.results);
+  if (!root || !Array.isArray(root.entries)) return { version: 1, entries: [] };
+  return { version: 1, entries: root.entries.filter(isQueued).map(e => ({
+    accountId: e.accountId, profileId: e.profileId, ticketId: e.ticketId, submission: { length: e.submission.length, body: e.submission.body, checksum: e.submission.checksum },
+    expiresAt: e.expiresAt, estimate: { gold: e.estimate.gold, xp: e.estimate.xp }, state: e.state,
+  })) };
+}
+export function writeResultQueue(kv: KeyValueStore, q: ResultQueue): void { save(kv, KEYS.results, q); }

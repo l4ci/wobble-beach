@@ -36,6 +36,8 @@ export interface ScreenOptions {
   /** Touch device with a tilt sensor. */
   tilt?: boolean;
   gold?: number;
+  /** The server's economy is live for the profile (#1346): the gold chip shows the server balance and this many gold waiting to be booked. */
+  economy?: { gold: number; pending: number };
   /** Leave the reached achievement tiers unclaimed (#1406); by default the fixture profile has claimed every reached tier. */
   openClaims?: boolean;
   inventory?: readonly string[];
@@ -80,6 +82,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
     coopProf: [null, null], newsRead: [], ...options.playHistory,
   });
+  if (profile && options.economy) { const live = options.economy; ctx.economy = { shown: () => ({ gold: live.gold, xp: 1450, pending: live.pending }) }; }
   if (profile && !options.openClaims) settleClaims(session.stats[profile.id]!, profile);
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
   if (options.custom) session.custom = { ...session.custom, on: true };
