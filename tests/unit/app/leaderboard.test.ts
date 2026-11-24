@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { createLeaderboard } from '../../../src/app/leaderboard';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LEADERBOARD_RELOAD_MS, createLeaderboard } from '../../../src/app/leaderboard';
 import type { AccountSession } from '../../../src/ui/contracts/account';
+import type { LeaderboardScreenState } from '../../../src/ui/contracts/leaderboard';
+import { LEADERBOARD_CACHE_MS } from '../../../packages/server/src/leaderboard';
 import type { LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
 
 const session: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
@@ -12,7 +14,8 @@ type Reply = { status: number; body?: unknown } | 'throw';
 
 /** A fake account API that answers `GET /leaderboard` with the given replies in order (the last one repeats). */
 function rig(opts: { signedIn?: boolean; device?: string | null; origin?: string | null; replies?: Reply[] } = {}) {
-  const st = { session: opts.signedIn === false ? null : session, device: opts.device === undefined ? 'device' : opts.device };
+  const st = { session: opts.signedIn === false ? null : session, device: opts.device === undefined ? 'device' : opts.device, pageHidden: false };
+  const visibility: Array<() => void> = [];
   const replies = opts.replies ?? [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000 } }];
   const requests: Req[] = [];
   const fetch = (async (url: string, init: RequestInit) => {
@@ -25,9 +28,12 @@ function rig(opts: { signedIn?: boolean; device?: string | null; origin?: string
   const svc = createLeaderboard({
     origin: opts.origin === undefined ? '/api' : opts.origin, fetch,
     deviceToken: () => st.device, session: () => st.session, changed: () => { changes++; },
+    pageHidden: () => st.pageHidden, onVisibilityChange: fn => { visibility.push(fn); },
+    setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => { clearInterval(id); },
   });
   svc.connect(st.session);
-  return { svc, st, requests, changes: () => changes };
+  const setPageHidden = (hidden: boolean): void => { st.pageHidden = hidden; for (const fn of visibility) fn(); };
+  return { svc, st, requests, changes: () => changes, setPageHidden };
 }
 const ok = (body: LeaderboardReply): Reply[] => [{ status: 200, body }];
 
@@ -79,12 +85,12 @@ describe('leaderboard service (#1334)', () => {
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'listed', row: { rank: 140 } } } });
   });
   it('hidden', async () => {
-    const r = rig({ replies: ok({ top, me: { state: 'hidden', rating: 1234, games: 12 }, asOf: 1 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'hidden', rating: 1234, games: 12, provisional: false }, asOf: 1 }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'hidden', rating: 1234 } } });
   });
   it('no-entry', async () => {
-    const r = rig({ replies: ok({ top, me: { state: 'no-entry', rating: 1100, games: 3 }, asOf: 1 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'no-entry', rating: 1100, games: 3, provisional: true }, asOf: 1 }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'no-entry', rating: 1100 } } });
   });
@@ -135,8 +141,8 @@ describe('leaderboard service (#1334)', () => {
     ['a fractional asOf', { ...valid, asOf: 1000.5 }],
     ['a fractional rating in a row', { ...valid, top: [{ ...top[0], rating: 1599.5 }, ...top.slice(1)] }],
     ['a row with no games', { ...valid, top: [{ ...top[0], games: 0 }, ...top.slice(1)] }],
-    ['a hidden line with no games', { ...valid, me: { state: 'hidden', rating: 1200, games: 0 } }],
-    ['a no-entry line with a fractional rating', { ...valid, me: { state: 'no-entry', rating: 1200.5, games: 3 } }],
+    ['a hidden line with no games', { ...valid, me: { state: 'hidden', rating: 1200, games: 0, provisional: true } }],
+    ['a no-entry line with a fractional rating', { ...valid, me: { state: 'no-entry', rating: 1200.5, games: 3, provisional: true } }],
   ])('%s shows error', async (_name, body) => {
     const r = rig({ replies: [{ status: 200, body }] });
     await r.svc.refresh();
@@ -210,5 +216,90 @@ describe('leaderboard background reload (#1414)', () => {
     await first;
     expect(r.requests).toHaveLength(1);
     expect(r.svc.view().status).toBe('ready');
+  });
+});
+
+describe('verified result on an open board (#1470)', () => {
+  /**
+   * Worst case: the server ranks just before the ticket closes and serves that ranking for `LEADERBOARD_CACHE_MS`; the open
+   * screen reloads just before the ranking expires and next after `LEADERBOARD_RELOAD_MS`. M02 promises the result within one minute.
+   */
+  it('server cache plus client reload is at most 60 s (AC-1, AC-2)', () => {
+    expect(LEADERBOARD_CACHE_MS + LEADERBOARD_RELOAD_MS).toBeLessThanOrEqual(60_000);
+  });
+});
+
+describe('leaderboard reload of the open screen (#1414, #1438)', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  /** A rig with fake timers and an open screen whose state the test sets. */
+  function opened(opts: Parameters<typeof rig>[0] = {}) {
+    vi.useFakeTimers();
+    const r = rig(opts);
+    const screen = { state: 'shown' as LeaderboardScreenState };
+    r.svc.open(() => screen.state);
+    return { ...r, screen, reads: () => r.requests.length, tick: (ms: number) => vi.advanceTimersByTimeAsync(ms) };
+  }
+  it('open reads the board, then reloads it in the background every 30 s while shown (AC-1)', async () => {
+    const r = opened();
+    expect(LEADERBOARD_RELOAD_MS).toBe(30_000);
+    await r.tick(0);
+    expect(r.reads()).toBe(1);
+    await r.tick(LEADERBOARD_RELOAD_MS - 1);
+    expect(r.reads()).toBe(1);
+    await r.tick(1);
+    expect(r.reads()).toBe(2);
+    expect(r.svc.view().status).toBe('ready');
+    await r.tick(LEADERBOARD_RELOAD_MS);
+    expect(r.reads()).toBe(3);
+  });
+  it('close stops the reload (AC-2)', async () => {
+    const r = opened();
+    r.svc.close();
+    await r.tick(3 * LEADERBOARD_RELOAD_MS);
+    expect(r.reads()).toBe(1);
+  });
+  it('a screen closed without close() stops the reload at the next tick, also when it shows again (AC-2)', async () => {
+    const r = opened();
+    r.screen.state = 'closed';
+    await r.tick(3 * LEADERBOARD_RELOAD_MS);
+    r.screen.state = 'shown';
+    await r.tick(3 * LEADERBOARD_RELOAD_MS);
+    expect(r.reads()).toBe(1);
+  });
+  it('runs no reload while the page is hidden and reloads once when it shows again (AC-2)', async () => {
+    const r = opened();
+    r.setPageHidden(true);
+    await r.tick(3 * LEADERBOARD_RELOAD_MS);
+    expect(r.reads()).toBe(1);
+    r.setPageHidden(false);
+    await r.tick(0);
+    expect(r.reads()).toBe(2);
+    await r.tick(LEADERBOARD_RELOAD_MS - 1);
+    expect(r.reads()).toBe(2);
+    await r.tick(1);
+    expect(r.reads()).toBe(3);
+  });
+  it('a page that shows again with the screen closed reloads nothing (AC-2)', async () => {
+    const r = opened();
+    r.svc.close();
+    r.setPageHidden(true);
+    r.setPageHidden(false);
+    await r.tick(3 * LEADERBOARD_RELOAD_MS);
+    expect(r.reads()).toBe(1);
+  });
+  it('skips the reload while the menu covers the screen and goes on when it shows again (AC-2)', async () => {
+    const r = opened();
+    r.screen.state = 'covered';
+    await r.tick(3 * LEADERBOARD_RELOAD_MS);
+    expect(r.reads()).toBe(1);
+    r.screen.state = 'shown';
+    await r.tick(LEADERBOARD_RELOAD_MS);
+    expect(r.reads()).toBe(2);
+  });
+  it('without an account API open reads nothing and starts no reload', async () => {
+    const r = opened({ origin: null });
+    await r.tick(3 * LEADERBOARD_RELOAD_MS);
+    expect(r.reads()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

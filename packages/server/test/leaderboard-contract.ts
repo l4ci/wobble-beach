@@ -66,9 +66,9 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       expect(board.top).toEqual([{ rank: 1, name: 'listed', country: 'DE', rating: 1100, games: 4, provisional: true, you: false }]);
       expect(board.me).toEqual({ state: 'unrated' });
       expect((await read(f, listed)).me).toEqual({ state: 'listed', row: { rank: 1, name: 'listed', country: 'DE', rating: 1100, games: 4, provisional: true, you: true } });
-      expect((await read(f, noEntry)).me).toEqual({ state: 'no-entry', rating: 1300, games: 2 });
-      expect((await read(f, hidden)).me).toEqual({ state: 'hidden', rating: 1200, games: 12 });
-      expect((await read(f, hiddenOnly)).me).toEqual({ state: 'hidden', rating: 1400, games: 3 });
+      expect((await read(f, noEntry)).me).toEqual({ state: 'no-entry', rating: 1300, games: 2, provisional: true });
+      expect((await read(f, hidden)).me).toEqual({ state: 'hidden', rating: 1200, games: 12, provisional: false });
+      expect((await read(f, hiddenOnly)).me).toEqual({ state: 'hidden', rating: 1400, games: 3, provisional: true });
       expect((await read(f, unrated)).me).toEqual({ state: 'unrated' });
       // AC-3: hiding keeps the rating; turning hide-me off lists the account again with it.
       expect(await f.store.ratings.read(hidden.proof, hidden.device)).toEqual({ rating: 1200, games: 12 });
@@ -81,7 +81,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       const f = await make(), me = harnessSeat(f);
       expect(await read(f, me)).toEqual({ top: [], me: { state: 'unrated' }, asOf: f.proof.now() });
       await seed(f, me.proof.accountId, 1000, 1);
-      expect((await read(f, me)).me).toEqual({ state: 'no-entry', rating: 1000, games: 1 });
+      expect((await read(f, me)).me).toEqual({ state: 'no-entry', rating: 1000, games: 1, provisional: true });
     });
 
     it('ranks competition-style on the rating; equal ratings order by games desc, then by the entry\'s update time', async () => {
@@ -209,7 +209,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       // An own change shows at once to its owner, placed among the others as cached; nobody else's read moves.
       await f.store.boardEntries.setHidden(b.proof, b.device, true);
       const hidden = await board.read(b.proof, b.device);
-      expect(hidden.me).toEqual({ state: 'hidden', rating: 1200, games: 12 });
+      expect(hidden.me).toEqual({ state: 'hidden', rating: 1200, games: 12, provisional: false });
       expect(hidden.top.map(r => [r.rank, r.name])).toEqual([[1, 'ann'], [2, 'cid']]);
       await seed(f, c.proof.accountId, 1400, 13);
       expect((await board.read(c.proof, c.device)).top.map(r => [r.rank, r.name, r.you])).toEqual([[1, 'cid', true], [2, 'ann', false], [3, 'ben', false]]);

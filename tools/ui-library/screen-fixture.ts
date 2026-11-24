@@ -27,7 +27,7 @@ export interface ScreenOptions {
   admin?: boolean;
   /** The leaderboard port of the profile settings (#1342); a profile is added so the picker has two. Actions mutate this view and emit `board.*` events. */
   board?: { hidden?: boolean; status?: BoardView['status'] };
-  /** The public leaderboard port (#1334): `view()` returns this object, so a case may mutate it and re-render; `refresh()` emits `leaderboard.refresh`. */
+  /** The public leaderboard port (#1334): `view()` returns this object, so a case may mutate it and re-render; `refresh()` and the read of `open()` emit `leaderboard.refresh`; the fixture runs no reload. */
   leaderboard?: LeaderboardView;
   /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
   weeklyEvent?: boolean;
@@ -152,7 +152,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   }
   if (options.leaderboard) {
     const view = options.leaderboard;
-    ctx.leaderboard = { view: () => view, refresh: async () => emit('leaderboard.refresh') };
+    ctx.leaderboard = { view: () => view, refresh: async () => emit('leaderboard.refresh'), open: () => emit('leaderboard.refresh'), close() {} };
   }
   if (options.weeklyEvent) {
     const clock = Date.parse('2026-11-12T12:00:00Z');

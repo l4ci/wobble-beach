@@ -7,7 +7,7 @@ import { leaderboardReader } from '../leaderboard';
 /** Field by field: no e-mail, account id or profile id can reach the reply, whatever a store row carries. */
 const row = (r: LeaderboardRow): LeaderboardRow => ({ rank: r.rank, name: r.name, country: r.country, rating: r.rating, games: r.games, provisional: r.provisional, you: r.you });
 const mine = (m: LeaderboardMe): LeaderboardMe =>
-  m.state === 'listed' ? { state: 'listed', row: row(m.row) } : m.state === 'unrated' ? { state: 'unrated' } : { state: m.state, rating: m.rating, games: m.games };
+  m.state === 'listed' ? { state: 'listed', row: row(m.row) } : m.state === 'unrated' ? { state: 'unrated' } : { state: m.state, rating: m.rating, games: m.games, provisional: m.provisional };
 
 /**
  * The ranked board (#1333): top 100 and the caller's own position. Signed-in only, through the same `authenticate` as

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LEADERBOARD_RELOAD_MS, mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
+import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
+import type { LeaderboardScreenState } from '../../../src/ui/contracts/leaderboard';
 import { toggleSwitch } from '../../../src/ui/components/toggle-switch';
-import { LEADERBOARD_CACHE_MS } from '../../../packages/server/src/leaderboard';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/toggle-switch', () => ({ toggleSwitch: vi.fn() }));
@@ -9,94 +9,56 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-/** A minimal fake DOM: every id resolves to one recorded node; the document keeps its listeners and `hidden` flag. */
+/** A minimal fake DOM: every id resolves to one recorded node; a closed menu hides every node's ancestor. */
 function fakeDom() {
   const menu = { closed: false };
-  const node = () => ({ hidden: true, textContent: '', innerHTML: '', addEventListener() {}, querySelector: () => null, setAttribute() {},
-    closest: (sel: string) => (sel === '.hidden' && menu.closed ? {} : null) });
+  const node = () => {
+    const listeners = new Map<string, () => void>();
+    return { hidden: true, textContent: '', innerHTML: '', addEventListener: (event: string, fn: () => void) => { listeners.set(event, fn); },
+      fire: (event: string) => listeners.get(event)?.(), querySelector: () => null, setAttribute() {},
+      closest: (sel: string) => (sel === '.hidden' && menu.closed ? {} : null) };
+  };
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  const listeners: Array<() => void> = [];
-  const doc = { hidden: false, getElementById: get, addEventListener: (event: string, fn: () => void) => { if (event === 'visibilitychange') listeners.push(fn); } };
-  vi.stubGlobal('document', doc);
-  const setPageHidden = (hidden: boolean) => { doc.hidden = hidden; for (const fn of listeners) fn(); };
+  vi.stubGlobal('document', { hidden: false, getElementById: get });
   const setMenuClosed = (closed: boolean) => { menu.closed = closed; };
-  return { get, setPageHidden, setMenuClosed, root: { insertAdjacentHTML() {} } as unknown as HTMLElement };
+  return { get, setMenuClosed, root: { insertAdjacentHTML() {} } as unknown as HTMLElement };
 }
 
 function screen(board?: LeaderboardPorts['board']) {
   const dom = fakeDom();
   const refresh = vi.fn(async (_opts?: { background?: boolean }) => {});
+  const open = vi.fn((_state: () => LeaderboardScreenState) => {}), svcClose = vi.fn(), left = vi.fn();
   const ctx = {
     router: { show: (id: string) => { dom.get(id).hidden = false; } },
-    leaderboard: { view: () => ({ status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1 } }), refresh },
+    leaderboard: { view: () => ({ status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1 } }), refresh, open, close: svcClose },
     ...(board ? { board } : {}),
   } as unknown as LeaderboardPorts;
-  const handle = mountLeaderboard(dom.root, ctx, () => {});
-  const background = () => refresh.mock.calls.filter(([o]) => o?.background === true).length;
+  const handle = mountLeaderboard(dom.root, ctx, left);
+  /** The router hides the screen (any way out, not only Back). */
   const close = () => { dom.get('m-leaderboard').hidden = true; };
-  return { ...dom, handle, refresh, background, close };
+  const back = () => { dom.get('lb-back').fire('click'); };
+  return { ...dom, handle, refresh, open, svcClose, left, close, back };
 }
 
-describe('verified result on an open board (#1470)', () => {
-  /**
-   * Worst case: the server ranks just before the ticket closes and serves that ranking for `LEADERBOARD_CACHE_MS`; the screen
-   * reloads just before the ranking expires and next after `LEADERBOARD_RELOAD_MS`. M02 promises the result within one minute.
-   */
-  it('server cache plus client reload is at most 60 s (AC-1, AC-2)', () => {
-    expect(LEADERBOARD_CACHE_MS + LEADERBOARD_RELOAD_MS).toBeLessThanOrEqual(60_000);
-  });
-});
-
-describe('leaderboard screen reload (#1414)', () => {
-  it('reloads the board in the background every 30 s while open (AC-1)', () => {
+describe('leaderboard screen and its reload (#1414, #1438)', () => {
+  it('show opens the reload through the service; the state it reads follows the screen and the menu (AC-3)', () => {
     const s = screen();
     s.handle.show('direct');
-    expect(LEADERBOARD_RELOAD_MS).toBe(30_000);
-    vi.advanceTimersByTime(LEADERBOARD_RELOAD_MS - 1);
-    expect(s.background()).toBe(0);
-    vi.advanceTimersByTime(1);
-    expect(s.background()).toBe(1);
-    vi.advanceTimersByTime(LEADERBOARD_RELOAD_MS);
-    expect(s.background()).toBe(2);
-  });
-  it('runs no reload while the screen is closed (AC-2)', () => {
-    const s = screen();
-    vi.advanceTimersByTime(3 * LEADERBOARD_RELOAD_MS);
-    s.handle.show('direct');
-    s.close();
-    vi.advanceTimersByTime(3 * LEADERBOARD_RELOAD_MS);
-    expect(s.background()).toBe(0);
-  });
-  it('runs no reload while the page is hidden and reloads once when it shows again (AC-2)', () => {
-    const s = screen();
-    s.handle.show('direct');
-    s.setPageHidden(true);
-    vi.advanceTimersByTime(3 * LEADERBOARD_RELOAD_MS);
-    expect(s.background()).toBe(0);
-    s.setPageHidden(false);
-    expect(s.background()).toBe(1);
-    vi.advanceTimersByTime(LEADERBOARD_RELOAD_MS - 1);
-    expect(s.background()).toBe(1);
-  });
-  it('a page that shows again with the screen closed reloads nothing (AC-2)', () => {
-    const s = screen();
-    s.handle.show('direct');
-    s.close();
-    s.setPageHidden(true);
-    s.setPageHidden(false);
-    vi.advanceTimersByTime(3 * LEADERBOARD_RELOAD_MS);
-    expect(s.background()).toBe(0);
-  });
-  it('runs no reload while the menu is closed and goes on when it opens again on the screen (AC-2)', () => {
-    const s = screen();
-    s.handle.show('direct');
+    expect(s.open).toHaveBeenCalledTimes(1);
+    const state = s.open.mock.calls[0]![0];
+    expect(state()).toBe('shown');
     s.setMenuClosed(true);
-    vi.advanceTimersByTime(3 * LEADERBOARD_RELOAD_MS);
-    expect(s.background()).toBe(0);
-    s.setMenuClosed(false);
-    vi.advanceTimersByTime(LEADERBOARD_RELOAD_MS);
-    expect(s.background()).toBe(1);
+    expect(state()).toBe('covered');
+    s.close();
+    expect(state()).toBe('closed');
+  });
+  it('Back closes the reload through the service before it leaves (AC-3)', () => {
+    const s = screen();
+    s.handle.show('direct');
+    s.back();
+    expect(s.svcClose).toHaveBeenCalledTimes(1);
+    expect(s.left).toHaveBeenCalledTimes(1);
   });
   it('a failed Hide-me save rebuilds the switch, so it shows the saved state again', async () => {
     let onChange: ((v: boolean) => void) | undefined;

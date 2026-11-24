@@ -15,5 +15,10 @@ afterAll(async () => { await pool.end(); });
 // The same client-service round trips as protocol-roundtrip.test.ts, on the PostgreSQL stores.
 protocolRoundtrip(async () => {
   await pool.query('TRUNCATE accounts, devices, account_login_grants, pending_account_deletions, revoked_device_tokens CASCADE');
-  return { store: pgStore(pool), authStore: pgAuthStore(pool) };
+  return {
+    store: pgStore(pool), authStore: pgAuthStore(pool),
+    seedRating: async (id, rating, games) => {
+      await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,$2,$3,1) ON CONFLICT (account_id) DO UPDATE SET rating=excluded.rating,games=excluded.games', [id, rating, games]);
+    },
+  };
 });

@@ -1,6 +1,6 @@
 import type { LeaderboardFrom } from '../context';
 import type { BoardUi } from '../contracts/board';
-import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
+import type { LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardRow } from '@wobble/shared/protocol';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { closeButton } from '../components/close-button';
@@ -19,15 +19,7 @@ const HTML = `<div id="m-leaderboard" class="cv" hidden>
 </div>`;
 export const LEADERBOARD_DEF: ScreenDef = { id: 'm-leaderboard', group: 'menu', primary: 'lb-back' };
 
-/**
- * An open, visible leaderboard reloads itself this often (#1414). With the server's 30 s ranking cache (`LEADERBOARD_CACHE_MS`)
- * a verified result shows within 60 s (#1470); a test holds the sum.
- */
-export const LEADERBOARD_RELOAD_MS = 30_000;
-
 const rating = (n: number): string => String(Math.round(n));
-/** Below this many rated games a rating is provisional; the server marks rows itself, the own line uses this. */
-export const PROVISIONAL_GAMES = 10;
 const provMark = (): string => `<abbr class="lb-prov" title="${esc(t('screens.leaderboard.provisional'))}">?</abbr>`;
 
 /** One list row: rank, flag, name (two lines, then ellipsis) and rating; the own row is highlighted. */
@@ -40,11 +32,11 @@ export function leaderboardRow(row: LeaderboardRow): string {
 
 /** The own line under the list for an account that is not listed; empty when the own row is part of the list. */
 export function leaderboardMe(me: LeaderboardMe): string {
-  const line = (text: string, games?: number) => `<p class="lb-me">${esc(text)}${games !== undefined && games < PROVISIONAL_GAMES ? provMark() : ''}</p>`;
+  const line = (text: string, provisional = false) => `<p class="lb-me">${esc(text)}${provisional ? provMark() : ''}</p>`;
   switch (me.state) {
     case 'listed': return '';
-    case 'hidden': return line(t('screens.leaderboard.meHidden', { rating: rating(me.rating) }), me.games);
-    case 'no-entry': return line(t('screens.leaderboard.meNoEntry', { rating: rating(me.rating) }), me.games);
+    case 'hidden': return line(t('screens.leaderboard.meHidden', { rating: rating(me.rating) }), me.provisional);
+    case 'no-entry': return line(t('screens.leaderboard.meNoEntry', { rating: rating(me.rating) }), me.provisional);
     case 'unrated': return line(t('screens.leaderboard.meUnrated'));
   }
 }
@@ -108,31 +100,15 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
       void board.setHidden(v).then(refresh, () => { toast(t('screens.profile.boardError')); shownHide = null; render(); });
     }, { labelledBy: 'l-lb-hidden', disabled: entry.saving });
   }
-  $('lb-back').addEventListener('click', () => back(opener));
   /**
-   * The background reload runs only while the screen is open and the page visible; a tick that finds either closed stops it.
-   * A closed menu (`closeMenu` hides `#menu` by class) only skips the tick: the menu can open again on this screen.
+   * The service reloads the board while the screen is open (#1438). Any way out hides the card, not only Back, so the service reads
+   * where the screen is: a closed menu (`closeMenu` hides `#menu` by class) only covers it, as the menu can open again on this screen.
    */
-  let reloader: ReturnType<typeof setInterval> | undefined;
-  const open = (): boolean => !el.hidden && !document.hidden;
-  const visible = (): boolean => open() && !el.closest('.hidden');
-  const stopReload = (): void => { clearInterval(reloader); reloader = undefined; };
-  function startReload(): void {
-    stopReload();
-    if (!ctx.leaderboard) return;
-    reloader = setInterval(() => {
-      if (!open()) stopReload();
-      else if (visible()) void ctx.leaderboard?.refresh({ background: true });
-    }, LEADERBOARD_RELOAD_MS);
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (!open()) { stopReload(); return; }
-    if (visible()) void ctx.leaderboard?.refresh({ background: true });
-    startReload();
-  });
+  const where = (): LeaderboardScreenState => el.hidden ? 'closed' : el.closest('.hidden') ? 'covered' : 'shown';
+  $('lb-back').addEventListener('click', () => { ctx.leaderboard?.close(); back(opener); });
   function show(from: LeaderboardFrom = 'direct'): void {
     opener = from;
-    ctx.router.show(LEADERBOARD_DEF.id); render(); refresh(); startReload();
+    ctx.router.show(LEADERBOARD_DEF.id); render(); ctx.leaderboard?.open(where);
   }
   render();
   return { el, def: LEADERBOARD_DEF, render, show, from: () => opener };
