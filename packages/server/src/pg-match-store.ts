@@ -101,8 +101,8 @@ async function committed<T>(run: (after: AfterCommit) => Promise<T>): Promise<T>
 /**
  * Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement. A closing of a
  * two-seat online ticket is counted per account and per pair (#1339); a settlement also rates a ranked ticket's seats (#1331)
- * unless the counted pair is suspicious under `lim`'s rule, and books the ticket in the shadow ledger (#1343), all in the same
- * transaction, in the lock order of `lockTicket`. A closing that rates nothing (void, rejected, unranked, a suspicious pair) is
+ * unless the counted pair is suspicious under `lim`'s rule, and books the ticket in the shadow ledger (#1343; the same rule holds
+ * its gold, ranked or not, #1445), all in the same transaction, in the lock order of `lockTicket`. A closing that rates nothing (void, rejected, unranked, a suspicious pair) is
  * logged after COMMIT (`after`). `idle`: the local two-player sides a commit re-simulated.
  */
 async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p: TicketPatch, now: number, lim: EndingLimits, idle: readonly [boolean, boolean] | null = null): Promise<void> {
@@ -132,12 +132,12 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
   }
   const ending = endingOf(t, p), pair = ending ? await countEnding(client, t, ending, p.closedAt ?? now) : null;
-  const rating = ratingDecision(t, p, heldPair(pair, t, p, lim));
+  const held = heldPair(pair, t, p, lim), rating = ratingDecision(t, p, held);
   if (rating?.kind === 'rate') await rateSettled(client, t, rating.result, p.closedAt ?? now);
   else if (rating?.kind === 'hold') await holdSettled(client, t, p.closedAt ?? now);
   if (rating && rating.kind !== 'rate') after.push(() => logRatingSkip(t, rating.why));
   if (p.result && p.status === 'settled') {
-    await bookSettled(client, t, p.result, p.closedAt ?? now, idle);
+    await bookSettled(client, t, p.result, p.closedAt ?? now, idle, held !== null);
     await creditQuests(client, t, p.result, p.closedAt ?? now);
   }
 }

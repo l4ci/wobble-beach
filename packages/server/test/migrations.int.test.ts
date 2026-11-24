@@ -496,3 +496,39 @@ describe('migration order of milestone M02 on production (021 and 022 after 024-
     expect((await pool.query('SELECT name FROM schema_migrations ORDER BY name')).rows).toEqual(files.map(name => ({ name })));
   });
 });
+
+describe('migration 032 (held match gold, #1445)', () => {
+  /** The sources the check allows, read back from the catalogue. */
+  const allowed = async (pool: pg.Pool): Promise<string[]> => {
+    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).d as string;
+    return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
+  };
+  it('keeps every entry; the check holds the full reserved list with held; a held row names its ticket, no request, no item', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    // Migrations numbered before 032 land from other branches; apply them first so only 032 is measured.
+    await upTo(files[files.indexOf('032_held_match_gold.sql') - 1]!);
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('h@example.com') RETURNING id")).id;
+    const entry = (ticket: string | null, source: string, request: string | null = null, item: string | null = null, gold = 5) => pool.query(
+      'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,0,1,3)',
+      [acc, 'p1', ticket, request, item, source, gold]);
+    await entry('t1', 'match');
+    await entry(null, 'purchase', 'r1', 'cap:rot', -60);
+    await entry('quest:d1', 'quest', null, null, 30);
+    const entriesBefore = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
+    await expect(entry('t2', 'held')).rejects.toThrow(/ledger_entries_source_check/);
+    expect(await upTo('032_held_match_gold.sql')).toEqual(['032_held_match_gold.sql']);
+    expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(entriesBefore);
+    expect(await upTo('032_held_match_gold.sql')).toEqual([]);
+    expect(await allowed(pool)).toEqual(['achievement', 'afk', 'departure', 'held', 'level', 'match', 'purchase', 'quest', 'streak', 'tournament']);
+
+    await entry('t2', 'held', null, null, 12);
+    await expect(entry('t2', 'held')).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
+    await expect(entry(null, 'held', 'r2')).rejects.toThrow(/ledger_entries_held/);
+    await expect(entry('t3', 'held', 'r3')).rejects.toThrow(/ledger_entries_held/);
+    await expect(entry('t3', 'held', null, 'cap:rot')).rejects.toThrow(/ledger_entries_held/);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
+  });
+});
