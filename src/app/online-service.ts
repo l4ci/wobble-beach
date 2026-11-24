@@ -244,7 +244,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const ticket = g.run(r => { const t = r.ticket; r.ticket = null; return t; }) ?? null;
     if (!ticket || !tickets) return null;
     if (ticket.side !== side || ticket.seed !== result.seed) { seatLog.warn(`match ticket ${ticket.id}: not this match, not verified`); return null; }
-    return createMatchSeat({ client: tickets, ticket, timers: seatTimers, log: seatLog });
+    const seat: ReturnType<typeof createMatchSeat> = createMatchSeat({
+      client: tickets, ticket, timers: seatTimers, log: seatLog,
+      onRating: r => { match.rate(seat, r); d.changed(); },   // the end screen shows it; a seat of an earlier match lands nowhere
+    });
+    return seat;
   }
   /** Ranked: the server's ticket for this pairing, within `TICKET_DEADLINE_MS` of asking; null when it did not come. */
   function awaitRankedTicket(g: OnlineAttempt): Promise<MatchTicket | null> {

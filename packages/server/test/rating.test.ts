@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ROUTES, isAccountRating, type VerifiedResult } from '@wobble/shared';
+import { ROUTES, isAccountRating, isMatchTicketStatus, routePath, type VerifiedResult } from '@wobble/shared';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
-import { eloStep, type RatingBooker } from '../src/rating';
+import { eloStep, type MemoryRatings, type RatingBooker } from '../src/rating';
 import type { StoredTicket } from '../src/match-store';
 import { accountHarness } from './account-saves-contract';
 import { authDeps, login } from './match-http';
@@ -89,5 +89,54 @@ describe('1331 isAccountRating', () => {
     expect(isAccountRating({ rating: null })).toBe(true);
     for (const v of [null, {}, { rating: 1000 }, { rating: 1000.5, games: 1, provisional: true }, { rating: 1000, games: 0, provisional: true }, { rating: '1000', games: 1, provisional: false }, { rating: 1000, games: 1, provisional: 'yes' }])
       expect(isAccountRating(v), JSON.stringify(v)).toBe(false);
+  });
+});
+
+describe('1424 the seat\'s rating step on a ranked ticket\'s status', () => {
+  const closers: (() => Promise<void>)[] = [];
+  afterEach(async () => { vi.restoreAllMocks(); for (const close of closers.splice(0)) await close(); });
+
+  it('AC-1/AC-3 each seat reads its own before/after; first game, provisional, held, unranked and pending each read as their own', async () => {
+    const store = memoryStore(), auth = authDeps(memoryAuthStore());
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } } as AppDeps);
+    closers.push(() => app.close());
+    const winner = await login(app, store, auth.token, 'winner'), loser = await login(app, store, auth.token, 'loser');
+    const idOf = async (headers: Record<string, string>) => (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers })).json<{ accountId: string }>().accountId;
+    const [a, b] = [await idOf(winner.headers), await idOf(loser.headers)];
+    const result = { ticketId: 'x', mode: 'online', version: 'v', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [0, 0], ticks: 100, playSeconds: 10, checksum: 1 } as VerifiedResult;
+    const tickets = new Map<string, StoredTicket>();
+    const settled = (id: string, ranked: boolean, status: StoredTicket['status'] = 'settled') => {
+      const t = { id, ranked, status, accountId: a, opponentAccountId: b, result: { ...result, ticketId: id }, evidenceAt: 1, expiresAt: 0 } as unknown as StoredTicket;
+      tickets.set(id, t);
+      return t;
+    };
+    vi.spyOn(store.matches, 'status').mockImplementation(async (_p, _d, id) => tickets.get(id) ?? null);
+    const booker = store.ratings as typeof store.ratings & RatingBooker & MemoryRatings;
+    const read = async (who: { headers: Record<string, string> }, id: string) => {
+      const res = await app.inject({ method: 'GET', url: routePath(ROUTES.matchStatus.path, { id }), headers: who.headers });
+      expect(res.statusCode, id).toBe(200);
+      expect(isMatchTicketStatus(res.json()), id).toBe(true);
+      return res.json<{ verdict?: { rating?: unknown } }>().verdict?.rating;
+    };
+
+    // The first rated game of both: no rating before it (before null), provisional.
+    booker.rate(settled('rk1', true), result, 1);
+    expect(await read(winner, 'rk1')).toEqual({ kind: 'rated', before: null, after: 1020, games: 1, provisional: true });
+    expect(await read(loser, 'rk1')).toEqual({ kind: 'rated', before: null, after: 980, games: 1, provisional: true });
+    // The 11th rated game of a seasoned pair: both ratings before it, no longer provisional.
+    booker.seed(a, { rating: 1200, games: 30 }, 1); booker.seed(b, { rating: 1000, games: 9 }, 1);
+    booker.rate(settled('rk2', true), result, 2);
+    expect(await read(winner, 'rk2')).toEqual({ kind: 'rated', before: 1200, after: 1205, games: 31, provisional: false });
+    expect(await read(loser, 'rk2')).toEqual({ kind: 'rated', before: 1000, after: 990, games: 10, provisional: false });
+    // A ranked result that changed no rating (held pair): the same neutral answer for both seats, no reason.
+    booker.hold(settled('rk3', true), 3);
+    expect(await read(winner, 'rk3')).toEqual({ kind: 'unrated' });
+    expect(await read(loser, 'rk3')).toEqual({ kind: 'unrated' });
+    // A ranked ticket settled before #1424 kept no step: no rating field, so the client shows "unknown", never "no change".
+    // Unranked or still open: no rating field either.
+    settled('rk0', true);
+    settled('ru1', false);
+    settled('ro1', true, 'open');
+    for (const id of ['rk0', 'ru1', 'ro1']) expect(await read(winner, id), id).toBeUndefined();
   });
 });

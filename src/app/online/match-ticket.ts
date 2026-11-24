@@ -1,5 +1,5 @@
 import {
-  ROUTES, routePath, MATCH_CHECKPOINT_STRIDE,
+  ROUTES, routePath, MATCH_CHECKPOINT_STRIDE, isMatchSeatRating,
   type MatchCheckpoint, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict,
 } from '@wobble/shared/protocol';
 import { CHECKPOINT_STRIDES } from '../../config/net';
@@ -8,6 +8,7 @@ import { encodeInputBody } from '../../storage/input-body';
 import type { InputFrame } from '../../sim/types';
 import type { InputLog } from '../../sim/replay';
 import { requestDeadline } from '../request-deadline';
+import type { OnlineRating } from '../../config/online-view';
 
 /**
  * The client of the match ticket routes (#1078 slice 5, #1329; design note 2026-11-15, 9.3 and 9.10 rule 26). The routes exist
@@ -111,11 +112,26 @@ function verdictLine(id: string, v: MatchVerdict): string | null {
 }
 
 /**
+ * What a closed ticket means for this seat's rating row (#1424): the seat's own step when the verdict carries a valid one, "no
+ * change" for a ticket that changed no rating (the screen never says why), "unknown" for an accepted verdict without a usable step.
+ */
+function ratingOf(s: MatchTicketStatus): OnlineRating {
+  if (s.status !== 'settled' || s.verdict.status !== 'accepted') return UNRATED;
+  const r: unknown = s.verdict.rating;
+  return acceptedRating(r);
+}
+function acceptedRating(r: unknown): OnlineRating {
+  if (!isMatchSeatRating(r)) return { kind: 'unknown' };
+  return r.kind === 'rated' ? { kind: 'rated', before: r.before, after: r.after, provisional: r.provisional } : UNRATED;
+}
+const UNRATED: OnlineRating = { kind: 'unrated' };
+
+/**
  * One seat of one online ticket: feeds the digest chain one stride at a time, sends every 4th link and the last one at the
  * end, uploads the log and reads the status until the ticket closes. A refused request is never presence: the reads keep their
  * 15 s cadence (longer after `Retry-After`) whatever the server answered.
  */
-export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicket; timers: SeatTimers; log: SeatLog }): MatchSeat {
+export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicket; timers: SeatTimers; log: SeatLog; onRating?(r: OnlineRating): void }): MatchSeat {
   const { client, ticket, timers, log } = deps, id = ticket.id;
   const chain = createMatchChain(id);
   let state: SeatState = 'live';
@@ -126,11 +142,13 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
     tail = tail.then(work).catch((e: unknown) => { log.warn(`match ticket ${id}: ${String(e)}`); });
   };
   const wait = (ms: number) => new Promise<void>(resolve => { timers.set(resolve, ms); });
-  const close = (s: 'closed' | 'dropped', line: string | null, warn = false): void => {
+  /** `rating`: how the ticket closed for the rating row. A seat that gives up reading closes without one: the row stays pending (Q3, no timeout). */
+  const close = (s: 'closed' | 'dropped', line: string | null, warn = false, rating?: OnlineRating): void => {
     if (state === 'closed' || state === 'dropped') return;
     state = s;
     if (pollTimer !== null) { timers.clear(pollTimer); pollTimer = null; }
     if (line) (warn ? log.warn : log.info)(line);
+    if (rating) deps.onRating?.(leaving ? { kind: 'unknown' } : rating);   // the leaver never learns its step (Q2)
   };
   const open = () => state === 'live' || state === 'ended';
 
@@ -141,7 +159,7 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
       const reply = await client.checkpoint(id, { tick: k * MATCH_CHECKPOINT_STRIDE, digest: await chain.link(k) });
       if (reply.ok) { sent = Math.max(sent, k); return; }
       // The guest never joined (signed out, or its join failed): nothing this seat sends can count.
-      if (reply.error === 'ticket-unjoined') { close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true); return; }
+      if (reply.error === 'ticket-unjoined') { close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true, UNRATED); return; }
       if (reply.error === 'ticket-void' || reply.error === 'ticket-closed' || reply.error === 'ticket-expired' || reply.error === 'not-found') { pollSoon(); return; }
       if (reply.status !== 0 && reply.status !== 429) log.warn(`match ticket ${id}: checkpoint ${k * MATCH_CHECKPOINT_STRIDE} refused (${reply.error ?? reply.status})`);
     });
@@ -160,8 +178,8 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
     let delay = STATUS_EVERY_MS;
     if (reply.ok) {
       const line = closedLine(id, reply.body);
-      if (line) { close('closed', line, reply.body.status !== 'settled'); return; }
-    } else if (reply.status === 404) { close('closed', `match ticket ${id}: not found`, true); return; }
+      if (line) { close('closed', line, reply.body.status !== 'settled', ratingOf(reply.body)); return; }
+    } else if (reply.status === 404) { close('closed', `match ticket ${id}: not found`, true, UNRATED); return; }
     else if (reply.retryAfterMs !== null) delay = Math.max(delay, reply.retryAfterMs);
     if (state === 'ended' && reads >= STATUS_READS_MAX) { close('closed', `match ticket ${id}: still open after ${reads} reads, no verdict`, true); return; }
     schedule(delay);
@@ -176,16 +194,16 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
       if (reply.ok) {
         const line = verdictLine(id, reply.body);
         // A refused log leaves an online ticket open (design 9.5): the status reads learn how it closes.
-        if (reply.body.status === 'accepted') close('closed', line);
+        if (reply.body.status === 'accepted') close('closed', line, false, acceptedRating(reply.body.rating));
         else if (line) log.warn(line);
         return;
       }
       if (reply.status === 0 && reply.error === 'network' && network++ < NETWORK_RETRIES) { await wait(NETWORK_RETRY_MS); continue; }
       if ((reply.status === 503 || reply.status === 429) && busy++ < BUSY_RETRIES) { await wait(reply.retryAfterMs ?? NETWORK_RETRY_MS); continue; }
       switch (reply.error) {
-        case 'ticket-void': close('closed', `match ticket ${id}: void (${reply.reason ?? 'unknown'})`, true); return;
-        case 'ticket-expired': close('closed', `match ticket ${id}: expired`, true); return;
-        case 'ticket-unjoined': close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true); return;
+        case 'ticket-void': close('closed', `match ticket ${id}: void (${reply.reason ?? 'unknown'})`, true, UNRATED); return;
+        case 'ticket-expired': close('closed', `match ticket ${id}: expired`, true, UNRATED); return;
+        case 'ticket-unjoined': close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true, UNRATED); return;
         case 'ticket-used': return;   // this seat's log is stored already: the reads tell the verdict
         default: log.warn(`match ticket ${id}: log upload failed (${reply.error ?? reply.status})`); return;
       }
@@ -197,7 +215,7 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
     get state() { return state; },
     confirmed(tick, pair) {
       if (state !== 'live') return;
-      if (tick !== next) { close('dropped', `match ticket ${id}: frame of tick ${tick} came out of order (expected ${next})`, true); return; }
+      if (tick !== next) { close('dropped', `match ticket ${id}: frame of tick ${tick} came out of order (expected ${next})`, true, { kind: 'unknown' }); return; }
       next++;
       chain.push(pair);
       if (chain.strides > 0 && next % MATCH_CHECKPOINT_STRIDE === 0 && chain.strides % CHECKPOINT_STRIDES === 0) checkpoint(chain.strides);
@@ -217,7 +235,7 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
       queue(() => upload(end));
       queue(async () => {
         if (state !== 'ended') return;
-        if (leaving) { close('closed', null); return; }   // a leaver stays silent: its presence would hold the staying seat's win (R5)
+        if (leaving) { close('closed', null, false, { kind: 'unknown' }); return; }   // a leaver stays silent: its presence would hold the staying seat's win (R5)
         schedule();
       });
     },

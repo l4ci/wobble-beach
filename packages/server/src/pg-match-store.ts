@@ -4,7 +4,7 @@ import { withAccountTransaction, withAccountsTransaction } from './pg-account-tr
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, isConnectionFault, isLockConflict } from './pg-ledger';
 import { creditQuests } from './pg-quest-ledger';
-import { rateSettled } from './pg-rating';
+import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
 import { endingOf, heldPair } from './ending-counts';
 import { logRatingSkip, ratingDecision } from './rating';
@@ -134,7 +134,8 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
   const ending = endingOf(t, p), pair = ending ? await countEnding(client, t, ending, p.closedAt ?? now) : null;
   const rating = ratingDecision(t, p, heldPair(pair, t, p, lim));
   if (rating?.kind === 'rate') await rateSettled(client, t, rating.result, p.closedAt ?? now);
-  else if (rating) after.push(() => logRatingSkip(t, rating.why));
+  else if (rating?.kind === 'hold') await holdSettled(client, t, p.closedAt ?? now);
+  if (rating && rating.kind !== 'rate') after.push(() => logRatingSkip(t, rating.why));
   if (p.result && p.status === 'settled') {
     await bookSettled(client, t, p.result, p.closedAt ?? now, idle);
     await creditQuests(client, t, p.result, p.closedAt ?? now);

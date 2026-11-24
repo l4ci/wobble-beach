@@ -91,7 +91,7 @@ describe('mountOnlineEnd: Nochmal Ranked (#1425)', () => {
     const listeners: Record<string, Record<string, () => void>> = {};
     const button = (id: string) => ({ hidden: false, disabled: false, textContent: '', addEventListener: (type: string, fn: () => void) => { (listeners[id] ??= {})[type] = fn; } });
     const rematch = button('rematch');
-    const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': button('leave'), '#oe-note': button('note'), '#oe-newroom': button('newroom'), '.awards': { replaceChildren: vi.fn() } };
+    const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': button('leave'), '#oe-note': button('note'), '#oe-newroom': button('newroom'), '#oe-rating': { hidden: true, dataset: {}, innerHTML: '' }, '.awards': { replaceChildren: vi.fn() } };
     const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
     vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     const calls: string[] = [];

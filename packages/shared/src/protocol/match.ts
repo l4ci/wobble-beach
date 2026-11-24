@@ -140,8 +140,17 @@ export type MatchTicketStatus =
   | { status: 'void'; reason: MatchVoidReason }
   /** An open ticket that never held evidence, past its 24 h: no result, every upload answers `ticket-expired`. */
   | { status: 'expired' };
+/**
+ * The reading seat's own rating step in a settled ranked ticket (#1424), on an accepted verdict of a ranked ticket only; never
+ * the other seat's. `rated`: the rating before and after this ticket (`before` null: the account's first rated game), its rated
+ * games after it and whether it is still provisional (`games < RATING_PROVISIONAL_GAMES`). `unrated`: the result stands but
+ * changed no rating; it does not say why. Absent from unranked tickets and from servers before #1424.
+ */
+export type MatchSeatRating =
+  | { kind: 'rated'; before: number | null; after: number; games: number; provisional: boolean }
+  | { kind: 'unrated' };
 export type MatchVerdict =
-  | { status: 'accepted'; result: VerifiedResult }
+  | { status: 'accepted'; result: VerifiedResult; rating?: MatchSeatRating }
   | { status: 'pending' }
   | { status: 'rejected'; reason: MatchRejectReason };
 
@@ -214,6 +223,17 @@ const isResult = (v: unknown): v is VerifiedResult =>
   && isPair(v.score) && isPair(v.sets) && Array.isArray(v.setScores) && v.setScores.every(isPair) && isPair(v.smashes)
   && (v.touches === undefined || isPair(v.touches)) && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1)
   && (v.ending === undefined || ENDINGS.includes(v.ending)) && (v.basis === undefined || BASES.includes(v.basis));
+
+/**
+ * The `rating` of an accepted verdict. `isMatchVerdict` does not check it, so a verdict with a malformed `rating` (or one from a
+ * later server) still decodes; a reader takes `rating` only when this holds.
+ */
+export const isMatchSeatRating = (v: unknown): v is MatchSeatRating =>
+  isObj(v) && (
+    v.kind === 'unrated'
+    || (v.kind === 'rated' && (v.before === null || isInt(v.before, -1e6, 1e6)) && isInt(v.after, -1e6, 1e6) && isInt(v.games, 1, Number.MAX_SAFE_INTEGER)
+      && typeof v.provisional === 'boolean')
+  );
 
 export const isMatchVerdict = (v: unknown): v is MatchVerdict =>
   isObj(v) && (

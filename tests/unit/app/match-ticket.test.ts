@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { MatchTicket, MatchTicketStatus, MatchVerdict } from '@wobble/shared/protocol';
+import type { MatchTicket, MatchTicketStatus, MatchVerdict, VerifiedResult } from '@wobble/shared/protocol';
 import { createMatchSeat, STATUS_EVERY_MS, STATUS_READS_MAX, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { IDLE } from '../../../src/sim/input-frame';
@@ -37,15 +37,15 @@ function rig(over: Partial<TicketClient> = {}) {
     status: vi.fn((): Promise<Reply<MatchTicketStatus>> => Promise.resolve(ok(OPEN))),
     ...over,
   } as unknown as TicketClient & Record<'checkpoint' | 'submit' | 'status', ReturnType<typeof vi.fn>>;
-  const t = timers(), log = { info: vi.fn(), warn: vi.fn() };
-  const seat = createMatchSeat({ client, ticket: TICKET, timers: t, log });
+  const t = timers(), log = { info: vi.fn(), warn: vi.fn() }, onRating = vi.fn();
+  const seat = createMatchSeat({ client, ticket: TICKET, timers: t, log, onRating });
   /** Lets the seat's queued requests answer (a retry may be waiting on a timer, so not `flush`). */
   const settle = () => new Promise<void>(resolve => { setTimeout(resolve, 0); });
   /** Runs every due timer and lets the seat's requests answer. */
   const step = async (n = 1) => { for (let i = 0; i < n; i++) { await settle(); await t.run(); } await settle(); };
   /** Plays `n` ticks in real-time order: each stride's requests answer before the next stride (2 s of play apart). */
   const play = async (n: number) => { for (let i = 0; i < n; i++) { seat.confirmed(i, frames(1)[0]!); if ((i + 1) % 30 === 0) await settle(); } await settle(); };
-  return { client, t, log, seat, step, play };
+  return { client, t, log, seat, step, play, onRating };
 }
 
 describe('presence while the match stands', () => {
@@ -169,5 +169,107 @@ describe('refusals', () => {
     await r.play(240);
     expect(r.client.checkpoint).toHaveBeenCalledTimes(2);
     expect(r.log.warn).toHaveBeenCalledWith('match ticket T1: checkpoint 120 refused (checkpoint-conflict)');
+  });
+});
+
+// #1424: the seat reports how the ticket closed for the end screen: the seat's own rating step, "no change", or "unknown".
+describe('the rating outcome', () => {
+  const RESULT = (SETTLED as { verdict: { result: VerifiedResult } }).verdict.result;
+  const accepted = (rating?: unknown): MatchVerdict => ({ status: 'accepted', result: RESULT, ...(rating === undefined ? {} : { rating }) }) as MatchVerdict;
+  const settled = (rating?: unknown): MatchTicketStatus => ({ status: 'settled', verdict: accepted(rating) });
+  const STEP = { kind: 'rated', before: 1012, after: 1030, games: 7, provisional: false };
+  const end = async (r: ReturnType<typeof rig>, leaving = false) => { r.seat.ended({ frames: frames(30), checksum: 1, leaving }); await r.step(3); };
+
+  it('an accepted upload reply with a step reports rated, from the upload, once', async () => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(ok(accepted(STEP)))) });
+    await end(r);
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'rated', before: 1012, after: 1030, provisional: false }]]);
+  });
+
+  it('a first rating (before null) and a provisional mark pass through', async () => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(ok(accepted({ ...STEP, before: null, provisional: true })))) });
+    await end(r);
+    expect(r.onRating).toHaveBeenCalledWith({ kind: 'rated', before: null, after: 1030, provisional: true });
+  });
+
+  it('a status read that closes the ticket settled reports its step', async () => {
+    const r = rig({ status: vi.fn().mockResolvedValueOnce(ok(OPEN)).mockResolvedValue(ok(settled(STEP))) });
+    await end(r);
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'rated', before: 1012, after: 1030, provisional: false }]]);
+  });
+
+  it('a verdict of kind unrated reports unrated', async () => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(ok(accepted({ kind: 'unrated' })))) });
+    await end(r);
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'unrated' }]]);
+  });
+
+  it.each([
+    ['void', ok({ status: 'void', reason: 'diverged' } as MatchTicketStatus)],
+    ['expired', ok({ status: 'expired' } as MatchTicketStatus)],
+    ['rejected', ok({ status: 'rejected', verdict: { status: 'rejected', reason: 'checksum' } } as MatchTicketStatus)],
+    ['not found', refused(404, 'not-found')],
+  ])('a ticket that closes %s reports unrated', async (_name, reply) => {
+    const r = rig({ status: vi.fn(() => Promise.resolve(reply)) });
+    await end(r);
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'unrated' }]]);
+  });
+
+  it.each([['void', 'ticket-void'], ['expired', 'ticket-expired']])('an upload refused as %s reports unrated', async (_name, error) => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(refused(409, error, null, 'diverged'))) });
+    await end(r);
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'unrated' }]]);
+  });
+
+  it('a guest that never joined (ticket-unjoined) reports unrated', async () => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(refused(409, 'ticket-unjoined'))) });
+    await end(r);
+    expect(r.seat.state).toBe('dropped');
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'unrated' }]]);
+  });
+
+  it('an accepted verdict with no step (an older server) reports unknown', async () => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(ok(accepted()))) });
+    await end(r);
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'unknown' }]]);
+  });
+
+  it.each([
+    ['wrong kind', { kind: 'bonus' }], ['after missing', { kind: 'rated', before: 1, games: 1, provisional: false }],
+    ['a string', 'rated'], ['null', null], ['after is text', { ...STEP, after: '1030' }],
+  ])('an accepted verdict with a malformed step (%s) reports unknown', async (_name, bad) => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(ok(accepted(bad)))) });
+    await end(r);
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'unknown' }]]);
+  });
+
+  it('the leaver reports unknown after its log, and makes no status read', async () => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(ok(accepted(STEP)))) });
+    await end(r, true);
+    await r.step(10);
+    expect(r.client.status).not.toHaveBeenCalled();
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'unknown' }]]);
+  });
+
+  it('a seat that gives up reading after the cap reports nothing: the row stays pending', async () => {
+    const r = rig();
+    await end(r);
+    await r.step(STATUS_READS_MAX + 5);
+    expect(r.seat.state).toBe('closed');
+    expect(r.onRating).not.toHaveBeenCalled();
+  });
+
+  it('a seat that breaks its own chain (a frame out of order) stops reading and reports unknown, never pending forever', async () => {
+    const r = rig();
+    r.seat.confirmed(0, frames(1)[0]!);
+    r.seat.confirmed(2, frames(1)[0]!);
+    expect(r.seat.state).toBe('dropped');
+    expect(r.onRating.mock.calls).toEqual([[{ kind: 'unknown' }]]);
+  });
+
+  it('a verdict still pending reports nothing yet', async () => {
+    const r = rig();
+    await end(r);
+    expect(r.onRating).not.toHaveBeenCalled();
   });
 });

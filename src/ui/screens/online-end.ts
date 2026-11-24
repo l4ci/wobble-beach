@@ -10,6 +10,7 @@ import { onlineErrorText, ruleLabels } from './online-status';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 import { createAwardPresenter } from '../components/award-presenter';
+import { ratingRowModel, renderRatingChange } from '../components/rating-change';
 import { rankedStart, type OnlineCardAccount } from '../components/online-card';
 
 export interface OnlineEndModel {
@@ -61,6 +62,7 @@ function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean): On
 
 const HTML = `<div id="online-end" hidden>
     <div class="onote" id="oe-note" hidden></div>
+    <div class="rating" id="oe-rating" hidden></div>
     <div class="awards"></div>
     <div class="plist">
       <button class="fly d1" id="oe-rematch"></button>
@@ -86,6 +88,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   applyI18n(el);
   const presentAwards = createAwardPresenter(el);
   const rematch = el.querySelector<HTMLButtonElement>('#oe-rematch')!, note = el.querySelector<HTMLElement>('#oe-note')!;
+  const rating = el.querySelector<HTMLElement>('#oe-rating')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
   let shownPlaylist: WeeklyEventDescriptor | null = null;
   let activationPlaylist: WeeklyEventDescriptor | null | undefined;
@@ -106,6 +109,8 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     shownPlaylist = m.playlist ?? null;
     el.classList.toggle('event-end', !!m.playlist);
     presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
+    const online = ctx.query.online;
+    renderRatingChange(rating, ratingRowModel(online.conn.ranked, online.rating));
     if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
     if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
     if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;

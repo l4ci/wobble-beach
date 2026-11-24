@@ -110,7 +110,7 @@ For online matches between two accounts, the server counts how the matches end. 
 
 ## 7. Leaderboard and profile name
 
-From your first ranked match, your account has a rating under the Elo system. It changes only through ranked online duels whose result the server has verified (section 6).
+From your first ranked match, your account has a rating under the Elo system. It changes only through ranked online duels whose result the server has verified (section 6). For each ranked online duel the server stores your rating before and after the match, or that your rating did not change. The end screen uses this to show you the change. Only your account reads these entries; they are deleted with the account.
 
 If you are signed in, the server stores an entry for the leaderboard: name and flag of the profile you choose for it in the profile settings, otherwise of your active profile. If you are among the first 100, all signed-in players see on the leaderboard your rank, this name, this flag, your rating, the number of your ranked matches and whether your rating is still provisional. You always see your own entry with your rank there, also outside the first 100. The leaderboard does not show your e-mail address, your account ID or your look in the game. Choose a name that does not identify you if you do not want to be recognised.
 

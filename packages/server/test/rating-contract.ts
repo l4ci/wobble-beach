@@ -256,6 +256,79 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
     });
 
+    // #1424: the end screen shows the old and the new rating of the seat's own settled ranked ticket. The ratings table keeps
+    // only the current value, so the settling transaction keeps each seat's step with the ticket.
+    const changeOf = (f: Harness, s: Seat, id: string) => f.store.ratings.change(s.proof, s.device, id);
+
+    it('1424 AC-1 keeps each seat\'s rating before and after the ranked ticket it settled; repeats and later tickets leave it as it was', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rc1');
+      expect(await changeOf(f, me(f), 'rc1')).toBeNull();
+      await Promise.all([m.commit(f.proof, f.device, 'rc1', input(1, ok('rc1', 'online'))), m.commit(b.proof, b.device, 'rc1', input(1, ok('rc1', 'online')))]);
+      expect(await changeOf(f, me(f), 'rc1')).toEqual({ kind: 'rated', before: 1000, after: 1020, games: 1 });
+      expect(await changeOf(f, b, 'rc1')).toEqual({ kind: 'rated', before: 1000, after: 980, games: 1 });
+      await m.commit(b.proof, b.device, 'rc1', input(1, ok('rc1', 'online')));
+      expect(await m.settleDue(10_000_000, 10, V)).toBe(0);
+      // The next ticket starts from the stored rating (1020 against 980: +18) and keeps its own step; the first stays as it was.
+      await ranked(f, 'rc2', V, b);
+      await m.commit(f.proof, f.device, 'rc2', input(2, ok('rc2', 'online')));
+      await m.commit(b.proof, b.device, 'rc2', input(2, ok('rc2', 'online')));
+      expect(await changeOf(f, me(f), 'rc2')).toEqual({ kind: 'rated', before: 1020, after: 1038, games: 2 });
+      expect(await changeOf(f, b, 'rc2')).toEqual({ kind: 'rated', before: 980, after: 962, games: 2 });
+      expect(await changeOf(f, me(f), 'rc1')).toEqual({ kind: 'rated', before: 1000, after: 1020, games: 1 });
+      // Another device of the same account reads the same step.
+      expect(await changeOf(f, { proof: f.proof, device: await f.store.createDevice('device-two') }, 'rc2')).toEqual({ kind: 'rated', before: 1020, after: 1038, games: 2 });
+    });
+
+    it('1424 AC-1 keeps the step of a ranked ticket the sweep settles (one-receipt), with no request of either seat', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rc3');
+      expect(await m.checkpoint(b.proof, b.device, 'rc3', { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      await m.commit(f.proof, f.device, 'rc3', input(1, ok('rc3', 'online'), { now: 300 }));
+      expect(await changeOf(f, me(f), 'rc3')).toBeNull();
+      expect(await m.settleDue(300 + 90_000, 10, V)).toBe(1);
+      expect(await changeOf(f, me(f), 'rc3')).toEqual({ kind: 'rated', before: 1000, after: 1020, games: 1 });
+      expect(await changeOf(f, b, 'rc3')).toEqual({ kind: 'rated', before: 1000, after: 980, games: 1 });
+    });
+
+    it('1424 AC-2 a void, an unranked, an open or an unknown ticket has no step; a third account reads none of another pair\'s ticket', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await ranked(f, 'rcv', 'sim-0.economy-0');
+      expect(await m.commit(f.proof, f.device, 'rcv', input(1, ok('rcv', 'online')))).toEqual({ kind: 'void', reason: 'version' });
+      await m.issue(f.proof, f.device, ticket('rcu', 'online', 'p1'), limits);
+      await m.join(b.proof, b.device, 'rcu', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.commit(f.proof, f.device, 'rcu', input(1, ok('rcu', 'online')));
+      await m.commit(b.proof, b.device, 'rcu', input(1, ok('rcu', 'online')));
+      expect(await m.read(f.proof, f.device, 'rcu')).toMatchObject({ status: 'settled', ranked: false });
+      await ranked(f, 'rco', V, b);
+      await m.commit(f.proof, f.device, 'rco', input(1, ok('rco', 'online'), { now: 300 }));
+      for (const id of ['rcv', 'rcu', 'rco', 'nope']) {
+        expect(await changeOf(f, me(f), id), id).toBeNull();
+        expect(await changeOf(f, b, id), id).toBeNull();
+      }
+      await ranked(f, 'rcx', V, b);
+      await m.commit(f.proof, f.device, 'rcx', input(1, ok('rcx', 'online')));
+      await m.commit(b.proof, b.device, 'rcx', input(1, ok('rcx', 'online')));
+      expect(await changeOf(f, await account(f, 'stranger'), 'rcx')).toBeNull();
+    });
+
+    it('1424 a settlement whose rating fails keeps no step for either seat; the ticket stays open', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const f = await make(), m = f.store.matches, seats = await threeDue(f, poison);
+      await m.settleDue(302 + 90_000, 10, V).catch(() => undefined);
+      expect(await m.read(f.proof, f.device, 'rp1')).toMatchObject({ status: 'open' });
+      expect(await changeOf(f, me(f), 'rp1')).toBeNull();
+      expect(await changeOf(f, seats[0]!, 'rp1')).toBeNull();
+      expect(await changeOf(f, me(f), 'rp2')).toMatchObject({ kind: 'rated', games: 1 });
+    });
+
+    it('1424 deleting an account removes its steps; the other seat keeps its own', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rcd');
+      await m.commit(f.proof, f.device, 'rcd', input(1, ok('rcd', 'online')));
+      await m.commit(b.proof, b.device, 'rcd', input(1, ok('rcd', 'online')));
+      await f.store.ratings.deleteAllForAccount(b.proof.accountId);
+      expect(await changeOf(f, b, 'rcd')).toBeNull();
+      expect(await changeOf(f, me(f), 'rcd')).toEqual({ kind: 'rated', before: 1000, after: 1020, games: 1 });
+    });
+
     it('relay 1: one ticket whose rating cannot be written fails alone; the sweep logs it and settles and rates the tickets due after it', async () => {
       const lines: string[] = [];
       vi.spyOn(console, 'error').mockImplementation((line: unknown) => { lines.push(String(line)); });
