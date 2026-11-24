@@ -8,9 +8,9 @@ import { newPlayerStats } from '../tournament/model';
 import { view, resize } from '../render/view';
 import { drawFpsOverlay } from '../render/hud';
 import { prepareParticipantMarks } from '../render/participant-marks';
-import { prepareReactionBubbles } from '../render/reaction-bubble';
 import { audio } from '../audio/context';
 import { resolveActiveRef } from '../profile/player-slots';
+import { countryMark } from '../profile/participant-label';
 import { createHost } from './host';
 import { createCore, type AppCore } from './core';
 import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
@@ -39,9 +39,10 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
   await applyLanguage(null, (navigator.languages?.length ? navigator.languages : navigator.language), languageFromPath(location.pathname));
   applyDocumentLanguage();
-  // Flags and robot for the canvas HUD, and the reaction drawings for the bubbles, decode beside the storage loads;
-  // the start screen waits for them, so no frame draws a name without its mark or an empty reaction bubble.
-  const marksReady = Promise.all([prepareParticipantMarks(), prepareReactionBubbles()]);
+  // The robot and the neutral flag for the canvas HUD decode beside the storage loads; the flags of the stored profiles follow
+  // once they are loaded. The start screen waits for them, so the first frames draw no name without its mark. Other flags and
+  // the reaction drawings decode on demand, and the canvas holds a label or bubble back until its drawing is ready (#1460).
+  const bootMarks = prepareParticipantMarks([{ kind: 'bot' }, countryMark(null)]);
   const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard } = wireApp(core);
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const inputsReady = await repo.initializeInputs(localInputCapabilities());
@@ -56,6 +57,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     S.stats = Object.fromEntries(await Promise.all(S.profiles.map(async p => [p.id, await repo.loadStats(p.id)] as const)));
     if (S.profile) saveProfile();
   } catch { S.profiles = []; S.profile = null; } // legacy: corrupt profile data falls back to empty
+  const marksReady = Promise.all([bootMarks, prepareParticipantMarks(S.profiles.map(p => countryMark(p.country)))]);
   // 2. coopProf-Fix, Turnier-Profile abgleichen, aktives Profil auf Spieler 1 anwenden
   S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
   tournamentSetup.syncProfiles();

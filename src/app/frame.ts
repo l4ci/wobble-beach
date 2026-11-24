@@ -25,6 +25,9 @@ import { resetScenery, sceneryFrom } from '../fx/scenery-plan';
 import { view, applyCamera } from '../render/view';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
+import { hudLabels } from '../render/hud';
+import { requestParticipantMarks } from '../render/participant-marks';
+import { requestReactionBubbles } from '../render/reaction-bubble';
 import type { HudSize } from '../render/hud-layout';
 import { createInterpolator } from '../render/interpolate';
 import { smoothTrail, trailTarget } from '../render/trail';
@@ -153,6 +156,12 @@ export function createFrame(d: FrameDeps) {
   const corrections = (): number => S.mode === 'online' ? S.online.runner?.netStats().corrections ?? 0 : 0;
   /** Trail opacity 0..1, smoothed once per tick from the ball speed (render-side, never fed back into the sim). */
   let trailIntensity = 0;
+  /** Starts decoding the drawings the scene shows (#1460): label marks and bubbles decode on demand; the canvas holds them back until ready. */
+  function withDrawings(scene: Scene): Scene {
+    requestParticipantMarks(hudLabels(scene.names, scene.levels, scene.countries, scene.rules, scene.showLevel, scene.replay).map(label => label.mark));
+    if (scene.reactions) for (const bubble of scene.reactions) if (bubble) requestReactionBubbles([bubble.id]);
+    return scene;
+  }
   function buildScene(alpha = 1): Scene {
     let shownMatch = interp.view(shownSource(), alpha);
     const menuScreen = match.phase === 'menu' ? d.visibleScreen() : null;
@@ -215,6 +224,6 @@ export function createFrame(d: FrameDeps) {
       if (S.replayPlayer) d.renderReplayViewer?.();
       if (!S.replayPlayer) { d.renderGameOver(); d.renderOnlineOverlays(); }
     },
-    draw(alpha = 1, paint = true): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); if (paint) drawFrame(d.ctx, buildScene(alpha)); },
+    draw(alpha = 1, paint = true): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); if (paint) drawFrame(d.ctx, withDrawings(buildScene(alpha))); },
   };
 }
