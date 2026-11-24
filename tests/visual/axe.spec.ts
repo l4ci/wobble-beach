@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { PRESETS } from './presets';
 import { SCENARIOS } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
@@ -33,22 +33,51 @@ const DISABLED_RULES: Partial<Record<(typeof SCREENS)[number], Record<string, st
   },
 };
 
+type Screen = (typeof SCREENS)[number];
+
+/** Opens the screen the way its scenario does. */
+async function openScreen(page: Page, info: TestInfo, name: Screen): Promise<void> {
+  const s = SCENARIOS.find(x => x.name === name);
+  if (!s) throw new Error(`no scenario named ${name}`);
+  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto(`${BUILD}?wbdebug=1${(s.query ?? '').replace(/^\?/, '&')}`);
+  await waitForBuildBoot(page, info.timeout);
+  await page.evaluate(d => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
+  await page.evaluate(() => window.__tick(5));
+  await s.run(page);
+}
+
+/** Runs the scan on the open screen and returns its violations as rule and node selectors. */
+async function scan(page: Page, name: Screen): Promise<{ rule: string; nodes: string[] }[]> {
+  let builder = new AxeBuilder({ page }).withTags(TAGS).disableRules(Object.keys(DISABLED_RULES[name] ?? {}));
+  for (const selector of EXCLUDED) builder = builder.exclude(selector);
+  // Panel and board entrances run on the real clock, which the harness clock does not hold (#1463): end every finite animation
+  // so the scan reads the settled screen. Infinite animations keep running; finish() would throw on them.
+  await page.evaluate(() => { for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish(); });
+  // The harness freezes timers (determinism.js) and axe waits on them, so advance the fake clock while it runs.
+  const pump = setInterval(() => { void page.evaluate(() => window.__tick(1)).catch(() => {}); }, 25);
+  const { violations } = await builder.analyze().finally(() => clearInterval(pump));
+  return violations.map(v => ({ rule: v.id, nodes: v.nodes.map(n => n.target.join(' ')) }));
+}
+
 for (const name of SCREENS) {
   test(`axe: ${name} has no WCAG 2 A/AA violations @desktop`, async ({ page }, info) => {
-    const s = SCENARIOS.find(x => x.name === name);
-    if (!s) throw new Error(`no scenario named ${name}`);
-    await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
-    await page.goto(`${BUILD}?wbdebug=1${(s.query ?? '').replace(/^\?/, '&')}`);
-    await waitForBuildBoot(page, info.timeout);
-    await page.evaluate(d => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
-    await page.evaluate(() => window.__tick(5));
-    await s.run(page);
-    let builder = new AxeBuilder({ page }).withTags(TAGS).disableRules(Object.keys(DISABLED_RULES[name] ?? {}));
-    for (const selector of EXCLUDED) builder = builder.exclude(selector);
-    // The harness freezes timers (determinism.js) and axe waits on them, so advance the fake clock while it runs.
-    const pump = setInterval(() => { void page.evaluate(() => window.__tick(1)).catch(() => {}); }, 25);
-    const { violations } = await builder.analyze().finally(() => clearInterval(pump));
-    expect(violations.map(v => ({ rule: v.id, nodes: v.nodes.map(n => n.target.join(' ')) })), name).toEqual([]);
+    await openScreen(page, info, name);
+    expect(await scan(page, name), name).toEqual([]);
   });
 }
+
+// #1463: the board's entrance fades its opacity on the real clock, which the harness clock does not hold. A scan that started
+// early in the fade read the pause buttons at part opacity and reported color-contrast. Hold the fade near its start: the scan
+// must still read the settled board.
+test('axe: pause scan reads the settled board, not its entrance @desktop', async ({ page }, info) => {
+  await openScreen(page, info, 'pause');
+  const held = await page.evaluate(() => {
+    const anims = document.querySelector('#m-pause .board')!.getAnimations();
+    for (const a of anims) { a.pause(); a.currentTime = 40; }
+    return anims.length;
+  });
+  expect(held, 'the pause board opens with an entrance animation').toBeGreaterThan(0);
+  expect(await scan(page, 'pause'), 'pause').toEqual([]);
+});
