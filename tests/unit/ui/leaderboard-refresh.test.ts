@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEADERBOARD_RELOAD_MS, mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import { toggleSwitch } from '../../../src/ui/components/toggle-switch';
+import { LEADERBOARD_CACHE_MS } from '../../../packages/server/src/leaderboard';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/toggle-switch', () => ({ toggleSwitch: vi.fn() }));
@@ -37,11 +38,21 @@ function screen(board?: LeaderboardPorts['board']) {
   return { ...dom, handle, refresh, background, close };
 }
 
+describe('verified result on an open board (#1470)', () => {
+  /**
+   * Worst case: the server ranks just before the ticket closes and serves that ranking for `LEADERBOARD_CACHE_MS`; the screen
+   * reloads just before the ranking expires and next after `LEADERBOARD_RELOAD_MS`. M02 promises the result within one minute.
+   */
+  it('server cache plus client reload is at most 60 s (AC-1, AC-2)', () => {
+    expect(LEADERBOARD_CACHE_MS + LEADERBOARD_RELOAD_MS).toBeLessThanOrEqual(60_000);
+  });
+});
+
 describe('leaderboard screen reload (#1414)', () => {
-  it('reloads the board in the background about every 60 s while open (AC-1)', () => {
+  it('reloads the board in the background every 30 s while open (AC-1)', () => {
     const s = screen();
     s.handle.show('direct');
-    expect(LEADERBOARD_RELOAD_MS).toBe(60_000);
+    expect(LEADERBOARD_RELOAD_MS).toBe(30_000);
     vi.advanceTimersByTime(LEADERBOARD_RELOAD_MS - 1);
     expect(s.background()).toBe(0);
     vi.advanceTimersByTime(1);

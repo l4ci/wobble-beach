@@ -25,7 +25,10 @@ export interface Listed { id: string; rating: number; games: number; at: number;
 /** The caller's own state: its rating, its hide-me flag, and its listing when it qualifies (rating, published entry, not hidden). */
 export interface Own { rating: Rating | null; hidden: boolean; listed: Listed | null }
 
-/** How long one ranking serves every caller: a settled match shows within it, as does a hidden or deleted account (#1411). */
+/**
+ * How long one ranking serves every caller: a settled match shows within it, as does a hidden or deleted account (#1411). Plus the
+ * open screen's reload (`LEADERBOARD_RELOAD_MS`) it stays at most 60 s (#1470); a test holds the sum.
+ */
 export const LEADERBOARD_CACHE_MS = 30_000;
 
 /** The total order of the board. */
