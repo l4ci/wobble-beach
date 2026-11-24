@@ -13,8 +13,9 @@ import { checksumMatch } from '../../src/sim/checksum';
 import { newMatchState, restartMatch } from '../../src/sim/match';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
 import { seededRng } from '../../src/sim/rng';
-import type { MatchState, Side } from '../../src/sim/types';
-import { delayedLog, IDLE, rallyFrom } from './rally';
+import type { InputFrame, MatchState, Side } from '../../src/sim/types';
+import { delayedLog, IDLE, rallyFrom, signedZeros } from './rally';
+import { createMatchChain } from '../../src/net/match-chain';
 import { observe, type ConformanceFixture, type Observed } from '../fixtures/conformance/conformance';
 
 interface PairResult { sums: number[]; states: string[]; ticks: number[]; maxWait: number }
@@ -31,6 +32,8 @@ declare global {
     __wbConformance: (fx: ConformanceFixture) => Observed;
     __wbSceneryChecksum: typeof sceneryChecksum;
     __wbLockstepPair: (delay: number, ticks: number) => Promise<PairResult>;
+    /** `__wbLockstepPair` over the signed-zero rally, each seat feeding a ticket's match chain from its confirmed frames (#1329). */
+    __wbChainPair: (delay: number, ticks: number, ticket: string) => Promise<{ links: string[][]; ticks: number[]; states: string[] }>;
     /** Makes a room on the signaling server at `signalUrl`; resolves with its code. The connection continues in the background. */
     __wbNetHost: (signalUrl: string) => Promise<string>;
     /** Joins room `code`; resolves when the DataChannel is open. */
@@ -59,14 +62,15 @@ const LOG = rallyFrom(rally as unknown as Parameters<typeof rallyFrom>[0]);
 
 interface Peer { match: MatchState; lockstep: Lockstep; runner: Runner }
 
-function peer(side: Side, channel: Channel, delay: number): Peer {
-  const cfg = configFromRules(LOG.rules);
-  const rng = seededRng(LOG.seed);
+function peer(side: Side, channel: Channel, delay: number, log: InputLog = LOG, onInputs?: (runner: Runner, tick: number, inputs: readonly [InputFrame, InputFrame]) => void): Peer {
+  const cfg = configFromRules(log.rules);
+  const rng = seededRng(log.seed);
   const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
   restartMatch(match, cfg, rng);
   const lockstep = createLockstep({ side, delay, checksumEvery: 30 });
-  const sampleLocal = (t: number) => LOG.frames[t]?.[side] ?? IDLE;
-  return { match, lockstep, runner: createRunner({ maxPredictionTicks: 0, match, cfg, rng, lockstep, channel, sampleLocal, onDesync: () => {} }) };
+  const sampleLocal = (t: number) => log.frames[t]?.[side] ?? IDLE;
+  const runner: Runner = createRunner({ maxPredictionTicks: 0, match, cfg, rng, lockstep, channel, sampleLocal, onDesync: () => {}, ...(onInputs ? { onInputs: (tick: number, inputs: readonly [InputFrame, InputFrame]) => onInputs(runner, tick, inputs) } : {}) });
+  return { match, lockstep, runner };
 }
 
 /** Both runners in this document, one turn each per game tick. `maxWait`: most turns any one tick spent waiting. */
@@ -89,6 +93,24 @@ window.__wbLockstepPair = async (delay, ticks) => {
     sums: peers.map(p => checksumMatch(p.match)), states: peers.map(p => p.lockstep.state),
     ticks: peers.map(p => p.runner.ticks), maxWait,
   };
+  for (const p of peers) p.runner.dispose();
+  for (const c of channels) c.close();
+  return result;
+};
+
+window.__wbChainPair = async (delay, ticks, ticket) => {
+  const channels = [broadcastChannel('wb-chain-pair'), broadcastChannel('wb-chain-pair')] as const;
+  const log = signedZeros(LOG), chains = [createMatchChain(ticket), createMatchChain(ticket)];
+  // As `online-match.ts` feeds a ticket's seat: only ticks that ran the sim.
+  const peers = ([0, 1] as const).map(side => peer(side, channels[side], delay, log, (runner, tick, inputs) => { if (runner.stepped === tick + 1) chains[side]!.push(inputs); }));
+  const running = (p: Peer) => p.runner.ticks < ticks && p.lockstep.state !== 'desync';
+  while (peers.some(running)) {
+    for (const p of peers) if (running(p)) p.runner.tick();
+    await pause(TICK_MS);
+  }
+  await pause(100);
+  const links = await Promise.all(chains.map(c => Promise.all(Array.from({ length: c.strides }, (_, k) => c.link(k + 1)))));
+  const result = { links, ticks: peers.map(p => p.runner.stepped), states: peers.map(p => p.lockstep.state) };
   for (const p of peers) p.runner.dispose();
   for (const c of channels) c.close();
   return result;

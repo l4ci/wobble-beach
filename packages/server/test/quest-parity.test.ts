@@ -100,7 +100,7 @@ async function server(pid: string, inventory: string[], steps: Step[], zoneDoc: 
   for (const s of steps) {
     if (s.kind === 'visit') { expect(await f.store.quests.visit(f.proof, f.device, pid, s.at)).toBe('ok'); continue; }
     const id = `t${n++}`, custom = s.custom ?? CUSTOM_OFF;
-    await m.issue(f.proof, f.device, { id, profileId: pid, declared, mode: s.mode, rules: { mode: s.mode, custom, turbo: false, setsMode: 1, level: s.level ?? 1 }, seed: 5, initialFrame: 0, version: V, issuedAt: s.at, expiresAt: s.at + MATCH_TICKET_TTL_MS }, 20);
+    await m.issue(f.proof, f.device, { id, profileId: pid, declared, mode: s.mode, rules: { mode: s.mode, custom, turbo: false, setsMode: 1, level: s.level ?? 1 }, seed: 5, initialFrame: 0, version: V, issuedAt: s.at, expiresAt: s.at + MATCH_TICKET_TTL_MS, ranked: false }, 20);
     const outcome: Outcome = { ok: true, result: result(id, s.mode, s.won, s.ending), end: s.mode === 'online' ? seatEnd() : null };
     const commit = (proof: typeof f.proof, dev: string) => m.commit(proof, dev, id, { digest: Buffer.alloc(32, 1), now: s.settleAt, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS });
     if (s.mode === 'online') {

@@ -9,12 +9,15 @@ export interface AppCore {
   persistence: Persistence;
   quests: Quests;
   profiles: ProfileService;
+  /** Set by the account wiring: runs after every profile save so the public board entry can follow. */
+  boardHook: { run: (() => void) | null };
 }
 
 /** Builds the services on a host. Construction only: nothing loads, saves or listens here. */
 export function createCore(host: Host): AppCore {
   const persistence = createPersistence(host);
   const quests = createQuests({ S: host.S, repo: host.repo, reportSave: persistence.reportSave });
-  const profiles = createProfileService({ host, persistence, quests });
-  return { host, persistence, quests, profiles };
+  const boardHook: AppCore['boardHook'] = { run: null };
+  const profiles = createProfileService({ host, persistence, quests, boardChanged: () => boardHook.run?.() });
+  return { host, persistence, quests, profiles, boardHook };
 }

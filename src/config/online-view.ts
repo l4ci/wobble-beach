@@ -9,8 +9,10 @@ export type DeepReadonly<T> = T extends (...a: never[]) => unknown ? T
 
 /** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
 export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
-/** `no-direct` = no link could be made: a connect timeout, an ICE failure, a signaling server that closed or cannot be reached, or the peer that left or changed during a reconnect (`failureOf` in `app/online-service.ts` folds all of these), `version` = the builds differ, `closed` = the other side left, `room-expired` = the server dropped the room while it waited, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-expired' | 'queue-full' | 'nobody' | 'other' | 'event-expired' | 'event-unavailable';
+/** Whether the online server can be reached: `offline` is the browser, `unreachable` the signalling server of the last attempt. Client-only. */
+export type OnlineReach = 'ok' | 'offline' | 'unreachable';
+/** `unreachable` = the signalling server closed or could not be reached, `no-direct` = no link could be made: a connect timeout, an ICE failure, or the peer that left or changed during a reconnect (`failureOf` in `app/online-service.ts` folds all of these), `version` = the builds differ, `closed` = the other side left, `room-expired` = the server dropped the room while it waited, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else, `signin` = Ranked needs a signed-in account, `ranked` = Ranked could not start (pass, pairing or ticket failed). */
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-expired' | 'queue-full' | 'nobody' | 'other' | 'event-expired' | 'event-unavailable' | 'signin' | 'ranked' | 'unreachable';
 
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
 export interface OnlineLook { name: string; color: string; /** Display-only peer claim; `XX` = unknown. */ country: string; /** null = unknown. */ level: number | null }
@@ -21,7 +23,19 @@ export type OnlineAfkEnd = Readonly<
   | { kind: 'scored'; winner: 0 | 1; basis: 'sets' | 'points' | 'tiebreak'; sets: readonly [number, number]; score: readonly [number, number] }
   | { kind: 'unscored'; reason: 'untouched' | 'simultaneous' }
 >;
+/**
+ * What the end screen shows of a ranked match's rating step (#1424): `pending` until the ticket closes, `rated` with the seat's own
+ * step (`before` null = its first rating), `unrated` when the ticket changed no rating (the screen never says why), `unknown` for the
+ * seat that left or a server that sends no step.
+ */
+export type OnlineRating =
+  | Readonly<{ kind: 'pending' }>
+  | Readonly<{ kind: 'rated'; before: number | null; after: number; provisional: boolean }>
+  | Readonly<{ kind: 'unrated' }>
+  | Readonly<{ kind: 'unknown' }>;
 export interface OnlineView {
+  /** Whether the online server can be reached, as the client last saw it (`app/online-reach.ts`). Not match state: no reset clears it. */
+  readonly reach: OnlineReach;
   readonly playlist?: DeepReadonly<WeeklyEventDescriptor> | null;
   /** 0 = host. */
   readonly side: number;
@@ -46,6 +60,8 @@ export interface OnlineView {
   /** The agreed AFK end (winner and score, or why none); null for any other ending. */
   readonly afkEnd?: OnlineAfkEnd | null;
   readonly departureEnd?: Readonly<{ winner: 0 | 1; sets: readonly [number, number]; score: readonly [number, number] }> | null;
+  /** The rating step of a ranked match, once its ticket closed; null before (and in unranked matches). */
+  readonly rating?: OnlineRating | null;
   readonly connectionAlive: boolean;
   readonly message: string;
   readonly conn: {
@@ -60,6 +76,9 @@ export interface OnlineView {
     readonly alternatives: boolean;
     readonly background: boolean;
     readonly acceptLeft: number | null;
+    /** Ranked search: no bot or share offer, no retries; `searchSince` is the `now()` the search began at. */
+    readonly ranked: boolean;
+    readonly searchSince: number;
   };
 }
 

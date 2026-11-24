@@ -31,7 +31,7 @@ import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './onlin
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type ScoredDeparture } from './online-terminal';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
-import type { OnlineConnPhase, OnlineFailure, OnlinePhase, OnlineView } from '../config/online-view';
+import type { OnlineConnPhase, OnlineFailure, OnlinePhase, OnlineReach, OnlineView } from '../config/online-view';
 import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
@@ -59,6 +59,10 @@ export interface OnlineConn {
   background: boolean;
   /** Background search, match found: whole seconds left to accept it; null otherwise. */
   acceptLeft: number | null;
+  /** Ranked search (#1330): signed-in only, no alternatives, no retries. */
+  ranked: boolean;
+  /** The monotonic `now()` the ranked search began at; 0 otherwise. */
+  searchSince: number;
 }
 
 /**
@@ -67,6 +71,8 @@ export interface OnlineConn {
  * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
  */
 export interface OnlineState {
+  /** The client's view of the online server (`OnlineView.reach`); written only through `OnlineMatch.setReach`. */
+  reach: OnlineReach;
   playlist: WeeklyEventDescriptor | null;
   /** The side this device plays on the net (0 = host). Its own controls always drive side 0 locally, `controls()[0]`. */
   side: Side;
@@ -128,6 +134,8 @@ export interface OnlineState {
   /** Guest: the tick its own clock ran out and when it was last reported; resent until the host proposes. */
   afkCross: { tick: number; at: number } | null;
   departureEnd: OnlineView['departureEnd'];
+  /** The rating step of a ranked match once its ticket closed (#1424); null before, and reset at every match start. */
+  rating: OnlineView['rating'];
   departure: ScoredDeparture | null;
   forfeitWinner: Side | null;
   forfeitRecorded: boolean;
@@ -154,13 +162,14 @@ export interface OnlineState {
 export function createOnlineState(): OnlineState {
   const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
+    reach: 'ok',
     playlist: null,
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
-    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
+    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0, present: () => true, peerGone: () => false,
-    control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, departureEnd: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, departureEnd: null, rating: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
     syncAt: -Infinity, syncPending: null, settledAt: null, peerSettled: false,
     get canEndPause() { return this.control?.canEnd ?? false; },

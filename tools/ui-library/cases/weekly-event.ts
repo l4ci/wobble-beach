@@ -1,6 +1,6 @@
 import type { LibraryCase } from '../types';
 import { t } from '../../../src/i18n';
-import { screenModel } from '../screen-fixture';
+import { serviceModel } from '../net-fixture';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { menuBack } from '../../../src/ui/menu-nav';
@@ -23,7 +23,8 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
   ],
   async mount(fixture) {
     const { mountModeSelect } = await import('../../../src/ui/screens/mode-select');
-    const model = await screenModel(fixture, { profile: state !== 'no-profile', purist: state === 'purist' });
+    // The service model: the play screen's Online card reads the online view and the account port.
+    const model = await serviceModel(fixture, { account: 'signed-in', profile: state !== 'no-profile', purist: state === 'purist' });
     let clock = Date.parse('2026-11-12T12:00:00Z');
     if (state !== 'compound') {
       while (weeklyEventAt(clock).rules.gravity !== 1 && weeklyEventAt(clock).rules.ball !== 1 || weeklyEventAt(clock).rules.speed !== 1) clock += 604800000;

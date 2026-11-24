@@ -79,8 +79,15 @@ export const deMenu = {
   'menu.mode.tour': 'Turnier',
   'menu.mode.tourSub': 'Single / Double Elimination',
   'menu.mode.soon': 'BALD',
-  'menu.mode.onlineMatch': 'Online Match',
-  'menu.mode.onlineSub': 'Per Code · LAN und Internet',
+  'menu.online.title': 'Online',
+  'menu.online.quick': 'Quick-Match',
+  'menu.online.friend': 'Freund einladen',
+  'menu.online.ranked': 'Ranked',
+  'menu.online.rankedSignIn': 'Für Ranked anmelden',
+  'menu.online.leaderboard': 'Bestenliste',
+  'menu.online.unreachable': 'Server nicht erreichbar',
+  'menu.online.offline': 'Keine Internetverbindung',
+  'menu.online.retry': 'Erneut versuchen',
 
   // Match-Setup
   'menu.setup.settings': 'Einstellungen',

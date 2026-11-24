@@ -1,7 +1,7 @@
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
-import { PAUSE_BUDGET_MS, RECONNECT_MS } from '../../../src/config/net';
+import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../../../src/config/net';
 import { isPaused, onlineMatch, SYNC_RESEND_MS } from '../../../src/game/online-match';
 import { IDLE } from '../../../src/sim/input-frame';
 import { onlineSky, pickSetDaytime, type TickDeps } from '../../../src/game/session';
@@ -159,6 +159,109 @@ describe('OnlineMatch', () => {
     app.session.match.score = [0, 1];
     m.linkLost(); clock.ms = RECONNECT_MS;
     expect(m.tick(tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 1 } }]);
+  });
+
+  // #1332 (D1 on #88): a ranked departure is a loss at any score, also 0:0, once the ticket holds a mutual checkpoint.
+  /** A ranked host at 0:0 whose lockstep verified through tick `verified` (29, 59, ...; -1 before the first stride). */
+  function rankedHost(verified: number, present = () => true, peerGone = () => false) {
+    const h = host(present, peerGone), o = h.app.session.online;
+    o.conn.ranked = true;
+    Object.defineProperty(o.runner!, 'verifiedThrough', { get: () => verified });
+    return h;
+  }
+
+  it('1332 AC-3 a ranked 0:0 match counts a departure once the server can rate it: the leaver loses', () => {
+    const left = rankedHost(29);
+    left.channel.deliver({ t: 'leave', match: HS.seed });
+    expect(left.m.view()).toMatchObject({ phase: 'ended', endReason: 'left', departureEnd: { winner: 0, sets: [0, 0], score: [0, 0] } });
+    expect(left.m.tick(left.tickDeps)).toEqual([{ kind: 'departure', outcome: { kind: 'departure', id: '4242:departure', winner: 0, evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } }]);
+    const lost = rankedHost(119, () => false);
+    lost.m.linkLost(); lost.clock.ms = RECONNECT_MS;
+    expect(lost.m.tick(lost.tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 1 } }]);
+    expect(lost.m.view()).toMatchObject({ phase: 'ended', endReason: 'disconnected', departureEnd: { winner: 1, score: [0, 0] } });
+  });
+
+  // A quit uploads the leaver's final checkpoint (tick 30): the server rates it (rating-contract "1332 a ranked 0:0 quit at tick 30").
+  // The leaver's own side is profile-service "1332 a local ranked leave".
+  it('1332 a ranked 0:0 quit between tick 30 and 119 counts for the staying seat, as the server rates it', () => {
+    for (const verified of [29, 59, 89]) {
+      const h = rankedHost(verified);
+      h.channel.deliver({ t: 'leave', match: HS.seed });
+      expect(h.m.tick(h.tickDeps), `verified ${verified}`).toMatchObject([{ kind: 'departure', outcome: { winner: 0, evidence: { score: [0, 0] } } }]);
+    }
+  });
+
+  // A silent leaver sent no checkpoint before tick 120: the server voids it (rating-contract "1332 a silent ranked 0:0 leaver").
+  it('1332 a silent ranked 0:0 departure between tick 30 and 119 counts on neither side; from tick 119 on, on both', () => {
+    const departures = (verified: number) => {
+      const stayer = rankedHost(verified, () => true, () => true), leaver = rankedHost(verified, () => false);
+      for (const h of [stayer, leaver]) { h.m.linkLost(); h.clock.ms = RECONNECT_MS; }
+      return [stayer.m.tick(stayer.tickDeps), leaver.m.tick(leaver.tickDeps)];
+    };
+    for (const verified of [29, 59, 89, 118]) expect(departures(verified), `verified ${verified}`).toEqual([[], []]);
+    expect(departures(119)).toMatchObject([[{ kind: 'departure', outcome: { winner: 0 } }], [{ kind: 'departure', outcome: { winner: 1 } }]]);
+  });
+
+  it('1332 AC-2 a ranked 0:0 departure before the first stride is verified, and any unranked 0:0 departure, stay uncounted', () => {
+    for (const h of [rankedHost(-1), host()]) {
+      h.channel.deliver({ t: 'leave', match: HS.seed });
+      expect(h.m.view()).toMatchObject({ phase: 'ended', endReason: 'left', departureEnd: null });
+      expect(h.m.tick(h.tickDeps)).toEqual([]);
+    }
+    const unranked = host(() => false);
+    Object.defineProperty(unranked.app.session.online.runner!, 'verifiedThrough', { get: () => 600 });
+    unranked.m.linkLost(); unranked.clock.ms = RECONNECT_MS;
+    expect(unranked.m.tick(unranked.tickDeps)).toEqual([]);
+  });
+
+  /** Pauses `h`'s host side at 0:0 and lets the guest acknowledge it: a confirmed scoreless pause. */
+  function confirmScoreless(h: ReturnType<typeof host>) {
+    h.m.pause('menu');
+    const state = h.channel.sent.filter(x => x.t === 'pause-state').at(-1);
+    if (state?.t !== 'pause-state') throw new Error('no pause state sent');
+    h.channel.deliver({ t: 'pause-state-ack', match: HS.seed, rev: state.rev, seq: state.accounts[1].seq, point: false });
+    expect(h.app.session.online.control?.confirmedScoreless).toBe(true);
+  }
+
+  it('1410 AC-1 AC-3 a lost link in a confirmed scoreless pause waits RECONNECT_MS when ranked, 15 s when unranked', () => {
+    const ranked = rankedHost(-1), unranked = host();
+    for (const h of [ranked, unranked]) { confirmScoreless(h); h.clock.ms = 1_000; h.m.linkLost(); }
+    expect(ranked.m.reconnectDeadline()).toBe(1_000 + RECONNECT_MS);
+    expect(unranked.m.reconnectDeadline()).toBe(1_000 + SCORELESS_ABANDON_MS);
+    ranked.clock.ms = 1_000 + SCORELESS_ABANDON_MS + 1;
+    expect(ranked.m.tick(ranked.tickDeps)).toEqual([]);
+    expect(ranked.m.view().phase).toBe('reconnecting');   // a link back between 15 and 60 s still resumes
+  });
+
+  it('1410 a ranked 0:0 link back between 15 and 60 s resumes the match: no end, no result', () => {
+    const h = rankedHost(119, () => true, () => true);
+    confirmScoreless(h); h.clock.ms = 1_000; h.m.linkLost();
+    h.clock.ms = 1_000 + SCORELESS_ABANDON_MS + 15_000;
+    expect(h.m.tick(h.tickDeps)).toEqual([]);
+    const fresh = handChannel();
+    h.m.linkRestored(fresh);
+    fresh.deliver({ t: 'pause-sync', match: HS.seed, seq: 0, reason: null, point: false, serial: 0, reply: false, result: null });
+    expect(h.m.view()).toMatchObject({ phase: 'paused-local', connectionAlive: true, endReason: null });
+    expect(h.m.reconnectDeadline()).toBeNull();
+    h.m.resume();
+    expect(h.m.view().phase).toBe('playing');
+    h.clock.ms = 1_000 + RECONNECT_MS + 1;   // past the old window too: nothing ends
+    expect(h.m.tick(h.tickDeps)).toEqual([]);
+    expect(h.m.view()).toMatchObject({ phase: 'playing', departureEnd: null });
+  });
+
+  it('1410 AC-2 after the ranked 0:0 window both seats agree with the server: no result before tick 120, a result from it', () => {
+    const departures = (verified: number) => {
+      const stayer = rankedHost(verified, () => true, () => true), leaver = rankedHost(verified, () => false);
+      for (const h of [stayer, leaver]) { confirmScoreless(h); h.m.linkLost(); h.clock.ms = SCORELESS_ABANDON_MS; }
+      const early = [stayer.m.tick(stayer.tickDeps), leaver.m.tick(leaver.tickDeps)];
+      for (const h of [stayer, leaver]) h.clock.ms = RECONNECT_MS;
+      return { early, after: [stayer.m.tick(stayer.tickDeps), leaver.m.tick(leaver.tickDeps)] };
+    };
+    const before = departures(118), from = departures(119);
+    expect([before.early, from.early]).toEqual([[[], []], [[], []]]);
+    expect(before.after).toEqual([[], []]);   // the server voids a silent leaver before tick 120 as `unattested`
+    expect(from.after).toMatchObject([[{ kind: 'departure', outcome: { winner: 0 } }], [{ kind: 'departure', outcome: { winner: 1 } }]]);
   });
 
   it('a restored link sends sync and the match plays on', () => {

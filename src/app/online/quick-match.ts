@@ -4,6 +4,8 @@ import type { Attempt } from './attempt';
 
 /** The quick-match socket closed while it waited and nobody came. */
 export class QuickNobody extends Error {}
+/** A Ranked search ended without a match (pass, pairing, handshake or ticket): the player taps again, nothing retries. */
+export class RankedFailed extends Error {}
 /** A match found in the background got no "SPIELEN" within `QUICK_ACCEPT_MS`. */
 export class QuickUnanswered extends Error {}
 
@@ -42,8 +44,8 @@ export interface QuickMatch<A extends Attempt = Attempt> {
   readonly selfAccepted: boolean;
   /** The other side's `accept` is in. */
   readonly peerAccepted: boolean;
-  /** Begins a search: no tries yet; the alternatives switch on `QUICK_ALTERNATIVES_MS` after the first click. */
-  startSearch(): void;
+  /** Begins a search: no tries yet; the alternatives switch on `QUICK_ALTERNATIVES_MS` after the first click (`alternatives` false: never, as in Ranked). */
+  startSearch(alternatives?: boolean): void;
   stopSearch(): void;
   countTry(): void;
   /** A failed pairing may start another try (fewer than `QUICK_TRIES` so far). */
@@ -74,9 +76,9 @@ export function createQuickMatch<A extends Attempt = Attempt>(p: QuickPorts<A>):
     get tries() { return tries; },
     get selfAccepted() { return selfAccepted; },
     get peerAccepted() { return peerAccepted; },
-    startSearch() {
+    startSearch(alternatives = true) {
       searching = true; tries = 0;
-      altTimer = setTimeout(() => { altTimer = undefined; p.view.setAlternatives(true); p.changed(); }, QUICK_ALTERNATIVES_MS);   // survives a failed try; `clearAlternatives` ends it
+      if (alternatives) altTimer = setTimeout(() => { altTimer = undefined; p.view.setAlternatives(true); p.changed(); }, QUICK_ALTERNATIVES_MS);   // survives a failed try; `clearAlternatives` ends it
     },
     stopSearch() { searching = false; },
     countTry() { tries++; },

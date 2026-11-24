@@ -1,7 +1,11 @@
 import { storedDoc } from './stored-save';
 import { pgReplayStore } from './pg-replay-store';
+import { pgBoardEntryStore } from './pg-board-entry-store';
 import { pgMatchStore } from './pg-match-store';
 import { pgLedgerStore } from './pg-ledger';
+import { pgRatingStore } from './pg-rating';
+import { pgEndingCountStore } from './pg-ending-counts';
+import { pgLeaderboardStore } from './pg-leaderboard';
 import { pgQuestStore } from './pg-quest-ledger';
 import { pgShopStore } from './pg-shop';
 import { pgAdminStore } from './pg-admin-store';
@@ -31,8 +35,12 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
   return {
     admin: pgAdminStore(pool),
     replays: pgReplayStore(pool),
+    boardEntries: pgBoardEntryStore(pool),
     matches: pgMatchStore(pool),
     ledger: pgLedgerStore(pool),
+    ratings: pgRatingStore(pool),
+    endings: pgEndingCountStore(pool),
+    leaderboard: pgLeaderboardStore(pool),
     quests: pgQuestStore(pool),
     shop: pgShopStore(pool),
     accounts: pgAccountSaves(pool,opts),

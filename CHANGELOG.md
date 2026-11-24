@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.18.0 — 2026-11-24
+
+Ranked duels with a rating and a leaderboard, an Online card on the play screen, and drawn icons in place of emoji.
+
+### New
+
+- **Ranked duels.** Signed-in players can search for a ranked 1v1. The server checks both results and updates an Elo rating after each match.
+- **Leaderboard.** The top 100 and your own rank, refreshed while the screen is open. "Hide me" in the profile settings keeps you off it.
+- **Rating on the end screen.** After a ranked match the end screen shows the rating change, and "Nochmal Ranked" starts the next search.
+- **Online card.** Quick match, Ranked and "invite a friend" start from one card on the play screen.
+- **Cosmetic sets.** The shop has a Sets tab, the wardrobe wears a whole set at once, and an achievement counts complete sets.
+- **Rebind keys and pad buttons** in Settings, Input.
+- **Imprint and privacy pages.**
+- Five weekly quests instead of two. Quest gold is paid at a claim button.
+
+### Improved
+
+- **Pause and match setup** sit on the beach board, like the other menus.
+- Flags, the robot mark, profile marks and reactions are drawn icons, the same on every device.
+- The touch reaction picker opens where you tap.
+- The control hint stops once every seated profile has 10 games.
+- Dropdowns show an icon per option; home rail tooltips open beside the icon.
+
+### Fixed
+
+- A ranked match that loses its link at 0:0 no longer counts.
+- Quitting a ranked match past the reconnect window counts as a loss for the quitter.
+- Long labels fit the home bar and quest tabs.
+
+## Stats
+378 commits, 941 files changed, +23234 −2115 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.17.0...v0.18.0
+
 ## v0.17.0 — 2026-11-21
 
 More than a hundred new cosmetics, 18 patterned skins, a Seasonal shop tab and a calmer Purist mode.

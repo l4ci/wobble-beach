@@ -29,6 +29,7 @@ const SCREEN_META = {
   'm-online-status': { path: '/play/online/status', backButton: 'os-back', toolbar: true },
   'm-settings': { path: '/settings', backButton: 'm-settings-back', brand: true, zoom: true, deviceBound: true, rerender: true },
   'm-admin': { path: '/admin', backButton: 'admin-back', rerender: true },
+  'm-leaderboard': { path: '/leaderboard', backButton: 'lb-back', rerender: true },
   'm-onboard': { path: '/onboarding', deviceBound: true, rerender: true },
   'm-inventory': { path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
   'm-credits': { path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },

@@ -150,7 +150,7 @@ The rules are evaluated in order, under the row lock, at every entry (log receip
 | 2 | two equal, unfinished | – | the AFK rule fires (30 s at the ticket's tick rate, as the client counts it in time) | settled `afk` / void `simultaneous` | agreed idle |
 | 3 | one finished F (other: none, a prefix, or divergent) | mutual exists, tail(F) ≤ `MAX_TAIL_TICKS` | now ≥ objEnd, not pend(other) | settled `one-receipt` | the other seat confirmed all but the last ≤ 4 s |
 | 4 | one finished F | mutual exists, any tail, any divergence | other outlasted, now ≥ objEnd, not pend(other) | settled `one-receipt` | the complete log wins against a silent seat (accepted risk) |
-| 5 | unfinished only; the staying seat has one | mutual exists | other outlasted, not pend(other) | settled `departure`, winner = the staying seat, facts = its log's end; void `untouched` when no point was played | the leaver loses (the client's rule) |
+| 5 | unfinished only; the staying seat has one | mutual exists | other outlasted, not pend(other) | settled `departure`, winner = the staying seat, facts = its log's end; void `untouched` when no point was played, except on a ranked ticket (#1332: the leaver loses at 0:0 too) | the leaver loses (the client's rule) |
 | 6 | two different finished logs, or a divergence not settled above | – | now ≥ `diverged.at` + `OBJECTION_MS` | void `diverged` | someone lied; the server cannot tell who |
 | 7 | any other state with a log or marker | – | now ≥ cap | void `unattested` (no mutual), `unconfirmed` (F with a long tail, the other seat live), else `interrupted` | no agreement |
 | 8 | any | – | none of the above | stays open | – |

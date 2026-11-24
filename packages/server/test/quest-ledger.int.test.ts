@@ -35,7 +35,7 @@ it('rolls back only the quest credit on a fault: the ticket settles and its matc
   await f.store.accounts.select(f.proof, f.device, { local: [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
   // A stored state the reducers cannot read makes the credit throw.
   await pool.query('INSERT INTO quest_state(account_id,profile_id,state,updated_at) VALUES($1,$2,$3::jsonb,1)', [me, pid, JSON.stringify({ zone: ZONE, archived: 5 })]);
-  await m.issue(f.proof, f.device, { id: 'qf', profileId: pid, declared, mode: 'bot', rules: { mode: 'bot', custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt: 100, expiresAt: 100 + MATCH_TICKET_TTL_MS }, 20);
+  await m.issue(f.proof, f.device, { id: 'qf', profileId: pid, declared, mode: 'bot', rules: { mode: 'bot', custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt: 100, expiresAt: 100 + MATCH_TICKET_TTL_MS, ranked: false }, 20);
   const verdict = await m.commit(f.proof, f.device, 'qf', { digest: Buffer.alloc(32, 1), now: 200, serverVersion: V, length: 100, endings: DEFAULT_ENDINGS,
     outcome: { ok: true, end: null, result: { ticketId: 'qf', mode: 'bot', version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], touches: [30, 12], ticks: 100, playSeconds: 2, checksum: 123 } } });
   expect(verdict).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
@@ -59,7 +59,7 @@ it('counts two concurrent visits of one profile on one server day once', async (
 
 const won = (id: string): VerifiedResult => ({ ticketId: id, mode: 'bot', version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], touches: [30, 12], ticks: 100, playSeconds: 2, checksum: 123 });
 const issueAt = (f: Harness, id: string, pid: string, at: number) =>
-  f.store.matches.issue(f.proof, f.device, { id, profileId: pid, declared, mode: 'bot', rules: { mode: 'bot', custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS }, 20);
+  f.store.matches.issue(f.proof, f.device, { id, profileId: pid, declared, mode: 'bot', rules: { mode: 'bot', custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS, ranked: false }, 20);
 const commitAt = (f: Harness, id: string, now: number) =>
   f.store.matches.commit(f.proof, f.device, id, { digest: Buffer.alloc(32, 1), now, serverVersion: V, length: 100, endings: DEFAULT_ENDINGS, outcome: { ok: true, end: null, result: won(id) } });
 

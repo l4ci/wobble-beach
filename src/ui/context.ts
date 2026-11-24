@@ -14,14 +14,17 @@ import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
 import type { CosmeticSet } from '../data/cosmetic-sets';
 import type { ShopHandle } from './screens/shop';
+import type { OnlineStatusHandle } from './screens/online-status';
 import type { TwoPlayerEnv } from './device-lock';
 import type { RecentUnlocks } from '../profile/recent-unlocks';
 import type { VisibleFeatures } from '../profile/features';
 import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
 import type { OnlineView } from '../config/online-view';
-import type { OnlineActions } from './contracts/online';
+import type { OnlineActions, RatingPorts } from './contracts/online';
 import type { QuestUi } from './contracts/quests';
 import type { AccountUi } from './contracts/account';
+import type { BoardUi } from './contracts/board';
+import type { LeaderboardUi } from './contracts/leaderboard';
 import type { AdminUi } from './contracts/admin';
 import type { ReplayViewerUi } from './contracts/replay';
 
@@ -87,6 +90,8 @@ export interface MatchParticipant {
 }
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
+/** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
+export type LeaderboardFrom = 'profile' | 'play' | 'direct';
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {
@@ -110,6 +115,8 @@ export interface UiActions {
   openCredits(): void;
   /** News overlay on `id`, the newest entry when omitted. */
   openNews(id?: string): void;
+  /** Leaderboard card; Back returns to `from` (a direct address returns to the online lobby). Nothing opens without the account service. */
+  openLeaderboard(from: LeaderboardFrom): void;
   openReplays(): void;
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
@@ -182,7 +189,7 @@ export interface ScreenRegistry {
   readonly shop: ShopHandle;
   readonly modeSelect: ScreenHandle;
   readonly onlineLobby: ScreenHandle;
-  readonly onlineStatus: ScreenHandle;
+  readonly onlineStatus: OnlineStatusHandle;
 }
 
 
@@ -219,6 +226,12 @@ export interface UiContext {
   /** Achievements reached this page session (memory only); the stats list shows them first from the pause menu. */
   recentUnlocks?: Pick<RecentUnlocks, 'ids'>;
   account?: AccountUi;
+  /** The signed-in account's public leaderboard entry (settings controls); absent without the account service. */
+  board?: BoardUi;
+  /** The public leaderboard (leaderboard screen, rank in the profile header); absent without the account service. */
+  leaderboard?: LeaderboardUi;
+  /** The own rating on the Ranked search; absent without the account service. */
+  rating?: RatingPorts;
   /** App-owned cadence; screens only consume it when the reminder becomes visible. */
   /** The stored stats of a profile plus the running game, as an unsaved copy; null when no game runs for it. */
   statsPreview?: { running(profileId: string): ProfileStats | null };

@@ -1,4 +1,6 @@
 import type { AccountUi } from '../../src/ui/contracts/account';
+import type { BoardView } from '../../src/ui/contracts/board';
+import type { LeaderboardView } from '../../src/ui/contracts/leaderboard';
 import type { UiContext } from '../../src/ui/context';
 import type { GameMode } from '../../src/config/rules';
 import type { Device, Profile, ProfileStats, Settings } from '../../src/config/types';
@@ -23,6 +25,10 @@ export interface ScreenOptions {
   previousVisit?: string;
   nudgeDue?: boolean;
   admin?: boolean;
+  /** The leaderboard port of the profile settings (#1342); a profile is added so the picker has two. Actions mutate this view and emit `board.*` events. */
+  board?: { hidden?: boolean; status?: BoardView['status'] };
+  /** The public leaderboard port (#1334): `view()` returns this object, so a case may mutate it and re-render; `refresh()` emits `leaderboard.refresh`. */
+  leaderboard?: LeaderboardView;
   /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
   weeklyEvent?: boolean;
   /** Phone-like environment: coarse pointer only, short side below the 2p lock threshold. */
@@ -115,10 +121,10 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   const handle = (name: string) => new Proxy({}, {
     get: (_target, key) => typeof key === 'symbol' || key === 'then' ? undefined : (..._args: unknown[]) => { emit(`screens.${name}.${key}`); return undefined; },
   });
-  const screens = ctx.screens as Mutable<typeof ctx.screens>;
-  for (const name of ['onboarding', 'mainMenu', 'matchSetup', 'tournamentSetup', 'gameOver', 'shop', 'modeSelect', 'onlineLobby', 'onlineStatus'] as const) {
-    (screens as unknown as Record<string, unknown>)[name] = handle(name);
-  }
+  // The Settings fixture's `screens` is a throwing Proxy (its get trap ignores assigned keys); replace it with the stub handles.
+  const screens: Record<string, unknown> = {};
+  for (const name of ['onboarding', 'mainMenu', 'matchSetup', 'tournamentSetup', 'gameOver', 'shop', 'modeSelect', 'onlineLobby', 'onlineStatus'] as const) screens[name] = handle(name);
+  (ctx as { screens: UiContext['screens'] }).screens = screens as unknown as UiContext['screens'];
   if (options.phone) {
     Object.assign(ctx, { hasFine: false, hasCoarse: true });
     ctx.deviceEnv = () => ({ coarseOnly: true, shortSide: 390, gamepads: 0 });
@@ -134,6 +140,19 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     };
     ctx.account = ui;
     ctx.accountNudge = { due: !!options.nudgeDue, shown: () => emit('account.nudge.shown') };
+  }
+  if (options.board && profile) {
+    session.profiles.push({ ...demoProfile(), id: 'p-bo', name: 'Bo', color: 'Blau', country: 'AT' });
+    const view = { status: options.board.status ?? 'ready', hidden: !!options.board.hidden, boardProfileId: profile.id as string | null, saving: false } satisfies BoardView as Mutable<BoardView>;
+    ctx.board = {
+      view: () => ({ ...view }),
+      setHidden: async hidden => { emit('board.setHidden', hidden); view.hidden = hidden; },
+      choose: async id => { emit('board.choose', id); view.boardProfileId = id; },
+    };
+  }
+  if (options.leaderboard) {
+    const view = options.leaderboard;
+    ctx.leaderboard = { view: () => view, refresh: async () => emit('leaderboard.refresh') };
   }
   if (options.weeklyEvent) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
