@@ -22,9 +22,12 @@ export interface ShopStore {
   purchase(proof: AccountProof, device: string, input: PurchaseInput): Promise<PurchaseResult>;
 }
 
-/** What a purchase decision reads, all under the account's lock: the entry booked under the request id, if any, and the profile's state. */
+/**
+ * What a purchase decision reads, all under the account's lock: the entry booked under the request id, if any (`taken` when
+ * another command, an achievement claim, booked it: one request index per account), and the profile's state.
+ */
 export interface PurchaseState {
-  prior: Purchase | null;
+  prior: Purchase | 'taken' | null;
   holdsProfile: boolean;
   /** Whether the profile already bought the item. */
   owned: boolean;
@@ -37,6 +40,7 @@ export interface PurchaseState {
  * server date, the gold. Shared by both stores so they cannot disagree.
  */
 export function decide(input: PurchaseInput, state: PurchaseState): PurchaseResult {
+  if (state.prior === 'taken') return { kind: 'request-reused' };
   if (state.prior) return state.prior.profileId === input.profileId && state.prior.itemId === input.itemId ? { kind: 'ok', purchase: state.prior } : { kind: 'request-reused' };
   if (!state.holdsProfile) return { kind: 'unknown-profile' };
   const q = quote(input.itemId, input.quoteVersion);
@@ -70,9 +74,9 @@ export function memoryShopStore(
       authorize(proof, device);
       const me = proof.accountId;
       return ledger.post(me, input.profileId, (entries, balance) => {
-        const prior = entries.find(e => e.source === 'purchase' && e.requestId === input.requestId);
+        const prior = entries.find(e => e.requestId === input.requestId);
         const owned = entries.some(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId === input.itemId);
-        const result = decide(input, { prior: prior ? purchaseOf(prior) : null, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
+        const result = decide(input, { prior: prior ? (prior.source === 'purchase' ? purchaseOf(prior) : 'taken') : null, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
         if (result.kind !== 'ok' || prior) return { result };
         return { result, entries: [purchaseEntry(me, result.purchase, economyVersion)], balance: { ...balance!, gold: balance!.gold - result.purchase.price } };
       });

@@ -1,0 +1,25 @@
+import type pg from 'pg';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createPool, migrate } from '../src/db';
+import { pgStore } from '../src/pg-store';
+import { pgAuthStore } from '../src/pg-auth-store';
+import { accountHarness } from './account-saves-contract';
+import { AT, achievementClaimContract, withDocs } from './achievement-claims-contract';
+
+// The achievement claim contract (#1409) on PostgreSQL: one transaction under the account row lock, then the balance row.
+let pool: pg.Pool;
+beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); });
+afterAll(async () => { await pool.end(); });
+const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances CASCADE');
+const harness = async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); };
+
+achievementClaimContract('postgres', harness);
+
+it('1409 postgres: a claim row and its balance cascade with the account row', async () => {
+  const f = await harness(), me = f.proof.accountId;
+  await withDocs(f, { stats: { games: 60 } });
+  expect(await f.store.achievements.claim(f.proof, f.device, { profileId: 'p1', id: 'games', tier: 1, requestId: 'r1', at: AT })).toMatchObject({ kind: 'ok' });
+  await pool.query('DELETE FROM accounts WHERE id=$1', [me]);
+  expect((await pool.query('SELECT count(*)::int AS n FROM ledger_entries WHERE account_id=$1', [me])).rows[0].n).toBe(0);
+  expect((await pool.query('SELECT count(*)::int AS n FROM ledger_balances WHERE account_id=$1', [me])).rows[0].n).toBe(0);
+});

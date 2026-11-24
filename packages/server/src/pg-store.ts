@@ -4,6 +4,7 @@ import { pgMatchStore } from './pg-match-store';
 import { pgLedgerStore } from './pg-ledger';
 import { pgQuestStore } from './pg-quest-ledger';
 import { pgShopStore } from './pg-shop';
+import { pgAchievementClaimStore } from './pg-achievement-claims';
 import { pgAdminStore } from './pg-admin-store';
 import { wins } from '@wobble/shared';
 import type pg from 'pg';
@@ -35,6 +36,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     ledger: pgLedgerStore(pool),
     quests: pgQuestStore(pool),
     shop: pgShopStore(pool),
+    achievements: pgAchievementClaimStore(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices) {

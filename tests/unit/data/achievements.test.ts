@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENT_ICON_IDS } from '../../../src/config/icon-ids';
 import { ACH, ownedCounts, setTiers } from '../../../src/data/achievements';
+import { ACH_TIERS } from '../../../src/data/achievement-tiers';
 import { COSMETIC_SETS, cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { wardrobeOwned } from '../../../src/data/items';
 import { t } from '../../../src/i18n';
@@ -9,6 +10,10 @@ describe('ACH', () => {
   it('ids are unique', () => {
     const ids = ACH.map(a => a.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('lists exactly the tier table the server shares, in its order, with its thresholds (#1409)', () => {
+    expect(ACH.map(a => a.id)).toEqual(ACH_TIERS.map(a => a.id));
+    expect(ACH.map(a => a.tiers.map(x => x[0]))).toEqual(ACH_TIERS.map(a => [...a.thresholds]));
   });
   it('every tier list is ascending', () => {
     for (const a of ACH) {

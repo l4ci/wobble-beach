@@ -3,7 +3,7 @@ import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply,
 import { isIceReply } from './ice';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
-import { isShopPurchaseReply, isShopPurchaseRequest } from './shop';
+import { isAchievementClaimReply, isAchievementClaimRequest, isShopPurchaseReply, isShopPurchaseRequest } from './shop';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
@@ -53,6 +53,8 @@ export const ROUTES = {
   questVisit: { method: 'POST', path: '/account/quests/visit', req: isQuestVisitRequest },
   /** A shop purchase booked in the shadow ledger (#1344); registered only with `MATCH_VERIFY=1`, like the match routes. */
   shopPurchase: { method: 'POST', path: '/account/shop/purchases', req: isShopPurchaseRequest, res: isShopPurchaseReply },
+  /** An achievement tier claim booked in the shadow ledger (#1409); registered only with `MATCH_VERIFY=1`, like the purchase. */
+  achievementClaim: { method: 'POST', path: '/account/achievements/claim', req: isAchievementClaimRequest, res: isAchievementClaimReply },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
   replayShared: { method: 'GET', path: '/replays/:shareId' },
   ice: { method: 'GET', path: '/ice', res: isIceReply },

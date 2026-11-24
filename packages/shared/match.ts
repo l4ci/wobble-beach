@@ -32,3 +32,6 @@ export type { CosmeticSet } from '../../src/data/cosmetic-sets';
 export { setPrice } from '../../src/profile/cosmetic-sets';
 export { activeSeasons } from '../../src/data/seasons';
 export type { SeasonId } from '../../src/data/seasons';
+// Achievement claims (#1409): the client's tier table, reached tier and tier gold, so the server books a claim with the same numbers.
+export { ACH_TIERS, achTier, achTierGold, ownedCounts } from '../../src/data/achievement-tiers';
+export type { AchievementTiers } from '../../src/data/achievement-tiers';

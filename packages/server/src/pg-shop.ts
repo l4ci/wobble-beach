@@ -5,7 +5,7 @@ import { holdsProfile } from './pg-match-store';
 import { decide, purchaseEntry, type ShopStore } from './shop';
 
 interface BalanceRow { gold: string }
-interface PriorRow { profile_id: string; item_id: string; gold: string; booked_at: string }
+interface PriorRow { source: string; profile_id: string; item_id: string; gold: string; booked_at: string }
 
 /**
  * Purchases on PostgreSQL (#1344), one transaction per request. Lock order (docs/accounts.md, the ledger's single order for
@@ -19,13 +19,14 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
     purchase(proof, device, input) {
       return withAccountTransaction(pool, proof, device, async client => {
         const me = proof.accountId;
-        const prior = (await client.query<PriorRow>("SELECT profile_id, item_id, gold, booked_at FROM ledger_entries WHERE account_id=$1 AND request_id=$2 AND source='purchase'", [me, input.requestId])).rows[0];
+        // Any source: an achievement claim (#1409) shares the account's request index.
+        const prior = (await client.query<PriorRow>('SELECT source, profile_id, item_id, gold, booked_at FROM ledger_entries WHERE account_id=$1 AND request_id=$2', [me, input.requestId])).rows[0];
         const holds = prior ? true : await holdsProfile(client, me, input.profileId);
         // Locked before ownership is read: a booking of the same profile settles first or after, never between.
         const balance = (await client.query<BalanceRow>('SELECT gold FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, input.profileId])).rows[0];
         const owned = (await client.query("SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND item_id=$3 AND source='purchase'", [me, input.profileId, input.itemId])).rowCount !== 0;
         const result = decide(input, {
-          prior: prior ? { requestId: input.requestId, profileId: prior.profile_id, itemId: prior.item_id, price: -Number(prior.gold), bookedAt: Number(prior.booked_at) } : null,
+          prior: !prior ? null : prior.source !== 'purchase' ? 'taken' : { requestId: input.requestId, profileId: prior.profile_id, itemId: prior.item_id, price: -Number(prior.gold), bookedAt: Number(prior.booked_at) },
           holdsProfile: holds, owned,
           balance: balance ? { gold: Number(balance.gold), xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } : null,
         });
