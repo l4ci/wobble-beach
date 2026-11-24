@@ -14,9 +14,17 @@ export const K_SETTLED = 20;
 /** One account's stored rating: an integer, and the number of rated games it counts. */
 export interface Rating { rating: number; games: number }
 
+/**
+ * One seat's step in one settled ranked ticket (#1424): `rated` with the rating before and after it and the rated games after
+ * it; `unrated` when the result changed no rating (a held pair), without the reason.
+ */
+export type RatingChange = { kind: 'rated'; before: number; after: number; games: number } | { kind: 'unrated' };
+
 export interface RatingStore {
   /** The account's rating; null before its first rated game. Read under the session and device check. */
   read(proof: AccountProof, device: string): Promise<Rating | null>;
+  /** The account's own step in ticket `ticketId`; null when that ticket kept none (open, void, unranked, settled before #1424). Read under the session and device check. */
+  change(proof: AccountProof, device: string, ticketId: string): Promise<RatingChange | null>;
   /** Called inside the account-deletion purge (the PostgreSQL row also goes with the account row). */
   deleteAllForAccount(accountId: string): Promise<void>;
 }
@@ -40,7 +48,8 @@ export function eloStep(seats: readonly [Rating, Rating], winner: 0 | 1): [Ratin
   ];
 }
 
-export type RatingDecision = { kind: 'rate'; result: VerifiedResult } | { kind: 'skip'; why: string };
+/** `hold`: a ranked result that stands but changes no rating (`why` is logged, never sent); the seats keep an unrated step (#1424). */
+export type RatingDecision = { kind: 'rate'; result: VerifiedResult } | { kind: 'hold'; why: string } | { kind: 'skip'; why: string };
 
 /**
  * What a step's patch means for the ratings: null when it closes nothing. A void, a rejected or an unranked ticket changes no
@@ -54,7 +63,7 @@ export function ratingDecision(t: StoredTicket, p: TicketPatch, held: string | n
   if (p.status !== 'settled') return { kind: 'skip', why: `${p.status} ${p.reason ?? 'unknown'}` };
   if (!t.ranked) return { kind: 'skip', why: 'unranked' };
   if (!p.result || t.opponentAccountId === null) return { kind: 'skip', why: 'no-result' };
-  return held ? { kind: 'skip', why: held } : { kind: 'rate', result: p.result };
+  return held ? { kind: 'hold', why: held } : { kind: 'rate', result: p.result };
 }
 
 /** One line per closed ticket that changed no rating. The ticket id and the reason only: never an account id or address. */
@@ -62,8 +71,8 @@ export const logRatingSkip = (t: StoredTicket, why: string, log: (line: string) 
   log(JSON.stringify({ event: 'rating-unchanged', ticket: t.id, why }));
 };
 
-/** The memory match store's write: rates a settled ranked ticket (`ratingDecision` decided it); called once per closing. */
-export interface RatingBooker { rate(t: StoredTicket, result: VerifiedResult, at: number): void }
+/** The memory match store's write: rates a settled ranked ticket, or keeps its held seats' unrated step (`ratingDecision` decided it); called once per closing. */
+export interface RatingBooker { rate(t: StoredTicket, result: VerifiedResult, at: number): void; hold(t: StoredTicket, at: number): void }
 
 /** The memory store's extras: every stored rating (the memory leaderboard, #1333) and a direct write, which tests use to seed ratings the Elo steps reach only slowly. */
 export interface MemoryRatings { all(): Iterable<[accountId: string, rating: Rating]>; seed(accountId: string, rating: Rating, at: number): void }
@@ -71,15 +80,29 @@ export interface MemoryRatings { all(): Iterable<[accountId: string, rating: Rat
 /** In-memory twin of `pgRatingStore`; `authorize` is the account-save store's session, device and fence check. */
 export function memoryRatingStore(authorize: (proof: AccountProof, device: string) => void, wait: () => Promise<void> | undefined = () => undefined): RatingStore & RatingBooker & MemoryRatings {
   const rows = new Map<string, Rating & { updatedAt: number }>();
+  /** Each seat's step per ticket (#1424), keyed by account id, then ticket id. */
+  const changes = new Map<string, Map<string, RatingChange>>();
   const current = (accountId: string): Rating => { const r = rows.get(accountId); return r ? { rating: r.rating, games: r.games } : { rating: RATING_START, games: 0 }; };
   return {
     rate(t, result, at) {
       // No fence of its own: the match store closes a ticket once, so a double settle there rates twice here, as on PostgreSQL.
       if (t.opponentAccountId === null) return;
       const seats = [t.accountId, t.opponentAccountId] as const;
-      const next = eloStep([current(seats[0]), current(seats[1])], result.winner);
-      rows.set(seats[0], { ...next[0], updatedAt: at });
-      rows.set(seats[1], { ...next[1], updatedAt: at });
+      const before = [current(seats[0]), current(seats[1])] as const, next = eloStep(before, result.winner);
+      for (const side of [0, 1] as const) {
+        rows.set(seats[side], { ...next[side], updatedAt: at });
+        const own = changes.get(seats[side]) ?? new Map<string, RatingChange>();
+        own.set(t.id, { kind: 'rated', before: before[side].rating, after: next[side].rating, games: next[side].games });
+        changes.set(seats[side], own);
+      }
+    },
+    hold(t) {
+      if (t.opponentAccountId === null) return;
+      for (const seat of [t.accountId, t.opponentAccountId]) {
+        const own = changes.get(seat) ?? new Map<string, RatingChange>();
+        own.set(t.id, { kind: 'unrated' });
+        changes.set(seat, own);
+      }
     },
     async read(proof, device) {
       const pending = wait();
@@ -88,7 +111,14 @@ export function memoryRatingStore(authorize: (proof: AccountProof, device: strin
       const r = rows.get(proof.accountId);
       return r ? { rating: r.rating, games: r.games } : null;
     },
-    async deleteAllForAccount(accountId) { rows.delete(accountId); },
+    async change(proof, device, ticketId) {
+      const pending = wait();
+      if (pending) await pending;
+      authorize(proof, device);
+      const c = changes.get(proof.accountId)?.get(ticketId);
+      return c ? { ...c } : null;
+    },
+    async deleteAllForAccount(accountId) { rows.delete(accountId); changes.delete(accountId); },
     *all() { for (const [id, r] of rows) yield [id, { rating: r.rating, games: r.games }]; },
     seed(accountId, rating, at) { rows.set(accountId, { ...rating, updatedAt: at }); },
   };

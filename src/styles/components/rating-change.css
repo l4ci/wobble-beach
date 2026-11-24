@@ -1,0 +1,9 @@
+/* Rating change of a ranked end screen (src/ui/components/rating-change.ts): one box, so a restyle only touches this file. */
+.rating{pointer-events:none;background:rgba(255,255,255,.9);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-weight:700;color:var(--ink);max-width:min(440px,90vw);text-align:center}
+.rating[hidden]{display:none}
+.rating .rv{font-variant-numeric:tabular-nums}
+.rating .rl{margin-right:2px}
+.rating .delta{display:inline-block;margin-left:4px;padding:1px 9px;border-radius:999px;background:var(--ok-fill);color:var(--ink);font-variant-numeric:tabular-nums}
+.rating .delta.neg{background:var(--danger-text);color:#fff}
+.rating .delta.even{background:var(--panel-shade);color:var(--ink)}
+/* The provisional "?" mark uses the one shared .lb-prov rule in screens/leaderboard.css. */

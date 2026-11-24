@@ -120,11 +120,14 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       await normal(f, 'sp3', b, lim);
       expect(await f.store.matches.read(f.proof, f.device, 'sp3')).toMatchObject({ status: 'settled', result: { winner: 0 } });
       expect([await ratingOf(f, a), await ratingOf(f, b)]).toEqual(before);
+      // #1424: both seats keep a step that says "no change" (the end screen shows it), never the reason.
+      for (const seat of [a, b]) expect(await f.store.ratings.change(seat.proof, seat.device, 'sp3'), 'sp3 step').toEqual({ kind: 'unrated' });
       for (const s of [a, b]) expect((await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'sp3' && e.source === 'match'), 'sp3 booked').toHaveLength(1);
       // a's next win against b is rated: a is not suspicious.
       await ranked(f, 'sp4', b);
       await normal(f, 'sp4', b, lim);
       expect(await ratingOf(f, a)).toMatchObject({ games: 3 });
+      expect(await f.store.ratings.change(a.proof, a.device, 'sp4')).toMatchObject({ kind: 'rated', games: 3 });
       // Another pair is rated as usual.
       await ranked(f, 'sp5', c);
       await normal(f, 'sp5', c, lim);

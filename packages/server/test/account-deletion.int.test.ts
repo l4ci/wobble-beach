@@ -45,6 +45,8 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  // Shadow ledger (#1343): bookings of A's profile and of the bystander's from the ticket A was the opponent of. Only A's go.
  for(const [owner,profile] of [[account.accountId,'p-a'],[bystander.accountId,'p-b']] as const){
   await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,'t-opponent','match',5,10,1,2)",[owner,profile]);
+  // #1424: both seats' rating step of the ranked ticket between them; the deleted account's goes, the bystander's stays.
+  await pool.query("INSERT INTO rating_changes(ticket_id,account_id,rating_before,rating_after,games,created_at) VALUES('t-opponent',$1,1000,1020,1,2)",[owner]);
   await pool.query("INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,5,10,5,1,1,2)",[owner,profile]);
  }
  const second=await store.createDevice(hash('device-two'));await store.upsert(second,collection(3));await store.accounts.select(proof,second,{local:collection(3),accountRevision:1,deviceRevision:1,choice:'account'},limits);await store.accounts.write(proof,first,collection(4),2,limits);
@@ -74,7 +76,8 @@ async function assertPurged(db:pg.Pool,id:string):Promise<void>{
  expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='t-bystander'")).rows[0].n,'bystander result').toBe(1);
  expect((await db.query("SELECT count(*)::int AS n FROM ledger_entries WHERE profile_id='p-b'")).rows[0].n,'bystander ledger entry').toBe(1);
  expect((await db.query("SELECT count(*)::int AS n FROM ledger_balances WHERE profile_id='p-b'")).rows[0].n,'bystander ledger balance').toBe(1);
- for(const table of ['account_replays','accounts','account_collections','account_sessions','account_deletion_grants','account_redeemed_grants','pending_account_deletions','ledger_entries','ledger_balances']){
+ expect((await db.query("SELECT count(*)::int AS n FROM rating_changes WHERE account_id<>$1",[id])).rows[0].n,'bystander rating step').toBe(1);
+ for(const table of ['account_replays','accounts','account_collections','account_sessions','account_deletion_grants','account_redeemed_grants','pending_account_deletions','ledger_entries','ledger_balances','rating_changes']){
   const key=table==='accounts'?'id':'account_id';expect((await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${key}=$1`,[id])).rows[0].n,table).toBe(0);
  }
  expect((await db.query("SELECT count(*)::int AS n FROM account_login_grants WHERE email='p@example.com'")).rows[0].n).toBe(0);

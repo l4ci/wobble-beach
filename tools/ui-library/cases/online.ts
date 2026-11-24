@@ -1,8 +1,9 @@
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { LibraryCase, SourceRef, StateExpectation } from '../types';
-import type { OnlineFailure } from '../../../src/config/online-view';
+import type { OnlineFailure, OnlineRating } from '../../../src/config/online-view';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
 import { click } from '../acts';
+import { specimen } from '../scaffold';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
 import { getLang, t, type TextKey } from '../../../src/i18n';
 import type { RatingRead } from '../../../src/ui/contracts/online';
@@ -169,7 +170,7 @@ const overlayCases: LibraryCase[] = [
       { state: 'can-end', selector: '#op-end:not([hidden]):not(:disabled)' },
     ], 'online-pause.ts'),
   overlay('online-end', 'Online end · rematch, lost link, error and custom rules', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note; custom rules show no no-rewards notice.', ['end'],
-    { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch'], [
+    { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'ranked-rated'], [
       { state: 'rematch-available', selector: '#oe-rematch:not(:disabled):not([hidden])' },
       { state: 'ranked-no-rematch', selector: '#oe-rematch:disabled', act: () => patchOnline({ connectionAlive: true }, { ranked: true, rematch: { mine: false }, error: null }) },
       { state: 'ranked-no-rematch', selector: '#oe-note', text: key('online.end.rankedNote') },
@@ -177,6 +178,8 @@ const overlayCases: LibraryCase[] = [
       { state: 'connection-lost', selector: '#oe-newroom:not([hidden])', act: () => patchOnline({ connectionAlive: false }, { rematch: { mine: false } }) },
       { state: 'error-note', selector: '#oe-note', text: key('online.err.room-expired'), act: () => patchOnline({ connectionAlive: true }, { error: 'room-expired' }) },
       { state: 'no-rewards-notice', selector: '#oe-rematch', absent: '#oe-rewards', act: () => patchOnline({ connectionAlive: true, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } } }, { error: null }) },
+      { state: 'ranked-rated', selector: '#oe-rating:not([hidden]) .delta', text: '+18', act: () => patchOnline({ connectionAlive: true, rating: { kind: 'rated', before: 1012, after: 1030, provisional: false } }, { ranked: true, rematch: { mine: false }, error: null }) },
+      { state: 'ranked-rated', selector: '#oe-rating .rv[data-n="after"]', text: '1030' },
     ], 'online-end.ts'),
   overlay('online-end-ranked', 'Online end · Nochmal Ranked', 'After a ranked match, signed in: the locked Rematch becomes Nochmal Ranked, which leaves the pairing and starts a new ranked search (emits online.leave, online.ranked). The no-rematch note is hidden then (maintainer, #1425). Signed out it stays the locked Rematch with the note (online-end, ranked-no-rematch).', ['end'],
     { ...base, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, conn: { ranked: true } } }, ['ranked-again'], [
@@ -256,6 +259,43 @@ const eventCases: LibraryCase[] = [
     ], 'online-end.ts')),
 ];
 
-export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...afkOverlays, ...departureOverlays, ...eventCases];
+// ---------------------------------------------------------------- Rating change (#1424)
+const RATING_STATES = ['gain', 'loss', 'first', 'provisional', 'pending', 'unrated', 'unknown'] as const;
+const RATING_OF: Record<(typeof RATING_STATES)[number], OnlineRating | null> = {
+  gain: { kind: 'rated', before: 1012, after: 1030, provisional: false }, loss: { kind: 'rated', before: 1030, after: 1016, provisional: false },
+  first: { kind: 'rated', before: null, after: 1000, provisional: true }, provisional: { kind: 'rated', before: 980, after: 1004, provisional: true },
+  pending: null, unrated: { kind: 'unrated' }, unknown: { kind: 'unknown' },
+};
+const ratingCase: LibraryCase = {
+  id: 'rating-change', presentation: 'atom', title: 'Rating change · the row of a ranked end screen', group: 'Controls',
+  description: 'The one element that shows the rating step after a ranked match: a gain, a loss, a first rating, a provisional rating, still being checked, no change (also a ranked match that moved no rating) and unknown (the leaver, or no step from the server). Digits only appear for gain, loss, first and provisional.',
+  sources: [{ file: 'src/ui/components/rating-change.ts', symbol: 'ratingRowModel / renderRatingChange', selector: '.rating' }], owners: ['rating-change'],
+  states: [...RATING_STATES], obligations: ['The row sits on the end overlay; its place there is the online-end case.'],
+  capabilities: 'Production ratingRowModel() and renderRatingChange() over each outcome.',
+  expectations: [
+    { state: 'gain', selector: '[data-rating="gain"] .rv[data-n="before"]', text: '1012' },
+    { state: 'gain', selector: '[data-rating="gain"] .rv[data-n="after"]', text: '1030' },
+    { state: 'gain', selector: '[data-rating="gain"] .delta:not(.neg)', text: '+18' },
+    { state: 'loss', selector: '[data-rating="loss"] .delta.neg', text: '\u221214' },
+    { state: 'first', selector: '[data-rating="first"]', text: () => t('online.rating.first') },
+    { state: 'first', selector: '[data-rating="first"] .lb-prov' }, { state: 'first', selector: '[data-rating="first"] .rv[data-n="after"]', text: '1000', absent: '[data-rating="first"] .delta' },
+    { state: 'provisional', selector: '[data-rating="provisional"] .lb-prov', text: '?' },
+    { state: 'provisional', selector: '[data-rating="provisional"] .delta', text: '+24' },
+    { state: 'pending', selector: '[data-rating="pending"]', text: key('online.rating.pending') },
+    { state: 'unrated', selector: '[data-rating="unrated"]', text: key('online.rating.noChange') },
+    { state: 'unknown', selector: '[data-rating="unknown"]', text: key('online.rating.unknown') },
+  ],
+  async mount({ card }) {
+    const { ratingRowModel, renderRatingChange } = await import('../../../src/ui/components/rating-change');
+    const root = specimen(card, 'ratingChange');
+    for (const name of RATING_STATES) {
+      const cell = document.createElement('div'); cell.dataset.rating = name; cell.style.margin = '6px 0';
+      const row = document.createElement('div'); row.className = 'rating'; cell.append(row); root.append(cell);
+      renderRatingChange(row, ratingRowModel(true, RATING_OF[name]));
+    }
+  },
+};
+
+export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...afkOverlays, ...departureOverlays, ...eventCases, ratingCase];
 
 declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void } } }

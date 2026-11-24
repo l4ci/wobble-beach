@@ -1,12 +1,13 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-  MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
+  MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, RATING_PROVISIONAL_GAMES, ROUTES,
   isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest, isQuestVisitRequest,
-  type MatchRejectReason, type MatchStoredRules, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
+  type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchVerdict, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
+import type { AccountProof } from '../account-save-store';
 import { authenticate } from '../http/auth';
 import { matchChain, matchDigest } from '../match-digest';
 import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
@@ -72,6 +73,25 @@ function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
   if (t.status === 'void') return { status: 'void', reason: voidReasonOf(t) };
   if (t.status === 'open' && t.evidenceAt === null && t.expiresAt <= now) return { status: 'expired' };
   return { status: t.status, verdict: storedVerdict(t) };
+}
+
+/**
+ * The reading seat's own step in a settled ranked ticket (#1424), from the row its settlement wrote: `rated`, or `unrated` when
+ * the result changed no rating (the reason, a held pair, stays in the server log). Undefined for an unranked ticket and for one
+ * that kept no step (settled before #1424): the client then shows the step as unknown, never as "no change".
+ */
+async function seatRating(deps: AppDeps, proof: AccountProof, device: string, t: Pick<StoredTicket, 'id' | 'ranked'>): Promise<MatchSeatRating | undefined> {
+  if (!t.ranked) return undefined;
+  const c = await deps.store.ratings.change(proof, device, t.id);
+  if (!c) return undefined;
+  if (c.kind === 'unrated') return c;
+  return { kind: 'rated', before: c.games === 1 ? null : c.before, after: c.after, games: c.games, provisional: c.games < RATING_PROVISIONAL_GAMES };
+}
+/** `v` with the reading seat's `rating` when it is an accepted verdict of a ranked ticket. */
+async function withRating(deps: AppDeps, proof: AccountProof, device: string, t: Pick<StoredTicket, 'id' | 'ranked'> | null, v: MatchVerdict): Promise<MatchVerdict> {
+  if (v.status !== 'accepted' || !t) return v;
+  const rating = await seatRating(deps, proof, device, t);
+  return rating ? { ...v, rating } : v;
 }
 
 export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
@@ -227,7 +247,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     }
     switch (res.kind) {
       case 'verdict': {
-        const v = res.verdict;
+        const v = res.verdict.status === 'accepted' ? await withRating(deps, proof, device, await store.read(proof, device, id), res.verdict) : res.verdict;
         return reply.code(v.status === 'accepted' ? 200 : v.status === 'pending' ? 202 : 422).send(v);
       }
       case 'not-found': return reply.code(404).send({ error: 'not-found' });
@@ -274,7 +294,9 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     // The time the store read under the lock also derives `expired`, so that answer is final for every later request.
     let at = now();
     const t = await store.status(proof, device, req.params.id, at, serverVersion, endings, () => (at = now()));
-    return t ? reply.code(200).send(statusOf(t, at)) : reply.code(404).send({ error: 'not-found' });
+    if (!t) return reply.code(404).send({ error: 'not-found' });
+    const body = statusOf(t, at);
+    return reply.code(200).send('verdict' in body ? { ...body, verdict: await withRating(deps, proof, device, t, body.verdict) } : body);
   });
   return ranked;
 }

@@ -186,6 +186,7 @@ quests-weekly-in-progress-desktop per-state-atom
 quests-weekly-in-progress-mobile composition
 quests-weekly-open-desktop per-state-atom
 quests-weekly-open-mobile composition
+rating-change per-state-atom
 reaction-picker-touch per-state-atom
 registry-achievements single-sheet-atom
 registry-balls single-sheet-atom
