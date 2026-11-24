@@ -531,4 +531,13 @@ describe('migration 032 (held match gold, #1445)', () => {
     await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
     expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
   });
+  it('allows held after every migration in name order, whichever file recreates the check last', async () => {
+    // 029 to 031 land from other branches and each recreates the source check; the last file in name order decides it.
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    expect(await migrate(pool, await dirWith(files))).toEqual(files);
+    expect(await allowed(pool)).toEqual(['achievement', 'afk', 'departure', 'held', 'level', 'match', 'purchase', 'quest', 'streak', 'tournament']);
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('o@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','t1','held',5,0,1,3)", [acc]);
+  });
 });
