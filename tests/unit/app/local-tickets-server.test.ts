@@ -56,7 +56,7 @@ describe('a signed-in bot match on a server ticket', () => {
 
     const logs: string[] = [];
     const client = createTicketClient({ origin: 'https://wobble-beach.gg', fetch: fetchVia(app, a), auth: { identity: () => ({ accountId, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer } });
-    const tickets = createLocalTickets({ client, now: () => now, declared: () => DECLARED, log: { info: (l: string) => logs.push(l), warn: (l: string) => logs.push(l) } });
+    const tickets = createLocalTickets({ client, now: () => now, declared: () => DECLARED, account: () => accountId, log: { info: (l: string) => logs.push(l), warn: (l: string) => logs.push(l) } });
     expect(tickets.wanted('bot')).toBe(true);
 
     const rng = seededRng(7), state = createAppState({ createFxState, rng }), s = state.session;

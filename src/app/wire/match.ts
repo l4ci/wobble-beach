@@ -60,7 +60,7 @@ interface MatchInputs {
   menu: Pick<MenuGroup, 'menu'>;
   input: Pick<InputGroup, 'inputApi' | 'frame'>;
   online: Pick<OnlineGroup, 'online'>;
-  account: Pick<AccountGroup, 'matchTickets'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'identity'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
 }
 
@@ -82,7 +82,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const matchAdmissionSlot = late<() => boolean>('match admission');
   // Signed-in bot matches take a server ticket (#1346, shadow); without an account client every start stays synchronous.
   const tickets = createLocalTickets({
-    client: h.account.matchTickets, now: () => performance.now(),
+    client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
     declared: () => { const p = profileAt(0); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     log: { info: line => console.info(line), warn: line => console.warn(line) },
   });
