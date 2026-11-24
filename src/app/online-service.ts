@@ -109,8 +109,10 @@ export interface OnlineDeps {
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer; certificate?: () => Promise<RTCCertificate | null> };
   /** The match ticket routes (#1329); absent without an account API. A seat that is signed out never calls them. */
   tickets?: TicketClient;
+  /** The signed-in account, read when a seat is created; null when signed out. */
+  account?(): string | null;
   /** A finished match whose log the server never took (#1346): the result queue holds it and sends it later. */
-  unsent?(e: Omit<QueuedResult, 'state' | 'accountId'>): void;
+  unsent?(e: Omit<QueuedResult, 'state'>): void;
   /** This device's seat of a match closed (any way): the economy of that profile may have changed on the server. */
   seatClosed?(profileId: string): void;
   /** Where ticket verdicts are logged. Default: the console. */
@@ -249,14 +251,16 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const ticket = g.run(r => { const t = r.ticket; r.ticket = null; return t; }) ?? null;
     if (!ticket || !tickets) return null;
     if (ticket.side !== side || ticket.seed !== result.seed) { seatLog.warn(`match ticket ${ticket.id}: not this match, not verified`); return null; }
-    const profileId = S.profile?.id ?? null;   // this device's seat is the active profile's, whoever is active when the match ends
+    // The seat belongs to the account and profile that play it now, at match start: a sign-out, an account switch or a profile
+    // switch before the log goes out does not move its result.
+    const profileId = S.profile?.id ?? null, accountId = d.account?.() ?? null;
     const seat: ReturnType<typeof createMatchSeat> = createMatchSeat({
       client: tickets, ticket, timers: seatTimers, log: seatLog,
       onRating: r => { match.rate(seat, r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },   // the end screen shows it; a seat of an earlier match lands nowhere
       onUnsent: submission => {
-        if (profileId === null) return;
+        if (profileId === null || accountId === null) return;
         const award = S.lastAwards[side];
-        d.unsent?.({ ticketId: ticket.id, profileId, submission, expiresAt: ticket.expiresAt, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } });
+        d.unsent?.({ accountId, ticketId: ticket.id, profileId, submission, expiresAt: ticket.expiresAt, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } });
       },
     });
     return seat;

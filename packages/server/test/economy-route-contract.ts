@@ -50,6 +50,15 @@ export function economyRouteContract(name: string, make: MakeEconomyRig): void {
       expect(ROUTES.accountEconomy.res(res.json())).toBe(true);
     });
 
+    it('lists the bought items in the order of purchase', async () => {
+      const r = await make({ economyLive: true }), a = await r.account('econ-order');
+      await r.book(a.id, 'p1', [
+        { source: 'purchase', gold: -10, xp: 0, itemId: 'hat:b' }, { source: 'purchase', gold: -10, xp: 0, itemId: 'hat:a' },
+        { source: 'match', gold: 5, xp: 3 },
+      ]);
+      expect((await read(r, a)).json()).toEqual({ live: true, gold: -15, xp: 3, owned: ['hat:b', 'hat:a'], revision: 3 });
+    });
+
     it('answers a held profile without bookings with zeros and revision 0', async () => {
       const r = await make({ economyLive: true }), a = await r.account('econ-empty');
       expect((await read(r, a)).json()).toEqual({ live: true, gold: 0, xp: 0, owned: [], revision: 0 });

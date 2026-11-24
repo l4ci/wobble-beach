@@ -1,0 +1,38 @@
+import type { KeyValueStore } from '../storage/kv-repository';
+import { createEconomyService, type EconomyService } from './economy-service';
+import { createResultQueue, type ResultQueue } from './result-queue';
+import type { TicketClient } from './online/match-ticket';
+
+export interface ServerEconomyDeps {
+  kv: KeyValueStore;
+  origin: string;
+  fetch: typeof fetch;
+  client: Pick<TicketClient, 'submit' | 'status'>;
+  session(): { accountId: string; csrfToken: string } | null;
+  deviceToken(): string | null;
+  now(): number;
+  schedule(ms: number, fn: () => void): void;
+  /** The cached numbers changed: screens that show them re-render. */
+  changed(): void;
+  /** Tell the player that a result was not booked. */
+  notBooked(): void;
+}
+
+/**
+ * The economy read and the result queue of the signed-in account (#1346), built together: the queue's estimate feeds the
+ * shown numbers, a booked result reads the economy again. A result that is not booked is told only for a live profile of the
+ * signed-in account. With the switch off the client already paid the gold itself, so there is nothing to tell (AC-6).
+ */
+export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomyService; queue: ResultQueue } {
+  let queue: ResultQueue | null = null;
+  const economy = createEconomyService({
+    kv: d.kv, origin: d.origin, fetch: d.fetch, deviceToken: d.deviceToken, session: d.session, changed: d.changed,
+    pending: profileId => queue?.pending(profileId) ?? 0,
+  });
+  queue = createResultQueue({
+    kv: d.kv, client: d.client, account: () => d.session()?.accountId ?? null, now: d.now, schedule: d.schedule,
+    onBooked: profileId => { void economy.refresh(profileId); },
+    onNotBooked: e => { if (d.session()?.accountId === e.accountId && economy.live(e.profileId)) d.notBooked(); },
+  });
+  return { economy, queue };
+}

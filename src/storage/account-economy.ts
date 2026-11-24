@@ -24,8 +24,9 @@ function load(kv: KeyValueStore, key: string): Record<string, unknown> | null {
     return null;
   }
 }
-function save(kv: KeyValueStore, key: string, value: unknown): void {
-  try { kv.set(key, JSON.stringify(value)); } catch { /* a full or blocked store: the cache is a convenience, the queue retries on the next change */ }
+/** False when the store refused the write (full or blocked); the caller decides what that means. */
+function save(kv: KeyValueStore, key: string, value: unknown): boolean {
+  try { kv.set(key, JSON.stringify(value)); return true; } catch { return false; }
 }
 
 const isEntry = (v: unknown): v is EconomyEntry =>
@@ -43,6 +44,7 @@ export function readEconomyCache(kv: KeyValueStore): EconomyCache {
   }
   return out;
 }
+/** The cache is a convenience: a refused write leaves the old one, and the next read of the route tries again. */
 export function writeEconomyCache(kv: KeyValueStore, cache: EconomyCache): void { save(kv, KEYS.economy, cache); }
 
 const isSubmission = (v: unknown): v is MatchSubmission => isObj(v) && isInt(v.length) && v.length >= 1 && typeof v.body === 'string' && isNonNegInt(v.checksum) && v.checksum <= 2 ** 32 - 1;
@@ -59,4 +61,5 @@ export function readResultQueue(kv: KeyValueStore): ResultQueue {
     expiresAt: e.expiresAt, estimate: { gold: e.estimate.gold, xp: e.estimate.xp }, state: e.state,
   })) };
 }
-export function writeResultQueue(kv: KeyValueStore, q: ResultQueue): void { save(kv, KEYS.results, q); }
+/** False when the store refused the write: the queue reports a new result it could not keep. */
+export function writeResultQueue(kv: KeyValueStore, q: ResultQueue): boolean { return save(kv, KEYS.results, q); }

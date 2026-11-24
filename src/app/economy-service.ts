@@ -30,12 +30,24 @@ export interface EconomyDeps {
 
 export const ECONOMY_DEADLINE_MS = 10_000;
 
-type Outcome = { kind: 'live'; entry: EconomyEntry } | { kind: 'off' } | { kind: 'keep' };
+/** The `error` of a refusal body; null when the body is not JSON or has none. */
+async function errorOf(res: Response): Promise<string | null> {
+  try {
+    const body: unknown = await res.json();
+    return typeof body === 'object' && body !== null && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `gone`: the server does not hold this profile (not pushed yet, or deleted): only its entry goes. `off`: the switch or the routes are off. */
+type Outcome = { kind: 'live'; entry: EconomyEntry } | { kind: 'gone' } | { kind: 'off' } | { kind: 'keep' };
 
 /**
- * The live economy of the signed-in account, device-local (`bv.economy.v1`, never synced). `live: false`, a 404 or a profile that
- * is gone from the account drop the account's whole cache (no number survives a switch back); a network error, a timeout, 5xx,
- * 401 or an invalid reply keep it as it is.
+ * The live economy of the signed-in account, device-local (`bv.economy.v1`, never synced). `live: false` or a 404 without the
+ * route (`MATCH_VERIFY` off) drop the account's whole cache (no number survives a switch back). An `unknown-profile` 404 drops
+ * only that profile: the others stay live, so none of them plays on local gold while the server books its tickets too. A network
+ * error, a timeout, 5xx, 401 or an invalid reply keep the cache as it is.
  */
 export function createEconomyService(deps: EconomyDeps): EconomyService {
   const view = (profileId: string): EconomyView | null => {
@@ -51,7 +63,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
         const res = await deps.fetch(`${origin}${routePath(route.path, { profileId })}`, {
           method: route.method, credentials: 'same-origin', cache: 'no-store', signal, headers: { Authorization: `Bearer ${device}` },
         });
-        if (res.status === 404) return { kind: 'off' };
+        if (res.status === 404) return (await errorOf(res)) === 'unknown-profile' ? { kind: 'gone' } : { kind: 'off' };
         if (!res.ok) return { kind: 'keep' };
         const body: unknown = await res.json();
         if (!route.res(body)) return { kind: 'keep' };
@@ -78,6 +90,10 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       if (out.kind === 'off') {
         if (!(session.accountId in cache.accounts)) return;
         delete cache.accounts[session.accountId];
+      } else if (out.kind === 'gone') {
+        const mine = cache.accounts[session.accountId];
+        if (!mine || !(profileId in mine)) return;
+        delete mine[profileId];
       } else {
         const mine = cache.accounts[session.accountId] ?? (cache.accounts[session.accountId] = {});
         const old = mine[profileId];

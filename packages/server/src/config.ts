@@ -110,6 +110,9 @@ export const TURN_PAIR_MIN_MS = 10_000;
  */
 export const ICE_REQUESTS_PER_MINUTE_PER_IP = 6;
 export const ICE_RATE_WINDOW = '1 minute';
+/** Economy reads (#1346) per minute per address: a client reads at start, sign-in, profile switch and after a match. */
+export const ECONOMY_READS_PER_MINUTE = 30;
+export const ECONOMY_RATE_WINDOW = '1 minute';
 
 export interface TurnConfig { urls: readonly string[]; secret: string; /** coturn Prometheus endpoint (`--prometheus`); unset = ledger only. */ metricsUrl?: string }
 

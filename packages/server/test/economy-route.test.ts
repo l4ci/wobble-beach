@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadMatchConfig } from '../src/config';
+import { ECONOMY_READS_PER_MINUTE, loadMatchConfig } from '../src/config';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
@@ -29,6 +29,33 @@ economyRouteContract('memory', async ({ economyLive }) => {
       }));
     },
   };
+});
+
+describe('1346 economy read: budget and bounded read (review)', () => {
+  async function live() {
+    const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger), auth = authDeps(memoryAuthStore(), () => NOW);
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: true, now: () => NOW, sweepMs: 0 } });
+    closers.push(() => app.close());
+    const a = await heldAccount(app, store, auth.token, `econ-budget-${++n}`, ['p1'], NOW);
+    return { app, store, a };
+  }
+
+  it('reads the one profile, never the whole ledger of the account', async () => {
+    const { app, store, a } = await live();
+    const whole: string[] = [], one: string[] = [];
+    const entries = store.ledger.entries.bind(store.ledger), profile = store.ledger.profileEconomy.bind(store.ledger);
+    store.ledger.entries = id => { whole.push(id); return entries(id); };
+    store.ledger.profileEconomy = (id, p) => { one.push(`${id}/${p}`); return profile(id, p); };
+    expect((await app.inject({ method: 'GET', url: economyUrl('p1'), headers: a.headers })).statusCode).toBe(200);
+    expect(whole, 'expected no read of the whole ledger').toEqual([]);
+    expect(one).toEqual([`${a.id}/p1`]);
+  });
+
+  it(`answers 429 past ${ECONOMY_READS_PER_MINUTE} reads a minute from one address`, async () => {
+    const { app, a } = await live();
+    for (let i = 0; i < ECONOMY_READS_PER_MINUTE; i++) expect((await app.inject({ method: 'GET', url: economyUrl('p1'), headers: a.headers })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: economyUrl('p1'), headers: a.headers })).statusCode, 'expected the budget to hold').toBe(429);
+  });
 });
 
 describe('1346 ECONOMY_LIVE', () => {

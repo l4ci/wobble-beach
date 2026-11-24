@@ -89,6 +89,25 @@ describe('economy service against the real economy route', () => {
     expect(s404.changes.n).toBe(1);
   });
 
+  it('an unknown-profile 404 drops only that profile: the other profiles of the account stay live', async () => {
+    const { r, a } = await booked(true);
+    const { service, kv, changes } = serviceOf(r, a);
+    await service.refresh('p1');
+    expect(service.live('p1')).toBe(true);
+    // A profile made on this device and not pushed yet: the server does not know it.
+    const cache = JSON.parse(kv.get('bv.economy.v1')!) as { accounts: Record<string, Record<string, unknown>> };
+    cache.accounts[a.id]!.fresh = { gold: 1, xp: 1, owned: [], revision: 1 };
+    kv.set('bv.economy.v1', JSON.stringify(cache));
+    await service.refresh('fresh');
+    expect(service.live('p1'), 'expected p1 to stay live').toBe(true);
+    expect(service.view('fresh')).toBeNull();
+    expect(changes.n).toBe(2);
+    // Nothing cached for an unknown profile: nothing changes, nothing re-renders.
+    await service.refresh('never');
+    expect(service.live('p1')).toBe(true);
+    expect(changes.n).toBe(2);
+  });
+
   it('a network error, a 5xx, a 401 and an invalid reply keep the cache unchanged', async () => {
     const { r, a } = await booked(true);
     const { service, kv, changes } = serviceOf(r, a);

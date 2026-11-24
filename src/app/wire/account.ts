@@ -10,8 +10,9 @@ import { createLeaderboard, type LeaderboardService } from '../leaderboard';
 import { createRating } from '../rating';
 import type { RatingPorts } from '../../ui/contracts/online';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
-import { createEconomyService, type EconomyService } from '../economy-service';
-import { createResultQueue, type ResultQueue } from '../result-queue';
+import type { EconomyService } from '../economy-service';
+import type { ResultQueue } from '../result-queue';
+import { createServerEconomy } from '../server-economy';
 import { localStorageKv } from '../../storage/local-storage-repository';
 import { toast } from '../../ui/components/toast';
 import { createSaveConflictGate } from '../save-conflict-gate';
@@ -121,17 +122,12 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   });
   let economy: EconomyService | null = null, resultQueue: ResultQueue | null = null;
   if (http.origin !== null && matchTickets) {
-    const kv = localStorageKv(), session = () => identity.view.session;
-    const pending = (profileId: string): number => resultQueue?.pending(profileId) ?? 0;
-    const svc = createEconomyService({
-      kv, origin: http.origin, fetch: http.fetch, deviceToken: () => accountCloud?.deviceSecret() ?? null, session, pending,
+    const session = () => identity.view.session;
+    const { economy: svc, queue } = createServerEconomy({
+      kv: localStorageKv(), origin: http.origin, fetch: http.fetch, client: matchTickets, session, deviceToken: () => accountCloud?.deviceSecret() ?? null,
+      now: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
       changed: () => { h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton(); },
-    });
-    const queue = createResultQueue({
-      kv, client: matchTickets, account: () => session()?.accountId ?? null, now: () => Date.now(),
-      schedule: (ms, fn) => { setTimeout(fn, ms); },
-      onBooked: profileId => { void svc.refresh(profileId); },
-      onNotBooked: () => toast(t('screens.menu.resultNotBooked')),
+      notBooked: () => toast(t('screens.menu.resultNotBooked')),
     });
     economy = svc; resultQueue = queue;
     const hook = h.core.economyHook;

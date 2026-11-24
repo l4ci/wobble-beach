@@ -4,8 +4,12 @@ import type { TicketClient } from './online/match-ticket';
 
 /** Match results the server has not taken yet (#1346 T4): a finished match whose upload failed is sent later, from here. */
 export interface ResultQueue {
-  /** Stores a result under the signed-in account (ignored when signed out or when the ticket is queued already), then drains. */
-  enqueue(e: Omit<QueuedResult, 'state' | 'accountId'>): void;
+  /**
+   * Stores a result under the account that held the seat when the match began (`e.accountId`, captured then: a sign-out or an
+   * account switch since does not move it), then drains. A ticket queued already is ignored. A result the queue cannot hold
+   * (full in count or bytes, or the store refused the write) is reported through `onNotBooked` at once, never lost silently.
+   */
+  enqueue(e: Omit<QueuedResult, 'state'>): void;
   /** Sends the signed-in account's results, one at a time; a call while a drain runs joins it. Never rejects. */
   drain(): Promise<void>;
   /** The gold estimate of the signed-in account's waiting results of one profile. */
@@ -21,12 +25,16 @@ export interface ResultQueueDeps {
   schedule(ms: number, fn: () => void): void;
   /** The server booked the result of this profile. */
   onBooked(profileId: string): void;
-  /** The result will never be booked (rejected, void, expired or refused): the entry is gone. */
+  /** The result will never be booked (rejected, void, expired, refused, or not storable on this device): the entry is gone. */
   onNotBooked(entry: QueuedResult): void;
 }
 
 export const RETRY_FIRST_MS = 30_000;
 export const RETRY_MAX_MS = 30 * 60_000;
+/** At most this many waiting results on the device, all accounts together: the server's open ticket limit per account. */
+export const MAX_QUEUE_ENTRIES = 20;
+/** At most this many characters of the stored queue: a log is up to 1 MiB, and the saves share the browser's storage. */
+export const MAX_QUEUE_BYTES = 2_000_000;
 
 /** What one entry did in one pass: gone for good (booked or not), moved to `pending`, or left as it is. */
 type Step = 'booked' | 'dropped' | 'pending' | 'keep';
@@ -60,9 +68,16 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
     q.entries = q.entries.flatMap(x => !same(x, e) ? [x] : state === null ? [] : [{ ...x, state }]);
     writeResultQueue(kv, q);
   }
+  /** Expired entries of other accounts go without a word: their ticket is closed, and that account may never sign in here again. */
+  function evicted(entries: QueuedResult[]): QueuedResult[] {
+    const now = deps.now();
+    return entries.filter(x => mine(x) || now < x.expiresAt);
+  }
 
   async function pass(): Promise<void> {
     let progress = false;
+    const q = readResultQueue(kv), kept = evicted(q.entries);
+    if (kept.length < q.entries.length) writeResultQueue(kv, { version: 1, entries: kept });
     for (const e of readResultQueue(kv).entries) {
       if (!mine(e)) continue;   // another account's results wait for that account
       if (deps.now() >= e.expiresAt) { replace(e, null); deps.onNotBooked(e); progress = true; continue; }
@@ -93,12 +108,12 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
 
   return {
     enqueue(e) {
-      const accountId = deps.account();
-      if (accountId === null) return;
+      const entry: QueuedResult = { ...e, state: 'queued' };
       const q = readResultQueue(kv);
-      if (!q.entries.some(x => x.accountId === accountId && x.ticketId === e.ticketId)) {
-        q.entries.push({ ...e, accountId, state: 'queued' });
-        writeResultQueue(kv, q);
+      if (!q.entries.some(x => same(x, entry))) {
+        const next = { version: 1 as const, entries: [...evicted(q.entries), entry] };
+        const fits = next.entries.length <= MAX_QUEUE_ENTRIES && JSON.stringify(next).length <= MAX_QUEUE_BYTES;
+        if (!fits || !writeResultQueue(kv, next)) { deps.onNotBooked(entry); return; }
       }
       if (running) again = true;
       void drain();

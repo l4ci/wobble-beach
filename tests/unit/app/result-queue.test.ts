@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { KEYS } from '../../../src/storage/keys';
 import { readResultQueue, type QueuedResult } from '../../../src/storage/account-economy';
-import { createResultQueue } from '../../../src/app/result-queue';
+import { createResultQueue, MAX_QUEUE_BYTES, MAX_QUEUE_ENTRIES } from '../../../src/app/result-queue';
 import { economyRig, fetchVia, type Held } from './economy-rig';
 
 // The offline result queue of #1346 against the real match routes: a finished bot match whose upload failed is sent later, once.
@@ -16,7 +16,7 @@ async function setup() {
   const r = await economyRig({ economyLive: true });
   const a = await r.account('queue', 'p1');
   const t = await r.ticketAndLog(a, 'p1');
-  const entry = { profileId: 'p1', ticketId: t.ticket.id, submission: t.submission, expiresAt: t.ticket.expiresAt, estimate: { gold: 30, xp: 20 } };
+  const entry = { accountId: a.id, profileId: 'p1', ticketId: t.ticket.id, submission: t.submission, expiresAt: t.ticket.expiresAt, estimate: { gold: 30, xp: 20 } };
   return { r, a, t, entry };
 }
 /** A queue on `kv` whose client sees `fault` (per request), and the book of everything it did. */
@@ -85,7 +85,7 @@ describe('result queue', () => {
     expect(await matchRows(r, a)).toHaveLength(0);
   });
 
-  it('signed out it sends nothing and ignores new results; the same account signing in again drains', async () => {
+  it('signed out it sends nothing but keeps a result under the account the seat captured; the same account signing in again drains', async () => {
     const { r, a, entry } = await setup();
     const kv = memory();
     let who: string | null = a.id;
@@ -94,16 +94,19 @@ describe('result queue', () => {
     await q.queue.drain();
     who = null;
     const sentBefore = q.sent.length;
-    q.queue.enqueue({ ...entry, ticketId: 'other-ticket' });
+    // The match began signed in and ended after a sign-out: the result still belongs to that account.
+    const second = await r.ticketAndLog(a, 'p1');
+    q.queue.enqueue({ ...entry, ticketId: second.ticket.id, submission: second.submission, expiresAt: second.ticket.expiresAt });
     await q.queue.drain();
     expect(q.sent.length).toBe(sentBefore);
-    expect(readResultQueue(kv).entries.map(e => e.ticketId)).toEqual([entry.ticketId]);
+    expect(readResultQueue(kv).entries.map(e => [e.accountId, e.ticketId]), 'expected the result kept for its account').toEqual([[a.id, entry.ticketId], [a.id, second.ticket.id]]);
     expect(q.queue.pending('p1')).toBe(0);
+    expect(q.notBooked).toEqual([]);
     who = a.id;
     const again = queueOf(r, a, kv, { account: () => who });
     await again.queue.drain();
-    expect(again.booked).toEqual(['p1']);
-    expect(await matchRows(r, a)).toHaveLength(1);
+    expect(again.booked).toEqual(['p1', 'p1']);
+    expect(await matchRows(r, a)).toHaveLength(2);
   });
 
   it('never sends the entries of another account', async () => {
@@ -136,6 +139,47 @@ describe('result queue', () => {
     expect(q.queue.pending('p1')).toBe(0);
     expect(q.queue.pending('p2')).toBe(5);
     expect(readResultQueue(kv).entries.map(e => e.profileId)).toEqual(['p2']);
+  });
+
+  it('evicts expired entries of other accounts; theirs never wait for a sign-in that will not come', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    const q = queueOf(r, a, kv, { fail: () => 'before' });
+    q.queue.enqueue({ ...entry, accountId: 'someone-else', ticketId: 'old', expiresAt: r.now() - 1 });
+    q.queue.enqueue({ ...entry, accountId: 'someone-else', ticketId: 'young', expiresAt: r.now() + 60_000 });
+    expect(readResultQueue(kv).entries.map(e => e.ticketId)).toEqual(['young']);
+    q.queue.enqueue(entry);
+    await q.queue.drain();
+    expect(readResultQueue(kv).entries.map(e => e.ticketId)).toEqual(['young', entry.ticketId]);
+    r.advance(120_000);
+    await q.queue.drain();
+    expect(readResultQueue(kv).entries.map(e => e.ticketId), 'expected the expired foreign entry evicted').toEqual([entry.ticketId]);
+    expect(q.notBooked).toEqual([]);   // another account's result is never reported here
+  });
+
+  it('a full queue (count or bytes) refuses a new result and reports it; the stored ones stay', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    const q = queueOf(r, a, kv, { fail: () => 'before' });
+    for (let i = 0; i < MAX_QUEUE_ENTRIES; i++) q.queue.enqueue({ ...entry, ticketId: `t${i}` });
+    q.queue.enqueue({ ...entry, ticketId: 'one-too-many' });
+    expect(readResultQueue(kv).entries).toHaveLength(MAX_QUEUE_ENTRIES);
+    expect(q.notBooked.map(e => e.ticketId), 'expected the refused result reported').toEqual(['one-too-many']);
+    const big = memory(), b = queueOf(r, a, big, { fail: () => 'before' });
+    b.queue.enqueue(entry);
+    b.queue.enqueue({ ...entry, ticketId: 'huge', submission: { ...entry.submission, body: 'x'.repeat(MAX_QUEUE_BYTES) } });
+    expect(readResultQueue(big).entries.map(e => e.ticketId)).toEqual([entry.ticketId]);
+    expect(b.notBooked.map(e => e.ticketId)).toEqual(['huge']);
+  });
+
+  it('a store that refuses the write reports the result at once instead of losing it silently', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    const full: KeyValueStore = { ...kv, set: () => { throw new DOMException('quota', 'QuotaExceededError'); } };
+    const q = queueOf(r, a, full);
+    expect(() => q.queue.enqueue(entry)).not.toThrow();
+    expect(q.notBooked.map(e => e.ticketId), 'expected the unsaved result reported').toEqual([entry.ticketId]);
+    expect(q.sent).toEqual([]);
   });
 
   it('the retry timer doubles from 30 s to 30 min and starts again after progress', async () => {
