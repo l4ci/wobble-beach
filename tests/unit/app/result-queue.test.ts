@@ -163,23 +163,56 @@ describe('result queue', () => {
     const q = queueOf(r, a, kv, { fail: () => 'before' });
     for (let i = 0; i < MAX_QUEUE_ENTRIES; i++) q.queue.enqueue({ ...entry, ticketId: `t${i}` });
     q.queue.enqueue({ ...entry, ticketId: 'one-too-many' });
+    await q.queue.drain();
     expect(readResultQueue(kv).entries).toHaveLength(MAX_QUEUE_ENTRIES);
     expect(q.notBooked.map(e => e.ticketId), 'expected the refused result reported').toEqual(['one-too-many']);
     const big = memory(), b = queueOf(r, a, big, { fail: () => 'before' });
     b.queue.enqueue(entry);
     b.queue.enqueue({ ...entry, ticketId: 'huge', submission: { ...entry.submission, body: 'x'.repeat(MAX_QUEUE_BYTES) } });
+    await b.queue.drain();
     expect(readResultQueue(big).entries.map(e => e.ticketId)).toEqual([entry.ticketId]);
     expect(b.notBooked.map(e => e.ticketId)).toEqual(['huge']);
+  });
+
+  it('other accounts\' waiting results never make room short for the signed-in account: the count is per account, bytes evict theirs first', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    const q = queueOf(r, a, kv, { fail: () => 'before' });
+    for (let i = 0; i < MAX_QUEUE_ENTRIES; i++) q.queue.enqueue({ ...entry, accountId: 'other', ticketId: `o${i}`, expiresAt: r.now() + 60_000 + i });
+    q.queue.enqueue(entry);
+    expect(q.notBooked, 'expected room for the signed-in account').toEqual([]);
+    expect(readResultQueue(kv).entries.filter(e => e.accountId === a.id)).toHaveLength(1);
+    // Bytes: another account's oldest waiting result goes before the signed-in account's new one is refused.
+    const big = memory(), b = queueOf(r, a, big, { fail: () => 'before' });
+    const half = 'x'.repeat(MAX_QUEUE_BYTES / 2);
+    b.queue.enqueue({ ...entry, accountId: 'other', ticketId: 'old', expiresAt: r.now() + 1_000, submission: { ...entry.submission, body: half } });
+    b.queue.enqueue({ ...entry, accountId: 'other', ticketId: 'young', expiresAt: r.now() + 2_000, submission: { ...entry.submission, body: half.slice(1000) } });
+    b.queue.enqueue({ ...entry, ticketId: 'mine', submission: { ...entry.submission, body: 'x'.repeat(2000) } });
+    expect(b.notBooked).toEqual([]);
+    expect(readResultQueue(big).entries.map(e => e.ticketId), 'expected the other account\'s oldest evicted').toEqual(['young', 'mine']);
+  });
+
+  it('a result the queue cannot keep gets one direct send before it counts as not booked', async () => {
+    const { r, a, entry } = await setup();
+    const kv = memory();
+    const full: KeyValueStore = { ...kv, set: () => { throw new DOMException('quota', 'QuotaExceededError'); } };
+    const q = queueOf(r, a, full);
+    q.queue.enqueue(entry);
+    await q.queue.drain();
+    expect(await matchRows(r, a), 'expected the direct send to book the result').toHaveLength(1);
+    expect(q.booked).toEqual(['p1']);
+    expect(q.notBooked).toEqual([]);
   });
 
   it('a store that refuses the write reports the result at once instead of losing it silently', async () => {
     const { r, a, entry } = await setup();
     const kv = memory();
     const full: KeyValueStore = { ...kv, set: () => { throw new DOMException('quota', 'QuotaExceededError'); } };
-    const q = queueOf(r, a, full);
+    const q = queueOf(r, a, full, { fail: () => 'before' });
     expect(() => q.queue.enqueue(entry)).not.toThrow();
+    await q.queue.drain();
     expect(q.notBooked.map(e => e.ticketId), 'expected the unsaved result reported').toEqual([entry.ticketId]);
-    expect(q.sent).toEqual([]);
+    expect(q.sent).toHaveLength(1);   // the one direct send, which failed
   });
 
   it('the retry timer doubles from 30 s to 30 min and starts again after progress', async () => {

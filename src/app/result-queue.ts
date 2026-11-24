@@ -7,7 +7,8 @@ export interface ResultQueue {
   /**
    * Stores a result under the account that held the seat when the match began (`e.accountId`, captured then: a sign-out or an
    * account switch since does not move it), then drains. A ticket queued already is ignored. A result the queue cannot hold
-   * (full in count or bytes, or the store refused the write) is reported through `onNotBooked` at once, never lost silently.
+   * (its account's places are full, the bytes are full of its own, or the store refused the write) gets one direct send; only
+   * when that fails is it reported through `onNotBooked`, never lost silently.
    */
   enqueue(e: Omit<QueuedResult, 'state'>): void;
   /** Sends the signed-in account's results, one at a time; a call while a drain runs joins it. Never rejects. */
@@ -31,7 +32,7 @@ export interface ResultQueueDeps {
 
 export const RETRY_FIRST_MS = 30_000;
 export const RETRY_MAX_MS = 30 * 60_000;
-/** At most this many waiting results on the device, all accounts together: the server's open ticket limit per account. */
+/** At most this many waiting results per account on the device: the server's open ticket limit per account. */
 export const MAX_QUEUE_ENTRIES = 20;
 /** At most this many characters of the stored queue: a log is up to 1 MiB, and the saves share the browser's storage. */
 export const MAX_QUEUE_BYTES = 2_000_000;
@@ -103,7 +104,37 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   }
   function drain(): Promise<void> {
     if (!running) running = loop().finally(() => { running = null; });
-    return running;
+    return Promise.all([running, direct]).then(() => undefined);
+  }
+
+  const size = (entries: QueuedResult[]): number => JSON.stringify({ version: 1, entries }).length;
+  /**
+   * The queue with `entry` added, or null when it cannot hold it. The count is per account, so other accounts' waiting results
+   * never take the signed-in account's places. Over the byte bound, other accounts' entries go first, the one that expires first
+   * first; only then is `entry` refused.
+   */
+  function room(entries: QueuedResult[], entry: QueuedResult): QueuedResult[] | null {
+    if (entries.filter(x => x.accountId === entry.accountId).length >= MAX_QUEUE_ENTRIES) return null;
+    let next = [...entries, entry];
+    while (size(next) > MAX_QUEUE_BYTES) {
+      const others = next.filter(x => x.accountId !== entry.accountId);
+      if (!others.length) return null;
+      const oldest = others.reduce((o, x) => (x.expiresAt < o.expiresAt ? x : o));
+      next = next.filter(x => x !== oldest);
+    }
+    return next;
+  }
+  /** Direct sends of results the queue could not keep; `drain` waits for them too. */
+  let direct: Promise<void> = Promise.resolve();
+  /**
+   * A result the queue cannot keep gets one send of its own before it counts as not booked. A stored log (202 or `ticket-used`)
+   * counts as booked: the server settles it without this device. Another account's result is never sent under this session.
+   */
+  function lastTry(entry: QueuedResult): void {
+    direct = direct.then(async () => {
+      const step: Step = mine(entry) ? await submit(entry).catch((): Step => 'keep') : 'dropped';
+      if (step === 'booked' || step === 'pending') deps.onBooked(entry.profileId); else deps.onNotBooked(entry);
+    });
   }
 
   return {
@@ -111,9 +142,8 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
       const entry: QueuedResult = { ...e, state: 'queued' };
       const q = readResultQueue(kv);
       if (!q.entries.some(x => same(x, entry))) {
-        const next = { version: 1 as const, entries: [...evicted(q.entries), entry] };
-        const fits = next.entries.length <= MAX_QUEUE_ENTRIES && JSON.stringify(next).length <= MAX_QUEUE_BYTES;
-        if (!fits || !writeResultQueue(kv, next)) { deps.onNotBooked(entry); return; }
+        const next = room(evicted(q.entries), entry);
+        if (!next || !writeResultQueue(kv, { version: 1, entries: next })) { lastTry(entry); return; }
       }
       if (running) again = true;
       void drain();
