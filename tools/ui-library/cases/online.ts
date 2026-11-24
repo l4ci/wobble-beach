@@ -169,7 +169,7 @@ const overlayCases: LibraryCase[] = [
       { state: 'held', selector: '#op-note', text: key('online.pause.held', { n: 45 }), act: () => patchOnline({ pauseHeld: true }) },
       { state: 'can-end', selector: '#op-end:not([hidden]):not(:disabled)' },
     ], 'online-pause.ts'),
-  overlay('online-end', 'Online end · rematch, lost link, error and custom rules', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note; custom rules show no no-rewards notice.', ['end'],
+  overlay('online-end', 'Online end · rematch, lost link, error and custom rules', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note; custom rules show no no-rewards notice. A ranked match shows the rating row (ranked-rated): above the awards on desktop and in landscape; on a portrait phone (pick a Portrait or Narrow viewport) it moves to the sky under the score, so it never covers the painted stats lines (#1456).', ['end'],
     { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'ranked-rated'], [
       { state: 'rematch-available', selector: '#oe-rematch:not(:disabled):not([hidden])' },
       { state: 'ranked-no-rematch', selector: '#oe-rematch:disabled', act: () => patchOnline({ connectionAlive: true }, { ranked: true, rematch: { mine: false }, error: null }) },
