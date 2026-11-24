@@ -44,7 +44,7 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
     model.ctx.router.register(screen.def, screen.el); model.ctx.router.show('m-sub'); screen.render();
     screen.el.querySelector<HTMLButtonElement>('#weekly-event-toggle')!.click();
     // The real menu keyboard (gamepad and Escape reach it as menuAction) and the real Escape step, so the popup is proven against both.
-    const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router, () => menuBack({ router: model.ctx.router, tourDone: () => false, resumeGame() {} }));
+    const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router, () => menuBack({ router: model.ctx.router, tourDone: () => false }));
     window.__weeklyEventFixture = {
       rollover: () => { clock = weeklyEventAt(clock).endsAt; screen.render(); }, refresh: () => screen.render(),
       menuAction: action => keyboard.menuAction(action as never), leave: () => model.ctx.router.hide('m-sub'), enter: () => model.ctx.router.show('m-sub'),

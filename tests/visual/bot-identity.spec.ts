@@ -22,8 +22,9 @@ for (const mode of ['bot', 'bots'] as const) {
     await page.evaluate(() => document.fonts.ready);
     const assertTitleFits = async () => {
       const geometry = await page.evaluate(() => {
-        const title = document.querySelector('#m-vs')!.getBoundingClientRect(), options = document.querySelector('#m-step2 .setup')!.getBoundingClientRect();
-        const ink = [...document.querySelectorAll('#m-vs i, #m-vs em')].map(el => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); });
+        const title = document.querySelector('#m-vs')!.getBoundingClientRect(), options = document.querySelector('#m-step2 #m-game')!.getBoundingClientRect();
+        // The name's own box: a long name is clipped with an ellipsis (#1441), and a text range would still report the full, hidden width.
+        const ink = [...document.querySelectorAll('#m-vs .pl b')].map(el => el.getBoundingClientRect());
         return { titleBottom: title.bottom, optionsTop: options.top, left: Math.min(...ink.map(r => r.left)), right: Math.max(...ink.map(r => r.right)), width: innerWidth };
       });
       expect(geometry.titleBottom).toBeLessThanOrEqual(geometry.optionsTop - 4);
@@ -41,7 +42,7 @@ for (const mode of ['bot', 'bots'] as const) {
     }
     expect(initial.filter(b => b.name !== null)).toHaveLength(mode === 'bots' ? 2 : 1);
     for (const bot of initial.filter(b => b.name !== null)) {
-      await expect(page.locator('#m-vs')).toContainText(`${bot.name} (`);
+      await expect(page.locator('#m-vs .pl .pname b').filter({ hasText: bot.name! })).toHaveCount(1);   // name line; difficulty below (#1441)
       await expect(page.locator('#m-vs [data-icon="achievement:robot"] svg').first()).toBeVisible();
       expect(bot.storedSkin!.parts.length).toBeGreaterThanOrEqual(3);
     }
@@ -53,7 +54,7 @@ for (const mode of ['bot', 'bots'] as const) {
     for (const difficulty of [0, 1, 2]) {
       await page.locator('#c-diff .chip').nth(difficulty).click();
       const label = ['Leicht', 'Mittel', 'Schwer'][difficulty];
-      await expect(page.locator('#m-vs')).toContainText(`(${label})`);
+      await expect(page.locator('#m-vs .pl:last-child .pn > small')).toHaveText(label);
       expect(await looks()).toEqual(initial);
     }
     await page.click('#m-play');

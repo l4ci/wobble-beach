@@ -61,6 +61,16 @@ async function readable(page: Page, selector: string): Promise<void> {
   expect(bounds.textRect.bottom).toBeLessThanOrEqual(bounds.height);
 }
 
+/**
+ * Closes Settings with its Back button. A toast lies over Back on a 320×568 phone, and a press that it arrives under is lost:
+ * Settings stays open and Play hidden (#1461). No toast may stand there when Back is clicked.
+ */
+async function closeSettings(page: Page): Promise<void> {
+  const toasts = await page.locator('#toast .toast-item').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.title));
+  expect(toasts, 'a toast covers Settings Back').toEqual([]);
+  await page.click('#m-settings-back');
+}
+
 async function homeCopyClear(page: Page): Promise<void> {
   const geometry = await page.locator('#m-main-tagline').evaluate(el => {
     const overlaps = (selector: string, textOnly = false) => {
@@ -120,6 +130,15 @@ test('play box measurement waits for a late entrance animation @mobile', async (
   expect(await settledBox(page, '#m-playbig')).toEqual(resting);
 });
 
+/**
+ * The player preset with the hidden polyglot achievement already earned. The language switches below would earn it, and its
+ * toast arrives 600 ms later over Settings Back on a 320×568 phone for 4 s (#1461). Stats migrate from the profile's own copy.
+ */
+const POLYGLOT_PLAYER = {
+  ...PRESETS.player,
+  'bv.profiles': JSON.stringify((JSON.parse(PRESETS.player['bv.profiles']) as object[]).map(p => ({ ...p, stats: { secret: { polyglot: 1 } } }))),
+};
+
 for (const [random, en, de] of [
   [1 / 32, 'only for experienced LAN gamers', 'nur für erfahrene LAN-Gamer'],
   [3 / 32, 'like crack, but free', 'wie Crack, nur gratis'],
@@ -131,7 +150,7 @@ for (const [random, en, de] of [
     await page.addInitScript(({ preset, random }) => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
       Math.random = () => random;
-    }, { preset: PRESETS.player, random });
+    }, { preset: POLYGLOT_PLAYER, random });
     await page.goto('/dist/index.html');
     await settle(page);
     const tagline = page.locator('#m-main-tagline');
@@ -145,7 +164,7 @@ for (const [random, en, de] of [
     await page.click('#settings-button');
     await pickLang(page, 'German / Deutsch');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await page.click('#m-settings-back');
+    await closeSettings(page);
     await settle(page);
     await expect(tagline).toHaveText(de);
     await readable(page, '#m-main-tagline');
@@ -153,7 +172,7 @@ for (const [random, en, de] of [
     await page.click('#settings-button');
     await pickLang(page, 'English');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await page.click('#m-settings-back');
+    await closeSettings(page);
     await settle(page);
     await expect(tagline).toHaveText(en);
     // The pointer stays where Back was. The shorter tabbed Settings card puts Back over Play, and
@@ -180,7 +199,7 @@ for (const [random, en, de] of [
     await page.click('#settings-button');
     await pickLang(page, 'German / Deutsch');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await page.click('#m-settings-back');
+    await closeSettings(page);
     await page.click('#m-playbig');
     await settle(page);
     await expect(page.locator('#m-mode-subtitle')).toHaveText('… oder auch nicht, wenn du was Besseres vorhast.');

@@ -43,7 +43,7 @@ test('human profile and guest color pickers remain usable after bot setup @deskt
   await activate(page.locator('#inv-back'));
   await page.locator('#m-playbig').click();
   await page.locator('.modebtn[data-mode="bot"]').click();
-  await expect(page.locator('#m-vs i')).toHaveCSS('color', 'rgb(230, 57, 70)');
+  await expect(page.locator('#m-vs .pl').first().locator('.dot')).toHaveCSS('background-color', 'rgb(230, 57, 70)');
   // Local play is available on a touch device with a connected mouse, as in the setup scenarios.
   await page.evaluate(() => {
     const match = window.matchMedia.bind(window);
@@ -58,5 +58,5 @@ test('human profile and guest color pickers remain usable after bot setup @deskt
   const green = guest.locator('.sw button[title="Grün"]');
   await activate(green);
   await expect(green).toHaveClass(/\bon\b/);
-  await expect(page.locator('#m-vs em')).toHaveCSS('color', 'rgb(46, 204, 113)');
+  await expect(page.locator('#m-vs .pl').last().locator('.dot')).toHaveCSS('background-color', 'rgb(46, 204, 113)');
 });

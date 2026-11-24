@@ -84,6 +84,7 @@ leaderboard-hidden composition
 legal-links single-sheet-atom
 legal-page single-sheet-atom
 level-ring per-state-atom
+board-hosts per-state-atom
 menu-brand per-state-atom
 menu-button per-state-atom
 mode-select composition
@@ -224,6 +225,8 @@ setup-local-two composition
 setup-local-two-conflict composition
 setup-paused composition
 setup-tournament-match composition
+setup-vs-bot-names composition
+setup-vs-two-names composition
 shop-cat-ball composition
 shop-cat-ball-out-of-season composition
 shop-cat-body composition

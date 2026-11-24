@@ -101,6 +101,8 @@ export const itMenu = {
   'menu.setup.continue': 'Avanti',
   'menu.setup.header': 'PREPARA LA PARTITA',
   'menu.setup.headerPause': 'PREPARA LA PARTITA · PAUSA',
+  'menu.setup.lockedHint': 'Le regole non si possono cambiare a partita in corso.',
+  'menu.setup.backToPause': 'Torna alla pausa',
   'menu.setup.standard': 'Standard',
   'menu.setup.custom': 'Personalizzate',
   'menu.setup.speed.0': 'Lenta',

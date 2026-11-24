@@ -112,6 +112,8 @@ export const enMenu = {
   'menu.setup.continue': 'Resume',
   'menu.setup.header': 'MATCH SETUP',
   'menu.setup.headerPause': 'MATCH SETUP · PAUSED',
+  'menu.setup.lockedHint': "Rules can't be changed during a match.",
+  'menu.setup.backToPause': 'Back to pause',
   'menu.setup.standard': 'Standard',
   'menu.setup.custom': 'Custom',
   'menu.setup.speed.0': 'Slow',
