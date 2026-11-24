@@ -143,7 +143,7 @@ test('shared settings reserves the corner beside setup and pause titles in short
   const menu = (await page.locator('#menubtn').boundingBox())!;
   expect(menu.width).toBe(32); expect(menu.height).toBe(32);
   await page.click('#menubtn'); await finishAnimations(page);
-  await titleClear(page, '#m-pause .pausehead');
+  await titleClear(page, '#m-pause .ptitle');   // the pause is a board with its own ribbon (#1204)
 });
 
 

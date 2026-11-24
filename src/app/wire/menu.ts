@@ -41,7 +41,7 @@ export function buildMenu(h: MenuInputs): MenuGroup {
     core: h.core,
     router: h.routing.router,
     screens: () => ({ onboarding: h.profileScreens.onboarding, mainMenu: h.menuScreens.mainMenu, pauseMenu: h.menuScreens.pauseMenu, profile: h.profileScreens.profileScreen, tournamentSetup: h.menuScreens.tournamentSetup, settings: h.profileScreens.settingsScreen, matchSetup: h.menuScreens.matchSetup, onlineLobby: h.menuScreens.onlineLobby }),
-    resumeGame: h.match.session.resumeGame, pauseGame: h.match.session.pauseGame, releasePointerLock, resetInput: () => h.input.inputApi.resetAll(),
+    pauseGame: h.match.session.pauseGame, releasePointerLock, resetInput: () => h.input.inputApi.resetAll(),
     tiltDenied: () => h.input.inputApi.tilt.permission() === 'denied',
     menuEntered: () => { refreshQuests(true); h.account.saveConflictGate.menuEntered(); },
   });

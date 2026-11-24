@@ -37,7 +37,8 @@ const SCREEN_META = {
   'm-profile': { backButton: 'pf-back', brand: true, rerender: true },
   'm-quests-screen': { backButton: 'quest-close', directBack: true, brand: true, zoom: true, rerender: true },
   'm-stats': { backButton: 'st-back', brand: true, zoom: true, rerender: true },
-  'm-pause': {},
+  // The pause board's X resumes (#1204); Escape and pad B click it. Resuming is no history step.
+  'm-pause': { backButton: 'p-close', directBack: true },
   'm-news': { backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
   'm-notfound': { backButton: 'm-notfound-back', directBack: true, rerender: true },
   'm-shop': { backButton: 'shop-back', directBack: true, zoom: true, rerender: true },

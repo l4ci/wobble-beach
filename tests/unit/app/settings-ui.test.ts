@@ -79,3 +79,29 @@ it('Profile Close returns to the main menu on the bare menu without seeding Sett
   expect(f.show).not.toHaveBeenCalled();
   expect(f.target()).toBeNull();
 });
+
+it('marks the online pause card and measures the corner note so the card can end above it (#1204)', () => {
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  app.session.mode = 'online'; app.session.online.phase = 'paused-local';
+  const router = new ScreenRouter();
+  for (const id of ['m-settings', 'm-pause'] as const) router.register({ id, group: 'menu' }, { hidden: id !== 'm-pause' });
+  const toggle = vi.fn(), setProperty = vi.fn();
+  const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
+    target: () => null, clear() {}, retarget() {}, show() {} };
+  const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
+  const ui = createSettingsUi({ app, router, settings,
+    menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
+    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: screen, matchSetup: screen,
+    tournament: { ...screen, host: { hidden: true }, show() {} },
+    onlinePause: { ...screen, el: { getBoundingClientRect: () => ({ height: 53.2 }) } as unknown as HTMLElement },
+    controls: { update() {} }, pauseGame() {}, releaseInputs() {},
+    doc: { getElementById: () => ({ textContent: '' }), body: { classList: { toggle }, style: { setProperty } } } as unknown as Document,
+  });
+  ui.update();
+  expect(toggle).toHaveBeenCalledWith('settings-online-pause', false);   // the note keeps its corner: a toast may hold the top
+  expect(toggle).toHaveBeenLastCalledWith('pause-online-note', true);
+  expect(setProperty).toHaveBeenCalledWith('--settings-pause-height', '54px');
+  app.session.online.phase = 'playing';
+  ui.update();
+  expect(toggle).toHaveBeenLastCalledWith('pause-online-note', false);
+});

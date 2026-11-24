@@ -344,7 +344,7 @@ test('tracer Settings production composition, permission and paused participants
   await expect(preview(page).locator('#l-settings-dev1')).toHaveText('Ada');
   await expect(preview(page).locator('#c-settings-dev1 button:disabled')).not.toHaveCount(0);
   await preview(page).locator('#m-settings-back').click();
-  // #m-pause is a zero-height container in production; its absolutely positioned children carry the screen.
+  // The pause is a board on the game overlay host (#1204); Settings returns to it with Resume focused.
   await expect(preview(page).locator('#m-pause')).not.toHaveAttribute('hidden');
   await expect(preview(page).locator('#m-settings')).toBeHidden();
   await expect(preview(page).locator('#p-resume')).toBeVisible();

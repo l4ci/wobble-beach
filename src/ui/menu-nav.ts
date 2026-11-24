@@ -3,26 +3,24 @@ import { screenMeta, type ScreenId } from '../config/screens';
 import type { ScreenRouter } from './router';
 import type { ScreenHandle } from './screens/types';
 
-/** Was Esc in einer Ansicht tut: einen Button der Ansicht klicken, das Spiel fortsetzen oder nichts. */
-export type BackStep = { click: string } | 'resume' | null;
+/** Was Esc in einer Ansicht tut: den Zurück-Button der Ansicht klicken (in der Pause das X, das fortsetzt) oder nichts. */
+export type BackStep = { click: string } | null;
 
 /** Reine Zuordnung Ansicht → Esc-Schritt. `tourDone`: das Turnier ist vorbei (läuft es noch, bricht Esc nicht ab). */
 export function backStep(id: ScreenId | null, tourDone: boolean): BackStep {
   if (!id) return null;
-  if (id === 'm-pause') return 'resume';
   if (id === 'tour') return tourDone ? { click: 't-abort' } : null;
   const click = screenMeta(id).backButton;
   return click ? { click } : null;   // Hauptmenü / Onboarding: nichts
 }
 
 /** Esc = eine Ebene zurück: führt den Schritt der sichtbaren Ansicht aus. */
-export function menuBack(d: { router: ScreenRouter; tourDone(): boolean; resumeGame(): void }): void {
+export function menuBack(d: { router: ScreenRouter; tourDone(): boolean }): void {
   // An open modal dialog (the weekly event popup) takes Back first: it closes, the screen stays.
   const id = d.router.visible(), dialog = id ? document.getElementById(id)?.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])') : null;
   if (dialog) { dialog.dispatchEvent(new Event('dialog-close')); return; }
   const step = backStep(d.router.visible(), d.tourDone());
-  if (step === 'resume') d.resumeGame();
-  else if (step) $(step.click).click();
+  if (step) $(step.click).click();
 }
 
 export type ChipOwner = 'tour' | 'onboarding' | 'profile' | 'tournamentSetup' | 'settings' | 'onlineLobby' | 'matchSetup';
@@ -55,7 +53,7 @@ export function redrawAfterChipPick(screens: ChipScreens, el: { closest(sel: str
 export function outsideTapStep(id: ScreenId | null, tourDone: boolean): { click: string } | null {
   if (id === 'm-inventory' || id === 'm-pause') return null;
   const step = backStep(id, tourDone);
-  return step === 'resume' ? null : step;
+  return step;
 }
 
 export interface OutsideTap {

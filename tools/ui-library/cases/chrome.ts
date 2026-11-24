@@ -86,14 +86,15 @@ const pauseOverview: LibraryCase = {
 };
 const pauseActions: LibraryCase = {
   ...pauseMeta, id: 'pause-actions', title: 'Pause · resume, settings and leave labels',
-  description: `The four pause buttons. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
-  states: ['give-up', 'leave', 'end-game', 'resume', 'settings', 'stats'], obligations: [],
+  description: `The pause board (#1204): the X resumes like Escape, the footer holds the red leave button left of Resume, the body lists Settings, Stats and Quests. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
+  states: ['give-up', 'leave', 'end-game', 'resume', 'close', 'settings', 'stats'], obligations: [],
   capabilities: 'Real pause factory; clicks emit match.resume, settings.open, stats.show and match.toMainMenu.',
   expectations: [
-    { state: 'give-up', selector: '#p-main', text: key('menu.pause.giveUp') },
+    { state: 'give-up', selector: '.actions .left #p-main.danger', text: key('menu.pause.giveUp') },
     { state: 'leave', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode('over', 'bot') },
     { state: 'end-game', selector: '#p-main', text: key('menu.pause.endGame'), act: phaseAndMode(null, 'bots') },
-    { state: 'resume', selector: '#p-resume', role: 'button', text: key('menu.pause.resume') },
+    { state: 'resume', selector: '.actions #p-resume.primary', role: 'button', text: key('menu.pause.resume') },
+    { state: 'close', selector: '#m-pause .board > #p-close.pclose', role: 'button', text: key('menu.pause.resume') },
     { state: 'settings', selector: '#p-settings', role: 'button', text: key('menu.pause.settings') },
     { state: 'stats', selector: '#p-stats', role: 'button', text: key('menu.pause.stats') },
   ],
@@ -354,14 +355,16 @@ const pickerState = (state: 'closed' | 'open' | 'locked') => (): void => {
 };
 const reactionPickerTouch: LibraryCase = {
   id: 'reaction-picker-touch', presentation: 'atom', title: 'Touch controls · reaction picker', group: 'Controls',
-  description: 'The touch reaction opener above the jump button and the picker it opens: closed, open with an aimed emoji, and locked by the cooldown. The picker opens at the opener, so one thumb taps or slides to an emoji.',
+  description: 'The touch reaction opener above the jump button and the picker it opens: closed, open with an aimed reaction, and locked by the cooldown. The picker opens at the opener, so one thumb taps or slides to a reaction. Opener and slots show drawings (#1107); each slot is named by its reaction.',
   sources: [src(`${U}touch-sticks.ts`, 'mountTouchSticks', '#react-btn'), src(`${C}reaction-wheel.ts`, 'mountReactionWheel (touch)', '.reaction-wheel.touch')],
   owners: ['react-btn'], states: ['closed', 'open', 'locked'],
   obligations: ['The press, slide and release gesture belongs to src/app/reaction-controller.ts and its unit tests; the catalog shows the resulting views.'],
   capabilities: 'Real opener and real picker, anchored at the opener the way the reaction controller anchors it.',
   expectations: [
     { state: 'closed', selector: '#react-btn.reactbtn:not([hidden])', act: pickerState('closed') },
+    { state: 'closed', selector: '#react-btn > .inline-icon[data-icon="achievement:bubble"][aria-hidden=true] > svg' },
     { state: 'open', selector: '.reaction-wheel.touch:not([hidden]) .reaction-slot.on', act: pickerState('open') },
+    { state: 'open', selector: '.reaction-wheel.touch:not([hidden]) .reaction-slot.on[aria-label] > svg[aria-hidden=true]', role: 'menuitem' },
     { state: 'locked', selector: '.reaction-wheel.touch.locked .reaction-wait', act: pickerState('locked') },
   ],
   async mount({ card }) {
@@ -462,6 +465,42 @@ const levelRing: LibraryCase = {
   },
 };
 
+const boardHosts: LibraryCase = {
+  id: 'board-hosts', presentation: 'atom', title: 'Board · game overlay host beside the menu card', group: 'Controls',
+  description: 'The beach board of #1204 on the game overlay host, inside a menu card specimen so both hosts stand side by side: same panel, ribbon, X and footer rules (base.css, typography.css, controls.css share them between .cardwrap and .board). Narrow with the X (pause), default without an X (result, online end), wide without an X and without a footer (bracket body).',
+  sources: [src(`${C}board.ts`, 'boardHtml', '.board-host > .board')], owners: ['board-hosts'],
+  states: ['narrow', 'default', 'wide', 'title-text'], obligations: ['On screen the host fills the viewport over a dim; the specimen places it in the flow to show all sizes at once.'],
+  capabilities: 'Production boardHtml() and setBoardTitle() with sample body and footer markup.',
+  expectations: [
+    { state: 'narrow', selector: '[data-board="narrow"] .board.narrow:has(> .board-foot .primary) > .pclose', role: 'button' },
+    { state: 'default', selector: '[data-board="default"] .board:not(.narrow):not(.wide) > .board-foot', absent: '[data-board="default"] .pclose' },
+    { state: 'wide', selector: '[data-board="wide"] .board.wide > .board-body', absent: '[data-board="wide"] .board-foot' },
+    { state: 'title-text', selector: '[data-board="title-text"] .board > .ptitle > h1:not([data-i18n])', text: 'Lena gewinnt!' },
+  ],
+  async mount({ card }) {
+    const [{ boardHtml, setBoardTitle }, { applyI18n }] = await Promise.all([import('../../../src/ui/components/board'), import('../../../src/ui/i18n-dom')]);
+    const root = specimen(card, 'Board hosts');
+    const body = '<p>Lorem ipsum: the scrolling body of the board.</p>';
+    const foot = '<div class="left"><button class="danger" type="button">Aufgeben</button></div><button class="primary" type="button">Weiter</button>';
+    const boards = [
+      ['narrow', boardHtml({ id: 'lib-board-narrow', titleKey: 'menu.pause.title', size: 'narrow', close: { id: 'lib-board-close', labelKey: 'menu.pause.resume' }, body, foot })],
+      ['default', boardHtml({ id: 'lib-board-default', titleKey: 'menu.pause.title', body, foot })],
+      ['wide', boardHtml({ id: 'lib-board-wide', titleKey: 'menu.pause.title', size: 'wide', body })],
+      ['title-text', boardHtml({ id: 'lib-board-title', titleKey: 'menu.pause.title', body, foot })],
+    ] as const;
+    for (const [name, html] of boards) {
+      const cell = document.createElement('div'); cell.dataset.board = name; cell.style.margin = '40px 0'; cell.innerHTML = html;
+      const host = cell.firstElementChild as HTMLElement;
+      host.hidden = false; host.style.position = 'relative'; host.style.inset = 'auto'; host.style.minHeight = '220px';   // in the flow, not over the viewport
+      root.append(cell);
+    }
+    applyI18n(root);
+    // A title that changes per render (the result's winner, an online pause state) replaces the static key after the language pass.
+    setBoardTitle(root.querySelector<HTMLElement>('#lib-board-title')!, 'Lena gewinnt!');
+    applyI18n(root);   // a later language pass must keep it
+  },
+};
+
 const menuBrand: LibraryCase = {
   id: 'menu-brand', presentation: 'atom', title: 'Menu brand · logo behind the home and its cards', group: 'Screens',
   description: 'The persistent logo (LOGO_HTML wordmark with the spinning ball and tagline) outside the routed home screen: visible on home, kept inert behind home-backed cards, hidden on every other screen.',
@@ -489,5 +528,5 @@ let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').
 
 export const chrome: LibraryCase[] = [
   pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourDouble, tiltHud, gameOverButtons, gameOverAwards,
-  menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, menuBrand,
+  menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];

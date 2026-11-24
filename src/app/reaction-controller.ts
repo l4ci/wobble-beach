@@ -1,4 +1,4 @@
-import { REACTIONS } from '../config/reactions';
+import { REACTION_IDS } from '../config/reactions';
 import { aimToSlot } from '../game/reactions';
 import { localSide, reactionsAvailable, sendLocalReaction } from '../game/reaction-actions';
 import type { AppState } from '../game/state';
@@ -27,7 +27,7 @@ type Point = { pointerId: number; clientX: number; clientY: number };
 
 /**
  * Turns the input layer's reaction intents into wheel state and sends. Owns the touch button flow: the picker opens at
- * the button; tap an emoji, or press the button, slide onto an emoji and let go, to send; tap outside to cancel.
+ * the button; tap a reaction, or press the button, slide onto a reaction and let go, to send; tap outside to cancel.
  * Runs once per frame; the sim never sees any of it.
  */
 export function createReactionController(d: ReactionControllerDeps): { update(): void; pick(i: number, slot: number): void } {
@@ -53,7 +53,7 @@ export function createReactionController(d: ReactionControllerDeps): { update():
     const g = dragged(e);
     if (!g) return;
     drag = null;
-    // In the cooldown a release on an emoji does what a tap on it does: nothing; the picker keeps showing the wait.
+    // In the cooldown a release on a reaction does what a tap on it does: nothing; the picker keeps showing the wait.
     if (g.slot !== null && locked(g.i)) { d.intents[g.i].pick = null; return; }
     if (g.slot !== null) { pick(g.i, g.slot); return; }
     const r = d.button.getBoundingClientRect();
@@ -88,7 +88,7 @@ export function createReactionController(d: ReactionControllerDeps): { update():
         } else if (open[i] || r.released) {
           const slot = r.pick ?? aimToSlot(r.aim.x, r.aim.y);
           close(i); r.aim.x = 0; r.aim.y = 0; r.pick = null; r.released = false;
-          if (slot !== null && sendLocalReaction(d.app, i, REACTIONS[slot].id, now)) d.onSent?.();
+          if (slot !== null && sendLocalReaction(d.app, i, REACTION_IDS[slot], now)) d.onSent?.();
         }
       }
     },
