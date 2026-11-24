@@ -24,6 +24,7 @@ interface SettingsUiDeps {
   settings: SettingsHandle;
   mainMenu: ScreenHandle;
   onlineStatus: ScreenHandle;
+  matchSetup: ScreenHandle;
   tournament: TournamentOverlayHandle;
   onlinePause: ScreenHandle;
   controls: { update(state: { visible: boolean; disabled?: boolean; disabledReason?: string }): void };
@@ -53,6 +54,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
         d.menu.showContainer(); d.router.show(target.screen);
         if (target.screen === 'm-online-status') d.onlineStatus.render();
         title();
+        if (target.screen === 'm-step2') d.matchSetup.render();   // a card: its render writes the ribbon title back
         const screen = doc.getElementById(target.screen);
         if (screen) replay(screen, true);
       } else if (target.kind === 'tournament') {
@@ -101,7 +103,10 @@ export function createSettingsUi(d: SettingsUiDeps) {
     const withNote = !!d.settings.target() && containerVisible && (id === 'm-settings' || id === 'm-profile')
       && s.mode === 'online' && ONLINE_PAUSE_PHASES.includes(s.online.phase);
     doc.body.classList.toggle('settings-online-pause', withNote);
-    if (withNote) {
+    // The pause card (#1204) leaves the note in its corner, where no toast lands, and ends above it.
+    const pauseNote = containerVisible && id === 'm-pause' && s.mode === 'online' && ONLINE_PAUSE_PHASES.includes(s.online.phase);
+    doc.body.classList.toggle('pause-online-note', pauseNote);
+    if (withNote || pauseNote) {
       d.onlinePause.render();
       const height = Math.ceil(d.onlinePause.el.getBoundingClientRect().height) + 'px';
       if (height !== pauseBannerHeight) { pauseBannerHeight = height; doc.body.style.setProperty('--settings-pause-height', height); }

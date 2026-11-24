@@ -39,8 +39,9 @@ const screens = [
   { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '.online-card' },
   { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
-  { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#c-diff' },
-  { mode: '2p', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#m-slots .slot:last-child' },
+  // Match setup is a card (#1441): the card scrolls inside #cardwrap, the VS bar heads it and its X is the back control.
+  { mode: 'bot', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#c-diff', back: '#m-back' },
+  { mode: '2p', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#m-slots .slot:last-child', back: '#m-back' },
   { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', first: '.row', last: '#t-players .slot:last-child' },
 ];
 
@@ -51,27 +52,27 @@ for (const mode of ['bot', '2p', 'tournament']) {
     await openPlay(page);
     await page.click(`.modebtn[data-mode="${mode}"]`);
     const root = page.locator(mode === 'tournament' ? '#m-tour' : '#m-step2');
-    // Both pre-fix and fixed layouts are measured against their actual scrolling element.
+    // Measured against the actual scrolling element: the tournament's .setup-flow (or .setup), the match-setup card itself (#1441).
     const scroller = async () => root.evaluate(el => {
       const flow = el.querySelector<HTMLElement>('.setup-flow');
-      const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : el.querySelector<HTMLElement>('.setup')!;
+      const area = el.id === 'm-step2' ? el as HTMLElement : flow && getComputedStyle(flow).display !== 'contents' ? flow : el.querySelector<HTMLElement>('.setup')!;
       return { height: area.clientHeight, scrollHeight: area.scrollHeight };
     });
     async function revealAndCheck(target: Locator) {
       await target.evaluate(el => {
-        const root = el.closest('#m-step2,#m-tour')!;
+        const root = el.closest<HTMLElement>('#m-step2,#m-tour')!;
         const flow = root.querySelector<HTMLElement>('.setup-flow');
-        const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const area = root.id === 'm-step2' ? root : flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
         area.scrollTop += control.top - bounds.top - (bounds.height - control.height) / 2;
       });
       await expect.poll(() => target.evaluate(el => {
         window.__tick(1);
-        const root = el.closest('#m-step2,#m-tour')!;
+        const root = el.closest<HTMLElement>('#m-step2,#m-tour')!;
         const flow = root.querySelector<HTMLElement>('.setup-flow');
-        const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const area = root.id === 'm-step2' ? root : flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
-        const back = root.querySelector('.back')!.getBoundingClientRect();
+        const back = root.querySelector('.back, .pclose')!.getBoundingClientRect();
         const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
         const hit = document.elementFromPoint(control.left + control.width / 2, control.top + control.height / 2);
         return control.top >= Math.max(bounds.top, back.bottom, settings.bottom) && control.bottom <= Math.min(bounds.bottom, innerHeight)
@@ -91,7 +92,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
       await revealAndCheck(option);
       await option.click();
       await expect(option).toHaveClass(/\bon\b/);
-      const last = root.locator('.setup button:visible:enabled:not([aria-disabled="true"])').last();
+      const last = root.locator(`${mode === 'tournament' ? '.setup' : ':scope > :is(.sect,.slots)'} button:visible:enabled:not([aria-disabled="true"])`).last();
       const players = await root.locator('#t-players > .slot:not(.add)').count();
       await revealAndCheck(last);
       // A native click must reach the final control. Sensor choices can legitimately
@@ -104,7 +105,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
       await expect(page.locator('html')).toHaveAttribute('data-short-setup-click', 'received');
       if (mode === 'tournament') await expect(root.locator('#t-players > .slot:not(.add)')).toHaveCount(players + 1);
       // The bottom action is in the same reachable scroll surface, clear of the toolbar.
-      await revealAndCheck(root.locator(':scope .go').last());
+      await revealAndCheck(root.locator(mode === 'tournament' ? ':scope .go' : '#m-play').last());
     }
   });
 }
@@ -153,9 +154,10 @@ test('header flow: visible content follows the complete title at every height @d
         await page.setViewportSize({ width, height });
         await settle(page);
         const geometry = await page.locator(screen.root).evaluate((root, s) => {
-          const title = root.querySelector(s.title)!.getBoundingClientRect();
+          // Reset the scroll before reading the title: the match-setup card scrolls its VS bar with the rows (#1441).
           const content = root.querySelector<HTMLElement>(s.content)!;
           content.scrollTop = 0;
+          const title = root.querySelector(s.title)!.getBoundingClientRect();
           const firstElement = root.querySelector(s.first)!;
           const first = firstElement.getBoundingClientRect();
           const scroll = content.getBoundingClientRect();
@@ -182,7 +184,7 @@ test('header flow: visible content follows the complete title at every height @d
               toggleHit: hit === toggle || toggle.contains(hit),
             };
           }
-          const back = root.querySelector('.back')!.getBoundingClientRect();
+          const back = root.querySelector(s.back ?? '.back')!.getBoundingClientRect();
           const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
           const walker = document.createTreeWalker(root.querySelector(s.title)!, NodeFilter.SHOW_TEXT);
           const ink: DOMRect[] = [];
@@ -225,13 +227,13 @@ test('header flow: visible content follows the complete title at every height @d
   console.log(`HEADER-MEASUREMENTS ${info.project.name} ${JSON.stringify(measurements)}`);
 });
 
-test('match titles: desktop shares a size and fits long names without changing compact type @desktop @mobile', async ({ page }, info) => {
+test('match titles: the VS bar keeps one size for bot and human sides, one name line with its mark, and fits inside the board @desktop @mobile', async ({ page }, info) => {
   await boot(page);
   await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
   const measurements: object[] = [];
   for (const locale of ['de', 'en']) {
-    for (const [width, height] of [[1280, 800], [1024, 768], [844, 390], [390, 844]]) {
+    for (const [width, height] of [[1280, 800], [1024, 768], [844, 390], [390, 844], [375, 667], [320, 568]]) {
       await page.setViewportSize({ width, height });
       await settle(page);
       const sizes: number[] = [];
@@ -240,43 +242,39 @@ test('match titles: desktop shares a size and fits long names without changing c
       for (const bot of [true, false]) {
         const geometry = await page.locator('#m-vs').evaluate((el, args) => {
           el.classList.toggle('bot-vs', args.bot);
-          // Where the title font puts its baseline in a line of pure text: a zero-size inline-block sits on it.
-          el.innerHTML = '<i><span style="display:inline-block;width:0;height:0"></span>BeachVolleyPlayerX</i><small>Match setup</small>';
-          const style = getComputedStyle(el);
-          const lineHeight = parseFloat(style.lineHeight);
-          const textAbove = el.querySelector('span')!.offsetTop - parseFloat(style.paddingTop); // offsetTop ignores the title's rotate(-3deg)
-          el.innerHTML = `<i>${'BeachVolleyPlayerX'}</i> vs <em>${args.bot ? '<span class="inline-icon" data-icon="achievement:robot"></span> ' : ''}${'BeachVolleyPlayerX'}${args.bot ? ` (${args.locale === 'de' ? 'Schwer' : 'Medium'})` : ''}</em><small>Match setup</small>`;
-          // Decision of 2026-11-23 on #1107 (accept the growth): the drawn robot is an inline-block 1em tall, lowered by its
-          // vertical-align (-.125em), and reaches above the text's half of the line-height, so the one line grows by about 5 px
-          // (41.7 instead of 36.6 at 1280x800). A single line is the text's part above the baseline or each mark's, whichever
-          // is taller, plus the same below; a wrap to a second line still fails.
-          let above = textAbove, below = lineHeight - textAbove;
-          for (const mark of el.querySelectorAll<HTMLElement>('.inline-icon')) {
-            const markStyle = getComputedStyle(mark);
-            const drop = -parseFloat(markStyle.verticalAlign);
-            above = Math.max(above, parseFloat(markStyle.height) - drop);
-            below = Math.max(below, drop);
-          }
-          const title = el.getBoundingClientRect();
-          const names = [...el.querySelectorAll('i,em')].map(name => { const r = document.createRange(); r.selectNodeContents(name); return r.getBoundingClientRect(); });
-          return { size: parseFloat(getComputedStyle(el).fontSize), gap: document.querySelector('#m-step2 .setup')!.getBoundingClientRect().top - title.bottom,
-            left: Math.min(...names.map(r => r.left)), right: Math.max(...names.map(r => r.right)),
-            height: el.clientHeight, singleLineHeight: above + below + el.querySelector<HTMLElement>('small')!.offsetHeight + 6 };
+          // The markup match-setup.ts renders (#1441): mark + name on one line, level or difficulty below.
+          const plate = (mark: string, name: string, detail: string) => `<span class="pl"><i class="dot" style="background:#e63946"></i><span class="pn"><span class="pname"><span class="inline-icon" data-icon="${mark}"></span><b>${name}</b></span><small>${detail}</small></span></span>`;
+          const right = args.bot ? plate('achievement:robot', 'Asynchroner Prakti', args.locale === 'de' ? 'Mittel' : 'Medium') : plate('flag:NL', 'BeachVolleyPlayerX', 'Lv 12');
+          el.innerHTML = `${plate('flag:DE', 'Volker', 'Lv 1')}<span class="vsx">vs</span>${right}`;
+          const bar = el.getBoundingClientRect(), board = document.querySelector('#cardwrap')!.getBoundingClientRect();
+          const plates = [...el.querySelectorAll('.pl')].map(pl => {
+            const name = pl.querySelector('.pname b')!, range = document.createRange(); range.selectNodeContents(name);
+            const nameBox = name.getBoundingClientRect(), mark = pl.querySelector('.pname .inline-icon')!.getBoundingClientRect(), detail = pl.querySelector('small')!.getBoundingClientRect();
+            const lines = new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size;
+            const markMid = (mark.top + mark.bottom) / 2;
+            return { lines, markOnNameLine: markMid > nameBox.top && markMid < nameBox.bottom && mark.right <= nameBox.left + 1, detailBelow: detail.top >= nameBox.bottom - 1,
+              box: pl.getBoundingClientRect() };
+          });
+          return { size: parseFloat(getComputedStyle(el.querySelector('.pl b')!).fontSize), gap: document.querySelector('#m-step2 #m-game')!.getBoundingClientRect().top - bar.bottom,
+            left: Math.min(...plates.map(p => p.box.left)), right: Math.max(...plates.map(p => p.box.right)), boardLeft: board.left, boardRight: board.right,
+            overflow: el.scrollWidth - el.clientWidth, lines: plates.map(p => p.lines), markOnNameLine: plates.map(p => p.markOnNameLine), detailBelow: plates.map(p => p.detailBelow) };
         }, { bot, locale });
         sizes.push(geometry.size); gaps.push(geometry.gap);
-        fits.push(geometry.height <= geometry.singleLineHeight + 1 && geometry.left >= 0 && geometry.right <= width);
-        if (!process.env.MEASURE_HEADERS && width > 700 && height > 600) {
-          expect(geometry.size).toBeGreaterThan(26);
-          expect(geometry.size).toBeLessThan(86);
-          expect(geometry.height).toBeLessThanOrEqual(geometry.singleLineHeight + 1);
-          expect(geometry.left).toBeGreaterThanOrEqual(0);
-          expect(geometry.right).toBeLessThanOrEqual(width);
+        fits.push(geometry.left >= geometry.boardLeft && geometry.right <= geometry.boardRight && geometry.overflow <= 0);
+        if (!process.env.MEASURE_HEADERS) {
+          const at = `${locale} ${width}x${height} ${bot ? 'bot' : '2p'}`;
+          expect(geometry.lines, `${at}: each name on one line`).toEqual([1, 1]);
+          expect(geometry.markOnNameLine, `${at}: the mark sits on the name line, before the name`).toEqual([true, true]);
+          expect(geometry.detailBelow, `${at}: level or difficulty on its own line below the name`).toEqual([true, true]);
+          expect(geometry.left, at).toBeGreaterThanOrEqual(Math.max(0, geometry.boardLeft));
+          expect(geometry.right, at).toBeLessThanOrEqual(Math.min(width, geometry.boardRight));
+          expect(geometry.overflow, at).toBeLessThanOrEqual(0);
+          expect(geometry.gap, at).toBeGreaterThanOrEqual(0);
         }
       }
       measurements.push({ locale, width, height, sizes, gaps, fits });
       if (!process.env.MEASURE_HEADERS) {
-        if (width > 700 && height > 600) expect(sizes[0]).toBe(sizes[1]);
-        else { expect(sizes[0]).toBe(20); expect(sizes[1]).toBeCloseTo(34, 4); }
+        expect(sizes[0]).toBe(sizes[1]);
         expect(Math.abs(gaps[0] - gaps[1])).toBeLessThan(1);
       }
     }

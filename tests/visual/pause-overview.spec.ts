@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
-import { finishAnimations } from './scenarios';
+import { SCENARIOS, finishAnimations } from './scenarios';
+import { buildUrl, openScenario } from './scenario-page';
+import { waitForRealFrames } from './wait-for-state';
 import { openPlay } from './menu-entry';
 
 for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wraps long names and returns through Settings (${lang}) @desktop @mobile`, async ({ page }) => {
@@ -35,9 +37,9 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
     await page.setViewportSize(size);
     await expect.poll(() => page.evaluate(() => { window.__tick(1); return [document.body.clientWidth, document.body.clientHeight]; })).toEqual([size.width, size.height]);
     const geometry = await page.evaluate(() => {
-      const overview = document.getElementById('p-overview')!, actions = document.querySelector('#m-pause .plist')!, content = document.querySelector('#m-pause .pause-content')!;
+      const overview = document.getElementById('p-overview')!, actions = document.querySelector('#m-pause .pause-list')!, content = document.querySelector('#m-pause .board-body')!;
       const a = overview.getBoundingClientRect(), b = actions.getBoundingClientRect();
-      return { titleBottom: document.querySelector('#m-pause .pausehead')!.getBoundingClientRect().bottom, contentTop: content.getBoundingClientRect().top + 16, overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+      return { titleBottom: document.querySelector('#m-pause .ptitle')!.getBoundingClientRect().bottom, contentTop: content.getBoundingClientRect().top + 16, overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
         widths: [overview, content, ...overview.querySelectorAll('strong,dd')].map(el => [el.scrollWidth, el.clientWidth]), actionBounds: [...actions.querySelectorAll('button')].map(el => { const r = el.getBoundingClientRect(); return [r.left, r.right]; }), bodyWidth: document.body.scrollWidth, width: innerWidth };
     });
     expect(geometry.overlap).toBe(false);
@@ -54,6 +56,35 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   await expect(page.locator('#p-resume')).toBeFocused();
   await expect(overview.locator('strong')).toHaveText([first, second]);
   await page.click('#p-resume'); await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#menu')).toBeHidden();   // the pause card must not keep the closed menu on screen (#1204)
   await page.keyboard.press('Escape'); await page.click('#p-main');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+});
+
+/** The board takes the height its content needs (#1204 review): with room, no pause button is cut and nothing scrolls; only a short screen scrolls the body, behind its fade. */
+for (const [name, tag, scrolls] of [['pause-custom-portrait', '@mobile', false], ['pause-custom-compact', '@desktop', true]] as const) test(`pause board fits its content, ${name} ${tag}`, async ({ browser }, info) => {
+  const s = SCENARIOS.find(x => x.name === name)!;
+  const { context, page } = await openScenario(browser, info, s, buildUrl(s));
+  try {
+    await waitForRealFrames(page, 3);   // the scroll fade follows the resize in a real frame, as before the screenshot
+    const g = await page.evaluate(() => {
+      const body = document.querySelector<HTMLElement>('#m-pause .board-body')!, foot = document.querySelector<HTMLElement>('#m-pause .board-foot')!;
+      const b = body.getBoundingClientRect(), f = foot.getBoundingClientRect();
+      const shadow = (el: Element) => Math.max(0, ...[...getComputedStyle(el).boxShadow.matchAll(/(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g)].map(m => Number(m[2]) + Number(m[3])));
+      return { scroll: body.scrollHeight, client: body.clientHeight, fade: body.dataset.fade ?? '', bodyTop: b.top, bodyBottom: b.bottom, footTop: f.top, footBottom: f.bottom,
+        list: [...body.querySelectorAll('.pause-list .btn')].map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom + shadow(el) }; }),
+        footButtons: [...foot.querySelectorAll('button')].map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }) };
+    });
+    expect(g.footTop, 'the footer sits below the body, never over it').toBeGreaterThanOrEqual(g.bodyBottom - 0.5);
+    for (const r of g.footButtons) { expect(r.top).toBeGreaterThanOrEqual(g.footTop); expect(r.bottom).toBeLessThanOrEqual(g.footBottom); }
+    if (scrolls) {
+      expect(g.scroll).toBeGreaterThan(g.client);
+      expect(g.fade.split(' ')).toContain('b');
+    } else {
+      expect(g.scroll, 'the body does not scroll when the viewport has room').toBeLessThanOrEqual(g.client);
+      for (const r of g.list) { expect(r.top).toBeGreaterThanOrEqual(g.bodyTop); expect(r.bottom, 'button and its shadow inside the body').toBeLessThanOrEqual(g.bodyBottom); }
+    }
+  } finally {
+    await context.close();
+  }
 });

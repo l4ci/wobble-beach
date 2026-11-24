@@ -695,9 +695,11 @@ function account4(): Obligation[] {
     at(M, 'control:button#admin-accounts-next', 'next account page', ['ready', 'last-page', 'loading', 'denied'], ['admin-accounts']),
   // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
   at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
+  at(`${C}board.ts`, 'ui-module', 'board on the game overlay host', ['narrow', 'default', 'wide', 'title-text'], ['board-hosts']),
+  ...same(`${C}board.ts`, 'BoardOptions.size', ['narrow', 'wide'], 'board size', 'board-hosts'),
   at(`${C}scroll-fade.ts`, 'ui-module', 'scroll fade', ['fade-top', 'fade-mid', 'fade-end'], ['panel-fade']),
   at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-locale-review']),
-  at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin']),
+  at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause', 'close-x', 'close-to-pause', 'close'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin', 'setup-bot', 'setup-paused', 'pause-actions']),
     at(R, 'screen:m-replays', 'replays screen', ['empty', 'one', 'long', 'playable'], ['replays-empty', 'replays-one', 'replays-long', 'replays-list']),
     at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
     at(R, 'control:button.btn@2', 'replay share button', ['ok', 'checksum', 'invalid', 'clipboard-denied', 'too-large', 'try-later'], ['replays-verdict', 'replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
@@ -911,8 +913,7 @@ export const obligations: readonly Obligation[] = [
   ...(['offline', 'unreachable'] as const).map(reach => at('src/config/online-view.ts', `state:OnlineReach.${reach}`, 'online card reach', [reach], [`online-card-${reach}`])),
 
   // --- Match setup ---
-  at(`${U}match-setup.ts`, 'screen:m-step2', 'setup screen', ['bot', 'bots', 'local-two', 'tournament-match', 'custom-rules'], ['setup-bot', 'setup-bots', 'setup-local-two', 'setup-tournament-match', 'setup-custom-rules']),
-  at(`${U}match-setup.ts`, 'control:button#m-back', 'back button', ['regular-rules'], ['setup-bot']),
+  at(`${U}match-setup.ts`, 'screen:m-step2', 'setup screen', ['bot', 'bots', 'local-two', 'tournament-match', 'custom-rules', 'vs-name-line', 'vs-detail-line', 'vs-two-names'], ['setup-bot', 'setup-bots', 'setup-local-two', 'setup-tournament-match', 'setup-custom-rules', 'setup-vs-bot-names', 'setup-vs-two-names']),
   ...[1, 2].flatMap(i => [
     at(`${U}match-setup.ts`, `control:button#pf-edit${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
     at(`${U}match-setup.ts`, `control:button#pf-detach${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
@@ -1160,10 +1161,11 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-account-signed-in', 'account-signed-in'),
   // mode select and setup
   kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('online-card-lookup', 'lookup-pending'), kase('online-card-signed-out', 'signed-out'), kase('online-card-accounts-off', 'accounts-off'), kase('online-card-unreachable', 'unreachable', 'retried'), kase('online-card-offline', 'offline'), kase('online-card-search-running', 'search-running'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
-  kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
+  kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
-  kase('setup-paused', 'paused-resume'),
+  kase('setup-paused', 'paused-resume', 'locked-hint', 'close-to-pause'),
+  kase('setup-vs-bot-names', 'vs-name-line', 'vs-detail-line'), kase('setup-vs-two-names', 'vs-two-names'),
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow', 'turbo'),
   kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
   // profile, credits, wardrobe, shop
@@ -1234,7 +1236,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('online-quick-bar', 'searching', 'found'),
   // chrome, online AFK and canvas
   kase('pause-overview', 'bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'),
-  kase('pause-actions', 'give-up', 'leave', 'end-game', 'resume', 'settings', 'stats'), kase('pause-online', 'online-leave'),
+  kase('pause-actions', 'give-up', 'leave', 'end-game', 'resume', 'close', 'settings', 'stats'), kase('pause-online', 'online-leave'),
   kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start', 'pad-focus'),
   kase('tournament-conflict', 'input-conflict', 'start-disabled'), kase('tournament-finished', 'finished', 'podium', 'stats-box', 'again', 'to-menu'),
   kase('tournament-double', 'losers-bracket', 'grand-final'),
@@ -1244,7 +1246,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('menu-button', 'menu', 'in-match', 'close', 'hidden'), kase('touch-sticks', 'sticks', 'jump-button'), kase('reaction-picker-touch', 'closed', 'open', 'locked'),
   kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'off'),
   kase('navigation-leave', 'open', 'stay', 'leave', 'closed'), kase('menu-brand', 'home', 'behind-card', 'hidden'),
-  kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'),
+  kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'), kase('board-hosts', 'narrow', 'default', 'wide', 'title-text'),
   kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
   kase('online-turn-unavailable', 'relay-unavailable'),
   kase('online-end-ranked', 'ranked-again'),

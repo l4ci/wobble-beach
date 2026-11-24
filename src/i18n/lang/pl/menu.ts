@@ -112,6 +112,8 @@ export const plMenu = {
   'menu.setup.continue': "Dalej",
   'menu.setup.header': "USTAWIENIA MECZU",
   'menu.setup.headerPause': "USTAWIENIA MECZU · PAUZA",
+  'menu.setup.lockedHint': 'Zasad nie można zmienić w trakcie meczu.',
+  'menu.setup.backToPause': 'Wróć do pauzy',
   'menu.setup.standard': "Standardowe",
   'menu.setup.custom': "Własne zasady",
   'menu.setup.speed.0': "Wolno",

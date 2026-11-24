@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../../src/i18n';
-import { accessibleParticipantLabel, participantLabel, showLocalIdentity } from '../../../src/profile/participant-label';
+import { accessibleParticipantLabel, participantLabel, participantLines, showLocalIdentity } from '../../../src/profile/participant-label';
 
 const on = { showLevel: true }, purist = { showLevel: false };
 afterEach(() => setLang('de'));
@@ -80,4 +80,24 @@ describe('showLocalIdentity', () => {
     ['2p', [true, true], true], ['2p', [true, false], false], ['bot', [false], false], ['bot', [true], true],
     ['online', [false, false], true], ['tournament', [true, false], true], ['bots', [], true],
   ] as const)('%s %j -> %s', (mode, has, want) => { expect(showLocalIdentity(mode, has)).toBe(want); });
+});
+
+describe('participantLines (VS bar: name line and detail line, #1441)', () => {
+  it('splits a human into flag + name and the level as its own line', () => {
+    expect(participantLines({ kind: 'human', name: 'Volker', country: 'DE', level: 1 }, on)).toEqual({ mark: { kind: 'flag', code: 'DE' }, name: 'Volker', detail: 'Lv 1' });
+    expect(participantLines({ kind: 'human', name: 'Gast', country: null, level: null }, on)).toEqual({ mark: { kind: 'flag', code: 'XX' }, name: 'Gast', detail: 'Lv —' });
+  });
+  it('bot: robot + name, difficulty as detail', () => {
+    expect(participantLines({ kind: 'bot', name: 'Asynchroner Prakti', difficulty: 1 }, on)).toEqual({ mark: { kind: 'bot' }, name: 'Asynchroner Prakti', detail: 'Mittel' });
+  });
+  it('no detail line in Purist or for a profile-less local side', () => {
+    expect(participantLines({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, purist).detail).toBeNull();
+    expect(participantLines({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, { showLevel: true, showIdentity: false })).toEqual({ mark: null, name: 'Volker', detail: null });
+  });
+  it('joins back to the one-line label', () => {
+    for (const p of [{ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, { kind: 'bot', name: 'Bob', difficulty: 0 }] as const) {
+      const l = participantLines(p, on);
+      expect(participantLabel(p, on)).toEqual({ mark: l.mark, text: `${l.name} (${l.detail})` });
+    }
+  });
 });

@@ -103,6 +103,8 @@ export const ctxMenu = {
   'menu.setup.continue': 'Button that moves to the next step of setup (to tournament setup). Mixed case, not the same as "resume". Keep under 12 characters.',
   'menu.setup.header': 'Screen heading of match setup. Upper case. Keep under 20 characters.',
   'menu.setup.headerPause': 'Screen heading of match setup when opened from the pause menu; keep the " · " separator. Upper case. Keep under 28 characters.',
+  'menu.setup.lockedHint': 'Hint above the locked rule rows of match setup when it is opened from the pause menu; a lock icon marks each locked row. One short sentence.',
+  'menu.setup.backToPause': 'Accessible name of the close X on match setup opened from the pause menu; it returns to the pause. Not shown as text. Keep under 24 characters.',
   'menu.setup.standard': 'Preset button on match setup: default rules. Keep under 14 characters.',
   'menu.setup.custom': 'Preset button on match setup that reveals custom rule rows. Use plain text; a drawn icon appears beside the label. Keep under 20 characters.',
   'menu.setup.speed.0': 'Speed option button: slowest. Use plain text; a drawn icon appears beside the label. Keep under 14 characters.',

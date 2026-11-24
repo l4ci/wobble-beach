@@ -9,22 +9,24 @@ import { botDifficultyName } from '../../profile/bot-label';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { changedRuleRows, customSpeedKey } from '../components/custom-rule-rows';
+import { boardHtml } from '../components/board';
 import { insertScreen, type ScreenHandle } from './types';
 
-const HTML = `<div id="m-pause" hidden>
-    <div class="pausebg"></div>
-    <div class="pausehead head fly" data-i18n="menu.pause.title"></div>
-    <div class="pause-content">
-    <section id="p-overview" data-i18n-aria-label="menu.setup.players"></section>
-    <div class="plist">
-      <button class="fly d1" id="p-resume" data-i18n="menu.pause.resume"></button>
-      <button class="fly d2" id="p-settings" data-i18n="menu.pause.settings"></button>
-      <button class="fly d3" id="p-stats" data-i18n="menu.pause.stats"></button>
-      <button class="fly d4" id="p-quests" data-i18n="quests.title"></button>
-      <button class="fly d4 dim" id="p-main"></button>
-    </div>
-    </div>
-  </div>`;
+const HTML = boardHtml({
+  id: 'm-pause', titleKey: 'menu.pause.title', size: 'narrow',
+  // The X is the pause's registered back button (config/screens.ts): Escape and pad B click it, it resumes.
+  close: { id: 'p-close', labelKey: 'menu.pause.resume' },
+  body: `<div class="pause-board">
+        <section id="p-overview" data-i18n-aria-label="menu.setup.players"></section>
+        <div class="pause-list">
+          <button class="btn" id="p-settings" type="button" data-i18n="menu.pause.settings"></button>
+          <button class="btn" id="p-stats" type="button" data-i18n="menu.pause.stats"></button>
+          <button class="btn" id="p-quests" type="button" data-i18n="quests.title"></button>
+        </div>
+      </div>`,
+  foot: `<div class="left"><button id="p-main" class="danger" type="button"></button></div>
+        <button id="p-resume" class="primary" type="button" data-i18n="menu.pause.resume"></button>`,
+});
 
 /** Zuschauer beenden das Spiel; nach einem menschlichen Match gibt es nichts mehr aufzugeben. */
 export function pauseMainLabel(phase: string, mode: GameMode): string {
@@ -50,11 +52,14 @@ export interface PausePorts {
   session: Pick<SessionView, 'mode' | 'pausedFrom'>;
 }
 
+/** Mounts the pause as a narrow board on the game overlay host in #menu (#1204): own ribbon, the X (= resume), footer. */
 export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
   applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode);
   $('p-quests').addEventListener('click', () => { ctx.actions.showQuests('pause', $('p-quests')); });
   $('p-resume').addEventListener('click', ctx.actions.resumeGame);
+  // The X is the registered back button (Escape and pad B click it, #1204); like every back button it owns its action.
+  $('p-close').addEventListener('click', ctx.actions.resumeGame);
   $('p-settings').addEventListener('click', ctx.actions.showSettings);
   $('p-stats').addEventListener('click', () => ctx.actions.showStats('pause', 'stats'));
   $('p-main').addEventListener('click', () => {
