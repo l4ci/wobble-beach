@@ -24,6 +24,7 @@ interface SettingsUiDeps {
   settings: SettingsHandle;
   mainMenu: ScreenHandle;
   onlineStatus: ScreenHandle;
+  matchSetup: ScreenHandle;
   tournament: TournamentOverlayHandle;
   onlinePause: ScreenHandle;
   controls: { update(state: { visible: boolean; disabled?: boolean; disabledReason?: string }): void };
@@ -53,6 +54,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
         d.menu.showContainer(); d.router.show(target.screen);
         if (target.screen === 'm-online-status') d.onlineStatus.render();
         title();
+        if (target.screen === 'm-step2') d.matchSetup.render();   // a card: its render writes the ribbon title back
         const screen = doc.getElementById(target.screen);
         if (screen) replay(screen, true);
       } else if (target.kind === 'tournament') {

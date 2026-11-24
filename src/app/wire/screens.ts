@@ -125,7 +125,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   h.match.debug.attach({ addNews: entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); } });
   h.routing.menuBrandSlot.bind(createMenuBrand($('m-brand'), menuEl));
   const modeSelect = mountModeSelect(menuEl, h.context.uiCtx);
-  const matchSetup = mountMatchSetup(menuEl, h.context.uiCtx);
+  const matchSetup = mountMatchSetup($('cardwrap'), h.context.uiCtx);   // a card (#1441)
   const onlineLobby = mountOnlineLobby(menuEl, h.context.uiCtx);
   const onlineStatus = mountOnlineStatus(menuEl, h.context.uiCtx);
   const tournamentSetup = mountTournamentSetup(menuEl, h.context.uiCtx);

@@ -27,12 +27,21 @@ export interface ParticipantLabel { mark: ParticipantMark | null; text: string }
 
 const flagOf = (p: { country: string | null }): CountryCode => flagCode(p.country === null ? 'XX' : countryCode(p.country, 'XX'));
 
+/** The same label in two lines (the VS bar, #1441): mark + raw name, and the level or difficulty on its own, or null. */
+export interface ParticipantLines { mark: ParticipantMark | null; name: string; detail: string | null }
+
+export function participantLines(p: Participant, policy: LabelPolicy): ParticipantLines {
+  if (p.kind === 'bot') return { mark: { kind: 'bot' }, name: p.name, detail: botDifficultyName(p.difficulty) };
+  if (policy.showIdentity === false) return { mark: null, name: p.name, detail: null };
+  const detail = policy.showLevel ? (p.level === null ? t('participant.level.unknown') : t('participant.level', { n: p.level })) : null;
+  return { mark: { kind: 'flag', code: flagOf(p) }, name: p.name, detail };
+}
+
 /** Flag + `Name (Lv 4)` for a human, robot + `Name (Hard)` for a bot. Name spelling and case stay untouched. */
 export function participantLabel(p: Participant, policy: LabelPolicy): ParticipantLabel {
-  if (p.kind === 'bot') return { mark: { kind: 'bot' }, text: botLabel(p.name, botDifficultyName(p.difficulty)) };
-  if (policy.showIdentity === false) return { mark: null, text: p.name };
-  const suffix = policy.showLevel ? ` (${p.level === null ? t('participant.level.unknown') : t('participant.level', { n: p.level })})` : '';
-  return { mark: { kind: 'flag', code: flagOf(p) }, text: `${p.name}${suffix}` };
+  const { mark, name, detail } = participantLines(p, policy);
+  if (p.kind === 'bot') return { mark, text: botLabel(name, botDifficultyName(p.difficulty)) };
+  return { mark, text: detail === null ? name : `${name} (${detail})` };
 }
 
 /** Spoken equivalent of mark and text together; a drawn mark has no text of its own. */

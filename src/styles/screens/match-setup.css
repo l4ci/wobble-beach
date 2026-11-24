@@ -10,6 +10,8 @@
   .slot .sl{font-family:Fredoka;font-weight:700;font-size:.6875rem;letter-spacing:.18em;text-transform:uppercase;color:#5a6280;margin-top:2px}
   .slot .pfchip{font-size:17px;padding:9px 14px;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .slot .prow{margin:0}
+  .slot .ic{display:inline-flex;flex:none;width:1.15em;height:1.15em;vertical-align:-.2em}
+  .slot .ic svg{display:block;width:100%;height:100%}
   .slot .prow input{max-width:none;font:inherit;font-weight:700;font-size:16px;padding:9px 12px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);min-width:0}
   .slot .chips{gap:var(--ctl-gap)}
   .slot .rm{align-self:flex-end;opacity:.7;margin-top:2px}
@@ -37,31 +39,55 @@
   @media (max-height:600px){.vs.bot-vs + .setup{top:max(26vh,160px)}}
 
   .setup-flow{display:contents}
-  :is(#m-step2,#m-tour) > .setup-flow > .setup{position:relative;inset:auto;min-height:0;padding-top:0}
-  :is(#m-step2,#m-tour) > .setup-flow > .setup > :first-child,
-  :is(#m-step2,#m-tour) > .setup-flow > .setup .sect:first-child > :first-child{margin-top:0}
-  :is(#m-step2,#m-tour) > .setup-flow > .setup > :last-child,
-  :is(#m-step2,#m-tour) > .setup-flow > .setup .sect:last-child > :last-child{margin-bottom:0}
+  #m-tour > .setup-flow > .setup{position:relative;inset:auto;min-height:0;padding-top:0}
+  #m-tour > .setup-flow > .setup > :first-child,
+  #m-tour > .setup-flow > .setup .sect:first-child > :first-child{margin-top:0}
+  #m-tour > .setup-flow > .setup > :last-child,
+  #m-tour > .setup-flow > .setup .sect:last-child > :last-child{margin-bottom:0}
 
-  /* Preserve compact/portrait typography; both desktop match modes share a title. */
-  @media (min-width:701px) and (min-height:601px){
-    #m-vs{font-size:clamp(27px,2.6vw,38px);line-height:1.1;letter-spacing:.3px;padding:0 16px}
-  }
 
   /* Below the toolbar, a single scroll surface keeps the complete title,
      options and start action reachable even when separate fixed bands cannot fit. */
   @media (max-height:450px){
-    :is(#m-step2,#m-tour):not([hidden]){display:block;padding:0}
-    :is(#m-step2,#m-tour) > .setup-flow{
+    #m-tour:not([hidden]){display:block;padding:0}
+    #m-tour > .setup-flow{
       position:absolute;inset:max(80px,calc(env(safe-area-inset-top) + 80px)) 0 max(12px,env(safe-area-inset-bottom));
       display:flex;flex-direction:column;gap:16px;overflow:auto;overscroll-behavior:contain;
       box-sizing:border-box;padding:6px 0 12px;
     }
-    :is(#m-step2,#m-tour) > .setup-flow > :is(.vs,.setup,.go){flex:none}
-    :is(#m-step2,#m-tour) > .setup-flow > .setup{overflow:visible}
-    :is(#m-step2,#m-tour) > .setup-flow .slot.add{box-sizing:border-box;align-self:flex-start}
-    :is(#m-step2,#m-tour) > .setup-flow > .go{
+    #m-tour > .setup-flow > :is(.vs,.setup,.go){flex:none}
+    #m-tour > .setup-flow > .setup{overflow:visible}
+    #m-tour > .setup-flow .slot.add{box-sizing:border-box;align-self:flex-start}
+    #m-tour > .setup-flow > .go{
       position:static;transform:none;align-self:center;margin:12px 16px 0;
     }
-    :is(#m-step2,#m-tour) > .setup-flow > .go:active{transform:translateY(6px)}
+    #m-tour > .setup-flow > .go:active{transform:translateY(6px)}
   }
+
+  /* Match setup is a card in #cardwrap (#1441): VS bar, plain rows, footer with Play; the X closes it. */
+  #m-step2 .vsbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink)}
+  #m-step2 .pl{display:flex;align-items:center;gap:6px;min-width:0;font:700 16px/1.2 Fredoka,sans-serif;color:var(--ink)}
+  /* Two lines by design: mark + name on the first (one line, a long name ends in an ellipsis), level or difficulty on the second. */
+  #m-step2 .pl .pn{display:flex;flex-direction:column;min-width:0}
+  #m-step2 .pl:first-child .pn{align-items:flex-end}
+  #m-step2 .pl .pname{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;white-space:nowrap}
+  #m-step2 .pl .pname .inline-icon{flex:none;vertical-align:0}
+  #m-step2 .pl .pname b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #m-step2 .pl small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:700;color:var(--text-hint)}
+  #m-step2 .pl:first-child{justify-content:flex-end;text-align:right}
+  #m-step2 .pl .dot{flex:none;width:16px;height:16px;margin:0}
+  #m-step2 .vsx{font:400 20px/1 "Luckiest Guy",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
+  #m-step2 .label{font-size:20px;margin:var(--space-4) 0 var(--space-2)}
+  #m-step2 .sect:first-of-type > .label{margin-top:0}
+  /* Board rows as in the mockup (16px labels); one label column wide enough for the long rule names, and a wider gap before the controls. */
+  #m-step2 .row{gap:var(--space-2) var(--space-3)}
+  #m-step2 .rl{display:inline-flex;align-items:center;gap:4px;font-size:16px;min-width:120px}
+  #m-step2 .lockmark{display:inline-flex;width:18px;height:18px}
+  #m-step2 :is(.lockmark,.ic) svg{display:block;width:100%;height:100%}
+  #m-step2 .ic{display:inline-flex;flex:none;width:1.15em;height:1.15em}
+  #m-step2 .hint{margin:0 0 var(--space-2);color:var(--text-hint);font:600 13px/1.4 Fredoka,system-ui,sans-serif}
+  #m-step2 .slots{display:grid;grid-template-columns:1fr;gap:12px;margin:var(--space-2) 0}
+  #m-step2 .slot{max-width:none}
+  #m-step2 #m-input-conflict{display:flex;gap:8px;align-items:flex-start;width:auto;margin:var(--space-2) 0 0;padding:8px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;font:600 13.5px/1.35 Fredoka,sans-serif;text-align:left}
+  #m-step2 #m-input-conflict[hidden]{display:none}
+  #m-step2 #m-input-conflict .ic{width:20px;height:20px;margin-top:1px}

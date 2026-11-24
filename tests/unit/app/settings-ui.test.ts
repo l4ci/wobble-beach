@@ -20,7 +20,7 @@ it('yields an invalidated profile to the established onboarding presentation', (
   const openMenu = vi.fn(() => router.show('m-onboard'));
   const ui = createSettingsUi({ app, router, settings,
     menu: { openMenu, closeMenu() {}, showContainer() {}, menuOpen: () => true },
-    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: screen,
+    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: screen, matchSetup: screen,
     tournament: { ...screen, host: { hidden: true }, show() {} }, onlinePause: screen,
     controls: { update() {} }, pauseGame() {}, releaseInputs() {},
     doc: { getElementById: () => ({ textContent: '' }) } as unknown as Document,
@@ -47,7 +47,7 @@ function playerBackFixture(token: SettingsReturnTarget | null) {
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const ui = createSettingsUi({ app, router, settings,
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
-    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu, onlineStatus: screen,
+    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu, onlineStatus: screen, matchSetup: screen,
     tournament: { ...screen, host: { hidden: true }, show() {} }, onlinePause: screen,
     controls: { update() {} }, pauseGame() {}, releaseInputs() {},
     doc: { getElementById: () => title, body: { classList: { toggle() {} } } } as unknown as Document,
@@ -91,7 +91,7 @@ it('marks the online pause card and measures the corner note so the card can end
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const ui = createSettingsUi({ app, router, settings,
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
-    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: screen,
+    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: screen, matchSetup: screen,
     tournament: { ...screen, host: { hidden: true }, show() {} },
     onlinePause: { ...screen, el: { getBoundingClientRect: () => ({ height: 53.2 }) } as unknown as HTMLElement },
     controls: { update() {} }, pauseGame() {}, releaseInputs() {},

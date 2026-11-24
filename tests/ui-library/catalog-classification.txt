@@ -207,6 +207,8 @@ setup-local-two composition
 setup-local-two-conflict composition
 setup-paused composition
 setup-tournament-match composition
+setup-vs-bot-names composition
+setup-vs-two-names composition
 shop-cat-ball composition
 shop-cat-ball-out-of-season composition
 shop-cat-body composition

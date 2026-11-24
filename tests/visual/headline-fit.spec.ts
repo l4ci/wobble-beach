@@ -9,8 +9,9 @@ const screens = [
   { mode: '', root: '#m-sub', title: '.mode-heading .screentitle', content: '.cards', phone: 30 },
   { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', phone: 30 },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', phone: 30 },
-  { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', phone: 20 },
-  { mode: '2p', root: '#m-step2', title: '.vs', content: '.setup', phone: 34 },
+  // Match setup is a card (#1441): its headline is the shared ribbon of #cardwrap, a fixed 24px band.
+  { mode: 'bot', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
+  { mode: '2p', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
   { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', phone: 34 },
 ];
 

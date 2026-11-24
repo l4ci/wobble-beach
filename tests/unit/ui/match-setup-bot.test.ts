@@ -35,7 +35,7 @@ class ElementFake {
 }
 
 function setupDom() {
-  const nodes = new Map<string, ElementFake>();
+  const nodes = new Map<string, ElementFake>([["m-title", new ElementFake()]]);
   const root = Object.assign(new ElementFake(), {
     insertAdjacentHTML(_position: string, html: string) {
       for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {

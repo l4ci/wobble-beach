@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations, SCENARIOS } from './scenarios';
+import { openPlay } from './menu-entry';
 
 async function boot(page: Page, preset = PRESETS.player) {
   await page.addInitScript(preset => {
@@ -68,26 +69,74 @@ test('shared settings native touch stays in visible viewport and leaves the scen
 });
 
 async function titleClear(page: Page, selector: string) {
-  const overlap = await page.locator(selector).evaluate(el => {
+  // Polled: under load the card can still be opening (scale) when the check starts; a real overlap stays and fails at the timeout.
+  await expect.poll(() => page.locator(selector).evaluate(el => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const textRects: DOMRect[] = [];
     while (walker.nextNode()) {
       const range = document.createRange(); range.selectNodeContents(walker.currentNode);
       textRects.push(...range.getClientRects());
     }
-    return [...document.querySelectorAll('#app-controls button, .back')].filter(button => {
+    return [...document.querySelectorAll('#app-controls button, .back, .pclose')].filter(button => {
       const b = button as HTMLButtonElement, r = b.getBoundingClientRect();
       return !b.disabled && r.width > 0 && r.height > 0 && textRects.some(title => title.left < r.right && title.right > r.left && title.top < r.bottom && title.bottom > r.top);
     }).map(button => button.id);
-  });
-  expect(overlap).toEqual([]);
+  })).toEqual([]);
 }
+
+/** The card's X (#m-back, or another close control) is clear of every shared app control and is the topmost element at its centre, so a tap closes the card. */
+async function closeClear(page: Page, selector = '#m-back') {
+  await expect.poll(() => page.locator(selector).evaluate(el => {
+    const x = el.getBoundingClientRect();
+    const covered = [...document.querySelectorAll('#app-controls button')].filter(button => {
+      const r = button.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && x.left < r.right && x.right > r.left && x.top < r.bottom && x.bottom > r.top;
+    }).map(button => button.id);
+    const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+    return { covered, topmost: !!hit && el.contains(hit) };
+  })).toEqual({ covered: [], topmost: true });
+}
+
+test('match setup on a tall phone keeps the X clear of the toolbar (two players, custom rules) @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await page.evaluate(() => {
+    const mm = window.matchMedia.bind(window);
+    window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
+  });
+  await openPlay(page);
+  await page.click('.modebtn[data-mode="2p"]'); await finishAnimations(page);
+  await expect(page.locator('#settings-button')).toBeVisible();
+  await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
+  await page.click('#c-rules > :nth-child(2)'); await finishAnimations(page);
+  await expect(page.locator('#r-cu-touch')).toBeVisible();
+  await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
+  await page.locator('#m-back').click();
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+});
+
+test('tournament setup on a tall phone keeps its close control clear of the toolbar @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await openPlay(page);
+  await page.click('.modebtn[data-mode="tournament"]'); await finishAnimations(page);
+  await expect(page.locator('#settings-button')).toBeVisible();
+  // In a tournament the match itself never opens match setup (input-assignments.ts goes back to the bracket); its setup is #m-tour.
+  await closeClear(page, '#t-back');
+  await page.locator('#t-back').click();
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+});
 
 test('shared settings reserves the corner beside setup and pause titles in short landscape @desktop', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 240 });
   await boot(page);
   await page.click('[data-quick="bot"]'); await finishAnimations(page);
-  await titleClear(page, '#m-vs');
+  // Match setup is a card (#1441): neither its VS bar nor its ribbon title sits under the toolbar or the card's X.
+  await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
+  // A short screen narrows the card instead of pushing it down: the X stays clear on a smaller landscape phone too.
+  await page.setViewportSize({ width: 667, height: 375 }); await finishAnimations(page);
+  await titleClear(page, '#m-title'); await closeClear(page);
+  await page.setViewportSize({ width: 844, height: 240 }); await finishAnimations(page);
   await page.click('#m-play');
   // In a match the toolbar is the single menu button; the cog moved into the pause list.
   await expect(page.locator('#settings-button')).toBeHidden();
