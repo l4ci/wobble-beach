@@ -165,5 +165,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 23. November 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 24. November 2026.
 `;

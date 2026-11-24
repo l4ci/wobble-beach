@@ -163,5 +163,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 23 November 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 24 November 2026.
 `;
