@@ -107,6 +107,21 @@ contractSuite(`1516 ${name} economy fence while live`, () => {
     expect(doc((res.json() as { collection: AccountCollection }).collection, 'stats:A').gold).toBe(1234);
   });
 
+  it('a write whose fenced result equals the stored save keeps the revision: two identical fenced writes leave one revision', async () => {
+    const f = await fixture(); await f.fundA(); const app = await f.appWith(true);
+    expect((await select(app, f.headers, docs('A', { gold: 10, goldEarned: 10 }))).json()).toMatchObject({ revision: 1 });
+    const sent = docs('A', { gold: 999999, goldEarned: 999999, games: 4 });
+    const first = await write(app, f.headers, sent, 1);
+    expect(first.json()).toMatchObject({ revision: 2, economy: 'live' });
+    // The client's own gold differs again, the fenced result does not: nothing new to store.
+    const again = await write(app, f.headers, docs('A', { gold: 5, goldEarned: 5, games: 4 }), 2);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ revision: 2, economy: 'live' });
+    expect((again.json() as { collection: AccountCollection }).collection).toEqual((first.json() as { collection: AccountCollection }).collection);
+    const read = (await app.inject({ url: '/v4/account/saves', headers: f.headers })).json() as { account: { revision: number } };
+    expect(read.account.revision).toBe(2);
+  });
+
   it('plausibility and growth checks see the fenced document: protected values as sent are ignored, other fields are still checked', async () => {
     const f = await fixture(); await f.fundA(); const app = await f.appWith(true);
     // gold above goldEarned and a jump past the daily growth limit, both only in protected fields: fenced, not refused.
