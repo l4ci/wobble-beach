@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { newProfileStats, type AccountCollection } from '@wobble/shared';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { buildApp, type AppDeps } from '../src/app';
@@ -132,6 +132,15 @@ contractSuite(`1516 ${name} economy fence while live`, () => {
 });
 
 contractSuite(`1516 ${name} not live: saves behave as /v3 does today`, () => {
+  it('select account while not live reads no stored save beyond the store\'s own', async () => {
+    const f = await fixture(); const app = await f.appWith(false);
+    await select(app, f.headers, docs('A', { gold: 7, goldEarned: 7 }));
+    const read = vi.spyOn(f.store.accounts, 'read');
+    const res = await select(app, f.headers, docs('A', { gold: 5, goldEarned: 5 }), 'account', 1);
+    expect(res.json()).toMatchObject({ revision: 2, economy: 'shadow' });
+    expect(read).not.toHaveBeenCalled();
+  });
+
   for (const [name, live, epoch] of [['env unset', false, OPEN], ['env set, no epoch', true, null], ['env set, epoch closed', true, { ...OPEN, closedAt: 70 }]] as const) {
     it(`${name}: /v3 and /v4 store protected fields as sent and reply economy shadow`, async () => {
       const f = await fixture(); await f.fundA(); const app = await f.appWith(live, epoch);
