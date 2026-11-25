@@ -1,26 +1,30 @@
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type VerifiedResult } from '@wobble/shared';
 import {
-  activateQuests, calendarAt, decodeProfiles, decodeStats, parseQuestState, questInventory, settleQuestMatch,
+  activateQuests, calendarAt, claimQuest, decodeProfiles, decodeStats, parseQuestState, questInventory, settleQuestMatch,
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
-import { seatHeld, type QuestBooker } from './ledger';
+import { EMPTY_BALANCE, seatHeld, type LedgerEntry, type LedgerPost } from './ledger';
 import { holdsProfile, type StoredTicket } from './match-store';
 import type { AccountProof } from './account-save-store';
 
 /**
  * Server quests (#1341 slice 3, #1345), shadow: per (account, profile) the server assigns the daily and weekly quests from server
- * time and the profile's stored zone, credits them from verified tickets and the server's own visit event, and books the gold of
- * each completed quest once in the ledger. The rules are the client's reducers (`activateQuests`, `settleQuestMatch`); nothing
- * here reads the client clock, a client quest flag or a match's declared loadout as ownership. Nothing reads it yet.
+ * time and the profile's stored zone, and credits them from verified tickets and the server's own visit event. A finished quest
+ * waits for its claim (#1408 AC-5): the claim books its gold once in the ledger, and only for a quest of the current period that
+ * the server's own state shows as finished. The rules are the client's reducers in claim mode (`activateQuests`,
+ * `settleQuestMatch`, `claimQuest`); nothing here reads the client clock, a client quest flag or a match's declared loadout as
+ * ownership. Nothing reads it yet.
  */
 
 /** What the server takes from a profile's stored documents: the zone its quests run in and the inventory they draw from. */
 export interface QuestDocs { zone: string | null; inventory: QuestInventory }
 
-/** A quest the reduction completed: its receipt (`quest:<instance id>`, the ledger key that pays it once) and its gold. */
-export interface QuestReceipt { receipt: string; gold: number }
-export interface QuestCredit { state: QuestState; receipts: QuestReceipt[] }
+/** What a settlement or a visit leaves: the new state. A quest it finished stays without a receipt until its claim (#1408). */
+export interface QuestCredit { state: QuestState }
+
+/** The ledger key of a quest: `quest:<instance id>`, and the instance id names the profile, the period and the slot. */
+export const questReceipt = (questId: string): string => `quest:${questId}`;
 
 const EMPTY_INVENTORY: QuestInventory = { colors: [], items: [], balls: [] };
 
@@ -43,7 +47,8 @@ export function questDocsOf(collection: AccountCollection | undefined, profileId
 }
 
 const periodsOf = (s: QuestState) => [s.daily, s.weekly, ...s.archived];
-const receiptsOf = (s: QuestState): Set<string> => new Set(periodsOf(s).flatMap(p => p.quests.flatMap(q => (q.receipt ? [q.receipt] : []))));
+/** Claim mode (#1408): the reducers move a quest to its target and never pay it; only `claimQuest` does. */
+const CLAIM = { claim: true } as const;
 
 /**
  * Instance ids of the periods an open ticket can still count towards at `at`: a ticket lives at most `MATCH_TICKET_TTL_MS`, so a
@@ -65,12 +70,7 @@ function activate(previous: QuestState | null, profileId: string, docs: QuestDoc
   if (!zone) return null;
   return activateQuests(previous ?? undefined, {
     profileId, now, zone, inventory: docs.inventory ?? EMPTY_INVENTORY, intentional, inFlightInstanceIds: [...retained(previous, now), ...keep],
-  }).state;
-}
-
-function credited(before: QuestState | null, after: QuestState): QuestReceipt[] {
-  const had = before ? receiptsOf(before) : new Set<string>();
-  return periodsOf(after).flatMap(p => p.quests.flatMap(q => (q.receipt && !had.has(q.receipt) ? [{ receipt: q.receipt, gold: q.gold }] : [])));
+  }, CLAIM).state;
 }
 
 /** The client's quest result of a verified ending: a finished log (`one-receipt` included) is a normal end; AFK and departure count for no quest. */
@@ -109,8 +109,7 @@ export function questCreditOf(previous: QuestState | null, t: StoredTicket, side
     ...(t.rules.mode === 'bot' ? { botLevel: t.rules.level } : {}),
     sequence: state.settlementSequence + 1, instanceIds,
   };
-  const settled = settleQuestMatch(state, capture, questResultOf(result)).state;
-  return { state: settled, receipts: credited(previous, settled) };
+  return { state: settleQuestMatch(state, capture, questResultOf(result), CLAIM).state };
 }
 
 /**
@@ -119,8 +118,59 @@ export function questCreditOf(previous: QuestState | null, t: StoredTicket, side
  */
 export function questVisitOf(previous: QuestState | null, profileId: string, docs: QuestDocs, at: number): QuestCredit | null {
   const state = activate(previous, profileId, docs, at, true);
-  return state ? { state, receipts: credited(previous, state) } : null;
+  return state ? { state } : null;
 }
+
+/** What a claim decision reads, all under the profile's locks. */
+export interface QuestClaimState {
+  /** The claim booked under the request id, if any; `taken` when another command (a purchase, an achievement) booked it. */
+  prior: QuestClaim | 'taken' | null;
+  holdsProfile: boolean;
+  /** The profile's server quest state; null before its first assignment. */
+  state: QuestState | null;
+  /** Whether the ledger booked the quest's receipt before (under any request id, or at a settlement before #1408). */
+  booked: boolean;
+}
+
+/**
+ * The decision, in this order: a repeat of a booked request id answers the booking (or `request-reused` for another profile or
+ * quest, or a request id another command booked); then the profile; the quest, which must be one of the current daily or weekly
+ * period at server time `at` in the state's pinned zone (a quest of a past period is lost at its reset, #1408 AC-4); a quest
+ * claimed before; a quest the server's state does not show at its target. `state` is the state with the quest's receipt set.
+ * Shared by both stores so they cannot disagree.
+ */
+export function decideQuestClaim(input: QuestClaimInput, s: QuestClaimState): { result: QuestClaimResult; state?: QuestState } {
+  const { prior } = s;
+  if (prior === 'taken') return { result: { kind: 'request-reused' } };
+  if (prior) return { result: prior.profileId === input.profileId && prior.questId === input.questId ? { kind: 'ok', claim: prior } : { kind: 'request-reused' } };
+  if (!s.holdsProfile) return { result: { kind: 'unknown-profile' } };
+  if (!s.state) return { result: { kind: 'unknown-quest' } };
+  const day = calendarAt(input.at, s.state.zone);
+  const current = [...(s.state.daily.key === day.day ? s.state.daily.quests : []), ...(s.state.weekly.key === day.week ? s.state.weekly.quests : [])];
+  const q = current.find(x => x.id === input.questId);
+  if (!q) return { result: { kind: 'unknown-quest' } };
+  if (s.booked || q.receipt) return { result: { kind: 'claimed' } };
+  if (q.progress < q.target) return { result: { kind: 'unfinished' } };
+  const paid = claimQuest(s.state, q.id, input.at);
+  return { result: { kind: 'ok', claim: { requestId: input.requestId, profileId: input.profileId, questId: q.id, gold: paid.gold, bookedAt: input.at } }, state: paid.state };
+}
+
+/** The ledger entry of a quest claim: the quest's gold, no XP, under the server's economy version. */
+export const questClaimEntry = (accountId: string, c: QuestClaim, economyVersion: number): LedgerEntry =>
+  ({ ticketId: questReceipt(c.questId), requestId: c.requestId, accountId, profileId: c.profileId, source: 'quest', gold: c.gold, xp: 0, economyVersion, bookedAt: c.bookedAt });
+
+/** The claim a `quest` entry booked; null for an entry without a request id (a settlement's booking before #1408). */
+export function questClaimOf(e: Pick<LedgerEntry, 'ticketId' | 'requestId' | 'profileId' | 'gold' | 'bookedAt'>): QuestClaim | null {
+  const questId = e.ticketId?.startsWith('quest:') ? e.ticketId.slice('quest:'.length) : null;
+  return questId && e.requestId ? { requestId: e.requestId, profileId: e.profileId, questId, gold: e.gold, bookedAt: e.bookedAt } : null;
+}
+
+/** A quest claim (#1408 AC-5): the profile, the quest's instance id, the client's request id and the server time of the claim. */
+export interface QuestClaimInput { profileId: string; questId: string; requestId: string; at: number }
+export interface QuestClaim { requestId: string; profileId: string; questId: string; gold: number; bookedAt: number }
+export type QuestClaimResult =
+  | { kind: 'ok'; claim: QuestClaim }
+  | { kind: 'unknown-profile' | 'unknown-quest' | 'unfinished' | 'claimed' | 'request-reused' };
 
 export interface QuestStore {
   /** The server quest state of (account, profile); null before its first assignment. */
@@ -130,27 +180,30 @@ export interface QuestStore {
    * `unknown-profile` when `profileId` is no live profile of the account's stored collection.
    */
   visit(proof: AccountProof, device: string, profileId: string, at: number): Promise<'ok' | 'unknown-profile'>;
+  /** Books a finished quest once per (account, request id) and once per receipt; every refusal books nothing. */
+  claim(proof: AccountProof, device: string, input: QuestClaimInput): Promise<QuestClaimResult>;
 }
 
 /**
  * Credits a ticket's seats inside the store's write (the ticket's settlement); a fault is reported, never thrown (shadow). A seat
- * whose match gold `held` holds (`seatHeld`, #1479) is not credited: no quest progress, no quest gold.
+ * whose match gold `held` holds (`seatHeld`, #1479) is not credited: no quest progress, so nothing it could claim.
  */
 export interface QuestCreditor { credit(t: StoredTicket, result: VerifiedResult, at: number, held?: HeldSeats | null): void }
 
-/** In-memory twin of the Postgres quest store; `credit` runs in the memory match store's settling write, after the ledger's `book`. */
+/**
+ * In-memory twin of the Postgres quest store; `credit` runs in the memory match store's settling write, after the ledger's `book`.
+ * A claim is one synchronous step over the ledger (`post`), so two claims cannot interleave.
+ */
 export function memoryQuestStore(
-  ledger: QuestBooker, collectionOf: (accountId: string) => AccountCollection | undefined,
+  ledger: { post: LedgerPost }, collectionOf: (accountId: string) => AccountCollection | undefined, economyVersion: number,
   authorize: (proof: AccountProof, device: string) => void = () => {}, wait: () => Promise<void> | undefined = () => undefined,
   onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`),
 ): QuestStore & QuestCreditor & { deleteAllForAccount(accountId: string): Promise<void> } {
   const states = new Map<string, QuestState>();
   const key = (a: string, p: string): string => `${a}\u0000${p}`;
   const copy = (s: QuestState): QuestState => JSON.parse(JSON.stringify(s)) as QuestState;
-  const apply = (accountId: string, profileId: string, credit: QuestCredit | null, at: number): void => {
-    if (!credit) return;
-    states.set(key(accountId, profileId), copy(credit.state));
-    for (const r of credit.receipts) ledger.bookQuest(accountId, profileId, r.receipt, r.gold, at);
+  const apply = (accountId: string, profileId: string, credit: QuestCredit | null): void => {
+    if (credit) states.set(key(accountId, profileId), copy(credit.state));
   };
   return {
     credit(t, result, at, held = null) {
@@ -159,7 +212,7 @@ export function memoryQuestStore(
         const seats = ([[t.accountId, t.profileId, 0], [t.opponentAccountId, t.opponentProfileId, 1]] as const)
           .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null && !seatHeld(held, s[2]));
         const credits = seats.map(([a, p, side]) => [a, p, questCreditOf(states.get(key(a, p)) ?? null, t, side, result, questDocsOf(collectionOf(a), p), at)] as const);
-        for (const [a, p, c] of credits) apply(a, p, c, at);
+        for (const [a, p, c] of credits) apply(a, p, c);
       } catch (e) { onError(e); }
     },
     async state(accountId, profileId) { const s = states.get(key(accountId, profileId)); return s ? copy(s) : null; },
@@ -169,8 +222,27 @@ export function memoryQuestStore(
       authorize(proof, device);
       const collection = collectionOf(proof.accountId);
       if (!holdsProfile(collection, profileId)) return 'unknown-profile';
-      apply(proof.accountId, profileId, questVisitOf(states.get(key(proof.accountId, profileId)) ?? null, profileId, questDocsOf(collection, profileId), at), at);
+      apply(proof.accountId, profileId, questVisitOf(states.get(key(proof.accountId, profileId)) ?? null, profileId, questDocsOf(collection, profileId), at));
       return 'ok';
+    },
+    async claim(proof, device, input) {
+      const pending = wait();
+      if (pending) await pending;
+      authorize(proof, device);
+      const me = proof.accountId, receipt = questReceipt(input.questId), k = key(me, input.profileId);
+      const holds = holdsProfile(collectionOf(me), input.profileId);
+      return ledger.post(me, input.profileId, (entries, balance) => {
+        const priorEntry = entries.find(e => e.requestId === input.requestId);
+        const { result, state } = decideQuestClaim(input, {
+          prior: priorEntry ? (priorEntry.source === 'quest' && questClaimOf(priorEntry)) || 'taken' : null,
+          holdsProfile: holds, state: states.get(k) ?? null,
+          booked: entries.some(e => e.source === 'quest' && e.profileId === input.profileId && e.ticketId === receipt),
+        });
+        if (result.kind !== 'ok' || priorEntry || !state) return { result };
+        states.set(k, copy(state));
+        const b = balance ?? EMPTY_BALANCE, gold = result.claim.gold;
+        return { result, entries: [questClaimEntry(me, result.claim, economyVersion)], balance: { ...b, gold: b.gold + gold, goldEarned: b.goldEarned + gold } };
+      });
     },
     async deleteAllForAccount(accountId) { for (const k of states.keys()) if (k.startsWith(`${accountId}\u0000`)) states.delete(k); },
   };
