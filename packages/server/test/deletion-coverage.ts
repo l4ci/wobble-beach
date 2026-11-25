@@ -50,14 +50,20 @@ export async function unseededTables(db: pg.Pool, accountId: string): Promise<st
 /** Economy and match rows of `accountId`, plus rows of `bystanderId` that touch the account (a shared ticket and a
  *  pair count) and one that does not. Ticket ids carry `prefix`, so a caller that already seeded tickets keeps its own. */
 export async function seedEconomyRows(db: pg.Pool, accountId: string, bystanderId: string, prefix = 'cov'): Promise<void> {
-  const own = `${prefix}-own`, seat = `${prefix}-seat`, other = `${prefix}-bystander`, pa = `${prefix}-pa`, pb = `${prefix}-pb`;
-  const ticket = `INSERT INTO match_tickets(id,account_id,profile_id,opponent_account_id,opponent_profile_id,mode,rules,seed,initial_frame,version,status,issued_at,expires_at,closed_at,declared_loadout,declared_quest_period,opponent_declared_loadout,opponent_declared_quest_period)
+  const own = `${prefix}-own`, seat = `${prefix}-seat`, other = `${prefix}-bystander`, cup = `${prefix}-bystander-cup`, pa = `${prefix}-pa`, pb = `${prefix}-pb`;
+  const ticket = `INSERT INTO match_tickets(id,account_id,profile_id,opponent_account_id,opponent_profile_id,mode,rules,seed,initial_frame,version,status,issued_at,expires_at,closed_at,declared_loadout,declared_quest_period,opponent_declared_loadout,opponent_declared_quest_period,bracket_id)
     VALUES($1,$2,$3,$4,$5,$6,'{}',1,0,'v','settled',1,2,2,'{"skin":"plain"}','{"daily":"2026-11-19"}',
-      CASE WHEN $4::uuid IS NULL THEN NULL ELSE '{"skin":"spiky"}'::jsonb END,CASE WHEN $4::uuid IS NULL THEN NULL ELSE '{"daily":"2026-11-19"}'::jsonb END)`;
-  // A tournament ticket the account issued, an online ticket in which it holds the second seat, and a bystander's own.
-  await db.query(ticket, [own, accountId, pa, accountId, `${pa}2`, 'tournament']);
-  await db.query(ticket, [seat, bystanderId, pb, accountId, pa, 'online']);
-  await db.query(ticket, [other, bystanderId, pb, null, null, 'bot']);
+      CASE WHEN $4::uuid IS NULL THEN NULL ELSE '{"skin":"spiky"}'::jsonb END,CASE WHEN $4::uuid IS NULL THEN NULL ELSE '{"daily":"2026-11-19"}'::jsonb END,$7)`;
+  // Server-issued brackets (034): the account's, paid by its final (the paid columns come together), and the bystander's, unpaid.
+  const bracket = 'INSERT INTO tournament_brackets(id,account_id,format,players,issued_at,paid_at,paid_profile_id,final_ticket_id) VALUES($1,$2,$3,4,1,$4,$5,$6)';
+  await db.query(bracket, [`${prefix}-bracket`, accountId, 'single', 2, pa, own]);
+  await db.query(bracket, [`${prefix}-bystander-bracket`, bystanderId, 'double', null, null, null]);
+  // A tournament ticket the account issued in its bracket, an online ticket in which it holds the second seat, and the
+  // bystander's own: a bot ticket and a tournament ticket in its bracket.
+  await db.query(ticket, [own, accountId, pa, accountId, `${pa}2`, 'tournament', `${prefix}-bracket`]);
+  await db.query(ticket, [seat, bystanderId, pb, accountId, pa, 'online', null]);
+  await db.query(ticket, [other, bystanderId, pb, null, null, 'bot', null]);
+  await db.query(ticket, [cup, bystanderId, pb, null, null, 'tournament', `${prefix}-bystander-bracket`]);
   for (const [id, mode] of [[own, 'tournament'], [seat, 'online'], [other, 'bot']] as const)
     await db.query("INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,'v',0,'{}',1,1,'\\x00',2)", [id, mode]);
   const entry = 'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at,request_id,item_id) VALUES($1,$2,$3,$4,$5,$6,1,2,$7,$8)';
