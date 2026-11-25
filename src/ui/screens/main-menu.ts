@@ -1,4 +1,5 @@
 import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from '../components/quests';
+import type { EconomyPorts } from '../contracts/economy';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { quickPlayModes } from '../../profile/play-history';
 import { openClaimCount } from '../../profile/achievements';
@@ -59,7 +60,7 @@ const HTML = `<div id="m-brand" hidden>
         <button class="pfpill" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
         <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
       </div>
-      <button type="button" class="gold-chip fly" id="m-gold" hidden>${GOLD_COIN}<b id="m-gold-n">0</b></button>
+      <button type="button" class="gold-chip fly" id="m-gold" hidden>${GOLD_COIN}<b id="m-gold-n">0</b><small id="m-gold-pending" hidden></small></button>
     </div>
     <div class="home-rail fly d1">
       <button class="home-icon" id="m-news-icon" type="button"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
@@ -107,6 +108,8 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MainMenuPorts {
+  /** The server's numbers while its economy is live (#1346). */
+  economy?: EconomyPorts;
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
@@ -300,10 +303,16 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     gold.hidden = !profile || !f.progression;   // Purist hides gold with the rest of the progression
     $('m-purist').hidden = !ctx.session.purist;
     if (profile && f.progression) {
-      const n = String(ctx.session.stats[profile.id]?.gold ?? 0);
+      const live = ctx.economy?.shown(profile.id) ?? null;   // the server's balance while its economy is live (#1346)
+      const n = String(live?.gold ?? ctx.session.stats[profile.id]?.gold ?? 0);
       if ($('m-gold-n').textContent !== n) $('m-gold-n').textContent = n;
+      // Gold of finished matches the server has not booked yet (the device was offline): a small note after the balance.
+      const waiting = live && live.pending > 0 ? t('screens.menu.goldPending', { n: live.pending }) : '';
+      const note = $('m-gold-pending');
+      if (note.textContent !== waiting) note.textContent = waiting;
+      note.hidden = waiting === '';
       // The name carries the visible balance and the shop the button opens (#1232).
-      gold.setAttribute('aria-label', `${t('screens.common.gold', { n })}, ${t('menu.main.shop')}`);
+      gold.setAttribute('aria-label', `${t('screens.common.gold', { n })}${waiting ? `, ${waiting}` : ''}, ${t('menu.main.shop')}`);
     }
     renderAchClaims();
     renderQuests();

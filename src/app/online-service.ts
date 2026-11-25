@@ -29,6 +29,7 @@ import { createReconnect } from './online/reconnect';
 import { createEventSession } from './online/event-session';
 import { createMatchSeat, TICKETS_OFF_MS, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
+import type { QueuedResult } from '../storage/account-economy';
 import type { MatchDeclared, MatchStoredRules, MatchTicket } from '@wobble/shared/protocol';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
 import type { HandshakePreview } from '../net/handshake';
@@ -107,6 +108,12 @@ export interface OnlineDeps {
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer; certificate?: () => Promise<RTCCertificate | null> };
   /** The match ticket routes (#1329); absent without an account API. A seat that is signed out never calls them. */
   tickets?: TicketClient;
+  /** The signed-in account, read when a seat is created; null when signed out. */
+  account?(): string | null;
+  /** A finished match whose log the server never took (#1346): the result queue holds it and sends it later. */
+  unsent?(e: Omit<QueuedResult, 'state'>): void;
+  /** This device's seat of a match closed (any way): the economy of that profile may have changed on the server. */
+  seatClosed?(profileId: string): void;
   /** The rating step of this match's seat, once it landed (#1449): the ranked search's rating takes a rated step without a read. */
   rated?(step: OnlineRating): void;
   /** Where ticket verdicts are logged. Default: the console. */
@@ -242,10 +249,18 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const ticket = g.run(r => { const t = r.ticket; r.ticket = null; return t; }) ?? null;
     if (!ticket || !tickets) return null;
     if (ticket.side !== side || ticket.seed !== result.seed) { seatLog.warn(`match ticket ${ticket.id}: not this match, not verified`); return null; }
+    // The seat belongs to the account and profile that play it now, at match start: a sign-out, an account switch or a profile
+    // switch before the log goes out does not move its result.
+    const profileId = S.profile?.id ?? null, accountId = d.account?.() ?? null;
     const seat: ReturnType<typeof createMatchSeat> = createMatchSeat({
       client: tickets, ticket, timers: seatTimers, log: seatLog,
       // The end screen shows it and the next ranked search starts from it (#1449); a seat of an earlier match lands nowhere.
-      onRating: r => { if (match.rate(seat, r)) d.rated?.(r); d.changed(); },
+      onRating: r => { if (match.rate(seat, r)) d.rated?.(r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },
+      onUnsent: submission => {
+        if (profileId === null || accountId === null) return;
+        const award = S.lastAwards[side];
+        d.unsent?.({ accountId, ticketId: ticket.id, profileId, submission, expiresAt: ticket.expiresAt, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } });
+      },
     });
     return seat;
   }

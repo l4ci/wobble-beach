@@ -38,6 +38,8 @@ export const ctxScreens = {
   'screens.common.close': 'Button and aria label that closes a dialog or panel. Max ~12 characters.',
   'screens.common.yourGold': 'Label next to the gold balance of the player in the shop and wardrobe header. "Gold" is the in-game currency, not the metal. Max ~16 characters.',
   'screens.common.gold': 'Gold amount with unit, for example a price on a shop card or a reward. {n} is a whole number; "Gold" is the in-game currency. Max ~12 characters.',
+  'screens.menu.goldPending': 'Small note after the gold amount on the main menu: gold from finished matches that the server has not booked yet (the device was offline). {n} is a whole number; keep "+{n}". Keep under 16 characters.',
+  'screens.menu.resultNotBooked': 'Toast: a finished match result was refused or expired and earned nothing. One short sentence, no end punctuation, keep under 40 characters.',
   'screens.common.color': 'Label of a colour picker (player colour in the profile editor). Single noun, max ~14 characters.',
   'screens.common.input': 'Label of the input device picker (keyboard, gamepad, mouse, touch, tilt) of a player slot. Single noun, max ~14 characters.',
   'screens.common.country': 'Label of the country picker in the profile editor. Single noun, max ~14 characters.',

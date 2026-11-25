@@ -58,6 +58,7 @@
   .home-top .pfpill{min-width:0;max-width:100%;box-shadow:0 4px 0 var(--ink)}
   /* The settings cog of #app-controls sits at the right edge; the gold chip (controls.css) clears it and opens the shop. */
   .home-top .gold-chip{margin-right:calc(var(--ctl-h) + 8px);cursor:pointer}
+  .home-top .gold-chip small{font-size:.7em;font-weight:600;opacity:.75}
   .home-top .gold-chip:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .home-rail{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(var(--home-top) + var(--ctl-h) + 14px);display:flex;flex-direction:column;gap:8px}
   .home-icon{position:relative;display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}

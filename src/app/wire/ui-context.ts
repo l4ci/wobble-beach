@@ -28,7 +28,7 @@ export interface UiContextGroup {
 
 interface UiContextInputs {
   core: AppCore;
-  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating'>;
+  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
   routing: Pick<RoutingGroup, 'router' | 'screenNav' | 'wardrobe' | 'setPurist'>;
@@ -47,6 +47,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const { quests } = h.core.quests;
   const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet, claimQuest } = h.core.profiles;
   const replayState = { loading: false };
+  const economy = h.account.economy;   // only with an account API; the screens then show their own numbers
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
   const weeklyEvent = createWeeklyEventPorts({
     session: S, now: () => h.online.onlineActions.eventNow?.() ?? Date.now(),
@@ -83,6 +84,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
     },
     rating: h.account.rating,
+    ...(economy ? { economy: { shown: id => economy.shown(id) } } : {}),
     // The claim runs through the profile layer, which announces a lifetime-gold tier the quest gold crosses (#1408).
     quests: { ...quests, claim: claimQuest },
     recentUnlocks,

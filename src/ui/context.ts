@@ -27,6 +27,7 @@ import type { BoardUi } from './contracts/board';
 import type { LeaderboardUi } from './contracts/leaderboard';
 import type { AdminUi } from './contracts/admin';
 import type { ReplayViewerUi } from './contracts/replay';
+import type { EconomyPorts } from './contracts/economy';
 
 /**
  * Sicht der UI auf den geteilten Spielzustand. Wiring reicht das echte `Session`-Objekt (game/state.ts) durch:
@@ -232,6 +233,8 @@ export interface UiContext {
   leaderboard?: LeaderboardUi;
   /** The own rating on the Ranked search; absent without the account service. */
   rating?: RatingPorts;
+  /** The server's gold and XP of the active profile while its economy is live, and the gold of results not booked yet; absent without the account service. */
+  economy?: EconomyPorts;
   /** App-owned cadence; screens only consume it when the reminder becomes visible. */
   /** The stored stats of a profile plus the running game, as an unsaved copy; null when no game runs for it. */
   statsPreview?: { running(profileId: string): ProfileStats | null };

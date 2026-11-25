@@ -18,4 +18,8 @@ export const KEYS = {
   sync: 'bv.sync',
   /** Device secret for the cloud API (app/ owns it); losing it means a new device and a fresh seed. */
   syncToken: 'bv.sync.token',
+  /** Cache of the server's economy per account and profile (#1346); device-local, never synced, no `bv.stats.` shape. */
+  economy: 'bv.economy.v1',
+  /** Match results waiting for the server (#1346); device-local, never synced. */
+  results: 'bv.results.v1',
 } as const;

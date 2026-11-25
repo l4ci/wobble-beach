@@ -25,7 +25,7 @@ In jeder Ansicht steht je Teil eine Kachel. Hat das Teil Farbvarianten, zeigt di
 1. **Jetzt im Angebot**: alle saisonalen Items, deren Saison gerade läuft, mit ihrem Saisonhinweis. Außerhalb jeder Saison fehlt der Abschnitt.
 2. **Neu in Version X**: die dauerhaften Items der neuesten Version, je Teil eine Kachel mit seinen Farbvarianten. „Neueste Version“ ist die höchste Version unter den dauerhaften Items, die der Shop gerade verkauft. Saisonale Items zählen hier nicht, sie stehen schon im ersten Abschnitt.
 
-Die Version jedes Items steht in `src/data/releases.ts`: ein Eintrag je Version mit den Teilen, Farben (`color:<Name>`) und Bällen, die sie neu brachte. Varianten erben die Version ihres Teils. Ein neues Item kommt in den Eintrag der nächsten Version; fehlt diese, wird sie angelegt. `tests/unit/profile/featured-shop.test.ts` schlägt fehl, wenn ein verkauftes Item keine Version hat oder doppelt eingetragen ist.
+Die Version jedes Items steht in seinem Datensatz in `src/data/cosmetic-records.ts` (`release`); `src/data/releases.ts` leitet daraus die Versionsliste ab. Varianten erben die Version ihres Teils. Ein neues Item bekommt die nächste Version. `tests/unit/data/cosmetic-records.test.ts` schlägt fehl, wenn ein verkauftes Item keine bekannte Version hat; jede ID gibt es nur einmal.
 
 ## Bot-Identitäten
 

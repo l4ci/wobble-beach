@@ -37,13 +37,21 @@ Für Augen: Eine `EyeStyle.draw` zeichnet ein Auge in lokalen Koordinaten; `draw
 
 ## 3. Registrieren (alle Stellen, nichts raten)
 
-1. `src/render/skins/registry.ts`: Import und Eintrag in `PARTS`; Augen stattdessen in `EYE_STYLES` (`eyes.ts`). Der Registry-Index trennt Augenprodukte, Kopfformen und Overlay-Teile.
-2. `src/data/items.ts`: `...partItems('<id>', '<slot>', [<Varianten>], <eigeneTints?>)`. Varianten sind Namen aus `VARIANT_COLORS`, `HAIR_TINTS` (Haare und Bärte) oder eigene Tints. Slot muss dem `anchor` des Teils entsprechen.
-3. `src/ui/screens/inventory.ts`: `BASE_DOT` (Punktfarbe der Basisvariante).
-4. `src/ui/screens/shop.ts`: Icon in `PART_ICON`; Namen in `src/i18n/lang/{de,en}/screens.ts` (`screens.item.*`, gegebenenfalls `screens.variant.*`).
-5. `tests/unit/render/skins-registry.test.ts`: Overlay-`<id>` in die sortierte `PARTS`-Liste. Augen bleiben außerhalb dieser Liste; `items.test.ts` und `tests/assets/eyes.test.mjs` prüfen ihre Auflösung und echte Ausdrucks-/Farbpixel. Neue Augenfamilien zur Formenmatrix des Canvas-Tests hinzufügen.
+Alle Katalogdaten eines Items stehen in einem Datensatz (#1431). Ein neues Teil braucht genau diese Stellen:
 
-Preise stehen in `PRICE` (`items.ts`); Preis- und Shop-Balancing ist nicht Teil des Items.
+1. `src/render/skins/registry.ts`: Import und Eintrag in `PARTS`; Augen stattdessen in `EYE_STYLES` (`eyes.ts`), Kopfformen in `HEAD_SHAPES` (`head-shapes.ts`). Der Registry-Index trennt Augenprodukte, Kopfformen und Overlay-Teile.
+2. `src/data/cosmetic-records.ts`: eine Zeile in `COSMETICS`, an der Stelle, an der das Teil in Umkleide und Shop stehen soll:
+   `{ kind: 'part', id: '<id>', slot: '<slot>', variants: [<Varianten>], tints: '<Tabelle>', rarity: '<Stufe>', season: '<Saison>', release: '<Version>' }`.
+   - `slot` muss dem `anchor` des Teils entsprechen.
+   - `variants`: Namen aus `VARIANT_COLORS` (`items.ts`, Spielerpaletten). Andere Farben über `tints`: `hair` (`HAIR_TINTS` in `colors.ts`, Haare und Bärte, Variantenliste `HAIR`), `lip`, `metal`, `leather`, `suit`, `pipe`, `shamrock` (Tabellen in `items.ts`). Eine neue Farbtabelle kommt nach `items.ts` (`TINT_TABLES`) und in den Typ `TintTable` (`cosmetic-records.ts`).
+   - `rarity` setzt den Preis (`RARITIES` in `rarity.ts`); eine Variante mit anderer Stufe steht in `variantRarity`. Ohne `rarity` wird das Item nicht verkauft.
+   - `season` nur für saisonale Items. `release`: die nächste Version (siehe `CHANGELOG.md`).
+   - Bälle (`kind: 'ball'`) und Farben (`kind: 'color'`) haben auch einen Datensatz; ihre Reihenfolge folgt `BALL_IDS` (`src/config/balls.ts`) und `COLORS` (`src/data/colors.ts`).
+3. Im selben Modul `CATALOGUE_VERSION` erhöhen, sobald sich ändert, was der Shop verkauft (neues verkauftes Item, Preis, Saison), und in `tests/unit/profile/catalogue-version.test.ts` die Prüfsumme der neuen Version ergänzen (der Fehlschlag nennt sie; alte nie ändern).
+4. `src/ui/cosmetic-tiles.ts`: `BASE_DOT` (Punktfarbe der Basisvariante, die Standardfarbe des Teils).
+5. Namen in allen Sprachen unter `src/i18n/lang/*/screens.ts` (`screens.item.*`, gegebenenfalls `screens.variant.*`) und der Kontext in `src/i18n/context/screens.ts`.
+
+Keine Testliste und keine Zeile in `tools/ui-library/obligations.ts`: `tests/unit/data/cosmetic-records.test.ts` prüft Datensätze, Zeichnungen und Anker, und der UI-Library-Katalog liest die Liste direkt. Augen bleiben außerhalb der `PARTS`-Prüfung; `items.test.ts` und `tests/assets/eyes.test.mjs` prüfen ihre Auflösung und echte Ausdrucks-/Farbpixel. Neue Augenfamilien zur Formenmatrix des Canvas-Tests hinzufügen.
 
 ## 4. Passform prüfen und Kontaktbogen erzeugen
 
@@ -95,7 +103,7 @@ Der Bogen gehört in jeden PR, der ein Item oder eine Variante hinzufügt.
 ## Kopfformen
 
 Kopfformen sind keine Overlay-Teile: in `HEAD_SHAPES` als `HeadShape.arc` und
-in `ITEMS` im Slot `headShape` registrieren, ohne `PARTS`-Eintrag oder Part-Anker.
+als Datensatz mit Slot `headShape` in `COSMETICS` (`src/data/cosmetic-records.ts`) registrieren, ohne `PARTS`-Eintrag oder Part-Anker.
 `pnpm asset:sheet <kopfform-id> --out docs/asset-sheets/<kopfform-id>.png`
 zeigt die freie Kontur und jedes aktuelle Hut-/Haar-Grundteil in allen sieben
 Zuständen und beiden Richtungen. Δ in jeder Kachel zählt sichtbare Konturpixel

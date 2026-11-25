@@ -42,8 +42,27 @@ export interface LedgerStore {
   balance(accountId: string, profileId: string): Promise<LedgerBalance | null>;
   /** The account's entries in booking order. */
   entries(accountId: string): Promise<LedgerEntry[]>;
+  /** One profile's live view, from its rows alone in one read (#1346): sums, bought items in booking order, row count. */
+  profileEconomy(accountId: string, profileId: string): Promise<ProfileEconomy>;
   /** Called inside the account-deletion purge: the account's entries and balances. */
   deleteAllForAccount(accountId: string): Promise<void>;
+}
+
+export interface ProfileEconomy { gold: number; xp: number; owned: string[]; revision: number }
+
+/**
+ * The live view of one profile from rows in booking order: the memory store's read, and the model the SQL read follows. A
+ * `held` row (#1445) records gold that was never paid, so it counts nowhere: not in the sums, not in the revision.
+ */
+export function profileEconomyOf(entries: readonly LedgerEntry[], profileId: string): ProfileEconomy {
+  let gold = 0, xp = 0, revision = 0;
+  const owned: string[] = [];
+  for (const e of entries) {
+    if (e.profileId !== profileId || e.source === 'held') continue;
+    gold += e.gold; xp += e.xp; revision++;
+    if (e.source === 'purchase' && e.itemId !== undefined && !owned.includes(e.itemId)) owned.push(e.itemId);
+  }
+  return { gold, xp, owned, revision };
 }
 
 /** One profile's share of a settled ticket: its new entries and the balance they leave (null: a held ticket leaves it as it is). */
@@ -135,6 +154,7 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
     },
     async balance(accountId, profileId) { const b = balances.get(key(accountId, profileId)); return b ? { ...b } : null; },
     async entries(accountId) { return entries.filter(e => e.accountId === accountId).map(e => ({ ...e })); },
+    async profileEconomy(accountId, profileId) { return profileEconomyOf(entries.filter(e => e.accountId === accountId), profileId); },
     async deleteAllForAccount(accountId) {
       for (let i = entries.length - 1; i >= 0; i--) if (entries[i]!.accountId === accountId) entries.splice(i, 1);
       for (const k of balances.keys()) if (k.startsWith(`${accountId}\u0000`)) balances.delete(k);

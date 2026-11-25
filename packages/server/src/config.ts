@@ -110,6 +110,9 @@ export const TURN_PAIR_MIN_MS = 10_000;
  */
 export const ICE_REQUESTS_PER_MINUTE_PER_IP = 6;
 export const ICE_RATE_WINDOW = '1 minute';
+/** Economy reads (#1346) per minute per address: a client reads at start, sign-in, profile switch and after a match. */
+export const ECONOMY_READS_PER_MINUTE = 30;
+export const ECONOMY_RATE_WINDOW = '1 minute';
 
 export interface TurnConfig { urls: readonly string[]; secret: string; /** coturn Prometheus endpoint (`--prometheus`); unset = ledger only. */ metricsUrl?: string }
 
@@ -198,6 +201,10 @@ export function loadPoolConfig(env: Readonly<Record<string, string | undefined>>
   return out;
 }
 
-/** Match tickets and result verification (#1078, slice 2) are dark: the routes exist only with `MATCH_VERIFY=1`; anything else is off. */
-export interface MatchConfig { enabled: boolean }
-export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>>): MatchConfig => ({ enabled: env.MATCH_VERIFY === '1' });
+/**
+ * Match tickets and result verification (#1078, slice 2) are dark: the routes exist only with `MATCH_VERIFY=1`; anything else is off.
+ * `economyLive` (#1346): only `ECONOMY_LIVE=1` lets the economy read serve the ledger's numbers; the maintainer sets it at the
+ * cutover (#1347). #1445 reads the same switch.
+ */
+export interface MatchConfig { enabled: boolean; economyLive: boolean }
+export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>>): MatchConfig => ({ enabled: env.MATCH_VERIFY === '1', economyLive: env.ECONOMY_LIVE === '1' });

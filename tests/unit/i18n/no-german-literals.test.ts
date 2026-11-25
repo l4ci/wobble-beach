@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { cosmeticById } from '../../../src/data/items';
 
 // Sichtbare Texte kommen aus src/i18n. Heuristik: kein Umlaut/ß und keine typischen deutschen Wörter in String-Literalen.
 const SRC = join(process.cwd(), 'src');
@@ -17,13 +16,10 @@ const ALLOW = [/throw new Error/, /console\.(error|warn|log)/, /^\s*(?:\w+\s*:\s
 
 // data/news.ts: redaktioneller Inhalt (de/en-Beitraege), kein UI-Text.
 // Stabile Speicher-IDs (Farb- und Variantennamen) und Entwickler-Prüfungen der Skin-Teile; Anzeigetexte laufen über colorLabel/variantName.
-const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'data/releases.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts', 'data/news.ts']);
+const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'data/cosmetic-records.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts', 'data/news.ts']);
 
 const germanLines = (rel: string): string[] => {
-  const lines = stripComments(readFileSync(join(SRC, rel), 'utf8')).split('\n').filter(l => !ALLOW.some(a => a.test(l)))
-    // Rarity mappings use existing save IDs as object keys, never as visible text. Keep scanning all values.
-    .map(l => rel === 'data/rarity.ts' ? l.replace(/(['"])([^'"]+)\1(\s*:)/g,
-      (literal: string, _quote: string, id: string, colon: string) => cosmeticById(id) ? `''${colon}` : literal) : l);
+  const lines = stripComments(readFileSync(join(SRC, rel), 'utf8')).split('\n').filter(l => !ALLOW.some(a => a.test(l)));
   return lines.filter(l => /[äöüÄÖÜß]/.test(l.replace(/(['"`])(?:(?!\1).)*\1/g, m => m)) && /['"`][^'"`]*[äöüÄÖÜß]/.test(l) || WORDS.test(l));
 };
 
