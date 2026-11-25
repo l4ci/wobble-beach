@@ -1,6 +1,7 @@
 import type { AccountCollection, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
+import type { ProgressCreditor, TicketGap } from './achievement-progress';
 import { logRatingSkip, ratingDecision, type RatingBooker } from './rating';
 import { endingOf, heldPair, type EndingCounter } from './ending-counts';
 import { isConnectionFault } from './pg-ledger';
@@ -467,14 +468,19 @@ export function memoryMatchStore(
   ledger: LedgerBooker | null = null,
   ratings: RatingBooker | null = null,
   endings: EndingCounter | null = null,
+  progress: ProgressCreditor | null = null,
 ): MatchStore {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
+  /** The tickets of (account, profile) on either seat, for the streak gap of the achievement counters (#1481). */
+  const gaps = (accountId: string, profileId: string): TicketGap[] => [...tickets.values()]
+    .filter(u => (u.accountId === accountId && u.profileId === profileId) || (u.opponentAccountId === accountId && u.opponentProfileId === profileId))
+    .map(u => ({ id: u.id, issuedAt: u.issuedAt, status: u.status, reason: u.reason }));
   /**
    * Applies a patch; a closing of a two-seat online ticket is counted (#1339), and one that settles the ticket rates a ranked
    * one (#1331) unless the counted pair is suspicious under `lim`'s rule, and books it (the ledger, #1343) in the same step; the
    * same rule holds the gold of any online ticket it settles (#1445), ranked or not.
    * The count is stored and the rating made first: a rating that throws leaves the ticket and the counts as they were, like
-   * the rolled-back PostgreSQL transaction.
+   * the rolled-back PostgreSQL transaction. A settlement also counts its seats' achievement progress (#1481).
    */
   const write = (t: StoredTicket, patch: TicketPatch, now: number, lim: EndingLimits, idle: [boolean, boolean] | null = null): void => {
     const ending = endingOf(t, patch), count = ending && endings ? endings.count(t, ending) : null;
@@ -484,7 +490,10 @@ export function memoryMatchStore(
     count?.commit();
     applyPatch(t, patch);
     if (rating && rating.kind !== 'rate') logRatingSkip(t, rating.why);
-    if (patch.status === 'settled' && patch.result) ledger?.book(t, patch.result, patch.closedAt ?? now, idle, held !== null);
+    if (patch.status === 'settled' && patch.result) {
+      ledger?.book(t, patch.result, patch.closedAt ?? now, idle, held !== null);
+      progress?.credit(t, patch.result, patch.closedAt ?? now, idle, gaps);
+    }
   };
   /** `versionStep` before a request. */
   const version = (t: StoredTicket, now: number, serverVersion: string, lim: EndingLimits): void => {
