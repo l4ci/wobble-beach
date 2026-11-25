@@ -5,8 +5,10 @@ import { DEFAULT_ENDINGS, type EndingLimits } from '../src/match-endings';
 import { NO_ENDINGS, NO_PAIR } from '../src/ending-counts';
 import type { Outcome } from '../src/match-store';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
+import type { VerifiedResult } from '@wobble/shared';
 import { V, declared, input, limits, lk, ok, opponent, seatEnd, ticket, withProfile } from './ledger-contract';
 import { account } from './rating-contract';
+import { profileBody, questClient, statsBody, ZONE, type ClientMatch } from './quest-fixtures';
 
 // Online endings per account and per pair of accounts (#1339) through the match store: every closing of a two-seat online
 // ticket is counted once, whatever path closes it; a ranked result between a pair the configured rule marks suspicious changes
@@ -16,15 +18,15 @@ type Seat = { proof: Harness['proof']; device: string };
 
 const me = (f: Harness): Seat => ({ proof: f.proof, device: f.device });
 const ratingOf = (f: Harness, s: Seat) => f.store.ratings.read(s.proof, s.device);
-/** A ranked ticket `id` of the harness account (seat 0, profile p1) against `guest` (seat 1, profile p2). */
-async function ranked(f: Harness, id: string, guest: Seat): Promise<void> {
-  expect(await f.store.matches.issueRanked({ proof: f.proof, device: f.device, profileId: 'p1', declared }, { proof: guest.proof, device: guest.device, profileId: 'p2', declared },
-    { ...ticket(id, 'online', 'p1'), ranked: true }, 200, limits)).toMatchObject({ kind: 'ok' });
+/** A ranked ticket `id` of the harness account (seat 0, profile `mine`) against `guest` (seat 1, profile `theirs`). */
+async function ranked(f: Harness, id: string, guest: Seat, mine = 'p1', theirs = 'p2'): Promise<void> {
+  expect(await f.store.matches.issueRanked({ proof: f.proof, device: f.device, profileId: mine, declared }, { proof: guest.proof, device: guest.device, profileId: theirs, declared },
+    { ...ticket(id, 'online', mine), ranked: true }, 200, limits)).toMatchObject({ kind: 'ok' });
 }
-/** A ranked ticket `id` that `host` (seat 0, profile p2) issues against the harness account (seat 1, profile p1). */
-async function rankedBy(f: Harness, id: string, host: Seat): Promise<void> {
-  expect(await f.store.matches.issueRanked({ proof: host.proof, device: host.device, profileId: 'p2', declared }, { proof: f.proof, device: f.device, profileId: 'p1', declared },
-    { ...ticket(id, 'online', 'p2'), ranked: true }, 200, limits)).toMatchObject({ kind: 'ok' });
+/** A ranked ticket `id` that `host` (seat 0, profile `theirs`) issues against the harness account (seat 1, profile `mine`). */
+async function rankedBy(f: Harness, id: string, host: Seat, mine = 'p1', theirs = 'p2'): Promise<void> {
+  expect(await f.store.matches.issueRanked({ proof: host.proof, device: host.device, profileId: theirs, declared }, { proof: f.proof, device: f.device, profileId: mine, declared },
+    { ...ticket(id, 'online', theirs), ranked: true }, 200, limits)).toMatchObject({ kind: 'ok' });
 }
 /** Seat 1 confirms tick 90 and goes silent; seat 0 sends its unfinished log and is still there 90 s later: seat 0 wins by departure (R5). */
 async function departure(f: Harness, id: string, leaver: Seat, at: number, lim: EndingLimits = DEFAULT_ENDINGS): Promise<void> {
@@ -33,6 +35,12 @@ async function departure(f: Harness, id: string, leaver: Seat, at: number, lim: 
   await m.commit(f.proof, f.device, id, input(1, { ok: true, result: null, end: seatEnd(120) } satisfies Outcome, { now: at, length: 120, endings: lim }));
   await m.status(f.proof, f.device, id, at - 50 + lim.silenceMs, V, lim);
   expect(await m.read(f.proof, f.device, id)).toMatchObject({ status: 'settled', result: { ending: 'departure', winner: 0 } });
+}
+/** Stores profile `id` with a stats document that pins the quest zone, so the server assigns and credits its quests. */
+async function withQuestDocs(f: Harness, proof: Harness['proof'], device: string, id: string): Promise<void> {
+  const deviceRevision = (await f.store.accounts.read(proof, device)).device.revision;
+  const local = [{ key: `profile:${id}` as const, body: profileBody(id), updatedAt: 100 }, { key: `stats:${id}` as const, body: statsBody(id, ZONE), updatedAt: 100 }];
+  await f.store.accounts.select(proof, device, { local, accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
 }
 /** An unranked online ticket `id` of the harness account, joined by `guest`. */
 async function unranked(f: Harness, id: string, guest: Seat): Promise<void> {
@@ -208,6 +216,41 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       for (const [s, id] of [[a, 'gh5'], [b, 'gh5'], [a, 'gh6'], [c, 'gh6']] as const) expect((await of(s, id)).map(e => e.source), id).toContain('match');
       expect((await of(a, 'gh5')).some(e => e.source === 'held')).toBe(false);
       expect((await f.store.ledger.balance(a.proof.accountId, 'p1'))!.gold).toBeGreaterThan(before[0]!.gold);
+    });
+
+    it('1479 a held seat gets no quest progress and no quest gold; seats of tickets that are not held are credited as before', async () => {
+      // The client's reducers on the seat's matches: two one-receipt wins of the harness account, then the held win of the guest.
+      const result: VerifiedResult = { ticketId: 'qh', mode: 'online', version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 };
+      const match = (side: 0 | 1, settledAt: number): ClientMatch => ({ issuedAt: 100, settledAt, mode: 'online', level: 1, declared, result, side });
+      const earlier = (side: 0 | 1) => [match(side, 300 + DEFAULT_ENDINGS.objectionMs), match(side, 400 + DEFAULT_ENDINGS.objectionMs)];
+      const wouldPay = (id: string, before: 0 | 1, held: 0 | 1) => questClient.settleAll(id, [...earlier(before), match(held, 200)]).gold - questClient.settleAll(id, earlier(before)).gold;
+      // Profiles whose quests the held ticket would complete, by the client's own draw, so a credit would show as gold.
+      const paying = (prefix: string, before: 0 | 1, held: 0 | 1) => Array.from({ length: 400 }, (_, n) => `${prefix}${n}`).find(id => wouldPay(id, before, held) > 0)!;
+      const pa = paying('ha', 0, 1), pb = paying('hb', 1, 0);
+      expect([pa, pb], 'profiles the held ticket would pay').not.toContain(undefined);
+      const f = await make(), a = me(f);
+      await withQuestDocs(f, f.proof, f.device, pa);
+      const b = { proof: await f.other(), device: await f.store.createDevice('guest-b') };
+      await withQuestDocs(f, b.proof, b.device, pb);
+      const lim: EndingLimits = { ...DEFAULT_ENDINGS, suspectMin: 2, suspectShare: 0.5 };
+      const seats = [[a, pa], [b, pb]] as const;
+      const quests = async () => Promise.all(seats.map(async ([s, pid]) => ({
+        state: await f.store.quests.state(s.proof.accountId, pid),
+        paid: (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.source === 'quest').reduce((n, e) => n + e.gold, 0),
+      })));
+      // AC-2: two ranked one-receipt wins of a; neither is held, both seats are credited.
+      for (const [k, id] of ['qh1', 'qh2'].entries()) { await ranked(f, id, b, pa, pb); await oneReceipt(f, id, b, 300 + 100 * k, lim); }
+      const credited = await quests();
+      for (const q of credited) expect(q.state?.settlementSequence).toBe(2);
+      // AC-1: b's win now holds both seats' match gold (#1445): their quests stay as they are and pay nothing more.
+      await rankedBy(f, 'qh3', b, pa, pb);
+      await normal(f, 'qh3', b, lim);
+      for (const [s] of seats) expect((await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'qh3').map(e => e.source)).toEqual(['held']);
+      expect(await quests()).toEqual(credited);
+      // AC-2: a's next win against b is not held, and both seats are credited again.
+      await ranked(f, 'qh4', b, pa, pb);
+      await normal(f, 'qh4', b, lim);
+      for (const q of await quests()) expect(q.state?.settlementSequence).toBe(3);
     });
 
     it('AC-2 with the default rule the same two one-receipt wins are rated', async () => {
