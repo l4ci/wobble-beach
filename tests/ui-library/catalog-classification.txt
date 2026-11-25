@@ -272,6 +272,7 @@ tab-row per-state-atom
 tilt-hud per-state-atom
 toggle-switch per-state-atom
 touch-sticks per-state-atom
+tournament-abort-confirm composition
 tournament-conflict composition
 tournament-double composition
 tournament-finished composition

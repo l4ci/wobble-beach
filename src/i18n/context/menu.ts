@@ -138,7 +138,7 @@ export const ctxMenu = {
   'menu.tsetup.start': 'Primary button that starts the tournament. Upper case. Keep under 20 characters.',
 
   // tournament overview
-  'menu.tour.abort': 'Button on the tournament overview that cancels the whole tournament; keep the cross. Keep under 14 characters.',
+  'menu.tour.abort': 'Footer button of the tournament bracket that cancels the whole tournament (it asks first while the tournament runs). No symbol. Keep under 14 characters.',
   'menu.tour.startGame': 'Primary button on the overview that starts the next tournament game. Upper case. Keep under 16 characters.',
   'menu.tour.third': 'Bracket round title: match for third place. Keep under 24 characters.',
   'menu.tour.thirdHead': 'Short bracket column header for the third-place game. Keep under 12 characters.',
@@ -166,7 +166,10 @@ export const ctxMenu = {
   'menu.tour.col.faults': 'Stats table column header: faults for one touch beyond the configured limit (three by default). The four-touch name refers only to the default rule. Keep under 17 characters.',
   'menu.tour.again': 'Primary button after a tournament: start a new one. Upper case. Keep under 18 characters.',
   'menu.tour.againTitle': 'Tooltip of the new-tournament button: restart with the same players. Keep under 45 characters.',
-  'menu.tour.toMenu': 'Button that returns to the main menu; keep the arrow. Keep under 16 characters.',
+  'menu.tour.toMenu': 'Footer button of the finished tournament that returns to the main menu. No symbol. Keep under 16 characters.',
+  'menu.tour.bracket': 'Section heading above the tournament bracket (the tree of games). Keep under 16 characters.',
+  'menu.tour.abortAsk': 'Question in the bracket footer after "Cancel" in a running tournament; the second sentence says the progress is lost. Keep under 70 characters.',
+  'menu.tour.abortGo': 'Red footer button that really ends the running tournament; active after a 5 s countdown shown as " (5)" after the text. Keep under 20 characters.',
   'menu.tour.last': 'Result line after a game. HTML: keep the <b> tags around the names. {winner}, {loser} are player names, {score} a score such as 15:12, {fate} is one of the menu.tour.fate.* phrases and ends the sentence. Keep under 90 characters.',
   'menu.tour.fate.out': 'Verb phrase after the loser name: the player is eliminated. Must fit "{loser} {fate}." Keep under 20 characters.',
   'menu.tour.fate.losers': 'Verb phrase after the loser name: the player drops to the losers bracket. Keep under 36 characters.',

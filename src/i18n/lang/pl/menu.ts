@@ -147,7 +147,7 @@ export const plMenu = {
   'menu.tsetup.start': "ROZPOCZNIJ TURNIEJ",
 
   // tournament overview
-  'menu.tour.abort': "✕ Anuluj",
+  'menu.tour.abort': "Anuluj",
   'menu.tour.startGame': "ROZPOCZNIJ MECZ",
   'menu.tour.third': "Mecz o 3. miejsce",
   'menu.tour.thirdHead': "3. miejsce",
@@ -175,7 +175,10 @@ export const plMenu = {
   'menu.tour.col.faults': "Błędy czterech odbić",
   'menu.tour.again': "NOWY TURNIEJ",
   'menu.tour.againTitle': "Zagraj ponownie z tymi samymi graczami",
-  'menu.tour.toMenu': "← Menu główne",
+  'menu.tour.toMenu': "Menu główne",
+  'menu.tour.bracket': "Drabinka",
+  'menu.tour.abortAsk': "Na pewno przerwać turniej? Postęp zostanie utracony.",
+  'menu.tour.abortGo': "Zakończ turniej",
   'menu.tour.last': "Ostatni mecz: <b>{winner}</b> wygrywa {score} – <b>{loser}</b> {fate}.",
   'menu.tour.fate.out': "odpada",
   'menu.tour.fate.losers': "trafia do drabinki przegranych",
