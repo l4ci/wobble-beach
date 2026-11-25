@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
-import { NO_PAIR, SUSPECT_KINDS, countedFor, countedPair, endingOf, heldPair, NO_ENDINGS, suspectAccount, type Ending, type EndingKind, type PairCounts } from '../src/ending-counts';
+import { NO_PAIR, SUSPECT_KINDS, countedFor, countedPair, endingOf, heldPair, heldSeats, NO_ENDINGS, suspectAccount, type Ending, type EndingKind, type PairCounts } from '../src/ending-counts';
 import { isConnectionFault } from '../src/pg-ledger';
 import { SWEEP_MAX_FAILURES, sweepFailures, type StoredTicket, type TicketPatch } from '../src/match-store';
 import { accountHarness } from './account-saves-contract';
@@ -67,6 +67,20 @@ describe('1339 suspicious-account rule (thresholds in the ending limits)', () =>
     expect(suspectAccount(7, 7, DEFAULT_ENDINGS)).toBe(false);
     expect(suspectAccount(8, 8, DEFAULT_ENDINGS)).toBe(true);
     expect(suspectAccount(8, 14, DEFAULT_ENDINGS)).toBe(false);
+  });
+  it('1480 holds the gold of each seat its own count makes suspicious, only on a held ticket: the unblamed seat never', () => {
+    const seats = (c: PairCounts, winner: 0 | 1) => heldSeats({ ...c, accounts: ids }, ranked, settled(winner), lim);
+    // a has three results against it, b none: a's win holds a only; b's win holds nobody.
+    const aOnly = run([r('one-receipt', 'a'), r('one-receipt', 'a'), r('departure', 'a')]);
+    expect(seats(aOnly, 0)).toEqual([true, false]);
+    expect(seats(aOnly, 1)).toBeNull();
+    // Both have three of six against them: either win holds both.
+    const both = run([...Array<Ending>(3).fill(r('one-receipt', 'a')), ...Array<Ending>(3).fill(r('one-receipt', 'b'))]);
+    expect(seats(both, 0)).toEqual([true, true]);
+    expect(seats(both, 1)).toEqual([true, true]);
+    // A suspicious loser alone holds nothing: the ticket is not held (its winner is not suspicious).
+    expect(seats(run([r('one-receipt', 'b'), r('one-receipt', 'b'), r('one-receipt', 'b')]), 0)).toBeNull();
+    expect(heldSeats(null, ranked, settled(0), lim)).toBeNull();
   });
   it('AC-2 decision on #1339: a quitter makes only itself suspicious; its opponent\'s wins stay rated, the quitter\'s own wins are held', () => {
     // b leaves five times: a wins each by departure. Every departure counts against b.

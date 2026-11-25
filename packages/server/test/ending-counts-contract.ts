@@ -47,19 +47,19 @@ async function unranked(f: Harness, id: string, guest: Seat): Promise<void> {
   expect(await f.store.matches.issue(f.proof, f.device, ticket(id, 'online', 'p1'), limits)).toMatchObject({ kind: 'ok' });
   expect(await f.store.matches.join(guest.proof, guest.device, id, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared })).toMatchObject({ kind: 'ok' });
 }
-/** Both seats send the same finished log: settled at once (R1, a normal ending). */
-async function normal(f: Harness, id: string, guest: Seat, lim: EndingLimits = DEFAULT_ENDINGS): Promise<void> {
-  await f.store.matches.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { endings: lim }));
+/** Both seats (`guest` and `host`, the harness account by default) send the same finished log: settled at once (R1, a normal ending). */
+async function normal(f: Harness, id: string, guest: Seat, lim: EndingLimits = DEFAULT_ENDINGS, host: Seat = me(f)): Promise<void> {
+  await f.store.matches.commit(host.proof, host.device, id, input(1, ok(id, 'online'), { endings: lim }));
   await f.store.matches.commit(guest.proof, guest.device, id, input(1, ok(id, 'online'), { endings: lim }));
-  expect(await f.store.matches.read(f.proof, f.device, id)).toMatchObject({ status: 'settled' });
+  expect(await f.store.matches.read(host.proof, host.device, id)).toMatchObject({ status: 'settled' });
 }
-/** Seat 1 confirms tick 90, seat 0 sends a finished log at `at`; the sweep settles it as a one-receipt win of seat 0 (R3). */
-async function oneReceipt(f: Harness, id: string, guest: Seat, at: number, lim: EndingLimits = DEFAULT_ENDINGS): Promise<void> {
+/** Seat 1 (`guest`) confirms tick 90, seat 0 (`host`, the harness account by default) sends a finished log at `at`; the sweep settles it as a one-receipt win of seat 0 (R3). */
+async function oneReceipt(f: Harness, id: string, guest: Seat, at: number, lim: EndingLimits = DEFAULT_ENDINGS, host: Seat = me(f)): Promise<void> {
   const m = f.store.matches;
   expect(await m.checkpoint(guest.proof, guest.device, id, { tick: 90, digest: lk(1090), now: at - 50, serverVersion: V }, lim)).toEqual({ kind: 'ok' });
-  await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now: at, endings: lim }));
+  await m.commit(host.proof, host.device, id, input(1, ok(id, 'online'), { now: at, endings: lim }));
   expect(await m.settleDue(at + lim.objectionMs, 10, V, lim)).toBe(1);
-  expect(await m.read(f.proof, f.device, id)).toMatchObject({ status: 'settled', result: { ending: 'one-receipt', winner: 0 } });
+  expect(await m.read(host.proof, host.device, id)).toMatchObject({ status: 'settled', result: { ending: 'one-receipt', winner: 0 } });
 }
 
 export function endingCountContract(name: string, make: () => Promise<Harness>): void {
@@ -123,7 +123,8 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       expect(await f.store.endings.pair(a.proof.accountId, b.proof.accountId)).toMatchObject({ oneReceipt: 2, rankedResults: 2, rankedSuspect: [0, 2] });
       // Unranked normal games between the same two do not dilute the ranked share.
       for (const id of ['su1', 'su2', 'su3', 'su4']) { await unranked(f, id, b); await normal(f, id, b, lim); }
-      // b's own normal win keeps 2 of 3 against b: held for both seats, but the ticket settles; its gold is held too (#1445).
+      // b's own normal win keeps 2 of 3 against b: held for both seats, but the ticket settles; b's gold is held too (#1445),
+      // a's is paid: the counters do not blame a (#1480).
       const before = [await ratingOf(f, a), await ratingOf(f, b)];
       await rankedBy(f, 'sp3', b);
       await normal(f, 'sp3', b, lim);
@@ -131,7 +132,10 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       expect([await ratingOf(f, a), await ratingOf(f, b)]).toEqual(before);
       // #1424: both seats keep a step that says "no change" (the end screen shows it), never the reason.
       for (const seat of [a, b]) expect(await f.store.ratings.change(seat.proof, seat.device, 'sp3'), 'sp3 step').toEqual({ kind: 'unrated' });
-      for (const s of [a, b]) expect((await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'sp3' && e.source === 'held'), 'sp3 held').toHaveLength(1);
+      const sp3 = async (s: Seat) => (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'sp3').map(e => e.source);
+      expect(await sp3(b), 'sp3 b').toEqual(['held']);
+      expect(await sp3(a), 'sp3 a').toContain('match');
+      expect(await sp3(a), 'sp3 a').not.toContain('held');
       // a's next win against b is rated: a is not suspicious.
       await ranked(f, 'sp4', b);
       await normal(f, 'sp4', b, lim);
@@ -179,46 +183,87 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       expect(logged).toEqual([{ event: 'rating-unchanged', ticket: 'dq5', why: 'suspect-pair' }]);
     });
 
-    it('1445 a win of the suspicious account books no gold for either seat, one held row each, the balance unchanged; other wins book as before', async () => {
+    it('1480 a win of the suspicious account holds its own gold only: the seat the counters do not blame is paid at once; other wins book as before', async () => {
       const f = await make(), a = me(f);
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-b', 'p2'), c = await account(f, 'third-c');
       const lim: EndingLimits = { ...DEFAULT_ENDINGS, suspectMin: 2, suspectShare: 0.5 };
       for (const [k, id] of ['gh1', 'gh2'].entries()) { await ranked(f, id, b); await oneReceipt(f, id, b, 300 + 100 * k, lim); }
       const of = async (s: Seat, id: string) => (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === id);
-      const balances = async () => [await f.store.ledger.balance(a.proof.accountId, 'p1'), await f.store.ledger.balance(b.proof.accountId, 'p2')];
-      // AC-1: b's ranked win and b's unranked win (b hosts, a joins) are held for both seats.
-      let before = await balances();
+      const balanceOf = (s: Seat, profileId: string) => f.store.ledger.balance(s.proof.accountId, profileId);
+      // b's ranked win and b's unranked win (b hosts, a joins): b is suspicious, a is not.
+      const bBefore = await balanceOf(b, 'p2'), aBefore = (await balanceOf(a, 'p1'))!;
       await rankedBy(f, 'gh3', b);
       await normal(f, 'gh3', b, lim);
       const unrankedBy = 'gh4';
       expect(await f.store.matches.issue(b.proof, b.device, ticket(unrankedBy, 'online', 'p2'), limits)).toMatchObject({ kind: 'ok' });
       expect(await f.store.matches.join(a.proof, a.device, unrankedBy, { now: 200, version: V, serverVersion: V, profileId: 'p1', declared })).toMatchObject({ kind: 'ok' });
       await normal(f, unrankedBy, b, lim);
+      let aPaid = 0;
       for (const id of ['gh3', unrankedBy]) {
         expect(await f.store.matches.read(f.proof, f.device, id), id).toMatchObject({ status: 'settled', result: { winner: 0 } });
-        for (const [s, profileId] of [[a, 'p1'], [b, 'p2']] as const) {
-          const rows = await of(s, id);
-          // AC-3: one row per seat says "held" and keeps what the seat would have been paid.
-          expect(rows.map(e => e.source), `${id} ${profileId}`).toEqual(['held']);
-          expect(rows[0]).toMatchObject({ ticketId: id, accountId: s.proof.accountId, profileId, economyVersion: ECONOMY_VERSION });
-          expect(rows[0]!.gold, `${id} ${profileId} held gold`).toBeGreaterThan(0);
-          expect(rows[0]!.xp, `${id} ${profileId} held xp`).toBeGreaterThan(0);
-        }
+        // The flagged seat: one row that says "held" and keeps what it would have been paid (#1445).
+        const held = await of(b, id);
+        expect(held.map(e => e.source), `${id} b`).toEqual(['held']);
+        expect(held[0]).toMatchObject({ ticketId: id, accountId: b.proof.accountId, profileId: 'p2', economyVersion: ECONOMY_VERSION });
+        expect(held[0]!.gold, `${id} b held gold`).toBeGreaterThan(0);
+        expect(held[0]!.xp, `${id} b held xp`).toBeGreaterThan(0);
+        // AC-2: the unblamed seat is never held; it books the normal rows of its loss.
+        const paid = await of(a, id);
+        expect(paid.map(e => e.source), `${id} a`).toContain('match');
+        expect(paid.map(e => e.source), `${id} a`).not.toContain('held');
+        aPaid += paid.reduce((n, e) => n + e.gold, 0);
       }
-      expect(await balances()).toEqual(before);
-      // AC-2: a's win against b and a game of another pair book gold as before.
-      before = await balances();
+      expect(await balanceOf(b, 'p2')).toEqual(bBefore);
+      expect((await balanceOf(a, 'p1'))!.gold).toBe(aBefore.gold + aPaid);
+      // a's win against b and a game of another pair book gold as before; nothing is held, and a's balance goes up.
+      const aBeforeWin = (await balanceOf(a, 'p1'))!;
       await ranked(f, 'gh5', b);
       await normal(f, 'gh5', b, lim);
       await ranked(f, 'gh6', c);
       await normal(f, 'gh6', c, lim);
-      for (const [s, id] of [[a, 'gh5'], [b, 'gh5'], [a, 'gh6'], [c, 'gh6']] as const) expect((await of(s, id)).map(e => e.source), id).toContain('match');
-      expect((await of(a, 'gh5')).some(e => e.source === 'held')).toBe(false);
-      expect((await f.store.ledger.balance(a.proof.accountId, 'p1'))!.gold).toBeGreaterThan(before[0]!.gold);
+      for (const [s, id] of [[a, 'gh5'], [b, 'gh5'], [a, 'gh6'], [c, 'gh6']] as const) {
+        expect((await of(s, id)).map(e => e.source), id).toContain('match');
+        expect((await of(s, id)).map(e => e.source), id).not.toContain('held');
+      }
+      expect((await balanceOf(a, 'p1'))!.gold).toBeGreaterThan(aBeforeWin.gold);
     });
 
-    it('1479 a held seat gets no quest progress and no quest gold; seats of tickets that are not held are credited as before', async () => {
+    it('1480 both seats suspicious: a win holds both; a held row never turns into a payout on a later settlement', async () => {
+      const f = await make(), a = me(f);
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-b', 'p2');
+      const lim: EndingLimits = { ...DEFAULT_ENDINGS, suspectMin: 2, suspectShare: 0.5 };
+      // Two one-receipt wins of a count against b, then two one-receipt wins of b (b hosts, a is silent) count against a.
+      for (const [k, id] of ['hb1', 'hb2'].entries()) { await ranked(f, id, b); await oneReceipt(f, id, b, 300 + 100 * k, lim); }
+      const of = async (s: Seat, id: string) => (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === id).map(e => e.source);
+      // hb3: 1 of 3 against a, 2 of 3 against b: only the winner b is held.
+      await rankedBy(f, 'hb3', b);
+      await oneReceipt(f, 'hb3', a, 500, lim, b);
+      expect(await of(b, 'hb3'), 'hb3 b').toEqual(['held']);
+      expect(await of(a, 'hb3'), 'hb3 a').not.toContain('held');
+      // hb4: 2 of 4 against each: both seats are suspicious, both are held.
+      await rankedBy(f, 'hb4', b);
+      await oneReceipt(f, 'hb4', a, 600, lim, b);
+      expect(await f.store.endings.pair(a.proof.accountId, b.proof.accountId)).toMatchObject({ rankedResults: 4, rankedSuspect: [2, 2] });
+      for (const s of [a, b]) expect(await of(s, 'hb4'), 'hb4').toEqual(['held']);
+      // A later settlement of b that is not held (a win against a third account) pays only its own rows; the held rows stay as
+      // they are and are never paid (decision on #1480: no release).
+      const heldRows = async (s: Seat) => (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.source === 'held');
+      const heldBefore = [await heldRows(a), await heldRows(b)];
+      const c = await account(f, 'third-c');
+      const bBefore = (await f.store.ledger.balance(b.proof.accountId, 'p2'))!;
+      const later = 'hb5';
+      expect(await f.store.matches.issue(b.proof, b.device, ticket(later, 'online', 'p2'), limits)).toMatchObject({ kind: 'ok' });
+      expect(await f.store.matches.join(c.proof, c.device, later, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared })).toMatchObject({ kind: 'ok' });
+      await normal(f, later, c, lim, b);
+      const paid = (await f.store.ledger.entries(b.proof.accountId)).filter(e => e.ticketId === later);
+      expect(paid.map(e => e.source)).toContain('match');
+      expect((await f.store.ledger.balance(b.proof.accountId, 'p2'))!.gold).toBe(bBefore.gold + paid.reduce((n, e) => n + e.gold, 0));
+      expect([await heldRows(a), await heldRows(b)]).toEqual(heldBefore);
+    });
+
+    it('1479 1480 a held seat gets no quest progress and no quest gold; the unblamed seat of a held ticket and seats of tickets that are not held are credited as before', async () => {
       // The client's reducers on the seat's matches: two one-receipt wins of the harness account, then the held win of the guest.
       const result: VerifiedResult = { ticketId: 'qh', mode: 'online', version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 };
       const match = (side: 0 | 1, settledAt: number): ClientMatch => ({ issuedAt: 100, settledAt, mode: 'online', level: 1, declared, result, side });
@@ -242,15 +287,21 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       for (const [k, id] of ['qh1', 'qh2'].entries()) { await ranked(f, id, b, pa, pb); await oneReceipt(f, id, b, 300 + 100 * k, lim); }
       const credited = await quests();
       for (const q of credited) expect(q.state?.settlementSequence).toBe(2);
-      // AC-1: b's win now holds both seats' match gold (#1445): their quests stay as they are and pay nothing more.
+      // AC-1: b's win holds b's match gold (#1445); b's quests stay as they are and pay nothing more. The counters do not blame
+      // a, so a is paid and credited as usual (#1480): its quest state moves and the quest the ticket completes pays.
       await rankedBy(f, 'qh3', b, pa, pb);
       await normal(f, 'qh3', b, lim);
-      for (const [s] of seats) expect((await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'qh3').map(e => e.source)).toEqual(['held']);
-      expect(await quests()).toEqual(credited);
+      const qh3 = async (s: Seat) => (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'qh3').map(e => e.source);
+      expect(await qh3(b), 'qh3 b').toEqual(['held']);
+      expect(await qh3(a), 'qh3 a').toContain('match');
+      const [aq, bq] = await quests();
+      expect(bq, 'blamed seat b').toEqual(credited[1]);
+      expect(aq!.state?.settlementSequence, 'unblamed seat a').toBe(3);
+      expect(aq!.paid, 'unblamed seat a quest gold').toBeGreaterThan(credited[0]!.paid);
       // AC-2: a's next win against b is not held, and both seats are credited again.
       await ranked(f, 'qh4', b, pa, pb);
       await normal(f, 'qh4', b, lim);
-      for (const q of await quests()) expect(q.state?.settlementSequence).toBe(3);
+      expect((await quests()).map(q => q.state?.settlementSequence)).toEqual([4, 3]);
     });
 
     it('AC-2 with the default rule the same two one-receipt wins are rated', async () => {

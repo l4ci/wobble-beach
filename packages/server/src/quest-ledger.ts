@@ -3,6 +3,7 @@ import {
   activateQuests, calendarAt, decodeProfiles, decodeStats, parseQuestState, questInventory, settleQuestMatch,
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
+import type { HeldSeats } from './ending-counts';
 import { seatHeld, type QuestBooker } from './ledger';
 import { holdsProfile, type StoredTicket } from './match-store';
 import type { AccountProof } from './account-save-store';
@@ -135,7 +136,7 @@ export interface QuestStore {
  * Credits a ticket's seats inside the store's write (the ticket's settlement); a fault is reported, never thrown (shadow). A seat
  * whose match gold `held` holds (`seatHeld`, #1479) is not credited: no quest progress, no quest gold.
  */
-export interface QuestCreditor { credit(t: StoredTicket, result: VerifiedResult, at: number, held?: boolean): void }
+export interface QuestCreditor { credit(t: StoredTicket, result: VerifiedResult, at: number, held?: HeldSeats | null): void }
 
 /** In-memory twin of the Postgres quest store; `credit` runs in the memory match store's settling write, after the ledger's `book`. */
 export function memoryQuestStore(
@@ -152,7 +153,7 @@ export function memoryQuestStore(
     for (const r of credit.receipts) ledger.bookQuest(accountId, profileId, r.receipt, r.gold, at);
   };
   return {
-    credit(t, result, at, held = false) {
+    credit(t, result, at, held = null) {
       try {
         // Computed for every seat before anything is written, so a fault leaves no half credit.
         const seats = ([[t.accountId, t.profileId, 0], [t.opponentAccountId, t.opponentProfileId, 1]] as const)

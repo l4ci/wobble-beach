@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { VerifiedResult } from '@wobble/shared';
 import { bookingsOf, type LedgerBalance, type LedgerEntry, type LedgerSource, type LedgerStore } from './ledger';
+import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
@@ -44,10 +45,10 @@ export const isConnectionFault = (e: unknown): boolean => {
  * order, so two tickets of one profile book one after the other. A seat already booked for this ticket is skipped; the unique
  * key (ticket, account, profile, source) is the last fence. Under a savepoint: a fault is reported and rolled back, the ticket
  * still settles (shadow: the ledger must never block a verified result). A lock conflict (a statement timeout during the wait for a balance row included) is not swallowed: it fails the whole
- * transaction, so the ticket stays open and the next status read or sweep settles and books it together. `held` (#1445): each
- * seat books one `held` row and its balance row stays as it is (`bookingsOf`).
+ * transaction, so the ticket stays open and the next status read or sweep settles and books it together. `held` (#1445, #1480): each
+ * held seat books one `held` row and its balance row stays as it is; the other seat books as usual (`bookingsOf`).
  */
-export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held = false, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
+export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held: HeldSeats | null = null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
   const seats = ([[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const)
     .filter((s): s is readonly [string, string] => s[0] !== null && s[1] !== null);
   if (!seats.length) return;

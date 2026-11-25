@@ -1,5 +1,6 @@
 import type { VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, newProfileStats, settleVerified } from '@wobble/shared/match';
+import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
 
 /**
@@ -77,20 +78,22 @@ export function economyOf(version: string): number | null {
 }
 
 /**
- * Whether seat `side` of a ticket settled under `held` has its match gold held (#1445): the one rule the ledger booking and the
- * quest credit (#1479) share, so a seat whose gold is held makes no quest progress either. Today the rule holds both seats.
+ * Whether seat `side` of a ticket settled under `held` (`heldSeats` in ending-counts.ts, #1480) has its match gold held (#1445):
+ * the one rule the ledger booking and the quest credit (#1479) share, so a seat whose gold is held makes no quest progress
+ * either, and a seat the counters do not blame is booked and credited as usual.
  */
-export const seatHeld = (held: boolean, _side: 0 | 1): boolean => held;
+export const seatHeld = (held: HeldSeats | null, side: 0 | 1): boolean => held?.[side] ?? false;
 
 /**
  * What a ticket settled with `result` books, per seat that holds an (account, profile): the shared settlement
  * (`settleVerified`, the client's rules) run on the seat's current balance, split into the base award of the ending, the
  * streak extra and the level gold. `idle`: the local two-player rule from the re-simulation (null for online tickets and
  * whenever the caller did not re-simulate). Nothing for a ticket of another economy version: this server has only its own rules.
- * `held`: the suspicious-pair rule holds the ticket (#1445, `heldPair` in ending-counts.ts): each seat books one `held` row with
- * the gold and XP it would have been paid, and its balance (streak and level included) stays as it is.
+ * `held`: the seats the suspicious-pair rule holds (#1445, decision on #1480; `heldSeats` in ending-counts.ts), null for none:
+ * a held seat books one `held` row with the gold and XP it would have been paid, and its balance (streak and level included)
+ * stays as it is. The held row is never paid, not even when the pair's flag clears later. The other seat books as usual.
  */
-export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null, held = false): SideBooking[] {
+export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null, held: HeldSeats | null = null): SideBooking[] {
   const economyVersion = economyOf(t.version);
   if (economyVersion !== ECONOMY_VERSION) return [];
   const seats = [[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const, out: SideBooking[] = [];
@@ -114,7 +117,7 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
 }
 
 /** Books a settled ticket inside the store's write (the ticket's transaction); a fault is reported, never thrown (shadow). */
-export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held?: boolean): void }
+export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held?: HeldSeats | null): void }
 
 const key = (accountId: string, profileId: string): string => `${accountId}\u0000${profileId}`;
 
@@ -131,7 +134,7 @@ export type LedgerPost = <T>(accountId: string, profileId: string, run: (entries
 export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & QuestBooker & { post: LedgerPost } {
   const balances = new Map<string, LedgerBalance>(), entries: LedgerEntry[] = [];
   return {
-    book(t, result, at, idle, held = false) {
+    book(t, result, at, idle, held = null) {
       try {
         // Computed in full before anything is written, so a fault leaves no half booking.
         const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held)

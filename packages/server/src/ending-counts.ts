@@ -110,6 +110,23 @@ export const heldPair = (pair: PairRow | null, t: StoredTicket, p: TicketPatch, 
   return side >= 0 && suspectAccount(pair.rankedSuspect[side]!, pair.rankedResults, rule) ? 'suspect-pair' : null;
 };
 
+/** Per seat of a ticket (0: `accountId`, 1: `opponentAccountId`): whether its match gold is held (#1480). */
+export type HeldSeats = readonly [boolean, boolean];
+/**
+ * The seats whose match gold the rule holds when `p` settles `t` (#1445, decision on #1480), or null when it holds none: a held
+ * ticket (`heldPair`) holds each seat whose own ranked suspect count makes it suspicious in `pair`. The winner always is; the
+ * other seat only when its own count makes it suspicious too, so a seat the counters do not blame is paid at once. The one
+ * place that decides it: the ledger booking reads it, and so does anything else a held seat must not earn from the match.
+ */
+export const heldSeats = (pair: PairRow | null, t: StoredTicket, p: TicketPatch, rule: SuspectRule): HeldSeats | null => {
+  if (!pair || heldPair(pair, t, p, rule) === null) return null;
+  const suspicious = (seat: 0 | 1): boolean => {
+    const side = pair.accounts.indexOf(accountOf(t, seat));
+    return side >= 0 && suspectAccount(pair.rankedSuspect[side]!, pair.rankedResults, rule);
+  };
+  return [suspicious(0), suspicious(1)];
+};
+
 /** The pair's key: both account ids, the lower first (the PostgreSQL row's primary key and its lock order). */
 export const pairOf = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a]);
 /** A stored pair row read in the order `a`, `b`. */

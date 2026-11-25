@@ -4,7 +4,7 @@ import type { LedgerBooker } from './ledger';
 import type { StoredBracket } from './tournaments';
 import type { ProgressCreditor, TicketGap } from './achievement-progress';
 import { logRatingSkip, ratingDecision, type RatingBooker } from './rating';
-import { endingOf, heldPair, type EndingCounter } from './ending-counts';
+import { endingOf, heldPair, heldSeats, type EndingCounter } from './ending-counts';
 import { isConnectionFault } from './pg-ledger';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
@@ -488,20 +488,20 @@ export function memoryMatchStore(
   /**
    * Applies a patch; a closing of a two-seat online ticket is counted (#1339), and one that settles the ticket rates a ranked
    * one (#1331) unless the counted pair is suspicious under `lim`'s rule, and books it (the ledger, #1343) in the same step; the
-   * same rule holds the gold of any online ticket it settles (#1445), ranked or not.
+   * same rule holds the gold of any online ticket it settles (#1445), ranked or not: of each seat it finds suspicious (#1480).
    * The count is stored and the rating made first: a rating that throws leaves the ticket and the counts as they were, like
    * the rolled-back PostgreSQL transaction. A settlement also counts its seats' achievement progress (#1481).
    */
   const write = (t: StoredTicket, patch: TicketPatch, now: number, lim: EndingLimits, idle: [boolean, boolean] | null = null): void => {
     const ending = endingOf(t, patch), count = ending && endings ? endings.count(t, ending) : null;
-    const held = heldPair(count?.pair ?? null, t, patch, lim), rating = ratingDecision(t, patch, held);
+    const pair = count?.pair ?? null, rating = ratingDecision(t, patch, heldPair(pair, t, patch, lim));
     if (rating?.kind === 'rate') ratings?.rate(t, rating.result, patch.closedAt ?? now);
     else if (rating?.kind === 'hold') ratings?.hold(t, patch.closedAt ?? now);
     count?.commit();
     applyPatch(t, patch);
     if (rating && rating.kind !== 'rate') logRatingSkip(t, rating.why);
     if (patch.status === 'settled' && patch.result) {
-      ledger?.book(t, patch.result, patch.closedAt ?? now, idle, held !== null);
+      ledger?.book(t, patch.result, patch.closedAt ?? now, idle, heldSeats(pair, t, patch, lim));
       progress?.credit(t, patch.result, patch.closedAt ?? now, idle, gaps);
     }
   };
