@@ -41,6 +41,8 @@ export function quoteSet(setId: string, owned: readonly string[], version: numbe
 /** The set a sold part belongs to (#1511); null for a part of no set. Parts belong to one set at most (catalogue test). */
 const SET_OF: ReadonlyMap<string, string> = new Map(COSMETIC_SETS.flatMap(s => s.items.map(id => [id, s.id] as const)));
 export const setOfItem = (itemId: string): string | null => SET_OF.get(itemId) ?? null;
+/** The parts of a set in set order; empty for an unknown set. */
+export const setParts = (setId: string): readonly string[] => SETS.get(setId) ?? [];
 
 /**
  * How a set booking spreads the set price `total` over its parts' entries (#1511): in proportion to the single `prices`,

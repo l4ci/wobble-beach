@@ -23,12 +23,14 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
         const me = proof.accountId;
         // Any source: an achievement claim (#1409) shares the account's request index.
         const prior = (await client.query<PriorRow>('SELECT source, profile_id, item_id, gold, booked_at FROM ledger_entries WHERE account_id=$1 AND request_id=$2', [me, input.requestId])).rows[0];
+        // A set of two or more parts also wrote `setPartKey` rows under the id: the id booked a set, not this item.
+        const setRows = prior ? (await client.query("SELECT 1 FROM ledger_entries WHERE account_id=$1 AND starts_with(request_id, $2 || '/') LIMIT 1", [me, input.requestId])).rowCount !== 0 : false;
         const holds = prior ? true : await holdsProfile(client, me, input.profileId);
         // Locked before ownership is read: a booking of the same profile settles first or after, never between.
         const balance = (await client.query<BalanceRow>('SELECT gold FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, input.profileId])).rows[0];
         const owned = (await client.query("SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND item_id=$3 AND source='purchase'", [me, input.profileId, input.itemId])).rowCount !== 0;
         const result = decide(input, {
-          prior: !prior ? null : prior.source !== 'purchase' ? 'taken' : { requestId: input.requestId, profileId: prior.profile_id, itemId: prior.item_id, price: -Number(prior.gold), bookedAt: Number(prior.booked_at) },
+          prior: !prior ? null : prior.source !== 'purchase' || setRows ? 'taken' : { requestId: input.requestId, profileId: prior.profile_id, itemId: prior.item_id, price: -Number(prior.gold), bookedAt: Number(prior.booked_at) },
           holdsProfile: holds, owned,
           balance: balance ? { gold: Number(balance.gold), xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } : null,
         });

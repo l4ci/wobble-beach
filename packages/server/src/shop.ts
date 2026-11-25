@@ -1,6 +1,6 @@
 import type { AccountCollection } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
-import { catalogueItem, quote, quoteSet, seasonsAt, setOfItem, splitSetPrice } from './catalogue';
+import { catalogueItem, quote, quoteSet, seasonsAt, setOfItem, setParts, splitSetPrice } from './catalogue';
 import type { LedgerBalance, LedgerEntry, LedgerPost } from './ledger';
 import { holdsProfile } from './match-store';
 
@@ -31,7 +31,8 @@ export interface ShopStore {
 
 /**
  * What a purchase decision reads, all under the account's lock: the entry booked under the request id, if any (`taken` when
- * another command, an achievement claim, booked it: one request index per account), and the profile's state.
+ * another command booked it: an achievement claim, or a set of two or more parts, which also wrote `setPartKey` rows; one
+ * request index per account), and the profile's state.
  */
 export interface PurchaseState {
   prior: Purchase | 'taken' | null;
@@ -92,7 +93,15 @@ export interface SetPurchaseState {
  */
 export function decideSet(input: SetPurchaseInput, state: SetPurchaseState): SetPurchaseResult {
   if (state.prior === 'taken') return { kind: 'request-reused' };
-  if (state.prior) return state.prior.profileId === input.profileId && state.prior.setId === input.setId ? { kind: 'ok', purchase: state.prior } : { kind: 'request-reused' };
+  if (state.prior) {
+    const p = state.prior;
+    if (p.profileId !== input.profileId || p.setId !== input.setId) return { kind: 'request-reused' };
+    // One row and no `setPartKey` rows: a one-part set booking or an item purchase of a part. A one-part set booking left every
+    // other part owned, so a missing one marks an item purchase. With every part owned, nothing tells them apart (#1511).
+    const other = setParts(p.setId).filter(id => id !== p.items[0]);
+    if (p.items.length === 1 && other.some(id => !state.owned.includes(id))) return { kind: 'request-reused' };
+    return { kind: 'ok', purchase: p };
+  }
   if (!state.holdsProfile) return { kind: 'unknown-profile' };
   const q = quoteSet(input.setId, state.owned, input.quoteVersion);
   if (q.kind !== 'ok') return q;
@@ -140,8 +149,9 @@ export function memoryShopStore(
       const me = proof.accountId;
       return ledger.post(me, input.profileId, (entries, balance) => {
         const prior = entries.find(e => e.requestId === input.requestId);
+        const setRows = entries.some(e => e.requestId !== undefined && isSetPartKey(input.requestId, e.requestId));
         const owned = entries.some(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId === input.itemId);
-        const result = decide(input, { prior: prior ? (prior.source === 'purchase' ? purchaseOf(prior) : 'taken') : null, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
+        const result = decide(input, { prior: prior ? (prior.source === 'purchase' && !setRows ? purchaseOf(prior) : 'taken') : null, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
         if (result.kind !== 'ok' || prior) return { result };
         return { result, entries: [purchaseEntry(me, result.purchase, economyVersion)], balance: { ...balance!, gold: balance!.gold - result.purchase.price } };
       });
