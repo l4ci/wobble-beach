@@ -304,6 +304,32 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       expect((await quests()).map(q => q.state?.settlementSequence)).toEqual([4, 3]);
     });
 
+    it('1496 a held seat gains no achievement progress from the match; the unblamed seat of the same ticket counts as before; a second settle changes nothing', async () => {
+      const f = await make(), a = me(f);
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-b', 'p2');
+      const lim: EndingLimits = { ...DEFAULT_ENDINGS, suspectMin: 2, suspectShare: 0.5 };
+      const progress = async () => Promise.all([f.store.achievements.progress(a.proof.accountId, 'p1'), f.store.achievements.progress(b.proof.accountId, 'p2')]);
+      // Two one-receipt wins of a count against b; neither is held, both seats count them.
+      for (const [k, id] of ['ap1', 'ap2'].entries()) { await ranked(f, id, b); await oneReceipt(f, id, b, 300 + 100 * k, lim); }
+      const [a0, b0] = await progress();
+      expect(a0.progress?.counters).toMatchObject({ games: 2, wins: 2 });
+      expect(b0.progress?.counters).toMatchObject({ games: 2, wins: 0 });
+      // AC-1: b's win holds b's gold (#1445) and b's progress; a is not blamed (#1480) and counts its loss as today.
+      await rankedBy(f, 'ap3', b);
+      await normal(f, 'ap3', b, lim);
+      const held = async (s: Seat) => (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'ap3').map(e => e.source);
+      expect(await held(b), 'ap3 b').toEqual(['held']);
+      expect(await held(a), 'ap3 a').not.toContain('held');
+      const [a1, b1] = await progress();
+      expect(b1, 'held seat b').toEqual(b0);
+      expect(a1.progress?.counters, 'unblamed seat a').toMatchObject({ games: 3, wins: 2 });
+      expect(a1.progress?.through, 'unblamed seat a').toMatchObject({ id: 'ap3' });
+      // AC-3: the same ticket settled again changes no counter.
+      await normal(f, 'ap3', b, lim);
+      expect(await progress()).toEqual([a1, b1]);
+    });
+
     it('AC-2 with the default rule the same two one-receipt wins are rated', async () => {
       const f = await make(), a = me(f);
       await withProfile(f, f.proof, f.device, 'p1');
