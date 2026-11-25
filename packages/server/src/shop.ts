@@ -166,7 +166,9 @@ export function memoryShopStore(
       return ledger.post(me, input.profileId, (entries, balance) => {
         const anchor = entries.find(e => e.requestId === input.requestId);
         const prior = anchor ? setPurchaseOf([anchor, ...entries.filter(e => e.requestId !== undefined && isSetPartKey(input.requestId, e.requestId))]) : null;
-        const owned = entries.flatMap(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId ? [e.itemId] : []);
+        // Bought on the server, or held by the profile's opening (#1530).
+        const owned = [...entries.flatMap(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId ? [e.itemId] : []),
+          ...(ledger.cutover.opening(me, input.profileId)?.owned ?? [])];
         const result = decideSet(input, { prior, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
         if (result.kind !== 'ok' || prior) return { result };
         return { result, entries: setPurchaseEntries(me, result.purchase, economyVersion), balance: { ...balance!, gold: balance!.gold - result.purchase.price } };

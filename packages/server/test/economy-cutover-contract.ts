@@ -9,6 +9,7 @@ import { economyReply } from '../src/routes/economy';
 import { openEconomyAtBoot } from '../src/economy-cutover';
 import type { LedgerEntry } from '../src/ledger';
 import type { Outcome } from '../src/match-store';
+import { SANTA, SANTA_PARTS, WINTER, setPriceOf } from './shop-contract';
 
 // The economy cutover (#1347 plan T1, #1518): the switch opens each synced profile once with its save values, and the read is
 // live only with an open epoch AND the env set. Runs on memory (economy-cutover.test.ts) and PostgreSQL in a throwaway schema
@@ -236,6 +237,27 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1234 });
       expect((await f.store.ledger.entries(me)).filter(e => e.source === 'purchase')).toEqual([]);
       expect(await buy('cap:rot', 'buy-new')).toMatchObject({ kind: 'ok' });
+    });
+
+    it('#1530 a set prices only the parts the opening does not hold, adds only those, and a set the opening holds whole is owned', async () => {
+      const withParts = (parts: readonly string[]): AccountCollection => FIXTURE.map(d => d.key !== 'profile:pa' ? d
+        : { ...d, body: { ...(d.body as Record<string, unknown>), inventory: [...((d.body as { inventory: string[] }).inventory), ...parts] } });
+      const buySet = (f: Harness, requestId: string) => f.store.shop.purchaseSet(f.proof, f.device, { profileId: 'pa', setId: SANTA, quoteVersion: CATALOGUE_VERSION, requestId, at: WINTER });
+
+      const r = await make(), f = r.f, me = f.proof.accountId;
+      await store(f, withParts(['santahat']));
+      await f.store.cutover.open(WINTER - 60_000);
+      const missing = SANTA_PARTS.slice(1), price = setPriceOf(missing);
+      expect(await buySet(f, 'set-1')).toEqual({ kind: 'ok', purchase: { requestId: 'set-1', profileId: 'pa', setId: SANTA, items: missing, price, bookedAt: WINTER } });
+      expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1234 - price });
+      expect((await f.store.ledger.entries(me)).filter(e => e.source === 'purchase').map(e => e.itemId)).toEqual(missing);
+
+      const whole = await make(), g = whole.f;
+      await store(g, withParts([...SANTA_PARTS]));
+      await g.store.cutover.open(WINTER - 60_000);
+      expect(await buySet(g, 'set-2')).toEqual({ kind: 'owned' });
+      expect(await g.store.ledger.balance(g.proof.accountId, 'pa')).toMatchObject({ gold: 1234 });
+      expect((await g.store.ledger.entries(g.proof.accountId)).filter(e => e.source === 'purchase')).toEqual([]);
     });
   });
 }
