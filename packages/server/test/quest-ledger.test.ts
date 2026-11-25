@@ -7,7 +7,7 @@ import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { questCreditOf, questDocsOf } from '../src/quest-ledger';
 import type { StoredTicket } from '../src/match-store';
-import { TICKETS, authDeps, fixtureOf, login, request, resultUrl, submissionOf } from './match-http';
+import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf } from './match-http';
 import { accountHarness } from './account-saves-contract';
 import { questLedgerContract } from './quest-ledger-contract';
 import { ZONE, profileBody, statsBody } from './quest-fixtures';
@@ -20,13 +20,15 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 
 describe('server quests: the verified result of a played log', () => {
   it('carries the ball touches of the game over, which the touches quest counts', async () => {
-    const now = 10_000_000, store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now), fx = fixtureOf('bot-hard-win');
+    let now = 10_000_000;
+    const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now), fx = fixtureOf('bot-hard-win');
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
     closers.push(() => app.close());
     const a = await login(app, store, auth.token, 'quest-touches');
     const post = (url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
     const issued = await post(TICKETS, request(fx));
     const id = (issued.json() as { id: string }).id;
+    now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
     const verdict = (await post(resultUrl(id), submissionOf(fx))).json() as { status: string; result: VerifiedResult };
     const outcome = resimulate({ seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules, frames: decodeFrames(fx.frames) });
     expect(verdict.result.touches).toEqual([outcome.state.stats.touches[0], outcome.state.stats.touches[1]]);
@@ -41,7 +43,7 @@ describe('server quests: credit of one ticket', () => {
     rules: { mode: 'bot', custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 }, turbo: false, setsMode: 1, level: 1 },
     seed: 1, initialFrame: 0, version: 'v', status: 'settled', digest0: null, digest1: null, pending: null, reason: null, detail: null, issuedAt: 100, expiresAt: 1e9, ranked: false,
     closedAt: 200, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []],
-    evidenceAt: null, diverged: null, closing: null,
+    evidenceAt: null, diverged: null, closing: null, bracketId: null,
   });
   const result = (touches?: [number, number]): VerifiedResult => ({ ticketId: 't1', mode: 'bot', version: 'v', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ...(touches ? { touches } : {}), ticks: 100, playSeconds: 2, checksum: 1 });
   const docs = (id: string) => questDocsOf([{ key: `profile:${id}`, body: profileBody(id), updatedAt: 1 }, { key: `stats:${id}`, body: statsBody(id, ZONE), updatedAt: 1 }], id);

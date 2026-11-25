@@ -9,7 +9,7 @@ import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
 import { matchStoreContract } from './match-store-contract';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
-import { TICKETS, authDeps, fixtureOf, joinUrl, login, request, resultUrl, submissionOf, type Account, joinBody } from './match-http';
+import { TICKETS, authDeps, fixtureOf, joinUrl, login, matchMs, request, resultUrl, submissionOf, type Account, joinBody } from './match-http';
 
 let pool: pg.Pool;
 const apps: Awaited<ReturnType<typeof buildApp>>[] = [];
@@ -22,9 +22,10 @@ matchStoreContract('postgres', async () => { await clean(); return accountHarnes
 
 async function rig() {
   await clean();
-  let seed = 1;
+  let seed = 1, skew = 0;
   const store = pgStore(pool), auth = authDeps(pgAuthStore(pool));
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed } });
+  // The route clock runs ahead of the real one by `skew`: a local log is bounded by the wall time since its ticket (#1497).
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, now: () => Date.now() + skew } });
   apps.push(app);
   const account = async (name: string): Promise<Account & { id: string }> => {
     const a = await login(app, store, auth.token, name);
@@ -35,6 +36,7 @@ async function rig() {
     seed = fx.seed;
     const res = await post(a, TICKETS, request(fx));
     expect(res.statusCode).toBe(201);
+    if (fx.rules.mode !== 'online') skew += matchMs(fx);
     return res.json().id as string;
   };
   return { app, account, post, issue, submission: submissionOf, result: resultUrl, join: joinUrl };

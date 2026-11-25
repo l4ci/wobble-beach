@@ -6,6 +6,8 @@ import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/c
 import type { buildApp } from '../src/app';
 import { loadAuthPolicy } from '../src/auth-config';
 import { DEFAULT_LIMITS } from '../src/config';
+import { tickHz } from '../src/match-endings';
+import type { StoredTicket } from '../src/match-store';
 
 // One HTTP fixture set for the match-route suites (memory: matches.test.ts, PostgreSQL: matches.int.test.ts).
 export const origin = 'https://wobble-beach.gg';
@@ -30,6 +32,11 @@ export const request = (fx: ConformanceFixture) => ({
   version: CANONICAL_VERSION, declared: DECLARED, mode: fx.rules.mode, rules: { mode: fx.rules.mode, custom: fx.rules.custom, turbo: fx.rules.turbo, setsMode: fx.rules.setsMode },
   ...(fx.rules.level === undefined ? {} : { level: fx.rules.level }), ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }),
 });
+/**
+ * Wall time an honest client needs for the recorded match plus a second (#1497): a local log is bounded by the time since its ticket
+ * was issued (`allowedTicks`), so a test that issues a local ticket moves its clock this far before it submits the recorded log.
+ */
+export const matchMs = (fx: ConformanceFixture): number => Math.ceil(decodeFrames(fx.frames).length / tickHz({ ...fx.rules, mode: fx.rules.mode as StoredTicket['mode'], level: fx.rules.level ?? 1 }) * 1000) + 1_000;
 export const checksumOf = (fx: ConformanceFixture): number => parseInt(fx.expected.checksum, 16) >>> 0;
 export const logOf = (frames: ReturnType<typeof decodeFrames>) => ({ body: encodeInputBody(frames), length: frames.length });
 export const submissionOf = (fx: ConformanceFixture) => ({ ...logOf(decodeFrames(fx.frames)), checksum: checksumOf(fx) });

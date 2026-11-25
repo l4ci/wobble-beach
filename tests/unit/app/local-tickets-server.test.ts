@@ -66,7 +66,8 @@ describe('a signed-in bot match on a server ticket', () => {
     const deps: SessionDeps = {
       rng, profileOf: () => null, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
       openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
-      ticketEnded: end => { ended.push(end); tickets.ended(end); },
+      // The match took its length on the wall clock: a local log is bounded by the time since its ticket (#1497).
+      ticketEnded: end => { now += Math.ceil(end.frames.length / 60 * 1000) + 1_000; ended.push(end); tickets.ended(end); },
     };
     const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
       blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
