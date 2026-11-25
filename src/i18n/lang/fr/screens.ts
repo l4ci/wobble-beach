@@ -470,6 +470,8 @@ export const frScreens = {
   "screens.go.plan": "Vers le tableau",
   "screens.go.new": "Nouveau tour",
   "screens.go.exit": "Quitter",
+  "screens.go.winner": "{name} gagne !",
+  "screens.go.setScore": "Sets · {list}",
   "screens.go.xp": "+{n} XP",
   "screens.go.gold": "+{n} or",
   "screens.go.streak": "Série ×{n}",

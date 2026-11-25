@@ -502,6 +502,8 @@ export const ctxScreens = {
   'screens.go.plan': 'Button on the game-over screen that returns to the tournament schedule (fixture list). Max ~18 characters.',
   'screens.go.new': 'Button on the game-over screen that starts a new tournament round. Max ~16 characters.',
   'screens.go.exit': 'Button on the game-over screen that leaves to the main menu. Informal loan word; max ~10 characters.',
+  'screens.go.winner': 'Ribbon title of the result board after a local match, one line. {name} is the winner (player, profile or bot name). Max ~24 characters plus the name.',
+  'screens.go.setScore': 'Small line under the big set score on the result board. {list} is the set results joined by " · " (e.g. "15:12 · 9:15"). Translate only the word for "sets".',
   'screens.go.xp': 'Experience points gained, in the reward card. {n} is a whole number; keep plus sign and "XP". Max ~12 characters.',
   'screens.go.gold': 'Gold gained, in the reward card. {n} is a whole number; "Gold" is the in-game currency. Max ~14 characters.',
   'screens.go.streak': 'Win streak bonus line in the reward card. {n} is the number of consecutive wins; keep the multiplication sign. Max ~22 characters.',

@@ -1,8 +1,10 @@
 import type { GameMode } from '../../config/rules';
-import type { SessionQuery, SessionView, UiActions } from '../context';
+import type { MatchOverview, MatchScore, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 import { getLang, t } from '../../i18n';
+import { esc } from '../dom';
+import { boardHtml, setBoardTitle } from '../components/board';
 import { createAwardPresenter } from '../components/award-presenter';
 export { awardCards, barKeyframes, cardHtml, jumpOffset } from '../components/award-presenter';
 
@@ -22,47 +24,80 @@ export function gameOverVisible(phase: string, mode: GameMode): boolean {
   return phase === 'over' && mode !== 'bots' && mode !== 'online';
 }
 
-const HTML = `<div id="gameover" hidden>
-    <div class="awards"></div>
-    <div class="plist"></div>
-  </div>`;
+/** The side that won: the one with more sets (a local match ends only on a won set, `sim/rules.ts`). */
+export function winnerSide(score: MatchScore): 0 | 1 {
+  return score.sets[1] > score.sets[0] ? 1 : 0;
+}
+
+/** Ribbon text of the result board: the winner in one line ("Lena gewinnt!"); the canvas keeps its own `hud.gameWin`. */
+export function winnerTitle(overview: MatchOverview, score: MatchScore): string {
+  return t('screens.go.winner', { name: overview.participants[winnerSide(score)].name });
+}
+
+/** Visible set score under the ribbon: sets won, then each set's points. */
+export function setScoreHtml(score: MatchScore): string {
+  const list = score.setScores.map(([a, b]) => `${a}:${b}`).join(' · ');
+  return `<span class="go-sets">${score.sets[0]} : ${score.sets[1]}</span><small>${esc(t('screens.go.setScore', { list }))}</small>`;
+}
+
+// The result board (#1204 T6, mockup section C): centred on the game overlay host, no X (no neutral "go back" exists),
+// the winner in the ribbon, the set score, a reward card per side, the labelled buttons in the footer.
+const HTML = boardHtml({
+  id: 'gameover', titleKey: 'screens.go.winner',
+  body: `<div class="go-score"></div>
+      <div class="awards"></div>`,
+  foot: '',
+});
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface GameOverPorts {
   actions: Pick<UiActions, 'exitToMenu' | 'newRound' | 'showTournament'>;
-  query: Pick<SessionQuery, 'features' | 'phase'>;
+  query: Pick<SessionQuery, 'features' | 'matchOverview' | 'matchScore' | 'phase'>;
   session: Pick<SessionView, 'mode' | 'lastAwards'>;
 }
 
 /** Overlay über dem Canvas; kein Router-Screen (das Menü bleibt zu, die Eingabe läuft weiter). */
 export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const el = insertBefore('help', 'gameover', HTML);
-  const list = el.querySelector<HTMLElement>('.plist')!, presentAwards = createAwardPresenter(el);
+  const foot = el.querySelector<HTMLElement>('.board-foot')!, score = el.querySelector<HTMLElement>('.go-score')!;
+  const presentAwards = createAwardPresenter(el), board = el.querySelector<HTMLElement>('.board');
   const act: Record<string, () => void> = {
     'go-new': () => ctx.actions.newRound(),
     'go-exit': () => ctx.actions.exitToMenu(),
     'go-plan': () => ctx.actions.showTournament(),
   };
-  let shownMode: GameMode | null = null, shownLang = getLang();
+  let shownMode: GameMode | null = null, shownLang = getLang(), shownResult = '';
   const def = { id: 'gameover' as const, group: 'overlay' as const };
   return {
     el, def,
-    /** Pro Frame aufgerufen: Sichtbarkeit aus Phase/Modus ableiten, Buttons nur bei Moduswechsel neu bauen. */
+    /** Pro Frame aufgerufen: Sichtbarkeit aus Phase/Modus ableiten; Band, Satzstand und Buttons nur bei Änderung neu bauen. */
     render() {
       const { mode } = ctx.session, { phase } = ctx.query;
       const show = gameOverVisible(phase, mode);
       if (el.hidden === show) el.hidden = !show;
       if (!show) return;
-      presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
-      if (shownLang !== getLang()) { shownLang = getLang(); shownMode = null; }
+      const overview = ctx.query.matchOverview, result = ctx.query.matchScore;
+      presentAwards(ctx.session.lastAwards, ctx.query.features.progression, [overview.participants[0].color, overview.participants[1].color]);
+      // One card (or none) fits the narrow board, two cards take the default width (mockup C).
+      if (board) board.classList.toggle('narrow', !el.classList.contains('twoawards'));
+      if (shownLang !== getLang()) { shownLang = getLang(); shownMode = null; shownResult = ''; }
+      const key = JSON.stringify([overview.participants.map(p => p.name), result.sets, result.setScores]);
+      if (key !== shownResult) {
+        shownResult = key;
+        setBoardTitle(el, winnerTitle(overview, result));
+        score.innerHTML = setScoreHtml(result);
+      }
       if (shownMode === mode) return;
       shownMode = mode;
-      list.replaceChildren();
+      // Labelled buttons in the footer row: the secondary one on the left, the primary one on the right (as in the pause).
+      const left = document.createElement('div');
+      left.className = 'left';
+      foot.replaceChildren(left);
       for (const b of gameOverButtons(mode)) {
         const btn = document.createElement('button');
-        btn.id = b.id; btn.textContent = b.label; btn.className = b.primary ? 'fly d1' : 'fly d2 dim';
+        btn.id = b.id; btn.type = 'button'; btn.textContent = b.label; btn.className = b.primary ? 'primary big' : '';
         btn.addEventListener('click', act[b.id]);
-        list.append(btn);
+        (b.primary ? foot : left).append(btn);
       }
     },
   };

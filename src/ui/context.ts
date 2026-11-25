@@ -56,6 +56,8 @@ export interface SessionQuery {
   /** Milliseconds until the season's sale ends, from the same local calendar; `undefined` when it is not on sale. */
   itemSeasonRemaining?(id: import('../data/seasons').SeasonId): number | undefined;
   readonly matchOverview: MatchOverview;
+  /** Sets won and finished set results of the current match, as the simulation holds them (the result board, #1204). */
+  readonly matchScore: MatchScore;
   inputSelection(id?: string | null): InputSelection;
   readonly phase: string;
   readonly menuMode: 'start' | 'pause';
@@ -82,6 +84,11 @@ export interface MatchOverview {
   readonly custom: boolean;
   /** Effective custom rules, null while the standard rules apply. */
   readonly customRules: CustomRules | null;
+}
+/** Confirmed set results; the side with more sets has won once the match is over. */
+export interface MatchScore {
+  readonly sets: readonly [number, number];
+  readonly setScores: readonly (readonly [number, number])[];
 }
 export interface MatchParticipant {
   readonly name: string;

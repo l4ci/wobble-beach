@@ -103,6 +103,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       itemSeasons,
       itemSeasonRemaining: seasonRemainingMs,
       get matchOverview() { return matchOverview(app); },
+      get matchScore() { return { sets: S.match.sets, setScores: S.match.setScores }; },
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
       get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && h.input.inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
