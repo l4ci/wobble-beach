@@ -47,4 +47,13 @@ describe('the rating outcome of the online state', () => {
     onlineMatch(app).rate(seat(), RATED);
     expect(onlineMatch(app).view().rating).toBeNull();
   });
+
+  it('#1449: says whether the outcome landed, so only the running or last match hands its rating on', () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) }), old = seat(), next = seat();
+    start(app, old);
+    expect(onlineMatch(app).rate(old, RATED)).toBe(true);
+    start(app, next);
+    expect(onlineMatch(app).rate(old, RATED)).toBe(false);
+    expect(onlineMatch(app).rate(next, RATED)).toBe(true);
+  });
 });
