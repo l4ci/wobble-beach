@@ -31,6 +31,7 @@ import type { matchDigest } from './match-digest';
 import type { EndingLimits } from './match-endings';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes, HEALTH_PATH } from './routes/health';
+import { economyLive } from './economy-cutover';
 import { createRoomMetrics } from './room-metrics';
 import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-store';
 import { createVisitRecorder } from './visit-recorder';
@@ -121,7 +122,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version });
+  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.matches?.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
   iceRoutes(app);
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,

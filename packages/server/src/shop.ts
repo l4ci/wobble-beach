@@ -1,7 +1,7 @@
 import type { AccountCollection } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { quote, seasonsAt } from './catalogue';
-import type { LedgerBalance, LedgerEntry, LedgerPost } from './ledger';
+import type { LedgerBalance, LedgerEntry, LedgerPost, MemoryCutoverBook } from './ledger';
 import { holdsProfile } from './match-store';
 
 /**
@@ -59,12 +59,12 @@ export const purchaseEntry = (accountId: string, p: Purchase, economyVersion: nu
 /** The purchase an entry booked. */
 export const purchaseOf = (e: LedgerEntry): Purchase => ({ requestId: e.requestId!, profileId: e.profileId, itemId: e.itemId!, price: -e.gold, bookedAt: e.bookedAt });
 
-/** In-memory twin of `pgShopStore`: one synchronous step over the ledger, so two purchases cannot interleave. */
+/** In-memory twin of `pgShopStore`: one synchronous step over the ledger, so two purchases cannot interleave. An item of the profile's opening in the open epoch counts as owned. */
 export function memoryShopStore(
   authorize: (proof: AccountProof, device: string) => void,
   wait: () => Promise<void> | undefined,
   collectionOf: (accountId: string) => AccountCollection | undefined,
-  ledger: { post: LedgerPost },
+  ledger: { post: LedgerPost; cutover: Pick<MemoryCutoverBook, 'opening'> },
   economyVersion: number,
 ): ShopStore {
   return {
@@ -75,7 +75,9 @@ export function memoryShopStore(
       const me = proof.accountId;
       return ledger.post(me, input.profileId, (entries, balance) => {
         const prior = entries.find(e => e.requestId === input.requestId);
-        const owned = entries.some(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId === input.itemId);
+        // Bought on the server, or held by the profile's opening (#1530): either way it is owned.
+        const owned = entries.some(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId === input.itemId)
+          || (ledger.cutover.opening(me, input.profileId)?.owned.includes(input.itemId) ?? false);
         const result = decide(input, { prior: prior ? (prior.source === 'purchase' ? purchaseOf(prior) : 'taken') : null, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
         if (result.kind !== 'ok' || prior) return { result };
         return { result, entries: [purchaseEntry(me, result.purchase, economyVersion)], balance: { ...balance!, gold: balance!.gold - result.purchase.price } };

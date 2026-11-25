@@ -43,13 +43,16 @@ export function pgTournamentStore(pool: pg.Pool): TournamentStore {
           bracketTickets: tickets.filter(t => t.bracketId === input.bracketId),
         });
         if (decision.kind !== 'book') return decision;
-        const e = registrationEntry(me, input.profileId, input.bracketId, input.at, ECONOMY_VERSION);
         await lockBalances(client, [[me, input.profileId]], input.at);
+        // Read after the balance lock, as bookSettled does: an opening holds ledger_balances exclusively, so it is either done or not begun.
+        const opened = (await client.query<{ opened_at: string }>('SELECT opened_at FROM economy_epochs WHERE closed_at IS NULL')).rows[0];
+        const final = tickets.find(t => t.id === ids[ids.length - 1])!;
+        const e = registrationEntry(me, input.profileId, input.bracketId, input.at, ECONOMY_VERSION, opened !== undefined && final.issuedAt < Number(opened.opened_at));
         await client.query('UPDATE tournament_brackets SET paid_at=$2, paid_profile_id=$3, final_ticket_id=$4 WHERE id=$1', [input.bracketId, input.at, input.profileId, ids[ids.length - 1]]);
         await client.query(
           'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,NULL,NULL,$4,$5,$6,$7,$8)',
           [e.accountId, e.profileId, e.ticketId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
-        await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [me, input.profileId, e.gold, input.at]);
+        if (e.source !== 'preopen') await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [me, input.profileId, e.gold, input.at]);
         return { kind: 'booked' as const };
       });
     },

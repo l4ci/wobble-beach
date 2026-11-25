@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { MATCH_TICKET_TTL_MS, type AccountCollection } from '@wobble/shared';
+import { MATCH_TICKET_TTL_MS, type AccountCollection, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
 import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
@@ -8,6 +8,7 @@ import { input, limits, ok, opponent, ticket } from './ledger-contract';
 import { economyReply } from '../src/routes/economy';
 import { openEconomyAtBoot } from '../src/economy-cutover';
 import type { LedgerEntry } from '../src/ledger';
+import type { Outcome } from '../src/match-store';
 
 // The economy cutover (#1347 plan T1, #1518): the switch opens each synced profile once with its save values, and the read is
 // live only with an open epoch AND the env set. Runs on memory (economy-cutover.test.ts) and PostgreSQL in a throwaway schema
@@ -48,6 +49,17 @@ async function settle(f: Harness, id: string, issuedAt: number, at: number, prof
   expect(await f.store.matches.issue(f.proof, f.device, t, limits)).toMatchObject({ kind: 'ok' });
   expect(await f.store.matches.commit(f.proof, f.device, id, input(1, ok(id), { now: at }))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
   return (await f.store.ledger.entries(f.proof.accountId)).filter(e => e.ticketId === id);
+}
+
+/** Settles a tournament ticket of `bracketId` with pa on side 0 that pa wins, issued at `issuedAt`, committed 100 ms later. */
+async function tournamentWin(f: Harness, id: string, bracketId: string, issuedAt: number): Promise<{ ticketId: string; winnerSide: 0 }> {
+  const mode: MatchTicketMode = 'tournament';
+  const t = { ...ticket(id, mode, 'pa'), issuedAt, expiresAt: issuedAt + MATCH_TICKET_TTL_MS, bracketId, localSeat: null };
+  expect(await f.store.matches.issue(f.proof, f.device, t, limits)).toMatchObject({ kind: 'ok' });
+  const result: VerifiedResult = { ticketId: id, mode, version: t.version, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 };
+  const won: Outcome = { ok: true, result, end: null };
+  expect(await f.store.matches.commit(f.proof, f.device, id, input(1, won, { now: issuedAt + 100 }))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+  return { ticketId: id, winnerSide: 0 };
 }
 
 export function economyCutoverContract(name: string, make: () => Promise<CutoverRig>): void {
@@ -181,6 +193,49 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 40 });
       expect((await f.store.achievements.progress(me, 'pa')).baseline).toBeNull();
       expect(await read(f)).toEqual({ live: false });
+    });
+
+    it('#1530 a podium whose final ticket was issued before the opening books a preopen row and moves no balance; one issued after pays 60', async () => {
+      const r = await make(), f = r.f, me = f.proof.accountId, t = f.store.tournaments;
+      await store(f, FIXTURE);
+      expect(await t.openBracket(f.proof, f.device, { id: 'br-pre', format: 'single', players: 4, at: OPEN_AT - 60_000 })).toMatchObject({ kind: 'ok' });
+      const pre = [await tournamentWin(f, 'tp1', 'br-pre', OPEN_AT - 50_000), await tournamentWin(f, 'tp2', 'br-pre', OPEN_AT - 40_000)];
+      await f.store.cutover.open(OPEN_AT);
+
+      expect(await t.register(f.proof, f.device, { profileId: 'pa', bracketId: 'br-pre', matches: pre, at: OPEN_AT + 1000 })).toEqual({ kind: 'booked' });
+      const podium = (await f.store.ledger.entries(me)).filter(e => e.ticketId === 'tournament:br-pre');
+      expect(podium.map(e => [e.source, e.gold])).toEqual([['preopen', 60]]);
+      expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1234, goldEarned: 2000 });
+      expect(await read(f)).toMatchObject({ gold: 1234, revision: 0 });
+
+      expect(await t.openBracket(f.proof, f.device, { id: 'br-post', format: 'single', players: 4, at: OPEN_AT + 2000 })).toMatchObject({ kind: 'ok' });
+      const post = [await tournamentWin(f, 'tq1', 'br-post', OPEN_AT + 3000), await tournamentWin(f, 'tq2', 'br-post', OPEN_AT + 4000)];
+      const before = (await f.store.ledger.balance(me, 'pa'))!, read0 = (await read(f)) as { gold: number };
+      expect(await t.register(f.proof, f.device, { profileId: 'pa', bracketId: 'br-post', matches: post, at: OPEN_AT + 5000 })).toEqual({ kind: 'booked' });
+      expect((await f.store.ledger.entries(me)).filter(e => e.ticketId === 'tournament:br-post').map(e => [e.source, e.gold])).toEqual([['tournament', 60]]);
+      expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: before.gold + 60, goldEarned: before.goldEarned + 60 });
+      expect(await read(f)).toMatchObject({ gold: read0.gold + 60 });
+    });
+
+    it('#1530 a seat whose ticket books preopen gains no achievement progress; a ticket issued at the opening counts on top of the baseline', async () => {
+      const r = await make(), f = r.f, me = f.proof.accountId;
+      await store(f, FIXTURE);
+      await f.store.cutover.open(OPEN_AT);
+      await settle(f, 'pre', OPEN_AT - 1, OPEN_AT + 100);
+      expect((await f.store.achievements.progress(me, 'pa')).progress).toBeNull();
+      await settle(f, 'post', OPEN_AT, OPEN_AT + 200);
+      expect((await f.store.achievements.progress(me, 'pa')).progress).toMatchObject({ counters: { games: 1, wins: 1 }, through: { id: 'post' } });
+    });
+
+    it('#1530 the shop refuses an item the opening holds as owned and books nothing; an item it does not hold sells', async () => {
+      const r = await make(), f = r.f, me = f.proof.accountId;
+      await store(f, FIXTURE);
+      await f.store.cutover.open(OPEN_AT);
+      const buy = (itemId: string, requestId: string) => f.store.shop.purchase(f.proof, f.device, { profileId: 'pa', itemId, quoteVersion: CATALOGUE_VERSION, requestId, at: OPEN_AT + 100 });
+      expect(await buy('spacesuit', 'buy-owned')).toEqual({ kind: 'owned' });
+      expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1234 });
+      expect((await f.store.ledger.entries(me)).filter(e => e.source === 'purchase')).toEqual([]);
+      expect(await buy('cap:rot', 'buy-new')).toMatchObject({ kind: 'ok' });
     });
   });
 }

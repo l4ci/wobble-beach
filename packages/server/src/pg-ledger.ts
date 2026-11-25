@@ -51,6 +51,16 @@ export const isConnectionFault = (e: unknown): boolean => {
  * read after the balance rows are locked: an opening holds `ledger_balances` exclusively until it commits, so a settlement that
  * waited for it sees its epoch.
  */
+/**
+ * True when an epoch is open and `t` was issued before its opening (#1347 T1): the client settled it before the switch, so its
+ * gold books `preopen` and it credits no quest and no achievement progress (#1530). Read under a balance row lock, which an
+ * opening's exclusive lock on ledger_balances waits for: the answer holds until the transaction ends.
+ */
+export async function issuedBeforeOpening(client: Client, t: StoredTicket): Promise<boolean> {
+  const opened = (await client.query<{ opened_at: string }>('SELECT opened_at FROM economy_epochs WHERE closed_at IS NULL')).rows[0];
+  return opened !== undefined && t.issuedAt < Number(opened.opened_at);
+}
+
 export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held: HeldSeats | null = null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
   const seats = ([[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const)
     .filter((s): s is readonly [string, string] => s[0] !== null && s[1] !== null);
@@ -68,8 +78,7 @@ export async function bookSettled(client: Client, t: StoredTicket, result: Verif
     }
     const booked = new Set((await client.query<{ account_id: string; profile_id: string }>('SELECT DISTINCT account_id, profile_id FROM ledger_entries WHERE ticket_id=$1', [t.id]))
       .rows.map(r => pairKey(r.account_id, r.profile_id)));
-    const opened = (await client.query<{ opened_at: string }>('SELECT opened_at FROM economy_epochs WHERE closed_at IS NULL')).rows[0];
-    const preopen = opened !== undefined && t.issuedAt < Number(opened.opened_at);
+    const preopen = await issuedBeforeOpening(client, t);
     // A balance row this booking created reads as none: the settlement starts from the fresh profile, as the memory twin does.
     const sides = bookingsOf(t, result, (a, p) => (fresh.has(pairKey(a, p)) ? null : balances.get(pairKey(a, p)) ?? null), at, idle, held, preopen)
       .filter(b => !booked.has(pairKey(b.accountId, b.profileId)));

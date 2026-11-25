@@ -24,7 +24,13 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
         const holds = prior ? true : await holdsProfile(client, me, input.profileId);
         // Locked before ownership is read: a booking of the same profile settles first or after, never between.
         const balance = (await client.query<BalanceRow>('SELECT gold FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, input.profileId])).rows[0];
-        const owned = (await client.query("SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND item_id=$3 AND source='purchase'", [me, input.profileId, input.itemId])).rowCount !== 0;
+        // Bought on the server, or held by the profile's opening in the open epoch (#1530). The opening writes under an exclusive
+        // lock on ledger_balances, so the balance lock above orders this read after it.
+        const owned = (await client.query(
+          `SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND item_id=$3 AND source='purchase'
+           UNION ALL SELECT 1 FROM economy_openings o JOIN economy_epochs ep ON ep.epoch=o.epoch AND ep.closed_at IS NULL
+             WHERE o.account_id=$1 AND o.profile_id=$2 AND o.owned @> jsonb_build_array($3::text)`,
+          [me, input.profileId, input.itemId])).rowCount !== 0;
         const result = decide(input, {
           prior: !prior ? null : prior.source !== 'purchase' ? 'taken' : { requestId: input.requestId, profileId: prior.profile_id, itemId: prior.item_id, price: -Number(prior.gold), bookedAt: Number(prior.booked_at) },
           holdsProfile: holds, owned,
