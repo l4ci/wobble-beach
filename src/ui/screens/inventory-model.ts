@@ -3,17 +3,17 @@ import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem } from '../../d
 import { COLOR_NAMES, FREE_COLORS } from '../../data/colors';
 import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
-import { equippedIn, withItem } from '../../profile/inventory';
+import { slotsInCategory, wornIn, withItem, type CosmeticCategory } from '../../profile/inventory';
 import { footAction } from '../item-foot-model';
 import { buyStatus, type BuyStatus } from '../../profile/shop';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { setOffer } from '../../profile/cosmetic-sets';
-import type { BuyBar, InventoryCategory, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, TapTarget, Tile, WardrobeSet } from '../contracts/inventory';
+import type { BuyBar, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, TapTarget, Tile, WardrobeSet } from '../contracts/inventory';
 
 const RANDOM_PART = 'random';
 
 /** Kacheln eines Slots in `ITEMS`-Reihenfolge; die Kategorie „hair“ listet erst die Kopfformen, dann die Frisuren (Kachel-`slot` bleibt der des Items). Besessen = irgendein Item des Teils im Inventar; „an“ = ein Item des Teils getragen. */
-export function tilesFor(slot: InventoryCategory, p: InventoryTileInput, labels: InventoryLabels): Tile[] {
+export function tilesFor(slot: CosmeticCategory, p: InventoryTileInput, labels: InventoryLabels): Tile[] {
   /** Seasonal items (#1236) show only once owned: the wardrobe takes no calendar, and an owned one stays after its season. */
   const visible = (item: { id: string; season?: SeasonId }): boolean => item.season === undefined || p.inventory.includes(item.id);
   /** Leading Random tile (#577): always owned and free; worn instead of the concrete pick while the flag is set. */
@@ -28,10 +28,8 @@ export function tilesFor(slot: InventoryCategory, p: InventoryTileInput, labels:
     return { part: name, slot, id, name: labels.color(name), price: cosmeticById(id)!.price, swatches: [],
       owned: FREE_COLORS.includes(name) || p.inventory.includes(id), worn: !p.colorRandom && name === p.color };
   })];
-  const hairWorn = equippedIn(p.skin, 'hair') !== null;
-  return (slot === 'hair' ? ['headShape', 'hair'] as const : [slot]).flatMap(sl => {
-    // Eine Kopfform gilt nur ohne Haar als getragen: Haar sitzt auf dem Standardkopf, der Standardkopf-Tipp ist „kein Haar“
-    const worn = sl === 'headShape' && hairWorn ? null : equippedIn(p.skin, sl);
+  return slotsInCategory(slot).flatMap(sl => {
+    const worn = wornIn(p.skin, sl);
     const slotItems = ITEMS.filter(i => i.slot === sl && visible(i));
     const parts = [...new Set(slotItems.map(i => i.part))];
     return parts.map((part): Tile => {
@@ -86,7 +84,7 @@ export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory'>, sets: reado
   return sets.map(set => setOffer(p.inventory, set)).filter(o => o.owned.length > 0).map(o => {
     const parts = o.set.items.map(id => {
       const slot = itemById(id)?.slot;
-      return { id, owned: o.owned.includes(id), worn: !!slot && equippedIn(p.skin, slot) === id };
+      return { id, owned: o.owned.includes(id), worn: !!slot && wornIn(p.skin, slot) === id };
     });
     return { id: o.set.id, parts, complete: o.complete, worn: parts.every(part => !part.owned || part.worn) };
   });
@@ -104,7 +102,7 @@ function wearsSaved(p: Profile, id: string): boolean {
   if (color) return !p.colorRandom && color === p.color;
   const slot = itemById(id)?.slot;
   if (!slot) return false;
-  return equippedIn(p.skin, slot) === id && !(slot === 'headShape' && equippedIn(p.skin, 'hair') !== null);
+  return wornIn(p.skin, slot) === id;
 }
 
 /** Presentation decisions from explicit facts and labels; no DOM, session writes or language state. */
@@ -121,7 +119,7 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const season = preview && !p.inventory.includes(preview) && trialItem && 'season' in trialItem ? trialItem.season : undefined;
   return {
     gold: stats?.gold ?? 0, tiles,
-    none: category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: equippedIn(skin, category) === null },
+    none: category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: wornIn(skin, category) === null },
     barTile, variants: barTile ? variantBarFor(barTile) : null,
     buyBar: {
       ...bar, bare: bar.bare && !season, season, status, action,

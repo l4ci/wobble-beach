@@ -1,5 +1,5 @@
 import { BALL_IDS, DEFAULT_BALL, ballById, type BallId } from '../data/balls';
-import { exclusiveHead, itemById, type ItemSlot } from '../data/items';
+import { ITEM_SLOT_ORDER, exclusiveHead, itemById, type ItemSlot } from '../data/items';
 import { defaultSkinRef } from '../config/skin';
 import type { Profile, SkinRef } from '../config/types';
 import type { ColorName } from '../data/colors';
@@ -13,6 +13,21 @@ export function equippedIn(skin: SkinRef, slot: ItemSlot): string | null {
   if (slot === 'headShape') return skin.id;
   return skin.parts.find((id) => slotOf(id) === slot) ?? null;
 }
+
+/** Item the profile counts as worn in the slot: `equippedIn` with the hair/head exclusion of `withItem` applied. Hair sits on the default head, so no head shape counts as worn while hair is worn. */
+export function wornIn(skin: SkinRef, slot: ItemSlot): string | null {
+  if (slot === 'headShape' && equippedIn(skin, 'hair') !== null) return null;
+  return equippedIn(skin, slot);
+}
+
+/** Wardrobe and shop categories: the item slots without `headShape` (head shapes sit under hair), plus ball and colour. */
+export type CosmeticCategory = Exclude<ItemSlot, 'headShape'> | 'ball' | 'color';
+
+/** Category that lists items of the slot. */
+export const categoryOfSlot = (slot: ItemSlot): CosmeticCategory => slot === 'headShape' ? 'hair' : slot;
+
+/** Item slots a category lists, in `ITEM_SLOT_ORDER` (hair: head shapes, then hair styles); none for ball and colour. */
+export const slotsInCategory = (category: CosmeticCategory): ItemSlot[] => ITEM_SLOT_ORDER.filter(slot => categoryOfSlot(slot) === category);
 
 /** Neuer Skin mit dem Item; ersetzt, was im selben Slot saß. Haar und Kopfform schließen sich aus: Haar setzt den Standardkopf, eine Kopfform entfernt das Haar. Prüft keinen Besitz (Vorschau); wirft bei unbekanntem Item. */
 export function withItem(skin: SkinRef, itemId: string): SkinRef {

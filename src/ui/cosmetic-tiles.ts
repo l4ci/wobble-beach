@@ -11,10 +11,10 @@ import { COLORS, HAIR_BASE, PALETTES, type ColorName } from '../data/colors';
 import type { Tint } from '../data/items';
 import { esc } from './dom';
 import { mountRichHelpTip } from './components/help-tip';
-import type { InventoryCategory } from './contracts/inventory';
+import type { CosmeticCategory } from '../profile/inventory';
 
 /** Category tabs of the wardrobe and the shop, in display order; labels are `screens.inv.cat.<slot>`. */
-export const CATEGORY_TABS: readonly { slot: InventoryCategory; ic: typeof COSMETIC_ICON_IDS[number] | 'achievement:ball' }[] = [
+export const CATEGORY_TABS: readonly { slot: CosmeticCategory; ic: typeof COSMETIC_ICON_IDS[number] | 'achievement:ball' }[] = [
   { slot: 'color', ic: 'cosmetic:palette' },
   { slot: 'ball', ic: 'achievement:ball' },
   { slot: 'hair', ic: 'cosmetic:hair' },
