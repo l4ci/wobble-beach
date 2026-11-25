@@ -6,5 +6,5 @@ import { economyFenceContract } from './economy-fence-contract';
 economyFenceContract('memory', async () => {
   const ledger = memoryLedgerStore();
   return { store: memoryStore(Date.now, ledger), auth: memoryAuthStore(),
-    fund: async (accountId, profileId, entries, balance) => ledger.post(accountId, profileId, () => ({ result: null, entries, balance })) };
+    fund: async (accountId, profileId, entries, balance) => { ledger.post(accountId, profileId, () => ({ result: undefined, entries, balance })); } };
 });
