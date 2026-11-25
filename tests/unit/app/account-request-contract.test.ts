@@ -1,0 +1,222 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createLeaderboard } from '../../../src/app/leaderboard';
+import { createBoardEntry } from '../../../src/app/board-entry';
+import { createTicketClient } from '../../../src/app/online/match-ticket';
+import type { Profile } from '../../../src/config/types';
+import type { AccountSession } from '../../../src/ui/contracts/account';
+
+/**
+ * #1435: the requests the signed-in account services send, pinned end to end (real service, recording `fetch`). Written
+ * before the shared request adapter existed and kept unchanged across the move, so it shows the move changed no request,
+ * header or reply mapping. Only `make` below knows how the services are built.
+ */
+const ORIGIN = 'https://api.test';
+const SESSION: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
+const P1 = { id: 'p1', name: 'Ada', country: 'DE' } as Profile, P2 = { id: 'p2', name: 'Bo', country: 'DE' } as Profile;
+const ENTRY = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false };
+const ROW = { rank: 1, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true };
+const BOARD = { top: [ROW], me: { state: 'listed', row: ROW }, asOf: 1000 };
+const OPEN = { status: 'open', verdict: { status: 'pending' } };
+const NOT_JSON = Symbol('not json');
+
+type Answer = { status: number; body?: unknown; headers?: Record<string, string> } | 'throw' | 'hang';
+interface Sent { url: string; init: RequestInit; json: ReturnType<typeof vi.fn> | null }
+
+function rig(answers: Answer[] = [{ status: 200, body: {} }], who: { session: AccountSession | null; device: string | null } = { session: SESSION, device: 'dev-1' }) {
+  const sent: Sent[] = [];
+  const fetch = ((url: string, init: RequestInit) => {
+    const a = answers[Math.min(sent.length, answers.length - 1)];
+    const rec: Sent = { url, init, json: null };
+    sent.push(rec);
+    if (a === 'throw') return Promise.reject(new TypeError('network down'));
+    if (a === 'hang') return new Promise(() => {});
+    rec.json = vi.fn(() => a.body === NOT_JSON ? Promise.reject(new SyntaxError('bad json')) : Promise.resolve(a.body));
+    return Promise.resolve({ ok: a.status >= 200 && a.status < 300, status: a.status, headers: new Headers(a.headers ?? {}), json: rec.json });
+  }) as unknown as typeof globalThis.fetch;
+  return { fetch, sent, who };
+}
+type Rig = ReturnType<typeof rig>;
+
+const make = {
+  leaderboard: (r: Rig) => createLeaderboard({
+    origin: ORIGIN, fetch: r.fetch, deviceToken: () => r.who.device, session: () => r.who.session, changed: () => {},
+    pageHidden: () => false, onVisibilityChange: () => {},
+    setInterval: () => undefined as unknown as ReturnType<typeof setInterval>, clearInterval: () => {},
+  }),
+  board: (r: Rig) => createBoardEntry({
+    origin: ORIGIN, fetch: r.fetch, deviceToken: () => r.who.device, session: () => r.who.session,
+    scope: () => 'a-1', profiles: () => [P1, P2], active: () => P1, changed: () => {},
+  }),
+  tickets: (r: Rig) => createTicketClient({ origin: ORIGIN, fetch: r.fetch, auth: { identity: () => r.who.session, deviceToken: () => r.who.device } }),
+};
+
+/** The exact `RequestInit` of one request, with the header keys in the order they are sent. */
+function shape(s: Sent) {
+  const headers = s.init.headers as Record<string, string>;
+  return { url: s.url, method: s.init.method, credentials: s.init.credentials, cache: s.init.cache, body: s.init.body, signal: s.init.signal instanceof AbortSignal, keys: Object.keys(s.init), headers: Object.entries(headers) };
+}
+const GET_KEYS = ['method', 'credentials', 'cache', 'signal', 'headers'];
+const BODY_KEYS = [...GET_KEYS, 'body'];
+const bearer = ['Authorization', 'Bearer dev-1'];
+const json = ['Content-Type', 'application/json'];
+const csrf = ['X-CSRF-Token', 'csrf-1'];
+
+afterEach(() => { vi.useRealTimers(); });
+
+describe('requests of today (#1435)', () => {
+  it('leaderboard: GET /leaderboard', async () => {
+    const r = rig([{ status: 200, body: BOARD }]);
+    const svc = make.leaderboard(r); svc.connect(SESSION);
+    await svc.refresh();
+    expect(r.sent.map(shape)).toEqual([{ url: `${ORIGIN}/leaderboard`, method: 'GET', credentials: 'same-origin', cache: 'no-store', body: undefined, signal: true, keys: GET_KEYS, headers: [bearer] }]);
+  });
+
+  it('board entry: GET the entry, PUT the chosen profile, PUT hidden', async () => {
+    const r = rig([{ status: 200, body: ENTRY }]);
+    const svc = make.board(r); svc.connect(SESSION);
+    await svc.sync();
+    await svc.choose('p2');
+    await svc.setHidden(true);
+    expect(r.sent.map(shape)).toEqual([
+      { url: `${ORIGIN}/account/board-entry`, method: 'GET', credentials: 'same-origin', cache: 'no-store', body: undefined, signal: true, keys: GET_KEYS, headers: [bearer] },
+      { url: `${ORIGIN}/account/board-entry`, method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ profileId: 'p2', name: 'Bo', country: 'DE', chosen: true }), signal: true, keys: BODY_KEYS, headers: [bearer, json, csrf] },
+      { url: `${ORIGIN}/account/board-entry/hidden`, method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ hidden: true }), signal: true, keys: BODY_KEYS, headers: [bearer, json, csrf] },
+    ]);
+  });
+
+  it('match tickets: issue, join, rankedPass, checkpoint, submit, status', async () => {
+    const r = rig([{ status: 200, body: {} }]);
+    const c = make.tickets(r);
+    const issueReq = { mode: 'online' } as never, joinReq = { side: 1 } as never, passReq = { want: 'ranked' } as never, cp = { tick: 5 } as never, sub = { log: 'x' } as never;
+    await c.issue(issueReq); await c.join('T 1', joinReq); await c.rankedPass(passReq); await c.checkpoint('T1', cp); await c.submit('T1', sub); await c.status('T1');
+    const post = (path: string, body: unknown) => ({ url: `${ORIGIN}${path}`, method: 'POST', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify(body), signal: true, keys: BODY_KEYS, headers: [bearer, json, csrf] });
+    expect(r.sent.map(shape)).toEqual([
+      post('/account/matches/tickets', issueReq),
+      post('/account/matches/tickets/T%201/join', joinReq),
+      post('/account/matches/ranked', passReq),
+      post('/account/matches/tickets/T1/checkpoint', cp),
+      post('/account/matches/tickets/T1/result', sub),
+      { url: `${ORIGIN}/account/matches/tickets/T1`, method: 'GET', credentials: 'same-origin', cache: 'no-store', body: undefined, signal: true, keys: GET_KEYS, headers: [bearer] },
+    ]);
+  });
+
+  it('nothing is sent without a session or without a device secret', async () => {
+    for (const who of [{ session: null, device: 'dev-1' }, { session: SESSION, device: null }]) {
+      const r = rig(undefined, who);
+      const lb = make.leaderboard(r); lb.connect(who.session); await lb.refresh();
+      expect(lb.view().status).toBe('signin');
+      expect(await make.tickets(r).status('T1')).toEqual({ ok: false, status: 0, error: 'signed-out', reason: null, retryAfterMs: null });
+      expect(make.tickets(r).usable()).toBe(false);
+      expect(r.sent).toEqual([]);
+    }
+  });
+});
+
+describe('replies of today (#1435)', () => {
+  it.each<[string, Answer, string]>([
+    ['200', { status: 200, body: BOARD }, 'ready'],
+    ['200 not JSON', { status: 200, body: NOT_JSON }, 'error'],
+    ['200 invalid', { status: 200, body: { top: 'x' } }, 'error'],
+    ['401', { status: 401, body: {} }, 'signin'],
+    ['410', { status: 410, body: {} }, 'error'],
+    ['429', { status: 429, body: {}, headers: { 'Retry-After': '3' } }, 'error'],
+    ['500', { status: 500, body: {} }, 'error'],
+    ['network', 'throw', 'error'],
+  ])('leaderboard %s -> %s', async (_, answer, status) => {
+    const r = rig([answer]);
+    const svc = make.leaderboard(r); svc.connect(SESSION);
+    await svc.refresh();
+    expect(svc.view().status).toBe(status);
+  });
+
+  it('leaderboard never reads the body of a refused reply', async () => {
+    const r = rig([{ status: 500, body: {} }]);
+    const svc = make.leaderboard(r); svc.connect(SESSION);
+    await svc.refresh();
+    expect(r.sent[0].json).not.toHaveBeenCalled();
+  });
+
+  it('leaderboard: a read past 15 s ends as error', async () => {
+    vi.useFakeTimers();
+    const r = rig(['hang']);
+    const svc = make.leaderboard(r); svc.connect(SESSION);
+    const done = svc.refresh();
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(svc.view().status).toBe('loading');
+    await vi.advanceTimersByTimeAsync(1);
+    await done;
+    expect(svc.view().status).toBe('error');
+    expect(r.sent[0].init.signal!.aborted).toBe(true);
+  });
+
+  it.each<[string, Answer, string]>([
+    ['200', { status: 200, body: ENTRY }, 'ready'],
+    ['200 not JSON', { status: 200, body: NOT_JSON }, 'error'],
+    ['200 invalid', { status: 200, body: { profileId: 3 } }, 'error'],
+    ['401', { status: 401, body: {} }, 'error'],
+    ['500', { status: 500, body: {} }, 'error'],
+    ['network', 'throw', 'error'],
+  ])('board entry read %s -> %s', async (_, answer, status) => {
+    const r = rig([answer]);
+    const svc = make.board(r); svc.connect(SESSION);
+    await svc.sync();
+    expect(svc.view().status).toBe(status);
+    if (answer !== 'throw') expect(r.sent[0].json!.mock.calls.length).toBe(answer.status === 200 ? 1 : 0);
+  });
+
+  it('board entry: a refused publish (400) is ready and not resent; 401 and 500 are error', async () => {
+    for (const [status, view, again] of [[400, 'ready', 0], [401, 'error', 1], [500, 'error', 1]] as const) {
+      const r = rig([{ status: 200, body: { ...ENTRY, profileId: null } }, { status, body: {} }]);
+      const svc = make.board(r); svc.connect(SESSION);
+      await svc.sync();
+      expect(svc.view().status).toBe(view);
+      await svc.sync();
+      expect(r.sent.length).toBe(2 + again);
+    }
+  });
+
+  it('board entry: a failed write rejects and keeps the old value', async () => {
+    const r = rig([{ status: 200, body: ENTRY }, { status: 401, body: {} }]);
+    const svc = make.board(r); svc.connect(SESSION);
+    await svc.sync();
+    await expect(svc.setHidden(true)).rejects.toThrow();
+    expect(svc.view().hidden).toBe(false);
+  });
+
+  it.each<[string, Answer, unknown]>([
+    ['200', { status: 200, body: OPEN }, { ok: true, status: 200, body: OPEN }],
+    ['200 not JSON', { status: 200, body: NOT_JSON }, { ok: false, status: 200, error: 'bad-reply', reason: null, retryAfterMs: null }],
+    ['200 invalid', { status: 200, body: { status: 9 } }, { ok: false, status: 200, error: 'bad-reply', reason: null, retryAfterMs: null }],
+    ['401', { status: 401, body: { error: 'no-session' } }, { ok: false, status: 401, error: 'no-session', reason: null, retryAfterMs: null }],
+    ['404 not JSON', { status: 404, body: NOT_JSON }, { ok: false, status: 404, error: null, reason: null, retryAfterMs: null }],
+    ['422 on a read', { status: 422, body: OPEN }, { ok: false, status: 422, error: null, reason: null, retryAfterMs: null }],
+    ['429 Retry-After 3', { status: 429, body: { error: 'busy' }, headers: { 'Retry-After': '3' } }, { ok: false, status: 429, error: 'busy', reason: null, retryAfterMs: 3000 }],
+    ['503 Retry-After 0', { status: 503, body: {}, headers: { 'Retry-After': '0' } }, { ok: false, status: 503, error: null, reason: null, retryAfterMs: null }],
+    ['503 Retry-After date', { status: 503, body: {}, headers: { 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' } }, { ok: false, status: 503, error: null, reason: null, retryAfterMs: null }],
+    ['500 error and reason', { status: 500, body: { error: 'e', reason: 'r' } }, { ok: false, status: 500, error: 'e', reason: 'r', retryAfterMs: null }],
+    ['500 non-string fields', { status: 500, body: { error: 1, reason: ['r'] } }, { ok: false, status: 500, error: null, reason: null, retryAfterMs: null }],
+    ['network', 'throw', { ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null }],
+  ])('match ticket status %s', async (_, answer, reply) => {
+    const r = rig([answer]);
+    expect(await make.tickets(r).status('T1')).toEqual(reply);
+    if (answer !== 'throw') expect(r.sent[0].json).toHaveBeenCalledTimes(1);
+  });
+
+  it('match ticket: 204 is ok with a null body and reads no body; 422 on submit carries the verdict', async () => {
+    const r = rig([{ status: 204 }, { status: 422, body: { status: 'rejected', reason: 'checksum' } }, { status: 422, body: { status: 9 } }]);
+    const c = make.tickets(r);
+    expect(await c.checkpoint('T1', {} as never)).toEqual({ ok: true, status: 204, body: null });
+    expect(r.sent[0].json).not.toHaveBeenCalled();
+    expect(await c.submit('T1', {} as never)).toEqual({ ok: true, status: 422, body: { status: 'rejected', reason: 'checksum' } });
+    expect(await c.submit('T1', {} as never)).toEqual({ ok: false, status: 422, error: 'bad-reply', reason: null, retryAfterMs: null });
+  });
+
+  it('match ticket: a request past 15 s ends as a network failure', async () => {
+    vi.useFakeTimers();
+    const r = rig(['hang']);
+    const reply = make.tickets(r).status('T1');
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await reply).toEqual({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null });
+    expect(r.sent[0].init.signal!.aborted).toBe(true);
+  });
+});
