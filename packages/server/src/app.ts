@@ -65,7 +65,7 @@ export interface AppDeps {
     /** Purchase budgets of the shop route (#1344), registered with the match routes; tests lower them. */ shop?: Partial<ShopLimits>;
     /** Budgets of the achievement (#1409) and quest (#1408) claim routes, likewise; each route counts its own claims. */ claims?: Partial<ClaimLimits>;
     /** Budgets of the tournament podium route (#1346), likewise. */ tournaments?: Partial<TournamentLimits>;
-    /** `ECONOMY_LIVE=1` (#1346): the economy read serves the ledger's numbers. Unset: it answers `{ live: false }` only. */ economyLive?: boolean };
+    /** `ECONOMY_LIVE=1` (#1346). Live is this AND an open cutover epoch (`economyLive(deps)` in economy-cutover.ts, #1347 T1): only then does the economy read serve numbers; otherwise it answers `{ live: false }` only. */ economyLive?: boolean };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };

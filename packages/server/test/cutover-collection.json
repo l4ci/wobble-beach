@@ -1,0 +1,8 @@
+[
+  { "key": "profile:pa", "body": { "id": "pa", "name": "Mira", "color": "Orange", "ball": "standard", "ballEquipmentVersion": 2, "country": "", "skin": {}, "inventory": ["sunglasses:gelb", "headband:rot", "spacesuit"] }, "updatedAt": 1782900000000 },
+  { "key": "stats:pa", "body": { "gold": 1234, "xp": 5678, "goldEarned": 2000, "rewardStreak": 3, "rewardLevel": 4, "games": 40, "wins": 25, "losses": 15, "points": 520, "touches": 900, "smashes": 61, "bestStreak": 6, "streak": 2, "botWins": [10, 6, 1], "seconds": 7200, "achClaims": { "games": 1, "wins": 1 } }, "updatedAt": 1782900000000 },
+  { "key": "profile:pc", "body": { "id": "pc", "name": "Jo", "color": "Orange", "ball": "standard", "ballEquipmentVersion": 2, "country": "", "skin": {}, "inventory": [] }, "updatedAt": 1782900000000 },
+  { "key": "profile:pd", "body": null, "updatedAt": 1782900000000 },
+  { "key": "stats:pd", "body": { "gold": 777, "xp": 888 }, "updatedAt": 1782900000000 },
+  { "key": "streak:1", "body": { "cur": 4, "best": 9 }, "updatedAt": 1782900000000 }
+]

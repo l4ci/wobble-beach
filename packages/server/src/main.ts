@@ -15,6 +15,7 @@ import { shutdownAndExit } from './shutdown';
 import { prepareCloud } from './cloud-startup';
 import { pgRoomMetricsStore } from './pg-room-metrics-store';
 import { pgVisitStore } from './pg-visit-store';
+import { openEconomyAtBoot } from './economy-cutover';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
@@ -38,6 +39,12 @@ const store=pgStore(pool);
 const journalPath=process.env.DELETION_JOURNAL_PATH;
 let cloudReady=await prepareCloud(store,journalPath);
 if(!cloudReady)console.error('Cloud and accounts remain unavailable until deletion journal recovery succeeds. Signaling is available.');
+const matches = loadMatchConfig(process.env);
+// The economy cutover (#1347 T1): with ECONOMY_LIVE=1 and no epoch, each synced profile opens once, before any route serves. A
+// failure is logged and the API starts closed (live: false). Not while the deletion journal is unreconciled: an account it
+// would delete must not open; the next boot opens.
+if (matches.economyLive && !cloudReady) console.error('economy opening deferred: the deletion journal is not reconciled; the economy stays closed (live: false)');
+else await openEconomyAtBoot(store.cutover, matches.economyLive, Date.now(), line => (line.startsWith('economy opening failed') ? console.error(line) : console.log(line)));
 const limits = loadLimits(process.env);
 const app = await buildApp({
   cloudReady:()=>cloudReady,
@@ -54,7 +61,7 @@ const app = await buildApp({
   limits,
   turn,
   accountLimits: loadAccountSaveLimits(process.env),
-  matches: loadMatchConfig(process.env),
+  matches,
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   signal: { buildIds: loadSignalBuildIds(process.env) },
 });

@@ -13,17 +13,20 @@ let pool: pg.Pool;
 const apps: Awaited<ReturnType<typeof buildApp>>[] = [];
 beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); });
 afterEach(async () => { await Promise.all(apps.splice(0).map(a => a.close())); });
-afterAll(async () => { await pool.end(); });
-const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances CASCADE');
+// An open epoch must not outlive this file: the suites after it share the schema and would book `preopen`.
+afterAll(async () => { await clean(); await pool.end(); });
+const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances,economy_openings,economy_epochs CASCADE');
 let n = 0;
 
-economyRouteContract('postgres', async ({ economyLive }) => {
+economyRouteContract('postgres', async ({ economyLive, epoch = economyLive }) => {
   await clean();
   const store = pgStore(pool), auth = authDeps(pgAuthStore(pool));
+  if (epoch) await store.cutover.open(Date.now());
   const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive, sweepMs: 0 } });
   apps.push(app);
   return {
     app,
+    async open() { await store.cutover.open(Date.now()); },
     account: (name, ...ids) => heldAccount(app, store, auth.token, name, ids, Date.now()),
     async book(accountId, profileId, rows) {
       for (const r of rows) {

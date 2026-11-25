@@ -40,6 +40,13 @@ async function dirWith(names: string[]): Promise<string> {
   for (const n of names) await copyFile(REAL + n, join(dir, n));
   return dir + '/';
 }
+/** The reserved source list as the files before 037 write it: 037 (#1347 T1) added preopen. */
+const BEFORE_037 = LEDGER_SOURCES.filter(x => x !== 'preopen').sort();
+/**
+ * 037 (#1347 T1) recreates the source check with preopen and lands after the whole 029-034 batch (Eve is at 028, every file
+ * applies in name order at the dark deploy). A test of a late file among that batch stops before 037 and applies it last.
+ */
+const LATER = (f: string): boolean => f >= '037';
 const realFiles = async () => (await readdir(REAL)).filter(f => f.endsWith('.sql')).sort();
 const one = async (pool: pg.Pool, sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows[0];
 
@@ -521,7 +528,7 @@ describe('migration 029 (achievement claims)', () => {
     expect(await upTo('029_achievement_claims.sql')).toEqual(['029_achievement_claims.sql']);
     expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(entriesBefore);
     expect(await upTo('029_achievement_claims.sql')).toEqual([]);
-    expect(await allowed(pool)).toEqual([...LEDGER_SOURCES].sort());
+    expect(await allowed(pool)).toEqual(BEFORE_037);
 
     await entry('achievement:games:1', 'achievement', 'r2', null, 20);
     await expect(entry('achievement:games:1', 'achievement', 'r3', null, 20)).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
@@ -548,7 +555,7 @@ describe('migration 029 (achievement claims)', () => {
     await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','tour:1','tournament',60,0,1,3)", [acc]);
     await copyFile(REAL + '029_achievement_claims.sql', join(dir, '029_achievement_claims.sql'));
     expect(await migrate(pool, dir)).toEqual(['029_achievement_claims.sql']);
-    expect(await allowed(pool)).toEqual([...LEDGER_SOURCES].sort());
+    expect(await allowed(pool)).toEqual(BEFORE_037);
     expect((await one(pool, "SELECT count(*)::int AS n FROM ledger_entries WHERE source='tournament'")).n).toBe(1);
   });
 });
@@ -591,11 +598,12 @@ describe('migration 032 (held match gold, #1445)', () => {
     expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
   });
   it('allows held after every migration in name order, whichever file recreates the check last', async () => {
-    // 029 (#1409, on main), 030 and 031 (other branches) each recreate the source check; the last file in name order decides it.
+    // 029 (#1409, on main), 030 and 031 (other branches) each recreate the source check; the last file in name order decides it
+    // (037 since #1347 T1, which adds preopen).
     const files = await realFiles();
     const pool = await freshDatabase();
     expect(await migrate(pool, await dirWith(files))).toEqual(files);
-    expect(await allowed(pool)).toEqual(['achievement', 'afk', 'departure', 'held', 'level', 'match', 'purchase', 'quest', 'streak', 'tournament']);
+    expect(await allowed(pool)).toEqual(['achievement', 'afk', 'departure', 'held', 'level', 'match', 'preopen', 'purchase', 'quest', 'streak', 'tournament']);
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('o@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','t1','held',5,0,1,3)", [acc]);
   });
@@ -696,11 +704,11 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
     const files = await realFiles();
     expect(files.filter(f => f > SEAT)).toEqual(expect.arrayContaining(['032_held_match_gold.sql', '033_achievement_progress.sql']));
     const pool = await freshDatabase();
-    const before = files.filter(f => f !== SEAT);
+    const before = files.filter(f => f !== SEAT && !LATER(f));
     expect(await migrate(pool, await dirWith(before))).toEqual(before);
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('o1@example.com') RETURNING id")).id;
     await ticket(pool, 'keep', '2p', a, 'p1', null, null);
-    expect(await migrate(pool)).toEqual([SEAT]);
+    expect(await migrate(pool)).toEqual([SEAT, ...files.filter(LATER)]);
     expect(await migrate(pool)).toEqual([]);
     await ticket(pool, 'after', '2p', a, 'p1', a, 'p2');
 
@@ -714,7 +722,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
     const shapes: Record<(typeof LEDGER_SOURCES)[number], [ticket: string | null, request: string | null, item: string | null, gold: number, xp: number]> = {
       match: ['m1', null, null, 5, 10], afk: ['m2', null, null, 5, 10], departure: ['m3', null, null, 5, 10], streak: ['m4', null, null, 5, 10], level: ['m5', null, null, 5, 0],
       purchase: [null, 'r1', 'cap:rot', -60, 0], quest: ['quest:d1', null, null, 30, 0], achievement: ['achievement:games:1', 'r2', null, 20, 0],
-      tournament: ['tournament:t2', null, null, 60, 0], held: ['m6', null, null, 5, 10],
+      tournament: ['tournament:t2', null, null, 60, 0], held: ['m6', null, null, 5, 10], preopen: ['m7', null, null, 5, 10],
     };
     for (const source of LEDGER_SOURCES) {
       const [t, request, item, gold, xp] = shapes[source];
@@ -729,7 +737,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
   it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
     const files = await realFiles();
     const pool = await freshDatabase();
-    await migrate(pool, await dirWith(files));
+    await migrate(pool, await dirWith(files.filter(f => !LATER(f))));
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + SEAT, 'utf8'));
     expect(await schemaOf(pool)).toEqual(once);
@@ -816,7 +824,7 @@ describe('migration 030 (quest claims, #1408 AC-5)', () => {
     const before = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
     expect(await migrate(pool, await dirWith(files.filter(f => f <= CLAIMS)))).toEqual([CLAIMS]);
     expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(before);
-    expect(await allowed(pool)).toEqual([...LEDGER_SOURCES].sort());
+    expect(await allowed(pool)).toEqual(BEFORE_037);
 
     await quest(pool, a, 'quest:p1:daily:2026-11-25:A', 'r1', null, 10);
     await expect(quest(pool, a, 'quest:p1:daily:2026-11-25:A', 'r2', null, 10)).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
@@ -836,7 +844,7 @@ describe('migration 030 (quest claims, #1408 AC-5)', () => {
     expect(await migrate(reference)).toEqual(files);
     // Production: every other file is applied, then 030 arrives with rows of every reserved source in the ledger.
     const pool = await freshDatabase();
-    const others = files.filter(f => f !== CLAIMS);
+    const others = files.filter(f => f !== CLAIMS && !LATER(f));
     expect(await migrate(pool, await dirWith(others))).toEqual(others);
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('q2@example.com') RETURNING id")).id;
     const rows: [string, string | null, string | null, string | null, number, number][] = [
@@ -847,7 +855,7 @@ describe('migration 030 (quest claims, #1408 AC-5)', () => {
       await pool.query('INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,3)', [a, 'p1', t, request, item, source, gold, xp]);
     }
     const before = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
-    expect(await migrate(pool)).toEqual([CLAIMS]);
+    expect(await migrate(pool)).toEqual([CLAIMS, ...files.filter(LATER)]);
     expect(await migrate(pool)).toEqual([]);
     expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(before);
     expect(await schemaOf(pool)).toEqual(await schemaOf(reference));
@@ -856,9 +864,92 @@ describe('migration 030 (quest claims, #1408 AC-5)', () => {
 
   it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
     const pool = await freshDatabase();
-    await migrate(pool);
+    await migrate(pool, await dirWith((await realFiles()).filter(f => !LATER(f))));
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + CLAIMS, 'utf8'));
+    expect(await schemaOf(pool)).toEqual(once);
+  });
+});
+
+describe('migration 037 (economy cutover, #1347 T1)', () => {
+  const CUTOVER = '037_economy_cutover.sql';
+  const allowed = async (pool: pg.Pool): Promise<string[]> => {
+    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).d as string;
+    return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
+  };
+  const entry = (pool: pg.Pool, a: string, ticket: string | null, source: string, request: string | null = null, item: string | null = null, gold = 5, xp = 0) => pool.query(
+    'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,3)', [a, 'p1', ticket, request, item, source, gold, xp]);
+  const epoch = (pool: pg.Pool, n: number, opened: number, closed: number | null, boundary = 0) =>
+    pool.query('INSERT INTO economy_epochs(epoch,opened_at,closed_at,boundary_id) VALUES($1,$2,$3,$4)', [n, opened, closed, boundary]);
+  const opening = (pool: pg.Pool, a: string, profile: string, n: number, over: { provenance?: string; owned?: string } = {}) => pool.query(
+    "INSERT INTO economy_openings(account_id,profile_id,epoch,gold,xp,owned,gold_earned,reward_streak,reward_level,provenance,opened_at) VALUES($1,$2,$3,1234,5678,$4::jsonb,2000,3,4,$5,10)",
+    [a, profile, n, over.owned ?? '["cap:rot"]', over.provenance ?? 'unverified']);
+
+  it('adds the epoch and opening tables and preopen: earlier rows stay, the check equals LEDGER_SOURCES, one open epoch, openings go with the account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    await migrate(pool, await dirWith(files.filter(f => f < CUTOVER)));
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('c1@example.com') RETURNING id")).id;
+    await entry(pool, a, 'm1', 'match', null, null, 5, 10);
+    await entry(pool, a, 'm2', 'held', null, null, 5, 10);
+    await entry(pool, a, null, 'purchase', 'r1', 'cap:rot', -60);
+    await expect(entry(pool, a, 'm3', 'preopen')).rejects.toThrow(/ledger_entries_source_check/);
+    const before = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
+
+    expect(await migrate(pool)).toEqual(files.filter(f => f >= CUTOVER));
+    expect(await migrate(pool)).toEqual([]);
+    expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(before);
+    expect(await allowed(pool)).toEqual([...LEDGER_SOURCES].sort());
+
+    // A preopen row names its ticket, no request, no item; once per ticket, account, profile.
+    await entry(pool, a, 'm3', 'preopen', null, null, 5, 10);
+    await expect(entry(pool, a, 'm3', 'preopen')).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
+    await expect(entry(pool, a, null, 'preopen', 'r2')).rejects.toThrow(/ledger_entries_preopen/);
+    await expect(entry(pool, a, 'm4', 'preopen', 'r3')).rejects.toThrow(/ledger_entries_preopen/);
+    await expect(entry(pool, a, 'm4', 'preopen', null, 'cap:rot')).rejects.toThrow(/ledger_entries_preopen/);
+
+    await epoch(pool, 1, 10, null, 3);
+    await expect(epoch(pool, 2, 20, null)).rejects.toThrow(/economy_epochs_one_open/);
+    await expect(epoch(pool, 0, 20, 30)).rejects.toThrow(/economy_epochs_epoch_check/);
+    await expect(epoch(pool, 2, 20, 19)).rejects.toThrow(/economy_epochs_closed/);
+    await expect(epoch(pool, 2, 20, 30, -1)).rejects.toThrow(/economy_epochs_boundary_id_check/);
+    await epoch(pool, 2, 20, 30);
+
+    await opening(pool, a, 'p1', 1);
+    await opening(pool, a, 'p1', 2);
+    await expect(opening(pool, a, 'p1', 1)).rejects.toThrow(/economy_openings_pkey/);
+    await expect(opening(pool, a, 'p2', 1, { provenance: 'verified' })).rejects.toThrow(/economy_openings_provenance_check/);
+    await expect(opening(pool, a, 'p2', 1, { owned: '{}' })).rejects.toThrow(/economy_openings_owned_check/);
+    await expect(opening(pool, a, 'p2', 3)).rejects.toThrow(/economy_openings_epoch_fkey/);
+    await expect(opening(pool, '00000000-0000-0000-0000-000000000000', 'p2', 1)).rejects.toThrow(/economy_openings_account_id_fkey/);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [a]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM economy_openings')).n).toBe(0);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
+  });
+
+  it('applied last on a database with every other file gives the name-order schema; every file from 035 on writes the full list', async () => {
+    const files = await realFiles();
+    const reference = await freshDatabase();
+    expect(await migrate(reference)).toEqual(files);
+    const pool = await freshDatabase();
+    const others = files.filter(f => f !== CUTOVER);
+    expect(await migrate(pool, await dirWith(others))).toEqual(others);
+    expect(await migrate(pool)).toEqual([CUTOVER]);
+    expect(await schemaOf(pool)).toEqual(await schemaOf(reference));
+    // 035 (T4) and 036 (#1511) land before 037; any of them that recreates the source check writes the list with preopen, so
+    // whichever is applied last leaves the same check (the plan's reserved list).
+    for (const f of files.filter(x => x >= '035')) {
+      const sql = await readFile(REAL + f, 'utf8');
+      const add = /ADD CONSTRAINT ledger_entries_source_check CHECK \(source IN \(([^)]*)\)\)/.exec(sql);
+      if (add) expect([...add[1]!.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort(), f).toEqual([...LEDGER_SOURCES].sort());
+    }
+  });
+
+  it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
+    const pool = await freshDatabase();
+    await migrate(pool);
+    const once = await schemaOf(pool);
+    await pool.query(await readFile(REAL + CUTOVER, 'utf8'));
     expect(await schemaOf(pool)).toEqual(once);
   });
 });

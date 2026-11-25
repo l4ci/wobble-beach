@@ -37,6 +37,8 @@ export const fetchVia = (app: App, a: Account, hook?: { fail?(url: string, metho
 export async function economyRig(opts: { economyLive: boolean; matches?: boolean }) {
   let now = 10_000_000;
   const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger), auth = authDeps(memoryAuthStore(), () => now);
+  // Live is the env AND an open epoch (#1347 T1): the boot opens it before any account exists, so every profile reads fresh.
+  if (opts.economyLive) await store.cutover.open(now);
   const app = await buildApp({ store, ...auth.deps, matches: { enabled: opts.matches ?? true, economyLive: opts.economyLive, now: () => now, newSeed: () => fixtureOf('bot-hard-win').seed, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
   const account = (name: string, ...ids: string[]): Promise<Held> => heldAccount(app, store, auth.token, name, ids, now);

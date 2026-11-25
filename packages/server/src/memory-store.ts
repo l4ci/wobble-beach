@@ -11,6 +11,7 @@ import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
 import { memoryAchievementProgress } from './achievement-progress';
 import { memoryBracketBook, memoryTournamentStore } from './tournaments';
+import { memoryEconomyCutover } from './economy-cutover';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
@@ -64,6 +65,8 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
+  // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.
+  const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b));
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await boardEntries.deleteAllForAccount(intent.accountId);
@@ -92,6 +95,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     shop,
     achievements,
     tournaments,
+    cutover,
     admin: {
       async stats(at){
         const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));
