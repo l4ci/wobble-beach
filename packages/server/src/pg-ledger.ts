@@ -44,9 +44,10 @@ export const isConnectionFault = (e: unknown): boolean => {
  * order, so two tickets of one profile book one after the other. A seat already booked for this ticket is skipped; the unique
  * key (ticket, account, profile, source) is the last fence. Under a savepoint: a fault is reported and rolled back, the ticket
  * still settles (shadow: the ledger must never block a verified result). A lock conflict (a statement timeout during the wait for a balance row included) is not swallowed: it fails the whole
- * transaction, so the ticket stays open and the next status read or sweep settles and books it together.
+ * transaction, so the ticket stays open and the next status read or sweep settles and books it together. `held` (#1445): each
+ * seat books one `held` row and its balance row stays as it is (`bookingsOf`).
  */
-export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
+export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held = false, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
   const seats = ([[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const)
     .filter((s): s is readonly [string, string] => s[0] !== null && s[1] !== null);
   if (!seats.length) return;
@@ -64,7 +65,7 @@ export async function bookSettled(client: Client, t: StoredTicket, result: Verif
     const booked = new Set((await client.query<{ account_id: string; profile_id: string }>('SELECT DISTINCT account_id, profile_id FROM ledger_entries WHERE ticket_id=$1', [t.id]))
       .rows.map(r => pairKey(r.account_id, r.profile_id)));
     // A balance row this booking created reads as none: the settlement starts from the fresh profile, as the memory twin does.
-    const sides = bookingsOf(t, result, (a, p) => (fresh.has(pairKey(a, p)) ? null : balances.get(pairKey(a, p)) ?? null), at, idle)
+    const sides = bookingsOf(t, result, (a, p) => (fresh.has(pairKey(a, p)) ? null : balances.get(pairKey(a, p)) ?? null), at, idle, held)
       .filter(b => !booked.has(pairKey(b.accountId, b.profileId)));
     for (const b of sides) {
       for (const e of b.entries) {
@@ -73,11 +74,12 @@ export async function bookSettled(client: Client, t: StoredTicket, result: Verif
           [e.accountId, e.profileId, e.ticketId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
       }
       const n = b.balance;
+      if (!n) continue;
       await client.query('UPDATE ledger_balances SET gold=$3, xp=$4, gold_earned=$5, reward_streak=$6, reward_level=$7, updated_at=$8 WHERE account_id=$1 AND profile_id=$2',
         [b.accountId, b.profileId, n.gold, n.xp, n.goldEarned, n.rewardStreak, n.rewardLevel, at]);
     }
-    // A balance row made for a seat that booked nothing (no settlement) is not kept.
-    const paid = new Set(sides.map(b => pairKey(b.accountId, b.profileId)));
+    // A balance row made for a seat that booked nothing (no settlement) or only a held row (#1445) is not kept.
+    const paid = new Set(sides.filter(b => b.balance).map(b => pairKey(b.accountId, b.profileId)));
     for (const [a, p] of pairs) if (fresh.has(pairKey(a, p)) && !paid.has(pairKey(a, p))) await client.query('DELETE FROM ledger_balances WHERE account_id=$1 AND profile_id=$2', [a, p]);
     await client.query('RELEASE SAVEPOINT ledger_booking');
   } catch (e) {
