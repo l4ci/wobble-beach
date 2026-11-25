@@ -60,7 +60,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   // ... and counts its seats' achievement progress (#1481).
   const progress=memoryAchievementProgress();
   const brackets=memoryBracketBook();
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings,progress,id=>brackets.get(id));
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings,progress,brackets);
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);

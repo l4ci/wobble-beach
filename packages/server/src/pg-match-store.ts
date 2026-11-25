@@ -172,16 +172,17 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
     issue(proof, device, t, maxOpen) {
       return withAccountTransaction(pool, proof, device, async client => {
         for (const profile of [t.profileId, t.localSeat?.profileId ?? null]) if (profile !== null && !(await holdsProfile(client, proof.accountId, profile))) return { kind: 'unknown-profile' as const };
-        // The account row is locked by the transaction, so concurrent issues of one account count one after the other.
-        // Local and online tickets have separate caps (`sameCap`).
-        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [proof.accountId, t.issuedAt, t.mode === 'online']);
-        if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
         // A tournament ticket names an unpaid bracket of this account (#1497); the row is read FOR SHARE, so a registration paying it
         // (FOR UPDATE, `pgTournamentStore`) and this issue never interleave. Both already hold the account row.
+        // Checked before the open-ticket cap, as the memory store does: a bad bracket reads the same at any count.
         if (t.bracketId) {
           const bracket = await client.query<{ paid_at: string | null }>('SELECT paid_at FROM tournament_brackets WHERE id=$1 AND account_id=$2 FOR SHARE', [t.bracketId, proof.accountId]);
           if (t.mode !== 'tournament' || !bracket.rows[0] || bracket.rows[0].paid_at !== null) return { kind: 'unknown-bracket' as const };
         }
+        // The account row is locked by the transaction, so concurrent issues of one account count one after the other.
+        // Local and online tickets have separate caps (`sameCap`).
+        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [proof.accountId, t.issuedAt, t.mode === 'online']);
+        if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
         // A local second seat is a second profile of this same account (migration 031): the opponent columns hold it.
         const seat = t.localSeat ? declaredCopy(t.localSeat.declared) : null;
         await client.query(

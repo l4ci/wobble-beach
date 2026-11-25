@@ -207,8 +207,11 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       await m.commit(other.proof, other.device, 'theirs', input(1, outcome('theirs', 'tournament', 0)));
       await localMatch(f, 'bot1', 'bot', ['p1', null], 0, { issuedAt: 101 });
       await localMatch(f, 'p2m', 'tournament', ['p2', null], 0, { bracketId: b, issuedAt: 102 });
-      await localMatch(f, 'lost', 'tournament', ['p1', null], 1, { bracketId: b, issuedAt: 103 });
-      await m.issue(f.proof, f.device, { ...ticket('bad', 'tournament', 'p1'), bracketId: b, issuedAt: 104 }, limits);
+      // The lost and the rejected ticket sit in brackets of their own (three players: one match is a whole path), so they are not
+      // unlisted tickets of the honest bracket `b`.
+      const bLost = await open(f, 'br-lost', 'single', 3), bBad = await open(f, 'br-bad', 'single', 3);
+      await localMatch(f, 'lost', 'tournament', ['p1', null], 1, { bracketId: bLost, issuedAt: 103 });
+      await m.issue(f.proof, f.device, { ...ticket('bad', 'tournament', 'p1'), bracketId: bBad, issuedAt: 104 }, limits);
       await m.commit(f.proof, f.device, 'bad', input(3, { ok: false, reason: 'checksum', detail: { ticks: 100, claimed: 1, computed: 2 } }));
       const win = (ticketId: string, winnerSide: 0 | 1 = 0): Claim => ({ ticketId, winnerSide });
       const refuse = async (matches: Claim[], profileId = 'p1', bracket = b) => expect(await register(f, bracket, matches, profileId)).toEqual({ kind: 'refused' });
@@ -221,12 +224,31 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       await refuse(good, 'p2');
       await refuse([good[0]!, { ticketId: 'r2', winnerSide: 0 }]);
       await refuse([win('r1', 1), good[1]!]);
-      await refuse([good[1]!, win('lost', 1)]);
-      await refuse([good[0]!, win('bad')]);
+      await refuse([win('lost', 1)], 'p1', bLost);
+      await refuse([win('bad')], 'p1', bBad);
       expect(podium(await l.entries(me))).toEqual([]);
       if (rows) expect((await rows()).filter(r => r.paid_profile_id !== null)).toEqual([]);
       // None of those refusals burned the honest bracket.
       expect(await register(f, b, good)).toEqual({ kind: 'booked' });
+    });
+
+    it('refuses a path that leaves out a ticket of the profile in the bracket: a hidden loss, or a match never sent', async () => {
+      const f = await make(), l = f.store.ledger;
+      await withDocs(f, { ids: ['p1', 'p2'] });
+      // p1 loses its first match, takes a new ticket in the same bracket and wins two: the claim without the loss looks complete.
+      const b = await open(f, 'br-h');
+      await localMatch(f, 'h0', 'tournament', ['p1', 'p2'], 1, { bracketId: b, issuedAt: 90 });
+      const claim = await path(f, b, 'h', [true, true]);
+      expect(await register(f, b, claim)).toEqual({ kind: 'refused' });
+      // A ticket of the profile that was never played to the end (open, or expired unsent) is left out the same way.
+      const c = await open(f, 'br-o');
+      await localMatch(f, 'o0', 'tournament', [null, 'p1'], undefined, { bracketId: c, issuedAt: 90 });
+      expect(await register(f, c, await path(f, c, 'g', [true, true]))).toEqual({ kind: 'refused' });
+      expect(podium(await l.entries(f.proof.accountId))).toEqual([]);
+      // A ticket of another profile in the bracket (a match the champion did not play) does not count against it.
+      const d = await open(f, 'br-x');
+      await localMatch(f, 'x0', 'tournament', ['p2', null], 0, { bracketId: d, issuedAt: 90 });
+      expect(await register(f, d, await path(f, d, 'y', [true, true]))).toEqual({ kind: 'booked' });
     });
 
     it('refuses a ticket of another bracket of the account mixed in, and a tournament ticket without a bracket', async () => {
@@ -255,6 +277,15 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       expect(await register(f, mine, await path(f, mine, 'q', [true, true]))).toEqual({ kind: 'booked' });
       expect(await issue('x4', mine)).toEqual({ kind: 'unknown-bracket' });
       for (const id of ['x1', 'x2', 'x3', 'x4']) expect(await m.read(f.proof, f.device, id)).toBeNull();
+    });
+
+    it('checks the bracket before the open-ticket cap: an account at its cap still reads unknown-bracket for a bad bracket', async () => {
+      const f = await make(), m = f.store.matches;
+      await withDocs(f);
+      for (let i = 0; i < limits; i++) expect(await m.issue(f.proof, f.device, { ...ticket(`cap${i}`, 'bot', 'p1'), issuedAt: 100 + i }, limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.issue(f.proof, f.device, { ...ticket('over', 'tournament', 'p1'), bracketId: 'nothing', issuedAt: 200 }, limits)).toEqual({ kind: 'unknown-bracket' });
+      const b = await open(f, 'br-cap');
+      expect(await m.issue(f.proof, f.device, { ...ticket('over2', 'tournament', 'p1'), bracketId: b, issuedAt: 201 }, limits)).toEqual({ kind: 'too-many' });
     });
 
     it('answers a paid bracket only with already for the same profile and final, and refuses another profile, another final or a longer claim', async () => {

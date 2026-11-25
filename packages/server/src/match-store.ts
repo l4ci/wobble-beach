@@ -1,7 +1,7 @@
 import type { AccountCollection, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
-import type { StoredBracket } from './tournaments';
+import type { BracketBook } from './tournaments';
 import type { ProgressCreditor, TicketGap } from './achievement-progress';
 import { logRatingSkip, ratingDecision, type RatingBooker } from './rating';
 import { endingOf, heldPair, heldSeats, type EndingCounter } from './ending-counts';
@@ -478,7 +478,7 @@ export function memoryMatchStore(
   ratings: RatingBooker | null = null,
   endings: EndingCounter | null = null,
   progress: ProgressCreditor | null = null,
-  bracketOf: (id: string) => Pick<StoredBracket, 'accountId' | 'paid'> | undefined = () => undefined,
+  brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
 ): MatchStore {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
   /** The tickets of (account, profile) on either seat, for the streak gap of the achievement counters (#1481). */
@@ -518,7 +518,7 @@ export function memoryMatchStore(
       if (t.profileId !== null && !holdsProfile(collection, t.profileId)) return { kind: 'unknown-profile' };
       if (localSeat && !holdsProfile(collection, localSeat.profileId)) return { kind: 'unknown-profile' };
       if (bracketId) {
-        const bracket = bracketOf(bracketId);
+        const bracket = brackets?.get(bracketId);
         if (t.mode !== 'tournament' || !bracket || bracket.accountId !== proof.accountId || bracket.paid) return { kind: 'unknown-bracket' };
       }
       let open = 0;
@@ -526,6 +526,7 @@ export function memoryMatchStore(
       if (open >= maxOpen) return { kind: 'too-many' };
       const row: StoredTicket = { ...base, bracketId: bracketId ?? null, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: localSeat ? proof.accountId : null, opponentProfileId: localSeat?.profileId ?? null, opponentDeclared: localSeat ? declaredCopy(localSeat.declared) : null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
       tickets.set(row.id, copyTicket(row));
+      if (bracketId) brackets?.addTicket(bracketId, row.id);
       return { kind: 'ok', ticket: copyTicket(row) };
     },
     async join(proof, device, id, input) {

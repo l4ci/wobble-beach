@@ -17,7 +17,7 @@ const rowBracket = (r: BracketRow): StoredBracket => ({
  * issue and registration of the account, so the row reads below cannot race), no seats of other accounts (a local ticket has none),
  * (2) the bracket row `FOR UPDATE` (a ticket issue reads it `FOR SHARE` under the same account row), (3) the listed tickets
  * `FOR SHARE` in id order (`loadOwnTickets`: a settlement of one finishes first; nothing here changes a ticket), no ending counts,
- * no ratings, (6) the profile's balance row, created if missing and locked (`lockBalances`), which a concurrent ticket booking of
+ * no ratings (the listed tickets and every ticket of the bracket, one statement), (6) the profile's balance row, created if missing and locked (`lockBalances`), which a concurrent ticket booking of
  * the same profile also takes. The bracket's `paid_*` columns pay it once; the ledger's unique key on the receipt is the last
  * fence. The bracket rows go with the account (`tournament_brackets.account_id`, and their tickets with them).
  */
@@ -33,11 +33,14 @@ export function pgTournamentStore(pool: pg.Pool): TournamentStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const me = proof.accountId, ids = input.matches.map(m => m.ticketId);
         const found = await client.query<BracketRow>('SELECT * FROM tournament_brackets WHERE id=$1 AND account_id=$2 FOR UPDATE', [input.bracketId, me]);
-        const tickets = await loadOwnTickets(client, me, ids);
+        // The bracket's tickets too (a path must list every one of the profile's); no new one can be issued while the bracket row is held.
+        const inBracket = (await client.query<{ id: string }>('SELECT id FROM match_tickets WHERE bracket_id=$1 AND account_id=$2', [input.bracketId, me])).rows.map(r => r.id);
+        const tickets = await loadOwnTickets(client, me, [...new Set([...ids, ...inBracket])]);
         const decision = decideRegistration(me, input, {
           holdsProfile: await holdsProfile(client, me, input.profileId),
           bracket: found.rows[0] ? rowBracket(found.rows[0]) : null,
-          tickets: new Map(tickets.map(t => [t.id, t])),
+          tickets: new Map(tickets.filter(t => ids.includes(t.id)).map(t => [t.id, t])),
+          bracketTickets: tickets.filter(t => t.bracketId === input.bracketId),
         });
         if (decision.kind !== 'book') return decision;
         const e = registrationEntry(me, input.profileId, input.bracketId, input.at, ECONOMY_VERSION);

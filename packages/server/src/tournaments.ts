@@ -45,6 +45,8 @@ export interface RegistrationState {
   bracket: StoredBracket | null;
   /** The listed tickets as stored, by id; absent or null: no ticket of that id belongs to the account. */
   tickets: ReadonlyMap<string, StoredTicket | null>;
+  /** Every ticket issued for the bracket (the ticket issue records it): a path that leaves out one of the profile's is not complete. */
+  bracketTickets: readonly StoredTicket[];
 }
 
 /**
@@ -54,7 +56,8 @@ export interface RegistrationState {
  * rejected or void; an open one is `unsettled` unless another ticket is already refused (that answer is final), a settled one's
  * stored winner must be the claimed `winnerSide`. The tickets must come in the order they were issued, and the profile's path
  * (a loss where it was not the winner) must be a complete winner's path of the bracket's format and size (`winnerPathFits`),
- * the last match won. Shared by both stores so they cannot disagree.
+ * the last match won. The path lists every ticket of the profile in the bracket (a loss left out, or a match never sent, refuses).
+ * Shared by both stores so they cannot disagree.
  */
 export function decideRegistration(accountId: string, input: Pick<RegisterInput, 'profileId' | 'bracketId' | 'matches'>, state: RegistrationState): RegisterResult | { kind: 'book' } {
   if (!state.holdsProfile) return { kind: 'unknown-profile' };
@@ -74,6 +77,9 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
     if (!t.result || t.result.winner !== claim.winnerSide) return { kind: 'refused' };
     lost.push(claim.winnerSide !== side);
   }
+  // A complete path lists every ticket of the profile in this bracket: a lost match taken out, or one never sent, is no gap to skip.
+  const listed = new Set(matches.map(m => m.ticketId));
+  if (state.bracketTickets.some(t => !listed.has(t.id) && (t.profileId === profileId || (t.opponentAccountId === accountId && t.opponentProfileId === profileId)))) return { kind: 'refused' };
   if (open) return { kind: 'unsettled' };
   return winnerPathFits(bracket.format, bracket.players, lost) ? { kind: 'book' } : { kind: 'refused' };
 }
@@ -86,14 +92,20 @@ export const registrationEntry = (accountId: string, profileId: string, bracketI
 export interface BracketBook {
   get(id: string): StoredBracket | undefined;
   set(bracket: StoredBracket): void;
+  /** Records a ticket issued for the bracket (`memoryMatchStore.issue`). */
+  addTicket(bracketId: string, ticketId: string): void;
+  /** The ids of every ticket issued for the bracket, in issue order. */
+  ticketsOf(bracketId: string): readonly string[];
   deleteAllForAccount(accountId: string): void;
 }
 export function memoryBracketBook(): BracketBook {
-  const rows = new Map<string, StoredBracket>();
+  const rows = new Map<string, StoredBracket>(), issued = new Map<string, string[]>();
   return {
     get: id => rows.get(id),
     set: b => { rows.set(b.id, b); },
-    deleteAllForAccount: accountId => { for (const [id, b] of rows) if (b.accountId === accountId) rows.delete(id); },
+    addTicket: (bracketId, ticketId) => { issued.set(bracketId, [...(issued.get(bracketId) ?? []), ticketId]); },
+    ticketsOf: bracketId => issued.get(bracketId) ?? [],
+    deleteAllForAccount: accountId => { for (const [id, b] of rows) if (b.accountId === accountId) { rows.delete(id); issued.delete(id); } },
   };
 }
 
@@ -121,9 +133,10 @@ export function memoryTournamentStore(
       if (pending) await pending;
       const me = proof.accountId, ids = input.matches.map(m => m.ticketId);
       const read = await Promise.all(ids.map(async id => [id, await matches.read(proof, device, id)] as const));
+      const inBracket = (await Promise.all(brackets.ticketsOf(input.bracketId).map(id => matches.read(proof, device, id)))).filter((t): t is StoredTicket => t !== null);
       return ledger.post(me, input.profileId, (_entries, balance) => {
         const bracket = brackets.get(input.bracketId) ?? null;
-        const decision = decideRegistration(me, input, { holdsProfile: holdsProfile(collectionOf(me), input.profileId), bracket, tickets: new Map(read) });
+        const decision = decideRegistration(me, input, { holdsProfile: holdsProfile(collectionOf(me), input.profileId), bracket, tickets: new Map(read), bracketTickets: inBracket });
         if (decision.kind !== 'book') return { result: decision };
         const entry = registrationEntry(me, input.profileId, input.bracketId, input.at, economyVersion);
         brackets.set({ ...bracket!, paid: { at: input.at, profileId: input.profileId, finalTicketId: ids[ids.length - 1]! } });
