@@ -63,6 +63,16 @@ test('account: the conflict popup emits its choice', async ({ page }) => {
   await event(page, 'saves.resolve: "other"');
 });
 
+test('account: save-conflict-economy-live shows the guest-import note on the selection step only and still emits its choice', async ({ page }) => {
+  const frame = await openCase(page, 'save-conflict-economy-live', `${pristine}&view=whole`);
+  await expect(frame.locator('#save-conflict .sc-note')).toHaveText('Gold und Gegenstände aus dem Gastspiel werden nicht in dein Konto übernommen.');
+  await frame.locator('[data-keep="other"]').click();
+  await expect(frame.locator('#save-conflict [data-act="confirm"]')).toBeVisible();
+  await expect(frame.locator('#save-conflict .sc-note')).toHaveCount(0);
+  await frame.locator('[data-act="confirm"]').click();
+  await event(page, 'saves.resolve: "other"');
+});
+
 test('account: the Konto tab lives in the production profile card', async ({ page }) => {
   const frame = await openCase(page, 'account-form', pristine);
   await expect(frame.locator('#m-profile #pf-account #account-form')).toBeVisible();

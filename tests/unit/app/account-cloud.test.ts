@@ -892,3 +892,47 @@ describe('848 a tab without a session follows a scope change made by another tab
     expect(c.onCollectionChanged).not.toHaveBeenCalled();
   });
 });
+
+describe('guest import note from save replies (#1347)', () => {
+  /** Adds `economy` to every successful save reply of the fake server, as plan T2 of #1347 will. */
+  const withEconomy = (s: ReturnType<typeof server>, economy: () => 'live' | 'shadow' | undefined) => {
+    const inner = s.fetch.getMockImplementation()!;
+    s.fetch.mockImplementation(async (url, init) => {
+      const res = await inner(url, init);
+      const e = economy();
+      if (res.status !== 200 || !String(url).includes('/account/saves') || e === undefined) return res;
+      return json({ ...(await res.json() as object), economy: e });
+    });
+  };
+  it('a conflict read that says live sets the note before the popup opens; a select reply keeps it', async () => {
+    const s = server(); s.setAccount('Account'); const c = await client(s);
+    withEconomy(s, () => 'live');
+    expect(c.cloud.guestImportNote()).toBe(false);
+    await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(c.cloud.guestImportNote()).toBe(true);
+    await c.cloud.resolve('local');
+    expect(c.cloud.view.status).toBe('ready');
+    expect(c.cloud.guestImportNote()).toBe(true);
+  });
+  it.each([['shadow', 'shadow'], ['no field', undefined]] as const)('a conflict read with %s leaves no note', async (_label, economy) => {
+    const s = server(); s.setAccount('Account'); const c = await client(s);
+    withEconomy(s, () => economy);
+    await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(c.cloud.guestImportNote()).toBe(false);
+  });
+  it('a later reply without live and a sign-out clear the note', async () => {
+    let economy: 'live' | 'shadow' | undefined = 'live';
+    const s = server(); s.setAccount('Account'); const c = await client(s);
+    withEconomy(s, () => economy);
+    await c.cloud.connect(identity);
+    expect(c.cloud.guestImportNote()).toBe(true);
+    economy = 'shadow'; s.setAccount('Account 2'); await c.cloud.refresh();
+    expect(c.cloud.guestImportNote()).toBe(false);
+    economy = 'live'; s.setAccount('Account 3'); await c.cloud.refresh();
+    expect(c.cloud.guestImportNote()).toBe(true);
+    await c.cloud.signOut();
+    expect(c.cloud.guestImportNote()).toBe(false);
+  });
+});

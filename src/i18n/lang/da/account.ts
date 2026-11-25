@@ -70,6 +70,7 @@ export const daAccount = {
   'account.save.source.tab': "Fremgang fra en anden fane",
   'account.save.title': "Synkroniseringskonflikt",
   'account.save.text': "Der ser ud til at være en konflikt i kontosynkroniseringen. Vælg det gemte spil, du vil spille videre med; det andet bliver fjernet.",
+  'account.save.guestImportNote': "Guld og ting fra spil som gæst overføres ikke til din konto.",
   'account.save.keep': "Behold dette",
   'account.save.later': "Beslut senere",
   'account.save.confirmTitle': "Slet det andet gemte spil?",

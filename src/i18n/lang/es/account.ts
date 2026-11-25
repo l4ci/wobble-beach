@@ -70,6 +70,7 @@ export const esAccount = {
   'account.save.source.tab': 'Progreso de otra pestaña',
   'account.save.title': 'Conflicto de sincronización',
   'account.save.text': 'Parece haber un conflicto al sincronizar la cuenta. Elige el progreso con el que quieres seguir jugando; el otro se eliminará.',
+  'account.save.guestImportNote': 'El oro y los objetos de la partida como invitado no se transfieren a tu cuenta.',
   'account.save.keep': 'Conservar este progreso',
   'account.save.later': 'Decidir después',
   'account.save.confirmTitle': '¿Eliminar el otro progreso?',

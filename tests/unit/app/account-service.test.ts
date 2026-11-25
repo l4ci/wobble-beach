@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountApiOrigin, createAccountService, takeAccountToken, takeAccountLinks, takeReplayLink } from '../../../src/app/account-service';
+import { accountApiOrigin, createAccountService, guestImportNoteOf, takeAccountToken, takeAccountLinks, takeReplayLink } from '../../../src/app/account-service';
 
 const identity = { accountId: 'server-account', isAdmin: false, email: 'player@example.com', csrfToken: 'server-csrf' };
 const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status });
@@ -371,5 +371,20 @@ describe('sign-in code', () => {
     expect(service.view.pendingConfirmation).toBe(true);
     await service.submitCode('123456');
     expect(service.view).toMatchObject({ session: identity, pendingConfirmation: false });
+  });
+});
+
+describe('economy of a save reply (#1347)', () => {
+  it('maps economy live to the guest-import note, and shadow, no field or no reply to none', () => {
+    expect(guestImportNoteOf({ economy: 'live' })).toBe(true);
+    expect(guestImportNoteOf({ economy: 'shadow' })).toBe(false);
+    expect(guestImportNoteOf({})).toBe(false);
+    expect(guestImportNoteOf(null)).toBe(false);
+    expect(guestImportNoteOf(undefined)).toBe(false);
+  });
+  it('ignores an economy value the client does not know', () => {
+    expect(guestImportNoteOf({ economy: 'LIVE' })).toBe(false);
+    expect(guestImportNoteOf({ economy: true })).toBe(false);
+    expect(guestImportNoteOf('live')).toBe(false);
   });
 });

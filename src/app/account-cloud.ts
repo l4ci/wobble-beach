@@ -5,6 +5,7 @@ import { normalizeCollection } from '../storage/account-protocol';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { Cloud } from './cloud';
 import type { AccountSaveView, AccountSaveConflict, AccountSaveActions } from '../ui/contracts/account';
+import { guestImportNoteOf } from './account-service';
 import { requestDeadline } from './request-deadline';
 import * as schedule from './account-schedule';
 import { DEFAULT_RETRY_AFTER_MS, IDLE_MS, MAX_BACKOFF_MS, refreshFailureStatus, type ScheduleState } from './account-schedule';
@@ -33,6 +34,8 @@ export interface AccountCloud extends AccountSaveActions {
   canSignOut(): boolean;
   /** The tab became visible again: continues an idle poll that a hidden tab had stopped. */
   resume(): void;
+  /** The last save reply of this session said the economy is live: guest gold and items are not imported. */
+  guestImportNote(): boolean;
 }
 class LocalCommitError extends Error {}
 class ApiError extends Error { constructor(readonly status: number, readonly retryAfterMs = 0) { super('account save request'); } }
@@ -56,6 +59,8 @@ export function createAccountCloud(d: Deps): AccountCloud {
   /** A 409 already caused one immediate re-read; a second one in a row is a failure with backoff. */
   let reread = false;
   let status: AccountSaveView['status'] = 'signed-out';
+  /** What the last save reply of a connection said about the economy (#1347); a new connection starts without the note. */
+  let economyNote = { live: false, connection: -1 };
   /**
    * The open conflict: exactly two saves, shown to the player, and what a choice needs. `tab`: a stale result of another
    * tab of this browser, settled on this device. `account`: this device against the account, settled by `select`.
@@ -133,6 +138,8 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (res.status === 410 && requestConnection === connection) await deletionAnswered({ scope: requestScope, epoch: requestEpoch });
     if (!res.ok) throw new ApiError(res.status, res.status === 429 ? retryAfterMs(res) : 0);
     if (!route.res(data)) throw new Error('invalid account save response');
+    // Every call is a save route. An unchanged poll carries no save and keeps what the last full reply said.
+    if (requestConnection === connection && !(data && typeof data === 'object' && 'unchanged' in data)) economyNote = { live: guestImportNoteOf(data), connection };
     return data;
   }
   /** Keeps the shown object while its two saves stay the same, so a popup in its confirm step is not reset by a poll. */
@@ -365,6 +372,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (c === connection && token) await refresh();
   }
   return { repo, view, connect, canSignOut, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, refresh, resolve, newDevice,
+    guestImportNote: () => economyNote.live && economyNote.connection === connection,
     start: async () => { if (holdFailed) return; const root = accountCloudState(d.kv); if (root.disabled || root.scope !== null || root.holdGuest || root.guestLinked) { await d.guest.pause(); return; } await d.guest.start(); },
   };
 }

@@ -67,6 +67,7 @@ export const plAccount = {
   "account.save.source.tab": "Postęp z innej karty",
   "account.save.title": "Konflikt synchronizacji",
   "account.save.text": "Wygląda na konflikt synchronizacji z kontem. Wybierz zapis do dalszej gry; drugi zostanie usunięty.",
+  "account.save.guestImportNote": "Złoto i przedmioty z gry jako gość nie zostaną przeniesione na twoje konto.",
   "account.save.keep": "Zachowaj ten zapis",
   "account.save.later": "Zdecyduj później",
   "account.save.confirmTitle": "Usunąć drugi zapis?",

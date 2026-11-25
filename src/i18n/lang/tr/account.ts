@@ -70,6 +70,7 @@ export const trAccount = {
   "account.save.source.tab": "Başka bir sekmeden ilerleme",
   "account.save.title": "Eşitleme çakışması",
   "account.save.text": "Hesap eşitlemesinde bir çakışma var gibi. Oynamaya devam etmek istediğin kaydı seç; diğeri silinir.",
+  "account.save.guestImportNote": "Misafir olarak kazanılan altın ve eşyalar hesabına aktarılmaz.",
   "account.save.keep": "Bu kaydı tut",
   "account.save.later": "Sonra karar ver",
   "account.save.confirmTitle": "Diğer kayıt silinsin mi?",
