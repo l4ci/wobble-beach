@@ -68,6 +68,8 @@
   #gameover{z-index:8}
   /* The 40px call-to-action must not stretch Exit beside it: every other control stays 32px. */
   #gameover .board-foot{align-items:center}
+  /* The primary button comes first in the DOM (first Tab stop, as before the board); the Exit group sits left by order. */
+  #gameover .board-foot > .left{order:-1}
   #gameover .go-score{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:0 0 var(--space-3);text-align:center}
   #gameover .go-sets{font:400 34px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums}
   #gameover .go-score small{font:700 13px/1.3 Fredoka,system-ui,sans-serif;color:var(--text-hint)}

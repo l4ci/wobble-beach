@@ -5,9 +5,14 @@ import { stubDom } from '../../support/dom-stub';
 afterEach(() => vi.unstubAllGlobals());
 function mount(phase: string, mode: GameOverPorts['session']['mode']) {
   const d = stubDom();
-  const built: { id: string; className: string; click: () => void }[] = [];
-  const left: { append(b: { id: string; className: string; click: () => void }): void } = { append: b => { built.push(b); } };
-  const foot = { replaceChildren: vi.fn(), append: (b: { id: string; className: string; click: () => void }) => { built.push(b); } };
+  type Btn = { id: string; className: string; click: () => void };
+  // `built` lists the footer's buttons in DOM order (the Tab order): the footer's children, the left group expanded in place.
+  const built: Btn[] = [];
+  const left = { kids: [] as Btn[], append(b: Btn) { this.kids.push(b); } };
+  const foot = { replaceChildren: vi.fn((...kids: unknown[]) => {
+    built.length = 0;
+    for (const k of kids) { if (k === left) built.push(...left.kids); else built.push(k as Btn); }
+  }) };
   const score = { innerHTML: '' }, title = { textContent: '', removeAttribute: vi.fn() };
   const parts: Record<string, unknown> = { '.board-foot': foot, '.go-score': score, '.go-stats': { innerHTML: '' }, '.board > .ptitle > h1': title, '.awards': { replaceChildren: vi.fn() } };
   Object.assign(d.get('gameover'), { querySelector: (sel: string) => parts[sel] ?? null });
@@ -24,7 +29,7 @@ function mount(phase: string, mode: GameOverPorts['session']['mode']) {
     session: { mode, lastAwards: [null, null] } };
   const screen = mountGameOver(ctx);
   screen.render();
-  return { screen, list: foot, built, actions, score, title };
+  return { screen, list: foot, built, actions, score, title, left };
 }
 
 it('stays hidden outside the over phase and builds no buttons', () => {
@@ -51,4 +56,10 @@ it('in a tournament only the plan button shows and it opens the tournament', () 
   m.built[0]!.click();
   expect(m.actions.showTournament).toHaveBeenCalledTimes(1);
   expect(m.actions.newRound).not.toHaveBeenCalled(); expect(m.actions.exitToMenu).not.toHaveBeenCalled();
+});
+it('keeps Neue Runde as the first Tab stop: it comes first in the footer DOM, Exit is only placed left by CSS (AC-2)', () => {
+  const m = mount('over', 'bot');
+  const children = m.list.replaceChildren.mock.calls.at(-1) as unknown[];
+  expect((children[0] as { id: string }).id).toBe('go-new');
+  expect(children[1]).toBe(m.left);
 });

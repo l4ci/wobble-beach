@@ -31,7 +31,9 @@ for (const profiles of [1, 2]) for (const lang of ['de', 'en'] as const) {
         const r = rect(el), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return { top: r.top, bottom: r.bottom, reachable: at === el || el.contains(at) };
       });
-      return { board: rect(board), bodyScrolls: body.scrollHeight > body.clientHeight + 1, cardBottom: Math.max(...cards.map(r => r.bottom)), buttons,
+      // A scrolling body clips its cards at its own bottom edge: the visible card bottom is the lower of the two.
+      const visibleCardBottom = Math.min(rect(body).bottom, Math.max(...cards.map(r => r.bottom)));
+      return { board: rect(board), bodyScrolls: body.scrollHeight > body.clientHeight + 1, cardBottom: visibleCardBottom, buttons,
         stats: document.querySelector('#gameover .go-stats')?.textContent ?? '' };
     });
     console.log(`MEASURE ${info.project.name} ${profiles}p ${lang}: board=${box.board.top}..${box.board.bottom}, bodyScrolls=${box.bodyScrolls}`);
@@ -43,7 +45,7 @@ for (const profiles of [1, 2]) for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#gameover .award .lvpill .xpbar')).toHaveCount(profiles);
     expect(box.buttons.length).toBeGreaterThan(0);
     for (const button of box.buttons) {
-      if (!box.bodyScrolls) expect(button.top - box.cardBottom).toBeGreaterThanOrEqual(8);
+      expect(button.top - box.cardBottom, `visible card to button gap (body scrolls: ${box.bodyScrolls})`).toBeGreaterThanOrEqual(8);
       expect(button.bottom).toBeLessThanOrEqual(664); expect(button.reachable).toBe(true);
     }
     const clipped = await page.locator('#gameover .award').evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth));

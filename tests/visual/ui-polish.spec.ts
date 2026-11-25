@@ -177,6 +177,36 @@ test('repeat overlays settle within 150ms without overshoot; hero remains staged
   expect(animations.find(a => a.id === 'm-brand')!.duration).toBe(500);
 });
 
+test('the result board opens with the shared board transition at the panel token @desktop @mobile', async ({ page }) => {
+  // #1204 T6: the result is a board on the game overlay host. The host dims in and the board fades and lifts in, all at
+  // --motion-panel (the same rule as every menu card and the pause, base.css). The lift scales from .96 to 1.
+  const opening = await page.evaluate(() => {
+    const host = document.getElementById('gameover')!;
+    host.hidden = false;
+    const token = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-panel'));
+    const read = (el: Element) => el.getAnimations().map(a => {
+      const effect = a.effect as KeyframeEffect, timing = effect.getTiming();
+      return { name: (a as CSSAnimation).animationName, duration: Number(timing.duration), delay: Number(timing.delay), easing: timing.easing,
+        scale: effect.getKeyframes().map(f => (f as Record<string, unknown>).scale ?? null), transform: effect.getKeyframes().map(f => f.transform ?? null) };
+    });
+    return { token, host: read(host), board: read(host.querySelector('.board')!) };
+  });
+  expect(opening.token).toBe(200);
+  expect(opening.host.map(a => a.name)).toEqual(['dim-in']);
+  expect(opening.board.map(a => a.name).sort()).toEqual(['panel-fade', 'panel-lift']);
+  for (const a of [...opening.host, ...opening.board]) {
+    expect.soft(a.duration, a.name).toBe(opening.token);
+    expect.soft(a.delay, a.name).toBe(0);
+    expect.soft(a.transform.every(f => f === null), `${a.name}: no transform keyframes`).toBe(true);
+  }
+  expect.soft(opening.host[0].easing).toBe('ease');
+  const lift = opening.board.find(a => a.name === 'panel-lift')!, fade = opening.board.find(a => a.name === 'panel-fade')!;
+  expect.soft(fade.easing).toBe('ease');
+  expect.soft(lift.easing).toBe('cubic-bezier(0.3, 1.3, 0.5, 1)');
+  expect.soft(String(lift.scale[0])).toBe('0.96');
+  expect.soft(fade.scale.every(v => v === null), 'the fade does not scale').toBe(true);
+});
+
 test('DOM type, icons and looping logo use the intended rendering @desktop @mobile', async ({ page }, info) => {
   const metrics = await page.evaluate(() => {
     const ball = document.querySelector('.logo-ball')!;

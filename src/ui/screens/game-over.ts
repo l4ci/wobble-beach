@@ -101,16 +101,17 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
       }
       if (shownMode === mode) return;
       shownMode = mode;
-      // Labelled buttons in the footer row: the secondary one on the left, the primary one on the right (as in the pause).
-      const left = document.createElement('div');
+      // Labelled buttons in the footer row. The DOM keeps today's order, so the first Tab stop stays the primary button;
+      // CSS (`order`) places the secondary group on the left, the primary one on the right.
+      const left = document.createElement('div'), primary: HTMLButtonElement[] = [];
       left.className = 'left';
-      foot.replaceChildren(left);
       for (const b of gameOverButtons(mode)) {
         const btn = document.createElement('button');
         btn.id = b.id; btn.type = 'button'; btn.textContent = b.label; btn.className = b.primary ? 'primary big' : '';
         btn.addEventListener('click', act[b.id]);
-        (b.primary ? foot : left).append(btn);
+        if (b.primary) primary.push(btn); else left.append(btn);
       }
+      foot.replaceChildren(...primary, left);
     },
   };
 }

@@ -263,6 +263,7 @@ const gameOverButtons: LibraryCase = {
   obligations: ['The award cards over these buttons are shown by game-over-awards.'], capabilities: 'Real overlay factory; clicks emit round.new, match.exitToMenu and tournament.show.',
   expectations: [
     { state: 'bot', selector: '#gameover:not([hidden]) #go-new', role: 'button', text: key('screens.go.new'), act: setGameOver({ mode: 'bot' }) },
+    { state: 'bot', selector: '#gameover .board-foot > #go-new:first-child', absent: '#gameover .board-foot > .left:first-child' },
     { state: 'bot', selector: '#gameover .board-foot > .left > #go-exit', text: key('screens.go.exit'), absent: '#gameover .pclose' },
     { state: 'bot', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Ada' }) },
     { state: 'bot', selector: '#gameover .go-score small', text: key('screens.go.setResults', { list: '15:12 · 9:15 · 15:13' }) },
