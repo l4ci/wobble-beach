@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { LANGS, loadLang, setLang, t } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { UNRATED } from '../../../src/config/match-policy';
 import type { OnlineFailure, OnlineView } from '../../../src/config/online-view';
 import { endModel } from '../../../src/ui/screens/online-end';
 import { pauseNote } from '../../../src/ui/screens/online-pause';
@@ -12,7 +13,7 @@ const rules = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DE
 const customRules = { ...rules, custom: { ...CUSTOM_DEFAULT, on: true } };
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   reach: 'ok', side: 0, rules, cosmetics: [{ name: 'Ann', color: 'Orange', country: 'XX', level: null }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '', afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }],
-  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0, ...over },
+  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0, ...over },
   ...rest,
 });
 const GERMAN = /[äöüß]|\b(Raum|Gegner|Verbindung|Warte|Satz|Eigener|Spielstände)\b/;

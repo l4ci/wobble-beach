@@ -5,9 +5,10 @@ import { statusModel } from '../../../src/ui/screens/online-status';
 import { quickBarModel } from '../../../src/ui/screens/online-quick-bar';
 import { endModel } from '../../../src/ui/screens/online-end';
 import type { OnlineView } from '../../../src/config/online-view';
+import { UNRATED } from '../../../src/config/match-policy';
 
 const event = weeklyEventAt(Date.parse('2026-11-12T12:00:00Z'));
-const view = (): OnlineView => ({ playlist: event, side: 0, phase: 'ended', cosmetics: [{ name: 'Ada' }, { name: 'Bo' }], connectionAlive: true, message: '', rules: { mode: 'online', turbo: false, setsMode: 1, custom: event.rules }, conn: { phase: 'waiting', quick: true, background: true, acceptLeft: null, rematch: { mine: false } } } as unknown as OnlineView);
+const view = (): OnlineView => ({ playlist: event, side: 0, phase: 'ended', cosmetics: [{ name: 'Ada' }, { name: 'Bo' }], connectionAlive: true, message: '', rules: { mode: 'online', turbo: false, setsMode: 1, custom: event.rules }, conn: { phase: 'waiting', quick: true, background: true, acceptLeft: null, rematch: { mine: false }, policy: UNRATED } } as unknown as OnlineView);
 beforeAll(async () => { await loadLang('en'); setLang('en'); });
 it('names the captured event in foreground search and background acceptance', () => {
   expect(statusModel(view(), true).title).toContain(t(event.nameKey));

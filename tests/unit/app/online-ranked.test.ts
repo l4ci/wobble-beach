@@ -4,6 +4,7 @@ import { createFxState } from '../../../src/fx/state';
 import { createOnlineService, TICKET_DEADLINE_MS } from '../../../src/app/online-service';
 import { QUICK_START_MS } from '../../../src/app/online/quick-match';
 import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
+import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { QUICK_ALTERNATIVES_MS } from '../../../src/config/net';
 import { ONLINE_LEVEL, QUICK_RULES } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -67,15 +68,15 @@ type Setup = ReturnType<typeof setup>;
 const flush = () => vi.advanceTimersByTimeAsync(0);
 const helloOf = (link: ReturnType<typeof fakeLink>) => link.channel.sent.find(m => m.t === 'hello') as Extract<NetMsg, { t: 'hello' }> | undefined;
 const welcomed = (link: ReturnType<typeof fakeLink>) => link.channel.sent.some(m => m.t === 'welcome');
-const rankedOf = (t: Setup) => (t.attempts.at(-1)!.opts as Extract<ConnectOptions, { role: 'quick' }>).quick.ranked!;
+const rankedOf = (t: Setup) => (t.attempts.at(-1)!.opts as Extract<ConnectOptions, { role: 'ranked' }>).ranked;
 
 /** The ranked pairing as the server runs it: `room` (host) or `joined` (guest), the link, and the ticket at `ticketAt`. */
 async function paired(t: Setup, as: 'host' | 'guest', ticketOf: MatchTicket | null = ticket(as === 'host' ? 0 : 1)) {
   t.svc.ranked();
   await flush();
-  const opts = t.attempts.at(-1)!.opts as Extract<ConnectOptions, { role: 'quick' }>;
-  opts.quick.onSeat(as, 'ABCD');
-  if (ticketOf) opts.quick.ranked!.onTicket(ticketOf);
+  const opts = t.attempts.at(-1)!.opts as Extract<ConnectOptions, { role: 'ranked' }>;
+  opts.ranked.onSeat(as, 'ABCD');
+  if (ticketOf) opts.ranked.onTicket(ticketOf);
   const link = fakeLink();
   t.attempts.at(-1)!.resolve(link);
   await flush();
@@ -115,7 +116,7 @@ describe('ranked(): the search', () => {
   it('takes a pass, marks the search ranked and connects with it; no alternatives offer', async () => {
     const tickets = fakeTickets(), t = setup(tickets);
     t.svc.ranked();
-    expect(t.conn()).toMatchObject({ phase: 'waiting', ranked: true, quick: true, searchSince: Date.now() });
+    expect(t.conn()).toMatchObject({ phase: 'waiting', policy: RANKED, quick: true, searchSince: Date.now() });
     await flush();
     expect(tickets.rankedPass).toHaveBeenCalledWith(expect.objectContaining({ version: expect.any(String), declared: expect.any(Object) }));
     expect(rankedOf(t).pass).toBe('PASS1');
@@ -130,7 +131,7 @@ describe('ranked(): the search', () => {
     t.changed.mockClear();
     await vi.advanceTimersByTimeAsync(3_000);
     expect(t.changed).toHaveBeenCalledTimes(3);
-    t.attempts.at(-1)!.opts.quick!.onSeat('host', 'ABCD');
+    t.attempts.at(-1)!.opts.ranked!.onSeat('host', 'ABCD');
     t.changed.mockClear();
     await vi.advanceTimersByTimeAsync(3_000);
     expect(t.changed).not.toHaveBeenCalled();
@@ -144,7 +145,7 @@ describe('ranked(): the search', () => {
     t.changed.mockClear();
     await vi.advanceTimersByTimeAsync(3_000);
     expect(t.changed).not.toHaveBeenCalled();
-    expect(t.conn().ranked).toBe(false);
+    expect(t.conn().policy).toBe(UNRATED);
   });
 
   it.each([['a refused pass', () => Promise.resolve(refused(404))], ['a pass that never answers', () => new Promise<Reply<never>>(() => {})]])('%s ends in ranked, with no socket', async (_n, rankedPass) => {

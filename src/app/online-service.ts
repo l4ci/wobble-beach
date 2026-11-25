@@ -6,6 +6,7 @@ import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineFailure, OnlineRating } from '../config/online-view';
+import { RANKED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog } from '../game/online-log';
@@ -350,11 +351,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const closed = failureOf(e) === 'unreachable', neverOpened = closed && !signal.opened;
     const unreachable = closed && (!quick.searching || signal.paired || neverOpened);
     if (unreachable) match.setReach('unreachable');
-    if (c.ranked && !unreachable) e = new RankedFailed();   // whatever else went wrong, the player taps Ranked again
+    if (c.policy.failure === 'ranked' && !unreachable) e = new RankedFailed();   // whatever else went wrong, the player taps Ranked again
     if (quick.searching) {
       const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired && !neverOpened;
       const retry = !(e instanceof EventConnectError) && (!selectedEvent || eventAdmits(selectedEvent, 'searching', events.now()))
-        && !lonely && !neverOpened && !c.ranked && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
+        && !lonely && !neverOpened && c.policy.retry && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
       if (retry) { const next = attempts.supersede(); quick.clearWatchdog(); quick.clearAccepts(); startQuickAttempt(next); return; }
       if (lonely) e = new QuickNobody();
       quick.stopSearch(); quick.clearWatchdog();
@@ -495,9 +496,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
     if (!linked) { l.close(); return; }
     // The server re-simulates with the ticket's seed, so the ticket comes before `hello` (#1329).
-    const ranked = c.ranked;
-    const ticket = ranked ? await awaitRankedTicket(g) : ticketWanted() ? await issueTicket(rules) : null;
-    if (ranked && g.isCurrent() && (!ticket || !rankedTicketIs(ticket, 0, QUICK_RULES))) {
+    const paired = c.policy.ticket === 'paired';
+    const ticket = paired ? await awaitRankedTicket(g) : ticketWanted() ? await issueTicket(rules) : null;
+    if (paired && g.isCurrent() && (!ticket || !rankedTicketIs(ticket, 0, QUICK_RULES))) {
       seatLog.warn(`ranked ticket ${ticket?.id ?? '(none)'}: ${ticket ? 'not for this seat or these rules' : 'did not come'}, the room never runs`);
       l.close(); fail(g, new RankedFailed()); return;   // a ranked room never runs without its ticket
     }
@@ -534,7 +535,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);
-      const guest = guestHandshake({ channel: r.inbox.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), admit: p => c.ranked ? admitRanked(g, p) : admitTicket(g, p),
+      const guest = guestHandshake({ channel: r.inbox.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), admit: p => c.policy.ticket === 'paired' ? admitRanked(g, p) : admitTicket(g, p),
         expectPlaylist: roomEvent ?? undefined, ...(roomEvent ? { expectRules: eventRuleInputs(roomEvent, 'online') } : quick.searching ? { expectRules: QUICK_RULES } : {}) });
       r.hs = { role: 'guest', shake: guest };
       return guest;
@@ -583,21 +584,23 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     d.changed();
     withCertificate(g, (iceServers, certificate) => {
       const signaling = openSignal();
-      return d.net.connectPeer({
-        role: 'quick', signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
-        turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent,
-        playlist: selectedEvent ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
-        quick: {
-          build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
-          ...(pass !== undefined ? { ranked: { pass, onTicket: (t: MatchTicket) => { g.run(r => { r.rankedTicket = t; r.rankedWaiter?.(t); r.rankedWaiter = null; }); } } } : {}),
-          onSeat: (role, code) => g.run(() => {
-            stopRankedTicker();
-            match.conn.seated(role, code);
-            announceMatch();
-            d.changed();
-          }),
-        },
-      });
+      const search = {
+        build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
+        onSeat: (role: 'host' | 'guest', code: string) => g.run(() => {
+          stopRankedTicker();
+          match.conn.seated(role, code);
+          announceMatch();
+          d.changed();
+        }),
+      };
+      const common: Omit<ConnectCommon, 'playlist'> = {
+        signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
+        turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
+      };
+      // A pass is a ranked search (the server's queue and ticket); a ranked socket names no playlist.
+      return d.net.connectPeer(pass !== undefined
+        ? { ...common, role: 'ranked', ranked: { ...search, pass, onTicket: t => { g.run(r => { r.rankedTicket = t; r.rankedWaiter?.(t); r.rankedWaiter = null; }); } } }
+        : { ...common, role: 'quick', playlist: selectedEvent ?? undefined, quick: search });
     }).then(l => (c.role === 'host' ? hostLink(g, l, selectedEvent ? eventRuleInputs(selectedEvent, 'online') : QUICK_RULES) : guestLink(g, l))).catch(e => fail(g, e));
   }
 
@@ -652,7 +655,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       lastStart = () => api.quick(playlist);
       reset();
       const g = attempts.current();
-      match.conn.quick(); quick.startSearch();   // the alternatives timer survives a failed try (the attempt is superseded); reset() clears it
+      match.conn.quick(); quick.startSearch(c.policy.alternatives);   // the alternatives timer survives a failed try (the attempt is superseded); reset() clears it
       preparePlaylist(g, playlist, () => {
         match.preview({ rules: selectedEvent ? eventRuleInputs(selectedEvent, 'online') : QUICK_RULES, cosmetics: [own(), own()], playlist: selectedEvent });
         startQuickAttempt(g);
@@ -663,7 +666,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       reset();
       if (!tickets?.usable()) { match.conn.failed('signin'); d.changed(); return; }
       const g = attempts.current();
-      match.conn.ranked(d.now()); quick.startSearch(false);   // no bot or share offer; a failed try ends the search (`fail`)
+      match.conn.quick(RANKED, d.now()); quick.startSearch(c.policy.alternatives);   // no bot or share offer; a failed try ends the search (`fail`)
       match.conn.searching();
       rankedTicker = setInterval(() => d.changed(), 1000);
       d.changed();
@@ -675,7 +678,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       });
     },
     playBotWhileWaiting() {
-      if (!c.quick || c.ranked || !quick.searching || c.phase !== 'waiting' || c.background) return;
+      if (!c.quick || !c.policy.alternatives || !quick.searching || c.phase !== 'waiting' || c.background) return;
       match.conn.background(true);
       d.startBot(selectedEvent ?? undefined);
       d.changed();
@@ -698,7 +701,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       startHost(g, s.result, s.host, s.link);
     },
     rematch(playlist) {
-      if (c.ranked) return;   // one pairing, one ticket: Ranked offers no rematch
+      if (!c.policy.rematch) return;   // one pairing, one ticket: Ranked offers no rematch
       const g = attempts.current();
       const l = g.run(r => (r.linkAlive ? r.link : null));
       if (!l || o.phase !== 'ended' || c.rematch.mine || c.error) return;

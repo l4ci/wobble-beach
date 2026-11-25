@@ -18,9 +18,9 @@ const deltaOf = (before: number, after: number): RatingDelta => {
   return d > 0 ? { text: `+${d}`, tone: 'gain' } : d < 0 ? { text: `−${-d}`, tone: 'loss' } : { text: '±0', tone: 'even' };
 };
 
-/** `none` outside Ranked; `pending` until the seat reports; the digits only appear in `rated` and `first`. */
-export function ratingRowModel(ranked: boolean, rating: OnlineRating | null | undefined): RatingRowModel {
-  if (!ranked) return { kind: 'none' };
+/** `none` in an unrated match (`MatchPolicy.rated`); `pending` until the seat reports; the digits only appear in `rated` and `first`. */
+export function ratingRowModel(rated: boolean, rating: OnlineRating | null | undefined): RatingRowModel {
+  if (!rated) return { kind: 'none' };
   switch (rating?.kind) {
     case undefined: case 'pending': return { kind: 'pending', text: t('online.rating.pending') };
     case 'unrated': return { kind: 'unrated', text: t('online.rating.noChange') };
