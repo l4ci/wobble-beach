@@ -735,3 +735,70 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
     expect(await schemaOf(pool)).toEqual(once);
   });
 });
+
+describe('migration 030 (quest claims, #1408 AC-5)', () => {
+  const CLAIMS = '030_quest_claims.sql';
+  const allowed = async (pool: pg.Pool): Promise<string[]> => {
+    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).d as string;
+    return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
+  };
+  const quest = (pool: pg.Pool, a: string, ticket: string | null, request: string | null, item: string | null, gold: number, xp = 0) => pool.query(
+    "INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1',$2,$3,$4,'quest',$5,$6,1,3)", [a, ticket, request, item, gold, xp]);
+
+  it('keeps settlement quest rows; a claim row names its receipt and request, positive gold, no XP, no item; once per receipt and per request', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    await migrate(pool, await dirWith(files.filter(f => f < CLAIMS)));
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('q1@example.com') RETURNING id")).id;
+    await quest(pool, a, 'quest:p1:daily:2026-11-24:A', null, null, 10);
+    // 026's shape: a quest row carries no request id.
+    await expect(quest(pool, a, 'quest:p1:daily:2026-11-24:B', 'r0', null, 10)).rejects.toThrow(/ledger_entries_quest/);
+    const before = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
+    expect(await migrate(pool, await dirWith(files.filter(f => f <= CLAIMS)))).toEqual([CLAIMS]);
+    expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(before);
+    expect(await allowed(pool)).toEqual([...LEDGER_SOURCES].sort());
+
+    await quest(pool, a, 'quest:p1:daily:2026-11-25:A', 'r1', null, 10);
+    await expect(quest(pool, a, 'quest:p1:daily:2026-11-25:A', 'r2', null, 10)).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
+    await expect(quest(pool, a, 'quest:p1:daily:2026-11-25:B', 'r1', null, 10)).rejects.toThrow(/ledger_entries_request/);
+    await expect(quest(pool, a, null, 'r3', null, 10)).rejects.toThrow(/ledger_entries_quest/);
+    await expect(quest(pool, a, 'quest:p1:daily:2026-11-25:B', 'r3', 'cap:rot', 10)).rejects.toThrow(/ledger_entries_quest/);
+    await expect(quest(pool, a, 'quest:p1:daily:2026-11-25:B', 'r3', null, 0)).rejects.toThrow(/ledger_entries_quest/);
+    await expect(quest(pool, a, 'quest:p1:daily:2026-11-25:B', 'r3', null, 10, 5)).rejects.toThrow(/ledger_entries_quest/);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [a]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
+  });
+
+  it('both orders give the name-order schema: 030 between 029 and 031 on a fresh database, and after 031 to 033 on production', async () => {
+    const files = await realFiles();
+    expect(files.filter(f => f > CLAIMS)).toEqual(expect.arrayContaining(['031_tournament_award.sql', '032_held_match_gold.sql', '033_achievement_progress.sql']));
+    const reference = await freshDatabase();
+    expect(await migrate(reference)).toEqual(files);
+    // Production: every other file is applied, then 030 arrives with rows of every reserved source in the ledger.
+    const pool = await freshDatabase();
+    const others = files.filter(f => f !== CLAIMS);
+    expect(await migrate(pool, await dirWith(others))).toEqual(others);
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('q2@example.com') RETURNING id")).id;
+    const rows: [string, string | null, string | null, string | null, number, number][] = [
+      ['match', 'm1', null, null, 5, 10], ['held', 'm2', null, null, 5, 10], ['purchase', null, 'r1', 'cap:rot', -60, 0],
+      ['quest', 'quest:p1:daily:2026-11-24:A', null, null, 10, 0], ['achievement', 'achievement:games:1', 'r2', null, 20, 0], ['tournament', 'tournament:t1', null, null, 60, 0],
+    ];
+    for (const [source, t, request, item, gold, xp] of rows) {
+      await pool.query('INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,3)', [a, 'p1', t, request, item, source, gold, xp]);
+    }
+    const before = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
+    expect(await migrate(pool)).toEqual([CLAIMS]);
+    expect(await migrate(pool)).toEqual([]);
+    expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(before);
+    expect(await schemaOf(pool)).toEqual(await schemaOf(reference));
+    await quest(pool, a, 'quest:p1:daily:2026-11-25:A', 'r3', null, 10);
+  });
+
+  it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
+    const pool = await freshDatabase();
+    await migrate(pool);
+    const once = await schemaOf(pool);
+    await pool.query(await readFile(REAL + CLAIMS, 'utf8'));
+    expect(await schemaOf(pool)).toEqual(once);
+  });
+});
