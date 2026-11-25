@@ -7,7 +7,8 @@ import { decodeProfiles } from '../../../src/storage/profile-codec';
 import { encodeStats } from '../../../src/storage/stats-codec';
 
 // The client side of the server quest tests (#1345): the client's own reducers, run on the same period, inventory and result
-// the server sees, so a test can demand that the server ends where the client does.
+// the server sees, so a test can demand that the server ends where the client does. Both run in claim mode (#1408): a match
+// finishes a quest, only its claim pays it.
 export const ZONE = 'Europe/Berlin';
 /** 1970-01-02 00:00 in Berlin (UTC+1). */
 const midnight = Date.UTC(1970, 0, 1, 23);
@@ -27,8 +28,11 @@ export interface ClientMatch {
   issuedAt: number; settledAt: number; mode: MatchTicketMode; level: number; declared: MatchDeclared; result: VerifiedResult; side?: 0 | 1;
   custom?: { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number };
 }
-export interface ClientCredit { state: QuestState; receipts: string[]; gold: number }
-const receiptsOf = (s: QuestState | undefined) => new Set(s ? [s.daily, s.weekly, ...s.archived].flatMap(p => p.quests.flatMap(q => (q.receipt ? [q.receipt] : []))) : []);
+/** What the client's reducers leave after its matches: the state, and the quests they finished (claim mode, #1408) with their gold. */
+export interface ClientCredit { state: QuestState; finished: string[]; gold: number }
+/** The finished quests of a state that wait for their claim (no receipt), in every period it holds. */
+export const finishedOf = (s: QuestState | null | undefined) =>
+  s ? [s.daily, s.weekly, ...s.archived].flatMap(p => p.quests.filter(q => q.progress >= q.target && !q.receipt)) : [];
 
 /** The client's quest service steps for one match: reserve at start, keep that period through settlement, settle the result. */
 function step(previous: QuestState | undefined, id: string, inventory: string[], m: ClientMatch): { state: QuestState; gold: number } {
@@ -44,16 +48,16 @@ function step(previous: QuestState | undefined, id: string, inventory: string[],
   const endKind = r.ending === 'afk' ? 'afk' : r.ending === 'departure' ? 'abandoned' : 'normal';
   return settleQuestMatch(held, { ...capture, sequence: held.settlementSequence + 1 }, {
     endKind, winner: r.winner, setScores: r.setScores, touches: r.touches ?? [0, 0], smashes: r.smashes,
-  });
+  }, { claim: true });
 }
 
 export const questClient = {
   midnight,
   settleAll(id: string, matches: ClientMatch[], inventory: string[] = []): ClientCredit {
-    let state: QuestState | undefined, gold = 0;
-    for (const m of matches) { const r = step(state, id, inventory, m); state = r.state; gold += r.gold; }
-    const had = receiptsOf(undefined);
-    return { state: state!, gold, receipts: [...receiptsOf(state)].filter(x => !had.has(x)) };
+    let state: QuestState | undefined;
+    for (const m of matches) state = step(state, id, inventory, m).state;
+    const finished = finishedOf(state);
+    return { state: state!, finished: finished.map(q => q.id).sort(), gold: finished.reduce((g, q) => g + q.gold, 0) };
   },
   settle(id: string, m: ClientMatch, inventory: string[] = []): ClientCredit { return questClient.settleAll(id, [m], inventory); },
   /** The first profile id whose week of `at` holds the W01 visit quest, by the client's own draw. */
@@ -65,7 +69,7 @@ export const questClient = {
     }
     throw new Error('no visiting profile');
   },
-  /** The first profile id whose quests of 1970-01-01 a won default bot match pays, so a test sees a credit. */
+  /** The first profile id whose quests of 1970-01-01 a won default bot match finishes, so a test sees a claimable quest. */
   creditingProfile(): string {
     for (let n = 0; n < 200; n++) {
       const id = `q${n}`;

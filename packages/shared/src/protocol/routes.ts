@@ -6,7 +6,7 @@ import { isAccountRating } from './rating';
 import { isLeaderboardReply } from './leaderboard';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
-import { isAchievementClaimReply, isAchievementClaimRequest, isShopPurchaseReply, isShopPurchaseRequest } from './shop';
+import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest } from './shop';
 import { isEconomyReply } from './economy';
 import { isTournamentRegistration, isTournamentRegistrationReply } from './tournament';
 import { isConnectFailureReport } from './connect-failure';
@@ -74,6 +74,8 @@ export const ROUTES = {
   accountEconomy: { method: 'GET', path: '/account/economy/:profileId', res: isEconomyReply },
   /** An achievement tier claim booked in the shadow ledger (#1409); registered only with `MATCH_VERIFY=1`, like the purchase. */
   achievementClaim: { method: 'POST', path: '/account/achievements/claim', req: isAchievementClaimRequest, res: isAchievementClaimReply },
+  /** A finished quest's gold claimed and booked in the shadow ledger (#1408 AC-5); registered only with `MATCH_VERIFY=1`, like the achievement claim. */
+  questClaim: { method: 'POST', path: '/account/quests/claim', req: isQuestClaimRequest, res: isQuestClaimReply },
   /** The podium of a won local tournament (#1346 T6), booked in the shadow ledger; registered only with `MATCH_VERIFY=1`, like the match routes. */
   tournamentRegistration: { method: 'POST', path: '/account/tournaments', req: isTournamentRegistration, res: isTournamentRegistrationReply },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },

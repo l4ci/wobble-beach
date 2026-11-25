@@ -5,11 +5,14 @@ import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
 import type { HeldSeats } from './ending-counts';
 import { seatHeld } from './ledger';
 import type { StoredTicket } from './match-store';
-import { questCreditOf, questDocsOf, questVisitOf, type QuestCredit, type QuestDocs, type QuestStore } from './quest-ledger';
+import {
+  decideQuestClaim, questClaimEntry, questClaimOf, questCreditOf, questDocsOf, questReceipt, questVisitOf, type QuestDocs, type QuestStore,
+} from './quest-ledger';
 import { withAccountTransaction } from './pg-account-transaction';
 import { holdsProfile } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
+interface PriorRow { source: string; ticket_id: string | null; request_id: string; profile_id: string; gold: string; booked_at: string }
 /** The `profile:<id>` and `stats:<id>` documents of the account's stored collection, read in the caller's transaction. */
 export async function storedDocs(client: Client, accountId: string, profileId: string): Promise<AccountCollection> {
   const r = await client.query<{ d: AccountCollection[number] }>(
@@ -44,30 +47,16 @@ export async function readQuestState(client: Client, accountId: string, profileI
   return r.rows[0]?.state ?? null;
 }
 
-/**
- * Stores a credit: the new state, and for each newly completed quest one `quest` ledger entry keyed by its receipt and its gold on
- * the balance (gold and gold earned, as the client's `applyAward`). A receipt booked before books nothing (unique key). Whether
- * anything was paid.
- */
-export async function writeQuestCredit(client: Client, accountId: string, profileId: string, credit: QuestCredit, at: number): Promise<boolean> {
+/** Stores the profile's quest state; the caller holds its balance row lock (step 6). A settlement or a visit pays nothing (#1408). */
+export async function writeQuestState(client: Client, accountId: string, profileId: string, state: QuestState, at: number): Promise<void> {
   await client.query(
     'INSERT INTO quest_state(account_id,profile_id,state,updated_at) VALUES($1,$2,$3::jsonb,$4) ON CONFLICT (account_id,profile_id) DO UPDATE SET state=EXCLUDED.state, updated_at=EXCLUDED.updated_at',
-    [accountId, profileId, JSON.stringify(credit.state), at]);
-  let paid = false;
-  for (const r of credit.receipts) {
-    const booked = await client.query(
-      "INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,'quest',$4,0,$5,$6) ON CONFLICT DO NOTHING",
-      [accountId, profileId, r.receipt, r.gold, ECONOMY_VERSION, at]);
-    if (!booked.rowCount) continue;
-    paid = true;
-    await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+greatest($3::bigint,0), updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [accountId, profileId, r.gold, at]);
-  }
-  return paid;
+    [accountId, profileId, JSON.stringify(state), at]);
 }
 
-/** Drops balance rows this write created but did not pay into, as `bookSettled` does. */
-export async function dropUnpaid(client: Client, fresh: Set<string>, pairs: readonly (readonly [string, string])[], paid: Set<string>): Promise<void> {
-  for (const [a, p] of pairs) if (fresh.has(pairKey(a, p)) && !paid.has(pairKey(a, p))) await client.query('DELETE FROM ledger_balances WHERE account_id=$1 AND profile_id=$2', [a, p]);
+/** Drops balance rows this write created only to lock them: nothing was paid into them, as `bookSettled` does. */
+export async function dropUnpaid(client: Client, fresh: Set<string>, pairs: readonly (readonly [string, string])[]): Promise<void> {
+  for (const [a, p] of pairs) if (fresh.has(pairKey(a, p))) await client.query('DELETE FROM ledger_balances WHERE account_id=$1 AND profile_id=$2', [a, p]);
 }
 
 /**
@@ -86,14 +75,14 @@ export async function creditQuests(client: Client, t: StoredTicket, result: Veri
   const pairs = seats.map(([a, p]) => [a, p] as const);
   await client.query('SAVEPOINT quest_credit');
   try {
-    const fresh = await lockBalances(client, pairs, at), paid = new Set<string>(), done = new Set<string>();
+    const fresh = await lockBalances(client, pairs, at), done = new Set<string>();
     for (const [a, p, side] of seats) {
       if (done.has(pairKey(a, p))) continue;
       done.add(pairKey(a, p));
       const credit = questCreditOf(await readQuestState(client, a, p, true), t, side, result, await questDocs(client, a, p), at);
-      if (credit && await writeQuestCredit(client, a, p, credit, at)) paid.add(pairKey(a, p));
+      if (credit) await writeQuestState(client, a, p, credit.state, at);
     }
-    await dropUnpaid(client, fresh, pairs, paid);
+    await dropUnpaid(client, fresh, pairs);
     await client.query('RELEASE SAVEPOINT quest_credit');
   } catch (e) {
     await client.query('ROLLBACK TO SAVEPOINT quest_credit');
@@ -122,9 +111,40 @@ export function pgQuestStore(pool: pg.Pool): QuestStore {
         if (!holdsProfile(docs, profileId)) return 'unknown-profile' as const;
         const pair = [[proof.accountId, profileId]] as const, fresh = await lockBalances(client, pair, at);
         const credit = questVisitOf(await readQuestState(client, proof.accountId, profileId, true), profileId, questDocsOf(docs, profileId), at);
-        const paid = credit && await writeQuestCredit(client, proof.accountId, profileId, credit, at);
-        await dropUnpaid(client, fresh, pair, paid ? new Set([pairKey(proof.accountId, profileId)]) : new Set());
+        if (credit) await writeQuestState(client, proof.accountId, profileId, credit.state, at);
+        await dropUnpaid(client, fresh, pair);
         return 'ok' as const;
+      });
+    },
+    /**
+     * A quest claim (#1408 AC-5), one transaction per request, in the visit's lock order: (1) the requester's account row
+     * (`withAccountTransaction`, `FOR NO KEY UPDATE`; it serialises every claim of the account, so the request-id and receipt reads
+     * cannot race), (6) the profile's balance row, (7) its quest state row. A settlement takes (6) before (7) too, so a claim and
+     * a settlement of one profile wait on the balance row and the settlement cannot write back a state without the receipt. The
+     * ledger's unique key on the receipt and the request index of migration 025 are the last fences.
+     */
+    claim(proof, device, input) {
+      return withAccountTransaction(pool, proof, device, async client => {
+        const me = proof.accountId, receipt = questReceipt(input.questId);
+        // Any source: a request id is unique per account across commands (025's index), so a purchase's or a claim's id is taken.
+        const priorRow = (await client.query<PriorRow>('SELECT source, ticket_id, request_id, profile_id, gold, booked_at FROM ledger_entries WHERE account_id=$1 AND request_id=$2', [me, input.requestId])).rows[0];
+        if (priorRow) {
+          const prior = (priorRow.source === 'quest' && questClaimOf({ ticketId: priorRow.ticket_id, requestId: priorRow.request_id, profileId: priorRow.profile_id, gold: Number(priorRow.gold), bookedAt: Number(priorRow.booked_at) })) || 'taken' as const;
+          return decideQuestClaim(input, { prior, holdsProfile: true, state: null, booked: false }).result;
+        }
+        if (!holdsProfile(await storedDocs(client, me, input.profileId), input.profileId)) return { kind: 'unknown-profile' as const };
+        const pair = [[me, input.profileId]] as const, fresh = await lockBalances(client, pair, input.at);
+        const state = await readQuestState(client, me, input.profileId, true);
+        const booked = (await client.query("SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND ticket_id=$3 AND source='quest'", [me, input.profileId, receipt])).rowCount !== 0;
+        const decided = decideQuestClaim(input, { prior: null, holdsProfile: true, state, booked });
+        if (decided.result.kind !== 'ok' || !decided.state) { await dropUnpaid(client, fresh, pair); return decided.result; }
+        const e = questClaimEntry(me, decided.result.claim, ECONOMY_VERSION);
+        await client.query(
+          'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9)',
+          [e.accountId, e.profileId, e.ticketId, e.requestId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
+        await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [me, input.profileId, e.gold, input.at]);
+        await writeQuestState(client, me, input.profileId, decided.state, input.at);
+        return decided.result;
       });
     },
   };

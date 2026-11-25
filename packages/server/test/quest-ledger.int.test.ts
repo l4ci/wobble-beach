@@ -9,9 +9,9 @@ import { pgAuthStore } from '../src/pg-auth-store';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 import { accountHarness } from './account-saves-contract';
 import { input, limits, ok, questLedgerContract, ticket } from './quest-ledger-contract';
-import { ZONE, profileBody, questClient, statsBody } from './quest-fixtures';
+import { ZONE, finishedOf, profileBody, questClient, statsBody } from './quest-fixtures';
 
-// Server quests (#1345) on PostgreSQL: credits in the ticket's transaction after its ledger booking, once per quest receipt.
+// Server quests (#1345) on PostgreSQL: credits in the ticket's transaction after its ledger booking; claims (#1408) book once per receipt.
 let pool: pg.Pool, quick: pg.Pool;
 beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); quick = createPool(process.env.DATABASE_URL, undefined, { ...DEFAULT_POOL_CONFIG, statementTimeoutMs: 1_500 }); });
 afterAll(async () => { await quick.end(); await pool.end(); });
@@ -81,9 +81,9 @@ it('does not settle a ticket whose quest credit a statement timeout cancelled; t
   expect(await f.store.ledger.entries(me)).toEqual([]);
   expect(await commitAt(f, 'qt', 200)).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
   await commitAt(f, 'qt', 200);
-  const paid = (await f.store.ledger.entries(me)).filter(e => e.source === 'quest');
-  expect(paid.length).toBeGreaterThan(0);
-  expect(new Set(paid.map(e => e.ticketId)).size).toBe(paid.length);
+  // The credit finished its quests once; since #1408 they wait for their claim and the settlement books no quest gold.
+  expect(finishedOf(await f.store.quests.state(me, pid)).length).toBeGreaterThan(0);
+  expect((await f.store.ledger.entries(me)).filter(e => e.source === 'quest')).toEqual([]);
   expect((await f.store.quests.state(me, pid))!.settlementSequence).toBe(1);
 });
 
