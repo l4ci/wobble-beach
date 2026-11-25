@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MatchTicket, TournamentRegistrationReply } from '@wobble/shared/protocol';
+import type { MatchTicket, TournamentBracket, TournamentBracketRequest, TournamentRegistrationReply } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import * as G from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
@@ -28,19 +28,20 @@ function manualTimers(): SeatTimers & { fire(): void } {
   return { set(fn) { due.set(++next, fn); return next; }, clear(h) { due.delete(h as number); }, fire() { const fns = [...due.values()]; due.clear(); for (const fn of fns) fn(); } };
 }
 
-function rig(opts: { usable?: boolean; issue?: (req: unknown) => Promise<Reply<MatchTicket>>; mode?: 'bot' | 'bots' | '2p' | 'tournament'; withTickets?: boolean; declared?: (side: 0 | 1) => typeof DECLARED; submit?: () => Promise<Reply<never>>; register?: () => Promise<Reply<TournamentRegistrationReply>> } = {}) {
+function rig(opts: { usable?: boolean; issue?: (req: unknown) => Promise<Reply<MatchTicket>>; mode?: 'bot' | 'bots' | '2p' | 'tournament'; withTickets?: boolean; declared?: (side: 0 | 1) => typeof DECLARED; submit?: () => Promise<Reply<never>>; register?: () => Promise<Reply<TournamentRegistrationReply>>; bracket?: (req: TournamentBracketRequest) => Promise<Reply<TournamentBracket>> } = {}) {
   const rng = seededRng(5), app = createAppState({ createFxState, rng }), s = app.session;
   s.mode = opts.mode ?? 'bot'; s.streaks[s.level] = { cur: 0, best: 0 };
   s.devs = ['wasd', 'arrows'];
   let now = 1000, account: string | null = 'acc-a';
   const claims: [typeof DECLARED, typeof DECLARED] = [DECLARED, DECLARED];
   const requests: Record<string, unknown>[] = [];
-  const submits: unknown[] = [], registrations: unknown[] = [];
+  const submits: unknown[] = [], registrations: unknown[] = [], brackets: TournamentBracketRequest[] = [];
   const client: TicketClient = {
     usable: () => opts.usable ?? true,
     issue: req => { requests.push(req as unknown as Record<string, unknown>); return (opts.issue ?? (async () => ({ ok: true as const, status: 201, body: ticketFor(app) })))(req); },
     join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(),
     submit: async (...a) => { submits.push(a); return (opts.submit ?? (async () => ({ ok: false as const, status: 0, error: 'network', reason: null, retryAfterMs: null })))() as never; },
+    bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
   const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), offlineStart = vi.fn();
@@ -60,7 +61,7 @@ function rig(opts: { usable?: boolean; issue?: (req: unknown) => Promise<Reply<M
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, requests, submits, registrations, timers, logs, ended, unsent, offlineStart, announced, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, requests, submits, registrations, brackets, timers, logs, ended, unsent, offlineStart, announced, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -299,7 +300,7 @@ describe('local 2p and tournament match tickets (#1346 slice 3)', () => {
 
   it('a tournament take does not prefetch the next ticket', async () => {
     const r = rig({ mode: 'tournament' }); r.setProfile('p0', 0);
-    r.facade.showTournament(); await tick();   // primes
+    r.facade.showTournament(); await tick();   // opens the bracket and primes
     expect(r.requests).toHaveLength(1);
     r.facade.newGame();
     expect(r.s.ticketLog?.id).toBe('t1');
@@ -311,9 +312,13 @@ describe('local 2p and tournament match tickets (#1346 slice 3)', () => {
   it('prime fetches now, then the start takes the primed ticket without waiting; a second prime does not fetch again', async () => {
     const r = rig({ mode: 'tournament' }); r.setProfile('p1', 1);
     r.facade.showTournament();
-    expect(r.requests[0]).toMatchObject({ mode: 'tournament', profiles: [null, 'p1'] });
+    expect(r.brackets).toEqual([{ format: 'single', players: 2 }]);   // the bracket first, the ticket once it is there
+    expect(r.requests).toHaveLength(0);
+    await tick();
+    expect(r.requests[0]).toMatchObject({ mode: 'tournament', profiles: [null, 'p1'], bracketId: 'br-1' });
     r.facade.showTournament();
-    expect(r.requests).toHaveLength(1);   // a fetch runs
+    expect(r.requests).toHaveLength(1);   // a fetch ran (or runs)
+    expect(r.brackets).toHaveLength(1);   // and the bracket is not asked for again
     await tick();
     r.facade.showTournament();
     expect(r.requests).toHaveLength(1);   // a fitting spare waits
@@ -362,7 +367,7 @@ describe('local 2p and tournament match tickets (#1346 slice 3)', () => {
   it('game over of a 2p or tournament match on a ticket hands the log to ticketEnded', async () => {
     for (const mode of ['2p', 'tournament'] as const) {
       const r = rig({ mode }); r.setProfile('p0', 0); r.setProfile('p1', 1);
-      if (mode === 'tournament') { r.facade.showTournament(); await tick(); r.facade.newGame(); } else { start(r); await tick(); rematch(r); }
+      if (mode === 'tournament') { r.facade.showTournament(); await tick(); await tick(); r.facade.newGame(); } else { start(r); await tick(); rematch(r); }
       expect(r.s.ticketLog?.id, mode).toBe('t1');
       r.s.match.score = [0, 0]; r.s.match.phase = 'play';
       G.gameOver(r.app, 1, r.s.match.stats, r.deps);
@@ -460,7 +465,7 @@ describe('offline start (#1346 D6)', () => {
 });
 
 describe('tournament registration (#1346 AC-7)', () => {
-  const reg = { profileId: 'p0', matches: [{ ticketId: 't1', winnerSide: 0 as const }] };
+  const reg = { profileId: 'p0', bracketId: 'br-1', matches: [{ ticketId: 't1', winnerSide: 0 as const }] };
   const conflict = async () => ({ ok: false as const, status: 409, error: 'unsettled', reason: null, retryAfterMs: null });
   it('retries on 409 after 30 s, 2 min and 10 min, then stops on booked', async () => {
     let n = 0;
@@ -470,7 +475,7 @@ describe('tournament registration (#1346 AC-7)', () => {
     r.timers.fire(); await tick(); expect(r.registrations).toHaveLength(2);
     r.timers.fire(); await done;
     expect(r.registrations).toHaveLength(3);
-    expect(r.registrations[0]).toEqual(reg);
+    expect(r.registrations[0]).toEqual({ profileId: 'p0', bracketId: 'br-1', matches: [{ ticketId: 't1', winnerSide: 0 }] });
     expect(REGISTER_RETRY_MS).toEqual([30_000, 120_000, 600_000]);
     expect(r.logs.some(l => l.includes('booked'))).toBe(true);
   });
@@ -509,5 +514,118 @@ describe('tournament registration (#1346 AC-7)', () => {
     const none = createLocalTickets({ client: null, now: () => 0, declared: () => DECLARED, account: () => null, log: { info: noop, warn: noop } });
     await none.register(reg);
     expect(none.offline()).toBe(false);
+  });
+});
+
+describe('the server bracket of a tournament run (#1497)', () => {
+  /** A tournament request for the rig's running tournament, with the ticket body the server would see. */
+  const requestOf = (r: ReturnType<typeof rig>, bracketId?: string) => ({ mode: 'tournament' as const, rules: ruleInputs(r.s), level: r.s.level, initialFrame: r.s.match.frame, profiles: ['p0', null] as [string, null], ...(bracketId === undefined ? {} : { bracketId }) });
+
+  it('a tournament request without a bracket asks for nothing, and a bot request needs none', async () => {
+    const r = rig({ mode: 'tournament' });
+    r.tickets.prime(requestOf(r)); r.tickets.take(requestOf(r));
+    await r.tickets.flush();
+    expect(r.requests).toHaveLength(0);
+    const bot = rig({ mode: 'bot' });
+    bot.tickets.prime({ ...requestOf(bot), mode: 'bot' });
+    await bot.tickets.flush();
+    expect(bot.requests).toHaveLength(1);
+  });
+
+  it('the ticket body of a tournament request carries the bracket, and a bot or 2p body does not', async () => {
+    const r = rig({ mode: 'tournament' });
+    r.tickets.prime(requestOf(r, 'br-9'));
+    await r.tickets.flush();
+    expect(r.requests[0]).toMatchObject({ mode: 'tournament', bracketId: 'br-9', profiles: ['p0', null] });
+    const two = rig({ mode: '2p' });
+    two.tickets.prime({ ...requestOf(two), mode: '2p', bracketId: 'br-9' });
+    await two.tickets.flush();
+    expect(two.requests[0]).not.toHaveProperty('bracketId');
+  });
+
+  it('a spare ticket of one bracket does not fit a start of another', async () => {
+    const r = rig({ mode: 'tournament' });
+    r.tickets.prime(requestOf(r, 'br-1'));
+    await r.tickets.flush();
+    expect(r.tickets.take(requestOf(r, 'br-2'))).toBeNull();
+    r.tickets.prime(requestOf(r, 'br-1'));
+    await r.tickets.flush();
+    expect(r.tickets.take(requestOf(r, 'br-1'))).toMatchObject({ id: 't1' });
+  });
+
+  it('openBracket answers the id and asks for the run format and size; a guest, a signed-out account and a missing client get null', async () => {
+    const r = rig({ mode: 'tournament' });
+    expect(await r.tickets.openBracket('double', 6)).toBe('br-1');
+    expect(r.brackets).toEqual([{ format: 'double', players: 6 }]);
+    expect(await rig({ usable: false }).tickets.openBracket('single', 4)).toBeNull();
+    const none = createLocalTickets({ client: null, now: () => 0, declared: () => DECLARED, account: () => null, log: { info: noop, warn: noop } });
+    expect(await none.openBracket('single', 4)).toBeNull();
+  });
+
+  it('a failed bracket logs a warning, backs off like a failed ticket and shows nothing', async () => {
+    for (const bracket of [
+      async () => ({ ok: false as const, status: 400, error: 'invalid-bracket', reason: null, retryAfterMs: null }),
+      async () => ({ ok: false as const, status: 0, error: 'network', reason: null, retryAfterMs: null }),
+      async (): Promise<never> => { throw new Error('boom'); },
+    ]) {
+      const r = rig({ mode: 'tournament', bracket });
+      expect(await r.tickets.openBracket('single', 4)).toBeNull();
+      expect(r.logs.some(l => l.includes('bracket'))).toBe(true);
+      expect(r.tickets.wanted('tournament')).toBe(false);
+      r.advance(TICKETS_OFF_MS);
+      expect(r.tickets.wanted('tournament')).toBe(true);
+    }
+    const slow = rig({ mode: 'tournament', bracket: () => new Promise(() => {}) });
+    const done = slow.tickets.openBracket('single', 4);
+    slow.timers.fire();
+    expect(await done).toBeNull();
+    expect(slow.tickets.offline()).toBe(true);
+  });
+
+  it('the facade opens one bracket per run, stores its id on the run and primes the first ticket with it', async () => {
+    const r = rig({ mode: 'tournament' }); r.setProfile('p0', 0);
+    expect(r.s.tour.bracketId).toBeUndefined();
+    r.facade.showTournament(); r.facade.showTournament();
+    await tick();
+    expect(r.brackets).toHaveLength(1);
+    expect(r.s.tour.bracketId).toBe('br-1');
+    expect(r.requests).toHaveLength(1);
+    expect(r.requests[0]).toMatchObject({ mode: 'tournament', bracketId: 'br-1' });
+    r.facade.newGame();
+    expect(r.s.ticketLog?.id).toBe('t1');
+  });
+
+  it('a bracket that arrives after a new run started is not kept, and the new run asks for its own', async () => {
+    const answers: ((r: Reply<TournamentBracket>) => void)[] = [];
+    const r = rig({ mode: 'tournament', bracket: req => new Promise(res => { answers.push(r => res(r)); void req; }) });
+    r.setProfile('p0', 0);
+    r.facade.showTournament();
+    startRun(r.s.tour, r.rng); nextMatch(r.s.tour);   // the rematch: a new bracket, a new run
+    expect(r.s.tour.bracketId).toBeUndefined();
+    answers[0]!({ ok: true, status: 201, body: { bracketId: 'old', format: 'single', players: 2 } });
+    await tick();
+    expect(r.s.tour.bracketId).toBeUndefined();
+    expect(r.requests).toHaveLength(0);
+    r.facade.showTournament();
+    answers[1]!({ ok: true, status: 201, body: { bracketId: 'new', format: 'single', players: 2 } });
+    await tick();
+    expect(r.s.tour.bracketId).toBe('new');
+    expect(r.requests[0]).toMatchObject({ bracketId: 'new' });
+  });
+
+  it('a run starts without a bracket when the server refuses: its matches take no ticket and the run plays on', async () => {
+    const r = rig({ mode: 'tournament', bracket: async () => ({ ok: false, status: 404, error: null, reason: null, retryAfterMs: null }) }); r.setProfile('p0', 0);
+    r.facade.showTournament(); await tick();
+    expect(r.s.tour.bracketId).toBeUndefined();
+    r.facade.newGame();
+    expect(r.s.matchIdentity).toBe(1); expect(r.s.ticketLog).toBeNull();
+    expect(r.requests).toHaveLength(0);
+  });
+
+  it('buildBracket clears the bracket of the run before', () => {
+    const r = rig({ mode: 'tournament' });
+    r.s.tour.bracketId = 'old';
+    startRun(r.s.tour, r.rng);
+    expect(r.s.tour.bracketId).toBeUndefined();
   });
 });

@@ -16,18 +16,20 @@ const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,p
 const harness = async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); };
 
 localSidesContract('postgres', harness);
-tournamentContract('postgres', harness, async () => (await pool.query<{ ticket_id: string; receipt: string }>('SELECT ticket_id, receipt FROM tournament_matches ORDER BY ticket_id')).rows);
+tournamentContract('postgres', harness, async () => (await pool.query<{ id: string; paid_profile_id: string | null; final_ticket_id: string | null }>('SELECT id, paid_profile_id, final_ticket_id FROM tournament_brackets ORDER BY id')).rows);
 
-it('1346 postgres: the podium rows and entry go with the account row, and with a ticket the row of it', async () => {
+it('1497 postgres: the bracket rows go with the account, a ticket with its bracket, and a ticket row names a bracket of tournament mode only', async () => {
   const f = await harness(), me = f.proof.accountId;
   await withDocs(f);
-  await localMatch(f, 'z1', 'tournament', [null, 'p1'], 1);
-  await localMatch(f, 'z2', 'tournament', ['p1', null], 0);
-  expect(await f.store.tournaments.register(f.proof, f.device, { profileId: 'p1', matches: [{ ticketId: 'z1', winnerSide: 1 }, { ticketId: 'z2', winnerSide: 0 }], at: 5000 })).toEqual({ kind: 'booked' });
-  expect((await pool.query('SELECT count(*)::int AS n FROM tournament_matches WHERE account_id=$1', [me])).rows[0].n).toBe(2);
-  await pool.query("DELETE FROM match_tickets WHERE id='z1'");
-  expect((await pool.query('SELECT ticket_id FROM tournament_matches WHERE account_id=$1', [me])).rows).toEqual([{ ticket_id: 'z2' }]);
+  const t = f.store.tournaments;
+  await t.openBracket(f.proof, f.device, { id: 'zb', format: 'single', players: 4, at: 1_000 });
+  await localMatch(f, 'z1', 'tournament', [null, 'p1'], 1, { bracketId: 'zb', issuedAt: 100 });
+  await localMatch(f, 'z2', 'tournament', ['p1', null], 0, { bracketId: 'zb', issuedAt: 110 });
+  expect(await t.register(f.proof, f.device, { profileId: 'p1', bracketId: 'zb', matches: [{ ticketId: 'z1', winnerSide: 1 }, { ticketId: 'z2', winnerSide: 0 }], at: 5000 })).toEqual({ kind: 'booked' });
+  expect((await pool.query('SELECT paid_at::int, paid_profile_id, final_ticket_id FROM tournament_brackets WHERE id=$1', ['zb'])).rows).toEqual([{ paid_at: 5000, paid_profile_id: 'p1', final_ticket_id: 'z2' }]);
+  expect((await pool.query("SELECT count(*)::int AS n FROM match_tickets WHERE bracket_id='zb'")).rows[0].n).toBe(2);
   await pool.query('DELETE FROM accounts WHERE id=$1', [me]);
-  expect((await pool.query('SELECT count(*)::int AS n FROM tournament_matches')).rows[0].n).toBe(0);
+  expect((await pool.query('SELECT count(*)::int AS n FROM tournament_brackets')).rows[0].n).toBe(0);
+  expect((await pool.query('SELECT count(*)::int AS n FROM match_tickets')).rows[0].n).toBe(0);
   expect((await pool.query("SELECT count(*)::int AS n FROM ledger_entries WHERE account_id=$1 AND source='tournament'", [me])).rows[0].n).toBe(0);
 });

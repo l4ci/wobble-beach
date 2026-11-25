@@ -56,7 +56,10 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     const profiles: LocalTicketRequest['profiles'] = mode === 'bot' ? [seat(0), null] : [seat(0), seat(1)];
     // a local match needs a profile on a side, and the server takes no profile twice
     if (mode !== 'bot' && ((profiles[0] === null && profiles[1] === null) || profiles[0] === profiles[1])) return null;
-    return { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles };
+    if (mode !== 'tournament') return { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles };
+    // a tournament match belongs to the server bracket of its run (#1497); without one it asks for nothing
+    const bracketId = s.tour.bracketId;
+    return bracketId === undefined ? null : { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, bracketId };
   };
   /**
    * A signed-in match start in a ticket mode takes the server ticket an earlier request fetched, if one fits, and a bot or 2p
@@ -70,9 +73,28 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     if (!ticket && d.tickets.offline()) d.offlineStart?.();
     return ticket ? { ...base, ticket } : base;
   };
-  /** The next tournament match is known and shown: fetch its ticket now, so the start takes it without waiting. */
+  /** The bracket of this run (`tour.order` is rebuilt by every run) being opened right now, so a second look does not ask again. */
+  let opening: unknown = null;
+  /**
+   * The next tournament match is known and shown: fetch its ticket now, so the start takes it without waiting. A run without a
+   * server bracket opens one first (#1497, never waited for) and keeps it only if that run is still the running one when the
+   * reply arrives; then the first ticket is primed. Without the bracket the run plays unverified, as without an account.
+   */
   const primeTournament = (): void => {
     if (!d.tickets || app.session.mode !== 'tournament' || !d.tickets.wanted('tournament')) return;
+    const tour = app.session.tour;
+    if (tour.bracketId === undefined) {
+      if (tour.stage !== 'running' || opening === tour.order) return;
+      const run = tour.order, tickets = d.tickets;
+      opening = run;
+      void tickets.openBracket(tour.format, tour.players.length).then(id => {
+        if (opening === run) opening = null;
+        if (id === null || app.session.tour !== tour || tour.order !== run || tour.bracketId !== undefined) return;
+        tour.bracketId = id;
+        primeTournament();
+      });
+      return;
+    }
     const req = ticketRequest();
     if (req) d.tickets.prime(req);
   };

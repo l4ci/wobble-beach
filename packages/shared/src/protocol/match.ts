@@ -3,6 +3,8 @@
  * the client later submits only its input log and the claimed final checksum. Everything else the verifier uses comes from
  * the stored ticket. Dark until the server env `MATCH_VERIFY=1` is set.
  */
+import { isBracketId } from './tournament';
+
 /** `bots` (bot against bot) is not a ticket mode: it settles nothing. */
 export const MATCH_TICKET_MODES = ['bot', '2p', 'tournament', 'online'] as const;
 export type MatchTicketMode = typeof MATCH_TICKET_MODES[number];
@@ -65,6 +67,11 @@ export interface MatchTicketRequest {
   profiles?: [string | null, string | null];
   /** The side-1 claim (loadout, quest period): present exactly when `profiles[1]` names a profile; `declared` is side 0's. */
   declared1?: MatchDeclared;
+  /**
+   * The server-issued bracket of a tournament ticket (#1497, `POST /account/tournaments/brackets`): required for mode `tournament`,
+   * forbidden otherwise. It must be an unpaid bracket of the issuing account, else `400 unknown-bracket`.
+   */
+  bracketId?: string;
 }
 export interface MatchTicket {
   id: string;
@@ -198,7 +205,8 @@ export const isMatchTicketRequest = (v: unknown): v is MatchTicketRequest =>
   isObj(v) && isVersion(v.version) && isMode(v.mode) && isRequestRules(v.rules, v.mode) && isMatchDeclared(v.declared)
   && (v.level === undefined || isInt(v.level, 0, 1000))
   && (v.initialFrame === undefined || isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME))
-  && (v.profileId === undefined || isProfileId(v.profileId)) && localSidesOk(v);
+  && (v.profileId === undefined || isProfileId(v.profileId)) && localSidesOk(v)
+  && (v.mode === 'tournament' ? isBracketId(v.bracketId) : v.bracketId === undefined);
 
 const isSideProfile = (v: unknown): v is string | null => v === null || isProfileId(v);
 /** `profiles` and `declared1` of a ticket request: two-player and tournament only, never with `profileId`, two different profiles. */

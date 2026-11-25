@@ -7,7 +7,7 @@ import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { matchDigest } from '../src/match-digest';
 import { createVerifier, DEFAULT_MATCH_LIMITS, VerifierTimeoutError } from '../src/match-verifier';
-import { TICKETS, authDeps, checksumOf, fixtureOf, joinUrl, logOf, login, origin, request, resultUrl, submissionOf, type Account, joinBody, DECLARED } from './match-http';
+import { TICKETS, authDeps, checksumOf, matchMs, fixtureOf, joinUrl, logOf, login, origin, request, resultUrl, submissionOf, type Account, joinBody, DECLARED } from './match-http';
 
 // Match tickets and the bounded verifier (#1078, slice 2). Dark: the routes exist only with `matches.enabled`.
 const closers: (() => Promise<void>)[] = [];
@@ -59,10 +59,19 @@ function rejectedLines(): () => unknown[] {
   return () => lines.filter(l => l.startsWith('{')).map(l => JSON.parse(l) as { event?: string }).filter(l => l.event === 'result-rejected');
 }
 
+/** Opens a bracket for the account: a tournament ticket names one (#1497). */
+async function bracketOf(r: Rig, a: Account): Promise<string> {
+  const res = await r.post(a, ROUTES.tournamentBracket.path, { format: 'single', players: 4 });
+  expect(res.statusCode).toBe(201);
+  return (res.json() as { bracketId: string }).bracketId;
+}
+
+/** Issues a ticket for a recorded fixture; a local one then lets the match's wall time pass (`matchMs`), so its recorded log is not too fast. */
 async function issue(r: Rig, a: Account, fx: ConformanceFixture) {
   r.setSeed(fx.seed);
-  const res = await r.post(a, TICKETS, request(fx));
+  const res = await r.post(a, TICKETS, fx.rules.mode === 'tournament' ? { ...request(fx), bracketId: await bracketOf(r, a) } : request(fx));
   expect(res.statusCode).toBe(201);
+  if (fx.rules.mode !== 'online') r.advance(matchMs(fx));
   return res.json() as { id: string; side: 0 | 1; seed: number; rules: Record<string, unknown>; initialFrame: number; version: string; expiresAt: number };
 }
 

@@ -307,7 +307,7 @@ describe('the rating outcome', () => {
 });
 
 describe('tournament registration client (#1346 AC-7)', () => {
-  const reg = { profileId: 'p0', matches: [{ ticketId: 'T1', winnerSide: 0 as const }] };
+  const reg = { profileId: 'p0', bracketId: 'br-1', matches: [{ ticketId: 'T1', winnerSide: 0 as const }] };
   const clientFor = (res: { status: number; body: unknown }) => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json' } })));
     const client = createTicketClient({ api: createAccountRequests({ origin: 'https://x.test', fetch: fetchMock as unknown as typeof fetch, identity: () => ({ accountId: 'a', csrfToken: 'c' }), deviceToken: () => 'dev' }) });
@@ -327,5 +327,25 @@ describe('tournament registration client (#1346 AC-7)', () => {
     expect(await clientFor({ status: 409, body: { error: 'unsettled' } }).client.register(reg)).toMatchObject({ ok: false, status: 409, error: 'unsettled' });
     expect(await clientFor({ status: 422, body: { error: 'refused' } }).client.register(reg)).toMatchObject({ ok: false, status: 422, error: 'refused' });
     expect(await clientFor({ status: 200, body: { status: 'weird' } }).client.register(reg)).toMatchObject({ ok: false, error: 'bad-reply' });
+  });
+});
+
+describe('tournament bracket client (#1497)', () => {
+  const clientFor = (res: { status: number; body: unknown }) => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json' } })));
+    const client = createTicketClient({ api: createAccountRequests({ origin: 'https://x.test', fetch: fetchMock as unknown as typeof fetch, identity: () => ({ accountId: 'a', csrfToken: 'c' }), deviceToken: () => 'dev' }) });
+    return { client, fetchMock };
+  };
+  it('posts the format and size to /account/tournaments/brackets and returns the bracket', async () => {
+    const { client, fetchMock } = clientFor({ status: 201, body: { bracketId: 'br-1', format: 'double', players: 5 } });
+    expect(await client.bracket({ format: 'double', players: 5 })).toEqual({ ok: true, status: 201, body: { bracketId: 'br-1', format: 'double', players: 5 } });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://x.test/account/tournaments/brackets');
+    expect(JSON.parse(init.body as string)).toEqual({ format: 'double', players: 5 });
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer dev', 'X-CSRF-Token': 'c' });
+  });
+  it('maps a refusal and a bad reply', async () => {
+    expect(await clientFor({ status: 400, body: { error: 'invalid-bracket' } }).client.bracket({ format: 'single', players: 4 })).toMatchObject({ ok: false, status: 400, error: 'invalid-bracket' });
+    expect(await clientFor({ status: 201, body: { bracketId: 7 } }).client.bracket({ format: 'single', players: 4 })).toMatchObject({ ok: false, error: 'bad-reply' });
   });
 });

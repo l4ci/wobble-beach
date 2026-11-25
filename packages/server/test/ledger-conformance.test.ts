@@ -9,7 +9,7 @@ import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { bookingsOf, type LedgerBalance } from '../src/ledger';
 import type { StoredTicket } from '../src/match-store';
-import { TICKETS, authDeps, joinBody, joinUrl, login, request, resultUrl, submissionOf, type Account } from './match-http';
+import { TICKETS, authDeps, joinBody, joinUrl, login, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
 
 // AC-4 of #1343: the conformance fixtures (tests/fixtures/conformance), booked by the server, come out with the gold and XP the
 // client's settlement (`settleSide`, the recorded `expected.settled`) gives for the same match.
@@ -113,7 +113,10 @@ describe('shadow ledger conformance through the match route', () => {
         now += 300_000;
         expect((await post(a, resultUrl(id), submissionOf(fx))).statusCode).toBe(202);
         expect((await post(b!, resultUrl(id), submissionOf(fx))).statusCode).toBe(200);
-      } else expect((await post(a, resultUrl(id), submissionOf(fx))).statusCode).toBe(200);
+      } else {
+        now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
+        expect((await post(a, resultUrl(id), submissionOf(fx))).statusCode).toBe(200);
+      }
       return true;
     };
     return { store, account, play };
