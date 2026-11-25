@@ -93,19 +93,21 @@ Bis zur Antwort gilt die Empfehlung des Plans. Betroffene Schritte nennen die Fr
 - **Q7** Zweite Umstellung nach einer Rücknahme: Empfehlung (a), erst bauen, wenn eine Rücknahme wirklich nötig war. Bis dahin keine zweite Umstellung.
 - **Q9** Berichtsfenster: Empfehlung (a), Basislinie beim Deployment von T4, Bericht nach 3 Tagen Spiel.
 - **Q10** Ort der Probe-Wiederherstellung: Empfehlung (a), auf Eve in Wegwerf-Containern.
-- **Q11** Was #771 mindestens liefern muss: Empfehlung, die Kopie von Hand aus Schritt 4 und 5 reicht; #771 bleibt geparkt.
+- **Q11** Was #771 mindestens liefern muss: Empfehlung, die Kopien von Hand aus Schritt 4 bis 6 reichen; #771 bleibt geparkt. Offen ist dabei die Aufbewahrung (nächster Abschnitt).
 
 ### Was #771 mindestens liefern muss (Q11)
 
-Ein geprüfter Dump der Datenbank und eine Kopie des Löschjournals, beide außerhalb von Eve, aufbewahrt bis zum Ende des Rücknahmefensters. Mehr verlangt die Umstellung nicht. Achtung: `deploy/migrate.sh` löscht Dumps von gelöschten Konten nach 14 Tagen (#1378). Der Umstellungsdump fällt nicht unter diese Löschung (anderer Dateiname). Deshalb beide Kopien von Hand löschen, sobald der Maintainer das Rücknahmefenster schließt, spätestens nach 14 Tagen.
+Ein geprüfter Dump der Datenbank und eine Kopie des Löschjournals, beide außerhalb von Eve, aufbewahrt bis zum Ende des Rücknahmefensters. Mehr verlangt die Umstellung nicht.
+
+Offen für den Maintainer (Q11): Der Plan will den Umstellungsdump länger als 14 Tage behalten. #1378 verlangt, dass Daten gelöschter Konten nach 14 Tagen aus den Dumps verschwinden; deshalb löscht `deploy/migrate.sh` beim Deployment jeden `pre-deploy-*`-Dump, der älter als 14 Tage ist. Der Umstellungsdump heißt `cutover-*` und fällt nicht unter diese Löschung. Bis zur Antwort gilt: beide Kopien von Hand löschen, auf Eve und außerhalb, sobald der Maintainer das Rücknahmefenster schließt, spätestens nach 14 Tagen.
 
 ### Betreiberprüfungen vor dem Schalter
 
-Kein PR beweist diese Punkte. Alle müssen am Tag des Schalters erfüllt sein, nach Schritt 2. Jede Prüfung mit falschem Ergebnis stoppt die Umstellung.
+Kein PR beweist diese Punkte. Prüfungen 1 bis 10 laufen am Tag des Schalters nach Schritt 2 und vor Schritt 4 des Ablaufs, Prüfung 11 vor Schritt 8. Jede Prüfung mit falschem Ergebnis stoppt die Umstellung.
 
 1. Die Umgebung des laufenden `api` prüfen:
    `docker compose -f deploy/docker-compose.yml exec -T api printenv MATCH_VERIFY`
-   Gut: `1`. Danach `docker compose -f deploy/docker-compose.yml exec -T api printenv ECONOMY_LIVE`. Gut: keine Ausgabe (Exit-Code 1).
+   Gut: `1`. Danach `docker compose -f deploy/docker-compose.yml exec -T api printenv ECONOMY_LIVE`. Gut: eine leere Zeile (Compose reicht die Variable leer durch).
 2. Die Revision des laufenden `api`-Images lesen:
    `docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(docker compose -f deploy/docker-compose.yml ps -q api)"`
    Gut: gleich `git rev-parse HEAD` im Checkout nach dem Deployment aus Schritt 2.
@@ -126,14 +128,14 @@ Kein PR beweist diese Punkte. Alle müssen am Tag des Schalters erfüllt sein, n
    Gut: `"cloud":true`. Bei `"cloud":false` stoppen und den Abschnitt „Separates Löschjournal und Wiederherstellung“ oben befolgen.
 8. Offene Löschungen zählen:
    `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc 'SELECT count(*) FROM pending_account_deletions'`
-   Gut: `0`. Sonst stoppen: Die Probe in Schritt 6 würde offene Löschungen an das Journal anhängen.
+   Gut: `0`. Sonst stoppen: Die Probe in Schritt 7 würde offene Löschungen an ihre Journal-Kopie anhängen und so von Produktion abweichen.
 9. Die Rollback-Images auflisten:
    `docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^wobble-beach-(api|web):rollback-'`
    Gut: je mindestens ein Tag für `api` und `web`.
 10. Die Quick-Match-Liste prüfen:
     `grep -E '^SIGNAL_BUILD_IDS=' deploy/.env`
     Gut: genau eine ID, gleich `docker run --rm --entrypoint cat wobble-beach-web:latest /etc/wobble-build-id`.
-11. Die Kopien aus Schritt 4 und 5 und die Probe aus Schritt 6 sind erledigt und gut. Freier Platz für einen zweiten Dump: `df -h /srv/wobble-beach/backups`. Gut: mehr frei als die doppelte Größe des Dumps aus Schritt 4.
+11. Die Kopien aus Schritt 4 bis 6 und die Probe aus Schritt 7 sind erledigt und gut. Freier Platz für einen zweiten Dump: `df -h /srv/wobble-beach/backups`. Gut: mehr frei als die doppelte Größe des Dumps aus Schritt 4.
 
 ### Ablauf
 
@@ -225,7 +227,7 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
 
 Nur auf Entscheidung des Maintainers. Spieler behalten, was sie während des Schalters verdient haben (liefert T6, nicht geprüft).
 
-- **R1** `deploy/.env` sichern: `cp deploy/.env "$B/env-$(date -u +%Y%m%dT%H%M%SZ)"`
+- **R1** `deploy/.env` sichern: `( umask 077; cp deploy/.env /srv/wobble-beach/backups/env-$(date -u +%Y%m%dT%H%M%SZ) )`
 - **R2** Den Schalter entfernen: `sed -i '/^ECONOMY_LIVE=/d' deploy/.env`. Gut: `grep -c '^ECONOMY_LIVE=' deploy/.env` gibt `0` aus.
 - **R3** Nur `api` neu erstellen: `docker compose -f deploy/docker-compose.yml up -d --no-deps api`
 - **R4** Das Log prüfen: `docker compose -f deploy/docker-compose.yml logs --since 10m api | grep economy`. Gut: `economy closed: <n> saves written back`. Ein zweiter Start schreibt nichts mehr. Stopp: ohne diese Zeile; dann nicht neu starten, sondern den Maintainer fragen.
