@@ -145,7 +145,7 @@ export const deMenu = {
   'menu.tsetup.start': 'TURNIER STARTEN',
 
   // Turnier-Übersicht
-  'menu.tour.abort': '✕ Abbrechen',
+  'menu.tour.abort': 'Abbrechen',
   'menu.tour.startGame': 'SPIEL STARTEN',
   'menu.tour.third': 'Spiel um Platz 3',
   'menu.tour.thirdHead': 'Platz 3',
@@ -173,7 +173,10 @@ export const deMenu = {
   'menu.tour.col.faults': 'Vierfach-Fehler',
   'menu.tour.again': 'NEUES TURNIER',
   'menu.tour.againTitle': 'Noch einmal mit denselben Spielern',
-  'menu.tour.toMenu': '← Hauptmenü',
+  'menu.tour.toMenu': 'Hauptmenü',
+  'menu.tour.bracket': 'Spielplan',
+  'menu.tour.abortAsk': 'Turnier wirklich abbrechen? Der Stand geht verloren.',
+  'menu.tour.abortGo': 'Turnier beenden',
   'menu.tour.last': 'Letztes Spiel: <b>{winner}</b> gewinnt {score} – <b>{loser}</b> {fate}.',
   'menu.tour.fate.out': 'scheidet aus',
   'menu.tour.fate.losers': 'wechselt ins Verlierer-Bracket',

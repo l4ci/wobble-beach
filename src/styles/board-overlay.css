@@ -15,3 +15,9 @@
 /* Bottom padding inside the scroller, so the last button's shadow (4px) is never clipped at the body's edge. */
 .board > .board-body{padding-bottom:var(--space-3)}
 .board > .board-body:not(:has(~ .board-foot)){padding-bottom:var(--space-5)}
+/* A footer start placed before the body in the DOM (boardHtml footStart: the bracket's Abbrechen keeps its first Tab stop).
+   A grid puts it at the left of the footer row; the body scrolls in the first row inside the board's max-height. */
+.board:has(> .board-foot-start){display:grid;grid-template:"body body" minmax(0,1fr) "start foot" auto/auto minmax(0,1fr)}
+.board:has(> .board-foot-start) > .board-body{grid-area:body}
+.board > .board-foot-start{grid-area:start;position:relative;z-index:1;align-items:center;margin:0;padding:var(--space-3) 0 var(--space-5) var(--space-6);background:var(--panel-shade);border-top:2px dashed var(--panel-line);border-radius:0 0 0 calc(var(--panel-radius) - var(--edge-w-card))}
+.board:has(> .board-foot-start) > .board-foot{grid-area:foot;align-items:center;padding-left:var(--ctl-gap);border-bottom-left-radius:0}
