@@ -55,6 +55,20 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'missing')).toBeNull();
     });
 
+    it('1346 counts open local and open online tickets against separate caps: abandoned bot tickets never block an online or ranked ticket', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('cap-guest');
+      expect(await m.issue(f.proof, f.device, ticket('lc1', 'bot'), 2)).toMatchObject({ kind: 'ok' });
+      expect(await m.issue(f.proof, f.device, ticket('lc2', '2p'), 2)).toMatchObject({ kind: 'ok' });
+      expect(await m.issue(f.proof, f.device, ticket('lc3', 'tournament'), 2)).toEqual({ kind: 'too-many' });
+      expect(await m.issue(f.proof, f.device, ticket('oc1', 'online'), 2)).toMatchObject({ kind: 'ok' });
+      const host = { proof: f.proof, device: f.device, profileId: null, declared: declared() };
+      const guest = { proof: b, device: bd, profileId: null, declared: declared('spiky') };
+      expect(await m.issueRanked(host, guest, { ...ticket('rc1', 'online'), ranked: true }, 150, 2)).toMatchObject({ kind: 'ok' });
+      expect(await m.issue(f.proof, f.device, ticket('oc2', 'online'), 2)).toEqual({ kind: 'too-many' });
+      expect(await m.issue(f.proof, f.device, ticket('lc4', 'bot'), 2)).toEqual({ kind: 'too-many' });
+    });
+
     it('1330 stores the ranked flag at issue and lets only a ranked join bind a ranked ticket (and only an ordinary join an unranked one)', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('ranked-guest');

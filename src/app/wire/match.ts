@@ -4,6 +4,8 @@ import { createSessionFacade } from '../session-facade';
 import { createDebugSession } from '../debug-session';
 import { createDebugApi } from '../debug-hook';
 import { createGameOverHandler } from '../match-end';
+import { createLocalTickets } from '../local-tickets';
+import { declaredOf } from '../online/declared';
 import { createUrlNavigation } from '../navigation/url-navigation';
 import { createFxRng, randomFxSeed } from '../fx-rng';
 import { late } from '../late';
@@ -13,6 +15,8 @@ import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
 import { createBotIdentity } from '../../profile/bot-identity';
 import { newId } from '../../profile/model';
+import { equippedBall } from '../../data/balls';
+import { defaultSkinRef } from '../../config/skin';
 import { shownDaytime, shownFx, visibleFeatures } from '../../profile/features';
 import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray } from '../../fx/particles';
 import { burstConfetti as fxBurstConfetti } from '../../fx/confetti';
@@ -31,6 +35,7 @@ import type { InputGroup } from './input';
 import type { OnlineGroup } from './online';
 import type { MatchScreens } from './screens';
 import type { AppCore } from '../core';
+import type { AccountGroup } from './account';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
@@ -55,6 +60,7 @@ interface MatchInputs {
   menu: Pick<MenuGroup, 'menu'>;
   input: Pick<InputGroup, 'inputApi' | 'frame'>;
   online: Pick<OnlineGroup, 'online'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'identity'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
 }
 
@@ -74,20 +80,27 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
   const navigation = navigationSlot.ref;
   const matchAdmissionSlot = late<() => boolean>('match admission');
+  // Signed-in bot matches take a server ticket (#1346, shadow); without an account client every start stays synchronous.
+  const tickets = createLocalTickets({
+    client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
+    declared: () => { const p = profileAt(0); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
+    log: { info: line => console.info(line), warn: line => console.warn(line) },
+  });
   const session = createSessionFacade({
+    tickets,
     app, deps: () => deps, navigation: () => navigation, game: G,
     rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
     matchStarted: mode => { recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
   });
   const debug = createDebugSession(location.search);
-  const deps = createDeps({ ...h, debug, fxRng });
+  const deps = createDeps({ ...h, debug, fxRng, tickets });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
   return { matchAdmissionSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, debug, deps, sinks };
 }
 
-function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'>): SessionDeps {
+function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tickets: ReturnType<typeof createLocalTickets> }): SessionDeps {
   const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
@@ -106,7 +119,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'>): Sessi
     }),
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => { if (kind === 'pause') refreshQuests(true); h.menu.menu.openMenu(kind); }, closeMenu: () => h.menu.menu.closeMenu(),
-    showTournamentUi,
+    showTournamentUi, ticketEnded: end => h.tickets.ended(end),
     flashControlHint: humans => h.screens.showControlHint(humans),
   };
 }

@@ -27,10 +27,10 @@ import { createSignalLifecycle } from './online/signal-lifecycle';
 import { createCosmetics, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
 import { createEventSession } from './online/event-session';
-import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
+import { createMatchSeat, TICKETS_OFF_MS, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
+import { declaredOf } from './online/declared';
 import type { MatchDeclared, MatchStoredRules, MatchTicket } from '@wobble/shared/protocol';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
-import { calendarAt } from '../profile/quest-calendar';
 import type { HandshakePreview } from '../net/handshake';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
@@ -38,8 +38,7 @@ export const HOST_WAIT_MS = SIGNAL_IDLE_MS;
 export const GUEST_CONNECT_MS = CONNECT_TIMEOUT_MS;
 /** How long a host waits for its ticket before `hello`, and a guest for its join before `welcome`: past it the match runs unverified. */
 export const TICKET_DEADLINE_MS = 3_000;
-/** After a 404 (the server runs without `MATCH_VERIFY`) no ticket is asked for this long. */
-export const TICKETS_OFF_MS = 10 * 60_000;
+export { TICKETS_OFF_MS };
 
 /** What the player sees for a way the connection or handshake ended. */
 export function failureOf(e: unknown): OnlineFailure {
@@ -201,10 +200,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const seatTimers: SeatTimers = { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
   let ticketsOffUntil = -Infinity;
   /** What this seat claims at match start, stored unverified by the server (slice 4 checks it). */
-  const declared = (): MatchDeclared => {
-    const c = own(), cal = calendarAt(d.wallNow?.() ?? Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone);
-    return { loadout: { skin: c.skin.id, parts: [...c.skin.parts], color: c.color, ball: c.ball }, questPeriod: { daily: cal.day, weekly: cal.week } };
-  };
+  const declared = (): MatchDeclared => declaredOf(own(), d.wallNow?.() ?? Date.now());
   /** Settles within `TICKET_DEADLINE_MS`; null when the request did not answer in time. */
   const bounded = <T>(p: Promise<T>): Promise<T | null> => new Promise(resolve => {
     const timer = setTimeout(() => resolve(null), TICKET_DEADLINE_MS);

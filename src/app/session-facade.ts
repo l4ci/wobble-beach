@@ -2,6 +2,9 @@ import type { AppState } from '../game/state';
 import type * as Game from '../game/session';
 import type { SessionDeps } from '../game/session';
 import type { GameMode } from '../config/rules';
+import { ruleInputs } from '../game/match-rules';
+import { effectiveBotLevel } from '../game/weekly-event';
+import type { LocalTickets } from './local-tickets';
 
 /** The slice of url-navigation that session changes need. */
 export interface NavigationSink { changed(replace?: boolean): void }
@@ -23,6 +26,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   matchStarted?(mode: GameMode): void;
   /** Admission for a fresh match (for example, an expired event needs new consent). Never gates a resume. */
   beforeNewMatch?(): boolean;
+  /** Server tickets for local bot matches (#1346). Absent: every start is synchronous, as without an account. */
+  tickets?: LocalTickets;
 }) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
@@ -33,12 +38,30 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     if (app.session.matchIdentity !== before) d.matchStarted?.(app.session.mode);
     return result;
   };
+  /**
+   * A signed-in bot match start takes the server ticket an earlier start fetched, if one fits, and asks for the next one in the
+   * background (`LocalTickets.take`). It never waits: without a ticket the start is the same, on `deps.rng`.
+   */
+  const startDeps = (): SessionDeps => {
+    const s = app.session;
+    if (!d.tickets || s.mode !== 'bot' || s.attract || !d.tickets.wanted('bot')) return d.deps();
+    const ticket = d.tickets.take({ rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profileId: d.deps().profileOf(0)?.id ?? null });
+    return ticket ? { ...d.deps(), ticket } : d.deps();
+  };
   return {
     newGame(): boolean { if (d.beforeNewMatch?.() === false) return false; const started = tracked(() => game.newGame(app, d.deps())); announce(); return started; },
     pauseGame(reason?: Parameters<SessionOps['pauseGame']>[2]): void { game.pauseGame(app, d.deps(), reason); announce(); },
     resumeGame(): void { game.resumeGame(app, d.deps()); announce(); },
-    startOrRestart(): void { if (app.session.match.phase === 'over' && d.beforeNewMatch?.() === false) return; tracked(() => game.startOrRestart(app, d.deps())); announce(); },
-    startMatch(): void { if (app.session.match.phase !== 'paused' && d.beforeNewMatch?.() === false) return; tracked(() => game.startMatch(app, d.deps())); announce(false); },
+    startOrRestart(): void {
+      const over = app.session.match.phase === 'over';
+      if (over && d.beforeNewMatch?.() === false) return;
+      tracked(() => game.startOrRestart(app, over ? startDeps() : d.deps())); announce();
+    },
+    startMatch(): void {
+      const fresh = app.session.match.phase !== 'paused';
+      if (fresh && d.beforeNewMatch?.() === false) return;
+      tracked(() => game.startMatch(app, fresh ? startDeps() : d.deps())); announce(false);
+    },
     showTournament(): void { d.rerollAfterQuit(); game.showTournament(app, d.deps()); announce(); },
     toMainMenu(): void { d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
     leaveTournament(): void { game.toMainMenu(app, d.deps()); },

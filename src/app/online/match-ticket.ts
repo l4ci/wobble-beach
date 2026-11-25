@@ -32,6 +32,9 @@ export interface TicketClient {
   status(id: string): Promise<Reply<MatchTicketStatus>>;
 }
 
+/** After a 404 (the server runs without `MATCH_VERIFY`) no ticket is asked for this long (online and local matches alike). */
+export const TICKETS_OFF_MS = 10 * 60_000;
+
 const TIMEOUT_MS = 15_000;
 const failed = (status: number, error: string | null, reason: string | null = null, retryAfterMs: number | null = null) => ({ ok: false as const, status, error, reason, retryAfterMs });
 
