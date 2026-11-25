@@ -1,4 +1,4 @@
-import { ROUTES, isCloudPath } from '@wobble/shared';
+import { ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -36,6 +36,7 @@ import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-st
 import { createVisitRecorder } from './visit-recorder';
 import { memoryVisitStore, type VisitStore } from './visit-store';
 import { visitRoutes } from './routes/visit';
+import { economyLive, type EconomyCutoverStore } from './economy-cutover-seam';
 
 export interface AppDeps {
   store: DocStore;
@@ -66,6 +67,8 @@ export interface AppDeps {
     /** Budgets of the achievement (#1409) and quest (#1408) claim routes, likewise; each route counts its own claims. */ claims?: Partial<ClaimLimits>;
     /** Budgets of the tournament podium route (#1346), likewise. */ tournaments?: Partial<TournamentLimits>;
     /** `ECONOMY_LIVE=1` (#1346): the economy read serves the ledger's numbers. Unset: it answers `{ live: false }` only. */ economyLive?: boolean };
+  /** The cutover epoch (#1347 T1): with `matches.economyLive` and an open epoch the economy is live, and the save routes fence (T2). */
+  economyCutover?: EconomyCutoverStore;
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
@@ -91,7 +94,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // request with no route (legacy save paths, 404) falls back to the decoded path.
     const path=req.routeOptions.url??decodedPath(req.url);
     // Reject obsolete save clients before readiness, authentication, body parsing or rate-limit lookups.
-    if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')) {
+    // The previous prefix (/v3) joins them only while the economy is live (#1347 T2): its clients would write protected fields.
+    if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')
+      ||(isPreviousSavePath(path)&&await economyLive(deps))) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
     if(path===ROUTES.connectFailure.path||path===ROUTES.visit.path){

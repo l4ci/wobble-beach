@@ -13,9 +13,15 @@ export interface AccountSaveStore {
   /** `read`, but answers `{ unchanged: true }` without loading collections when the revisions and link state equal `known`. */
   poll(proof: AccountProof, deviceId: string, known: AccountSaveKnown): Promise<AccountSavePoll>;
   /** Keeps one save in the account at `revision+1`, links the device and deletes its guest docs, in one transaction. Archives nothing. */
-  select(proof: AccountProof, deviceId: string, selection: AccountSelection, limits: AccountSaveLimits): Promise<AccountSave>;
-  write(proof: AccountProof, deviceId: string, collection: AccountCollection, revision: number, limits: AccountSaveLimits): Promise<AccountSave>;
+  select(proof: AccountProof, deviceId: string, selection: AccountSelection, limits: AccountSaveLimits, fence?: SaveFence): Promise<AccountSave>;
+  write(proof: AccountProof, deviceId: string, collection: AccountCollection, revision: number, limits: AccountSaveLimits, fence?: SaveFence): Promise<AccountSave>;
 }
+/**
+ * Applied to the collection a select or write keeps (the chosen one, the stored one included) before the quota and growth
+ * checks and the store: the economy fence (#1347 T2) while the economy is live. Synchronous, so the memory adapter's critical
+ * section never yields.
+ */
+export type SaveFence = (collection: AccountCollection) => AccountCollection;
 export function checkCollectionQuota(collection: AccountCollection, limits: AccountSaveLimits): void {
   if (collection.length > limits.maxDocs || Buffer.byteLength(JSON.stringify(collection)) > limits.maxBytes) throw new QuotaError('account collection quota exceeded');
 }

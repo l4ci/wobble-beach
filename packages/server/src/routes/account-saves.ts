@@ -1,10 +1,13 @@
-import { ROUTES, normalizeCurrentCollection, parseKnown, previousSavePath, type AccountCollection, type AccountSelection } from '@wobble/shared';
+import { ROUTES, normalizeCurrentCollection, parseKnown, previousSavePath, type AccountCollection, type AccountSave, type AccountSaveReply, type AccountSelection } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
-import { ACCOUNT_BODY_BYTES, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof } from '../account-save-store';
+import { ACCOUNT_BODY_BYTES, AccountSaveError, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof, type SaveFence } from '../account-save-store';
+import { economyLive } from '../economy-cutover-seam';
+import { fenceCollection, profileIdsOf, profileViews, viewsOf, type ProfileView } from '../economy-fence';
 import { authenticate } from '../http/auth';
 import { QuotaError } from '../store';
 const revision=(value:unknown):value is number=>Number.isSafeInteger(value)&&Number(value)>=0;
+type ViewOf=(profileId:string)=>ProfileView;
 export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
  const limits=deps.accountLimits??DEFAULT_ACCOUNT_SAVE_LIMITS;
  if(deps.auth?.store.isSessionLive)deps.store.accounts.bindSessionCheck?.(deps.auth.store.isSessionLive.bind(deps.auth.store));
@@ -13,10 +16,20 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
   const {proof,device}=await authenticate(app,req,deps,deviceOf);
   return action(proof,device);
  };
- function collection(input:unknown):AccountCollection|null {
-  if(Array.isArray(input)&&input.length>limits.maxDocs)throw new QuotaError('too many collection docs');
-  return normalizeCurrentCollection(input);
+ const tooMany=(input:unknown):void=>{if(Array.isArray(input)&&input.length>limits.maxDocs)throw new QuotaError('too many collection docs');};
+ /** The request's collection, normalised and checked; while live fenced first, so the plausibility checks see the stored values. */
+ function collection(input:unknown,viewOf:ViewOf|null):AccountCollection|null {
+  tooMany(input);
+  return normalizeCurrentCollection(viewOf&&Array.isArray(input)?fenceCollection(input as AccountCollection,viewOf):input);
  }
+ /** While the economy is live (#1347 T2): the server's view of the profiles in `collections`; null when not live. */
+ async function liveViews(proof:AccountProof,...collections:unknown[]):Promise<ViewOf|null> {
+  if(!(await economyLive(deps)))return null;
+  return viewsOf(await profileViews(deps.store,proof.accountId,collections.flatMap(profileIdsOf)));
+ }
+ /** The store's fence: every collection a write path keeps, the stored one of a select `account` included, fenced and checked again. */
+ const storeFence=(viewOf:ViewOf):SaveFence=>c=>{const out=normalizeCurrentCollection(fenceCollection(c,viewOf));if(!out)throw new AccountSaveError('implausible');return out;};
+ const replied=async(save:Promise<AccountSave>,viewOf:ViewOf|null):Promise<AccountSaveReply>=>({...(await save),economy:viewOf?'live':'shadow'});
  // Each route under the current and the previous prefix; app.ts answers the previous one 426 while the economy is live.
  const both=(path:string):string[]=>[path,previousSavePath(path)];
  for(const path of both(ROUTES.accountSavesRead.path))app.get(path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,(proof,device)=>deps.store.accounts.read(proof,device));});
@@ -25,13 +38,17 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
   return deps.store.accounts.poll(proof,device,known);
  });});
  for(const path of both(ROUTES.accountSavesSelect.path))app.post(path,options,async(req,reply)=>run(req,async(proof,device)=>{
-  const body=req.body as Partial<AccountSelection>|null;const local=collection(body?.local);
+  const body=req.body as Partial<AccountSelection>|null;tooMany(body?.local);
+  // Choosing the account save keeps the stored collection: its profiles need a view too.
+  const viewOf=await liveViews(proof,body?.local,...(body?.choice==='account'?[(await deps.store.accounts.read(proof,device)).account?.collection]:[]));
+  const local=collection(body?.local,viewOf);
   if(!local||!revision(body?.accountRevision)||!revision(body?.deviceRevision)||(body?.choice!=='local'&&body?.choice!=='account'))return reply.code(400).send({error:'collection'});
-  return deps.store.accounts.select(proof,device,{local,accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice},limits);
+  return replied(deps.store.accounts.select(proof,device,{local,accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice},limits,viewOf?storeFence(viewOf):undefined),viewOf);
  }));
  for(const path of both(ROUTES.accountSavesWrite.path))app.put(path,options,async(req,reply)=>run(req,async(proof,device)=>{
-  const body=req.body as {collection?:unknown;revision?:unknown}|null;const docs=collection(body?.collection);
+  const body=req.body as {collection?:unknown;revision?:unknown}|null;tooMany(body?.collection);
+  const viewOf=await liveViews(proof,body?.collection);const docs=collection(body?.collection,viewOf);
   if(!docs||!revision(body?.revision))return reply.code(400).send({error:'collection'});
-  return deps.store.accounts.write(proof,device,docs,body.revision,limits);
+  return replied(deps.store.accounts.write(proof,device,docs,body.revision,limits,viewOf?storeFence(viewOf):undefined),viewOf);
  }));
 }
