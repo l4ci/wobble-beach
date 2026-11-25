@@ -13,12 +13,12 @@ export function podiumClaim(tour: Tournament): TournamentRegistration | null {
   if (tour.stage !== 'done' || tour.rounds.length === 0) return null;
   const first = podium(tour).first;
   const profileId = first === null ? null : tour.players[first]?.profileId ?? null;
-  if (first === null || !profileId) return null;
+  if (first === null || !profileId || !tour.bracketId) return null;
   const matches: TournamentRegistration['matches'] = [];
   for (const m of tour.order) {
     if (!m.done || m.a === null || m.b === null || (m.a !== first && m.b !== first)) continue;
     if (!m.ticketId) return null;
     matches.push({ ticketId: m.ticketId, winnerSide: m.winner === m.a ? 0 : 1 });
   }
-  return matches.length > 0 ? { profileId, matches } : null;
+  return matches.length > 0 ? { profileId, bracketId: tour.bracketId, matches } : null;
 }

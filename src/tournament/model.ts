@@ -48,6 +48,8 @@ export interface Tournament {
   stage: TourStage;
   cur: CurrentMatch | null;
   lastResult: LastResult | null;
+  /** The server bracket of the running tournament (#1497): the tickets of its matches name it. Set by the session when a signed-in run starts; cleared by `buildBracket`. Not persisted. */
+  bracketId?: string;
 }
 
 export function newTournament(format: TourFormat = 'single'): Tournament {

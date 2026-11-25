@@ -4,7 +4,7 @@ import { buildApp, type AppDeps } from '../../../packages/server/src/app';
 import { memoryStore } from '../../../packages/server/src/memory-store';
 import { memoryAuthStore } from '../../../packages/server/src/auth-store';
 import { memoryLedgerStore } from '../../../packages/server/src/ledger';
-import { DECLARED, authDeps, fixtureOf, origin, request, submissionOf, type Account } from '../../../packages/server/test/match-http';
+import { DECLARED, authDeps, fixtureOf, matchMs, origin, request, submissionOf, type Account } from '../../../packages/server/test/match-http';
 import { heldAccount } from '../../../packages/server/test/economy-rig';
 import { CANONICAL_VERSION } from '@wobble/shared/match';
 import { createTicketClient, type TicketClient } from '../../../src/app/online/match-ticket';
@@ -47,6 +47,7 @@ export async function economyRig(opts: { economyLive: boolean; matches?: boolean
     const fx = fixtureOf(name);
     const res = await app.inject({ method: 'POST', url: ROUTES.matchTicket.path, headers: { ...a.headers, 'content-type': 'application/json' }, payload: { ...request(fx), profileId, declared: DECLARED } });
     const ticket = res.json() as MatchTicket;
+    now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
     return { ticket, submission: submissionOf(fx), fx, version: CANONICAL_VERSION };
   }
   const ledgerRows = async (a: Held) => (await store.ledger.entries(a.id));
