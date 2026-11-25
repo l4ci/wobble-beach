@@ -36,4 +36,6 @@ export type { SeasonId } from '../../src/data/seasons';
 export { ACH_TIERS, achTier, achTierGold, ownedCounts } from '../../src/data/achievement-tiers';
 export type { AchievementTiers } from '../../src/data/achievement-tiers';
 // The tournament podium (#1346 T6): the server books the winner's award with the client's own rule.
-export { tournamentAward } from '../../src/profile/economy';
+export { levelRewards, tournamentAward } from '../../src/profile/economy';
+// The reconciliation report (#1513) puts the level gold of the server's XP into the client's own level frame.
+export { levelFor } from '../../src/profile/level';
