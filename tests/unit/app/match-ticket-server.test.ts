@@ -9,6 +9,7 @@ import { decodeFrames } from '../../fixtures/conformance/conformance';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { replayMatch } from '../../../src/sim/replay';
 import { createMatchSeat, createTicketClient, type MatchSeat, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
+import { createAccountRequests } from '../../../src/app/account-request';
 
 // The client half of #1078 slice 5 against the real match routes (#1329): seat 0 takes a ticket, seat 1 joins it, both feed
 // the confirmed frames of a recorded online match one at a time, checkpoint, upload and read the server's verdict.
@@ -50,7 +51,7 @@ async function rig() {
   closers.push(() => app.close());
   const seat = async (name: string) => {
     const a = await login(app, store, auth.token, name);
-    const client = createTicketClient({ origin: 'https://wobble-beach.gg', fetch: fetchVia(app, a), auth: { identity: () => ({ accountId: name, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer } });
+    const client = createTicketClient({ api: createAccountRequests({ origin: 'https://wobble-beach.gg', fetch: fetchVia(app, a), identity: () => ({ accountId: name, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer }) });
     return { a, client };
   };
   const status = async (a: Account, id: string) => (await app.inject({ method: 'GET', url: routePath(ROUTES.matchStatus.path, { id }), headers: a.headers })).json() as { status: string; verdict?: { status: string; result?: Record<string, unknown> } };

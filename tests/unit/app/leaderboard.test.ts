@@ -4,30 +4,26 @@ import type { AccountSession } from '../../../src/ui/contracts/account';
 import type { LeaderboardScreenState } from '../../../src/ui/contracts/leaderboard';
 import { LEADERBOARD_CACHE_MS } from '../../../packages/server/src/leaderboard';
 import type { LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
+import { memoryAccount, replyOf } from './memory-account';
 
 const session: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
 const row = (rank: number, name: string, extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>
   ({ rank, name, country: 'DE', rating: 1600 - rank, games: 30, provisional: false, you: false, ...extra });
 const top = [row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy', { provisional: true })];
-interface Req { method: string; path: string; headers: Record<string, string> }
 type Reply = { status: number; body?: unknown } | 'throw';
 
-/** A fake account API that answers `GET /leaderboard` with the given replies in order (the last one repeats). */
-function rig(opts: { signedIn?: boolean; device?: string | null; origin?: string | null; replies?: Reply[] } = {}) {
+/** An in-memory account adapter that answers `GET /leaderboard` with the given replies in order (the last one repeats); `api: false` is no account API. */
+function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; replies?: Reply[] } = {}) {
   const st = { session: opts.signedIn === false ? null : session, device: opts.device === undefined ? 'device' : opts.device, pageHidden: false };
   const visibility: Array<() => void> = [];
   const replies = opts.replies ?? [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000 } }];
-  const requests: Req[] = [];
-  const fetch = (async (url: string, init: RequestInit) => {
-    requests.push({ method: init.method ?? 'GET', path: new URL(url, 'https://x.test').pathname, headers: init.headers as Record<string, string> });
+  const { api, requests } = memoryAccount(() => {
     const r = replies[Math.min(requests.length - 1, replies.length - 1)];
-    if (r === 'throw') throw new TypeError('network down');
-    return new Response(JSON.stringify(r.body ?? {}), { status: r.status });
-  }) as unknown as typeof globalThis.fetch;
+    return r === 'throw' ? replyOf(0) : replyOf(r.status, r.body ?? {});
+  }, () => !!st.session && !!st.device);
   let changes = 0;
   const svc = createLeaderboard({
-    origin: opts.origin === undefined ? '/api' : opts.origin, fetch,
-    deviceToken: () => st.device, session: () => st.session, changed: () => { changes++; },
+    api: opts.api === false ? null : api, changed: () => { changes++; },
     pageHidden: () => st.pageHidden, onVisibilityChange: fn => { visibility.push(fn); },
     setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => { clearInterval(id); },
   });
@@ -39,7 +35,7 @@ const ok = (body: LeaderboardReply): Reply[] => [{ status: 200, body }];
 
 describe('leaderboard service (#1334)', () => {
   it('is off without an account API and requests nothing', async () => {
-    const r = rig({ origin: null });
+    const r = rig({ api: false });
     await r.svc.refresh();
     expect(r.requests).toEqual([]);
     expect(r.svc.view()).toEqual({ status: 'off', reply: null });
@@ -56,12 +52,10 @@ describe('leaderboard service (#1334)', () => {
     expect(r.requests).toEqual([]);
     expect(r.svc.view().status).toBe('signin');
   });
-  it('reads GET /leaderboard with the Bearer device header', async () => {
+  it('reads GET /leaderboard', async () => {
     const r = rig();
     await r.svc.refresh();
-    expect(r.requests).toHaveLength(1);
-    expect(r.requests[0]).toMatchObject({ method: 'GET', path: '/api/leaderboard' });
-    expect(r.requests[0].headers).toMatchObject({ Authorization: 'Bearer device' });
+    expect(r.requests).toEqual([{ method: 'GET', path: '/leaderboard', body: null }]);
   });
   it('is loading while the first read is in flight, then ready', async () => {
     const r = rig();
@@ -297,7 +291,7 @@ describe('leaderboard reload of the open screen (#1414, #1438)', () => {
     expect(r.reads()).toBe(2);
   });
   it('without an account API open reads nothing and starts no reload', async () => {
-    const r = opened({ origin: null });
+    const r = opened({ api: false });
     await r.tick(3 * LEADERBOARD_RELOAD_MS);
     expect(r.reads()).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
