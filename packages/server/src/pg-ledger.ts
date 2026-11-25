@@ -106,10 +106,11 @@ export function pgLedgerStore(pool: pg.Pool): LedgerStore {
       return (await pool.query<EntryRow>('SELECT * FROM ledger_entries WHERE account_id=$1 ORDER BY id', [accountId])).rows.map(entryOf);
     },
     // One statement, so the sums, the items and the count come from the same snapshot; the index (account_id, profile_id, id)
-    // bounds it to the profile's rows. Bought items in the order of their first purchase, as `profileEconomyOf`.
+    // bounds it to the profile's rows. Bought items in the order of their first purchase, as `profileEconomyOf`; a `held` row
+    // (#1445) was never paid and counts nowhere.
     async profileEconomy(accountId, profileId) {
       const r = await pool.query<{ gold: string; xp: string; revision: string; owned: string[] }>(
-        `WITH e AS (SELECT id, gold, xp, source, item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2)
+        `WITH e AS (SELECT id, gold, xp, source, item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source <> 'held')
          SELECT (SELECT COALESCE(SUM(gold),0) FROM e) AS gold, (SELECT COALESCE(SUM(xp),0) FROM e) AS xp, (SELECT COUNT(*) FROM e) AS revision,
                 (SELECT COALESCE(ARRAY_AGG(item_id ORDER BY first), '{}') FROM (SELECT item_id, MIN(id) AS first FROM e WHERE source='purchase' AND item_id IS NOT NULL GROUP BY item_id) o) AS owned`,
         [accountId, profileId]);

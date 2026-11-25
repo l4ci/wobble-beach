@@ -50,12 +50,15 @@ export interface LedgerStore {
 
 export interface ProfileEconomy { gold: number; xp: number; owned: string[]; revision: number }
 
-/** The live view of one profile from rows in booking order: the memory store's read, and the model the SQL read follows. */
+/**
+ * The live view of one profile from rows in booking order: the memory store's read, and the model the SQL read follows. A
+ * `held` row (#1445) records gold that was never paid, so it counts nowhere: not in the sums, not in the revision.
+ */
 export function profileEconomyOf(entries: readonly LedgerEntry[], profileId: string): ProfileEconomy {
   let gold = 0, xp = 0, revision = 0;
   const owned: string[] = [];
   for (const e of entries) {
-    if (e.profileId !== profileId) continue;
+    if (e.profileId !== profileId || e.source === 'held') continue;
     gold += e.gold; xp += e.xp; revision++;
     if (e.source === 'purchase' && e.itemId !== undefined && !owned.includes(e.itemId)) owned.push(e.itemId);
   }
