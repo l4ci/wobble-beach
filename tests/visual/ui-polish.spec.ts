@@ -183,10 +183,12 @@ test('the result board opens with the shared board transition at the panel token
   const opening = await page.evaluate(() => {
     const host = document.getElementById('gameover')!;
     host.hidden = false;
-    const token = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-panel'));
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--motion-panel').trim();
+    const token = raw.endsWith('ms') ? parseFloat(raw) : parseFloat(raw) * 1000;   // the browser may serialise 200ms as 0.2s
     const read = (el: Element) => el.getAnimations().map(a => {
       const effect = a.effect as KeyframeEffect, timing = effect.getTiming();
-      return { name: (a as CSSAnimation).animationName, duration: Number(timing.duration), delay: Number(timing.delay), easing: timing.easing,
+      // A CSS animation keeps its timing function on the keyframes; the effect's own easing stays linear.
+      return { name: (a as CSSAnimation).animationName, duration: Number(timing.duration), delay: Number(timing.delay), easing: effect.getKeyframes()[0]?.easing ?? timing.easing,
         scale: effect.getKeyframes().map(f => (f as Record<string, unknown>).scale ?? null), transform: effect.getKeyframes().map(f => f.transform ?? null) };
     });
     return { token, host: read(host), board: read(host.querySelector('.board')!) };
