@@ -22,6 +22,13 @@ export interface AccountSaveStore {
  * section never yields.
  */
 export type SaveFence = (collection: AccountCollection) => AccountCollection;
+/**
+ * A fenced write whose result equals the stored save changes nothing, so it keeps the revision (#1347 T2): a live client whose
+ * own protected fields differ from the server's would otherwise bump the revision on every pass and give other devices a
+ * conflict. Only with a fence; without one every write bumps as before.
+ */
+export const fencedNoChange = (fence: SaveFence | undefined, next: AccountCollection, stored: AccountCollection): boolean =>
+  fence !== undefined && JSON.stringify(next) === JSON.stringify(stored);
 export function checkCollectionQuota(collection: AccountCollection, limits: AccountSaveLimits): void {
   if (collection.length > limits.maxDocs || Buffer.byteLength(JSON.stringify(collection)) > limits.maxBytes) throw new QuotaError('account collection quota exceeded');
 }

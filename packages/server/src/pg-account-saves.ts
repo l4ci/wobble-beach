@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { withAccountTransaction } from './pg-account-transaction';
 import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSaveKnown, type AccountSavePoll } from '@wobble/shared';
-import { AccountSaveError, adoptAccountBases, nextAccountBases, assertRevision, checkCollectionQuota, type AccountBases, type AccountProof, type AccountSaveStore } from './account-save-store';
+import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, assertRevision, checkCollectionQuota, type AccountBases, type AccountProof, type AccountSaveStore } from './account-save-store';
 
 export interface AccountTransactionOptions { beforeAccountCommit?: (operation:string,accountId:string,deviceId:string)=>Promise<void> }
 interface Locked { deviceRevision:number; linked:boolean; account:AccountSave|null; bases:AccountBases }
@@ -48,7 +48,9 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
    await client.query('UPDATE devices SET account_id=$2 WHERE id=$1',[device,proof.accountId]);return result;
   });},
   write(proof,device,sent,revision,limits,fence){return transaction(proof,device,'write',true,async(client,state)=>{
-   if(!state.account)throw new AccountSaveError('conflict');assertRevision(state.account.revision,revision);const collection=fence?fence(sent):sent;checkCollectionQuota(collection,limits);const bases=nextAccountBases(state.bases,collection,proof.now());return put(client,proof.accountId,collection,revision+1,bases);
+   if(!state.account)throw new AccountSaveError('conflict');assertRevision(state.account.revision,revision);const collection=fence?fence(sent):sent;
+   if(fencedNoChange(fence,collection,state.account.collection))return state.account;
+   checkCollectionQuota(collection,limits);const bases=nextAccountBases(state.bases,collection,proof.now());return put(client,proof.accountId,collection,revision+1,bases);
   });},
  };
 }

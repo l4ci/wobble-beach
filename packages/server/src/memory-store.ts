@@ -14,7 +14,7 @@ import { memoryBracketBook, memoryTournamentStore } from './tournaments';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
-import { AccountSaveError, adoptAccountBases, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
+import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
 import { wins } from '@wobble/shared';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
@@ -152,7 +152,9 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
       async write(proof,device,sent,revision,limits,fence) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device,true);const account=saved(proof.accountId);
-        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);const collection=fence?fence(sent):sent;checkCollectionQuota(collection,limits);
+        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);const collection=fence?fence(sent):sent;
+        if(fencedNoChange(fence,collection,account.collection))return clone(account);
+        checkCollectionQuota(collection,limits);
         const bases=nextAccountBases(growthBases.get(proof.accountId)??{},collection,proof.now());
         const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);return clone(result);
       },
