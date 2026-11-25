@@ -20,6 +20,8 @@ export const trScreens = {
   "screens.common.close": "Kapat",
   "screens.common.yourGold": "Altının",
   "screens.common.gold": "{n} altın",
+  "screens.menu.goldPending": "+{n} bekliyor",
+  "screens.menu.resultNotBooked": "Bir sonuç kaydedilemedi",
   "screens.common.color": "Renk",
   "screens.common.input": "Kontrol",
   "screens.common.country": "Ülke",

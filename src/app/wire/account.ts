@@ -1,4 +1,4 @@
-import { getLang } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { createAccountNudge } from '../account-nudge';
 import { createAdminService } from '../admin-service';
 import { accountApiOrigin, takeAccountLinks } from '../account-service';
@@ -9,6 +9,11 @@ import { createBoardEntry } from '../board-entry';
 import { createLeaderboard, type LeaderboardService } from '../leaderboard';
 import { createRating, type RatingCache } from '../rating';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
+import type { EconomyService } from '../economy-service';
+import type { ResultQueue } from '../result-queue';
+import { createServerEconomy } from '../server-economy';
+import { localStorageKv } from '../../storage/local-storage-repository';
+import { toast } from '../../ui/components/toast';
 import { createSaveConflictGate } from '../save-conflict-gate';
 import type { VisitGroup } from './visits';
 import type { DestinationState } from '../navigation/wire';
@@ -30,6 +35,10 @@ export interface AccountGroup {
   account: { ready: boolean };
   /** The match ticket routes (#1329); null without an account API. */
   matchTickets: TicketClient | null;
+  /** The server's economy of the signed-in account (#1346); null without an account API. */
+  economy: EconomyService | null;
+  /** Finished matches whose log the server has not taken yet; null without an account API. */
+  resultQueue: ResultQueue | null;
 }
 
 interface AccountInputs {
@@ -112,7 +121,26 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     origin: http.origin, fetch: http.fetch,
     auth: { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null },
   });
-  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets };
+  let economy: EconomyService | null = null, resultQueue: ResultQueue | null = null;
+  if (http.origin !== null && matchTickets) {
+    const session = () => identity.view.session;
+    const { economy: svc, queue } = createServerEconomy({
+      kv: localStorageKv(), origin: http.origin, fetch: http.fetch, client: matchTickets, session, deviceToken: () => accountCloud?.deviceSecret() ?? null,
+      now: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
+      changed: () => { h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton(); },
+      notBooked: () => toast(t('screens.menu.resultNotBooked')),
+    });
+    economy = svc; resultQueue = queue;
+    const hook = h.core.economyHook;
+    if (hook) {
+      hook.live = id => svc.live(id); hook.xp = id => svc.view(id)?.xp ?? null;
+      hook.activated = id => { void svc.refresh(id); }; hook.dropped = id => queue.dropProfile(id);
+    }
+    // A sign-in, a sign-out or an account switch: the queue of the new account drains and its economy is read.
+    identity.subscribe(() => { void queue.drain(); if (S.profile) void svc.refresh(S.profile.id); });
+    if (typeof window !== 'undefined') window.addEventListener('online', () => { void queue.drain(); });
+  }
+  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets, economy, resultQueue };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */
@@ -125,5 +153,8 @@ export async function startAccount(group: AccountGroup, h: AccountStartInputs): 
   await identity.settled();
   account.ready = true; h.mainMenu.render();
   void group.board.sync();
+  // The account is known: results left from an earlier visit go out and the active profile's economy is read.
+  void group.resultQueue?.drain();
+  if (h.core.host.S.profile) void group.economy?.refresh(h.core.host.S.profile.id);
   if (h.dest.pendingAdmin) { const url = h.dest.pendingAdmin; h.dest.pendingAdmin = null; history.replaceState(history.state, '', url); h.navigation.resume(); }
 }

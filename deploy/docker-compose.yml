@@ -104,6 +104,8 @@ services:
       PG_LOCK_TIMEOUT_MS: ${PG_LOCK_TIMEOUT_MS:-}
       # Match-Tickets und Ergebnisprüfung (#1078, dunkel): nur "1" schaltet die Routen ein; leer = aus (404).
       MATCH_VERIFY: ${MATCH_VERIFY:-}
+      # Serverwirtschaft (#1346, dunkel): nur "1" liefert Gold und XP aus dem Schattenbuch; leer = { live: false }. Erst bei der Umstellung (#1347) setzen.
+      ECONOMY_LIVE: ${ECONOMY_LIVE:-}
       # Optional Limits (leer = Standard, siehe docs/deploy.md und packages/server/src/config.ts).
       # SIGNAL_BUILD_IDS setzt deploy/deploy.sh bei jedem Deployment auf die Build-ID des Clients.
       SIGNAL_BUILD_IDS: ${SIGNAL_BUILD_IDS:-}

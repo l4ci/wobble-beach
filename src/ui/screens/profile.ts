@@ -1,4 +1,5 @@
 import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
+import type { EconomyPorts } from '../contracts/economy';
 import type { ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import type { BoardUi } from '../contracts/board';
@@ -140,6 +141,8 @@ export interface ProfileHandle extends ScreenHandle {
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ProfilePorts extends AccountPorts {
+  /** The server's numbers while its economy is live (#1346). */
+  economy?: EconomyPorts;
   board?: BoardUi;
   leaderboard?: LeaderboardUi;
   router: Pick<ScreenRouter, 'show'>;
@@ -171,7 +174,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     $('pf-head').style.display = on ? '' : 'none';
     if (!on) return;
     const rank = profileRank(ctx.leaderboard?.view() ?? null, ctx.board?.view().boardProfileId ?? null, s.profile!.id);
-    const head = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0, rank);
+    const head = profileHeader(s.profile!, ctx.economy?.shown(s.profile!.id)?.xp ?? s.stats[s.profile!.id]?.xp ?? 0, rank);   // the server's XP while its economy is live (#1346)
     // Identical markup keeps its nodes (a leaderboard refresh re-renders the header): WebKit drops a click whose pressed node was replaced.
     if (head !== shownHead) { shownHead = head; $('pf-head').innerHTML = head; }
   }

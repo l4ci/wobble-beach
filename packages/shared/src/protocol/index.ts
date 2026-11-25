@@ -7,6 +7,7 @@ export * from './rating';
 export * from './leaderboard';
 export * from './match';
 export * from './shop';
+export * from './economy';
 export * from './routes';
 export * from './ice';
 export * from './admin';

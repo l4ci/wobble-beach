@@ -22,6 +22,8 @@ export const plScreens = {
   'screens.common.close': "Zamknij",
   'screens.common.yourGold': "Twoje złoto",
   'screens.common.gold': "Złoto: {n}",
+  'screens.menu.goldPending': "+{n} oczekuje",
+  'screens.menu.resultNotBooked': "Nie udało się zaksięgować wyniku",
   'screens.common.color': "Kolor",
   'screens.common.input': "Sterowanie",
   'screens.common.country': "Kraj",
