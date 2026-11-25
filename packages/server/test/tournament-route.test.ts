@@ -122,13 +122,14 @@ describe('tournament podium route', () => {
 
   it('answers each refusal with its own code and books nothing', async () => {
     const r = await setup(), a = await r.account('tp-refuse');
-    const bracketId = await r.bracket(a), other = await r.bracket(a);
-    const open = await r.ticket(a, { profiles: ['p1', null] }, bracketId, false);
+    const bracketId = await r.bracket(a), other = await r.bracket(a), openBracket = await r.bracket(a);
+    // The open ticket has a bracket of its own: in `bracketId` it would be a ticket of p1 that the other claims leave out.
+    const open = await r.ticket(a, { profiles: ['p1', null] }, openBracket, false);
     const lost = await r.ticket(a, { profiles: [null, 'p1'] }, bracketId);
     const won = await r.ticket(a, { profiles: ['p1', null] }, bracketId);
     const cases: [unknown, number, unknown][] = [
       [{ profileId: 'ghost', bracketId, matches: [{ ticketId: won, winnerSide: 0 }] }, 400, { error: 'unknown-profile' }],
-      [{ profileId: 'p1', bracketId, matches: [{ ticketId: open, winnerSide: 0 }] }, 409, { error: 'unsettled' }],
+      [{ profileId: 'p1', bracketId: openBracket, matches: [{ ticketId: open, winnerSide: 0 }] }, 409, { error: 'unsettled' }],
       [{ profileId: 'p1', bracketId, matches: [{ ticketId: lost, winnerSide: 0 }] }, 422, { error: 'refused' }],
       [{ profileId: 'p1', bracketId, matches: [{ ticketId: won, winnerSide: 1 }] }, 422, { error: 'refused' }],
       [{ profileId: 'p2', bracketId, matches: [{ ticketId: won, winnerSide: 0 }] }, 422, { error: 'refused' }],
