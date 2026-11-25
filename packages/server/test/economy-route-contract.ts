@@ -7,7 +7,7 @@ import type { Account } from './match-http';
 // The economy read route (#1346 T3) on memory (economy-route.test.ts) and PostgreSQL (economy-route.int.test.ts).
 type App = Awaited<ReturnType<typeof buildApp>>;
 /** One booked ledger row of (account, profile): a purchase carries its item. */
-export interface Booked { source: 'match' | 'level' | 'purchase'; gold: number; xp: number; itemId?: string }
+export interface Booked { source: 'match' | 'level' | 'purchase' | 'held'; gold: number; xp: number; itemId?: string }
 export interface EconomyRig {
   app: App;
   /** A signed-in account whose collection holds the live profiles `ids` (default `p1`). */
@@ -57,6 +57,12 @@ export function economyRouteContract(name: string, make: MakeEconomyRig): void {
         { source: 'match', gold: 5, xp: 3 },
       ]);
       expect((await read(r, a)).json()).toEqual({ live: true, gold: -15, xp: 3, owned: ['hat:b', 'hat:a'], revision: 3 });
+    });
+
+    it('leaves held match gold out: a held row (#1445) is never paid, so it adds no gold, no XP and no revision', async () => {
+      const r = await make({ economyLive: true }), a = await r.account('econ-held');
+      await r.book(a.id, 'p1', [{ source: 'match', gold: 30, xp: 40 }, { source: 'held', gold: 500, xp: 300 }]);
+      expect((await read(r, a)).json()).toEqual({ live: true, gold: 30, xp: 40, owned: [], revision: 1 });
     });
 
     it('answers a held profile without bookings with zeros and revision 0', async () => {
