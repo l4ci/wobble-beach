@@ -38,6 +38,24 @@ export function quoteSet(setId: string, owned: readonly string[], version: numbe
   return { kind: 'ok', price: setPrice(missing.map(p => p.item!.price)), missing: missing.map(p => p.id), seasons };
 }
 
+/** The set a sold part belongs to (#1511); null for a part of no set. Parts belong to one set at most (catalogue test). */
+const SET_OF: ReadonlyMap<string, string> = new Map(COSMETIC_SETS.flatMap(s => s.items.map(id => [id, s.id] as const)));
+export const setOfItem = (itemId: string): string | null => SET_OF.get(itemId) ?? null;
+/** The parts of a set in set order; empty for an unknown set. */
+export const setParts = (setId: string): readonly string[] => SETS.get(setId) ?? [];
+
+/**
+ * How a set booking spreads the set price `total` over its parts' entries (#1511): in proportion to the single `prices`,
+ * rounded down, the remainder on the first part. The shares sum to `total`; every part pays at least 1 gold for every set and
+ * owned subset of the catalogue (catalogue test), as the ledger's purchase check demands.
+ */
+export function splitSetPrice(prices: readonly number[], total: number): number[] {
+  const full = prices.reduce((a, b) => a + b, 0);
+  const shares = prices.map(p => Math.floor(p * total / full));
+  shares[0]! += total - shares.reduce((a, b) => a + b, 0);
+  return shares;
+}
+
 const HOUR = 3_600_000;
 /** Time zones in use run from UTC-12 to UTC+14. */
 const ZONES = { west: -12, east: 14 } as const;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
-import { startRun } from '../../../src/tournament/run';
+import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
 import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentOverlay, type TournamentOverlayPorts } from '../../../src/ui/screens/tournament-overlay';
 import { fakeDom } from './fake-dom';
@@ -28,9 +28,12 @@ function ports() {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** The fake DOM ignores markup attributes: the question box starts hidden, as its `hidden` attribute says. */
+function dom() { const d = fakeDom(); d.get('t-abort-box').hidden = true; return d; }
+
 describe('tournament overlay mount', () => {
   it('mounts hidden-able and shows the bracket with an enabled start button', () => {
-    const d = fakeDom(), p = ports();
+    const d = dom(), p = ports();
     const screen = mountTournamentOverlay(p.ctx);
     expect(screen.def.primary).toBe('t-go');
     screen.show();
@@ -38,12 +41,53 @@ describe('tournament overlay mount', () => {
     expect(d.get('t-bracket').innerHTML).toContain('Ann');
     expect((d.get('t-go') as unknown as { disabled: boolean }).disabled).toBe(false);
   });
-  it('start leaves the overlay and starts the game; abort leaves the tournament', () => {
-    const d = fakeDom(), p = ports();
+  it('start leaves the overlay and starts the game', () => {
+    const d = dom(), p = ports();
     mountTournamentOverlay(p.ctx).show();
     d.get('t-go').onclick!();
     expect(p.hide).toHaveBeenCalledWith('tour');
     expect(p.newGame).toHaveBeenCalledOnce();
+  });
+  // #1204 T7 (#1203 choice 6): Abbrechen in a running tournament asks first, in the board footer; the red button waits 5 s.
+  it('abort in a running tournament asks first and ends it only after the countdown', () => {
+    vi.useFakeTimers();
+    try {
+      const d = dom(), p = ports();
+      mountTournamentOverlay(p.ctx).show();
+      d.get('t-abort').onclick!();
+      expect(p.leaveTournament).not.toHaveBeenCalled();
+      expect(d.get('t-abort-box').hidden).toBe(false);
+      expect(d.get('t-go').hidden).toBe(true);
+      expect(d.get('t-go').disabled).toBe(true);
+      const go = d.get('t-abort-go');
+      go.fire('click');
+      expect(p.leaveTournament).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(5000);
+      go.fire('click');
+      expect(p.hide).toHaveBeenCalledWith('tour');
+      expect(p.leaveTournament).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+  it('the back button of the question returns to the bracket and the tournament goes on', () => {
+    vi.useFakeTimers();
+    try {
+      const d = dom(), p = ports();
+      mountTournamentOverlay(p.ctx).show();
+      d.get('t-abort').onclick!();
+      d.get('t-abort-cancel').fire('click');
+      expect(d.get('t-abort-box').hidden).toBe(true);
+      expect(d.get('t-abort').hidden).toBe(false);
+      expect(d.get('t-go').hidden).toBe(false);
+      expect(d.get('t-go').disabled).toBe(false);
+      expect(p.leaveTournament).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+  it('a finished tournament leaves at once', () => {
+    const d = dom(), p = ports();
+    nextMatch(p.tour);
+    recordResult(p.tour, { winIdx: 0, score: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 4, rally: 3, smashes: [1, 0], faults: [0, 1], touches: [9, 8] } });
+    expect(p.tour.stage).toBe('done');
+    mountTournamentOverlay(p.ctx).show();
     d.get('t-abort').onclick!();
     expect(p.leaveTournament).toHaveBeenCalledOnce();
   });

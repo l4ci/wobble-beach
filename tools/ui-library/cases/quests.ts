@@ -24,6 +24,8 @@ function board(profile: string): QuestState {
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
   const [{ mountQuestPanel }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
+  // #1346 slice 4: the server pays this profile's quests and cannot be reached; the screen only reads the mode.
+  if (phase === 'claim-offline') ctx.economy = { shown: () => null, mode: () => 'offline' };
   if (phase.startsWith('countdown-')) {
     // Pinned clock: hours left before the daily or weekly reset, so the normal and red states are fixed.
     const left = { 'countdown-daily': 5.5, 'countdown-daily-red': 2.5, 'countdown-weekly': 50.5, 'countdown-weekly-red': 10.5 }[phase]!;
@@ -36,9 +38,9 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   const profileStates = new Map<string, QuestState>([['p-ada', state]]);
   for (const p of [state.daily, state.weekly]) {
     for (const q of p.quests) {
-      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['claimable', 'complete-pending', 'credited', 'home-all-done', 'home-pending', 'help-completed'].includes(phase) ? q.target : 0;
+      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['claimable', 'claim-offline', 'complete-pending', 'credited', 'home-all-done', 'home-pending', 'help-completed'].includes(phase) ? q.target : 0;
       // A claimable quest (#1408) is finished without a receipt; every other finished fixture row is paid.
-      if (q.progress === q.target && phase !== 'claimable') {
+      if (q.progress === q.target && phase !== 'claimable' && phase !== 'claim-offline') {
         q.receipt = `quest:${q.id}`;
       }
     }
@@ -232,6 +234,7 @@ export const questCases: LibraryCase[] = [
           } }]
         : phase === 'participants' ? [{ state: phase, selector: '#quest-profile option[value="p-bo"]' }]
           : phase === 'reset-archived' ? [{ state: phase, selector: '#m-quests-screen .quest-previous' }]
+            : phase === 'claim-offline' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row][data-quest-status="claimable"] button.ach-claim[data-quest-claim]:disabled[title][aria-label]' }]
             : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-help .helpbtn' }]
               : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]

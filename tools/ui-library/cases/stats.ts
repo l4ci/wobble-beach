@@ -19,13 +19,15 @@ const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, cap
 
 /** The mounted handle, so a state act can reopen the screen from the other origin. */
 let handle: StatsHandle | null = null;
-async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void): Promise<void> {
+async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false): Promise<void> {
   const [{ mountStats }, model] = await Promise.all([import('../../../src/ui/screens/stats'), screenModel(fixture, { profile: true, ...options })]);
   const profile = model.ctx.session.profile;
   if (shape && profile) shape(model.ctx.session.stats[profile.id]);
   // The shape can raise tiers; unless the case asks for open claims they count as claimed, like the screenModel default.
   if (shape && profile && !options.openClaims) settleClaims(model.ctx.session.stats[profile.id], profile);
-  handle = mountStats(document.getElementById('cardwrap')!, model.ctx, origin => fixture.emit({ name: 'stats.back', value: origin }));
+  // #1346 slice 4: the server owns this profile's economy and cannot be reached; the screen only reads the mode.
+  const ctx = offline ? { ...model.ctx, economy: { shown: () => null, mode: () => 'offline' as const } } : model.ctx;
+  handle = mountStats(document.getElementById('cardwrap')!, ctx, origin => fixture.emit({ name: 'stats.back', value: origin }));
   model.ctx.router.register(handle.def, handle.el);
   handle.show(from, tab);
 }
@@ -67,6 +69,14 @@ export const stats: LibraryCase[] = [
       { state: 'claim-focus', selector: '#pf-ach button[data-claim="smashes"]', focused: true, absent: '#pf-ach [data-claim="touches"]', act: () => { document.querySelector<HTMLButtonElement>('#pf-ach button[data-claim="touches"]')!.focus(); click('#pf-ach button[data-claim="touches"]'); } },
       { state: 'pause-no-claim', selector: '#pf-ach .achr[data-ach="wins"] .mark', absent: '#pf-ach .ach-claim', act: reopen('pause', 'ach') },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.goldEarned = 600; }),
+  },
+  {
+    ...meta, id: 'stats-achievement-claim-offline', title: 'Stats · achievement claim without a connection',
+    description: `#1346: the server pays the rewards of this profile and cannot be reached. The claim button stays, disabled, with the amount; its title and accessible name add "Needs a connection". Nothing is queued. ${NOTE}`,
+    states: ['claim-offline'],
+    expectations: [
+      { state: 'claim-offline', selector: '#pf-ach .achr.claimable[data-ach="wins"] button.ach-claim[data-claim="wins"]:disabled[title][aria-label] .gold-icon + span', text: '70' },
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.goldEarned = 600; }, true),
   },
   {
     ...meta, id: 'stats-achievement-filter', title: 'Stats · achievement filter',

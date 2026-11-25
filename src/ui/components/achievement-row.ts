@@ -20,7 +20,7 @@ const LOCK = '<svg class="lk" viewBox="0 0 16 16" aria-hidden="true"><rect x="3"
  * a running preview). The button is compact (coin and amount, so a phone row keeps its title whole); its aria-label
  * carries the full wording. It has `data-claim` with the achievement id; the screen delegates the click.
  */
-export interface AchievementRowOpts { gold?: boolean; claim?: boolean }
+export interface AchievementRowOpts { gold?: boolean; claim?: boolean; /** The server pays this profile and cannot be reached (#1346): the claim button stays, disabled, and says why. */ offline?: boolean }
 export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: OwnedCounts, opts: AchievementRowOpts = {}): string {
   const tier = achTier(ac, st, owned), tiers = ac.tiers, maxed = tier >= tiers.length;
   if (ac.hidden && tier === 0) {
@@ -42,7 +42,7 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const reached = tier > 0;
   const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned) : 0;
   const end = open > 0
-    ? `<button type="button" class="ach-claim" data-claim="${ac.id}" aria-label="${esc(t('screens.ach.claimAria', { gold: open, name: ac.name }))}">${GOLD_COIN}<span aria-hidden="true">${open}</span></button>`
+    ? `<button type="button" class="ach-claim" data-claim="${ac.id}"${opts.offline ? ` disabled title="${esc(t('screens.shop.needsConnection'))}"` : ''} aria-label="${esc(t('screens.ach.claimAria', { gold: open, name: ac.name }) + (opts.offline ? `. ${t('screens.shop.needsConnection')}` : ''))}">${GOLD_COIN}<span aria-hidden="true">${open}</span></button>`
     : `<span class="mark" role="img" aria-label="${t(reached ? 'screens.ach.markDone' : 'screens.ach.markLocked')}">${reached ? CHECK : LOCK}</span>`;
   return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${esc(ac.name)} · ${esc(sub)}${tierGold}</small>${bar}</div>${end}</div>`;
 }
