@@ -78,6 +78,8 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
       h.profileScreens.profileScreen.renderHead();
     },
+    pageHidden: () => document.hidden, onVisibilityChange: fn => document.addEventListener('visibilitychange', fn),
+    setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => clearInterval(id),
   });
   const rating = createRating({ origin: http.origin, fetch: http.fetch, deviceToken: () => accountCloud?.deviceSecret() ?? null, session: () => identity.view.session });
   // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).

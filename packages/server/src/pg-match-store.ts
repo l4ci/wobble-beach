@@ -156,7 +156,8 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         if (t.profileId !== null && !(await holdsProfile(client, proof.accountId, t.profileId))) return { kind: 'unknown-profile' as const };
         // The account row is locked by the transaction, so concurrent issues of one account count one after the other.
-        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2", [proof.accountId, t.issuedAt]);
+        // Local and online tickets have separate caps (`sameCap`).
+        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [proof.accountId, t.issuedAt, t.mode === 'online']);
         if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
         await client.query(
           'INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
@@ -186,7 +187,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       if (host.proof.accountId === guest.proof.accountId) return Promise.resolve({ kind: 'same-account' as const });
       return withAccountsTransaction(pool, [host, guest], async client => {
         for (const seat of [host, guest]) if (seat.profileId !== null && !(await holdsProfile(client, seat.proof.accountId, seat.profileId))) return { kind: 'unknown-profile' as const };
-        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2", [host.proof.accountId, t.issuedAt]);
+        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [host.proof.accountId, t.issuedAt, t.mode === 'online']);
         if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
         const h = declaredCopy(host.declared), g = declaredCopy(guest.declared);
         await client.query(

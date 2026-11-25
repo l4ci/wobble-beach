@@ -8,6 +8,7 @@ import type { SeasonId } from '../data/seasons';
 import { levelFor } from '../profile/economy';
 import { newMatchState, resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { seededRng, type Rng } from '../sim/rng';
+import { checksumMatch } from '../sim/checksum';
 import { restoreMatch, snapshotMatch } from '../sim/snapshot';
 import { ReplayRecorder } from './replay-recorder';
 import { countryCode } from '../data/countries';
@@ -55,15 +56,23 @@ export interface SessionDeps {
   flashControlHint(humans: boolean): void;
   /** Profil, das auf dieser Seite spielt (null = keins). */
   profileOf(side: Side): Profile | null;
+  /** The server ticket the next local bot match plays on (#1346); only a `bot` match takes it. Null or absent: the match seeds itself from `rng`. */
+  ticket?: MatchTicketGrant | null;
+  /** A ticketed match is over: its input log and the checksum of the state after its last tick. Never called for an abandoned match. */
+  ticketEnded?(end: MatchTicketEnd): void;
 }
+
+/** What the server fixed for a match: the seed and the scene frame it starts on. */
+export interface MatchTicketGrant { id: string; seed: number; initialFrame: number }
+export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [InputFrame, InputFrame]>; checksum: number }
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
-export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay'>;
+export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay' | 'ticketEnded'>;
 /** Leaving a match for the main menu. */
 export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>;
 
@@ -142,11 +151,13 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   resetFaces(s.faces);
   resetCamera(s.camera);   // kein Umkleide-Zoom (auch kein Rück-Tween) im Match
   // Reset sim leftovers in place; retain the scene clock and record its starting frame.
-  const initialFrame = s.match.frame;
+  const ticket = s.mode === 'bot' && !s.attract ? deps.ticket ?? null : null;   // only a local bot match plays on a server ticket (#1346)
+  const initialFrame = ticket ? ticket.initialFrame : s.match.frame;
   restoreMatch(s.match, snapshotMatch(newMatchState(blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], [blobs[0].name, blobs[1].name])));
   s.match.frame = initialFrame;
-  s.localRng = seededRng(Math.floor(deps.rng.next() * 0x100000000));
+  s.localRng = seededRng(ticket ? ticket.seed : Math.floor(deps.rng.next() * 0x100000000));
   const seed = s.localRng.state() >>> 0;
+  s.ticketLog = ticket ? { id: ticket.id, frames: [] } : null;
   const recorder = deps.replay && !s.attract ? new ReplayRecorder() : null;   // the attract match records nothing
   // Metadata is completed below once skins and ball style have been assigned.
   const inputs = ruleInputs(s);
@@ -183,6 +194,8 @@ export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng'
 export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOverDeps): void {
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
   if (s.mode === 'online') s.replayRecorder = null;
+  const ticket = s.ticketLog; s.ticketLog = null;
+  if (ticket && s.mode === 'bot') deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum: checksumMatch(s.match) >>> 0 });
   if (s.replayRecorder) {
     const recorder = s.replayRecorder; s.replayRecorder = null;
     try { deps.replay?.save(recorder.finish(s.match)); }
@@ -227,7 +240,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   if (match.phase !== 'paused') { tickHud(hud); tickFaces(app.session.faces); }
   if (app.session.mode === 'online') {
     deps.sinks.trackOnlineStreak?.();
-    app.session.replayRecorder = null; app.session.localRng = null;
+    app.session.replayRecorder = null; app.session.localRng = null; app.session.ticketLog = null;
     for (const e of onlineMatch(app).tick(deps)) {
       if (e.kind === 'forfeit') deps.sinks.onOnlineForfeit?.(e.winner);
       else if (e.kind === 'afk') deps.sinks.onOnlineAfk?.(e.outcome);
@@ -241,6 +254,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
     const events = stepMatch(match, matchConfig(app), inputs, app.session.localRng ?? deps.rng);
     try { app.session.replayRecorder?.record(inputs, events, match); }
     catch (error) { replayFailed(app.session, error); }
+    app.session.ticketLog?.frames.push([{ ...inputs[0] }, { ...inputs[1] }]);
     deps.onEvents?.(events);
     handleSimEvents(events, deps.sinks);
   }
@@ -284,7 +298,7 @@ function enterMenu(app: AppState): void {
 /** Der eine Reset nach idle: Phase setzen, Positionen/Stände/Effekte zurück. */
 function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   const s = app.session;
-  s.replayRecorder = null; s.localRng = null;
+  s.replayRecorder = null; s.localRng = null; s.ticketLog = null;   // an abandoned ticket just expires: nothing is uploaded, nothing booked
   s.match.phase = phase; s.daytime = 'noon'; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
   clearZoom(s.hud); s.fxState.confetti.length = 0;
   // stepMatch kehrt in menu/tourney früh zurück: Kosmetik klingt dort nie ab, also hier auf Null.

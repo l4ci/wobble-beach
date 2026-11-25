@@ -58,7 +58,7 @@ const expectations: StateExpectation[] = [
   { state: 'ready', selector: SWITCH, attribute: ['aria-checked', 'false'] },
   { state: 'outside', selector: '.lb-list .lb-gap + .lb-row.you .lb-rank', text: '140', act: ready(mine(140)) },
   { state: 'outside', selector: '.lb-list .lb-gap + .lb-row.you .lb-rating', text: '1180' },
-  { state: 'no-entry', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meNoEntry', { rating: 1180 }), absent: '.lb-row.you', act: ready({ state: 'no-entry', rating: 1180, games: 9 }) },
+  { state: 'no-entry', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meNoEntry', { rating: 1180 }), absent: '.lb-row.you', act: ready({ state: 'no-entry', rating: 1180, games: 9, provisional: true }) },
   { state: 'no-entry', selector: '#lb-body .lb-me .lb-prov[title]', text: '?' },
   { state: 'unrated', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meUnrated'), absent: '.lb-row.you', act: ready({ state: 'unrated' }) },
   { state: 'tie', selector: '.lb-list .lb-row:nth-child(2) .lb-rank', text: '2', act: set('ready', reply({ state: 'unrated' }, [
@@ -89,6 +89,6 @@ export const leaderboardCases: LibraryCase[] = [
       { state: 'hidden', selector: SWITCH, attribute: ['aria-checked', 'true'] },
       { state: 'hidden', selector: '#lb-body .lb-me', absent: '.lb-me .lb-prov' },
     ],
-    mount: fixture => mount(fixture, true, { status: 'ready', reply: reply({ state: 'hidden', rating: 1234, games: 20 }) }),
+    mount: fixture => mount(fixture, true, { status: 'ready', reply: reply({ state: 'hidden', rating: 1234, games: 20, provisional: false }) }),
   },
 ];

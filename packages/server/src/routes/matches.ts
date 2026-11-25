@@ -94,6 +94,14 @@ async function withRating(deps: AppDeps, proof: AccountProof, device: string, t:
   return rating ? { ...v, rating } : v;
 }
 
+/**
+ * One line per refused result submission (#1469): the ticket id, the submitting seat and the reason only, never an account id,
+ * profile id or address. A refused log on an online ticket leaves it open, so `rating-unchanged` alone would miss it.
+ */
+export const logResultRejected = (ticket: string, seat: 0 | 1, reason: MatchRejectReason, log: (line: string) => void = line => console.info(line)): void => {
+  log(JSON.stringify({ event: 'result-rejected', ticket, seat, reason }));
+};
+
 export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
   const cfg = deps.matches;
   if (!cfg?.enabled) return undefined;
@@ -247,6 +255,10 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     }
     switch (res.kind) {
       case 'verdict': {
+        if (res.verdict.status === 'rejected') {
+          const t = await store.read(proof, device, id);
+          if (t) logResultRejected(id, t.accountId === proof.accountId ? 0 : 1, res.verdict.reason);
+        }
         const v = res.verdict.status === 'accepted' ? await withRating(deps, proof, device, await store.read(proof, device, id), res.verdict) : res.verdict;
         return reply.code(v.status === 'accepted' ? 200 : v.status === 'pending' ? 202 : 422).send(v);
       }

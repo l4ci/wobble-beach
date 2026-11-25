@@ -28,13 +28,13 @@ function fakeDom() {
 function leaderboard(enabled: boolean | null) {
   const dom = fakeDom();
   const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
-  const refresh = vi.fn(async () => {}), back = vi.fn();
+  const open = vi.fn(), back = vi.fn();
   const ctx = {
-    router: { show }, leaderboard: { view: () => ({ status: 'signin', reply: null }), refresh },
+    router: { show }, leaderboard: { view: () => ({ status: 'signin', reply: null }), refresh: vi.fn(async () => {}), open, close: vi.fn() },
     ...(enabled === null ? {} : { account: { view: { enabled } } }),
   } as unknown as LeaderboardPorts;
   const handle = mountLeaderboard(dom.root, ctx, back);
-  return { ...dom, handle, show, refresh, back };
+  return { ...dom, handle, show, open, back };
 }
 
 describe('leaderboard opener (#1388)', () => {
@@ -42,7 +42,7 @@ describe('leaderboard opener (#1388)', () => {
     const s = leaderboard(true);
     s.handle.show(from);
     expect(s.show).toHaveBeenCalledWith('m-leaderboard');
-    expect(s.refresh).toHaveBeenCalled();
+    expect(s.open).toHaveBeenCalled();
     expect(s.handle.from()).toBe(from);
     s.get('lb-back').fire('click');
     expect(s.back).toHaveBeenCalledExactlyOnceWith(from);
@@ -51,7 +51,7 @@ describe('leaderboard opener (#1388)', () => {
     const s = leaderboard(true);
     s.handle.show('play');
     s.handle.show('profile');
-    expect(s.refresh).toHaveBeenCalledTimes(2);
+    expect(s.open).toHaveBeenCalledTimes(2);
   });
   it('defaults to a direct opening', () => {
     const s = leaderboard(true);

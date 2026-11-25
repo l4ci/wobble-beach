@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, migrate, MigrationError } from '../src/db';
+import { LEDGER_SOURCES } from '../src/ledger';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required for the integration suite (pnpm test:int)');
@@ -497,6 +498,61 @@ describe('migration order of milestone M02 on production (021 and 022 after 024-
   });
 });
 
+describe('migration 029 (achievement claims)', () => {
+  /** The sources the check allows, read back from the catalogue. */
+  const allowed = async (pool: pg.Pool): Promise<string[]> => {
+    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).d as string;
+    return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
+  };
+
+  it('keeps every entry; the check holds the full reserved list (LEDGER_SOURCES); a claim names its receipt and request, positive gold', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo(files[files.indexOf('029_achievement_claims.sql') - 1]!);
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('a@example.com') RETURNING id")).id;
+    const entry = (ticket: string | null, source: string, request: string | null, item: string | null, gold: number, xp = 0) => pool.query(
+      'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,3)',
+      [acc, 'p1', ticket, request, item, source, gold, xp]);
+    await entry('t1', 'match', null, null, 5, 10);
+    await entry(null, 'purchase', 'r1', 'cap:rot', -60);
+    await entry('quest:d1', 'quest', null, null, 30);
+    const entriesBefore = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
+    expect(await upTo('029_achievement_claims.sql')).toEqual(['029_achievement_claims.sql']);
+    expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(entriesBefore);
+    expect(await upTo('029_achievement_claims.sql')).toEqual([]);
+    expect(await allowed(pool)).toEqual([...LEDGER_SOURCES].sort());
+
+    await entry('achievement:games:1', 'achievement', 'r2', null, 20);
+    await expect(entry('achievement:games:1', 'achievement', 'r3', null, 20)).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
+    await expect(entry('achievement:games:2', 'achievement', 'r1', null, 50)).rejects.toThrow(/ledger_entries_request/);
+    await expect(entry(null, 'achievement', 'r4', null, 50)).rejects.toThrow(/ledger_entries_achievement/);
+    await expect(entry('achievement:games:2', 'achievement', null, null, 50)).rejects.toThrow(/ledger_entries_achievement/);
+    await expect(entry('achievement:games:2', 'achievement', 'r4', 'cap:rot', 50)).rejects.toThrow(/ledger_entries_achievement/);
+    await expect(entry('achievement:games:2', 'achievement', 'r4', null, 0)).rejects.toThrow(/ledger_entries_achievement/);
+    await expect(entry('achievement:games:2', 'achievement', 'r4', null, 50, 5)).rejects.toThrow(/ledger_entries_achievement/);
+    await expect(entry('t2', 'refund', null, null, 5)).rejects.toThrow(/ledger_entries_source_check/);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
+  });
+
+  it('gives the same check when a later source migration ran first: 029 after a file that already widened the list', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    // A stand-in for 031 (#1346) applied before 029, as a database that ran a #1346 branch early sees them: the full list.
+    const dir = await dirWith(files.filter(f => f < '029_achievement_claims.sql'));
+    const sql = (await readFile(REAL + '029_achievement_claims.sql', 'utf8')).split('\n').filter(l => /source_check/.test(l)).join('\n');
+    await writeFile(join(dir, '028_zz_reserved_list.sql'), sql + '\n');
+    await migrate(pool, dir);
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('b@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','tour:1','tournament',60,0,1,3)", [acc]);
+    await copyFile(REAL + '029_achievement_claims.sql', join(dir, '029_achievement_claims.sql'));
+    expect(await migrate(pool, dir)).toEqual(['029_achievement_claims.sql']);
+    expect(await allowed(pool)).toEqual([...LEDGER_SOURCES].sort());
+    expect((await one(pool, "SELECT count(*)::int AS n FROM ledger_entries WHERE source='tournament'")).n).toBe(1);
+  });
+});
+
 describe('migration 032 (held match gold, #1445)', () => {
   /** The sources the check allows, read back from the catalogue. */
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
@@ -517,11 +573,14 @@ describe('migration 032 (held match gold, #1445)', () => {
     await entry(null, 'purchase', 'r1', 'cap:rot', -60);
     await entry('quest:d1', 'quest', null, null, 30);
     const entriesBefore = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
-    await expect(entry('t2', 'held')).rejects.toThrow(/ledger_entries_source_check/);
+    // 029 already writes the full reserved list with held; 032 adds the shape check of a held row.
+    const heldCheck = async () => (await one(pool, "SELECT count(*)::int AS n FROM pg_constraint WHERE conname='ledger_entries_held'")).n;
+    expect(await heldCheck()).toBe(0);
     expect(await upTo('032_held_match_gold.sql')).toEqual(['032_held_match_gold.sql']);
     expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(entriesBefore);
     expect(await upTo('032_held_match_gold.sql')).toEqual([]);
     expect(await allowed(pool)).toEqual(['achievement', 'afk', 'departure', 'held', 'level', 'match', 'purchase', 'quest', 'streak', 'tournament']);
+    expect(await heldCheck()).toBe(1);
 
     await entry('t2', 'held', null, null, 12);
     await expect(entry('t2', 'held')).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
@@ -532,7 +591,7 @@ describe('migration 032 (held match gold, #1445)', () => {
     expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
   });
   it('allows held after every migration in name order, whichever file recreates the check last', async () => {
-    // 029 to 031 land from other branches and each recreates the source check; the last file in name order decides it.
+    // 029 (#1409, on main), 030 and 031 (other branches) each recreate the source check; the last file in name order decides it.
     const files = await realFiles();
     const pool = await freshDatabase();
     expect(await migrate(pool, await dirWith(files))).toEqual(files);

@@ -18,7 +18,7 @@ import type { Lockstep } from '../net/lockstep';
 import type { SwitchChannel } from '../net/switch-channel';
 import type { Runner } from '../net/runner';
 import type { Rng, SeededRng } from '../sim/rng';
-import type { MatchState, Phase, Side } from '../sim/types';
+import type { InputFrame, MatchState, Phase, Side } from '../sim/types';
 import { defaultSkinRef } from '../config/skin';
 import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
@@ -199,6 +199,8 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   inputSeen: [boolean, boolean];
   localRng: SeededRng | null;
   replayRecorder: ReplayRecorder | null;
+  /** The open server ticket of a signed-in bot match (#1346): its id and the frame pair of every tick that ran the sim. Null without a ticket. */
+  ticketLog: { id: string; frames: [InputFrame, InputFrame][] } | null;
   replayPlayer: ReplayPlayer | null;
   // Die gespeicherten Felder kommen aus `Settings`; `muted` und `volume` leben im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
@@ -256,7 +258,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const session: Session = {
     ...saved,
     weeklyEvent: null, eventBotLevel: null,
-    matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, replayPlayer: null,
+    matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     playerCountries: [null, null],

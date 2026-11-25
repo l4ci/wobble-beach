@@ -1037,6 +1037,8 @@ export const obligations: readonly Obligation[] = [
   ...members('src/config/balls.ts', ['registry:BALL_IDS.*'], BALLS, 'ball', 'registry-balls'),
   ...members('src/data/countries.ts', ['registry:COUNTRY_CODES.*'], COUNTRIES, 'country', 'registry-countries'),
   ...members('src/data/achievements.ts', ['registry:ACH.*'], ACHIEVEMENTS, 'achievement', 'registry-achievements'),
+  // The text-free tier table under ACH (#1409, shared with the server): same ids, same case.
+  ...members('src/data/achievement-tiers.ts', ['registry:ACH_TIERS.*'], ACHIEVEMENTS, 'achievement tier', 'registry-achievements'),
   ...members('src/profile/input-selection.ts', ['registry:INPUT_ORDER.*'], DEVICES, 'input device', 'registry-devices'),
   ...members('src/data/items.ts', ['registry:ITEM_SLOT_ORDER.*', 'state:ItemSlot.*'], SLOTS, 'item category', 'wardrobe-categories'),
   // ITEMS/FREE_ITEMS are literal heads plus flatMap/spread producers: literals map by id, producers by the runtime-enumerated list.
@@ -1084,6 +1086,7 @@ export const obligations: readonly Obligation[] = [
   ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITIES.${rarity}`, 'rarity tier', [`rarity-${rarity}`], ['shop-rarity-help'])),
   ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
   ...['play', 'lobby'].map(from => exclusion(`${U}online-status.ts#state:OnlineStatusOrigin.${from}`, 'Search origin recorded by openFrom(); it only selects the screen the direct-entry Back returns to (m-sub or m-online). The status markup is identical for every origin.')),
+  ...['shown', 'covered', 'closed'].map(state => exclusion(`src/ui/contracts/leaderboard.ts#state:LeaderboardScreenState.${state}`, 'Where the open leaderboard screen is, read by the leaderboard service on every background reload (#1438); it only decides whether the reload runs, skips or ends. It has no markup: the screen renders the same view in every state.')),
   ...['profile', 'play', 'direct'].map(from => exclusion(`src/ui/context.ts#state:LeaderboardFrom.${from}`, 'Opener remembered by the leaderboard screen; it only selects where Back returns (closeParent and the direct-entry fallback). The leaderboard markup is identical for every opener.')),
   ...['step1', 'step2', 'tour'].map(from => exclusion(`src/ui/context.ts#state:ProfileFrom.${from}`, 'Opener recorded by showProfile(); it only selects the screen Close returns to and the leave side effects. The profile markup is identical for every opener.')),
   ...['tour', 'onboarding', 'profile', 'tournamentSetup', 'settings', 'onlineLobby', 'matchSetup'].map(owner => exclusion(`src/ui/menu-nav.ts#state:ChipOwner.${owner}`, 'Return value of chipOwner() choosing which owning screen re-renders after a chip click. Chip markup is identical in every owner and is shown by that owner\'s own case.')),

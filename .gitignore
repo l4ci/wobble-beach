@@ -33,6 +33,7 @@ tests/fixtures/legacy-harness.html
 .rota/**/*.lock
 .rota/**/*.proof
 .codex/
+.opencode/
 
 # Worker worktrees (rota worker pool, parallel rounds)
 .worktrees/

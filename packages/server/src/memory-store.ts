@@ -8,6 +8,7 @@ import { memoryEndingCounts } from './ending-counts';
 import { memoryLeaderboardStore } from './leaderboard';
 import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
+import { memoryAchievementClaimStore } from './achievement-claims';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
@@ -55,6 +56,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   // A settled ticket books its awards, then credits its quests (#1345), in the same write.
   const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2]);}};
   const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings);
+  const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
@@ -80,6 +82,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     leaderboard,
     quests,
     shop,
+    achievements,
     admin: {
       async stats(at){
         const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));

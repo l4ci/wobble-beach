@@ -74,6 +74,12 @@ export interface StoredTicket {
 }
 export type NewTicket = Pick<StoredTicket, 'id' | 'ranked' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
 
+/**
+ * Local (`bot`, `2p`, `tournament`) and online tickets count against separate open caps (#1346): a local ticket left open by an
+ * abandoned match expires unused, and a day of those must never refuse an online or ranked ticket.
+ */
+export const sameCap = (a: MatchTicketMode, b: MatchTicketMode): boolean => (a === 'online') === (b === 'online');
+
 export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'too-many' | 'unknown-profile' };
 export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared;
   /** Only the server's ranked queue passes true: a ranked ticket binds only a ranked join, any other ticket only an ordinary one. */ ranked?: boolean }
@@ -113,7 +119,7 @@ export type CommitResult =
 export interface RankedSeat { proof: AccountProof; device: string; profileId: string | null; declared: MatchDeclared }
 
 export interface MatchStore {
-  /** Stores a ticket; `too-many` when the account holds `maxOpen` open unexpired tickets, `unknown-profile` when `profileId` is no live profile of its collection. */
+  /** Stores a ticket; `too-many` when the account holds `maxOpen` open unexpired tickets of the same cap (`sameCap`), `unknown-profile` when `profileId` is no live profile of its collection. */
   issue(proof: AccountProof, device: string, ticket: NewTicket, maxOpen: number): Promise<IssueResult>;
   /** Binds seat 1 of an online ticket atomically. */
   join(proof: AccountProof, device: string, id: string, input: JoinInput): Promise<JoinResult>;
@@ -491,7 +497,7 @@ export function memoryMatchStore(
       await guard(proof, device);
       if (t.profileId !== null && !holdsProfile(collectionOf(proof.accountId), t.profileId)) return { kind: 'unknown-profile' };
       let open = 0;
-      for (const row of tickets.values()) if (row.accountId === proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt) open++;
+      for (const row of tickets.values()) if (row.accountId === proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt && sameCap(row.mode, t.mode)) open++;
       if (open >= maxOpen) return { kind: 'too-many' };
       const row: StoredTicket = { ...t, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: null, opponentProfileId: null, opponentDeclared: null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
       tickets.set(row.id, copyTicket(row));
@@ -516,7 +522,7 @@ export function memoryMatchStore(
       if (host.proof.accountId === guest.proof.accountId) return { kind: 'same-account' };
       for (const seat of [host, guest]) if (seat.profileId !== null && !holdsProfile(collectionOf(seat.proof.accountId), seat.profileId)) return { kind: 'unknown-profile' };
       let open = 0;
-      for (const row of tickets.values()) if (row.accountId === host.proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt) open++;
+      for (const row of tickets.values()) if (row.accountId === host.proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt && sameCap(row.mode, t.mode)) open++;
       if (open >= maxOpen) return { kind: 'too-many' };
       const row: StoredTicket = { ...t, ranked: true, profileId: host.profileId, declared: declaredCopy(host.declared), accountId: host.proof.accountId, opponentAccountId: guest.proof.accountId, opponentProfileId: guest.profileId, opponentDeclared: declaredCopy(guest.declared), status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
       tickets.set(row.id, copyTicket(row));

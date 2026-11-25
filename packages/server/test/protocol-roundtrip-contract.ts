@@ -7,6 +7,7 @@ import { ROUTES, isCloudPath, routePath, type SyncDoc, type VisitMessage } from 
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { createAccountService } from '../../../src/app/account-service';
 import { createAdminService } from '../../../src/app/admin-service';
+import { createLeaderboard } from '../../../src/app/leaderboard';
 import { createVisitTracker } from '../../../src/app/visit-tracker';
 import { createTokenSource, fetchTransport } from '../../../src/app/cloud-transport';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
@@ -16,9 +17,10 @@ import { initializeDeletionJournal } from '../src/deletion-journal';
 import { memoryVisitStore } from '../src/visit-store';
 
 /** The routes of the table that exist only with `MATCH_VERIFY=1` (#1078, dark). Every other route is always registered. */
-const MATCH_VERIFY_ROUTES = { matchTicket: true, matchJoin: true, matchResult: true, matchCheckpoint: true, matchStatus: true, matchRankedPass: true, questVisit: true, shopPurchase: true } satisfies Partial<Record<keyof typeof ROUTES, true>>;
+const MATCH_VERIFY_ROUTES = { matchTicket: true, matchJoin: true, matchResult: true, matchCheckpoint: true, matchStatus: true, matchRankedPass: true, questVisit: true, shopPurchase: true, achievementClaim: true } satisfies Partial<Record<keyof typeof ROUTES, true>>;
 
-type Backend = { store: NonNullable<AppDeps['store']>; authStore: NonNullable<AppDeps['auth']>['store'] };
+/** `seedRating` writes an account's rating as a settled ranked result would. */
+type Backend = { store: NonNullable<AppDeps['store']>; authStore: NonNullable<AppDeps['auth']>['store']; seedRating(accountId: string, rating: number, games: number): Promise<void> };
 
 /** The client services against the real app on top of one store pair. `backend` returns a clean pair per call. */
 export function protocolRoundtrip(backend: () => Promise<Backend>): void {
@@ -47,7 +49,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
   async function accountServer() {
     const dir = await mkdtemp(join(tmpdir(), 'wobble-roundtrip-')); dirs.push(dir);
     const journalPath = join(dir, 'journal'); await initializeDeletionJournal(journalPath);
-    const links: string[] = [], codes: string[] = [], visits = memoryVisitStore(), { store, authStore } = await backend();
+    const links: string[] = [], codes: string[] = [], visits = memoryVisitStore(), { store, authStore, seedRating } = await backend();
     const policy = loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '50', AUTH_REQUESTS_PER_IP: '100', AUTH_CONFIRM_PER_IP: '100', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' });
     const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), deletion: { journalPath },
       visits: { store: visits },
@@ -62,7 +64,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       await service.confirm();
       return service;
     }
-    return { app, f, store, authStore, links, codes, visits, account, signIn };
+    return { app, f, store, authStore, links, codes, visits, account, signIn, seedRating };
   }
   const kv = () => { const m = new Map<string, string>(); return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => { m.set(k, v); }, remove: (k: string) => { m.delete(k); } }; };
 
@@ -156,6 +158,19 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       service.receiveDeletionToken(s.links.at(-1)!);
       await service.confirmDeletion();
       expect(service.view.deletionStatus).toBe('deleted');
+    });
+    it('leaderboard: the own line carries provisional from the server (#1438)', async () => {
+      const s = await accountServer();
+      const service = await s.signIn();
+      await s.store.createDevice(hash('device-secret'));
+      const board = createLeaderboard({
+        origin: '', fetch: s.f, deviceToken: () => 'device-secret', session: () => service.view.session, changed() {},
+        pageHidden: () => false, onVisibilityChange() {}, setInterval: () => { throw new Error('a round trip opens no screen'); }, clearInterval() {},
+      });
+      board.connect(service.view.session);
+      const me = async (games: number) => { await s.seedRating(service.view.session!.accountId, 1100, games); await board.refresh(); return board.view(); };
+      expect(await me(3)).toEqual({ status: 'ready', reply: expect.objectContaining({ me: { state: 'no-entry', rating: 1100, games: 3, provisional: true } }) });
+      expect(await me(12)).toEqual({ status: 'ready', reply: expect.objectContaining({ me: { state: 'no-entry', rating: 1100, games: 12, provisional: false } }) });
     });
     it('admin stats', async () => {
       const s = await accountServer();

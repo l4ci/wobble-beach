@@ -9,7 +9,7 @@ import { holdsProfile } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 /** The `profile:<id>` and `stats:<id>` documents of the account's stored collection, read in the caller's transaction. */
-async function storedDocs(client: Client, accountId: string, profileId: string): Promise<AccountCollection> {
+export async function storedDocs(client: Client, accountId: string, profileId: string): Promise<AccountCollection> {
   const r = await client.query<{ d: AccountCollection[number] }>(
     `SELECT d FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d
       WHERE c.account_id=$1 AND d->>'key' = ANY($2::text[])`, [accountId, [`profile:${profileId}`, `stats:${profileId}`]]);

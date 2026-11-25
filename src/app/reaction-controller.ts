@@ -3,6 +3,7 @@ import { aimToSlot } from '../game/reactions';
 import { localSide, reactionsAvailable, sendLocalReaction } from '../game/reaction-actions';
 import type { AppState } from '../game/state';
 import { cancelReaction, openReaction, releaseReaction, type ReactionIntents } from '../input/types';
+import { requestReactionBubbles } from '../render/reaction-bubble';
 import { centreOf, type ReactionWheel } from '../ui/components/reaction-wheel';
 
 export interface ReactionControllerDeps {
@@ -81,6 +82,8 @@ export function createReactionController(d: ReactionControllerDeps): { update():
         if (!available || (online && i > 0)) { if (open[i]) close(i); if (r.held) cancelReaction(r); r.released = false; continue; }
         const side = localSide(d.app, i);
         if (r.held) {
+          // The open wheel offers all six: decode their drawings now, so the bubble of the pick is ready on release (#1460).
+          if (!open[i]) requestReactionBubbles(REACTION_IDS);
           open[i] = true;
           const grid = touch[i] && !two;
           const { x, y } = grid ? centreOf(d.button) : d.anchor(side);
