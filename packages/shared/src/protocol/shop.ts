@@ -36,6 +36,34 @@ export const isShopPurchaseReply = (v: unknown): v is ShopPurchaseReply =>
   isObj(v) && str(v.requestId, REQUEST_ID) && str(v.profileId, PROFILE_ID) && str(v.itemId, ITEM_ID) && typeof v.price === 'number' && Number.isInteger(v.price) && v.price > 0;
 
 /**
+ * A set purchase (#1511): the client names the set instead of an item; the server prices the set's missing parts with the set
+ * rule from its catalogue and books every one of them, once per request id, in one step. Dark until `MATCH_VERIFY=1`.
+ */
+export interface ShopSetPurchaseRequest {
+  profileId: string;
+  setId: string;
+  /** `CATALOGUE_VERSION` of the client's bundle; any other version than the server's is refused as stale. */
+  quoteVersion: number;
+  /** Chosen by the client, unique per account; a repeat answers what the first request booked. */
+  requestId: string;
+}
+/** A booked set purchase: the parts it added and the set price it charged; also the answer to every repeat of its request id. */
+export interface ShopSetPurchaseReply { requestId: string; profileId: string; setId: string; items: string[]; price: number }
+/** The refusals of the item purchase, same codes. */
+export type ShopSetPurchaseRefusal = ShopPurchaseRefusal;
+
+const SET_ID = /^[a-z0-9_-]{1,32}$/;
+
+export const isShopSetPurchaseRequest = (v: unknown): v is ShopSetPurchaseRequest =>
+  isObj(v) && Object.keys(v).length === 4 && str(v.profileId, PROFILE_ID) && str(v.setId, SET_ID) && str(v.requestId, REQUEST_ID)
+  && typeof v.quoteVersion === 'number' && Number.isInteger(v.quoteVersion) && v.quoteVersion >= 0 && v.quoteVersion <= 1_000_000;
+
+export const isShopSetPurchaseReply = (v: unknown): v is ShopSetPurchaseReply =>
+  isObj(v) && str(v.requestId, REQUEST_ID) && str(v.profileId, PROFILE_ID) && str(v.setId, SET_ID)
+  && Array.isArray(v.items) && v.items.length > 0 && v.items.every(i => str(i, ITEM_ID))
+  && typeof v.price === 'number' && Number.isInteger(v.price) && v.price > 0;
+
+/**
  * An achievement claim (#1409): one tier of one achievement, booked in the shadow ledger with the gold of the shared tier table
  * once the profile's stored documents reach it. Dark until `MATCH_VERIFY=1`, like the purchase.
  */

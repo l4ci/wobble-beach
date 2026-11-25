@@ -1,10 +1,12 @@
 import type pg from 'pg';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { withAccountTransaction } from './pg-account-transaction';
+import type { LedgerSource } from './ledger';
 import { holdsProfile } from './pg-match-store';
-import { decide, purchaseEntry, type ShopStore } from './shop';
+import { decide, decideSet, purchaseEntry, setPurchaseEntries, setPurchaseOf, type ShopStore } from './shop';
 
 interface BalanceRow { gold: string }
+interface BookedRow { source: LedgerSource; request_id: string; profile_id: string; item_id: string | null; gold: string; booked_at: string }
 interface PriorRow { source: string; profile_id: string; item_id: string; gold: string; booked_at: string }
 
 /**
@@ -35,6 +37,31 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
         await client.query(
           'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9)',
           [e.accountId, e.profileId, e.requestId, e.itemId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
+        await client.query('UPDATE ledger_balances SET gold=gold-$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [me, input.profileId, result.purchase.price, input.at]);
+        return result;
+      });
+    },
+    // A set (#1511): the same locks in the same order, every part's entry and the balance in this one transaction.
+    purchaseSet(proof, device, input) {
+      return withAccountTransaction(pool, proof, device, async client => {
+        const me = proof.accountId;
+        // The entry under the request id first (any source), then the set's further parts (`setPartKey`) in booking order.
+        const booked = (await client.query<BookedRow>(
+          "SELECT source, request_id, profile_id, item_id, gold, booked_at FROM ledger_entries WHERE account_id=$1 AND (request_id=$2 OR starts_with(request_id, $2 || '/')) ORDER BY request_id=$2 DESC, id",
+          [me, input.requestId])).rows;
+        const prior = booked[0]?.request_id === input.requestId
+          ? setPurchaseOf(booked.map(r => ({ source: r.source, requestId: r.request_id, profileId: r.profile_id, ...(r.item_id === null ? {} : { itemId: r.item_id }), gold: Number(r.gold), bookedAt: Number(r.booked_at) })))
+          : null;
+        const holds = prior ? true : await holdsProfile(client, me, input.profileId);
+        const balance = (await client.query<BalanceRow>('SELECT gold FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, input.profileId])).rows[0];
+        const owned = (await client.query<{ item_id: string }>("SELECT item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='purchase'", [me, input.profileId])).rows.map(r => r.item_id);
+        const result = decideSet(input, { prior, holdsProfile: holds, owned, balance: balance ? { gold: Number(balance.gold), xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } : null });
+        if (result.kind !== 'ok' || prior) return result;
+        for (const e of setPurchaseEntries(me, result.purchase, ECONOMY_VERSION)) {
+          await client.query(
+            'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9)',
+            [e.accountId, e.profileId, e.requestId, e.itemId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
+        }
         await client.query('UPDATE ledger_balances SET gold=gold-$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [me, input.profileId, result.purchase.price, input.at]);
         return result;
       });
