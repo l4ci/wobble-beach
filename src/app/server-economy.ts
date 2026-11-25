@@ -21,7 +21,8 @@ export interface ServerEconomyDeps {
 /**
  * The economy read and the result queue of the signed-in account (#1346), built together: the queue's estimate feeds the
  * shown numbers, a booked result reads the economy again. A result that is not booked is told only for a live profile of the
- * signed-in account. With the switch off the client already paid the gold itself, so there is nothing to tell (AC-6).
+ * signed-in account. With the switch off the client already paid the gold itself, so there is nothing to tell (AC-6), and the
+ * queue takes nothing: a failed upload is not sent again.
  */
 export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomyService; queue: ResultQueue } {
   let queue: ResultQueue | null = null;
@@ -29,10 +30,13 @@ export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomySer
     kv: d.kv, origin: d.origin, fetch: d.fetch, deviceToken: d.deviceToken, session: d.session, changed: d.changed,
     pending: profileId => queue?.pending(profileId) ?? 0,
   });
-  queue = createResultQueue({
+  const inner = createResultQueue({
     kv: d.kv, client: d.client, account: () => d.session()?.accountId ?? null, now: d.now, schedule: d.schedule,
     onBooked: profileId => { void economy.refresh(profileId); },
     onNotBooked: e => { if (d.session()?.accountId === e.accountId && economy.live(e.profileId)) d.notBooked(); },
   });
+  // Switch off for this profile: a failed upload is handled as before the queue, kept nowhere and never sent later, so a late
+  // log cannot settle (and rate) a ticket that would otherwise expire unrated (#1478 review).
+  queue = { ...inner, enqueue: e => { if (economy.live(e.profileId)) inner.enqueue(e); } };
   return { economy, queue };
 }

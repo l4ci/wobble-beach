@@ -32,13 +32,33 @@ async function expiredResult(economyLive: boolean) {
   return { live: economy.live('p1'), notices };
 }
 
-describe('server economy: the not-booked notice', () => {
-  it('switch off: an expired queued result shows nothing', async () => {
-    const out = await expiredResult(false);
-    expect(out.live).toBe(false);
-    expect(out.notices, 'expected no notice with the switch off').toBe(0);
+// #1478 review: with the switch off a failed final upload is handled as before the queue: nothing is kept and nothing is sent
+// later, so a late log can never settle (and rate) a ticket that would otherwise expire.
+describe('server economy: switch off, no queue', () => {
+  it('a failed upload is not queued and never sent later', async () => {
+    const r = await economyRig({ economyLive: false });
+    const a = await r.account('dark', 'p1');
+    const { ticket, submission } = await r.ticketAndLog(a, 'p1');
+    let down = true, posts = 0;
+    const base = fetchVia(r.app, a, { fail: (_u, m) => (down && m === 'POST' ? 'before' : null) });
+    const f: typeof fetch = (u, init) => { if (!down && init?.method === 'POST') posts++; return base(u, init); };
+    const { economy, queue } = createServerEconomy({
+      kv: memory(), origin: ORIGIN, fetch: f, client: r.client(a, f),
+      session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer,
+      now: r.now, schedule: () => undefined, changed: () => undefined, notBooked: () => undefined,
+    });
+    await economy.refresh('p1');
+    expect(economy.live('p1')).toBe(false);
+    queue.enqueue({ accountId: a.id, profileId: 'p1', ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, estimate: { gold: 30, xp: 20 } });
+    await queue.drain();
+    expect(queue.pending('p1'), 'expected nothing queued with the switch off').toBe(0);
+    down = false;
+    await queue.drain();
+    expect(posts, 'expected no later send with the switch off').toBe(0);
   });
+});
 
+describe('server economy: the not-booked notice', () => {
   it('switch on, live profile: an expired queued result is told once', async () => {
     const out = await expiredResult(true);
     expect(out.live).toBe(true);

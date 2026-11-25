@@ -180,6 +180,7 @@ describe('result queue', () => {
     const q = queueOf(r, a, kv, { fail: () => 'before' });
     for (let i = 0; i < MAX_QUEUE_ENTRIES; i++) q.queue.enqueue({ ...entry, accountId: 'other', ticketId: `o${i}`, expiresAt: r.now() + 60_000 + i });
     q.queue.enqueue(entry);
+    await q.queue.drain();   // a refused entry is reported only after its direct send
     expect(q.notBooked, 'expected room for the signed-in account').toEqual([]);
     expect(readResultQueue(kv).entries.filter(e => e.accountId === a.id)).toHaveLength(1);
     // Bytes: another account's oldest waiting result goes before the signed-in account's new one is refused.
@@ -188,6 +189,7 @@ describe('result queue', () => {
     b.queue.enqueue({ ...entry, accountId: 'other', ticketId: 'old', expiresAt: r.now() + 1_000, submission: { ...entry.submission, body: half } });
     b.queue.enqueue({ ...entry, accountId: 'other', ticketId: 'young', expiresAt: r.now() + 2_000, submission: { ...entry.submission, body: half.slice(1000) } });
     b.queue.enqueue({ ...entry, ticketId: 'mine', submission: { ...entry.submission, body: 'x'.repeat(2000) } });
+    await b.queue.drain();
     expect(b.notBooked).toEqual([]);
     expect(readResultQueue(big).entries.map(e => e.ticketId), 'expected the other account\'s oldest evicted').toEqual(['young', 'mine']);
   });
