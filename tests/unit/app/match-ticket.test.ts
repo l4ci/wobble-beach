@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { MatchTicket, MatchTicketStatus, MatchVerdict, VerifiedResult } from '@wobble/shared/protocol';
+import { createAccountRequests } from '../../../src/app/account-request';
 import { createMatchSeat, createTicketClient, STATUS_EVERY_MS, STATUS_READS_MAX, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { IDLE } from '../../../src/sim/input-frame';
@@ -309,7 +310,7 @@ describe('tournament registration client (#1346 AC-7)', () => {
   const reg = { profileId: 'p0', matches: [{ ticketId: 'T1', winnerSide: 0 as const }] };
   const clientFor = (res: { status: number; body: unknown }) => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json' } })));
-    const client = createTicketClient({ origin: 'https://x.test', fetch: fetchMock as unknown as typeof fetch, auth: { identity: () => ({ accountId: 'a', csrfToken: 'c' }), deviceToken: () => 'dev' } });
+    const client = createTicketClient({ api: createAccountRequests({ origin: 'https://x.test', fetch: fetchMock as unknown as typeof fetch, identity: () => ({ accountId: 'a', csrfToken: 'c' }), deviceToken: () => 'dev' }) });
     return { client, fetchMock };
   };
   it('posts the registration to /account/tournaments with the account headers and returns the reply', async () => {
