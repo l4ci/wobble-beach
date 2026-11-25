@@ -8,6 +8,7 @@ import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isAchievementClaimReply, isAchievementClaimRequest, isShopPurchaseReply, isShopPurchaseRequest } from './shop';
 import { isEconomyReply } from './economy';
+import { isTournamentRegistration, isTournamentRegistrationReply } from './tournament';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
@@ -73,6 +74,8 @@ export const ROUTES = {
   accountEconomy: { method: 'GET', path: '/account/economy/:profileId', res: isEconomyReply },
   /** An achievement tier claim booked in the shadow ledger (#1409); registered only with `MATCH_VERIFY=1`, like the purchase. */
   achievementClaim: { method: 'POST', path: '/account/achievements/claim', req: isAchievementClaimRequest, res: isAchievementClaimReply },
+  /** The podium of a won local tournament (#1346 T6), booked in the shadow ledger; registered only with `MATCH_VERIFY=1`, like the match routes. */
+  tournamentRegistration: { method: 'POST', path: '/account/tournaments', req: isTournamentRegistration, res: isTournamentRegistrationReply },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
   replayShared: { method: 'GET', path: '/replays/:shareId' },
   ice: { method: 'GET', path: '/ice', res: isIceReply },

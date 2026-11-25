@@ -12,7 +12,7 @@ import { logRatingSkip, ratingDecision } from './rating';
 import { checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
-interface Row {
+export interface Row {
   id: string; account_id: string; profile_id: string | null; opponent_account_id: string | null; ranked: boolean; opponent_profile_id: string | null;
   declared_loadout: MatchDeclaredLoadout; declared_quest_period: MatchDeclaredQuestPeriod;
   opponent_declared_loadout: MatchDeclaredLoadout | null; opponent_declared_quest_period: MatchDeclaredQuestPeriod | null;
@@ -22,7 +22,7 @@ interface Row {
   checkpoints: StoredTicket['checkpoints'] | null; ends: StoredTicket['ends'] | null; mutual: StoredTicket['mutual']; due_at: string | null;
   joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
 }
-const rowTicket = (r: Row): StoredTicket => ({
+export const rowTicket = (r: Row): StoredTicket => ({
   id: r.id, accountId: r.account_id, profileId: r.profile_id, opponentAccountId: r.opponent_account_id, ranked: r.ranked, opponentProfileId: r.opponent_profile_id,
   declared: { loadout: r.declared_loadout, questPeriod: r.declared_quest_period },
   opponentDeclared: r.opponent_declared_loadout && r.opponent_declared_quest_period ? { loadout: r.opponent_declared_loadout, questPeriod: r.opponent_declared_quest_period } : null,
@@ -84,6 +84,19 @@ export async function holdsProfile(client: Client, accountId: string, id: string
     `SELECT EXISTS (SELECT 1 FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d
       WHERE c.account_id=$1 AND d->>'key'=$2 AND jsonb_typeof(d->'body') <> 'null') AS ok`, [accountId, `profile:${id}`]);
   return res.rows[0]?.ok === true;
+}
+
+/**
+ * The account's tickets among `ids`, as stored, for a podium registration (#1346): locked `FOR SHARE` in id order first, read second
+ * (a separate statement, so a settlement that held the lock is seen whole, result included, as in `load`). Step 3 of the lock order
+ * in `lockTicket`, under the caller's own account row (step 1); a local ticket has no other account. Tickets of other accounts and
+ * unknown ids are absent from the answer.
+ */
+export async function loadOwnTickets(client: Client, accountId: string, ids: readonly string[]): Promise<StoredTicket[]> {
+  await client.query('SELECT id FROM match_tickets WHERE id = ANY($1::text[]) AND account_id=$2 ORDER BY id FOR SHARE', [ids, accountId]);
+  const res = await client.query<Row>(
+    'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = ANY($1::text[]) AND t.account_id=$2 ORDER BY t.id', [ids, accountId]);
+  return res.rows.map(rowTicket);
 }
 
 export async function deleteAccountMatches(client: Client, accountId: string): Promise<void> {
@@ -157,15 +170,19 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
   return {
     issue(proof, device, t, maxOpen) {
       return withAccountTransaction(pool, proof, device, async client => {
-        if (t.profileId !== null && !(await holdsProfile(client, proof.accountId, t.profileId))) return { kind: 'unknown-profile' as const };
+        for (const profile of [t.profileId, t.localSeat?.profileId ?? null]) if (profile !== null && !(await holdsProfile(client, proof.accountId, profile))) return { kind: 'unknown-profile' as const };
         // The account row is locked by the transaction, so concurrent issues of one account count one after the other.
         // Local and online tickets have separate caps (`sameCap`).
         const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [proof.accountId, t.issuedAt, t.mode === 'online']);
         if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
+        // A local second seat is a second profile of this same account (migration 031): the opponent columns hold it.
+        const seat = t.localSeat ? declaredCopy(t.localSeat.declared) : null;
         await client.query(
-          'INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+          `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,
+            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
           [t.id, proof.accountId, t.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt,
-            JSON.stringify(declaredCopy(t.declared).loadout), JSON.stringify(declaredCopy(t.declared).questPeriod), t.ranked]);
+            JSON.stringify(declaredCopy(t.declared).loadout), JSON.stringify(declaredCopy(t.declared).questPeriod), t.ranked,
+            seat ? proof.accountId : null, t.localSeat?.profileId ?? null, seat && JSON.stringify(seat.loadout), seat && JSON.stringify(seat.questPeriod)]);
         return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
       });
     },
@@ -298,7 +315,7 @@ async function settleOne(pool: pg.Pool, after: AfterCommit, id: string, now: num
     const seats = await client.query<{ account_id: string; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1', [id]);
     const row = seats.rows[0];
     if (!row) { await client.query('ROLLBACK'); return false; }
-    const accounts = [row.account_id, row.opponent_account_id].filter((a): a is string => a !== null);
+    const accounts = [...new Set([row.account_id, row.opponent_account_id].filter((a): a is string => a !== null))];
     // An account row another transaction holds (a deletion, a request) is skipped this round instead of waited for.
     const held = await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR SHARE SKIP LOCKED', [accounts]);
     const fenced = await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id = ANY($1::uuid[])', [accounts]);

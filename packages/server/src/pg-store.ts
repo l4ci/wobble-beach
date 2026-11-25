@@ -9,6 +9,7 @@ import { pgLeaderboardStore } from './pg-leaderboard';
 import { pgQuestStore } from './pg-quest-ledger';
 import { pgShopStore } from './pg-shop';
 import { pgAchievementClaimStore } from './pg-achievement-claims';
+import { pgTournamentStore } from './pg-tournaments';
 import { pgAdminStore } from './pg-admin-store';
 import { wins } from '@wobble/shared';
 import type pg from 'pg';
@@ -45,6 +46,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     quests: pgQuestStore(pool),
     shop: pgShopStore(pool),
     achievements: pgAchievementClaimStore(pool),
+    tournaments: pgTournamentStore(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices) {

@@ -8,6 +8,7 @@ import type { LeaderboardStore } from './leaderboard';
 import type { QuestStore } from './quest-ledger';
 import type { ShopStore } from './shop';
 import type { AchievementClaimStore } from './achievement-claims';
+import type { TournamentStore } from './tournaments';
 import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
 import type { AccountSaveStore } from './account-save-store';
@@ -51,6 +52,8 @@ export interface DocStore {
   shop: ShopStore;
   /** Achievement claims (#1409), booked in the shadow ledger. */
   achievements: AchievementClaimStore;
+  /** The tournament podium (#1346 T6), booked in the shadow ledger. */
+  tournaments: TournamentStore;
   accounts: AccountSaveStore;
   deletions: AccountDeletionStore;
   /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */

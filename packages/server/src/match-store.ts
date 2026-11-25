@@ -73,7 +73,13 @@ export interface StoredTicket {
   /** Online: what closed the ticket (rule, tail, presence, divergence), for slice 4. */
   closing: ClosingRecord | null;
 }
-export type NewTicket = Pick<StoredTicket, 'id' | 'ranked' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
+/**
+ * A local two-player or tournament ticket may name a second profile of the issuing account on side 1 (#1346): the store keeps it as
+ * seat 1 of the same account (`opponentAccountId` = the issuer, `opponentProfileId`, `opponentDeclared`), so every per-seat reader
+ * books side 1 as it books side 0. Absent or null: no seat 1, as every bot and online ticket.
+ */
+export interface LocalSeat { profileId: string; declared: MatchDeclared }
+export type NewTicket = Pick<StoredTicket, 'id' | 'ranked' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'> & { localSeat?: LocalSeat | null };
 
 /**
  * Local (`bot`, `2p`, `tournament`) and online tickets count against separate open caps (#1346): a local ticket left open by an
@@ -120,7 +126,7 @@ export type CommitResult =
 export interface RankedSeat { proof: AccountProof; device: string; profileId: string | null; declared: MatchDeclared }
 
 export interface MatchStore {
-  /** Stores a ticket; `too-many` when the account holds `maxOpen` open unexpired tickets of the same cap (`sameCap`), `unknown-profile` when `profileId` is no live profile of its collection. */
+  /** Stores a ticket; `too-many` when the account holds `maxOpen` open unexpired tickets of the same cap (`sameCap`), `unknown-profile` when `profileId` or the `localSeat` profile is no live profile of its collection. */
   issue(proof: AccountProof, device: string, ticket: NewTicket, maxOpen: number): Promise<IssueResult>;
   /** Binds seat 1 of an online ticket atomically. */
   join(proof: AccountProof, device: string, id: string, input: JoinInput): Promise<JoinResult>;
@@ -504,11 +510,13 @@ export function memoryMatchStore(
   return {
     async issue(proof, device, t, maxOpen) {
       await guard(proof, device);
-      if (t.profileId !== null && !holdsProfile(collectionOf(proof.accountId), t.profileId)) return { kind: 'unknown-profile' };
+      const { localSeat, ...base } = t, collection = collectionOf(proof.accountId);
+      if (t.profileId !== null && !holdsProfile(collection, t.profileId)) return { kind: 'unknown-profile' };
+      if (localSeat && !holdsProfile(collection, localSeat.profileId)) return { kind: 'unknown-profile' };
       let open = 0;
       for (const row of tickets.values()) if (row.accountId === proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt && sameCap(row.mode, t.mode)) open++;
       if (open >= maxOpen) return { kind: 'too-many' };
-      const row: StoredTicket = { ...t, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: null, opponentProfileId: null, opponentDeclared: null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
+      const row: StoredTicket = { ...base, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: localSeat ? proof.accountId : null, opponentProfileId: localSeat?.profileId ?? null, opponentDeclared: localSeat ? declaredCopy(localSeat.declared) : null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
       tickets.set(row.id, copyTicket(row));
       return { kind: 'ok', ticket: copyTicket(row) };
     },

@@ -156,7 +156,9 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     // against the bot's random draws; any value in range is one an honest client reaches by idling in the menus.
     const issued = await store.issue(proof, device, {
       // Whatever the body holds: only the server's own ranked queue (`ranked.ts`) issues a ranked ticket.
-      id: newId(), ranked: false, profileId: body.profileId ?? null, declared: body.declared, mode: body.mode, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
+      id: newId(), ranked: false, profileId: body.profiles ? body.profiles[0] : body.profileId ?? null, declared: body.declared, mode: body.mode,
+      // A local ticket names the profile of each side (#1346): side 1 is stored as a second seat of this account.
+      localSeat: body.profiles?.[1] ? { profileId: body.profiles[1], declared: body.declared1! } : null, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
       version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS,
     }, limits.maxOpenTickets);
     switch (issued.kind) {
