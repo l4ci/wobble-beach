@@ -72,6 +72,7 @@ export const ctxAccount = {
   'account.save.source.tab': 'Label for a save source in the conflict dialog: progress that came from another browser tab. Keep under 40 characters.',
   'account.save.title': 'Heading of the save-conflict dialog. Keep under 30 characters.',
   'account.save.text': 'Body of the save-conflict dialog: pick the save to continue with; the other is removed. Keep under 190 characters.',
+  'account.save.guestImportNote': 'Extra line in the save-conflict dialog, shown only once the server owns gold and items: gold and cosmetic items earned while playing as a guest (not signed in) are not carried over into the account. Keep under 90 characters.',
   'account.save.keep': 'Button in the conflict dialog: keep the shown save. Keep under 24 characters.',
   'account.save.later': 'Button in the conflict dialog: postpone the decision. Keep under 22 characters.',
   'account.save.confirmTitle': 'Heading of the confirmation step: asks whether to delete the other save game. Keep under 34 characters.',

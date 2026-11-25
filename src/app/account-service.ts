@@ -1,6 +1,6 @@
 import type { Lang } from '../i18n/registry';
 import { ROUTES, normalizeLoginCode } from '@wobble/shared/protocol';
-import type { AccountSession, AccountView, AccountActions } from '../ui/contracts/account';
+import type { AccountSession, AccountView, AccountActions, AccountSaveReply } from '../ui/contracts/account';
 import { requestDeadline } from './request-deadline';
 
 /** Capture once, before any request. The secret stays in memory until an explicit confirmation. */
@@ -25,6 +25,11 @@ export function takeReplayLink(page: Pick<Location, 'href'>, history: Pick<Histo
 export function takeAccountToken(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'> & Partial<Pick<History, 'state'>>): string | null {
 
   return takeAccountLinks(page, history).login;
+}
+
+/** True when a save reply says the server owns the economy: the save choice then says guest gold and items are not imported. */
+export function guestImportNoteOf(reply: unknown): boolean {
+  return typeof reply === 'object' && reply !== null && (reply as AccountSaveReply).economy === 'live';
 }
 
 /** Account cookies must stay on the page's origin, including when configuration contains a full URL. */

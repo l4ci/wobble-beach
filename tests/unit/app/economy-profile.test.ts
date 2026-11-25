@@ -10,7 +10,7 @@ vi.mock('../../../src/game/skins', async orig => ({ ...(await orig<typeof import
 
 import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import type { AccountCollection } from '@wobble/shared';
-import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
+import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { baselineOf } from '../../../packages/server/src/achievement-progress';
 import { createAppState } from '../../../src/game/state';
 import * as G from '../../../src/game/session';
@@ -21,7 +21,7 @@ import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService, type ProfileServiceDeps } from '../../../src/app/profile-service';
 import { createEconomyService } from '../../../src/app/economy-service';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
-import { writeEconomyCache, readEconomyCache } from '../../../src/storage/account-economy';
+import { writeEconomyCache, readEconomyCache, readEconomyCommands } from '../../../src/storage/account-economy';
 import { toast } from '../../../src/ui/components/toast';
 import { t } from '../../../src/i18n';
 import { economyApi, economyRig, fetchVia, type Held } from './economy-rig';
@@ -48,12 +48,12 @@ const titles = () => vi.mocked(toast).mock.calls.map(([c]) => (typeof c === 'str
 afterEach(() => { vi.useRealTimers(); vi.mocked(toast).mockClear(); });
 
 /** A client profile with 500 local gold and a server that holds 100 of it for the same profile id. */
-async function live(over: { economyLive?: boolean; serverGold?: number; quoteVersion?: () => number; stats?: Record<string, unknown>; fail?: (url: string, method: string) => 'before' | 'after' | null; online?: () => boolean } = {}) {
+async function live(over: { economyLive?: boolean; serverGold?: number; quoteVersion?: () => number; stats?: Record<string, unknown>; fail?: (url: string, method: string) => 'before' | 'after' | null; online?: () => boolean; startAt?: number } = {}) {
   const plain = serviceWith();
   const p = plain.createProfile(draft);
   const st = S.stats[p.id]!;
   st.gold = 500; Object.assign(st, over.stats ?? {});
-  const r = await economyRig({ economyLive: over.economyLive ?? true });
+  const r = await economyRig({ economyLive: over.economyLive ?? true, ...(over.startAt === undefined ? {} : { startAt: over.startAt }) });
   const a: Held = await r.account('shopper', p.id);
   const gold = over.serverGold ?? 100;
   if (gold > 0) {
@@ -155,11 +155,90 @@ describe('buyItem on a live profile', () => {
     expect(await rows(x, 'purchase')).toHaveLength(1);
   });
 
-  it('sets are not on sale while live or offline', async () => {
-    const x = await live();
-    expect(x.service.buySet(COSMETIC_SETS[0]!.id)).toBe(false);
-    expect(titles()).toEqual([t('screens.shop.setsUnavailable')]);
-    expect(x.st.gold).toBe(500);
+});
+
+describe('buySet on a live profile (#1523)', () => {
+  const ELF = 'elf', ELF_PARTS = cosmeticSetById(ELF)!.items;
+  /** Elf parts are winter items: the client and the server clock are in season. */
+  const winter = () => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 10, 12)); };
+
+  it('sends one set command, adds the parts after the reply and the refresh, and leaves the stored gold alone', async () => {
+    winter();
+    const x = await live({ serverGold: 5000 });
+    const result = x.service.buySet(ELF);
+    expect(result, 'expected a promise: the server answers later').toBeInstanceOf(Promise);
+    expect(await result).toBe(true);
+    expect(x.st.gold, 'expected no local gold change').toBe(500);
+    expect(x.p.inventory).toEqual(expect.arrayContaining([...ELF_PARTS]));
+    expect(await rows(x, 'purchase')).toHaveLength(ELF_PARTS.length);
+    expect(x.economy.view(x.p.id)?.owned).toEqual(expect.arrayContaining([...ELF_PARTS]));
+    expect(titles()).toEqual([t('screens.shop.toastBought')]);
+  });
+
+  it('a stale quote has the item message and books nothing', async () => {
+    winter();
+    const x = await live({ serverGold: 5000, quoteVersion: () => CATALOGUE_VERSION + 1 });
+    expect(await x.service.buySet(ELF)).toBe(false);
+    expect(titles()).toEqual([t('screens.shop.staleQuote')]);
+    expect(x.p.inventory).not.toContain(ELF_PARTS[0]);
+    expect(await rows(x, 'purchase')).toHaveLength(0);
+  });
+
+  it('short on the server (the cached view is ahead) says short', async () => {
+    winter();
+    const x = await live({ serverGold: 10 });
+    const cache = readEconomyCache(x.kv);
+    for (const profiles of Object.values(cache.accounts)) for (const e of Object.values(profiles)) e.gold = 5000;
+    writeEconomyCache(x.kv, cache);
+    expect(await x.service.buySet(ELF)).toBe(false);
+    expect(titles()).toEqual([t('screens.shop.toastShort')]);
+    expect(await rows(x, 'purchase')).toHaveLength(0);
+  });
+
+  it('owned on the server: the item message, and the parts are mirrored into the inventory', async () => {
+    winter();
+    const x = await live({ serverGold: 5000 });
+    expect(await x.service.buySet(ELF)).toBe(true);
+    for (const id of ELF_PARTS) x.p.inventory.splice(x.p.inventory.indexOf(id), 1);
+    const cache = readEconomyCache(x.kv);
+    for (const profiles of Object.values(cache.accounts)) for (const e of Object.values(profiles)) e.owned = [];
+    writeEconomyCache(x.kv, cache);
+    expect(await x.service.buySet(ELF)).toBe(false);
+    expect(titles().at(-1)).toBe(t('screens.shop.toastOwned'));
+    expect(x.p.inventory).toEqual(expect.arrayContaining([...ELF_PARTS]));
+    expect(await rows(x, 'purchase')).toHaveLength(ELF_PARTS.length);
+  });
+
+  it('out of season on the server (the client clock is in season) says so', async () => {
+    winter();
+    const x = await live({ serverGold: 5000, startAt: Date.UTC(2026, 6, 10, 12) });   // the server reads July
+    expect(await x.service.buySet(ELF)).toBe(false);
+    expect(titles()).toEqual([t('screens.shop.outOfSeason')]);
+  });
+
+  it('offline: needs a connection, nothing is sent or queued', async () => {
+    winter();
+    let online = true;
+    const x = await live({ serverGold: 5000, online: () => online });
+    online = false;
+    expect(x.service.buySet(ELF)).toBe(false);
+    expect(titles()).toEqual([t('screens.shop.needsConnection')]);
+    expect(await rows(x, 'purchase')).toHaveLength(0);
+    expect(readEconomyCommands(x.kv).entries).toEqual([]);
+  });
+
+  it('a reply lost on the way is sent again with the stored request id and books once', async () => {
+    winter();
+    let lose = true;
+    const x = await live({ serverGold: 5000, fail: (_u, m) => (lose && m === 'POST' ? 'after' : null) });
+    expect(await x.service.buySet(ELF)).toBe(false);
+    expect(titles()).toEqual([t('screens.shop.needsConnection')]);
+    const [stored] = readEconomyCommands(x.kv).entries;
+    expect(stored, 'expected the request id stored before the send').toMatchObject({ kind: 'set', target: ELF });
+    lose = false;
+    await x.economy.refresh(x.p.id);   // the next read ends offline
+    expect(await x.economy.command({ kind: 'set', profileId: x.p.id, setId: ELF })).toMatchObject({ kind: 'ok', reply: { requestId: stored!.requestId } });
+    expect(await rows(x, 'purchase')).toHaveLength(ELF_PARTS.length);
   });
 });
 

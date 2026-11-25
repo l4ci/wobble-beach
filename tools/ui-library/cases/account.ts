@@ -62,13 +62,29 @@ const saveConflictCase: LibraryCase = {
     { state: 'confirm', selector: '#save-conflict [data-act="back"]', text: key('account.save.back') },
     { state: 'tab', selector: '#save-conflict [data-save="other"] .sc-place', text: key('account.save.source.tab'), act: () => { const svc = cur(); (svc.saves as { conflict: unknown }).conflict = { local: conflictPair.local, other: { source: 'tab', collection: collection('Di', 2) } }; popupRender(); } },
   ],
-  async mount(fixture) {
-    const [{ mountSaveConflict }, svc] = await Promise.all([import('../../../src/ui/components/save-conflict'), serviceModel(fixture, { account: 'signed-in', saves: { status: 'conflict', conflict: conflictPair } })]);
-    const popup = mountSaveConflict(document.body, svc.ctx, { onLater: () => svc.emit('saves.later') });
-    popupRender = () => popup.render();
-    setCurrent({ ...svc, render: () => popup.render() });
-    popup.open();
-  },
+  mount: fixture => mountSaveConflictCase(fixture, false),
+};
+async function mountSaveConflictCase(fixture: FixtureContext, guestImportNote: boolean): Promise<void> {
+  const [{ mountSaveConflict }, svc] = await Promise.all([import('../../../src/ui/components/save-conflict'), serviceModel(fixture, { account: 'signed-in', saves: { status: 'conflict', conflict: conflictPair } })]);
+  const popup = mountSaveConflict(document.body, svc.ctx, { onLater: () => svc.emit('saves.later'), ...(guestImportNote ? { guestImportNote: () => true } : {}) });
+  popupRender = () => popup.render();
+  setCurrent({ ...svc, render: () => popup.render() });
+  popup.open();
+}
+/** The same popup once the server owns the economy (#1347): one more line says guest gold and items are not imported. */
+const saveConflictEconomyLiveCase: LibraryCase = {
+  id: 'save-conflict-economy-live', presentation: 'atom', title: 'Save conflict · economy live: guest gold is not imported', group: 'Feedback',
+  description: 'The save-conflict popup when the save reply says the economy is live (#1347): the selection step adds one line under the text, saying guest gold and items are not carried over into the account. The confirm step, the buttons and the focus order are unchanged.',
+  sources: [{ file: 'src/ui/components/save-conflict.ts', symbol: 'mountSaveConflict / SaveConflictOptions.guestImportNote', selector: '#save-conflict .sc-note' }, { file: 'src/app/account-service.ts', symbol: 'guestImportNoteOf' }, { file: 'src/ui/contracts/account.ts', symbol: 'AccountSaveReply' }],
+  owners: ['save-conflict'], states: ['selection', 'confirm'],
+  obligations: ['Which save reply says live is decided by the server (plan T2 of #1347) and read by the account cloud; the fixture sets the option to true.'],
+  capabilities: 'Real dialog and production styles with the option on; resolve and Decide later are emitted as events, the view never changes.',
+  expectations: [
+    { state: 'selection', selector: '#save-conflict[open] .sc-note', text: key('account.save.guestImportNote') },
+    { state: 'selection', selector: '#save-conflict [data-act="later"]', text: key('account.save.later') },
+    { state: 'confirm', selector: '#save-conflict[open] [data-act="confirm"]', role: 'button', text: key('account.save.confirmGo'), absent: '#save-conflict .sc-note', act: () => click('[data-keep="other"]') },
+  ],
+  mount: fixture => mountSaveConflictCase(fixture, true),
 };
 
 const accountCases: LibraryCase[] = [
@@ -140,6 +156,7 @@ const accountCases: LibraryCase[] = [
       ...(status === 'conflict' ? [{ state: status, selector: '#account-status [data-action="resolve"]', text: key('account.action.resolve') }] : []),
     ])),
   saveConflictCase,
+  saveConflictEconomyLiveCase,
 ];
 
 // ---------------------------------------------------------------- Admin

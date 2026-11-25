@@ -79,6 +79,8 @@ export async function seedEconomyRows(db: pg.Pool, accountId: string, bystanderI
     await db.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1020,1,2)', [id]);
     await db.query('INSERT INTO rating_changes(ticket_id,account_id,rating_before,rating_after,games,created_at) VALUES($1,$2,1000,1020,1,2)', [seat, id]);
     await db.query('INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,ranked_suspect,updated_at) VALUES($1,2,0,0,0,0,0,1,0,2)', [id]);
+    await db.query(`INSERT INTO economy_report_baselines(account_id,profile_id,gold,xp,inventory,gold_earned,reward_level,quest_receipts,ach_claims,ledger_through,taken_at)
+      VALUES($1,$2,5,10,'[]',5,1,'[]','{}',0,1)`, [id, profile]);
   }
   await db.query('INSERT INTO quest_state(account_id,profile_id,state,updated_at) VALUES($1,$2,$3,2)', [accountId, pa, { daily: { period: '2026-11-19', progress: { win3: 3 } } }]);
   await db.query('INSERT INTO achievement_progress(account_id,profile_id,counters,counted_through,counted_through_id,updated_at) VALUES($1,$2,$3,2,$4,2)', [accountId, pa, { wins: 1 }, own]);

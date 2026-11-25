@@ -210,7 +210,7 @@ export type DevicePorts = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt' | 
 export interface CosmeticSetUi {
   list: readonly CosmeticSet[];
   /** Buys every missing part for the set price; false (with the shop's toast) when the set is not buyable. */
-  buySet(id: string): boolean;
+  buySet(id: string): boolean | Promise<boolean>;
   /** Equips every owned part of the set; other slots stay as they were. */
   equipSet(id: string): void;
 }

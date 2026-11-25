@@ -143,7 +143,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const { uiCtx } = h.context;
   const onboarding = mountOnboarding(cardwrap, uiCtx);
   const profileScreen = mountProfile(cardwrap, uiCtx, () => h.navigation.closePlayer());
-  const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict) });
+  const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict), guestImportNote: () => accountCloud?.guestImportNote() === true });
   const statsScreen = mountStats(cardwrap, uiCtx, from => {
     if (from === 'pause') { h.routing.router.show('m-pause'); h.menuScreens.pauseMenu.render(); h.menu.menu.syncButton(); replay($('m-pause'), true); $('p-stats').focus(); }
     else { h.routing.router.show('m-step1'); h.menuScreens.mainMenu.render(); replay($('m-step1'), true); }
