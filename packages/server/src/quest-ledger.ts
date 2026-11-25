@@ -3,7 +3,7 @@ import {
   activateQuests, calendarAt, decodeProfiles, decodeStats, parseQuestState, questInventory, settleQuestMatch,
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
-import type { QuestBooker } from './ledger';
+import { seatHeld, type QuestBooker } from './ledger';
 import { holdsProfile, type StoredTicket } from './match-store';
 import type { AccountProof } from './account-save-store';
 
@@ -131,8 +131,11 @@ export interface QuestStore {
   visit(proof: AccountProof, device: string, profileId: string, at: number): Promise<'ok' | 'unknown-profile'>;
 }
 
-/** Credits a ticket's seats inside the store's write (the ticket's settlement); a fault is reported, never thrown (shadow). */
-export interface QuestCreditor { credit(t: StoredTicket, result: VerifiedResult, at: number): void }
+/**
+ * Credits a ticket's seats inside the store's write (the ticket's settlement); a fault is reported, never thrown (shadow). A seat
+ * whose match gold `held` holds (`seatHeld`, #1479) is not credited: no quest progress, no quest gold.
+ */
+export interface QuestCreditor { credit(t: StoredTicket, result: VerifiedResult, at: number, held?: boolean): void }
 
 /** In-memory twin of the Postgres quest store; `credit` runs in the memory match store's settling write, after the ledger's `book`. */
 export function memoryQuestStore(
@@ -149,11 +152,11 @@ export function memoryQuestStore(
     for (const r of credit.receipts) ledger.bookQuest(accountId, profileId, r.receipt, r.gold, at);
   };
   return {
-    credit(t, result, at) {
+    credit(t, result, at, held = false) {
       try {
         // Computed for every seat before anything is written, so a fault leaves no half credit.
         const seats = ([[t.accountId, t.profileId, 0], [t.opponentAccountId, t.opponentProfileId, 1]] as const)
-          .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null);
+          .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null && !seatHeld(held, s[2]));
         const credits = seats.map(([a, p, side]) => [a, p, questCreditOf(states.get(key(a, p)) ?? null, t, side, result, questDocsOf(collectionOf(a), p), at)] as const);
         for (const [a, p, c] of credits) apply(a, p, c, at);
       } catch (e) { onError(e); }
