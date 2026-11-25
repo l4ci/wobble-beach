@@ -15,6 +15,7 @@ import { fileDeletionJournal, type DeletionHooks } from '../src/deletion-store';
 import { prepareCloud } from '../src/cloud-startup';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { collection } from './account-saves-contract';
+import { leftoverRows, seedEconomyRows, unseededTables } from './deletion-coverage';
 const origin='https://wobble-beach.gg';const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 let pool:pg.Pool;const apps:Awaited<ReturnType<typeof buildApp>>[]=[];const dirs:string[]=[];
 beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
@@ -76,7 +77,7 @@ async function assertPurged(db:pg.Pool,id:string):Promise<void>{
  expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='t-bystander'")).rows[0].n,'bystander result').toBe(1);
  expect((await db.query("SELECT count(*)::int AS n FROM ledger_entries WHERE profile_id='p-b'")).rows[0].n,'bystander ledger entry').toBe(1);
  expect((await db.query("SELECT count(*)::int AS n FROM ledger_balances WHERE profile_id='p-b'")).rows[0].n,'bystander ledger balance').toBe(1);
- expect((await db.query("SELECT count(*)::int AS n FROM rating_changes WHERE account_id<>$1",[id])).rows[0].n,'bystander rating step').toBe(1);
+ expect((await db.query("SELECT count(*)::int AS n FROM rating_changes WHERE account_id<>$1 AND ticket_id='t-opponent'",[id])).rows[0].n,'bystander rating step').toBe(1);
  for(const table of ['account_replays','accounts','account_collections','account_sessions','account_deletion_grants','account_redeemed_grants','pending_account_deletions','ledger_entries','ledger_balances','rating_changes']){
   const key=table==='accounts'?'id':'account_id';expect((await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${key}=$1`,[id])).rows[0].n,table).toBe(0);
  }
@@ -187,15 +188,24 @@ describe('223 real PostgreSQL snapshot restore with external journal',()=>{
 
  it.runIf(!!process.env.RESTORE_PG_CONTAINER)('restores actual pg_dump bytes into a fresh database, then production replay purges old credentials and every cloud copy',async()=>{
   const f=await fresh();const container=process.env.RESTORE_PG_CONTAINER!;const source=new URL(process.env.DATABASE_URL!);const sourceDb=decodeURIComponent(source.pathname.slice(1));const user=decodeURIComponent(source.username);
+  // #1512: economy, match and ending rows in every table with an account column, so the dump holds a row of the account in
+  // each of them and the guard sees replay remove it. The pending row exists only during a deletion.
+  const id=f.proof.accountId;const bystander=(await pool.query<{id:string}>("SELECT id FROM accounts WHERE email='q@example.com'")).rows[0]!.id;
+  await seedEconomyRows(pool,id,bystander,'restore');
+  await pool.query("INSERT INTO account_redeemed_grants(token_hash,request_hash,account_id,session_hash,expires_at) VALUES('restore-redeemed','r',$1,$2,1000000)",[id,hash('session-one')]);
+  const pendingOnly=['table pending_account_deletions holds no row of the account before deletion'];expect(await unseededTables(pool,id)).toEqual(pendingOnly);
   const snapshot=execFileSync('docker',['exec',container,'pg_dump','-U',user,'-d',sourceDb,'--no-owner','--no-privileges'],{encoding:'utf8',maxBuffer:16*1024*1024});
-  expect(snapshot).toContain(f.proof.accountId);expect((await f.remove()).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);
+  expect(snapshot).toContain(f.proof.accountId);expect((await f.remove()).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);expect(await leftoverRows(pool,id)).toEqual([]);
   const database='wobble_restore_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);let restored:pg.Pool|undefined;
   try{
    execFileSync('docker',['exec','-i',container,'psql','-U',user,'-d',database,'-v','ON_ERROR_STOP=1'],{input:snapshot,encoding:'utf8',maxBuffer:16*1024*1024});
    const url=new URL(source);url.pathname='/'+database;restored=createPool(url.toString());
    expect((await restored.query('SELECT id FROM accounts WHERE id=$1',[f.proof.accountId])).rowCount).toBe(1);expect((await restored.query('SELECT * FROM account_deletion_grants')).rowCount).toBeGreaterThan(0);
+   expect(await unseededTables(restored,id)).toEqual(pendingOnly);
    const recoveredStore=pgStore(restored);expect(await prepareCloud(recoveredStore,join(f.dir,'missing-latest-journal'))).toBe(false);
    expect(await prepareCloud(recoveredStore,f.path)).toBe(true);await assertPurged(restored,f.proof.accountId);
+   expect(await leftoverRows(restored,id)).toEqual([]);
+   expect((await restored.query("SELECT count(*)::int AS n FROM ledger_entries WHERE profile_id='restore-pb'")).rows[0].n,'bystander ledger entry after replay').toBe(1);
    const app=await f.makeApp(restored);
    for(const token of ['device-one','device-two'])expect((await app.inject({url:'/v3/sync',headers:{authorization:'Bearer '+token}})).statusCode).toBe(410);
    expect((await app.inject({url:'/account',headers:{cookie:f.headers.cookie}})).statusCode).toBe(401);
