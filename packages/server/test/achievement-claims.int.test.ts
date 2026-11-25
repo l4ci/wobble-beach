@@ -4,7 +4,8 @@ import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
-import { AT, achievementClaimContract, withDocs } from './achievement-claims-contract';
+import { AT, achievementClaimContract, freeze, withDocs } from './achievement-claims-contract';
+import { baselineOf } from '../src/achievement-progress';
 
 // The achievement claim contract (#1409) on PostgreSQL: one transaction under the account row lock, then the balance row.
 let pool: pg.Pool;
@@ -17,9 +18,18 @@ achievementClaimContract('postgres', harness);
 
 it('1409 postgres: a claim row and its balance cascade with the account row', async () => {
   const f = await harness(), me = f.proof.accountId;
-  await withDocs(f, { stats: { games: 60 } });
+  await freeze(f, await withDocs(f, { stats: { games: 60 } }));
   expect(await f.store.achievements.claim(f.proof, f.device, { profileId: 'p1', id: 'games', tier: 1, requestId: 'r1', at: AT })).toMatchObject({ kind: 'ok' });
   await pool.query('DELETE FROM accounts WHERE id=$1', [me]);
   expect((await pool.query('SELECT count(*)::int AS n FROM ledger_entries WHERE account_id=$1', [me])).rows[0].n).toBe(0);
   expect((await pool.query('SELECT count(*)::int AS n FROM ledger_balances WHERE account_id=$1', [me])).rows[0].n).toBe(0);
+});
+
+it('1481 postgres: the progress row and its baseline cascade with the account row', async () => {
+  const f = await harness(), me = f.proof.accountId;
+  const docs = await withDocs(f, { stats: { games: 60 } });
+  expect(await f.store.achievements.freezeBaseline(me, 'p1', baselineOf(docs, 'p1', AT))).toBe(true);
+  expect((await pool.query('SELECT count(*)::int AS n FROM achievement_progress WHERE account_id=$1', [me])).rows[0].n).toBe(1);
+  await pool.query('DELETE FROM accounts WHERE id=$1', [me]);
+  expect((await pool.query('SELECT count(*)::int AS n FROM achievement_progress WHERE account_id=$1', [me])).rows[0].n).toBe(0);
 });

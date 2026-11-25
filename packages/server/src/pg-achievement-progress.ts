@@ -1,0 +1,97 @@
+import type pg from 'pg';
+import type { VerifiedResult } from '@wobble/shared';
+import { advanceProgress, breaksStreak, progressSeats, statsOf, type AchievementBaseline, type ProgressRow, type TicketGap } from './achievement-progress';
+import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
+import type { StoredTicket, TicketStatus } from './match-store';
+
+type Client = Pick<pg.PoolClient, 'query'>;
+interface Row {
+  counters: unknown; counted_through: string | null;
+  baseline_stats: unknown; baseline_inventory: unknown; baseline_claims: Record<string, number> | null; baseline_at: string | null;
+}
+
+const rowOf = (r: Row | undefined): ProgressRow => ({
+  progress: r && r.counted_through !== null ? { counters: statsOf(r.counters), through: Number(r.counted_through) } : null,
+  baseline: r && r.baseline_at !== null ? {
+    stats: statsOf(r.baseline_stats), at: Number(r.baseline_at), claims: { ...(r.baseline_claims ?? {}) },
+    inventory: Array.isArray(r.baseline_inventory) ? r.baseline_inventory.filter((x): x is string => typeof x === 'string') : [],
+  } : null,
+});
+
+/** The progress row of (account, profile), locked when `lock`; none reads as both halves empty. */
+export async function readProgress(client: Client, accountId: string, profileId: string, lock = false): Promise<ProgressRow> {
+  const r = await client.query<Row>(`SELECT * FROM achievement_progress WHERE account_id=$1 AND profile_id=$2${lock ? ' FOR UPDATE' : ''}`, [accountId, profileId]);
+  return rowOf(r.rows[0]);
+}
+
+/** The items the ledger booked as purchases of (account, profile). */
+export async function purchased(client: Client, accountId: string, profileId: string): Promise<string[]> {
+  const r = await client.query<{ item_id: string }>("SELECT item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='purchase' AND item_id IS NOT NULL", [accountId, profileId]);
+  return r.rows.map(x => x.item_id);
+}
+
+/** The profile's tickets on either seat issued strictly between `from` and `to`, other than `id`: the streak gap (`breaksStreak`). */
+async function gapTickets(client: Client, accountId: string, profileId: string, id: string, from: number, to: number): Promise<TicketGap[]> {
+  const r = await client.query<{ id: string; issued_at: string; status: TicketStatus; reason: string | null }>(
+    `SELECT id, issued_at, status, reason FROM match_tickets
+      WHERE ((account_id=$1 AND profile_id=$2) OR (opponent_account_id=$1 AND opponent_profile_id=$2)) AND issued_at>$3 AND issued_at<$4 AND id<>$5`,
+    [accountId, profileId, from, to, id]);
+  return r.rows.map(x => ({ id: x.id, issuedAt: Number(x.issued_at), status: x.status, reason: x.reason }));
+}
+
+/**
+ * Counts the seats of a ticket this transaction settles with `result` (#1481), after its ledger booking and quest credit and under
+ * the same locks: (1)-(7) as `lockTicket`, then (8) the seats' `achievement_progress` rows in (account, profile) order, created
+ * if missing and locked. Under its own savepoint: a fault is reported and rolled back, the ticket, its booking and its quests
+ * still commit (shadow). A lock conflict or a statement timeout fails the whole transaction, as in `bookSettled`, so the ticket
+ * stays open and its retry counts once.
+ */
+export async function creditProgress(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
+  const seats = progressSeats(t).sort(([a1, p1], [a2, p2]) => a1.localeCompare(a2) || p1.localeCompare(p2));
+  if (!seats.length) return;
+  await client.query('SAVEPOINT achievement_progress');
+  try {
+    const done = new Set<string>();
+    for (const [a, p, side] of seats) {
+      if (done.has(pairKey(a, p))) continue;
+      done.add(pairKey(a, p));
+      await client.query('INSERT INTO achievement_progress(account_id,profile_id,updated_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [a, p, at]);
+      const before = (await readProgress(client, a, p, true)).progress;
+      const gaps = before?.through != null && before.through < t.issuedAt ? await gapTickets(client, a, p, t.id, before.through, t.issuedAt) : [];
+      const after = advanceProgress(before, t, side, result, idle, breaksStreak(before, t, gaps));
+      if (!after || after === before) continue;
+      await client.query('UPDATE achievement_progress SET counters=$3::jsonb, counted_through=$4, updated_at=$5 WHERE account_id=$1 AND profile_id=$2',
+        [a, p, JSON.stringify(after.counters), after.through, at]);
+    }
+    // A row made for a seat that counted nothing (no settlement) and holds no baseline is not kept.
+    await client.query('DELETE FROM achievement_progress WHERE (account_id, profile_id) IN (SELECT * FROM unnest($1::uuid[], $2::text[])) AND counters IS NULL AND baseline_at IS NULL',
+      [seats.map(s => s[0]), seats.map(s => s[1])]);
+    await client.query('RELEASE SAVEPOINT achievement_progress');
+  } catch (e) {
+    await client.query('ROLLBACK TO SAVEPOINT achievement_progress');
+    await client.query('RELEASE SAVEPOINT achievement_progress');
+    if (isLockConflict(e)) throw e;
+    onError(e);
+  }
+}
+
+/**
+ * The cutover's step for one profile (#1347): stores `baseline` once and resets the counters, in one statement (it takes the
+ * row lock, so a settlement of the profile counts either before the freeze, reset, or after it, on top). False when a baseline
+ * exists. The cutover calls it for every live profile of every account, from the documents stored at that moment (`baselineOf`).
+ */
+export async function freezeBaseline(client: Client, accountId: string, profileId: string, b: AchievementBaseline): Promise<boolean> {
+  const r = await client.query(
+    `INSERT INTO achievement_progress(account_id,profile_id,counters,counted_through,baseline_stats,baseline_inventory,baseline_claims,baseline_at,updated_at)
+      VALUES($1,$2,NULL,NULL,$3::jsonb,$4::jsonb,$5::jsonb,$6,$6)
+     ON CONFLICT (account_id,profile_id) DO UPDATE SET counters=NULL, counted_through=NULL, baseline_stats=EXCLUDED.baseline_stats,
+      baseline_inventory=EXCLUDED.baseline_inventory, baseline_claims=EXCLUDED.baseline_claims, baseline_at=EXCLUDED.baseline_at, updated_at=EXCLUDED.updated_at
+      WHERE achievement_progress.baseline_at IS NULL`,
+    [accountId, profileId, JSON.stringify(b.stats), JSON.stringify(b.inventory), JSON.stringify(b.claims), b.at]);
+  return r.rowCount === 1;
+}
+
+/** The account's progress rows; called inside the account-deletion purge (the rows also cascade with the account row). */
+export async function deleteAccountProgress(client: Client, accountId: string): Promise<void> {
+  await client.query('DELETE FROM achievement_progress WHERE account_id=$1', [accountId]);
+}

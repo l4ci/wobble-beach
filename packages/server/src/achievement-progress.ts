@@ -1,0 +1,148 @@
+import type { AccountCollection, VerifiedResult } from '@wobble/shared';
+import { ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
+import type { StoredTicket, TicketStatus } from './match-store';
+
+/**
+ * Achievement progress on the server (#1481, option A of the decision on that issue): the server pays an achievement tier only
+ * when its own facts reach it, never on the statistics the client uploads. Per (account, profile) it keeps:
+ * - a baseline frozen once at the cutover (#1347): the profile's uploaded statistics, inventory and claimed tiers at that moment,
+ *   at the same trust as the opening gold balance. Empty until then.
+ * - counters of the verified tickets settled since (since the baseline once it exists), counted with the client's own rules
+ *   (`settleVerified`), so a verified match moves each counter exactly as it moves the client's statistics.
+ * An achievement the server counts (`COUNTED`) reaches baseline + counters; one it cannot count (rally, comebacks, clean,
+ * tournaments, reactions, replays, the hidden scene clicks, ...) stays at its baseline tier. Wardrobe and sets read the baseline
+ * inventory plus the items the ledger booked as purchases.
+ */
+export type Stats = ReturnType<typeof newProfileStats>;
+export interface AchievementBaseline { stats: Stats; inventory: string[]; claims: Record<string, number>; at: number }
+/** `through`: the issue time of the latest ticket counted, from which the next one looks for unsettled tickets (`breaksStreak`). */
+export interface AchievementProgress { counters: Stats; through: number | null }
+export interface ProgressRow { baseline: AchievementBaseline | null; progress: AchievementProgress | null }
+/** What `breaksStreak` reads of another ticket of the profile. */
+export interface TicketGap { id: string; issuedAt: number; status: TicketStatus; reason: string | null }
+
+/**
+ * The achievements the server counts from verified tickets, and how a counter joins the baseline: a total adds, a best value
+ * (most smashes in one game, longest win streak) takes the larger of the two.
+ */
+export const COUNTED: Readonly<Record<string, 'sum' | 'max'>> = {
+  games: 'sum', wins: 'sum', points: 'sum', touches: 'sum', smashes: 'sum', smashgame: 'max', streak: 'max', bothard: 'sum',
+  shutouts: 'sum', turbo: 'sum', bo3: 'sum', onlinewins: 'sum', houserules: 'sum', zero: 'sum', time: 'sum',
+};
+
+/** The statistics fields the counters keep: what the counted achievements read, plus the running streak. */
+const countersOf = (st: Stats): Stats => ({
+  ...newProfileStats(),
+  games: st.games, wins: st.wins, points: st.points, touches: st.touches, smashes: st.smashes, maxSmashGame: st.maxSmashGame,
+  streak: st.streak, bestStreak: st.bestStreak, botWins: [st.botWins[0], st.botWins[1], st.botWins[2]], shutouts: st.shutouts,
+  turboWins: st.turboWins, bo3Wins: st.bo3Wins, onlineWins: st.onlineWins ?? 0, seconds: st.seconds,
+  secret: { houserules: st.secret?.houserules ?? 0, zero: st.secret?.zero ?? 0 },
+});
+/** Stored counters or a stored baseline, read back through the client's codec (missing fields read 0). */
+export const statsOf = (body: unknown): Stats => decodeStats(body === null || body === undefined ? null : JSON.stringify(body));
+
+/**
+ * The progress after the verified `result` of ticket `t` settled for the profile on seat `side`: the client's settlement run on
+ * the counters, plus the result's touches (`settleVerified` keeps only the score facts). `broken`: an unsettled ticket of the
+ * profile lies between the last counted one and `t` (`breaksStreak`), so the running streak starts again. `idle`: the local
+ * two-player rule, as the ledger books it. Unchanged when the settlement counts nothing (bot vs bot).
+ */
+export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, side: 0 | 1, result: VerifiedResult, idle: readonly [boolean, boolean] | null, broken: boolean): AchievementProgress | null {
+  const st = p ? statsOf(p.counters) : newProfileStats();
+  if (broken) st.streak = 0;
+  // The hour feeds only the owl secret, the inventory only milestone items: neither is counted.
+  if (!settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], ...(idle ? { idle } : {}) })) return p;
+  st.touches += result.touches?.[side] ?? 0;
+  return { counters: countersOf(st), through: Math.max(p?.through ?? t.issuedAt, t.issuedAt) };
+}
+
+/** Voids the server caused, not the player: a deploy changed the canonical version, or a ranked pairing broke at issue. */
+const SERVER_VOIDS: readonly string[] = ['version', 'interrupted'];
+
+/**
+ * Whether ticket `t` starts the streak again: another ticket of the profile, issued after the last counted one and before `t`,
+ * did not settle (open, rejected, or void for a reason of the player's side). A player who drops a losing log lets its ticket
+ * expire; without this rule the next win would continue the streak. Nothing breaks before the first counted ticket.
+ */
+export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket, 'id' | 'issuedAt'>, others: readonly TicketGap[]): boolean {
+  const from = p?.through ?? null;
+  if (from === null) return false;
+  return others.some(u => u.id !== t.id && u.issuedAt > from && u.issuedAt < t.issuedAt
+    && (u.status === 'open' || u.status === 'rejected' || (u.status === 'void' && !SERVER_VOIDS.includes(u.reason ?? ''))));
+}
+
+/**
+ * The tier of achievement `id` the server's facts reach for one profile: `row` (baseline and counters) and `purchased`, the
+ * items the ledger booked as the profile's purchases. 0 for an unknown id.
+ */
+export function reachedTier(row: ProgressRow, purchased: readonly string[], id: string): number {
+  const a = ACH_TIERS.find(x => x.id === id);
+  if (!a) return 0;
+  const base = row.baseline?.stats ?? newProfileStats();
+  let value: number;
+  if (a.fromInventory) value = a.val(base, ownedCounts([...new Set([...(row.baseline?.inventory ?? []), ...purchased])]));
+  else {
+    const join = COUNTED[a.id], own = a.val(base), counted = row.progress ? a.val(statsOf(row.progress.counters)) : 0;
+    value = join === 'sum' ? own + counted : join === 'max' ? Math.max(own, counted) : own;
+  }
+  return a.thresholds.filter(n => value >= n).length;
+}
+
+/** Whether the client claimed tier `tier` of `id` before the cutover: its gold is part of the opening balance, so it is claimed. */
+export const baselineClaimed = (row: ProgressRow, id: string, tier: number): boolean => tier <= (row.baseline?.claims[id] ?? 0);
+
+/**
+ * The baseline of `profileId` from the account's stored documents at `at`, as the cutover (#1347) freezes it: the statistics of
+ * `stats:<id>` (through the client's codec), the inventory of `profile:<id>` and the claimed tiers (`achClaims`). A missing or
+ * unreadable document reads as a fresh profile.
+ */
+export function baselineOf(collection: AccountCollection | undefined, profileId: string, at: number): AchievementBaseline {
+  const body = (key: string): unknown => collection?.find(d => d.key === key)?.body ?? null;
+  const stats = statsOf(body(`stats:${profileId}`)), profileBody = body(`profile:${profileId}`);
+  const profile = profileBody === null ? undefined : decodeProfiles(JSON.stringify([profileBody]), null, () => profileId).profiles[0];
+  const claims: Record<string, number> = {};
+  for (const [id, tier] of Object.entries(stats.achClaims ?? {})) if (Number.isInteger(tier) && tier > 0) claims[id] = tier;
+  const { achClaims: _claims, quests: _quests, ...rest } = stats;
+  return { stats: rest, inventory: [...(profile?.inventory ?? [])], claims, at };
+}
+
+/** The seats of `t` that hold an (account, profile), with their side. */
+export const progressSeats = (t: StoredTicket): (readonly [string, string, 0 | 1])[] =>
+  ([[t.accountId, t.profileId, 0], [t.opponentAccountId, t.opponentProfileId, 1]] as const)
+    .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null);
+
+/** Counts a ticket's seats inside the store's settling write; a fault is reported, never thrown (shadow). `gaps`: the profile's tickets. */
+export interface ProgressCreditor {
+  credit(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, gaps: (accountId: string, profileId: string) => TicketGap[]): void;
+}
+
+const copyRow = (r: ProgressRow): ProgressRow => JSON.parse(JSON.stringify(r)) as ProgressRow;
+
+/** In-memory twin of the PostgreSQL progress rows (`pg-achievement-progress.ts`); `credit` runs in the memory match store's settling write. */
+export function memoryAchievementProgress(onError: (error: unknown) => void = e => console.error(`achievement progress failed: ${e instanceof Error ? e.name : 'unknown'}`)) {
+  const rows = new Map<string, ProgressRow>();
+  const key = (a: string, p: string): string => `${a}\u0000${p}`;
+  const read = (a: string, p: string): ProgressRow => copyRow(rows.get(key(a, p)) ?? { baseline: null, progress: null });
+  const creditor: ProgressCreditor = {
+    credit(t, result, _at, idle, gaps) {
+      try {
+        // Computed for every seat before anything is written, so a fault leaves no half count.
+        const next = progressSeats(t).map(([a, p, side]) => {
+          const row = read(a, p), broken = breaksStreak(row.progress, t, gaps(a, p));
+          return [a, p, { ...row, progress: advanceProgress(row.progress, t, side, result, idle, broken) }] as const;
+        });
+        for (const [a, p, row] of next) rows.set(key(a, p), copyRow(row));
+      } catch (e) { onError(e); }
+    },
+  };
+  return {
+    ...creditor,
+    read,
+    freeze(a: string, p: string, baseline: AchievementBaseline): boolean {
+      if (rows.get(key(a, p))?.baseline) return false;
+      rows.set(key(a, p), copyRow({ baseline, progress: null }));
+      return true;
+    },
+    async deleteAllForAccount(accountId: string): Promise<void> { for (const k of rows.keys()) if (k.startsWith(`${accountId}\u0000`)) rows.delete(k); },
+  };
+}

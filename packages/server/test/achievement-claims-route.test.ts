@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ACH_TIERS } from '@wobble/shared/match';
 import { ROUTES } from '@wobble/shared/protocol';
+import type { AccountCollection } from '@wobble/shared';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_CLAIM_LIMITS } from '../src/routes/achievements';
 import { authDeps, login, type Account } from './match-http';
 import { AT } from './achievement-claims-contract';
+import { baselineOf } from '../src/achievement-progress';
 
-// The claim route (#1409): shape checks, refusal codes, rate budget, dark without MATCH_VERIFY.
+// The claim route (#1409): shape checks, refusal codes, rate budget, dark without MATCH_VERIFY. The account's statistics reach a
+// tier only through the baseline the cutover freezes (#1481); `frozen: false` leaves them an upload the server never pays.
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); });
 const CLAIMS = ROUTES.achievementClaim.path;
@@ -19,7 +22,7 @@ async function setup(enabled = true, limits: { claimsPerMinute?: number } = {}) 
   const app = await buildApp({ store, ...auth.deps, matches: { enabled, now: () => now, sweepMs: 0, claims: limits } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, payload: unknown) => app.inject({ method: 'POST', url: CLAIMS, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
-  const account = async (name: string): Promise<Account & { id: string }> => {
+  const account = async (name: string, frozen = true): Promise<Account & { id: string }> => {
     const a = await login(app, store, auth.token, name);
     const session = await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers });
     const id = (session.json() as { accountId: string }).accountId;
@@ -31,6 +34,7 @@ async function setup(enabled = true, limits: { claimsPerMinute?: number } = {}) 
     const res = await app.inject({ method: 'POST', url: ROUTES.accountSavesSelect.path, headers: { ...a.headers, 'content-type': 'application/json' },
       payload: JSON.stringify({ local: docs, accountRevision: 0, deviceRevision: (read.json() as { device: { revision: number } }).device.revision, choice: 'local' }) });
     expect(res.statusCode).toBe(200);
+    if (frozen) expect(await store.achievements.freezeBaseline(id, 'p1', baselineOf(docs as AccountCollection, 'p1', now))).toBe(true);
     return { ...a, id };
   };
   return { app, store, post, account };
@@ -66,6 +70,15 @@ describe('achievement claim route', () => {
       expect([res.statusCode, res.json()]).toEqual([status, reply]);
     }
     expect((await r.store.ledger.entries(a.id)).filter(e => e.source === 'achievement')).toHaveLength(1);
+  });
+
+  it('refuses a tier that only the uploaded statistics reach (#1481): 409 unreached, nothing booked', async () => {
+    const r = await setup(), a = await r.account('ach-forged', false);
+    for (const over of [{}, { id: 'sun', requestId: 'req-2' }]) {
+      const res = await r.post(a, body(over));
+      expect([res.statusCode, res.json()]).toEqual([409, { error: 'unreached' }]);
+    }
+    expect(await r.store.ledger.entries(a.id)).toEqual([]);
   });
 
   it('refuses malformed requests', async () => {
