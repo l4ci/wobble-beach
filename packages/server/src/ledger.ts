@@ -78,6 +78,13 @@ export function economyOf(version: string): number | null {
 }
 
 /**
+ * Whether seat `side` of a ticket settled under `held` (`heldSeats` in ending-counts.ts, #1480) has its match gold held (#1445):
+ * the one rule the ledger booking and the quest credit (#1479) share, so a seat whose gold is held makes no quest progress
+ * either, and a seat the counters do not blame is booked and credited as usual.
+ */
+export const seatHeld = (held: HeldSeats | null, side: 0 | 1): boolean => held?.[side] ?? false;
+
+/**
  * What a ticket settled with `result` books, per seat that holds an (account, profile): the shared settlement
  * (`settleVerified`, the client's rules) run on the seat's current balance, split into the base award of the ending, the
  * streak extra and the level gold. `idle`: the local two-player rule from the re-simulation (null for online tickets and
@@ -100,7 +107,7 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
     if (!s?.award) continue;
     const view = s.view, extraGold = view?.streakExtraGold ?? 0, extraXp = view?.streakExtraXp ?? 0, levelGold = view?.levelGold ?? 0;
     const entry = (source: LedgerSource, gold: number, xp: number): LedgerEntry => ({ ticketId: t.id, accountId, profileId, source, gold, xp, economyVersion, bookedAt: at });
-    if (held?.[side]) { out.push({ accountId, profileId, entries: [entry('held', s.award.gold + levelGold, s.award.xp)], balance: null }); continue; }
+    if (seatHeld(held, side)) { out.push({ accountId, profileId, entries: [entry('held', s.award.gold + levelGold, s.award.xp)], balance: null }); continue; }
     const entries = [entry(result.ending === 'afk' || result.ending === 'departure' ? result.ending : 'match', s.award.gold - extraGold, s.award.xp - extraXp)];
     if (extraGold || extraXp) entries.push(entry('streak', extraGold, extraXp));
     if (levelGold) entries.push(entry('level', levelGold, 0));

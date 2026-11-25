@@ -2,6 +2,8 @@ import type pg from 'pg';
 import type { AccountCollection, VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, type QuestState } from '@wobble/shared/match';
 import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
+import type { HeldSeats } from './ending-counts';
+import { seatHeld } from './ledger';
 import type { StoredTicket } from './match-store';
 import { questCreditOf, questDocsOf, questVisitOf, type QuestCredit, type QuestDocs, type QuestStore } from './quest-ledger';
 import { withAccountTransaction } from './pg-account-transaction';
@@ -73,11 +75,12 @@ export async function dropUnpaid(client: Client, fresh: Set<string>, pairs: read
  * the same locks: (1)-(5) as `lockTicket` (accounts, ticket, ending counts, ratings), (6) the seats' balance rows in (account, profile)
  * order, (7) their `quest_state` rows in the same order. Under its own savepoint: a fault is reported and rolled back, the ticket and its match booking still commit
  * (shadow). A lock conflict or a statement timeout fails the whole transaction, as in `bookSettled`
- * (`isLockConflict`), so the ticket stays open and its retry credits once.
+ * (`isLockConflict`), so the ticket stays open and its retry credits once. A seat whose match gold `held` holds (`seatHeld`, #1479)
+ * is not credited and its rows are not locked.
  */
-export async function creditQuests(client: Client, t: StoredTicket, result: VerifiedResult, at: number, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
+export async function creditQuests(client: Client, t: StoredTicket, result: VerifiedResult, at: number, held: HeldSeats | null = null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
   const seats = ([[t.accountId, t.profileId, 0], [t.opponentAccountId, t.opponentProfileId, 1]] as const)
-    .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null)
+    .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null && !seatHeld(held, s[2]))
     .sort(([a1, p1], [a2, p2]) => a1.localeCompare(a2) || p1.localeCompare(p2));
   if (!seats.length) return;
   const pairs = seats.map(([a, p]) => [a, p] as const);

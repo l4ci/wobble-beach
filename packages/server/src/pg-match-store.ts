@@ -139,8 +139,9 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
   else if (rating?.kind === 'hold') await holdSettled(client, t, p.closedAt ?? now);
   if (rating && rating.kind !== 'rate') after.push(() => logRatingSkip(t, rating.why));
   if (p.result && p.status === 'settled') {
-    await bookSettled(client, t, p.result, p.closedAt ?? now, idle, heldSeats(pair, t, p, lim));
-    await creditQuests(client, t, p.result, p.closedAt ?? now);
+    const held = heldSeats(pair, t, p, lim);
+    await bookSettled(client, t, p.result, p.closedAt ?? now, idle, held);
+    await creditQuests(client, t, p.result, p.closedAt ?? now, held);
     await creditProgress(client, t, p.result, p.closedAt ?? now, idle);
   }
 }
