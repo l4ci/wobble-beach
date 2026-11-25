@@ -215,7 +215,7 @@ const openAccountTab = async (page: Page) => {
   await tick(page, 1);
 };
 /** Konto tab states behind a signed-in session; each answers the account API the way the state needs. */
-type KontoApi = 'conflict' | 'ready' | 'error' | 'device' | 'delete-unavailable' | 'delete-sent';
+type KontoApi = 'conflict' | 'conflict-live' | 'ready' | 'error' | 'device' | 'delete-unavailable' | 'delete-sent';
 const KONTO_SESSION = { accountId: 'acc1', isAdmin: false, email: 'hello@volkerotto.net', csrfToken: 'csrf' };
 const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
   await context.route('**/api/**', (route) => {
@@ -225,6 +225,8 @@ const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
       if (state === 'error') return route.fulfill({ status: 503, json: {} });
       // The account moved on to revision 4 while this device kept playing from revision 3.
       if (state === 'conflict') return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 85, 41, 900), revision: 4 } } });
+      // The same conflict once the server owns the economy (#1347): the reply says so and the popup adds its note.
+      if (state === 'conflict-live') return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 85, 41, 900), revision: 4 }, economy: 'live' } });
       return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 80, 41, 900), revision: 3 } } });
     }
     if (path === '/api/account/delete-link' && state === 'delete-unavailable') return route.fulfill({ status: 503, json: {} });
@@ -274,6 +276,11 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
     await expect(page.locator('#save-conflict[open]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // the home camera's 350ms tween must be over, or the poles stand wherever the tween was caught
+  } },
+  { name: 'save-conflict-economy-live', preset: 'playerConflict', api: 'conflict-live', run: async (page) => {
+    await expect(page.locator('#save-conflict[open] .sc-note')).toBeVisible();
+    await page.addStyleTag({ content: '#toast{visibility:hidden}' });
+    await tick(page, 30);   // see save-conflict
   } },
   { name: 'save-conflict-confirm', preset: 'playerConflict', api: 'conflict', run: async (page) => {
     await click(page, '#save-conflict [data-keep="other"]');

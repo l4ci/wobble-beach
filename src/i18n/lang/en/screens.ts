@@ -276,8 +276,6 @@ export const enScreens = {
   'screens.shop.staleQuote': "Prices changed. Reload the game to buy.",
   'screens.shop.outOfSeason': "This item is out of season.",
   'screens.shop.notBooked': "Not booked. Try again.",
-  'screens.shop.setsUnavailable': "Sets can't be bought while signed in yet.",
-  'screens.shop.setsOff': "Not on sale",
   'screens.shop.toastBought': 'Bought!',
   'screens.inv.note': 'Saved instantly',
   'screens.inv.back': '← Back',
