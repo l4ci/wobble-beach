@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "esbuild src/main.ts src/journal-init.ts src/account-role.ts src/smtp-check.ts src/migrate.ts --bundle --platform=node --format=esm --target=node22 --outdir=dist --out-extension:.js=.mjs --external:fastify --external:@fastify/* --external:pg --external:nodemailer",
+    "build": "esbuild src/main.ts src/journal-init.ts src/account-role.ts src/smtp-check.ts src/migrate.ts src/economy-report.ts --bundle --platform=node --format=esm --target=node22 --outdir=dist --out-extension:.js=.mjs --external:fastify --external:@fastify/* --external:pg --external:nodemailer",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:int": "vitest run --config vitest.int.config.ts",
@@ -17,7 +17,8 @@
     "account:role": "tsx src/account-role.ts",
     "mail:check": "tsx src/smtp-check.ts",
     "journal:init": "tsx src/journal-init.ts",
-    "migrate": "tsx src/migrate.ts"
+    "migrate": "tsx src/migrate.ts",
+    "economy:report": "tsx src/economy-report.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.2.1",
