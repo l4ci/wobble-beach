@@ -3,6 +3,7 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
 import { NEWS } from '../../src/data/news';
 import type { SeasonId } from '../../src/data/seasons';
+import { RANKED } from '../../src/config/match-policy';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS, kontoDocs } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
@@ -691,15 +692,15 @@ export const SCENARIOS: Scenario[] = [
     run: async (page) => {
       await startMatch(page, 'bot');
       await tick(page, 240);   // past the countdown and the control hints
-      await page.evaluate(() => {
+      await page.evaluate(policy => {
         const { S } = window.__wbDebug!.core!.host;
         S.match.phase = 'over'; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]]; S.match.score = [15, 9];
         S.online.cosmetics[0].name = 'Ann'; S.online.cosmetics[1].name = 'Ben';
         S.hud.zoomFx = null; S.hud.scoreFx = null;   // no serve banner over the end screen
         S.mode = 'online'; S.online.side = 0; S.online.phase = 'ended'; S.online.endReason = 'over'; S.online.connectionAlive = true;
-        S.online.conn.ranked = true;
+        S.online.conn.policy = policy;
         window.__tick(2);
-      });
+      }, RANKED);
       await page.waitForFunction(() => document.querySelector<HTMLButtonElement>('#oe-rematch')?.disabled === false);
       await finishAnimations(page);
       await tick(page, 2);

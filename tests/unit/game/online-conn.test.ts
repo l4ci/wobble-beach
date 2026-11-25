@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { onlineMatch } from '../../../src/game/online-match';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
+import { RANKED, UNRATED } from '../../../src/config/match-policy';
 
 /** `OnlineMatch.conn` is the only writer of `S.online.conn`: each step moves the way to the other side. */
 function setup() {
@@ -70,9 +71,9 @@ describe('OnlineMatch.conn', () => {
   it('reset is the one way back to the start', () => {
     const { c, conn } = setup();
     conn.quick(); conn.seated('guest', 'Q'); conn.pairType('host'); conn.failed('no-direct');
-    conn.turnUnavailable(); conn.rematchAsked(true); conn.alternatives(true); conn.background(true); conn.acceptLeft(9); conn.ranked(5000);
-    expect([c.ranked, c.quick, c.searchSince]).toEqual([true, true, 5000]);
+    conn.turnUnavailable(); conn.rematchAsked(true); conn.alternatives(true); conn.background(true); conn.acceptLeft(9); conn.quick(RANKED, 5000);
+    expect([c.policy, c.quick, c.searchSince]).toEqual([RANKED, true, 5000]);
     conn.reset();
-    expect(c).toEqual({ phase: 'idle', role: null, code: '', error: null, turnUnavailable: false, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 });
+    expect(c).toEqual({ phase: 'idle', role: null, code: '', error: null, turnUnavailable: false, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 });
   });
 });

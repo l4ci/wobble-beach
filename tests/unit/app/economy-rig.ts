@@ -8,6 +8,7 @@ import { DECLARED, authDeps, fixtureOf, origin, request, submissionOf, type Acco
 import { heldAccount } from '../../../packages/server/test/economy-rig';
 import { CANONICAL_VERSION } from '@wobble/shared/match';
 import { createTicketClient, type TicketClient } from '../../../src/app/online/match-ticket';
+import { createAccountRequests } from '../../../src/app/account-request';
 
 /** The server of #1346 on the memory store with a ledger, plus the fetch and ticket client a browser would hold. */
 const closers: (() => Promise<void>)[] = [];
@@ -40,7 +41,7 @@ export async function economyRig(opts: { economyLive: boolean; matches?: boolean
   closers.push(() => app.close());
   const account = (name: string, ...ids: string[]): Promise<Held> => heldAccount(app, store, auth.token, name, ids, now);
   const client = (a: Held, f: typeof fetch = fetchVia(app, a)): TicketClient =>
-    createTicketClient({ origin: ORIGIN, fetch: f, auth: { identity: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer } });
+    createTicketClient({ api: createAccountRequests({ origin: ORIGIN, fetch: f, identity: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer }) });
   /** A bot ticket of `profileId` and the log of the recorded `bot-hard-win` match: what the client queues when it cannot upload. */
   async function ticketAndLog(a: Held, profileId: string, name = 'bot-hard-win') {
     const fx = fixtureOf(name);

@@ -15,6 +15,7 @@ import { quantDrag } from '../../../src/sim/input-grid';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { encodeInputBody } from '../../../src/storage/input-body';
 import { createTicketClient } from '../../../src/app/online/match-ticket';
+import { createAccountRequests } from '../../../src/app/account-request';
 import { createLocalTickets } from '../../../src/app/local-tickets';
 
 // #1346 slice 1 against the real match routes: a signed-in bot match takes a server ticket, plays on its seed and initial frame
@@ -55,7 +56,7 @@ describe('a signed-in bot match on a server ticket', () => {
     const accountId = (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json().accountId as string;
 
     const logs: string[] = [];
-    const client = createTicketClient({ origin: 'https://wobble-beach.gg', fetch: fetchVia(app, a), auth: { identity: () => ({ accountId, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer } });
+    const client = createTicketClient({ api: createAccountRequests({ origin: 'https://wobble-beach.gg', fetch: fetchVia(app, a), identity: () => ({ accountId, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer }) });
     const tickets = createLocalTickets({ client, now: () => now, declared: () => DECLARED, account: () => accountId, log: { info: (l: string) => logs.push(l), warn: (l: string) => logs.push(l) } });
     expect(tickets.wanted('bot')).toBe(true);
 
