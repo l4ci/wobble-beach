@@ -140,7 +140,7 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
   if (rating && rating.kind !== 'rate') after.push(() => logRatingSkip(t, rating.why));
   if (p.result && p.status === 'settled') {
     await bookSettled(client, t, p.result, p.closedAt ?? now, idle, held !== null);
-    await creditQuests(client, t, p.result, p.closedAt ?? now);
+    await creditQuests(client, t, p.result, p.closedAt ?? now, held !== null);
     await creditProgress(client, t, p.result, p.closedAt ?? now, idle);
   }
 }
