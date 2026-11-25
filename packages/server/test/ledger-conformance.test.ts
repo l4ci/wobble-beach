@@ -58,12 +58,29 @@ describe('1445 a held ticket: one held row per seat with what the seat would hav
       const o = outcomeOf(fx), result = verifiedOf(fx, o);
       const t = { id: fx.name, version: CANONICAL_VERSION, rules: { ...fx.rules, level: fx.rules.level ?? 1 }, accountId: 'a0', profileId: 'p0', opponentAccountId: 'a1', opponentProfileId: 'p1' } as unknown as StoredTicket;
       const opening = (a: string): LedgerBalance | null => { const open = fx.opening[a === 'a0' ? 0 : 1]; return open ? balanceOf({ ...newProfileStats(), ...open }) : null; };
-      const paid = bookingsOf(t, result, opening, 1), held = bookingsOf(t, result, opening, 1, null, true);
+      const paid = bookingsOf(t, result, opening, 1), held = bookingsOf(t, result, opening, 1, null, [true, true]);
       expect(held.map(b => b.accountId)).toEqual(paid.map(b => b.accountId));
       for (const [k, b] of held.entries()) {
         const sum = (key: 'gold' | 'xp') => paid[k]!.entries.reduce((n, e) => n + e[key], 0);
         expect(b.entries, `${fx.name} ${b.accountId}`).toEqual([{ ticketId: fx.name, accountId: b.accountId, profileId: b.profileId, source: 'held', gold: sum('gold'), xp: sum('xp'), economyVersion: paid[k]!.entries[0]!.economyVersion, bookedAt: 1 }]);
         expect(b.balance, `${fx.name} ${b.accountId} balance`).toBeNull();
+      }
+    });
+  }
+});
+
+describe('1480 one held seat: it books its held row, the other seat books exactly what an unheld ticket pays it', () => {
+  for (const fx of fixtures.filter(f => f.rules.mode === 'online')) {
+    it(`${fx.name}: per seat`, () => {
+      const o = outcomeOf(fx), result = verifiedOf(fx, o);
+      const t = { id: fx.name, version: CANONICAL_VERSION, rules: { ...fx.rules, level: fx.rules.level ?? 1 }, accountId: 'a0', profileId: 'p0', opponentAccountId: 'a1', opponentProfileId: 'p1' } as unknown as StoredTicket;
+      const opening = (a: string): LedgerBalance | null => { const open = fx.opening[a === 'a0' ? 0 : 1]; return open ? balanceOf({ ...newProfileStats(), ...open }) : null; };
+      const paid = bookingsOf(t, result, opening, 1), all = bookingsOf(t, result, opening, 1, null, [true, true]);
+      for (const seat of [0, 1] as const) {
+        const one = bookingsOf(t, result, opening, 1, null, seat === 0 ? [true, false] : [false, true]);
+        const account = seat === 0 ? 'a0' : 'a1', other = seat === 0 ? 'a1' : 'a0';
+        expect(one.find(b => b.accountId === account), `${fx.name} held ${account}`).toEqual(all.find(b => b.accountId === account));
+        expect(one.find(b => b.accountId === other), `${fx.name} paid ${other}`).toEqual(paid.find(b => b.accountId === other));
       }
     });
   }

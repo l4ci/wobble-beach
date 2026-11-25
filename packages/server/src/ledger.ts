@@ -1,5 +1,6 @@
 import type { VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, newProfileStats, settleVerified } from '@wobble/shared/match';
+import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
 
 /**
@@ -81,10 +82,11 @@ export function economyOf(version: string): number | null {
  * (`settleVerified`, the client's rules) run on the seat's current balance, split into the base award of the ending, the
  * streak extra and the level gold. `idle`: the local two-player rule from the re-simulation (null for online tickets and
  * whenever the caller did not re-simulate). Nothing for a ticket of another economy version: this server has only its own rules.
- * `held`: the suspicious-pair rule holds the ticket (#1445, `heldPair` in ending-counts.ts): each seat books one `held` row with
- * the gold and XP it would have been paid, and its balance (streak and level included) stays as it is.
+ * `held`: the seats the suspicious-pair rule holds (#1445, decision on #1480; `heldSeats` in ending-counts.ts), null for none:
+ * a held seat books one `held` row with the gold and XP it would have been paid, and its balance (streak and level included)
+ * stays as it is. The held row is never paid, not even when the pair's flag clears later. The other seat books as usual.
  */
-export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null, held = false): SideBooking[] {
+export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null, held: HeldSeats | null = null): SideBooking[] {
   const economyVersion = economyOf(t.version);
   if (economyVersion !== ECONOMY_VERSION) return [];
   const seats = [[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const, out: SideBooking[] = [];
@@ -98,7 +100,7 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
     if (!s?.award) continue;
     const view = s.view, extraGold = view?.streakExtraGold ?? 0, extraXp = view?.streakExtraXp ?? 0, levelGold = view?.levelGold ?? 0;
     const entry = (source: LedgerSource, gold: number, xp: number): LedgerEntry => ({ ticketId: t.id, accountId, profileId, source, gold, xp, economyVersion, bookedAt: at });
-    if (held) { out.push({ accountId, profileId, entries: [entry('held', s.award.gold + levelGold, s.award.xp)], balance: null }); continue; }
+    if (held?.[side]) { out.push({ accountId, profileId, entries: [entry('held', s.award.gold + levelGold, s.award.xp)], balance: null }); continue; }
     const entries = [entry(result.ending === 'afk' || result.ending === 'departure' ? result.ending : 'match', s.award.gold - extraGold, s.award.xp - extraXp)];
     if (extraGold || extraXp) entries.push(entry('streak', extraGold, extraXp));
     if (levelGold) entries.push(entry('level', levelGold, 0));
@@ -108,7 +110,7 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
 }
 
 /** Books a settled ticket inside the store's write (the ticket's transaction); a fault is reported, never thrown (shadow). */
-export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held?: boolean): void }
+export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held?: HeldSeats | null): void }
 
 const key = (accountId: string, profileId: string): string => `${accountId}\u0000${profileId}`;
 
@@ -125,7 +127,7 @@ export type LedgerPost = <T>(accountId: string, profileId: string, run: (entries
 export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & QuestBooker & { post: LedgerPost } {
   const balances = new Map<string, LedgerBalance>(), entries: LedgerEntry[] = [];
   return {
-    book(t, result, at, idle, held = false) {
+    book(t, result, at, idle, held = null) {
       try {
         // Computed in full before anything is written, so a fault leaves no half booking.
         const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held)
