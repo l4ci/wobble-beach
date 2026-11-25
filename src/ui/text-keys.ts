@@ -14,7 +14,7 @@ import type { FxFlags } from '../config/types';
 import type { QuestParams, QuestTypeId } from '../config/quests';
 import { QUEST_CATALOGUE, QUEST_MODIFIERS, questDefinition } from '../profile/quest-catalogue';
 import { CATEGORY_TABS } from './cosmetic-tiles';
-import type { CosmeticCategory } from '../profile/inventory';
+import type { CosmeticCategory } from '../profile/categories';
 
 export const rarityKey = (r: Rarity): TextKey => `rarity.${r}`;
 export const seasonKey = (s: SeasonId): TextKey => `screens.shop.season.${s}`;

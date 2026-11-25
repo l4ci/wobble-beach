@@ -3,7 +3,8 @@ import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem } from '../../d
 import { COLOR_NAMES, FREE_COLORS } from '../../data/colors';
 import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
-import { slotsInCategory, wornIn, withItem, type CosmeticCategory } from '../../profile/inventory';
+import { wornIn, withItem } from '../../profile/inventory';
+import { slotsInCategory, type CosmeticCategory } from '../../profile/categories';
 import { footAction } from '../item-foot-model';
 import { buyStatus, type BuyStatus } from '../../profile/shop';
 import type { CosmeticSet } from '../../data/cosmetic-sets';

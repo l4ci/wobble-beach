@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buy, buyStatus } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
-import { categoryOfSlot, equip, equipBall, equipSet, equippedIn, slotsInCategory, unequip, withItem, wornIn } from '../../../src/profile/inventory';
+import { equip, equipBall, equipSet, equippedIn, unequip, withItem, wornIn } from '../../../src/profile/inventory';
+import { categoryOfSlot, slotsInCategory } from '../../../src/profile/categories';
 
 const p = (skin: { id: string; parts: string[] }, inventory: string[]) => ({ skin, inventory });
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'lei'];

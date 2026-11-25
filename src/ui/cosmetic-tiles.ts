@@ -11,7 +11,7 @@ import { COLORS, HAIR_BASE, PALETTES, type ColorName } from '../data/colors';
 import type { Tint } from '../data/items';
 import { esc } from './dom';
 import { mountRichHelpTip } from './components/help-tip';
-import type { CosmeticCategory } from '../profile/inventory';
+import type { CosmeticCategory } from '../profile/categories';
 
 /** Category tabs of the wardrobe and the shop, in display order; labels are `screens.inv.cat.<slot>`. */
 export const CATEGORY_TABS: readonly { slot: CosmeticCategory; ic: typeof COSMETIC_ICON_IDS[number] | 'achievement:ball' }[] = [

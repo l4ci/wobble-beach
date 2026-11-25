@@ -9,7 +9,7 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
 import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
-import type { CosmeticCategory } from '../../profile/inventory';
+import type { CosmeticCategory } from '../../profile/categories';
 import type { InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
 import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';

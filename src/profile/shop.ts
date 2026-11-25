@@ -5,7 +5,7 @@ import { compareRelease, releaseOf } from '../data/releases';
 import type { Profile, ProfileStats } from '../config/types';
 import { cosmeticSetById, type CosmeticSet } from '../data/cosmetic-sets';
 import { setOffer, type SetOffer } from './cosmetic-sets';
-import { categoryOfSlot, type CosmeticCategory } from './inventory';
+import { categoryOfSlot, type CosmeticCategory } from './categories';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
 

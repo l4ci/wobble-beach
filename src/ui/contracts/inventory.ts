@@ -4,7 +4,7 @@ import type { ColorName } from '../../data/colors';
 import type { Item, ItemSlot, Tint } from '../../data/items';
 import type { Profile, ProfileStats, SkinRef } from '../../config/types';
 import type { BuyStatus } from '../../profile/shop';
-import type { CosmeticCategory } from '../../profile/inventory';
+import type { CosmeticCategory } from '../../profile/categories';
 import type { FootAction } from '../item-foot-model';
 
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number; level?: number }
