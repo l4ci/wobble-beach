@@ -808,6 +808,8 @@ test('compact popups show during a remote pause but stay deferred during a live 
 test('measure match-end reward card dimensions', async ({ page }) => {
   await page.goto('/tools/ui-library/frame.html?case=game-over-awards&state=one-award');
   const card = page.locator('.award'); await expect(card).toHaveCount(1);
+  // The board opens with panel-lift (scale .96 to 1 with an overshoot easing); a read mid-lift measures up to 520.6 px (#1534).
+  await card.evaluate(el => Promise.all(el.closest('.board')!.getAnimations().map(a => a.finished)));
   const m = await card.evaluate(el => ({
     card: el.getBoundingClientRect(),
     column: el.parentElement!.getBoundingClientRect().width,
