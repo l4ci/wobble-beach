@@ -8,7 +8,7 @@ import { ECONOMY_VERSION } from '@wobble/shared/match';
 import type { VerifiedResult } from '@wobble/shared';
 import { V, declared, input, limits, lk, ok, opponent, seatEnd, ticket, withProfile } from './ledger-contract';
 import { account } from './rating-contract';
-import { profileBody, questClient, statsBody, ZONE, type ClientMatch } from './quest-fixtures';
+import { finishedOf, profileBody, questClient, statsBody, ZONE, type ClientMatch } from './quest-fixtures';
 
 // Online endings per account and per pair of accounts (#1339) through the match store: every closing of a two-seat online
 // ticket is counted once, whatever path closes it; a ranked result between a pair the configured rule marks suspicious changes
@@ -263,7 +263,7 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       expect([await heldRows(a), await heldRows(b)]).toEqual(heldBefore);
     });
 
-    it('1479 1480 a held seat gets no quest progress and no quest gold; the unblamed seat of a held ticket and seats of tickets that are not held are credited as before', async () => {
+    it('1479 1480 1408 a held seat gets no quest progress and nothing to claim; the unblamed seat of a held ticket and seats of tickets that are not held are credited as before', async () => {
       // The client's reducers on the seat's matches: two one-receipt wins of the harness account, then the held win of the guest.
       const result: VerifiedResult = { ticketId: 'qh', mode: 'online', version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 };
       const match = (side: 0 | 1, settledAt: number): ClientMatch => ({ issuedAt: 100, settledAt, mode: 'online', level: 1, declared, result, side });
@@ -279,10 +279,12 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       await withQuestDocs(f, b.proof, b.device, pb);
       const lim: EndingLimits = { ...DEFAULT_ENDINGS, suspectMin: 2, suspectShare: 0.5 };
       const seats = [[a, pa], [b, pb]] as const;
-      const quests = async () => Promise.all(seats.map(async ([s, pid]) => ({
-        state: await f.store.quests.state(s.proof.accountId, pid),
-        paid: (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.source === 'quest').reduce((n, e) => n + e.gold, 0),
-      })));
+      // Since #1408 a settlement books no quest gold: what a seat earned is the gold of its finished quests, waiting for a claim.
+      const quests = async () => Promise.all(seats.map(async ([s, pid]) => {
+        const state = await f.store.quests.state(s.proof.accountId, pid);
+        expect((await f.store.ledger.entries(s.proof.accountId)).filter(e => e.source === 'quest'), 'no quest gold at settlement').toEqual([]);
+        return { state, paid: finishedOf(state).reduce((n, q) => n + q.gold, 0) };
+      }));
       // AC-2: two ranked one-receipt wins of a; neither is held, both seats are credited.
       for (const [k, id] of ['qh1', 'qh2'].entries()) { await ranked(f, id, b, pa, pb); await oneReceipt(f, id, b, 300 + 100 * k, lim); }
       const credited = await quests();
@@ -294,6 +296,14 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       const qh3 = async (s: Seat) => (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'qh3').map(e => e.source);
       expect(await qh3(b), 'qh3 b').toEqual(['held']);
       expect(await qh3(a), 'qh3 a').toContain('match');
+      // #1408: the quests the held win would finish for b, by the client's own reducers, stay unfinished on the server, so b's
+      // claim of exactly those is refused. Without the held rule the server finishes them and the claim pays.
+      const finishedIds = (ms: ClientMatch[]) => questClient.settleAll(pb, ms).finished;
+      const before = finishedIds(earlier(1)), heldWould = finishedIds([...earlier(1), match(0, 200)]).filter(id => !before.includes(id));
+      expect(heldWould.length, 'quests the held win would finish for b').toBeGreaterThan(0);
+      for (const [n, id] of heldWould.entries()) {
+        expect(await f.store.quests.claim(b.proof, b.device, { profileId: pb, questId: id, requestId: `hb${n}`, at: 600 + DEFAULT_ENDINGS.objectionMs }), id).toEqual({ kind: 'unfinished' });
+      }
       const [aq, bq] = await quests();
       expect(bq, 'blamed seat b').toEqual(credited[1]);
       expect(aq!.state?.settlementSequence, 'unblamed seat a').toBe(3);

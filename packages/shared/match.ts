@@ -15,7 +15,7 @@ export { flagsOf } from '../../src/sim/input-frame';
 export { axisUnits, dragUnits } from '../../src/sim/input-grid';
 // Server quests (#1345): the client's quest assignment and credit reducers, the inventory they draw from and the codecs that
 // read a profile's stored documents, so the server assigns and credits exactly as the client does.
-export { activateQuests, settleQuestMatch } from '../../src/profile/quest-model';
+export { activateQuests, claimQuest, settleQuestMatch } from '../../src/profile/quest-model';
 export { calendarAt } from '../../src/profile/quest-calendar';
 export { questInventory } from '../../src/profile/quest-inventory';
 export { parseQuestState } from '../../src/storage/quest-codec';
