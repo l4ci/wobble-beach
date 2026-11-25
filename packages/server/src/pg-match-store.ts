@@ -7,7 +7,7 @@ import { creditQuests } from './pg-quest-ledger';
 import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
-import { endingOf, heldPair } from './ending-counts';
+import { endingOf, heldPair, heldSeats } from './ending-counts';
 import { logRatingSkip, ratingDecision } from './rating';
 import { checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
@@ -147,13 +147,14 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
   }
   const ending = endingOf(t, p), pair = ending ? await countEnding(client, t, ending, p.closedAt ?? now) : null;
-  const held = heldPair(pair, t, p, lim), rating = ratingDecision(t, p, held);
+  const rating = ratingDecision(t, p, heldPair(pair, t, p, lim));
   if (rating?.kind === 'rate') await rateSettled(client, t, rating.result, p.closedAt ?? now);
   else if (rating?.kind === 'hold') await holdSettled(client, t, p.closedAt ?? now);
   if (rating && rating.kind !== 'rate') after.push(() => logRatingSkip(t, rating.why));
   if (p.result && p.status === 'settled') {
-    await bookSettled(client, t, p.result, p.closedAt ?? now, idle, held !== null);
-    await creditQuests(client, t, p.result, p.closedAt ?? now, held !== null);
+    const held = heldSeats(pair, t, p, lim);
+    await bookSettled(client, t, p.result, p.closedAt ?? now, idle, held);
+    await creditQuests(client, t, p.result, p.closedAt ?? now, held);
     await creditProgress(client, t, p.result, p.closedAt ?? now, idle);
   }
 }

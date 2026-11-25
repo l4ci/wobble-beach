@@ -18,14 +18,14 @@ const failing = (error: unknown) => {
 describe('1345 creditQuests faults', () => {
   it.each([['deadlock', '40P01'], ['serialization failure', '40001'], ['lock not available', '55P03'], ['statement timeout', '57014']])('rethrows a %s after rolling its savepoint back', async (_, code) => {
     const { client, seen } = failing(Object.assign(new Error('conflict'), { code })), reported: unknown[] = [];
-    await expect(creditQuests(client, ticket, result, 1, false, e => reported.push(e))).rejects.toMatchObject({ code });
+    await expect(creditQuests(client, ticket, result, 1, null, e => reported.push(e))).rejects.toMatchObject({ code });
     expect(seen).toContain('ROLLBACK TO SAVEPOINT quest_credit');
     expect(reported).toEqual([]);
   });
 
   it('reports and swallows any other fault, so the ticket still settles', async () => {
     const { client } = failing(Object.assign(new Error('bad'), { code: '23514' })), reported: unknown[] = [];
-    await expect(creditQuests(client, ticket, result, 1, false, e => reported.push(e))).resolves.toBeUndefined();
+    await expect(creditQuests(client, ticket, result, 1, null, e => reported.push(e))).resolves.toBeUndefined();
     expect(reported).toHaveLength(1);
   });
 });

@@ -2,6 +2,7 @@ import type pg from 'pg';
 import type { AccountCollection, VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, type QuestState } from '@wobble/shared/match';
 import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
+import type { HeldSeats } from './ending-counts';
 import { seatHeld } from './ledger';
 import type { StoredTicket } from './match-store';
 import { questCreditOf, questDocsOf, questVisitOf, type QuestCredit, type QuestDocs, type QuestStore } from './quest-ledger';
@@ -77,7 +78,7 @@ export async function dropUnpaid(client: Client, fresh: Set<string>, pairs: read
  * (`isLockConflict`), so the ticket stays open and its retry credits once. A seat whose match gold `held` holds (`seatHeld`, #1479)
  * is not credited and its rows are not locked.
  */
-export async function creditQuests(client: Client, t: StoredTicket, result: VerifiedResult, at: number, held = false, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
+export async function creditQuests(client: Client, t: StoredTicket, result: VerifiedResult, at: number, held: HeldSeats | null = null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
   const seats = ([[t.accountId, t.profileId, 0], [t.opponentAccountId, t.opponentProfileId, 1]] as const)
     .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null && !seatHeld(held, s[2]))
     .sort(([a1, p1], [a2, p2]) => a1.localeCompare(a2) || p1.localeCompare(p2));
