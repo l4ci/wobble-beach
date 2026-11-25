@@ -43,7 +43,7 @@ Alle Katalogdaten eines Items stehen in einem Datensatz (#1431). Ein neues Teil 
 2. `src/data/cosmetic-records.ts`: eine Zeile in `COSMETICS`, an der Stelle, an der das Teil in Umkleide und Shop stehen soll:
    `{ kind: 'part', id: '<id>', slot: '<slot>', variants: [<Varianten>], tints: '<Tabelle>', rarity: '<Stufe>', season: '<Saison>', release: '<Version>' }`.
    - `slot` muss dem `anchor` des Teils entsprechen.
-   - `variants`: Namen aus `VARIANT_COLORS` (`items.ts`, Spielerpaletten). Andere Farben über `tints`: `hair` (`HAIR_TINTS` in `colors.ts`, Haare und Bärte, Variantenliste `HAIR`), `lip`, `metal`, `leather`, `suit`, `pipe` (Tabellen in `items.ts`). Eine neue Farbtabelle kommt nach `items.ts` (`TINT_TABLES`) und in den Typ `TintTable`.
+   - `variants`: Namen aus `VARIANT_COLORS` (`items.ts`, Spielerpaletten). Andere Farben über `tints`: `hair` (`HAIR_TINTS` in `colors.ts`, Haare und Bärte, Variantenliste `HAIR`), `lip`, `metal`, `leather`, `suit`, `pipe`, `shamrock` (Tabellen in `items.ts`). Eine neue Farbtabelle kommt nach `items.ts` (`TINT_TABLES`) und in den Typ `TintTable` (`cosmetic-records.ts`).
    - `rarity` setzt den Preis (`RARITIES` in `rarity.ts`); eine Variante mit anderer Stufe steht in `variantRarity`. Ohne `rarity` wird das Item nicht verkauft.
    - `season` nur für saisonale Items. `release`: die nächste Version (siehe `CHANGELOG.md`).
    - Bälle (`kind: 'ball'`) und Farben (`kind: 'color'`) haben auch einen Datensatz; ihre Reihenfolge folgt `BALL_IDS` (`src/config/balls.ts`) und `COLORS` (`src/data/colors.ts`).

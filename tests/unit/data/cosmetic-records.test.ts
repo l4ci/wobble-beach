@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { COSMETICS, recordItemIds, type CosmeticRecord } from '../../../src/data/cosmetic-records';
 import { COLOR_ITEMS, ITEMS, cosmeticById } from '../../../src/data/items';
 import { BALL_IDS, BALL_ITEMS } from '../../../src/data/balls';
-import { COLOR_NAMES, HAIR_TINTS } from '../../../src/data/colors';
+import { COLOR_NAMES, DEFAULT_COLOR, HAIR_TINTS, PALETTES } from '../../../src/data/colors';
 import { rarityOf } from '../../../src/data/rarity';
-import { RELEASES, releaseOf } from '../../../src/data/releases';
+import { RELEASES, compareRelease, releaseOf } from '../../../src/data/releases';
 import { SEASON_IDS } from '../../../src/data/seasons';
 import { PARTS } from '../../../src/render/skins/registry';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
@@ -13,7 +13,6 @@ import { EYE_STYLES } from '../../../src/render/skins/eyes';
 const ids = COSMETICS.flatMap(recordItemIds);
 const owner = new Map(COSMETICS.flatMap(r => recordItemIds(r).map(id => [id, r] as const)));
 const partOf = (r: CosmeticRecord): string => r.id.split(':')[0]!;
-const variantOf = (id: string): string | undefined => id.split(':')[1];
 const wearable = COSMETICS.filter(r => r.kind === 'part' || r.kind === 'variant');
 
 describe('cosmetic records (#1431)', () => {
@@ -29,15 +28,29 @@ describe('cosmetic records (#1431)', () => {
   it('are read by item id: rarity, season and release come from the record', () => {
     for (const id of ids) {
       const r = owner.get(id)!;
-      const variant = variantOf(id);
-      const tier = (r.kind === 'part' && variant !== undefined ? r.variantRarity?.[variant] : undefined) ?? r.rarity ?? null;
-      expect(rarityOf(id), id).toBe(tier);
       const item = cosmeticById(id)!;
-      expect(item.rarity, id).toBe(tier ?? undefined);
+      expect(item.rarity, id).toBe(rarityOf(id) ?? undefined);
       expect(item.season, id).toBe(r.season);
       const release = r.kind === 'variant' ? owner.get(partOf(r))!.release : r.release;
       expect(releaseOf(item), id).toBe(release);
     }
+  });
+
+  // Literal anchors, not the rule of rarity.ts again: base tiers, variant overrides, the lone variant, balls, colours, unsold items.
+  it.each([
+    ['cap', 'pebble'], ['cap:rot', 'pebble'], ['cap:lila', 'shell'], ['sunglasses:weiß', 'shell'], ['pirate:lila', 'pearl'],
+    ['wizard:gelb', 'pearl'], ['longhair:rosa', 'starfish'], ['monocle:roségold', 'starfish'], ['vampirecape', 'pearl'],
+    ['santabeard', 'shell'], ['santabeard:rot', 'shell'], ['witchhat', 'shell'], ['plain', 'starfish'],
+    ['ball:snowball', 'pebble'], ['ball:icecrystal', 'starfish'], ['color:Pink', 'pebble'], ['color:Navy', 'shell'], ['color:Raureif', 'starfish'],
+    ['bumps', null], ['ball:logo', null], ['color:Rot', null], ['color:Gold', null], ['cap:gold', null], ['cap:nope', null], ['nosuchitem', null],
+  ] as const)('%s has rarity %s', (id, tier) => {
+    expect(rarityOf(id)).toBe(tier);
+  });
+
+  it('lists releases oldest first', () => {
+    const versions = RELEASES.map(r => r.version);
+    expect(versions.length).toBeGreaterThan(1);
+    for (let i = 1; i < versions.length; i++) expect(compareRelease(versions[i - 1]!, versions[i]!), versions[i]).toBeLessThan(0);
   });
 
   it('give every priced item a listed release, and seasons are known', () => {
@@ -49,8 +62,14 @@ describe('cosmetic records (#1431)', () => {
     }
   });
 
-  it('tint every variant; hair parts offer every hair tint', () => {
-    for (const item of ITEMS) if (item.id !== item.part) expect(item.tint, item.id).toEqual({ fill: expect.any(String), edge: expect.any(String), ...(item.tint?.material ? { material: item.tint.material } : {}) });
+  // An unknown variant name falls back to the default palette (`tintOf` in items.ts); no listed variant may land there.
+  it('tint every variant from its table or a player palette; hair parts offer every hair tint', () => {
+    const fallback = PALETTES[DEFAULT_COLOR];
+    for (const item of ITEMS) {
+      if (item.id === item.part || item.level !== undefined) continue;
+      expect(item.tint, item.id).toBeDefined();
+      expect([item.tint!.fill, item.tint!.edge], item.id).not.toEqual([fallback.base, fallback.line]);
+    }
     for (const r of COSMETICS) if (r.kind === 'part' && r.tints === 'hair') expect(r.variants, r.id).toEqual(Object.keys(HAIR_TINTS));
   });
 
