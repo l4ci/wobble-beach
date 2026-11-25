@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RANKED_RULES, type MatchTicket } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import { createOnlineService, TICKET_DEADLINE_MS } from '../../../src/app/online-service';
+import { QUICK_START_MS } from '../../../src/app/online/quick-match';
 import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
 import { QUICK_ALTERNATIVES_MS } from '../../../src/config/net';
 import { ONLINE_LEVEL, QUICK_RULES } from '../../../src/config/rules';
@@ -185,12 +186,22 @@ describe('ranked(): the search', () => {
     expect(t.attempts).toHaveLength(1);
   });
 
-  it('offers no rematch to a ranked match', async () => {
-    const t = setup(fakeTickets());
-    t.svc.ranked();
-    await flush();
+  it('offers no rematch to a ranked match that ended over a live link', async () => {
+    const tickets = fakeTickets(), t = setup(tickets);
+    const link = await paired(t, 'host');
+    link.channel.deliver({ t: 'welcome', cosmetics: helloOf(link)!.cosmetics });
+    for (let i = 0; i < 5; i++) link.channel.deliver({ t: 'pong', n: i });
+    link.channel.deliver({ t: 'accept' });
+    await vi.advanceTimersByTimeAsync(QUICK_START_MS);
+    expect(t.app.session.online.seed).toBe(888);
+    link.channel.deliver({ t: 'leave', match: 888 });
+    expect(t.app.session.online.phase).toBe('ended');
+    const before = link.channel.sent.length;
     t.svc.rematch();
+    await flush();
     expect(t.conn().rematch.mine).toBe(false);
+    expect(link.channel.sent.slice(before).some(m => m.t === 'hello')).toBe(false);
+    expect(tickets.issue).not.toHaveBeenCalled();
   });
 });
 
