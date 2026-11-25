@@ -633,3 +633,105 @@ describe('migration 033 (achievement progress)', () => {
     expect((await one(pool, 'SELECT count(*)::int AS n FROM achievement_progress')).n).toBe(0);
   });
 });
+
+describe('migration 031 (side-correct local tickets and the tournament podium, #1346)', () => {
+  const SEAT = '031_tournament_award.sql';
+  /** A ticket row with the given seats; `declared` follows 019's third check (an opponent account and its claim come together). */
+  const ticket = (pool: pg.Pool, id: string, mode: string, account: string, profile: string | null, opponent: string | null, opponentProfile: string | null) => pool.query(
+    `INSERT INTO match_tickets(id,account_id,profile_id,opponent_account_id,opponent_profile_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,opponent_declared_loadout,opponent_declared_quest_period)
+     VALUES($1,$2,$3,$4,$5,$6,'{}',1,'v',1,2,'{}','{}',CASE WHEN $4::uuid IS NULL THEN NULL ELSE '{}'::jsonb END,CASE WHEN $4::uuid IS NULL THEN NULL ELSE '{}'::jsonb END)`,
+    [id, account, profile, opponent, opponentProfile, mode]);
+
+  it('019 refuses a local second profile of the account; 031 allows exactly that and keeps the online rule', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    await migrate(pool, await dirWith(files.filter(f => f < SEAT)));
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('s1@example.com') RETURNING id")).id;
+    const b = (await one(pool, "INSERT INTO accounts(email) VALUES('s2@example.com') RETURNING id")).id;
+    await expect(ticket(pool, 'before', '2p', a, 'p1', a, 'p2')).rejects.toThrow(/match_tickets_check/);
+
+    expect(await migrate(pool, await dirWith(files.filter(f => f < SEAT)))).toEqual([]);
+    expect(await migrate(pool)).toEqual(files.filter(f => f >= SEAT));
+    await ticket(pool, 'two', '2p', a, 'p1', a, 'p2');
+    await ticket(pool, 'guest', '2p', a, null, a, 'p1');
+    await ticket(pool, 'tour', 'tournament', a, 'p1', a, 'p2');
+    await ticket(pool, 'bot', 'bot', a, 'p1', null, null);
+    await ticket(pool, 'online', 'online', a, 'p1', b, 'p1');
+    await expect(ticket(pool, 'same', '2p', a, 'p1', a, 'p1')).rejects.toThrow(/match_tickets_local_seat/);
+    await expect(ticket(pool, 'noprofile', '2p', a, 'p1', a, null)).rejects.toThrow(/match_tickets_local_seat/);
+    await expect(ticket(pool, 'botseat', 'bot', a, 'p1', a, 'p2')).rejects.toThrow(/match_tickets_local_seat/);
+    await expect(ticket(pool, 'ownonline', 'online', a, 'p1', a, 'p2')).rejects.toThrow(/match_tickets_opponent_other/);
+    await expect(ticket(pool, 'botb', 'bot', a, 'p1', b, 'p1')).rejects.toThrow(/match_tickets_local_seat/);
+    await expect(pool.query("INSERT INTO match_tickets(id,account_id,opponent_account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('half',$1,$1,'2p','{}',1,'v',1,2,'{}','{}')", [a])).rejects.toThrow(/violates check constraint/);
+  });
+
+  it('adds the podium table and shape check: a row per ticket, gone with its ticket and its account; a podium entry has positive gold, a receipt, no request, no item, no XP', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    await migrate(pool, await dirWith(files));
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('t1@example.com') RETURNING id")).id;
+    await ticket(pool, 't1', 'tournament', a, 'p1', null, null);
+    await ticket(pool, 't2', 'tournament', a, 'p1', null, null);
+    const row = (id: string, receipt = 'tournament:t2') => pool.query('INSERT INTO tournament_matches(ticket_id,account_id,receipt,registered_at) VALUES($1,$2,$3,5)', [id, a, receipt]);
+    await row('t1');
+    await row('t2');
+    await expect(row('t1', 'tournament:other')).rejects.toThrow(/tournament_matches_pkey/);
+    await expect(row('nothing')).rejects.toThrow(/tournament_matches_ticket_id_fkey/);
+    const entry = (ticketId: string | null, request: string | null, item: string | null, gold: number, xp: number) => pool.query(
+      "INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1',$2,$3,$4,'tournament',$5,$6,1,3)", [a, ticketId, request, item, gold, xp]);
+    await entry('tournament:t2', null, null, 60, 0);
+    await expect(entry('tournament:t2', null, null, 60, 0)).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
+    await expect(entry(null, null, null, 60, 0)).rejects.toThrow(/ledger_entries_tournament/);
+    await expect(entry('tournament:t3', 'r1', null, 60, 0)).rejects.toThrow(/ledger_entries_tournament/);
+    await expect(entry('tournament:t3', null, 'cap:rot', 60, 0)).rejects.toThrow(/ledger_entries_tournament/);
+    await expect(entry('tournament:t3', null, null, 0, 0)).rejects.toThrow(/ledger_entries_tournament/);
+    await expect(entry('tournament:t3', null, null, 60, 5)).rejects.toThrow(/ledger_entries_tournament/);
+    await pool.query("DELETE FROM match_tickets WHERE id='t1'");
+    expect((await pool.query('SELECT ticket_id FROM tournament_matches')).rows).toEqual([{ ticket_id: 't2' }]);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [a]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM tournament_matches')).n).toBe(0);
+  });
+
+  it('production order: every other file first, 031 after 032 and 033, gives the name-order schema and every ledger source writes', async () => {
+    const files = await realFiles();
+    expect(files.filter(f => f > SEAT)).toEqual(expect.arrayContaining(['032_held_match_gold.sql', '033_achievement_progress.sql']));
+    const pool = await freshDatabase();
+    const before = files.filter(f => f !== SEAT);
+    expect(await migrate(pool, await dirWith(before))).toEqual(before);
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('o1@example.com') RETURNING id")).id;
+    await ticket(pool, 'keep', '2p', a, 'p1', null, null);
+    expect(await migrate(pool)).toEqual([SEAT]);
+    expect(await migrate(pool)).toEqual([]);
+    await ticket(pool, 'after', '2p', a, 'p1', a, 'p2');
+
+    const reference = await freshDatabase();
+    expect(await migrate(reference)).toEqual(files);
+    expect(await schemaOf(pool)).toEqual(await schemaOf(reference));
+    const defs = async (p: pg.Pool) => (await p.query("SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid IN ('match_tickets'::regclass,'ledger_entries'::regclass) ORDER BY 1, 2")).rows;
+    expect(await defs(pool)).toEqual(await defs(reference));
+
+    // One insert per reserved source, each in the shape its own check asks for.
+    const shapes: Record<(typeof LEDGER_SOURCES)[number], [ticket: string | null, request: string | null, item: string | null, gold: number, xp: number]> = {
+      match: ['m1', null, null, 5, 10], afk: ['m2', null, null, 5, 10], departure: ['m3', null, null, 5, 10], streak: ['m4', null, null, 5, 10], level: ['m5', null, null, 5, 0],
+      purchase: [null, 'r1', 'cap:rot', -60, 0], quest: ['quest:d1', null, null, 30, 0], achievement: ['achievement:games:1', 'r2', null, 20, 0],
+      tournament: ['tournament:t2', null, null, 60, 0], held: ['m6', null, null, 5, 10],
+    };
+    for (const source of LEDGER_SOURCES) {
+      const [t, request, item, gold, xp] = shapes[source];
+      await pool.query('INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,3)', [a, 'p1', t, request, item, source, gold, xp]);
+    }
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(LEDGER_SOURCES.length);
+    expect(Object.keys(shapes).sort()).toEqual([...LEDGER_SOURCES].sort());
+    // The earlier ticket row of 019's shape survived.
+    expect((await one(pool, "SELECT count(*)::int AS n FROM match_tickets WHERE id='keep'")).n).toBe(1);
+  });
+
+  it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    await migrate(pool, await dirWith(files));
+    const once = await schemaOf(pool);
+    await pool.query(await readFile(REAL + SEAT, 'utf8'));
+    expect(await schemaOf(pool)).toEqual(once);
+  });
+});

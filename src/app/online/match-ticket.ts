@@ -1,6 +1,6 @@
 import {
   ROUTES, MATCH_CHECKPOINT_STRIDE, isMatchSeatRating,
-  type MatchCheckpoint, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict,
+  type MatchCheckpoint, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict, type TournamentRegistration, type TournamentRegistrationReply,
 } from '@wobble/shared/protocol';
 import { CHECKPOINT_STRIDES } from '../../config/net';
 import { createMatchChain } from '../../net/match-chain';
@@ -28,6 +28,8 @@ export interface TicketClient {
   /** 200 accepted, 202 pending and 422 rejected all carry a verdict. */
   submit(id: string, s: MatchSubmission): Promise<Reply<MatchVerdict>>;
   status(id: string): Promise<Reply<MatchTicketStatus>>;
+  /** The podium of a won local tournament (#1346 AC-7): `200 booked | already`; `409 unsettled` is a try again later, `422 refused` is final. */
+  register(reg: TournamentRegistration): Promise<Reply<TournamentRegistrationReply>>;
 }
 
 /** After a 404 (the server runs without `MATCH_VERIFY`) no ticket is asked for this long (online and local matches alike). */
@@ -56,6 +58,7 @@ export function createTicketClient(deps: { api: AccountRequests }): TicketClient
     checkpoint: (id, cp) => call(ROUTES.matchCheckpoint, { id }, cp, null),
     submit: (id, s) => call(ROUTES.matchResult, { id }, s, ROUTES.matchResult.res, true),
     status: id => call(ROUTES.matchStatus, { id }, undefined, ROUTES.matchStatus.res),
+    register: reg => call(ROUTES.tournamentRegistration, {}, reg, ROUTES.tournamentRegistration.res),
   };
 }
 

@@ -8,6 +8,7 @@ export * from './leaderboard';
 export * from './match';
 export * from './shop';
 export * from './economy';
+export * from './tournament';
 export * from './routes';
 export * from './ice';
 export * from './admin';

@@ -12,7 +12,7 @@ import type { StoredTicket } from './match-store';
  * Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, the gold of the levels reached,
  * a shop purchase (#1344, negative gold), a completed quest (#1345; its `ticketId` is the quest receipt `quest:<instance id>`,
  * so the unique key pays it once), a claimed achievement tier (#1409; receipt `achievement:<id>:<tier>`) or a held ticket
- * (#1445: the gold and XP the seat would have been paid, never paid). `tournament` is reserved for #1346. The full reserved list: every migration that
+ * (#1445: the gold and XP the seat would have been paid, never paid) or a tournament podium (#1346; receipt `tournament:<final ticket id>`). The full reserved list: every migration that
  * recreates `ledger_entries_source_check` (029 on) writes exactly these, so the migrations give the same check in any order.
  */
 export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held'] as const;

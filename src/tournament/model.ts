@@ -23,6 +23,8 @@ export interface Match {
   done: boolean;
   score: string;
   label: string;
+  /** The server ticket this match was played on (#1346); set at the match start, only for a signed-in local match. Not persisted. */
+  ticketId?: string;
 }
 
 export interface Podium { first: number | null; second: number | null; third: number | null }

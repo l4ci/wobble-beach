@@ -24,6 +24,7 @@ export const enScreens = {
   'screens.common.gold': '{n} gold',
   'screens.menu.goldPending': '+{n} pending',
   'screens.menu.resultNotBooked': 'A result could not be booked',
+  'screens.menu.offlineNoReward': 'Offline: this match earns no reward',
   'screens.common.color': 'Color',
   'screens.common.input': 'Controls',
   'screens.common.country': 'Country',

@@ -62,6 +62,10 @@ export interface SessionDeps {
   ticketEnded?(end: MatchTicketEnd): void;
 }
 
+/** The modes whose local matches play on a server ticket (#1346): against a bot, between two players, in a tournament. Never bot-vs-bot, the attract match or online. */
+export type TicketMode = 'bot' | '2p' | 'tournament';
+export const isTicketMode = (m: R.GameMode): m is TicketMode => m === 'bot' || m === '2p' || m === 'tournament';
+
 /** What the server fixed for a match: the seed and the scene frame it starts on. */
 export interface MatchTicketGrant { id: string; seed: number; initialFrame: number }
 export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [InputFrame, InputFrame]>; checksum: number }
@@ -151,7 +155,8 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   resetFaces(s.faces);
   resetCamera(s.camera);   // kein Umkleide-Zoom (auch kein Rück-Tween) im Match
   // Reset sim leftovers in place; retain the scene clock and record its starting frame.
-  const ticket = s.mode === 'bot' && !s.attract ? deps.ticket ?? null : null;   // only a local bot match plays on a server ticket (#1346)
+  const ticket = isTicketMode(s.mode) && !s.attract ? deps.ticket ?? null : null;   // only a local bot, 2p or tournament match plays on a server ticket (#1346)
+  if (s.mode === 'tournament' && tour.cur) { if (ticket) tour.cur.m.ticketId = ticket.id; else delete tour.cur.m.ticketId; }   // the podium registration lists it
   const initialFrame = ticket ? ticket.initialFrame : s.match.frame;
   restoreMatch(s.match, snapshotMatch(newMatchState(blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], [blobs[0].name, blobs[1].name])));
   s.match.frame = initialFrame;
@@ -195,7 +200,7 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOve
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
   if (s.mode === 'online') s.replayRecorder = null;
   const ticket = s.ticketLog; s.ticketLog = null;
-  if (ticket && s.mode === 'bot') deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum: checksumMatch(s.match) >>> 0 });
+  if (ticket && isTicketMode(s.mode)) deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum: checksumMatch(s.match) >>> 0 });
   if (s.replayRecorder) {
     const recorder = s.replayRecorder; s.replayRecorder = null;
     try { deps.replay?.save(recorder.finish(s.match)); }

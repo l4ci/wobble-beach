@@ -75,7 +75,7 @@ describe('a signed-in bot match on a server ticket', () => {
       onGameOver: winner => gameOver(state, winner, s.match.stats, deps), onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
 
     // The first start finds no ticket and fetches one for the next start (#1346 review 3: no start waits for the server).
-    const req = () => ({ rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profileId: 'p1' });
+    const req = () => ({ mode: 'bot' as const, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles: ['p1', null] as [string, null] });
     expect(tickets.take(req())).toBeNull();
     await tickets.flush();
     s.match.frame = 5000;

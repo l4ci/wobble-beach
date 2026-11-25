@@ -24,6 +24,7 @@ import { matchesRoutes } from './routes/matches';
 import { shopRoutes, type ShopLimits } from './routes/shop';
 import { economyRoutes } from './routes/economy';
 import { achievementRoutes, type ClaimLimits } from './routes/achievements';
+import { tournamentRoutes, type TournamentLimits } from './routes/tournaments';
 import type { MatchLimits, StartResimulation } from './match-verifier';
 import type { matchDigest } from './match-digest';
 import type { EndingLimits } from './match-endings';
@@ -62,6 +63,7 @@ export interface AppDeps {
     /** How often due online tickets are decided without a request; 0 = no timer (tests call `settleDue`). Default 30 s. */ sweepMs?: number;
     /** Purchase budgets of the shop route (#1344), registered with the match routes; tests lower them. */ shop?: Partial<ShopLimits>;
     /** Budgets of the achievement claim route (#1409), likewise. */ claims?: Partial<ClaimLimits>;
+    /** Budgets of the tournament podium route (#1346), likewise. */ tournaments?: Partial<TournamentLimits>;
     /** `ECONOMY_LIVE=1` (#1346): the economy read serves the ledger's numbers. Unset: it answers `{ live: false }` only. */ economyLive?: boolean };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
@@ -151,6 +153,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);
   achievementRoutes(app, deps, deviceOf);
+  tournamentRoutes(app, deps, deviceOf);
   previewRoutes(app, rooms, limits);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now));
   app.addHook('onClose', async () => { await visits.close(); await metrics.close(); });

@@ -57,6 +57,14 @@ export interface MatchTicketRequest {
   initialFrame?: number;
   /** Must name a live profile of the account's synced collection, else `400 unknown-profile`. */
   profileId?: string;
+  /**
+   * Local two-player and tournament only (#1346), in place of `profileId`: the profile of the issuing account on each side, null
+   * for a guest. At least one side names a profile, never the same one on both. Each named profile must be a live profile of
+   * the account's synced collection, else `400 unknown-profile`. The ledger books each named side.
+   */
+  profiles?: [string | null, string | null];
+  /** The side-1 claim (loadout, quest period): present exactly when `profiles[1]` names a profile; `declared` is side 0's. */
+  declared1?: MatchDeclared;
 }
 export interface MatchTicket {
   id: string;
@@ -190,7 +198,19 @@ export const isMatchTicketRequest = (v: unknown): v is MatchTicketRequest =>
   isObj(v) && isVersion(v.version) && isMode(v.mode) && isRequestRules(v.rules, v.mode) && isMatchDeclared(v.declared)
   && (v.level === undefined || isInt(v.level, 0, 1000))
   && (v.initialFrame === undefined || isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME))
-  && (v.profileId === undefined || isProfileId(v.profileId));
+  && (v.profileId === undefined || isProfileId(v.profileId)) && localSidesOk(v);
+
+const isSideProfile = (v: unknown): v is string | null => v === null || isProfileId(v);
+/** `profiles` and `declared1` of a ticket request: two-player and tournament only, never with `profileId`, two different profiles. */
+function localSidesOk(v: Record<string, unknown>): boolean {
+  if (v.profiles === undefined) return v.declared1 === undefined;
+  const p = v.profiles;
+  if (v.profileId !== undefined || (v.mode !== '2p' && v.mode !== 'tournament')) return false;
+  if (!Array.isArray(p) || p.length !== 2 || !isSideProfile(p[0]) || !isSideProfile(p[1])) return false;
+  if (p[0] === null && p[1] === null) return false;
+  if (p[0] !== null && p[0] === p[1]) return false;
+  return p[1] === null ? v.declared1 === undefined : isMatchDeclared(v.declared1);
+}
 
 export const isMatchJoinRequest = (v: unknown): v is MatchJoinRequest =>
   isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId)) && isMatchDeclared(v.declared);
