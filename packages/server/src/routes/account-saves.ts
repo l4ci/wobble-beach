@@ -1,4 +1,4 @@
-import { ROUTES, normalizeCurrentCollection, parseKnown, type AccountCollection, type AccountSelection } from '@wobble/shared';
+import { ROUTES, normalizeCurrentCollection, parseKnown, previousSavePath, type AccountCollection, type AccountSelection } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { ACCOUNT_BODY_BYTES, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof } from '../account-save-store';
@@ -17,17 +17,19 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
   if(Array.isArray(input)&&input.length>limits.maxDocs)throw new QuotaError('too many collection docs');
   return normalizeCurrentCollection(input);
  }
- app.get(ROUTES.accountSavesRead.path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,(proof,device)=>deps.store.accounts.read(proof,device));});
- app.get(ROUTES.accountSavesPoll.path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>{
+ // Each route under the current and the previous prefix; app.ts answers the previous one 426 while the economy is live.
+ const both=(path:string):string[]=>[path,previousSavePath(path)];
+ for(const path of both(ROUTES.accountSavesRead.path))app.get(path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,(proof,device)=>deps.store.accounts.read(proof,device));});
+ for(const path of both(ROUTES.accountSavesPoll.path))app.get(path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>{
   const known=parseKnown(req.query);if(!known)return reply.code(400).send({error:'collection'});
   return deps.store.accounts.poll(proof,device,known);
  });});
- app.post(ROUTES.accountSavesSelect.path,options,async(req,reply)=>run(req,async(proof,device)=>{
+ for(const path of both(ROUTES.accountSavesSelect.path))app.post(path,options,async(req,reply)=>run(req,async(proof,device)=>{
   const body=req.body as Partial<AccountSelection>|null;const local=collection(body?.local);
   if(!local||!revision(body?.accountRevision)||!revision(body?.deviceRevision)||(body?.choice!=='local'&&body?.choice!=='account'))return reply.code(400).send({error:'collection'});
   return deps.store.accounts.select(proof,device,{local,accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice},limits);
  }));
- app.put(ROUTES.accountSavesWrite.path,options,async(req,reply)=>run(req,async(proof,device)=>{
+ for(const path of both(ROUTES.accountSavesWrite.path))app.put(path,options,async(req,reply)=>run(req,async(proof,device)=>{
   const body=req.body as {collection?:unknown;revision?:unknown}|null;const docs=collection(body?.collection);
   if(!docs||!revision(body?.revision))return reply.code(400).send({error:'collection'});
   return deps.store.accounts.write(proof,device,docs,body.revision,limits);

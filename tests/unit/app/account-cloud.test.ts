@@ -84,7 +84,7 @@ describe('223 account collection controller', () => {
     expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
     expect(s.log.some(x => x.path.endsWith('/select'))).toBe(false);
     await c.cloud.resolve('other');
-    expect(s.log.at(-1)).toMatchObject({ path: '/v3/account/saves/select', init: { credentials: 'same-origin', headers: { Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf' } }, body: { choice: 'account', accountRevision: 1, deviceRevision: 2 } });
+    expect(s.log.at(-1)).toMatchObject({ path: '/v4/account/saves/select', init: { credentials: 'same-origin', headers: { Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf' } }, body: { choice: 'account', accountRevision: 1, deviceRevision: 2 } });
     expect(s.log.at(-1)?.body).not.toHaveProperty('localBackups');
     expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.view.conflict).toBeNull(); expect(c.cloud.view.scope).toBe('a');
     expect((await c.cloud.repo.loadProfiles()).profiles.map(p => p.name)).toEqual(['Account']);
@@ -773,11 +773,11 @@ describe('request deadline state boundary', () => {
   it('817 idle polls send only the known revisions and keep the last collections while the server answers unchanged', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity); await c.cloud.resolve('other');
     c.reboot(); await c.cloud.connect(identity);
-    const paths = () => s.log.map(l => l.path).filter(p => p.startsWith('/v3/account/saves') && !p.includes('/select'));
-    expect(paths()[0]).toBe('/v3/account/saves'); // the first read is the full one
+    const paths = () => s.log.map(l => l.path).filter(p => p.startsWith('/v4/account/saves') && !p.includes('/select'));
+    expect(paths()[0]).toBe('/v4/account/saves'); // the first read is the full one
     const before = s.log.length;
     await c.cloud.refresh(); await c.cloud.refresh();
-    expect(s.log.slice(before).map(l => l.path)).toEqual(Array(2).fill('/v3/account/saves/poll?account=2&device=2&linked=1'));
+    expect(s.log.slice(before).map(l => l.path)).toEqual(Array(2).fill('/v4/account/saves/poll?account=2&device=2&linked=1'));
     expect(c.cloud.view.status).toBe('ready');
     expect(c.cloud.view.conflict).toBeNull();
   });
