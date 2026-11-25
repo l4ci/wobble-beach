@@ -30,7 +30,7 @@ async function setup() {
   return { app, store, post, a, id, advance: (ms: number) => { now += ms; } };
 }
 
-describe('#1497 RED', () => {
+describe('#1497 review follow-ups', () => {
   it('AC-1: issues a bracket with its format and size', async () => {
     const r = await setup();
     const res = await r.post(r.a, BRACKETS, { format: 'single', players: 4 });
@@ -39,11 +39,13 @@ describe('#1497 RED', () => {
 
   it('AC-1: a single won tournament ticket registered alone books nothing', async () => {
     const r = await setup();
-    const issued = await r.post(r.a, TICKETS, { ...request(fx), profiles: ['p1', null] });
+    const bracket = ((await r.post(r.a, BRACKETS, { format: 'single', players: 4 })).json() as { bracketId: string }).bracketId;
+    const issued = await r.post(r.a, TICKETS, { ...request(fx), profiles: ['p1', null], bracketId: bracket });
+    expect(issued.statusCode).toBe(201);
     const id = (issued.json() as { id: string }).id;
     r.advance(MATCH_MS);
     expect((await r.post(r.a, resultUrl(id), submissionOf(fx))).statusCode).toBe(200);
-    const res = await r.post(r.a, PODIUM, { profileId: 'p1', matches: [{ ticketId: id, winnerSide: 0 }] });
+    const res = await r.post(r.a, PODIUM, { profileId: 'p1', bracketId: bracket, matches: [{ ticketId: id, winnerSide: 0 }] });
     expect(res.statusCode).not.toBe(201);
     expect((await r.store.ledger.entries(r.id)).filter(e => e.source === 'tournament')).toEqual([]);
   });
@@ -56,5 +58,25 @@ describe('#1497 RED', () => {
     expect(issued.statusCode).toBe(201);
     const res = await r.post(r.a, resultUrl((issued.json() as { id: string }).id), submissionOf(fx));
     expect([res.statusCode, res.json()]).toEqual([422, { status: 'rejected', reason: 'too-fast' }]);
+  });
+
+  it('AC-2: a tournament log sent right after the issue is refused as too-fast', async () => {
+    const r = await setup();
+    const bracket = ((await r.post(r.a, BRACKETS, { format: 'single', players: 4 })).json() as { bracketId: string }).bracketId;
+    const issued = await r.post(r.a, TICKETS, { ...request(fx), profiles: ['p1', null], bracketId: bracket });
+    expect(issued.statusCode).toBe(201);
+    const id = (issued.json() as { id: string }).id;
+    r.advance(1_000);
+    const early = await r.post(r.a, resultUrl(id), submissionOf(fx));
+    expect([early.statusCode, early.json()]).toEqual([422, { status: 'rejected', reason: 'too-fast' }]);
+  });
+
+  it('AC-2: a tournament log sent after the wall time of the match is accepted', async () => {
+    const r = await setup();
+    const bracket = ((await r.post(r.a, BRACKETS, { format: 'single', players: 4 })).json() as { bracketId: string }).bracketId;
+    const issued = await r.post(r.a, TICKETS, { ...request(fx), profiles: ['p1', null], bracketId: bracket });
+    r.advance(MATCH_MS);
+    const res = await r.post(r.a, resultUrl((issued.json() as { id: string }).id), submissionOf(fx));
+    expect([res.statusCode, res.json()]).toMatchObject([200, { status: 'accepted' }]);
   });
 });

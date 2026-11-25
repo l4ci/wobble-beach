@@ -46,21 +46,23 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
 
 /**
  * What the re-simulation found, against the claimed length and checksum. A local ticket needs a game over on the last frame.
- * An online log, finished or not (AFK, departure: slice 3), may be no longer than the time from the join to its receipt
- * allows at the ticket's tick rate (design 9.7); it carries the seat's end as facts (checksum trail, digest chain, score
- * events), for the ticket to be decided later (`match-endings.ts`).
+ * Any log, local or online, may be no longer than the time from the ticket's start (the join of an online ticket, else its issue)
+ * to `at` allows at the ticket's tick rate (design 9.7; #1497 for local tickets: a real client plays a match in wall time, so a
+ * log sent right after its ticket was issued is a replayed or a made-up one). `at` is the receipt marker of an online log and the
+ * arrival of a local one, never later than the verifier's queue. An online log, finished or not (AFK, departure: slice 3), carries
+ * the seat's end as facts (checksum trail, digest chain, score events), for the ticket to be decided later (`match-endings.ts`).
  */
-function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, online: { at: number; lim: EndingLimits; chain: Buffer } | null): Outcome {
+function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, at: number, lim: EndingLimits, chain: Buffer | null): Outcome {
   const computed = o.checksum >>> 0;
   const detail = { ticks: o.ticks, claimed: checksum, computed };
   let reason: MatchRejectReason | null = null;
-  if (!o.finish && !online) reason = 'no-finish';
-  else if (online && length > allowedTicks(t, online.at, online.lim)) reason = 'too-fast';
+  if (!o.finish && !chain) reason = 'no-finish';
+  else if (length > allowedTicks(t, at, lim)) reason = 'too-fast';
   else if (o.ticks !== length) reason = 'trailing-frames';
   else if (computed !== checksum) reason = 'checksum';
   if (reason) return { ok: false, reason, detail };
   const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : null;
-  const end = online && { at: online.at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), chain: online.chain.toString('base64'), events: o.events };
+  const end = chain && { at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), chain: chain.toString('base64'), events: o.events };
   // Local two-player: the ledger pays a side that never sent input nothing, as the client settles it (#1343).
   return { ok: true, result, end, ...(t.mode === '2p' ? { idle: idleSides('2p', o.activity) } : {}) };
 }
@@ -159,11 +161,13 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
       id: newId(), ranked: false, profileId: body.profiles ? body.profiles[0] : body.profileId ?? null, declared: body.declared, mode: body.mode,
       // A local ticket names the profile of each side (#1346): side 1 is stored as a second seat of this account.
       localSeat: body.profiles?.[1] ? { profileId: body.profiles[1], declared: body.declared1! } : null, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
-      version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS,
+      version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS, bracketId: body.bracketId ?? null,
     }, limits.maxOpenTickets);
     switch (issued.kind) {
       case 'ok': return reply.code(201).send(ticketOf(issued.ticket, 0));
       case 'unknown-profile': return reply.code(400).send({ error: 'unknown-profile' });
+      // A tournament ticket needs an unpaid bracket of this account (#1497): a missing, foreign or paid one is the same answer.
+      case 'unknown-bracket': return reply.code(400).send({ error: 'unknown-bracket' });
       case 'too-many': return reply.code(429).send({ error: 'too-many-tickets' });
     }
   });
@@ -216,6 +220,8 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     reply.header('Cache-Control', 'no-store');
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
     if (!submitBudget(proof.accountId)) return rateLimited(reply);
+    // The log counts from here: a local log is bounded by the wall time to its arrival (`judge`), never by the verifier's queue.
+    const arrivedAt = now();
     // 1. Shape, bytes, frames and a structural scan of the text against the live input ranges: nothing is expanded yet.
     const b = req.body as Record<string, unknown> | null | undefined;
     if (typeof b !== 'object' || b === null || typeof b.body !== 'string' || typeof b.length !== 'number' || !Number.isInteger(b.length) || b.length < 1
@@ -246,7 +252,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
           const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
           // 4. One transaction re-checks the state under the row lock and writes. An online log counts from its receipt marker.
           const at = now(), seat = t.accountId === proof.accountId ? 0 : 1, received = t.received[seat].find(m => m.id === receipt)?.at ?? at;
-          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, receipt, clock: now, outcome: judge(t, outcome, length, checksum, chain ? { at: received, lim: endings, chain } : null) });
+          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, receipt, clock: now, outcome: judge(t, outcome, length, checksum, chain ? received : arrivedAt, endings, chain) });
         });
       } catch (e) {
         // The ticket stays open: an infrastructure limit is retryable.

@@ -10,7 +10,7 @@ import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
 import { memoryAchievementProgress } from './achievement-progress';
-import { memoryTournamentStore } from './tournaments';
+import { memoryBracketBook, memoryTournamentStore } from './tournaments';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
@@ -59,10 +59,11 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2],a[4]);}};
   // ... and counts its seats' achievement progress (#1481).
   const progress=memoryAchievementProgress();
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings,progress);
+  const brackets=memoryBracketBook();
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings,progress,id=>brackets.get(id));
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
-  const tournaments=memoryTournamentStore(matches,()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
+  const tournaments=memoryTournamentStore(matches,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await boardEntries.deleteAllForAccount(intent.accountId);
