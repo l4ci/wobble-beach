@@ -147,7 +147,7 @@ export const enMenu = {
   'menu.tsetup.start': 'START TOURNAMENT',
 
   // tournament overview
-  'menu.tour.abort': '✕ Cancel',
+  'menu.tour.abort': 'Cancel',
   'menu.tour.startGame': 'START GAME',
   'menu.tour.third': 'Third-place match',
   'menu.tour.thirdHead': '3rd place',
@@ -175,7 +175,10 @@ export const enMenu = {
   'menu.tour.col.faults': 'Four-touch faults',
   'menu.tour.again': 'NEW TOURNAMENT',
   'menu.tour.againTitle': 'Go again with the same players',
-  'menu.tour.toMenu': '← Main menu',
+  'menu.tour.toMenu': 'Main menu',
+  'menu.tour.bracket': 'Bracket',
+  'menu.tour.abortAsk': 'Really cancel the tournament? The progress will be lost.',
+  'menu.tour.abortGo': 'End tournament',
   'menu.tour.last': 'Last game: <b>{winner}</b> wins {score} – <b>{loser}</b> {fate}.',
   'menu.tour.fate.out': 'is out',
   'menu.tour.fate.losers': 'drops to the losers bracket',

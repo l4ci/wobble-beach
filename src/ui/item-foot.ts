@@ -16,6 +16,16 @@ export function shopButton(s: BuyStatus): { label: string; disabled: boolean; le
   return { label: t('screens.shop.buy'), disabled: false };
 }
 
+/**
+ * A buyable button while the server decides (#1346 slice 4): no connection, or a purchase in flight. Any other button (owned, too
+ * dear, equip) is returned as it is, so the local look never changes. Shop footer and wardrobe preview share it.
+ */
+export function liveButton<V extends { label: string; disabled: boolean }>(button: V, mode: 'local' | 'live' | 'offline', busy: boolean): V {
+  if (button.disabled || mode === 'local') return button;
+  if (mode === 'offline') return { ...button, label: t('screens.shop.needsConnection'), disabled: true };
+  return busy ? { ...button, label: t('screens.shop.buying'), disabled: true } : button;
+}
+
 /** The shared compact footer of shop and wardrobe (#1237): everything the name line and the primary button show. */
 export interface ItemFootView {
   id: string;

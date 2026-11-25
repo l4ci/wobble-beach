@@ -416,9 +416,9 @@ export function createQuestService(deps: QuestServiceDeps) {
   /**
    * The claim button (#1408): pays a finished quest once through the save queue. The period and the receipt are checked again in
    * the queue: a reset that passed since the row was drawn rolls the board first, so a late press pays nothing and only repaints.
-   * Resolves with the gold paid once it is saved; 0 when nothing was paid or the save failed (the retry then saves and confirms it).
+   * `unpaid` stores the receipt but adds no gold: the server booked it (#1346). Resolves with the gold paid once it is saved; 0 when nothing was paid or the save failed (the retry then saves and confirms it).
    */
-  async function claim(id: string, instanceId: string): Promise<number> {
+  async function claim(id: string, instanceId: string, opts: { unpaid?: boolean } = {}): Promise<number> {
     const entry = entryFor(id);
     if (!entry) {
       return 0;
@@ -430,7 +430,8 @@ export function createQuestService(deps: QuestServiceDeps) {
       }
       update(entry, false);
       const reduction = claimQuest(entry.state!, instanceId, deps.now());
-      reduce(entry, reduction);
+      // `unpaid` (#1346): the server booked the gold; the receipt is stored, the balance is not touched.
+      reduce(entry, opts.unpaid ? { ...reduction, gold: 0 } : reduction);
       if (await flush(entry)) gold = reduction.gold;
     });
     armClock();

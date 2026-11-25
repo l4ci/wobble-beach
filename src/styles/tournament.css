@@ -1,43 +1,56 @@
-  #tour{position:fixed;inset:0;z-index:21;font-family:Fredoka,system-ui,sans-serif;color:var(--ink)}
+  /* Tournament bracket (#1204 T7, mockup section E): a wide board on the game overlay host (board-overlay.css).
+     The class `hidden` is the overlay's state; the hidden attribute follows it. */
+  #tour{z-index:21;font-family:Fredoka,system-ui,sans-serif;color:var(--ink)}
   #tour.hidden{display:none}
-  #tour .setup{top:21vh}
-  .tlabel{font-family:"Luckiest Guy",Impact,sans-serif;font-size:22px;letter-spacing:1px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:10px 0 6px;text-align:center}
-  .tcard{box-sizing:border-box;width:min(860px,100%);background:rgba(255,255,255,.9);border:3px solid var(--ink);border-radius:22px;padding:12px 16px 14px;box-shadow:0 6px 0 var(--ink);margin:8px 0}
-  .tcard .tlabel{margin-top:0;font-size:20px}
-  .bracket{display:flex;gap:14px;overflow-x:auto;padding:8px 6px 16px;max-width:100%;width:min(1100px,100%);justify-content:safe center}
-  .round{display:flex;flex-direction:column;justify-content:space-around;gap:10px;min-width:180px;flex:none}
-  .round h4{margin:0 0 2px;font-family:"Luckiest Guy",Impact,sans-serif;font-size:17px;letter-spacing:.5px;font-weight:400;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);text-align:center}
-  .match{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:16px;padding:7px 10px;font-size:14px;box-shadow:0 4px 0 var(--ink)}
-  .match.next{background:#fff4cc;box-shadow:0 4px 0 var(--ink),0 0 0 4px var(--sun)}
+  #tour .board-body > .hint{margin:0 0 var(--space-2);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,system-ui,sans-serif}
+  #tour .label{font-size:20px;margin:var(--space-4) 0 var(--space-2)}
+  #tour .tnote{margin:0 0 var(--space-3);font-size:14.5px;font-weight:600;line-height:1.4}
+  #tour .tnote + .label{margin-top:var(--space-3)}
+  /* Next game: one column on a phone, both players beside the VS from 640px. */
+  .vsrow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center}
+  @media (min-width:640px){.vsrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}}
+  .mini{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:16px;padding:10px 12px;box-shadow:0 3px 0 var(--ink)}
+  .mini .pl{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0;font:700 16px/1.2 Fredoka,system-ui,sans-serif}
+  .mini .pl b{font-weight:700;overflow-wrap:anywhere}
+  .mini .sl{font:700 12.5px/1.2 Fredoka,system-ui,sans-serif;color:var(--text-hint);margin:2px 0 -2px}
+  .vsbig{text-align:center;font:400 26px/1 "Luckiest Guy",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
+  #t-input-conflict:not(:empty){margin:var(--space-2) 0 0;font:600 13px/1.35 Fredoka,system-ui,sans-serif;color:var(--danger-text)}
+  /* The bracket scrolls sideways inside the board; round titles in ink. */
+  .bracket{display:flex;gap:14px;overflow-x:auto;padding:4px 4px 12px;margin:0 -4px}
+  .round{display:flex;flex-direction:column;gap:10px;min-width:170px;flex:none}
+  .round > .match:nth-child(2){margin-top:auto}.round > .match:last-child{margin-bottom:auto}
+  .round h4{margin:0 0 2px;font:400 16px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;color:var(--ink)}
+  .match{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:14px;padding:6px 10px;font-size:14px;box-shadow:0 3px 0 var(--ink)}
+  .match.next{background:#fff4cc;box-shadow:0 3px 0 var(--ink),0 0 0 4px var(--sun)}
   .match.done{opacity:.8}
   .match .p{display:flex;justify-content:space-between;align-items:center;padding:2px 0;font-weight:600;gap:8px}
   .match .p.win{font-weight:800}
-  .match .p.lose{opacity:.45;text-decoration:line-through}
-  .match .p.tbd{opacity:.4;font-style:italic}
-  .podium{display:flex;gap:12px;justify-content:center;align-items:flex-end;margin:8px 0 6px}
-  .pod{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:18px;padding:10px 16px;text-align:center;min-width:120px;font-weight:700;box-shadow:0 5px 0 var(--ink)}
-  .pod .place{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
-  .pod.p1{padding-bottom:30px;background:#fff4cc}.pod.p3{opacity:.92}
+  .match .p.lose{opacity:.5;text-decoration:line-through}
+  .match .p.tbd{opacity:.5;font-style:italic}
+  .match .match-score{font-size:12px;font-weight:700;color:var(--text-hint);font-variant-numeric:tabular-nums}
+  /* Finished: podium and stats in the same board. */
+  .podium{display:flex;gap:10px;justify-content:center;align-items:flex-end;margin:4px 0 var(--space-3)}
+  .pod{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:16px;padding:8px 12px;text-align:center;min-width:92px;font-weight:700;box-shadow:0 4px 0 var(--ink)}
+  .pod .place{display:block;font:400 22px/1 "Luckiest Guy",Impact,sans-serif;color:var(--ink)}
+  .pod.p1{padding-bottom:26px;background:#fff4cc}
   #t-statsbox{max-width:100%;min-width:0}
   .statscroll{max-width:100%;overflow-x:auto}
-  table.stats{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
-  table.stats th,table.stats td{padding:6px 8px;text-align:right;border-bottom:2px dashed rgba(29,35,64,.2)}
-  table.stats th{color:#6b7390;font-size:.6875rem;letter-spacing:.1em;text-transform:uppercase}
+  table.stats{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.6);border:3px solid var(--ink);border-radius:12px;overflow:hidden}
+  table.stats th,table.stats td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--panel-line);white-space:nowrap}
+  table.stats th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
   table.stats th:first-child,table.stats td:first-child{text-align:left}
   @media (max-width:640px){
-    #t-podium{max-width:100%}
     .podium{gap:6px}
-    .pod{min-width:0;padding:10px 8px;overflow-wrap:anywhere}
-    #t-statsbox .tcard{padding:10px 8px 12px}
+    .pod{min-width:0;padding:8px;overflow-wrap:anywhere}
     table.stats{font-size:.75rem}
     table.stats th,table.stats td{padding:5px 4px}
-    table.stats th{font-size:.5625rem;letter-spacing:0}
+    table.stats th{font-size:.5625rem}
   }
-  .vsrow{display:flex;gap:14px;align-items:stretch;justify-content:center;flex-wrap:wrap}
-  .mini{box-sizing:border-box;min-width:0;flex:1 1 240px;display:flex;flex-direction:column;gap:8px;background:#f4f6fb;border:3px solid var(--ink);border-radius:18px;padding:10px 12px}
-  .mini .pfchip{align-self:flex-start;background:#fff}
-  .mini .sl{font-weight:700;font-size:.6875rem;letter-spacing:.18em;text-transform:uppercase;opacity:.55}
-  .vsbig{align-self:center;font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
-  .elim{display:inline-block;background:rgba(255,255,255,.85);border:3px solid var(--ink);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600;margin:4px 0;box-shadow:0 3px 0 var(--ink);max-width:100%}
-  .elims{text-align:center;margin:4px 0}
+  /* The question in the footer (#1203 choice 6): it takes the whole row, Spiel starten is gone until it closes. */
+  #tour .board-foot-start:has(> #t-abort-box:not([hidden])){grid-column:1 / -1}
+  #tour .board:has(#t-abort-box:not([hidden])) > .board-foot{display:none}
+  #t-abort-box:not([hidden]){display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:center;gap:var(--ctl-gap)}
+  #t-abort-box > p{flex:1 1 100%;margin:0;font:600 13px/1.35 Fredoka,system-ui,sans-serif;color:var(--danger-text)}
+  #t-abort-cancel{margin-right:auto}
+  .board-foot-start:has(> #t-abort-box:not([hidden])){padding-right:var(--space-6)}
   #menu .actions .primary{color:#1a1a1a}

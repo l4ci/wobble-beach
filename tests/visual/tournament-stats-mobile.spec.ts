@@ -29,7 +29,8 @@ for (const lang of ['de', 'en'] as const) {
       await page.setViewportSize(vp);
       await finishedTournament(page, lang);
       await expect(page.locator('#t-statsbox th')).toHaveCount(7);
-      const card = await page.locator('#t-statsbox .tcard').boundingBox();
+      // The stats sit directly on the board since #1204 T7 (no card of their own): the box holds the label and the table.
+      const card = await page.locator('#t-statsbox').boundingBox();
       expect(card!.x).toBeGreaterThanOrEqual(0);
       expect(card!.x + card!.width).toBeLessThanOrEqual(vp.width);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vp.width);
