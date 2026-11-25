@@ -270,7 +270,9 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
 
     it('RED: a quest claimed in the snapshot gets the receipt opening and no ledger row; its claim books nothing and answers claimed', async () => {
       const { f } = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      // The issue names a 20-gold quest; the catalogue has no such tier (5, 10, 15, 100, 150), so the finished 5-gold quest stands in.
       const { state, done } = await won(f, pid), paid = done[0]!;
+      expect(paid.gold).toBe(5);
       await store(f, save(pid, state, [paid.id]));
       await f.store.cutover.open(250);
       const balance = await f.store.ledger.balance(me, pid);
@@ -281,7 +283,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       const closed = (await f.store.quests.state(me, pid))!;
       expect([closed.daily, closed.weekly].flatMap(p => p.quests).find(q => q.id === paid.id)!.receipt).toBe('opening');
       // The other finished quests the snapshot shows as unclaimed are untouched.
-      for (const q of done.slice(1)) expect([closed.daily, closed.weekly].flatMap(p => p.quests).find(x => x.id === q.id)!.receipt).toBeUndefined();
+      for (const q of done.filter(x => x !== paid)) expect([closed.daily, closed.weekly].flatMap(p => p.quests).find(x => x.id === q.id)!.receipt).toBeUndefined();
     });
 
     it('a quest the snapshot shows as unclaimed stays claimable exactly once; a repeat books nothing', async () => {
