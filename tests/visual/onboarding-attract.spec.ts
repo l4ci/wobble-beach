@@ -25,9 +25,13 @@ test('a scoreless bot match runs behind the onboarding start and login views and
   await expect(page.locator('#menubtn')).toBeHidden();
 
   // Input never reaches the match: Escape opens no pause, keys and the gamepad's pause leave it running.
-  await page.keyboard.press('Escape');
+  // Space goes first, while no button has focus: Escape and the arrows focus "New here" (Escape after a 30 ms timer),
+  // and a Space after that focus clicks the button and leaves the start view (#1483).
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
   await page.keyboard.press('Space');
   await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#ob-new')).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(page.locator('#m-pause')).toBeHidden();
   await expect(page.locator('#m-onboard')).toBeVisible();
   expect((await state(page)).phase).not.toBe('paused');
