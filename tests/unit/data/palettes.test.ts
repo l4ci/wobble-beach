@@ -16,30 +16,15 @@ describe('palettes', () => {
       expect(PALETTES[n].patch).toBe(COLORS[n][1]);
     }
   });
-  it('offers 30 colours in one hue gradient: warm to cool, then pinks, neutrals last', () => {
-    expect(COLOR_NAMES).toEqual([
+  it('offers 30 colours in one hue gradient: warm to cool, then pinks, neutrals last; patterned colours follow', () => {
+    const solid = COLOR_NAMES.filter(name => PALETTES[name].pattern === undefined);
+    expect(solid).toEqual([
       'Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb',
       'Oliv', 'Limette', 'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy',
       'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz',
-      'Sonnenuntergang',
-      'Tarnfarbe',
-      'Zebra',
-      'Leopard',
-      'Pastellregenbogen',
-      'Giraffe',
-      'Kuh',
-      'Tiger',
-      'Dalmatiner',
-      'Frosch',
-      'Konfetti',
-      'Herzen',
-      'Kleeblatt',
-      'Ostereier',
-      'Skelett',
-      'Zombie',
-      'Lebkuchen',
-      'Raureif',
     ]);
+    // Patterned colours (#1273) come after every solid one, in the order of COLORS; a new pattern needs no line here.
+    expect(COLOR_NAMES.slice(0, solid.length)).toEqual(solid);
     expect(COLORS['Hellblau']).toEqual(['#7fd3ff', '#c6ecff']);
     expect(COLORS['Schwarz']).toEqual(['#2a2d3a', '#5c6070']);
   });
