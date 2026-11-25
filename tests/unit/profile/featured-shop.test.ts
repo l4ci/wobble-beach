@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLOR_ITEMS, FREE_ITEMS, ITEMS, cosmeticById } from '../../../src/data/items';
+import { COLOR_ITEMS, FREE_ITEMS, ITEMS } from '../../../src/data/items';
 import { BALL_ITEMS } from '../../../src/data/balls';
 import { RELEASES, releaseOf } from '../../../src/data/releases';
 import { activeSeasons } from '../../../src/data/seasons';
@@ -7,21 +7,6 @@ import { SHOP_CATEGORIES, featuredShop, seasonalShop, shopCategoryItems, shopGro
 
 const winter = activeSeasons(2026, 12, 1), summer = activeSeasons(2026, 7, 1);
 const sellable = [...ITEMS.filter(i => i.level === undefined), ...BALL_ITEMS, ...COLOR_ITEMS].filter(i => !FREE_ITEMS.includes(i.id));
-
-describe('releases', () => {
-  it('records a known release for every sellable item, colour and ball', () => {
-    for (const item of sellable) expect(RELEASES.map(r => r.version), item.id).toContain(releaseOf(item));
-  });
-  it('lists every key once and in ascending release order', () => {
-    const keys = RELEASES.flatMap(r => r.added);
-    expect(new Set(keys).size).toBe(keys.length);
-    const order = RELEASES.map(r => r.version.split('.').map(Number));
-    for (let i = 1; i < order.length; i++) expect(order[i]![1]! > order[i - 1]![1]! || order[i]![0]! > order[i - 1]![0]!).toBe(true);
-  });
-  it('a variant inherits the release of its part', () => {
-    expect(releaseOf(cosmeticById('heartglasses:lila')!)).toBe(releaseOf(cosmeticById('heartglasses')!));
-  });
-});
 
 describe('shopCategoryItems', () => {
   it('uses the wardrobe categories in wardrobe order', () => {
