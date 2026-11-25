@@ -265,6 +265,7 @@ export const trScreens = {
   "screens.shop.outOfSeason": "Bu eşya sezon dışı.",
   "screens.shop.notBooked": "Kaydedilmedi. Tekrar dene.",
   "screens.shop.setsUnavailable": "Setler henüz oturum açıkken alınamıyor.",
+  "screens.shop.setsOff": "Satışta değil",
   "screens.shop.toastBought": "Satın alındı!",
   "screens.inv.note": "Anında kaydedilir",
   "screens.inv.back": "← Geri",

@@ -264,6 +264,7 @@ export const itScreens = {
   'screens.shop.outOfSeason': "Questo oggetto è fuori stagione.",
   'screens.shop.notBooked': "Non registrato. Riprova.",
   'screens.shop.setsUnavailable': "I set non si possono ancora comprare da connessi.",
+  'screens.shop.setsOff': "Non in vendita",
   'screens.shop.toastBought': 'Acquistato!',
   'screens.inv.note': 'Salvataggio immediato',
   'screens.inv.back': '← Indietro',

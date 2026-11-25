@@ -265,6 +265,7 @@ export const daScreens = {
   'screens.shop.outOfSeason': "Denne ting er uden for sæson.",
   'screens.shop.notBooked': "Ikke bogført. Prøv igen.",
   'screens.shop.setsUnavailable': "Sæt kan endnu ikke købes, mens du er logget ind.",
+  'screens.shop.setsOff': "Ikke til salg",
   'screens.shop.toastBought': "Købt!",
   'screens.inv.note': "Gemmes med det samme",
   'screens.inv.back': "← Tilbage",

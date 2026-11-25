@@ -275,6 +275,7 @@ export const deScreens = {
   'screens.shop.outOfSeason': "Dieses Item ist gerade außer Saison.",
   'screens.shop.notBooked': "Nicht gebucht. Versuch es nochmal.",
   'screens.shop.setsUnavailable': "Sets sind angemeldet noch nicht kaufbar.",
+  'screens.shop.setsOff': "Nicht im Verkauf",
   'screens.shop.toastBought': 'Gekauft!',
   'screens.inv.note': 'Wird sofort gespeichert',
   'screens.inv.back': '← Zurück',

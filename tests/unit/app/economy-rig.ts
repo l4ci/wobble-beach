@@ -4,7 +4,7 @@ import { buildApp, type AppDeps } from '../../../packages/server/src/app';
 import { memoryStore } from '../../../packages/server/src/memory-store';
 import { memoryAuthStore } from '../../../packages/server/src/auth-store';
 import { memoryLedgerStore } from '../../../packages/server/src/ledger';
-import { DECLARED, authDeps, fixtureOf, origin, request, submissionOf, type Account } from '../../../packages/server/test/match-http';
+import { DECLARED, authDeps, fixtureOf, login, origin, request, submissionOf, type Account } from '../../../packages/server/test/match-http';
 import { heldAccount } from '../../../packages/server/test/economy-rig';
 import { CANONICAL_VERSION } from '@wobble/shared/match';
 import { createTicketClient, type TicketClient } from '../../../src/app/online/match-ticket';
@@ -41,8 +41,8 @@ export const economyApi = (f: typeof fetch, a: Held | null, over: { timeoutMs?: 
   identity: () => (a ? { csrfToken: a.headers['x-csrf-token']! } : null), deviceToken: () => (over.device === undefined ? a?.bearer ?? null : over.device),
 });
 
-export async function economyRig(opts: { economyLive: boolean; matches?: boolean }) {
-  let now = 10_000_000;
+export async function economyRig(opts: { economyLive: boolean; matches?: boolean; startAt?: number }) {
+  let now = opts.startAt ?? 10_000_000;
   const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger), auth = authDeps(memoryAuthStore(), () => now);
   const app = await buildApp({ store, ...auth.deps, matches: { enabled: opts.matches ?? true, economyLive: opts.economyLive, now: () => now, newSeed: () => fixtureOf('bot-hard-win').seed, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
@@ -58,5 +58,7 @@ export async function economyRig(opts: { economyLive: boolean; matches?: boolean
   }
   const ledgerRows = async (a: Held) => (await store.ledger.entries(a.id));
   const economyUrl = (id: string) => routePath(ROUTES.accountEconomy.path, { profileId: id });
-  return { app, store, ledger, now: () => now, advance: (ms: number) => { now += ms; }, account, client, ticketAndLog, ledgerRows, economyUrl };
+  /** A signed-in account with no stored documents: the caller selects its own collection. */
+  const signIn = (name: string) => login(app, store, auth.token, name);
+  return { app, store, ledger, signIn, now: () => now, advance: (ms: number) => { now += ms; }, account, client, ticketAndLog, ledgerRows, economyUrl };
 }

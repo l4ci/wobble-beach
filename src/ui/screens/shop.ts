@@ -19,6 +19,7 @@ import { t } from '../../i18n';
 import { cosmeticSetKey, inventoryCategoryKey, seasonKey } from '../text-keys';
 import { itemLabel, variantName } from '../item-label';
 import { footAction } from '../item-foot-model';
+import type { Profile, ProfileStats } from '../../config/types';
 import { itemFootLineHtml, itemFootView, shopButton } from '../item-foot';
 import type { SeasonId } from '../../data/seasons';
 
@@ -123,11 +124,21 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (tab !== FEATURED) return tiles(shopCategoryItems(tab, seasons(), ctx.catalog));
     return tiles(featuredShop(seasons(), ctx.catalog).newest?.items ?? []);
   }
+  /** The server's gold while its economy is live for the profile, else the profile's own (#1346). */
+  const statsOf = (p: Profile): ProfileStats => ({ ...s.stats[p.id], gold: ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id].gold });
+  const modeOf = (p: Profile) => ctx.economy?.mode?.(p.id) ?? 'local';
+  /** A buyable item's button while the server decides (#1346 slice 4): no connection, or a purchase in flight. */
+  function liveButton<V extends { label: string; disabled: boolean }>(p: Profile, foot: V): V {
+    if (foot.disabled) return foot;
+    if (modeOf(p) === 'offline') return { ...foot, label: t('screens.shop.needsConnection'), disabled: true };
+    if (ctx.economy?.busy?.(p.id)) return { ...foot, label: t('screens.shop.buying'), disabled: true };
+    return foot;
+  }
   /** The footer: colours still on sale, name and price (warning colour when too dear), and the one buy button. */
   function footHtml(group: ShopGroup): string {
     const p = s.profile!, open = unbought(group), item = open.find(i => i.id === sel!.id)!;
-    const status = buyStatus(p, s.stats[p.id], item.id, seasons(), ctx.catalog);
-    const foot = itemFootView({ id: item.id, status, action: footAction(status, false), price: item.price });
+    const status = buyStatus(p, statsOf(p), item.id, seasons(), ctx.catalog);
+    const foot = liveButton(p, itemFootView({ id: item.id, status, action: footAction(status, false), price: item.price }));
     const colours = open.length > 1 ? `<div class="shop-colors" role="group" aria-label="${esc(t('screens.shop.colors'))}">${open.map(i => variantSwatchHtml({
       part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i.id === item.id, dim: false, label: `${itemLabel(i.id)}${rarityLabel(i.id) ? `, ${rarityLabel(i.id)}` : ''}, ${t('screens.common.gold', { n: i.price })}`,
     })).join('')}</div>` : '';
@@ -157,20 +168,23 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   }
   /** The footer of a selected set: its name and price (warning colour when too dear) and the one buy button. */
   function setFootHtml(o: SetOffer): string {
-    const p = s.profile!, status = setBuyStatus(p, s.stats[p.id], o.set, seasons(), ctx.catalog), b = shopButton(status);
+    const p = s.profile!, status = setBuyStatus(p, statsOf(p), o.set, seasons(), ctx.catalog);
+    // The server has no set route yet: while it owns the economy a buyable set is not on sale (#1346 slice 4).
+    const b = status.kind === 'buyable' && modeOf(p) !== 'local' ? { label: t('screens.shop.setsOff'), disabled: true } : shopButton(status);
     const foot = { id: o.set.id, nameHtml: `<span class="cosmetic-name"><b>${esc(setName(o))}</b></span>`, priceText: gold(o.price), priceShort: status.kind === 'short', action: 'buy' as const, label: b.label, disabled: b.disabled };
     return `<div class="item-foot-line">${itemFootLineHtml(foot)}</div>` +
-      `<button type="button" class="primary" id="shop-buy" data-buy-set="${esc(o.set.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button>`;
+      `<button type="button" class="primary" id="shop-buy" data-buy-set="${esc(o.set.id)}"${b.disabled ? ' disabled' : ''}${status.kind === 'buyable' && modeOf(p) !== 'local' ? ` title="${esc(t('screens.shop.setsUnavailable'))}"` : ''}>${esc(b.label)}</button>`;
   }
   function setStatusText(o: SetOffer): string {
-    const p = s.profile!, status = setBuyStatus(p, s.stats[p.id], o.set, seasons(), ctx.catalog);
-    return `${setName(o)}, ${t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })}${status.kind === 'short' ? `, ${shopButton(status).label}` : ''}`;
+    const p = s.profile!, status = setBuyStatus(p, statsOf(p), o.set, seasons(), ctx.catalog);
+    return `${setName(o)}, ${t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })}${status.kind === 'short' ? `, ${shopButton(status).label}` : status.kind === 'buyable' && modeOf(p) !== 'local' ? `, ${t('screens.shop.setsUnavailable')}` : ''}`;
   }
   const selectedSet = (offers: readonly SetOffer[]): SetOffer | undefined => offers.find(o => !o.complete && sel?.part === SET_PART + o.set.id);
 
   function statusText(group: ShopGroup): string {
-    const p = s.profile!, item = unbought(group).find(i => i.id === sel!.id)!, status = buyStatus(p, s.stats[p.id], item.id, seasons(), ctx.catalog);
-    return `${itemLabel(item.id)}${rarityLabel(item.id) ? `, ${rarityLabel(item.id)}` : ''}, ${t('screens.common.gold', { n: item.price })}${status.kind === 'short' ? `, ${shopButton(status).label}` : ''}`;
+    const p = s.profile!, item = unbought(group).find(i => i.id === sel!.id)!, status = buyStatus(p, statsOf(p), item.id, seasons(), ctx.catalog);
+    const note = status.kind === 'short' ? shopButton(status).label : status.kind === 'buyable' ? (liveButton(p, shopButton(status)).disabled ? liveButton(p, shopButton(status)).label : '') : '';
+    return `${itemLabel(item.id)}${rarityLabel(item.id) ? `, ${rarityLabel(item.id)}` : ''}, ${t('screens.common.gold', { n: item.price })}${note ? `, ${note}` : ''}`;
   }
 
   /** Where focus sat before a rebuild, so the same control (or its tile) gets it back (#1074 review). */
@@ -297,7 +311,8 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       };
       // A live profile buys through the server: the answer comes later (#1346); a local purchase answers at once.
       const bought = ctx.actions.buyItem(id);
-      if (typeof bought === 'boolean') finish(bought); else void bought.then(finish);
+      if (typeof bought === 'boolean') finish(bought);
+      else { render(); void bought.then(finish); }   // the footer shows "Buying…" until the server answers
       return;
     }
     const sw = closestTarget(e, 'button.inv-sw')?.dataset;

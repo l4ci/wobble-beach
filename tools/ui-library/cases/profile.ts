@@ -306,7 +306,7 @@ const featuredOwnership = [
   { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="tophat"]', absent: '#shop-grid .inv-sw, #shop-grid [data-buy]' },
   { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-part^="robinhoodhat"]' },
 ];
-interface ShopCaseOptions { help?: boolean; tab?: ShopCat | 'seasonal' | 'sets'; gold?: number; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[] } }
+interface ShopCaseOptions { /** The server owns the profile's economy (#1346 slice 4): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopCat | 'seasonal' | 'sets'; gold?: number; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[] } }
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
 const setOffers = new Map<string, { price: number; fullPrice: number }>();
 async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, options: ShopCaseOptions = {}): Promise<void> {
@@ -320,7 +320,9 @@ async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopM
   const p = model.ctx.session.profile!;
   setOffers.clear();
   for (const set of COSMETIC_SETS) setOffers.set(set.id, setOffer(p.inventory, set, seasons));
+  const gold = options.gold ?? 500, live = options.economy;
   const shop = mountShop(cardRoot(), { ...model.ctx,
+    ...live ? { economy: { shown: () => ({ gold, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } } : {},
     // A fixed remaining time keeps the countdown the same on every run: 3d 04:12:09.
     query: { itemSeasons: () => seasons, itemSeasonRemaining: () => SHOP_REMAINING_MS, blobColor: i => model.ctx.query.blobColor(i) },
     // The sets port calls the real buySet on the fixture profile (#1282); the game passes app/profile-service.ts `buySet` through UiContext.sets.
@@ -512,7 +514,43 @@ const shopSets: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'out-of-season', { sets: {} }),
   },
 ];
-const shopCases: LibraryCase[] = [shopInSeason, shopSeasonalTab, shopOutOfSeason, ...shopCategories, ...shopSelected, ...shopSets];
+// ---------------------------------------------------------------- Shop · server economy (#1346 slice 4)
+const shopLive: LibraryCase[] = [
+  {
+    ...shopMeta, id: 'shop-needs-connection', title: 'Shop · offline, server economy',
+    description: `A profile whose economy the server owns, with no connection (the browser is offline or the last request failed): a selected item keeps its price, but the button is disabled and reads "Needs a connection"; the polite status region says the same. Nothing is queued. ${NOTE}`,
+    states: ['needs-connection'],
+    expectations: [
+      { state: 'needs-connection', selector: '#shop-grid .shopitem.on[data-part="santahat"]' },
+      { state: 'needs-connection', selector: '#shop-buy:disabled', text: () => t('screens.shop.needsConnection') },
+      { state: 'needs-connection', selector: '#shop-status', text: () => t('screens.shop.needsConnection') },
+    ],
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'santahat', economy: { mode: 'offline' } }),
+  },
+  {
+    ...shopMeta, id: 'shop-buy-pending', title: 'Shop · purchase waits for the server',
+    description: `A profile whose economy the server owns, with its purchase on the way: the button is disabled and reads "Buying…" until the server answers. ${NOTE}`,
+    states: ['buy-pending'],
+    expectations: [
+      { state: 'buy-pending', selector: '#shop-grid .shopitem.on[data-part="santahat"]' },
+      { state: 'buy-pending', selector: '#shop-buy:disabled', text: () => t('screens.shop.buying') },
+      { state: 'buy-pending', selector: '#shop-status', text: () => t('screens.shop.buying') },
+    ],
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'santahat', economy: { mode: 'live', busy: true } }),
+  },
+  {
+    ...setsMeta, id: 'shop-sets-unavailable', title: 'Shop · Sets tab · server economy',
+    description: `A profile whose economy the server owns: the server has no set purchase yet, so a selected set's button is disabled and reads "Not on sale"; its title and the status region carry the full reason. ${NOTE}`,
+    states: ['sets-unavailable'],
+    expectations: [
+      { state: 'sets-unavailable', selector: `${setCard('elf')}.on` },
+      { state: 'sets-unavailable', selector: '#shop-buy[data-buy-set="elf"]:disabled', text: () => t('screens.shop.setsOff') },
+      { state: 'sets-unavailable', selector: '#shop-status', text: () => `${t('screens.shop.setsUnavailable')}`, absent: '#shop-foot .shop-price.short' },
+    ],
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 500, sets: {}, select: 'set:elf', economy: { mode: 'live' } }),
+  },
+];
+const shopCases: LibraryCase[] = [shopInSeason, shopSeasonalTab, shopOutOfSeason, ...shopCategories, ...shopSelected, ...shopSets, ...shopLive];
 
 const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const).map(state => ({
   ...invMeta, id: `wardrobe-${state}`, title: `Wardrobe · winter sample · ${state}`,

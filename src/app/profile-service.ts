@@ -348,9 +348,24 @@ export function createProfileService(d: ProfileServiceDeps) {
    */
   async function claimQuest(profileId: string, instanceId: string): Promise<number> {
     const p = profileById(profileId);
-    if (p && serverOwnsEconomy(p)) return 0;
+    let unpaid = false, booked = 0;
+    if (p && serverOwnsEconomy(p)) {
+      // Slice 4: the server pays. The local quest state stores the receipt only (`unpaid`), so it shows the quest as claimed.
+      const command = d.economy?.command;
+      if (modeOf(p) === 'offline') { needsConnection(); return 0; }
+      if (!command) return 0;
+      const res = await command({ kind: 'quest', profileId, questId: instanceId });
+      if (res.kind === 'ok') booked = 'gold' in res.reply ? res.reply.gold : 0;
+      else if (!(res.kind === 'refused' && res.error === 'claimed')) {
+        if (res.kind === 'offline') needsConnection(); else notBooked('');
+        return 0;
+      }
+      unpaid = true;
+    }
     const owned = p ? ownedCounts(p.inventory) : undefined, before = p && owned ? achTiers(statsOf(p), owned) : undefined;
-    const gold = await d.quests.quests.claim(profileId, instanceId);
+    let gold: number;
+    if (unpaid) { await d.quests.quests.claim(profileId, instanceId, { unpaid: true }); gold = booked; }
+    else gold = await d.quests.quests.claim(profileId, instanceId);
     if (gold > 0 && p && owned && before) {
       announceUnlocks(p.id, unlocksBetween(before, statsOf(p), p.name, false, owned));
       refreshProfileButton();

@@ -55,6 +55,9 @@ interface AccountInputs {
     leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     saveConflict: { open(): void; close(): void; render(): void; isOpen(): boolean };
+    shop: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    statsScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    questScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
   };
 }
 interface AccountStartInputs {
@@ -129,6 +132,11 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   let economy: EconomyService | null = null, resultQueue: ResultQueue | null = null;
   if (http.origin !== null && matchTickets) {
     const session = () => identity.view.session;
+    // The numbers or the connection changed: every screen that shows them or disables a button for them repaints while open.
+    const changed = (): void => {
+      h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton();
+      for (const screen of [h.profileScreens.shop, h.profileScreens.statsScreen, h.profileScreens.questScreen]) if (!screen.el.hidden) screen.render();
+    };
     // The economy's own adapter: a hung request counts as no connection after ECONOMY_DEADLINE_MS.
     const economyApi = createAccountRequests({
       origin: http.origin, fetch: http.fetch, timeoutMs: ECONOMY_DEADLINE_MS,
@@ -138,7 +146,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       kv: localStorageKv(), api: economyApi, client: matchTickets, session,
       online: () => typeof navigator === 'undefined' || navigator.onLine !== false, newRequestId,
       now: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
-      changed: () => { h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton(); },
+      changed,
       notBooked: () => toast(t('screens.menu.resultNotBooked')),
     });
     economy = svc; resultQueue = queue;
@@ -151,8 +159,8 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     // A sign-in, a sign-out or an account switch: the queue of the new account drains and its economy is read.
     identity.subscribe(() => { void queue.drain(); if (S.profile) void svc.refresh(S.profile.id); });
     if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => { void queue.drain(); if (S.profile) void svc.refresh(S.profile.id); h.menuScreens.mainMenu.render(); });
-      window.addEventListener('offline', () => { h.menuScreens.mainMenu.render(); });
+      window.addEventListener('online', () => { void queue.drain(); if (S.profile) void svc.refresh(S.profile.id); changed(); });
+      window.addEventListener('offline', changed);
     }
   }
   return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets, economy, resultQueue };

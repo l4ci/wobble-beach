@@ -277,6 +277,7 @@ export const plScreens = {
   'screens.shop.outOfSeason': "Ten przedmiot jest poza sezonem.",
   'screens.shop.notBooked': "Nie zapisano. Spróbuj ponownie.",
   'screens.shop.setsUnavailable': "Zestawów nie można jeszcze kupić po zalogowaniu.",
+  'screens.shop.setsOff': "Niedostępne",
   'screens.shop.toastBought': "Kupione!",
   'screens.inv.note': "Zapisuje się od razu",
   'screens.inv.back': "← Wróć",

@@ -7,6 +7,7 @@ import { $, closestTarget } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
+import type { EconomyPorts } from '../contracts/economy';
 import { achievementRow } from '../components/achievement-row';
 import { tabRow } from '../components/tab-row';
 import { t } from '../../i18n';
@@ -45,6 +46,8 @@ export interface StatsHandle extends ScreenHandle {
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface StatsPorts {
+  /** The server's economy (#1346): offline, the claim buttons are disabled. */
+  economy?: Pick<EconomyPorts, 'mode'>;
   router: Pick<ScreenRouter, 'show'>;
   query: Pick<SessionQuery, 'features'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
@@ -92,7 +95,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const ordered = statsFrom === 'pause' && ctx.recentUnlocks ? recentFirst(ACH, ctx.recentUnlocks.ids(profile.id), st, owned) : ACH;
     const shown = filterAchievements(ordered, achFilter, st, owned);
     // Claims pay from stored stats; the pause list shows a running preview, so it never offers one.
-    const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions };
+    const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions, offline: ctx.economy?.mode?.(s.profile!.id) === 'offline' };
     $('pf-ach').innerHTML = shown.map(ac => achievementRow(ac, st, owned, rowOpts)).join('');
     $('pf-achempty').hidden = shown.length > 0;
     renderFilter();

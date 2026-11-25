@@ -293,6 +293,7 @@ export const ctxScreens = {
   'screens.shop.outOfSeason': "Toast when the server refuses a purchase because the item is not on sale in its season. Max ~40 characters.",
   'screens.shop.notBooked': "Toast when a purchase or claim did not reach the server's ledger and nothing was spent. Max ~40 characters.",
   'screens.shop.setsUnavailable': "Toast and note when a cosmetic set is bought while signed in with the server economy on; sets are not on sale there yet. Max ~70 characters.",
+  'screens.shop.setsOff': "Disabled Buy button label of a cosmetic set while the server owns the economy; the full reason is the button's title. Max ~20 characters.",
   'screens.shop.toastBought': 'Toast after a successful purchase. Exclamation, max ~14 characters.',
   'screens.inv.note': 'Small note in the wardrobe: changes are saved right away, no save button. Max ~30 characters.',
   'screens.inv.back': 'Back button in the wardrobe; keep the arrow. Max ~12 characters.',
