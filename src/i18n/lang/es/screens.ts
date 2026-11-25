@@ -473,6 +473,8 @@ export const esScreens = {
   'screens.go.plan': 'Ver el cuadro',
   'screens.go.new': 'Nueva ronda',
   'screens.go.exit': 'Salir',
+  'screens.go.winner': '¡{name} gana!',
+  'screens.go.setResults': 'Sets · {list}',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} de oro',
   'screens.go.streak': 'Racha ×{n}',

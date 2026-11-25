@@ -3,7 +3,7 @@
   /* Rückkehr in ein Menü: kürzer und ohne Versatz (replay(el, true)) */
   .fly-quick .fly{animation-duration:.25s;animation-delay:0s}
   /* Frequent overlays settle immediately after a short, monotonic fade. */
-  :is(#gameover,#online-end) .fly{animation:overlayIn .15s ease-out backwards}
+  #online-end .fly{animation:overlayIn .15s ease-out backwards}
   @keyframes overlayIn{from{opacity:0;translate:0 8px}}
   @keyframes fly{from{opacity:0;transform:translateX(60px) rotate(-4deg) scale(.9)}to{opacity:1}}
   .logo.fly,.menu-brand.fly{animation-name:flyL}

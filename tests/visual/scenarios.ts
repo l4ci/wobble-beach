@@ -429,8 +429,10 @@ const expectShown = async (page: Page, sel: string) => {
 /** Unterste Karte und Button-Block überlappen nicht: sichtbarer Abstand (> Kartenschatten 5px) und Buttons im Viewport. */
 const expectAwardsClearOfButtons = async (page: Page) => {
   const r = await page.evaluate(() => {
-    const cards = [...document.querySelectorAll('#gameover .award')], btns = [...document.querySelectorAll('#gameover .plist button')];
-    const bottom = Math.max(...cards.map(c => c.getBoundingClientRect().bottom)), top = Math.min(...btns.map(b => b.getBoundingClientRect().top));
+    const cards = [...document.querySelectorAll('#gameover .award')], btns = [...document.querySelectorAll('#gameover .board-foot button')];
+    // A scrolling board body (#1204) clips its cards at its own bottom edge, above the footer.
+    const clip = document.querySelector('#gameover .board-body')?.getBoundingClientRect().bottom ?? Infinity;
+    const bottom = Math.min(clip, Math.max(...cards.map(c => c.getBoundingClientRect().bottom))), top = Math.min(...btns.map(b => b.getBoundingClientRect().top));
     return { cards: cards.length, gap: top - bottom, btnBottom: Math.max(...btns.map(b => b.getBoundingClientRect().bottom)), vh: innerHeight };
   });
   if (r.cards && r.gap < 8) throw new Error(`Karten überdecken Buttons: Abstand ${r.gap}px`);

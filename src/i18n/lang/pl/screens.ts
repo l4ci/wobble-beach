@@ -489,6 +489,8 @@ export const plScreens = {
   'screens.go.plan': "Do drabinki",
   'screens.go.new': "Nowa runda",
   'screens.go.exit': "Wyjdź",
+  'screens.go.winner': "{name} wygrywa!",
+  'screens.go.setResults': "Sety · {list}",
   'screens.go.xp': "+{n} XP",
   'screens.go.gold': "Złoto: +{n}",
   'screens.go.streak': "Seria zwycięstw ×{n}",
