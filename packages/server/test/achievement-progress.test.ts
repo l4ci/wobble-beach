@@ -82,6 +82,8 @@ describe('1481 achievement progress: what the server counts', () => {
 
   it('never counts rally, comebacks, clean or any achievement the server cannot see, however many tickets settle', () => {
     const p = count(30, () => won({ smashes: [9, 0] }), { level: 2 });
+    // settleVerified fills faults, longest and maxDeficit with 0: a won match must not raise clean (relay of #1481).
+    expect(p!.counters).toMatchObject({ cleanWins: 0, comebacks: 0, longestRally: 0 });
     for (const id of ['rally', 'comebacks', 'clean', 'tours', 'reactions', 'replays', 'screensaver', 'invites', 'rematch', 'newsreader', 'owl', 'sun', 'polyglot', 'credits']) {
       expect(tier(row(p), id)).toBe(0);
     }
@@ -146,6 +148,16 @@ describe('1481 achievement progress: the streak and tickets that never settle', 
     expect(broken!.counters.streak).toBe(1);
     expect(broken!.counters.bestStreak).toBe(2);
     expect(tier(row(broken), 'streak')).toBe(0);
+  });
+
+  it('breaks the streak at a ticket that settles after a later one was counted: held logs cannot reorder the streak', () => {
+    // W0 (100) and a loss L (101) held open; W1 (102), W2 (103) settle; then W0 settles late. Issue order gives a best of 2.
+    let p = advanceProgress(null, ticketOf('w1', { issuedAt: 102 }), 0, won(), null, false);
+    p = advanceProgress(p, ticketOf('w2', { issuedAt: 103 }), 0, won(), null, breaksStreak(p, ticketOf('w2', { issuedAt: 103 }), []));
+    const late = ticketOf('w0', { issuedAt: 100 });
+    expect(breaksStreak(p, late, [gap('l', 101, 'open')])).toBe(true);
+    expect(breaksStreak(p, late, [])).toBe(true);
+    expect(tier(row(advanceProgress(p, late, 0, won(), null, breaksStreak(p, late, [])), null), 'streak')).toBe(0);
   });
 
   it('keeps the streak for settled tickets, server-side voids, tickets outside the gap and the first counted ticket', () => {

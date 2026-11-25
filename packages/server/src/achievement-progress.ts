@@ -60,13 +60,16 @@ export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, 
 const SERVER_VOIDS: readonly string[] = ['version', 'interrupted'];
 
 /**
- * Whether ticket `t` starts the streak again: another ticket of the profile, issued after the last counted one and before `t`,
- * did not settle (open, rejected, or void for a reason of the player's side). A player who drops a losing log lets its ticket
- * expire; without this rule the next win would continue the streak. Nothing breaks before the first counted ticket.
+ * Whether ticket `t` starts the streak again: `t` was issued before the last counted ticket (it settles out of issue order), or
+ * another ticket of the profile, issued after the last counted one and before `t`, did not settle (open, rejected, or void for
+ * a reason of the player's side). A player who drops a losing log lets its ticket expire, and one who holds logs back could
+ * settle them in an order of their choice; without this rule either would continue the streak. Nothing breaks before the first
+ * counted ticket.
  */
 export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket, 'id' | 'issuedAt'>, others: readonly TicketGap[]): boolean {
   const from = p?.through ?? null;
   if (from === null) return false;
+  if (t.issuedAt < from) return true;
   return others.some(u => u.id !== t.id && u.issuedAt > from && u.issuedAt < t.issuedAt
     && (u.status === 'open' || u.status === 'rejected' || (u.status === 'void' && !SERVER_VOIDS.includes(u.reason ?? ''))));
 }
