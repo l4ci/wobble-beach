@@ -935,4 +935,24 @@ describe('guest import note from save replies (#1347)', () => {
     await c.cloud.signOut();
     expect(c.cloud.guestImportNote()).toBe(false);
   });
+  it('a write reply sets or clears the note; an unchanged poll keeps it', async () => {
+    let economy: 'live' | 'shadow' | undefined = 'live';
+    const s = server(); const c = await client(s);
+    withEconomy(s, () => economy);
+    await c.cloud.connect(identity); c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('ready');
+    expect(c.cloud.guestImportNote()).toBe(true);
+    economy = undefined; const before = s.log.length; await c.cloud.refresh();
+    expect(s.log.slice(before).map(l => l.path)).toEqual([expect.stringContaining('/saves/poll?')]);
+    expect(c.cloud.guestImportNote()).toBe(true);
+    const write = async (name: string) => {
+      const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = name;
+      await c.cloud.repo.saveProfiles(profiles.profiles, 'p'); await c.cloud.refresh();
+      expect(s.log.at(-1)?.init.method).toBe('PUT');
+    };
+    economy = 'shadow'; await write('Shadow write');
+    expect(c.cloud.guestImportNote()).toBe(false);
+    economy = 'live'; await write('Live write');
+    expect(c.cloud.guestImportNote()).toBe(true);
+  });
 });
