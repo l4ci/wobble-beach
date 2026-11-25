@@ -2,6 +2,7 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 import { selectWeeklyEvent, clearWeeklyEvent } from '../../../src/game/weekly-event';
 import { createFxState } from '../../../src/fx/state';
 import * as features from '../../../src/profile/features';
+import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { setLang, t } from '../../../src/i18n';
 import { cardHtml } from '../../../src/ui/screens/game-over';
@@ -391,17 +392,17 @@ describe('online statistics count the played rules, not the local settings', () 
     const losses = () => S.stats[mine.id]!.losses;
     const before = losses();
     for (const [ranked, tick] of [[true, -1], [false, 600]] as const) {
-      o.conn.ranked = ranked; verified.tick = tick; S.matchIdentity++;
+      o.conn.policy = ranked ? RANKED : UNRATED; verified.tick = tick; S.matchIdentity++;
       profileService.recordLocalDeparture();
       await vi.advanceTimersByTimeAsync(0);
       expect(losses(), `ranked ${ranked} at ${tick}`).toBe(before);
     }
-    o.conn.ranked = true; verified.tick = 29; S.matchIdentity++;
+    o.conn.policy = RANKED; verified.tick = 29; S.matchIdentity++;
     profileService.recordLocalDeparture();
     await vi.advanceTimersByTimeAsync(0);
     expect(losses()).toBe(before + 1);
     expect(S.stats[mine.id]!.afkReceipts).toContain('1332:departure');
-    o.runner = null; o.phase = 'idle'; o.conn.ranked = false; S.mode = 'bot';
+    o.runner = null; o.phase = 'idle'; o.conn.policy = UNRATED; S.mode = 'bot';
   });
 
   it('222 forfeit stats without rewards', async () => {

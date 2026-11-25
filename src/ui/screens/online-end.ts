@@ -51,7 +51,7 @@ function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean): On
   // A ranked match is one pairing: no rematch (and no new room either, that would leave the queue behind); the way out stays.
   // Where a ranked search can start, the locked Rematch becomes Nochmal Ranked: a new search on the server, never the same opponent.
   // The no-rematch note only explains a locked Rematch, so it goes with the button (maintainer, #1425).
-  if (v.conn.ranked) {
+  if (!v.conn.policy.rematch) {
     if (rankedReady) return { visible, note, rematchLabel: t('online.end.rankedAgain'), rematchDisabled: false, newRoom: false, rankedAgain: true };
     return { visible, note: [note, t('online.end.rankedNote')].filter(Boolean).join(' · '), rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: false, rankedAgain: false };
   }
@@ -110,7 +110,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     el.classList.toggle('event-end', !!m.playlist);
     presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
     const online = ctx.query.online;
-    renderRatingChange(rating, ratingRowModel(online.conn.ranked, online.rating));
+    renderRatingChange(rating, ratingRowModel(online.conn.policy.rated, online.rating));
     if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
     if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
     if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;

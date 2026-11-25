@@ -1,6 +1,7 @@
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { OnlineFailure, OnlineRating } from '../../../src/config/online-view';
+import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
 import { click } from '../acts';
 import { specimen } from '../scaffold';
@@ -17,7 +18,7 @@ const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
 // `signin` stays last: the failures case ends on it, and t4.spec.ts presses its sign-in button.
 const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'unreachable', 'signin'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
-const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 };
+const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 };
 
 /** Replaces the whole conn block so a state never inherits a flag from the previous one. */
 const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => {
@@ -106,7 +107,7 @@ const statusCases: LibraryCase[] = [
 ];
 
 /** A Ranked search that has waited `ms` already (the status screen reads `performance.now()`). */
-const ranked = (ms: number) => setConn({ phase: 'waiting', quick: true, ranked: true, searchSince: performance.now() - ms });
+const ranked = (ms: number) => setConn({ phase: 'waiting', quick: true, policy: RANKED, searchSince: performance.now() - ms });
 /**
  * A new Ranked search whose own-rating read answers `r` (the line appears once the read settles). The search ends first:
  * two acts in a row can read the same coarse `performance.now()`, and the screen reads the rating only once per search start.
@@ -123,7 +124,7 @@ const rankedCase = status('online-status-ranked', 'Online status · Ranked searc
   { state: 'ranked-unrated', selector: '#os-rating:not([hidden])', text: key('online.rating.unrated'), act: rankedRating({ state: 'unrated' }) },
   { state: 'ranked-rating-error', selector: '#os-rating[hidden]', act: rankedRating({ state: 'error' }) },
   { state: 'ranked-rating-error', selector: '#os-title', text: key('online.status.rankedSearching') },
-], { online: { conn: { phase: 'waiting', quick: true, ranked: true, searchSince: performance.now() - 65_000 } } });
+], { online: { conn: { phase: 'waiting', quick: true, policy: RANKED, searchSince: performance.now() - 65_000 } } });
 
 // ---------------------------------------------------------------- Overlays (over the canvas)
 async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions, which: readonly ('pause' | 'end' | 'bar')[]): Promise<void> {
@@ -172,17 +173,17 @@ const overlayCases: LibraryCase[] = [
   overlay('online-end', 'Online end · rematch, lost link, error and custom rules', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note; custom rules show no no-rewards notice. A ranked match shows the rating row (ranked-rated): above the awards on desktop and in landscape; on a portrait phone (pick a Portrait or Narrow viewport) it moves to the sky under the score, so it never covers the painted stats lines (#1456).', ['end'],
     { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'ranked-rated'], [
       { state: 'rematch-available', selector: '#oe-rematch:not(:disabled):not([hidden])' },
-      { state: 'ranked-no-rematch', selector: '#oe-rematch:disabled', act: () => patchOnline({ connectionAlive: true }, { ranked: true, rematch: { mine: false }, error: null }) },
+      { state: 'ranked-no-rematch', selector: '#oe-rematch:disabled', act: () => patchOnline({ connectionAlive: true }, { policy: RANKED, rematch: { mine: false }, error: null }) },
       { state: 'ranked-no-rematch', selector: '#oe-note', text: key('online.end.rankedNote') },
       { state: 'rematch-requested', selector: '#oe-rematch:disabled', text: key('online.end.waiting'), act: () => patchOnline({}, { rematch: { mine: true } }) },
       { state: 'connection-lost', selector: '#oe-newroom:not([hidden])', act: () => patchOnline({ connectionAlive: false }, { rematch: { mine: false } }) },
       { state: 'error-note', selector: '#oe-note', text: key('online.err.room-expired'), act: () => patchOnline({ connectionAlive: true }, { error: 'room-expired' }) },
       { state: 'no-rewards-notice', selector: '#oe-rematch', absent: '#oe-rewards', act: () => patchOnline({ connectionAlive: true, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } } }, { error: null }) },
-      { state: 'ranked-rated', selector: '#oe-rating:not([hidden]) .delta', text: '+18', act: () => patchOnline({ connectionAlive: true, rating: { kind: 'rated', before: 1012, after: 1030, provisional: false } }, { ranked: true, rematch: { mine: false }, error: null }) },
+      { state: 'ranked-rated', selector: '#oe-rating:not([hidden]) .delta', text: '+18', act: () => patchOnline({ connectionAlive: true, rating: { kind: 'rated', before: 1012, after: 1030, provisional: false } }, { policy: RANKED, rematch: { mine: false }, error: null }) },
       { state: 'ranked-rated', selector: '#oe-rating .rv[data-n="after"]', text: '1030' },
     ], 'online-end.ts'),
   overlay('online-end-ranked', 'Online end · Nochmal Ranked', 'After a ranked match, signed in: the locked Rematch becomes Nochmal Ranked, which leaves the pairing and starts a new ranked search (emits online.leave, online.ranked). The no-rematch note is hidden then (maintainer, #1425). Signed out it stays the locked Rematch with the note (online-end, ranked-no-rematch).', ['end'],
-    { ...base, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, conn: { ranked: true } } }, ['ranked-again'], [
+    { ...base, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, conn: { policy: RANKED } } }, ['ranked-again'], [
       { state: 'ranked-again', selector: '#oe-rematch:not(:disabled):not([hidden])', text: key('online.end.rankedAgain') },
       { state: 'ranked-again', selector: '#oe-note[hidden]' },
       { state: 'ranked-again', selector: '#oe-newroom[hidden]' },

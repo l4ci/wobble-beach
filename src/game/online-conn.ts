@@ -1,4 +1,5 @@
 import type { OnlineFailure } from '../config/online-view';
+import { UNRATED, type MatchPolicy } from '../config/match-policy';
 import type { AppState } from './state';
 
 /**
@@ -6,7 +7,7 @@ import type { AppState } from './state';
  * service calls these named steps and reads the fields through `OnlineMatch.view()`.
  */
 export interface OnlineConnOps {
-  /** Back to the start: nothing is searched, hosted or joined, and the quick, background and accept state is cleared. One reset for every way out. */
+  /** Back to the start: nothing is searched, hosted or joined, the quick, background and accept state is cleared and the policy is `UNRATED`. One reset for every way out. */
   reset(): void;
   /** Hosting a room: the room code is not known yet. */
   hosting(): void;
@@ -14,10 +15,8 @@ export interface OnlineConnOps {
   joining(code: string): void;
   /** A quick-match try starts on a new socket: nothing of an earlier try stays. */
   searching(): void;
-  /** A quick match starts (before its first try). */
-  quick(): void;
-  /** A ranked search starts (before its pass): `since` is the monotonic time shown as elapsed. */
-  ranked(since: number): void;
+  /** A quick-style search starts (before its first try, a ranked one before its pass) under `policy`; `since` is the monotonic time a rated search shows as elapsed. */
+  quick(policy?: MatchPolicy, since?: number): void;
   /** The server seated this side in a quick match. */
   seated(role: 'host' | 'guest', code: string): void;
   /** The server made the room. */
@@ -50,13 +49,12 @@ export function onlineConn(app: AppState): OnlineConnOps {
       app.session.online.playlist = null;
       c.turnUnavailable = false;
       c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
-      c.rematch.mine = false; c.quick = false; c.alternatives = false; c.background = false; c.acceptLeft = null; c.ranked = false; c.searchSince = 0;
+      c.rematch.mine = false; c.quick = false; c.alternatives = false; c.background = false; c.acceptLeft = null; c.policy = UNRATED; c.searchSince = 0;
     },
     hosting() { c.role = 'host'; c.phase = 'waiting'; },
     joining(code) { c.role = 'guest'; c.phase = 'connecting'; c.code = code; },
     searching() { c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null; },
-    quick() { c.quick = true; },
-    ranked(since) { c.quick = true; c.ranked = true; c.searchSince = since; },
+    quick(policy = UNRATED, since = 0) { c.quick = true; c.policy = policy; c.searchSince = since; },
     seated(role, code) { c.role = role; c.code = code; if (role === 'guest') c.phase = 'connecting'; },
     roomCode(code) { c.code = code; },
     connecting() { c.phase = 'connecting'; },

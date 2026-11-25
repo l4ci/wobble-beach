@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { UNRATED } from '../../../src/config/match-policy';
 import type { OnlineView } from '../../../src/config/online-view';
 import type { UiContext } from '../../../src/ui/context';
 import { afkNotes, mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
@@ -12,7 +13,7 @@ const view = (afk: OnlineView['afk'], rest: Partial<OnlineView> = {}): OnlineVie
   cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }],
   phase: 'playing', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
   afk, afkEnd: null,
-  conn: { phase: 'found', role: 'host', code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 },
+  conn: { phase: 'found', role: 'host', code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 },
   ...rest,
 });
 

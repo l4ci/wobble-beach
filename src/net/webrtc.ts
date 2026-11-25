@@ -82,17 +82,21 @@ export interface RejoinOptions {
   seat?: string;
 }
 
-/** Quick match: the build id the server pairs by, who we turned out to be, and the deadline from the pairing. */
+/** Quick match and Ranked: the build id the server pairs by, who we turned out to be, and the deadline from the pairing. */
 export interface QuickOptions {
   build: string;
   onSeat: (role: 'host' | 'guest', code: string) => void;
   pairedTimeoutMs: number;
-  /**
-   * Ranked (#1330): the socket sends `ranked` with this single-use `pass` instead of `quick` (and no playlist). The server
-   * sends the ticket of the pairing after `room`/`joined`, possibly after the channel is up: `onTicket` hears it for as long
-   * as the socket lives. `ranked-pass` / `ranked-failed` fail the connect.
-   */
-  ranked?: { pass: string; onTicket(ticket: MatchTicket): void };
+}
+
+/**
+ * Ranked (#1330): the socket sends `ranked` with this single-use `pass` instead of `quick` (and no playlist). The server
+ * sends the ticket of the pairing after `room`/`joined`, possibly after the channel is up: `onTicket` hears it for as long
+ * as the socket lives. `ranked-pass` / `ranked-failed` fail the connect.
+ */
+export interface RankedOptions extends QuickOptions {
+  pass: string;
+  onTicket(ticket: MatchTicket): void;
 }
 
 /** A field the variant does not take. `?: undefined` keeps an explicit `undefined` (a caller's ternary) legal. */
@@ -105,13 +109,15 @@ type Without<K extends string> = { [P in K]?: undefined };
  * - `guest` joins the room `code`.
  * - `quick`: the server decides which seat we get (`room` = host, `joined` = guest) once it paired us by build id. The
  *   deadline starts at the pairing, not at the call: waiting for someone has no end here.
+ * - `ranked`: a `quick` pairing in the server's ranked queue, on a pass and without a playlist (#1437: never both at once).
  * - A rejoin (`rejoin` set) is a host or guest finding the other side again in the room `code`.
  */
 export type ConnectOptions = ConnectCommon & (
-  | { role: 'host'; card?: { name: string; lang: SignalLang }; onRoom?: (code: string) => void } & Without<'code' | 'quick' | 'rejoin'>
-  | { role: 'guest'; code: string } & Without<'quick' | 'rejoin' | 'card' | 'onRoom'>
-  | { role: 'quick'; quick: QuickOptions } & Without<'code' | 'rejoin' | 'card' | 'onRoom'>
-  | { role: 'host' | 'guest'; code: string; rejoin: RejoinOptions } & Without<'quick' | 'card' | 'onRoom'>
+  | { role: 'host'; card?: { name: string; lang: SignalLang }; onRoom?: (code: string) => void } & Without<'code' | 'quick' | 'ranked' | 'rejoin'>
+  | { role: 'guest'; code: string } & Without<'quick' | 'ranked' | 'rejoin' | 'card' | 'onRoom'>
+  | { role: 'quick'; quick: QuickOptions } & Without<'code' | 'ranked' | 'rejoin' | 'card' | 'onRoom'>
+  | { role: 'ranked'; ranked: RankedOptions } & Without<'code' | 'quick' | 'rejoin' | 'card' | 'onRoom' | 'playlist'>
+  | { role: 'host' | 'guest'; code: string; rejoin: RejoinOptions } & Without<'quick' | 'ranked' | 'card' | 'onRoom'>
 );
 
 const CHANNEL_LABEL = 'wobble';
@@ -226,7 +232,9 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
 export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
-  const { role: wanted, quick, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable } = options;
+  const { role: wanted, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable } = options;
+  /** Quick match and Ranked: the server pairs us and picks the seat. */
+  const search = options.role === 'quick' ? options.quick : options.role === 'ranked' ? options.ranked : undefined;
   return new Promise<PeerLink>((resolve, reject) => {
     /** Settled by the server in a quick match; until then a quick seeker counts as host (nobody offers before `peer-joined`). */
     let role: 'host' | 'guest' = wanted === 'guest' ? 'guest' : 'host';
@@ -303,9 +311,9 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       if (!keepSignaling) signaling.close();
       resolve(link);
     };
-    let timer: ReturnType<typeof setTimeout> | undefined = wanted === 'quick' ? undefined : setTimeout(() => fail('timeout'), timeoutMs);
+    let timer: ReturnType<typeof setTimeout> | undefined = search ? undefined : setTimeout(() => fail('timeout'), timeoutMs);
     /** Quick match: the 15 s clock starts when the server pairs us. */
-    const startClock = () => { if (quick && timer === undefined && !settled) timer = setTimeout(() => fail('timeout'), quick.pairedTimeoutMs); };
+    const startClock = () => { if (search && timer === undefined && !settled) timer = setTimeout(() => fail('timeout'), search.pairedTimeoutMs); };
     const send = (data: SignalPayload) => signaling.send({ t: 'signal', data });
     /** Work on a connection that was replaced in the meantime has nothing left to say. */
     const guard = (work: Promise<void>) => { const at = pc; work.catch(() => { if (pc === at) fail('ice-failed'); }); };
@@ -411,13 +419,13 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       switch (msg.t) {
         case 'room':
           if (!metadata(msg)) break;
-          if (wanted === 'quick') { role = 'host'; quick?.onSeat('host', msg.code); } else onRoom?.(msg.code);
+          if (search) { role = 'host'; search.onSeat('host', msg.code); } else onRoom?.(msg.code);
           break;
         case 'joined': {
           if (!metadata(msg, true)) break;
           useIce(msg.ice);
-          if (wanted === 'quick') {
-            role = 'guest'; quick?.onSeat('guest', msg.code);
+          if (search) {
+            role = 'guest'; search.onSeat('guest', msg.code);
             if (!isCurrent()) { fail('signaling-closed'); break; }
             if (settled) break;
             startClock(); listen(); break;
@@ -437,7 +445,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
           break;
         case 'peer-left':
           if (exchanged || rejoin) break;   // it opened its channel and closed the signaling first, ours is on its way; or it comes back
-          if (wanted === 'quick') { fail('peer-left'); break; }   // the room is no longer listed: nobody to wait for
+          if (search) { fail('peer-left'); break; }   // the room is no longer listed: nobody to wait for
           if (role === 'guest') fail('not-found'); else drop();
           break;
         case 'signal': {
@@ -493,11 +501,11 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       signaling.send({ t: 'turn', ...reuseHint, request: refreshRequest });
     }
     if (!isCurrent()) { fail('signaling-closed'); return; }
-    if (options.role === 'quick' && options.quick.ranked) {
-      const { pass, onTicket } = options.quick.ranked;
+    if (options.role === 'ranked') {
+      const { pass, onTicket } = options.ranked;
       // Not in `offs`: the ticket may come after the channel opened, while the caller still owns the socket.
       signaling.onMessage(msg => { if (msg.t === 'ticket' && isCurrent()) onTicket(msg.ticket); });
-      signaling.send({ t: 'ranked', build: options.quick.build, pass, ...reuseHint });
+      signaling.send({ t: 'ranked', build: options.ranked.build, pass, ...reuseHint });
     } else if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
     else if (options.rejoin) {
       if (!options.rejoin.reuse) signaling.send({ t: 'join', code: options.code, seat: options.rejoin.seat, ...reuseHint });

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import { HOST_WAIT_MS, failureOf, signalUrlFor } from '../../../src/app/online-service';
+import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { SIGNAL_IDLE_MS } from '../../../packages/shared/src/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { HandshakeError } from '../../../src/net/handshake';
@@ -21,12 +22,12 @@ vi.mock('../../../src/ui/components/spinner', async orig => ({ ...await orig<obj
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   reach: 'ok', side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '', afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }],
-  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0, ...over },
+  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0, ...over },
   ...rest,
 });
 
 describe('statusModel: Ranked (#1330)', () => {
-  const waiting = (since: number) => view({ phase: 'waiting', quick: true, ranked: true, searchSince: since });
+  const waiting = (since: number) => view({ phase: 'waiting', quick: true, policy: RANKED, searchSince: since });
   it('waits with the elapsed m:ss and offers Quick match only from 30 s, never by itself', () => {
     const early = statusModel(waiting(1000), true, 1000 + 29_999);
     expect(early.title).toBe('Suche einen Ranked-Gegner …');
@@ -45,7 +46,7 @@ describe('statusModel: Ranked (#1330)', () => {
     expect(m.canSignIn).toBe(true);
   });
   it('a failed Ranked says so and offers no sign-in', () => {
-    const m = statusModel(view({ phase: 'failed', error: 'ranked', quick: true, ranked: true }), true);
+    const m = statusModel(view({ phase: 'failed', error: 'ranked', quick: true, policy: RANKED }), true);
     expect(m.title).toBe('Ranked konnte nicht starten. Versuche es erneut.');
     expect(m.canSignIn).toBe(false);
   });
@@ -53,14 +54,14 @@ describe('statusModel: Ranked (#1330)', () => {
 
 describe('endModel: Ranked (#1330)', () => {
   it('offers no rematch and says so; an ordinary match still does', () => {
-    const ended = (ranked: boolean) => endModel('online', view({ ranked }, { phase: 'ended' }));
+    const ended = (ranked: boolean) => endModel('online', view({ policy: ranked ? RANKED : UNRATED }, { phase: 'ended' }));
     expect(ended(true)).toMatchObject({ rematchDisabled: true, newRoom: false, note: 'Ranked: keine Revanche möglich.' });
     expect(ended(false).rematchDisabled).toBe(false);
   });
 });
 
 describe('endModel: Nochmal Ranked (#1425)', () => {
-  const ranked = (rest: Partial<OnlineView> = {}, conn: Partial<OnlineView['conn']> = {}) => view({ ranked: true, quick: true, ...conn }, { phase: 'ended', connectionAlive: true, ...rest });
+  const ranked = (rest: Partial<OnlineView> = {}, conn: Partial<OnlineView['conn']> = {}) => view({ policy: RANKED, quick: true, ...conn }, { phase: 'ended', connectionAlive: true, ...rest });
   it('where a ranked search can start, Nochmal Ranked takes the place of the locked Rematch and the no-rematch note goes', () => {
     expect(endModel('online', ranked(), undefined, true)).toMatchObject({ rankedAgain: true, rematchLabel: 'Nochmal Ranked', rematchDisabled: false, newRoom: false, note: '' });
     expect(endModel('online', ranked({ message: 'X' }), undefined, true).note).toBe('X');
@@ -98,7 +99,7 @@ describe('mountOnlineEnd: Nochmal Ranked (#1425)', () => {
     const note = (name: string) => () => { calls.push(name); };
     const ctx = {
       session: { mode: 'online', lastAwards: [null, null] },
-      query: { features: { progression: true }, online: view({ ranked: true, quick: true }, { phase: 'ended', connectionAlive: true, reach }) },
+      query: { features: { progression: true }, online: view({ policy: RANKED, quick: true }, { phase: 'ended', connectionAlive: true, reach }) },
       actions: { exitToMenu: note('exitToMenu'), online: { rematch: note('rematch'), ranked: note('ranked'), leave: note('leave'), host: note('host') } },
       router: { show: (id: string) => { calls.push(`show:${id}`); } },
       screens: { onlineStatus: { render: note('status.render') } },
@@ -372,7 +373,7 @@ describe('room links', () => {
 describe('the own rating on the Ranked search (#1426)', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   const flush = () => new Promise(r => setTimeout(r, 0));
-  const rankedWaiting = (since: number) => view({ phase: 'waiting', quick: true, ranked: true, searchSince: since });
+  const rankedWaiting = (since: number) => view({ phase: 'waiting', quick: true, policy: RANKED, searchSince: since });
   const de = (n: number) => n.toLocaleString('de');
 
   /** The status screen in the tree DOM; every rating read waits until the test answers it. */

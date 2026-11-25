@@ -3,6 +3,7 @@ import type { UiContext } from '../../../src/ui/context';
 import { mountOnlineEnd } from '../../../src/ui/screens/online-end';
 import { setLang } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { UNRATED } from '../../../src/config/match-policy';
 
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 
@@ -20,7 +21,7 @@ it.each([true, false])('presents online awards, refreshes language and hides pro
   vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
   const ctx = {
     session: { mode: 'online', lastAwards: [{ name: 'Winner', xp: 90, gold: won ? 70 : 37, xpBefore: 0, xpAfter: 90, goldPoints: won ? 45 : 37, goldSets: won ? 15 : 0, goldGame: won ? 10 : 0, goldFactor: 1 }, null] },
-    query: { features: { progression: true }, online: { rules: { mode: 'online', turbo: false, setsMode: 5, custom: { ...CUSTOM_DEFAULT } }, phase: 'ended', message: '', connectionAlive: true, conn: { rematch: { mine: false }, error: null } } },
+    query: { features: { progression: true }, online: { rules: { mode: 'online', turbo: false, setsMode: 5, custom: { ...CUSTOM_DEFAULT } }, phase: 'ended', message: '', connectionAlive: true, conn: { rematch: { mine: false }, error: null, policy: UNRATED } } },
     actions: { online: { rematch: vi.fn() } },
   } as unknown as UiContext;
   const screen = mountOnlineEnd(ctx);
