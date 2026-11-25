@@ -9,6 +9,7 @@ import { heldAccount } from '../../../packages/server/test/economy-rig';
 import { CANONICAL_VERSION } from '@wobble/shared/match';
 import { createTicketClient, type TicketClient } from '../../../src/app/online/match-ticket';
 import { createAccountRequests } from '../../../src/app/account-request';
+import { ECONOMY_DEADLINE_MS } from '../../../src/app/economy-service';
 
 /** The server of #1346 on the memory store with a ledger, plus the fetch and ticket client a browser would hold. */
 const closers: (() => Promise<void>)[] = [];
@@ -34,6 +35,12 @@ export const fetchVia = (app: App, a: Account, hook?: { fail?(url: string, metho
   return new Response(res.statusCode === 204 ? null : res.body, { status: res.statusCode, headers });
 }) as typeof fetch;
 
+/** The signed-in request of the economy: the same adapter the wiring builds, with its deadline. `a` null: signed out. */
+export const economyApi = (f: typeof fetch, a: Held | null, over: { timeoutMs?: number; device?: string | null } = {}) => createAccountRequests({
+  origin: ORIGIN, fetch: f, timeoutMs: over.timeoutMs ?? ECONOMY_DEADLINE_MS,
+  identity: () => (a ? { csrfToken: a.headers['x-csrf-token']! } : null), deviceToken: () => (over.device === undefined ? a?.bearer ?? null : over.device),
+});
+
 export async function economyRig(opts: { economyLive: boolean; matches?: boolean }) {
   let now = 10_000_000;
   const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger), auth = authDeps(memoryAuthStore(), () => now);
@@ -51,5 +58,5 @@ export async function economyRig(opts: { economyLive: boolean; matches?: boolean
   }
   const ledgerRows = async (a: Held) => (await store.ledger.entries(a.id));
   const economyUrl = (id: string) => routePath(ROUTES.accountEconomy.path, { profileId: id });
-  return { app, store, now: () => now, advance: (ms: number) => { now += ms; }, account, client, ticketAndLog, ledgerRows, economyUrl };
+  return { app, store, ledger, now: () => now, advance: (ms: number) => { now += ms; }, account, client, ticketAndLog, ledgerRows, economyUrl };
 }

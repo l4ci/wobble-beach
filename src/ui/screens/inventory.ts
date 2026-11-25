@@ -313,13 +313,18 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       return;
     }
     const id = preview; if (!id || act.action !== 'buy') return;
-    const bought = a.buyItem(id); preview = null;
-    // Nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin).
-    // Eine gekaufte Farbe zieht buyItem selbst an.
-    if (bought && !colorOfItem(id)) ctx.profileActions.equip(id);
-    else ctx.profileActions.clearPreview();
-    render();
-    focusTile(previewOrigin);
+    const finish = (bought: boolean): void => {
+      preview = null;
+      // Nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin).
+      // Eine gekaufte Farbe zieht buyItem selbst an.
+      if (bought && !colorOfItem(id)) ctx.profileActions.equip(id);
+      else ctx.profileActions.clearPreview();
+      render();
+      focusTile(previewOrigin);
+    };
+    // A live profile buys through the server: the answer comes later (#1346); a local purchase answers at once.
+    const bought = a.buyItem(id);
+    if (typeof bought === 'boolean') finish(bought); else void bought.then(finish);
   });
   $('inv-no').addEventListener('click', () => { dropPreview(); render(); focusTile(previewOrigin); });
   function close(): void {

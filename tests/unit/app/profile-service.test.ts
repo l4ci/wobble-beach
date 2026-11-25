@@ -768,7 +768,7 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
   it('Kauf + equip speichert Profil und Statistik, das Profil trägt das Item', async () => {
     const p = setup();
     profileActions.preview('cap:rot');
-    buyItem('cap:rot'); profileActions.equip('cap:rot');
+    void buyItem('cap:rot'); profileActions.equip('cap:rot');
     expect(p.inventory).toContain('cap:rot');
     expect(p.skin.parts).toContain('cap:rot');
     expect(S.stats[p.id].gold).toBe(440);
@@ -887,7 +887,7 @@ describe('273 ball equipment authority', () => {
 
   it('switching and deleting profiles preserves each owned equipped ball across reload', async () => {
     const old = create('Old'); S.stats[old.id].gold = 125; S.stats[old.id].goldEarned = 125;
-    buyItem('ball:donut'); profileActions.equip('ball:donut');
+    void buyItem('ball:donut'); profileActions.equip('ball:donut');
     const logo = profileService.newProfile();
     profileService.switchProfile(old.id);
     await reload();
@@ -906,10 +906,10 @@ it.each(['2p', 'tournament'] as const)('273 %s match ball equipment follows reve
   const create = (name: string, color: 'Blau' | 'Pink') => createProfile({ name, color, inputs: ['wasd'], explicitInputs: false, country: 'DE' });
   const white = create('White', 'Blau');
   S.stats[white.id].gold = 125; S.stats[white.id].goldEarned = 125;
-  buyItem('ball:white'); profileActions.equip('ball:white');
+  void buyItem('ball:white'); profileActions.equip('ball:white');
   const swirl = create('Swirl', 'Pink');
   S.stats[swirl.id].gold = 125; S.stats[swirl.id].goldEarned = 125;
-  buyItem('ball:swirl'); profileActions.equip('ball:swirl');
+  void buyItem('ball:swirl'); profileActions.equip('ball:swirl');
   const unrelated = create('Active', 'Blau');
   expect(unrelated.ball).toBe('ball:logo');
 

@@ -1,15 +1,18 @@
 import type { KeyValueStore } from '../storage/kv-repository';
 import { createEconomyService, type EconomyService } from './economy-service';
 import { createResultQueue, type ResultQueue } from './result-queue';
+import type { AccountRequests } from './account-request';
 import type { TicketClient } from './online/match-ticket';
 
 export interface ServerEconomyDeps {
   kv: KeyValueStore;
-  origin: string;
-  fetch: typeof fetch;
+  /** The signed-in request, with the economy deadline. */
+  api: AccountRequests;
+  online(): boolean;
+  newRequestId(): string;
+  quoteVersion?(): number;
   client: Pick<TicketClient, 'submit' | 'status'>;
   session(): { accountId: string; csrfToken: string } | null;
-  deviceToken(): string | null;
   now(): number;
   schedule(ms: number, fn: () => void): void;
   /** The cached numbers changed: screens that show them re-render. */
@@ -27,7 +30,7 @@ export interface ServerEconomyDeps {
 export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomyService; queue: ResultQueue } {
   let queue: ResultQueue | null = null;
   const economy = createEconomyService({
-    kv: d.kv, origin: d.origin, fetch: d.fetch, deviceToken: d.deviceToken, session: d.session, changed: d.changed,
+    kv: d.kv, api: d.api, online: d.online, newRequestId: d.newRequestId, quoteVersion: d.quoteVersion, session: d.session, changed: d.changed,
     pending: profileId => queue?.pending(profileId) ?? 0,
   });
   const inner = createResultQueue({

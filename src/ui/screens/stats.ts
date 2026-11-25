@@ -119,9 +119,13 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (!btn || !id || statsFrom === 'pause' || !ctx.profileActions) return;
     const claims = () => [...$('pf-ach').querySelectorAll<HTMLButtonElement>('button[data-claim]')];
     const at = claims().indexOf(btn), hadFocus = document.activeElement === btn;
-    ctx.profileActions.claimAchievement(id);
-    render();
-    if (hadFocus) { const left = claims(); (left[at] ?? left[at - 1] ?? filterSel).focus(); }
+    const done = (): void => {
+      render();
+      if (hadFocus) { const left = claims(); (left[at] ?? left[at - 1] ?? filterSel).focus(); }
+    };
+    // A live profile claims through the server: the answer comes later (#1346); a local claim answers at once.
+    const paid = ctx.profileActions.claimAchievement(id);
+    if (typeof paid === 'number') done(); else void paid.then(done);
   });
   $('st-back').addEventListener('click', () => {
     const from = statsFrom;

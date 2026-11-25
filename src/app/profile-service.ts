@@ -10,7 +10,7 @@ import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
-import { achTiers, claimAchievement as payAchievement, unlocksBetween, type AchievementUnlock } from '../profile/achievements';
+import { achTier, achTierGold, achTiers, claimAchievement as payAchievement, unlocksBetween, type AchievementUnlock } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { settleGame } from '../profile/settle';
@@ -44,6 +44,7 @@ import type { ColorName } from '../data/colors';
 import { evidenceOf } from '../game/online-terminal';
 import { createAfkSettlement } from './afk-settlement';
 import { isMatchLive, isMatchPresent } from '../sim/phase-class';
+import type { CommandResult, EconomyCommand, EconomyMode } from './economy-service';
 import type { Host } from './host';
 import type { Persistence } from './persistence';
 import type { Quests } from './quests';
@@ -68,6 +69,12 @@ export interface ProfileServiceDeps {
     xp?(profileId: string): number | null;
     /** A profile became the active one: its economy is read again. */
     activated?(profileId: string): void;
+    /** `local` without a live view; `offline` while the server cannot be reached. Absent: `live` decides. */
+    mode?(profileId: string): EconomyMode;
+    /** Sends one shop or claim command to the server (#1346 slice 4). */
+    command?(cmd: EconomyCommand): Promise<CommandResult>;
+    /** The server's gold and owned items of a live profile; null when none is cached. */
+    view?(profileId: string): { gold: number; owned: readonly string[] } | null;
   };
 }
 
@@ -92,8 +99,10 @@ export function createProfileService(d: ProfileServiceDeps) {
     st.gold = gold; st.xp = xp; p.inventory.splice(0, p.inventory.length, ...inventory);
     return out;
   }
-  /** Spending and claiming on a live profile wait for the server commands of slice 4 (#1346): until then nothing is paid or taken locally. */
-  const serverOwnsEconomy = (p: Profile): boolean => d.economy?.live(p.id) === true;
+  /** Who owns the numbers of `p` (#1346 slice 4): the client (`local`), or the server (`live`, `offline` when it cannot be reached). */
+  const modeOf = (p: Profile): EconomyMode => d.economy?.mode?.(p.id) ?? (d.economy?.live(p.id) ? 'live' : 'local');
+  /** Spending and claiming on a live profile never touch gold, XP or the inventory; the server's commands do (`buyLive`, `claimLive`). */
+  const serverOwnsEconomy = (p: Profile): boolean => modeOf(p) !== 'local';
   // ---------- Profil, Statistiken, Erfolge ----------
   // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
   function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
@@ -286,9 +295,42 @@ export function createProfileService(d: ProfileServiceDeps) {
     for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show }), 600);
   }
 
+  /** A command the server did not book, as the player reads it. Gold stays as it was. */
+  function notBooked(sub: string, title = t('screens.shop.notBooked')): void {
+    toast({ ic: 'mark:warning', title, sub, show: () => visibleFeatures(S).inventory });
+  }
+  const needsConnection = (sub = ''): void => notBooked(sub, t('screens.shop.needsConnection'));
+  /**
+   * Claim on a live profile (#1346 slice 4): one command per open tier, in order. The server pays; the client only records the
+   * tier as claimed (`achClaims`), never gold or XP. Stops at the first tier the server did not book and says why.
+   */
+  async function claimLive(p: Profile, id: string): Promise<number> {
+    const ac = ACH.find(a => a.id === id), command = d.economy?.command;
+    if (!ac || !command) return 0;
+    const st = statsOf(p), reached = achTier(ac, st, ownedCounts(p.inventory));
+    let paid = 0;
+    for (let tier = (st.achClaims?.[id] ?? 0) + 1; tier <= reached; tier++) {
+      if (achTierGold(ac, tier) <= 0) continue;
+      const res = await command({ kind: 'achievement', profileId: p.id, id, tier });
+      if (res.kind === 'ok') paid += 'gold' in res.reply ? res.reply.gold : 0;
+      else if (!(res.kind === 'refused' && res.error === 'claimed')) {
+        if (res.kind === 'offline') needsConnection(ac.name); else notBooked(ac.name);
+        break;
+      }
+      st.achClaims = { ...st.achClaims, [id]: tier };
+      saveStatsOf(p.id);
+    }
+    if (paid > 0) toast({ ic: ac.ic, title: t('screens.ach.claimedTitle', { gold: paid }), sub: ac.name, show: () => visibleFeatures(S).achievements });
+    refreshProfileButton();
+    return paid;
+  }
+
   /** Claim button (#1406): pays every open tier of `id` through the profile layer, saves the stats once and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */
-  function claimAchievement(id: string): number {
-    const p = S.profile; if (!p || serverOwnsEconomy(p)) return 0;
+  function claimAchievement(id: string): number | Promise<number> {
+    const p = S.profile; if (!p) return 0;
+    const mode = modeOf(p);
+    if (mode === 'offline') { needsConnection(); return 0; }
+    if (mode === 'live') return d.economy?.command ? claimLive(p, id) : 0;
     const st = statsOf(p), owned = ownedCounts(p.inventory), before = achTiers(st, owned);
     const gold = payAchievement(st, id, owned);
     if (gold <= 0) return 0;
@@ -330,9 +372,47 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
   const boughtToast = (sub: string) => toast({ ic: 'mark:shopping', title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory });
 
+  /**
+   * Purchase on a live profile (#1346 slice 4). The local checks run against the server's gold and items, so an obvious refusal
+   * needs no request; the server decides. Its booking is mirrored into the inventory (adds only): gold stays the server's.
+   */
+  function buyLive(p: Profile, id: string): boolean | Promise<boolean> {
+    const view = d.economy?.view, command = d.economy?.command;
+    if (!view || !command) return false;
+    const seasons = itemSeasons(), sub = itemLabel(id);
+    const mirror = (extra: string[] = []) => {
+      const missing = [...(view(p.id)?.owned ?? []), ...extra].filter(i => !p.inventory.includes(i));
+      if (missing.length) purchase(p, () => { p.inventory.push(...new Set(missing)); });
+    };
+    const first = view(p.id);
+    if (!first) return false;
+    const status = buyStatus({ ...p, inventory: [...new Set([...p.inventory, ...first.owned])] }, { ...statsOf(p), gold: first.gold }, id, seasons);
+    if (status.kind === 'owned') mirror();
+    if (status.kind !== 'buyable') return refusePurchase(status, sub);
+    const title = (key: string): void => notBooked(sub, t(key as 'screens.shop.notBooked'));
+    return (async () => {
+      const res = await command({ kind: 'shop', profileId: p.id, itemId: id });
+      if (res.kind === 'ok') {
+        mirror([id]);
+        if (colorOfItem(id)) equipItem(id);
+        boughtToast(sub);
+        return true;
+      }
+      if (res.kind === 'offline') needsConnection(sub);
+      else if (res.kind === 'refused' && res.error === 'short') title('screens.shop.toastShort');
+      else if (res.kind === 'refused' && res.error === 'owned') { mirror([id]); title('screens.shop.toastOwned'); }
+      else if (res.kind === 'refused' && res.error === 'out-of-season') title('screens.shop.outOfSeason');
+      else if (res.kind === 'refused' && res.error === 'stale-quote') title('screens.shop.staleQuote');
+      else title('screens.shop.notBooked');
+      return false;
+    })();
+  }
   /** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
-  function buyItem(id: string): boolean {
-    const p = S.profile; if (!p || serverOwnsEconomy(p)) return false;
+  function buyItem(id: string): boolean | Promise<boolean> {
+    const p = S.profile; if (!p) return false;
+    const mode = modeOf(p);
+    if (mode === 'offline') { needsConnection(itemLabel(id)); return false; }
+    if (mode === 'live') return buyLive(p, id);
     const seasons = itemSeasons(), status = buyStatus(p, statsOf(p), id, seasons);
     if (status.kind !== 'buyable') return refusePurchase(status, itemLabel(id));
     purchase(p, () => buy(p, statsOf(p), id, seasons));
@@ -342,7 +422,9 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
   /** Set purchase (#1282): one status check, the set price deducted once, every missing part added, one save; feedback like `buyItem`. */
   function buySet(id: string): boolean {
-    const p = S.profile, set = cosmeticSetById(id); if (!p || !set || serverOwnsEconomy(p)) return false;
+    const p = S.profile, set = cosmeticSetById(id); if (!p || !set) return false;
+    // The server has no set route yet: with its economy on, sets are not on sale.
+    if (serverOwnsEconomy(p)) { notBooked(t(cosmeticSetKey(id)), t('screens.shop.setsUnavailable')); return false; }
     const seasons = itemSeasons(), status = setBuyStatus(p, statsOf(p), set, seasons), name = t(cosmeticSetKey(id));
     if (status.kind !== 'buyable') return refusePurchase(status, name);
     purchase(p, () => buySetParts(p, statsOf(p), id, seasons));

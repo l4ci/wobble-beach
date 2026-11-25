@@ -285,14 +285,19 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (id) {
       if (!sel || !cosmeticById(id)) return;
       const before = groupsOf().map(g => g.part), at = before.indexOf(sel.part), part = sel.part;
-      if (!ctx.actions.buyItem(id)) { render(); return; }
-      sel = null; render(null);
-      // Focus: the tile again while colours are left, else the neighbour after it, else the one before, else the active chip.
-      const left = new Set(groupsOf().map(g => g.part)), next = [part, ...before.slice(at + 1), ...before.slice(0, at).reverse()].find(x => left.has(x));
-      for (const sel of focusCandidates({ part: next ?? '' }, tab)) {
-        const target = el.querySelector<HTMLElement>(sel);
-        if (target) { target.focus({ preventScroll: true }); break; }
-      }
+      const finish = (bought: boolean): void => {
+        if (!bought) { render(); return; }
+        sel = null; render(null);
+        // Focus: the tile again while colours are left, else the neighbour after it, else the one before, else the active chip.
+        const left = new Set(groupsOf().map(g => g.part)), next = [part, ...before.slice(at + 1), ...before.slice(0, at).reverse()].find(x => left.has(x));
+        for (const sel of focusCandidates({ part: next ?? '' }, tab)) {
+          const target = el.querySelector<HTMLElement>(sel);
+          if (target) { target.focus({ preventScroll: true }); break; }
+        }
+      };
+      // A live profile buys through the server: the answer comes later (#1346); a local purchase answers at once.
+      const bought = ctx.actions.buyItem(id);
+      if (typeof bought === 'boolean') finish(bought); else void bought.then(finish);
       return;
     }
     const sw = closestTarget(e, 'button.inv-sw')?.dataset;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { createServerEconomy } from '../../../src/app/server-economy';
-import { economyRig, fetchVia, ORIGIN } from './economy-rig';
+import { economyApi, economyRig, fetchVia } from './economy-rig';
 
 // #1346 review: "a result could not be booked" is news only where the server owns the economy. With the switch off the client
 // paid the gold itself, so a queued result that later expires or is refused shows nothing (AC-6).
@@ -17,8 +17,8 @@ async function expiredResult(economyLive: boolean) {
   let down = true, notices = 0;
   const f = fetchVia(r.app, a, { fail: (_u, m) => (down && m === 'POST' ? 'before' : null) });
   const { economy, queue } = createServerEconomy({
-    kv: memory(), origin: ORIGIN, fetch: f, client: r.client(a, f),
-    session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer,
+    kv: memory(), api: economyApi(f, a), online: () => true, newRequestId: () => 'req', client: r.client(a, f),
+    session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }),
     now: r.now, schedule: () => undefined, changed: () => undefined, notBooked: () => { notices++; },
   });
   await economy.refresh('p1');
@@ -43,8 +43,8 @@ describe('server economy: switch off, no queue', () => {
     const base = fetchVia(r.app, a, { fail: (_u, m) => (down && m === 'POST' ? 'before' : null) });
     const f: typeof fetch = (u, init) => { if (!down && init?.method === 'POST') posts++; return base(u, init); };
     const { economy, queue } = createServerEconomy({
-      kv: memory(), origin: ORIGIN, fetch: f, client: r.client(a, f),
-      session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer,
+      kv: memory(), api: economyApi(f, a), online: () => true, newRequestId: () => 'req', client: r.client(a, f),
+      session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }),
       now: r.now, schedule: () => undefined, changed: () => undefined, notBooked: () => undefined,
     });
     await economy.refresh('p1');

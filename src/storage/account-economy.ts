@@ -63,3 +63,22 @@ export function readResultQueue(kv: KeyValueStore): ResultQueue {
 }
 /** False when the store refused the write: the queue reports a new result it could not keep. */
 export function writeResultQueue(kv: KeyValueStore, q: ResultQueue): boolean { return save(kv, KEYS.results, q); }
+
+/**
+ * A shop or claim command whose request id was stored before it was sent. `target`: the item id, `${id}:${tier}` of an
+ * achievement claim, or the quest id. A retry of the same command reuses the id, so the server books it once.
+ */
+export interface PendingCommand { accountId: string; kind: 'shop' | 'achievement' | 'quest'; profileId: string; target: string; requestId: string }
+export interface CommandDoc { version: 1; entries: PendingCommand[] }
+const isPending = (v: unknown): v is PendingCommand =>
+  isObj(v) && typeof v.accountId === 'string' && v.accountId !== '' && (v.kind === 'shop' || v.kind === 'achievement' || v.kind === 'quest')
+  && typeof v.profileId === 'string' && v.profileId !== '' && typeof v.target === 'string' && v.target !== '' && typeof v.requestId === 'string' && v.requestId !== '';
+
+/** The stored commands. Entries that fail validation are dropped; invalid or missing data reads as empty. */
+export function readEconomyCommands(kv: KeyValueStore): CommandDoc {
+  const root = load(kv, KEYS.economyCommands);
+  if (!root || !Array.isArray(root.entries)) return { version: 1, entries: [] };
+  return { version: 1, entries: root.entries.filter(isPending).map(e => ({ accountId: e.accountId, kind: e.kind, profileId: e.profileId, target: e.target, requestId: e.requestId })) };
+}
+/** False when the store refused the write: the command must not be sent, a lost request id could book twice. */
+export function writeEconomyCommands(kv: KeyValueStore, doc: CommandDoc): boolean { return save(kv, KEYS.economyCommands, doc); }
