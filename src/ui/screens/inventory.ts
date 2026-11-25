@@ -15,7 +15,7 @@ import type { FootAction } from '../item-foot-model';
 import { inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, closestTarget, esc, replay } from '../dom';
-import { itemFootLineHtml, itemFootView } from '../item-foot';
+import { itemFootLineHtml, itemFootView, liveButton } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
@@ -203,7 +203,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       sizeGrid();
       return;
     }
-    const view = inventoryView({ profile: p, stats: s.stats[p.id], category: cat, picked, preview, seasons: ctx.query.itemSeasons?.(), catalog: ctx.catalog }, inventoryLabels());
+    // The server's gold while its economy is live (#1346): the price check and the shown balance read the same number.
+    const serverGold = ctx.economy?.shown(p.id)?.gold;
+    const view = inventoryView({ profile: p, stats: serverGold === undefined ? s.stats[p.id] : { ...s.stats[p.id], gold: serverGold }, category: cat, picked, preview, seasons: ctx.query.itemSeasons?.(), catalog: ctx.catalog }, inventoryLabels());
     $('inv-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? view.gold);
     legend.render();
     const { barTile, variants, buyBar: barView } = view;
@@ -213,7 +215,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (barView.actionId && barView.status) {
       const foot = itemFootView({ id: barView.actionId, status: barView.status, action: barView.action, price: barView.price, season: barView.season });
       $('inv-buy-line').innerHTML = itemFootLineHtml(foot, { name: 'inv-buy-name', price: 'inv-buy-price' });
-      const buy = $<HTMLButtonElement>('inv-buy'); buy.textContent = foot.label; buy.disabled = barView.disabled;
+      const buy = $<HTMLButtonElement>('inv-buy');
+      // A buyable item while the server owns the economy: no connection, or a purchase in flight (#1346 slice 4).
+      const button = barView.action === 'buy' ? liveButton({ label: foot.label, disabled: barView.disabled }, ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false) : { label: foot.label, disabled: barView.disabled };
+      buy.textContent = button.label; buy.disabled = button.disabled;
       $('inv-no').style.visibility = barView.cancelVisible ? '' : 'hidden';
       footAction = { id: barView.actionId, action: barView.action };
     }
@@ -324,7 +329,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     };
     // A live profile buys through the server: the answer comes later (#1346); a local purchase answers at once.
     const bought = a.buyItem(id);
-    if (typeof bought === 'boolean') finish(bought); else void bought.then(finish);
+    if (typeof bought === 'boolean') finish(bought);
+    else { render(); void bought.then(finish); }   // the button shows "Buying…" until the server answers
   });
   $('inv-no').addEventListener('click', () => { dropPreview(); render(); focusTile(previewOrigin); });
   function close(): void {

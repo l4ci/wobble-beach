@@ -108,14 +108,16 @@ export const profile: LibraryCase[] = [
 // ---------------------------------------------------------------- Wardrobe
 const invSources = [src('inventory.ts', 'mountInventory', '#m-inventory'), src('inventory-model.ts', 'inventoryView'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }, { file: 'src/ui/item-foot.ts', symbol: 'itemFootView' }];
 const invMeta = { group: 'Screens', owners: ['m-inventory'], sources: invSources, capabilities: 'Real inventory factory, item/ball thumbnails and buy bar; owned items and gold live in the fixture profile. Compare the phone (390×844), tablet portrait (768×1024) and desktop landscape (1280×800) viewport presets to inspect item and colour sizing.' } as const;
-async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false): Promise<void> {
+async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean }): Promise<void> {
   const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, ...options })]);
   if (withHome) {
     const { mountMainMenu } = await import('../../../src/ui/screens/main-menu');
     const home = mountMainMenu(document.getElementById('menu')!, model.ctx);
     model.ctx.router.register(home.def, home.el);
   }
-  const inventory = mountInventory(cardRoot(), model.ctx);
+  // #1346 slice 4: the server owns this profile's economy; the screen only reads the mode and the server's gold.
+  const gold = model.ctx.session.stats[model.ctx.session.profile!.id]?.gold ?? 0;
+  const inventory = mountInventory(cardRoot(), live ? { ...model.ctx, economy: { shown: () => ({ gold, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } } : model.ctx);
   model.ctx.router.register(inventory.def, inventory.el);
   inventory.show();
 }
@@ -129,7 +131,24 @@ function openVariantBar(): void {
 }
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'ball:white'] as const;
 const firstLocked = '#inv-grid .inv-tile:has(.inv-lock) .inv-main';
+/** A locked cap previewed with enough gold, on a profile the server owns (#1346 slice 4). */
+const wardrobeLive = (id: string, state: string, title: string, what: string, label: string, live: { mode: 'live' | 'offline'; busy?: boolean }): LibraryCase => ({
+  ...invMeta, id, title,
+  description: `${what} The buy bar keeps the item and its price; the polite label is the button's. ${NOTE}`,
+  states: [state],
+  expectations: [
+    { state, selector: '#inv-buybar:not([hidden]) .item-foot-price:not(.short)' },
+    { state, selector: '#inv-buy:disabled', text: () => t(label as 'screens.shop.buy') },
+  ],
+  async mount(fixture) {
+    await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }, false, live);
+    click('#inv-cats [data-chip="head-top"]');
+    click('#inv-grid .inv-main[data-part="cap"]');
+  },
+});
 const wardrobe: LibraryCase[] = [
+  wardrobeLive('wardrobe-needs-connection', 'needs-connection', 'Wardrobe · buy offline, server economy', 'A profile whose economy the server owns, with no connection: the preview Buy button is disabled and reads "Needs a connection". Nothing is queued.', 'screens.shop.needsConnection', { mode: 'offline' }),
+  wardrobeLive('wardrobe-buy-pending', 'buy-pending', 'Wardrobe · purchase waits for the server', 'A profile whose economy the server owns, with its purchase on the way: the Buy button is disabled and reads "Buying…" until the server answers.', 'screens.shop.buying', { mode: 'live', busy: true }),
   {
     ...invMeta, id: 'wardrobe-dismiss', title: 'Wardrobe · outside tap',
     description: `A tap on the beach closes the wardrobe through the Back action; drawer controls keep it open. ${NOTE}`,

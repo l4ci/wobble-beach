@@ -245,7 +245,7 @@ describe('ball inventory', () => {
 });
 
 
-function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color') {
+function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }) {
   const node = () => {
     const own = new Map<string, (event: unknown) => void>();
     return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
@@ -261,13 +261,14 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
   vi.stubGlobal('ResizeObserver', class { observe() {} });
   const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
   const equip = vi.fn(), unequip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
-  const ctx = { session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
+  const economy = live ? { shown: () => ({ gold: live.gold ?? 500, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } : undefined;
+  const ctx = { ...economy ? { economy } : {}, session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
     actions: { focusMenuFigure() {}, buyItem },
     profileActions: { equip, unequip, preview, clearPreview, setColor } } as unknown as UiContext;
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
   const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
   if (pick) get('inv-cats').fire(target({ chip: pick }));
-  return { screen, get, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, unequip, preview, clearPreview, setColor, buyItem };
+  return { screen, get, live, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, unequip, preview, clearPreview, setColor, buyItem };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -393,5 +394,55 @@ describe('variant bar (#671)', () => {
   it('has no bar for a part without variants', () => {
     expect(variantBarFor({ ...tile('head-top', prof(bare, []), 'cap'), swatches: [] })).toBeNull();
     expect(variantBarFor(tilesFor('neck', prof(bare, [])).find(t => t.swatches.length > 1)!)).not.toBeNull();
+  });
+});
+
+// #1346 slice 4: the wardrobe preview Buy shows the same states as the shop footer.
+describe('preview Buy on a profile the server owns', () => {
+  const state = { color: 'Orange', inventory: ['bumps'] };
+  const buyAfterTap = (live?: Parameters<typeof mount>[2]) => {
+    const m = mount(state, 'head-top', live); m.tap('cap');
+    return { m, buy: m.get('inv-buy') };
+  };
+  it('local: Buy reads and works as before', () => {
+    const { buy } = buyAfterTap();
+    expect(buy.textContent).toBe(t('screens.shop.buy'));
+    expect(buy.disabled).toBe(false);
+  });
+  it('live and buyable: enabled', () => {
+    const { buy } = buyAfterTap({ mode: 'live' });
+    expect(buy.textContent).toBe(t('screens.shop.buy'));
+    expect(buy.disabled).toBe(false);
+  });
+  it('live: the price check uses the server gold', () => {
+    const { buy, m } = buyAfterTap({ mode: 'live', gold: 1 });
+    expect(buy.disabled).toBe(true);
+    expect(buy.textContent).toBe(t('screens.shop.short', { missing: 59 }));
+    expect(m.get('inv-gold').textContent).toBe('1');
+  });
+  it('offline: disabled, asks for a connection', () => {
+    const { buy } = buyAfterTap({ mode: 'offline' });
+    expect(buy.disabled).toBe(true);
+    expect(buy.textContent).toBe(t('screens.shop.needsConnection'));
+  });
+  it('a purchase in flight: disabled, "Buying…"', () => {
+    const { buy } = buyAfterTap({ mode: 'live', busy: true });
+    expect(buy.disabled).toBe(true);
+    expect(buy.textContent).toBe(t('screens.shop.buying'));
+  });
+  it('a pending purchase renders "Buying…" at once and the answer renders again', async () => {
+    const live = { mode: 'live' as const, busy: false };
+    const m = mount(state, 'head-top', live);
+    let answer!: (v: boolean) => void;
+    m.buyItem.mockImplementation(() => new Promise<boolean>(r => { answer = r; }));
+    m.tap('cap');
+    live.busy = true;
+    m.get('inv-buy').fire({});
+    expect(m.buyItem).toHaveBeenCalledOnce();
+    expect(m.get('inv-buy').textContent).toBe(t('screens.shop.buying'));
+    live.busy = false;
+    answer(false);
+    await Promise.resolve();
+    expect(m.get('inv-buy').textContent).not.toBe(t('screens.shop.buying'));
   });
 });

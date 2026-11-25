@@ -20,7 +20,7 @@ import { cosmeticSetKey, inventoryCategoryKey, seasonKey } from '../text-keys';
 import { itemLabel, variantName } from '../item-label';
 import { footAction } from '../item-foot-model';
 import type { Profile, ProfileStats } from '../../config/types';
-import { itemFootLineHtml, itemFootView, shopButton } from '../item-foot';
+import { itemFootLineHtml, itemFootView, liveButton, shopButton } from '../item-foot';
 import type { SeasonId } from '../../data/seasons';
 
 /** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
@@ -127,18 +127,12 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   /** The server's gold while its economy is live for the profile, else the profile's own (#1346). */
   const statsOf = (p: Profile): ProfileStats => ({ ...s.stats[p.id], gold: ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id].gold });
   const modeOf = (p: Profile) => ctx.economy?.mode?.(p.id) ?? 'local';
-  /** A buyable item's button while the server decides (#1346 slice 4): no connection, or a purchase in flight. */
-  function liveButton<V extends { label: string; disabled: boolean }>(p: Profile, foot: V): V {
-    if (foot.disabled) return foot;
-    if (modeOf(p) === 'offline') return { ...foot, label: t('screens.shop.needsConnection'), disabled: true };
-    if (ctx.economy?.busy?.(p.id)) return { ...foot, label: t('screens.shop.buying'), disabled: true };
-    return foot;
-  }
+  const liveOf = <V extends { label: string; disabled: boolean }>(p: Profile, button: V): V => liveButton(button, modeOf(p), ctx.economy?.busy?.(p.id) ?? false);
   /** The footer: colours still on sale, name and price (warning colour when too dear), and the one buy button. */
   function footHtml(group: ShopGroup): string {
     const p = s.profile!, open = unbought(group), item = open.find(i => i.id === sel!.id)!;
     const status = buyStatus(p, statsOf(p), item.id, seasons(), ctx.catalog);
-    const foot = liveButton(p, itemFootView({ id: item.id, status, action: footAction(status, false), price: item.price }));
+    const foot = liveOf(p, itemFootView({ id: item.id, status, action: footAction(status, false), price: item.price }));
     const colours = open.length > 1 ? `<div class="shop-colors" role="group" aria-label="${esc(t('screens.shop.colors'))}">${open.map(i => variantSwatchHtml({
       part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i.id === item.id, dim: false, label: `${itemLabel(i.id)}${rarityLabel(i.id) ? `, ${rarityLabel(i.id)}` : ''}, ${t('screens.common.gold', { n: i.price })}`,
     })).join('')}</div>` : '';
@@ -183,7 +177,8 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
 
   function statusText(group: ShopGroup): string {
     const p = s.profile!, item = unbought(group).find(i => i.id === sel!.id)!, status = buyStatus(p, statsOf(p), item.id, seasons(), ctx.catalog);
-    const note = status.kind === 'short' ? shopButton(status).label : status.kind === 'buyable' ? (liveButton(p, shopButton(status)).disabled ? liveButton(p, shopButton(status)).label : '') : '';
+    const button = liveOf(p, shopButton(status));
+    const note = status.kind === 'short' || (status.kind === 'buyable' && button.disabled) ? button.label : '';
     return `${itemLabel(item.id)}${rarityLabel(item.id) ? `, ${rarityLabel(item.id)}` : ''}, ${t('screens.common.gold', { n: item.price })}${note ? `, ${note}` : ''}`;
   }
 

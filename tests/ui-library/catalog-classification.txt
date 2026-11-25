@@ -311,3 +311,5 @@ shop-buy-pending composition
 shop-sets-unavailable composition
 stats-achievement-claim-offline composition
 quests-claim-offline composition
+wardrobe-needs-connection composition
+wardrobe-buy-pending composition
