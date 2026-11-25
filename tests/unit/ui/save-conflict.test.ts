@@ -39,12 +39,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function setup(conflict: AccountSaveConflict | null = pair()) {
+function setup(conflict: AccountSaveConflict | null = pair(), guestImportNote?: () => boolean) {
   const view = { scope: 'a', epoch: 1, busy: false, status: 'conflict', conflict } as { -readonly [K in keyof AccountSaveView]: AccountSaveView[K] };
   const resolve = vi.fn(async (_keep: 'local' | 'other') => {});
   const onLater = vi.fn();
   const account = { saves: { view, actions: { resolve, refresh: async () => {}, newDevice: async () => {} } } };
-  const popup = mountSaveConflict({ append() {} } as unknown as HTMLElement, { account }, { onLater });
+  const popup = mountSaveConflict({ append() {} } as unknown as HTMLElement, { account }, { onLater, ...(guestImportNote ? { guestImportNote } : {}) });
   return { popup, view, resolve, onLater };
 }
 
@@ -144,5 +144,34 @@ describe('save conflict popup', () => {
     popup.open(); dialog.fire('cancel');
     expect(popup.isOpen()).toBe(false); expect(onLater).toHaveBeenCalledTimes(2);
     expect(resolve).not.toHaveBeenCalled();
+  });
+
+  describe('guest import note (#1347)', () => {
+    const NOTE = 'Gold and items from guest play are not carried over to your account.';
+    it('shows one note line under the text on the selection step while the option says so', () => {
+      let live = true;
+      const { popup } = setup(pair(), () => live);
+      popup.open();
+      expect(dialog.innerHTML).toContain(`<p class="sc-note">${NOTE}</p>`);
+      expect(dialog.innerHTML.indexOf('sc-note')).toBeGreaterThan(dialog.innerHTML.indexOf('id="save-conflict-text"'));
+      expect(dialog.innerHTML.indexOf('sc-note')).toBeLessThan(dialog.innerHTML.indexOf('sc-cards'));
+      live = false; popup.render();
+      expect(dialog.innerHTML).not.toContain('sc-note');
+    });
+    it('keeps the confirm step and a popup without the option exactly as before', () => {
+      const plain = setup();
+      plain.popup.open();
+      const before = dialog.innerHTML;
+      expect(before).not.toContain('sc-note');
+      plain.popup.close(); dialog.innerHTML = '';
+      const off = setup(pair(), () => false);
+      off.popup.open();
+      expect(dialog.innerHTML).toBe(before);
+      off.popup.close(); dialog.innerHTML = '';
+      const on = setup(pair(), () => true);
+      on.popup.open(); dialog.press('data-keep', 'other');
+      expect(dialog.innerHTML).toContain('data-act="confirm"');
+      expect(dialog.innerHTML).not.toContain('sc-note');
+    });
   });
 });

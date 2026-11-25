@@ -16,6 +16,8 @@ export interface SaveConflictHandle {
 export interface SaveConflictOptions {
   /** The player chose "Decide later" or pressed Escape. */
   onLater?(conflict: AccountSaveConflict): void;
+  /** Read at each paint: true adds one line saying guest gold and items are not imported (#1347). Absent: no line. */
+  guestImportNote?(): boolean;
 }
 
 type Side = 'local' | 'other';
@@ -50,7 +52,8 @@ export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, o
       return `<h2 id="save-conflict-title">${esc(t('account.save.confirmTitle'))}</h2><p id="save-conflict-text">${esc(text)}</p>`
         + `<div class="sc-actions"><button class="btn" data-act="back"${off}>${esc(t('account.save.back'))}</button><button class="btn danger" data-act="confirm"${off}>${esc(t('account.save.confirmGo'))}</button></div>`;
     }
-    return `<h2 id="save-conflict-title">${esc(t('account.save.title'))}</h2><p id="save-conflict-text">${esc(t('account.save.text'))}</p>`
+    const note = options.guestImportNote?.() ? `<p class="sc-note">${esc(t('account.save.guestImportNote'))}</p>` : '';
+    return `<h2 id="save-conflict-title">${esc(t('account.save.title'))}</h2><p id="save-conflict-text">${esc(t('account.save.text'))}</p>${note}`
       + `<div class="sc-cards">${card(conflict.local, 'local', busy)}${card(conflict.other, 'other', busy)}</div>`
       + `<div class="sc-actions"><button class="btn" data-act="later">${esc(t('account.save.later'))}</button></div>`;
   }
