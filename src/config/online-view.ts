@@ -1,4 +1,5 @@
 import type { RuleInputs } from './rules';
+import type { MatchPolicy } from './match-policy';
 import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 /** Recursively readonly: what a view hands out, so a screen cannot write through a nested field. */
@@ -76,8 +77,8 @@ export interface OnlineView {
     readonly alternatives: boolean;
     readonly background: boolean;
     readonly acceptLeft: number | null;
-    /** Ranked search: no bot or share offer, no retries; `searchSince` is the `now()` the search began at. */
-    readonly ranked: boolean;
+    /** The rules of this attempt (`config/match-policy.ts`); `searchSince` is the `now()` a rated search began at. */
+    readonly policy: MatchPolicy;
     readonly searchSince: number;
   };
 }

@@ -199,7 +199,7 @@ function linkLost(app: AppState): void {
   const o = app.session.online;
   if (!isLive(o.phase) && !holdsResult(o)) return;
   if (o.reconnectSince !== null) { setLink(o, false); o.control?.disconnect(); return; }
-  o.reconnectWindow = o.endReason === 'over' ? OVER_GRACE_MS : o.control?.confirmedScoreless && !o.conn.ranked ? SCORELESS_ABANDON_MS : RECONNECT_MS;
+  o.reconnectWindow = o.endReason === 'over' ? OVER_GRACE_MS : o.control?.confirmedScoreless && !o.conn.policy.scorelessDepartureCounts ? SCORELESS_ABANDON_MS : RECONNECT_MS;
   o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(o.reconnectWindow / 1000);
   setLink(o, false); o.control?.disconnect();
   refreshPhase(o);
@@ -443,7 +443,7 @@ function checkDeadlines(app: AppState): void {
 export function departureCounts(o: Session['online'], match: MatchState, how: 'quit' | 'silent'): boolean {
   const e = evidenceOf(match);
   if (e.score.some(n => n > 0) || e.sets.some(n => n > 0) || e.setScores.some(p => p.some(n => n > 0))) return true;
-  return o.conn.ranked && (o.runner?.verifiedThrough ?? -1) >= DEPARTURE_VERIFIED[how];
+  return o.conn.policy.scorelessDepartureCounts && (o.runner?.verifiedThrough ?? -1) >= DEPARTURE_VERIFIED[how];
 }
 
 /** Departure uses the local confirmed score, never a peer's reported score or a prediction. */

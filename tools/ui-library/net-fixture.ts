@@ -2,6 +2,7 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
 import type { AdminView } from '../../src/ui/contracts/admin';
 import type { OnlineView } from '../../src/config/online-view';
+import { UNRATED } from '../../src/config/match-policy';
 import type { RatingRead } from '../../src/ui/contracts/online';
 import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
@@ -71,7 +72,7 @@ export const onlineView = (over: OnlineOverride = {}): Writable<OnlineView> => {
     cosmetics: [{ name: 'Ada', color: 'Orange', country: 'DE', level: 4 }, { name: 'Bo', color: 'Blau', country: 'GB', level: 7 }],
     phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 0, pauseHeld: false, pauseBudgetLeft: [120, 120], afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }], canEndPause: false,
     connectionAlive: true, message: '',
-    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 },
+    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 },
   };
   const { conn, ...rest } = over;
   Object.assign(base, rest); Object.assign(base.conn, conn);

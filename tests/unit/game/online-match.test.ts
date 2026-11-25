@@ -2,6 +2,7 @@ import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../../../src/config/net';
+import { RANKED } from '../../../src/config/match-policy';
 import { isPaused, onlineMatch, SYNC_RESEND_MS } from '../../../src/game/online-match';
 import { IDLE } from '../../../src/sim/input-frame';
 import { onlineSky, pickSetDaytime, type TickDeps } from '../../../src/game/session';
@@ -165,7 +166,7 @@ describe('OnlineMatch', () => {
   /** A ranked host at 0:0 whose lockstep verified through tick `verified` (29, 59, ...; -1 before the first stride). */
   function rankedHost(verified: number, present = () => true, peerGone = () => false) {
     const h = host(present, peerGone), o = h.app.session.online;
-    o.conn.ranked = true;
+    o.conn.policy = RANKED;
     Object.defineProperty(o.runner!, 'verifiedThrough', { get: () => verified });
     return h;
   }

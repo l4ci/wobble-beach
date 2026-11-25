@@ -95,7 +95,7 @@ const clock = (ms: number): string => { const s = Math.max(0, Math.floor(ms / 10
 /** `now` is the monotonic clock of `OnlineDeps.now` (the model stays pure); without it a Ranked search shows 0:00. */
 export function statusModel(v: OnlineView, showLevel: boolean, now?: number): StatusModel {
   const model = ordinaryStatusModel(v, showLevel);
-  if (v.conn.ranked && v.conn.phase === 'waiting') {
+  if (v.conn.policy.rated && v.conn.phase === 'waiting') {
     const elapsed = Math.max(0, (now ?? v.conn.searchSince) - v.conn.searchSince);
     model.title = t('online.status.rankedSearching'); model.detail = clock(elapsed);
     model.canQuickInstead = elapsed >= RANKED_QUICK_OFFER_MS;
@@ -193,7 +193,7 @@ export function ratingLine(r: RatingRead): string | null {
 }
 
 /** The Ranked search a rating belongs to (its start time); null while no Ranked search waits. */
-const rankedSearch = (v: OnlineView): number | null => (v.conn.ranked && v.conn.phase === 'waiting' ? v.conn.searchSince : null);
+const rankedSearch = (v: OnlineView): number | null => (v.conn.policy.rated && v.conn.phase === 'waiting' ? v.conn.searchSince : null);
 
 /** Where a search started: the play screen (`m-sub`: Online card, weekly event) or the lobby (`m-online`). */
 export type OnlineStatusOrigin = 'play' | 'lobby';
