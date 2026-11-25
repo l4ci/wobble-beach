@@ -571,15 +571,16 @@ describe('migration 033 (achievement progress)', () => {
       .toEqual(['match_tickets_opponent_profile_issued', 'match_tickets_profile_issued']);
     expect(await upTo('033_achievement_progress.sql')).toEqual([]);
 
-    const row = (counters: string | null, through: number | null, baseline: [string, string, string, number] | null) => pool.query(
-      'INSERT INTO achievement_progress(account_id,profile_id,counters,counted_through,baseline_stats,baseline_inventory,baseline_claims,baseline_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1)',
-      [acc, `p${Math.random()}`, counters, through, ...(baseline ?? [null, null, null, null])]);
-    await row(null, null, null);
-    await row('{"games":1}', 5, null);
-    await row(null, null, ['{}', '[]', '{}', 3]);
-    await expect(row('{"games":1}', null, null)).rejects.toThrow(/achievement_progress_counters/);
-    await expect(row(null, 5, null)).rejects.toThrow(/achievement_progress_counters/);
-    await expect(row(null, null, ['{}', '[]', '{}', null as unknown as number])).rejects.toThrow(/achievement_progress_baseline/);
+    const row = (counters: string | null, through: number | null, throughId: string | null, baseline: [string, string, string, number] | null) => pool.query(
+      'INSERT INTO achievement_progress(account_id,profile_id,counters,counted_through,counted_through_id,baseline_stats,baseline_inventory,baseline_claims,baseline_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1)',
+      [acc, `p${Math.random()}`, counters, through, throughId, ...(baseline ?? [null, null, null, null])]);
+    await row(null, null, null, null);
+    await row('{"games":1}', 5, 't1', null);
+    await row(null, null, null, ['{}', '[]', '{}', 3]);
+    await expect(row('{"games":1}', null, null, null)).rejects.toThrow(/achievement_progress_counters/);
+    await expect(row(null, 5, 't1', null)).rejects.toThrow(/achievement_progress_counters/);
+    await expect(row('{"games":1}', 5, null, null)).rejects.toThrow(/achievement_progress_counters/);
+    await expect(row(null, null, null, ['{}', '[]', '{}', null as unknown as number])).rejects.toThrow(/achievement_progress_baseline/);
     await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
     expect((await one(pool, 'SELECT count(*)::int AS n FROM achievement_progress')).n).toBe(0);
   });

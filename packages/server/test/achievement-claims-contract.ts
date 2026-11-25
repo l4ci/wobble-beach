@@ -7,6 +7,7 @@ import type { ClaimInput } from '../src/achievement-claims';
 import { baselineOf } from '../src/achievement-progress';
 import type { NewTicket, Outcome } from '../src/match-store';
 import { input, limits } from './quest-ledger-contract';
+import { DEFAULT_ENDINGS } from '../src/match-endings';
 
 // Achievement claims (#1409) booked in the shadow ledger: one `achievement` receipt per (achievement, tier) with the gold of the
 // shared tier table. Since #1481 (option A) a tier pays only when the server's own facts reach it: a baseline frozen at the
@@ -48,8 +49,9 @@ const result = (id: string, won: boolean): VerifiedResult => ({
 });
 let tickets = 0;
 /** Settles a verified bot match of `profileId` issued at `issuedAt`: a win unless `won` is false. */
-async function play(f: Harness, profileId = 'p1', won = true, issuedAt = AT - 500_000 + tickets): Promise<void> {
-  const id = `t${++tickets}`;
+async function play(f: Harness, profileId = 'p1', won = true, issuedAt = AT - 500_000 + tickets, name?: string): Promise<void> {
+  const id = name ?? `t${++tickets}`;
+  if (name) tickets++;
   expect(await f.store.matches.issue(f.proof, f.device, ticketAt(id, profileId, issuedAt), limits)).toMatchObject({ kind: 'ok' });
   const ok: Outcome = { ok: true, result: result(id, won), end: null };
   expect(await f.store.matches.commit(f.proof, f.device, id, input(tickets % 250, ok, issuedAt + 100))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
@@ -217,6 +219,30 @@ export function achievementClaimContract(name: string, make: () => Promise<Harne
       expect(await s.claim(f.proof, second, claim({ requestId: 'r2' }))).toEqual({ kind: 'claimed' });
       expect(await s.claim(f.proof, second, claim({ profileId: 'p2', requestId: 'r3' }))).toEqual({ kind: 'unreached' });
       expect((await l.entries(me)).filter(e => e.source === 'achievement').map(e => [e.profileId, e.ticketId])).toEqual([['p1', 'achievement:games:1']]);
+    });
+
+    it('counts a settled ticket once: a repeated submit, a status read and the sweep after it move no counter', async () => {
+      const f = await make(), me = f.proof.accountId;
+      await withDocs(f);
+      const issuedAt = AT - 300_000, ok: Outcome = { ok: true, result: result('once', true), end: null };
+      await f.store.matches.issue(f.proof, f.device, ticketAt('once', 'p1', issuedAt), limits);
+      const first = await f.store.matches.commit(f.proof, f.device, 'once', input(7, ok, issuedAt + 100));
+      expect(await f.store.matches.commit(f.proof, f.device, 'once', input(7, ok, issuedAt + 200))).toEqual(first);
+      expect(await f.store.matches.commit(f.proof, f.device, 'once', input(7, null, issuedAt + 300))).toEqual(first);
+      await f.store.matches.status(f.proof, f.device, 'once', issuedAt + 400, CANONICAL_VERSION, DEFAULT_ENDINGS);
+      await f.store.matches.settleDue(issuedAt + 500, 10, CANONICAL_VERSION);
+      expect(await f.store.achievements.progress(me, 'p1')).toMatchObject({ progress: { counters: { games: 1, wins: 1, points: 15, touches: 30, streak: 1, bestStreak: 1 } } });
+    });
+
+    it('orders tickets of one millisecond by id: an open ticket between two counted ones in that order breaks the streak', async () => {
+      const f = await make(), s = f.store.achievements, at = AT - 200_000;
+      await withDocs(f);
+      await play(f, 'p1', true, at, 'tie-a');
+      expect(await f.store.matches.issue(f.proof, f.device, ticketAt('tie-b', 'p1', at), limits)).toMatchObject({ kind: 'ok' });
+      await play(f, 'p1', true, at, 'tie-c');
+      await play(f, 'p1', true, at, 'tie-d');
+      expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ progress: { counters: { wins: 3, streak: 2, bestStreak: 2 }, through: { at, id: 'tie-d' } } });
+      expect(await s.claim(f.proof, f.device, claim({ id: 'streak' }))).toEqual({ kind: 'unreached' });
     });
 
     it('breaks the streak at a ticket that never settled: a dropped losing log does not continue it', async () => {

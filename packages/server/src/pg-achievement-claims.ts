@@ -14,8 +14,9 @@ interface PriorRow { source: string; ticket_id: string | null; request_id: strin
  * `FOR NO KEY UPDATE` (`withAccountTransaction`; it serialises every claim of the account, so the request-id and receipt reads
  * cannot race), no seats, no ticket, no ending counts, no ratings, (6) the profile's balance row, created if missing and locked
  * (`lockBalances`), which a concurrent ticket booking of the same profile also takes. No quest state. The progress row (#1481) is
- * read without a lock before step 6: a settlement only raises it, so a claim reads it as of the last committed settlement. The
- * ledger's unique key on the receipt and the request index of migration 025 are the last fences.
+ * read without a lock before step 6, as of the last committed write: a settlement only raises the counters a claim reads (a broken
+ * streak lowers only the running streak, never the best one), and the one write that lowers them, the cutover's `freezeBaseline`,
+ * runs once while claims are closed. The ledger's unique key on the receipt and the request index of migration 025 are the last fences.
  */
 export function pgAchievementClaimStore(pool: pg.Pool): AchievementClaimStore {
   return {

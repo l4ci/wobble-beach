@@ -1,17 +1,17 @@
 import type pg from 'pg';
 import type { VerifiedResult } from '@wobble/shared';
-import { advanceProgress, breaksStreak, progressSeats, statsOf, type AchievementBaseline, type ProgressRow, type TicketGap } from './achievement-progress';
+import { advanceProgress, before, breaksStreak, progressSeats, statsOf, type AchievementBaseline, type ProgressRow, type TicketGap, type TicketKey } from './achievement-progress';
 import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
 import type { StoredTicket, TicketStatus } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
-  counters: unknown; counted_through: string | null;
+  counters: unknown; counted_through: string | null; counted_through_id: string | null;
   baseline_stats: unknown; baseline_inventory: unknown; baseline_claims: Record<string, number> | null; baseline_at: string | null;
 }
 
 const rowOf = (r: Row | undefined): ProgressRow => ({
-  progress: r && r.counted_through !== null ? { counters: statsOf(r.counters), through: Number(r.counted_through) } : null,
+  progress: r && r.counted_through !== null ? { counters: statsOf(r.counters), through: { at: Number(r.counted_through), id: r.counted_through_id ?? '' } } : null,
   baseline: r && r.baseline_at !== null ? {
     stats: statsOf(r.baseline_stats), at: Number(r.baseline_at), claims: { ...(r.baseline_claims ?? {}) },
     inventory: Array.isArray(r.baseline_inventory) ? r.baseline_inventory.filter((x): x is string => typeof x === 'string') : [],
@@ -30,12 +30,16 @@ export async function purchased(client: Client, accountId: string, profileId: st
   return r.rows.map(x => x.item_id);
 }
 
-/** The profile's tickets on either seat issued strictly between `from` and `to`, other than `id`: the streak gap (`breaksStreak`). */
-async function gapTickets(client: Client, accountId: string, profileId: string, id: string, from: number, to: number): Promise<TicketGap[]> {
+/**
+ * The profile's tickets on either seat strictly between `from` and `to` in issue order (issue time, then id under the "C"
+ * collation, the order `before` uses): the streak gap (`breaksStreak`).
+ */
+async function gapTickets(client: Client, accountId: string, profileId: string, from: TicketKey, to: TicketKey): Promise<TicketGap[]> {
   const r = await client.query<{ id: string; issued_at: string; status: TicketStatus; reason: string | null }>(
     `SELECT id, issued_at, status, reason FROM match_tickets
-      WHERE ((account_id=$1 AND profile_id=$2) OR (opponent_account_id=$1 AND opponent_profile_id=$2)) AND issued_at>$3 AND issued_at<$4 AND id<>$5`,
-    [accountId, profileId, from, to, id]);
+      WHERE ((account_id=$1 AND profile_id=$2) OR (opponent_account_id=$1 AND opponent_profile_id=$2))
+        AND issued_at BETWEEN $3 AND $5 AND (issued_at, id COLLATE "C") > ($3, $4::text COLLATE "C") AND (issued_at, id COLLATE "C") < ($5, $6::text COLLATE "C")`,
+    [accountId, profileId, from.at, from.id, to.at, to.id]);
   return r.rows.map(x => ({ id: x.id, issuedAt: Number(x.issued_at), status: x.status, reason: x.reason }));
 }
 
@@ -56,12 +60,12 @@ export async function creditProgress(client: Client, t: StoredTicket, result: Ve
       if (done.has(pairKey(a, p))) continue;
       done.add(pairKey(a, p));
       await client.query('INSERT INTO achievement_progress(account_id,profile_id,updated_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [a, p, at]);
-      const before = (await readProgress(client, a, p, true)).progress;
-      const gaps = before?.through != null && before.through < t.issuedAt ? await gapTickets(client, a, p, t.id, before.through, t.issuedAt) : [];
-      const after = advanceProgress(before, t, side, result, idle, breaksStreak(before, t, gaps));
-      if (!after || after === before) continue;
-      await client.query('UPDATE achievement_progress SET counters=$3::jsonb, counted_through=$4, updated_at=$5 WHERE account_id=$1 AND profile_id=$2',
-        [a, p, JSON.stringify(after.counters), after.through, at]);
+      const prior = (await readProgress(client, a, p, true)).progress, key = { at: t.issuedAt, id: t.id };
+      const gaps = prior?.through && before(prior.through, key) ? await gapTickets(client, a, p, prior.through, key) : [];
+      const after = advanceProgress(prior, t, side, result, idle, breaksStreak(prior, t, gaps));
+      if (!after || after === prior) continue;
+      await client.query('UPDATE achievement_progress SET counters=$3::jsonb, counted_through=$4, counted_through_id=$5, updated_at=$6 WHERE account_id=$1 AND profile_id=$2',
+        [a, p, JSON.stringify(after.counters), after.through!.at, after.through!.id, at]);
     }
     // A row made for a seat that counted nothing (no settlement) and holds no baseline is not kept.
     await client.query('DELETE FROM achievement_progress WHERE (account_id, profile_id) IN (SELECT * FROM unnest($1::uuid[], $2::text[])) AND counters IS NULL AND baseline_at IS NULL',
@@ -84,7 +88,7 @@ export async function freezeBaseline(client: Client, accountId: string, profileI
   const r = await client.query(
     `INSERT INTO achievement_progress(account_id,profile_id,counters,counted_through,baseline_stats,baseline_inventory,baseline_claims,baseline_at,updated_at)
       VALUES($1,$2,NULL,NULL,$3::jsonb,$4::jsonb,$5::jsonb,$6,$6)
-     ON CONFLICT (account_id,profile_id) DO UPDATE SET counters=NULL, counted_through=NULL, baseline_stats=EXCLUDED.baseline_stats,
+     ON CONFLICT (account_id,profile_id) DO UPDATE SET counters=NULL, counted_through=NULL, counted_through_id=NULL, baseline_stats=EXCLUDED.baseline_stats,
       baseline_inventory=EXCLUDED.baseline_inventory, baseline_claims=EXCLUDED.baseline_claims, baseline_at=EXCLUDED.baseline_at, updated_at=EXCLUDED.updated_at
       WHERE achievement_progress.baseline_at IS NULL`,
     [accountId, profileId, JSON.stringify(b.stats), JSON.stringify(b.inventory), JSON.stringify(b.claims), b.at]);

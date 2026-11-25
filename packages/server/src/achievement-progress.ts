@@ -15,8 +15,12 @@ import type { StoredTicket, TicketStatus } from './match-store';
  */
 export type Stats = ReturnType<typeof newProfileStats>;
 export interface AchievementBaseline { stats: Stats; inventory: string[]; claims: Record<string, number>; at: number }
-/** `through`: the issue time of the latest ticket counted, from which the next one looks for unsettled tickets (`breaksStreak`). */
-export interface AchievementProgress { counters: Stats; through: number | null }
+/** A ticket's place in issue order: issue time, then id (two tickets can share a millisecond). */
+export interface TicketKey { at: number; id: string }
+/** Whether `a` comes before `b` in issue order. Ids compare by code unit, as PostgreSQL's "C" collation does. */
+export const before = (a: TicketKey, b: TicketKey): boolean => a.at < b.at || (a.at === b.at && a.id < b.id);
+/** `through`: the latest ticket counted in issue order, from which the next one looks for unsettled tickets (`breaksStreak`). */
+export interface AchievementProgress { counters: Stats; through: TicketKey | null }
 export interface ProgressRow { baseline: AchievementBaseline | null; progress: AchievementProgress | null }
 /** What `breaksStreak` reads of another ticket of the profile. */
 export interface TicketGap { id: string; issuedAt: number; status: TicketStatus; reason: string | null }
@@ -53,15 +57,16 @@ export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, 
   // The hour feeds only the owl secret, the inventory only milestone items: neither is counted.
   if (!settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], ...(idle ? { idle } : {}) })) return p;
   st.touches += result.touches?.[side] ?? 0;
-  return { counters: countersOf(st), through: Math.max(p?.through ?? t.issuedAt, t.issuedAt) };
+  const key = { at: t.issuedAt, id: t.id };
+  return { counters: countersOf(st), through: p?.through && before(key, p.through) ? p.through : key };
 }
 
 /** Voids the server caused, not the player: a deploy changed the canonical version, or a ranked pairing broke at issue. */
 const SERVER_VOIDS: readonly string[] = ['version', 'interrupted'];
 
 /**
- * Whether ticket `t` starts the streak again: `t` was issued before the last counted ticket (it settles out of issue order), or
- * another ticket of the profile, issued after the last counted one and before `t`, did not settle (open, rejected, or void for
+ * Whether ticket `t` starts the streak again: `t` comes before the last counted ticket in issue order (it settles out of
+ * order), or another ticket of the profile, between the last counted one and `t` in issue order, did not settle (open, rejected, or void for
  * a reason of the player's side). A player who drops a losing log lets its ticket expire, and one who holds logs back could
  * settle them in an order of their choice; without this rule either would continue the streak. Nothing breaks before the first
  * counted ticket.
@@ -69,8 +74,9 @@ const SERVER_VOIDS: readonly string[] = ['version', 'interrupted'];
 export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket, 'id' | 'issuedAt'>, others: readonly TicketGap[]): boolean {
   const from = p?.through ?? null;
   if (from === null) return false;
-  if (t.issuedAt < from) return true;
-  return others.some(u => u.id !== t.id && u.issuedAt > from && u.issuedAt < t.issuedAt
+  const key = { at: t.issuedAt, id: t.id };
+  if (before(key, from)) return true;
+  return others.some(u => before(from, { at: u.issuedAt, id: u.id }) && before({ at: u.issuedAt, id: u.id }, key)
     && (u.status === 'open' || u.status === 'rejected' || (u.status === 'void' && !SERVER_VOIDS.includes(u.reason ?? ''))));
 }
 
@@ -109,10 +115,15 @@ export function baselineOf(collection: AccountCollection | undefined, profileId:
   return { stats: rest, inventory: [...(profile?.inventory ?? [])], claims, at };
 }
 
-/** The seats of `t` that hold an (account, profile), with their side. */
+/**
+ * The seats of `t` that hold an (account, profile), with their side: each (account, profile) once, from its lower side. Both
+ * stores count from this list, so a ticket counts once per profile. One profile on both seats cannot happen today (an online
+ * ticket refuses its own account as opponent); if it ever does, side 0 counts.
+ */
 export const progressSeats = (t: StoredTicket): (readonly [string, string, 0 | 1])[] =>
   ([[t.accountId, t.profileId, 0], [t.opponentAccountId, t.opponentProfileId, 1]] as const)
-    .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null);
+    .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null)
+    .filter((s, i, all) => all.findIndex(o => o[0] === s[0] && o[1] === s[1]) === i);
 
 /** Counts a ticket's seats inside the store's settling write; a fault is reported, never thrown (shadow). `gaps`: the profile's tickets. */
 export interface ProgressCreditor {

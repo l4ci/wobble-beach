@@ -3,7 +3,8 @@
 -- may land after this file; it only adds a table and two indexes, so it gives the same schema in any order with them.
 -- counters: the server's own counters (the client's statistics fields that `COUNTED` reads plus the running streak, as JSON in
 -- the client's stats shape), counted from every verified ticket settled since the baseline (before it: since the ticket existed).
--- counted_through: the issue time of the latest counted ticket; an unsettled ticket of the profile issued after it breaks the streak.
+-- counted_through, counted_through_id: the latest counted ticket in issue order (issue time, then id); an unsettled ticket of the
+-- profile after it in that order breaks the streak.
 -- baseline_*: frozen once by the cutover (#1347): the uploaded statistics, the inventory and the claimed tiers (`achClaims`) at
 -- that moment. All four or none: NULL until the cutover, so before it nothing beyond the counters pays. Freezing resets the
 -- counters, which from then on count on top of the baseline.
@@ -13,13 +14,14 @@ CREATE TABLE achievement_progress (
  profile_id text NOT NULL,
  counters jsonb,
  counted_through bigint,
+ counted_through_id text,
  baseline_stats jsonb,
  baseline_inventory jsonb,
  baseline_claims jsonb,
  baseline_at bigint,
  updated_at bigint NOT NULL,
  PRIMARY KEY (account_id, profile_id),
- CONSTRAINT achievement_progress_counters CHECK ((counters IS NULL) = (counted_through IS NULL)),
+ CONSTRAINT achievement_progress_counters CHECK ((counters IS NULL) = (counted_through IS NULL) AND (counters IS NULL) = (counted_through_id IS NULL)),
  CONSTRAINT achievement_progress_baseline CHECK (
   (baseline_at IS NULL) = (baseline_stats IS NULL) AND (baseline_at IS NULL) = (baseline_inventory IS NULL) AND (baseline_at IS NULL) = (baseline_claims IS NULL))
 );
