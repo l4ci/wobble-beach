@@ -395,16 +395,12 @@ export function createProfileService(d: ProfileServiceDeps) {
     const view = d.economy?.view, command = d.economy?.command;
     if (!view || !command) return false;
     const seasons = itemSeasons(), sub = itemLabel(id);
-    const mirror = (extra: string[] = []) => {
-      const missing = [...(view(p.id)?.owned ?? []), ...extra].filter(i => !p.inventory.includes(i));
-      if (missing.length) purchase(p, () => { p.inventory.push(...new Set(missing)); });
-    };
+    const mirror = (extra: string[] = []) => mirrorOwned(p, extra);
     const first = view(p.id);
     if (!first) return false;
     const status = buyStatus({ ...p, inventory: [...new Set([...p.inventory, ...first.owned])] }, { ...statsOf(p), gold: first.gold }, id, seasons);
     if (status.kind === 'owned') mirror();
     if (status.kind !== 'buyable') return refusePurchase(status, sub);
-    const title = (key: string): void => notBooked(sub, t(key as 'screens.shop.notBooked'));
     return (async () => {
       const res = await command({ kind: 'shop', profileId: p.id, itemId: id });
       if (res.kind === 'ok') {
@@ -413,12 +409,46 @@ export function createProfileService(d: ProfileServiceDeps) {
         boughtToast(sub);
         return true;
       }
-      if (res.kind === 'offline') needsConnection(sub);
-      else if (res.kind === 'refused' && res.error === 'short') title('screens.shop.toastShort');
-      else if (res.kind === 'refused' && res.error === 'owned') { mirror([id]); title('screens.shop.toastOwned'); }
-      else if (res.kind === 'refused' && res.error === 'out-of-season') title('screens.shop.outOfSeason');
-      else if (res.kind === 'refused' && res.error === 'stale-quote') title('screens.shop.staleQuote');
-      else title('screens.shop.notBooked');
+      if (res.kind === 'refused' && res.error === 'owned') mirror([id]);
+      shopNotBooked(res, sub);
+      return false;
+    })();
+  }
+  /** Mirrors the server's items into the inventory (adds only); `extra`: what a reply just booked. Gold stays the server's. */
+  function mirrorOwned(p: Profile, extra: readonly string[] = []): void {
+    const missing = [...(d.economy?.view?.(p.id)?.owned ?? []), ...extra].filter(i => !p.inventory.includes(i));
+    if (missing.length) purchase(p, () => { p.inventory.push(...new Set(missing)); });
+  }
+  /** The message of a shop command the server did not book: the same for an item and a set (#1523). */
+  function shopNotBooked(res: Exclude<CommandResult, { kind: 'ok' }>, sub: string): void {
+    const title = (key: string): void => notBooked(sub, t(key as 'screens.shop.notBooked'));
+    if (res.kind === 'offline') needsConnection(sub);
+    else if (res.kind === 'refused' && res.error === 'short') title('screens.shop.toastShort');
+    else if (res.kind === 'refused' && res.error === 'owned') title('screens.shop.toastOwned');
+    else if (res.kind === 'refused' && res.error === 'out-of-season') title('screens.shop.outOfSeason');
+    else if (res.kind === 'refused' && res.error === 'stale-quote') title('screens.shop.staleQuote');
+    else title('screens.shop.notBooked');
+  }
+  /**
+   * Set purchase on a live profile (#1523): one set command through the server's set route, checked locally against the
+   * server's gold and items first, like `buyLive`. The parts the server booked are mirrored into the inventory.
+   */
+  function buySetLive(p: Profile, set: NonNullable<ReturnType<typeof cosmeticSetById>>, name: string): boolean | Promise<boolean> {
+    const view = d.economy?.view, command = d.economy?.command;
+    const first = view?.(p.id);
+    if (!first || !command) return false;
+    const status = setBuyStatus({ ...p, inventory: [...new Set([...p.inventory, ...first.owned])] }, { ...statsOf(p), gold: first.gold }, set, itemSeasons());
+    if (status.kind === 'owned') mirrorOwned(p);
+    if (status.kind !== 'buyable') return refusePurchase(status, name);
+    return (async () => {
+      const res = await command({ kind: 'set', profileId: p.id, setId: set.id });
+      if (res.kind === 'ok') {
+        mirrorOwned(p, 'items' in res.reply ? res.reply.items : []);
+        boughtToast(name);
+        return true;
+      }
+      if (res.kind === 'refused' && res.error === 'owned') mirrorOwned(p, set.items);   // the server owns every part
+      shopNotBooked(res, name);
       return false;
     })();
   }
@@ -435,12 +465,13 @@ export function createProfileService(d: ProfileServiceDeps) {
     boughtToast(itemLabel(id));
     return true;
   }
-  /** Set purchase (#1282): one status check, the set price deducted once, every missing part added, one save; feedback like `buyItem`. */
-  function buySet(id: string): boolean {
+  /** Set purchase (#1282): one status check, the set price deducted once, every missing part added, one save; feedback like `buyItem`. Live: `buySetLive`. */
+  function buySet(id: string): boolean | Promise<boolean> {
     const p = S.profile, set = cosmeticSetById(id); if (!p || !set) return false;
-    // The server has no set route yet: with its economy on, sets are not on sale.
-    if (serverOwnsEconomy(p)) { notBooked(t(cosmeticSetKey(id)), t('screens.shop.setsUnavailable')); return false; }
-    const seasons = itemSeasons(), status = setBuyStatus(p, statsOf(p), set, seasons), name = t(cosmeticSetKey(id));
+    const mode = modeOf(p), name = t(cosmeticSetKey(id));
+    if (mode === 'offline') { needsConnection(name); return false; }
+    if (mode === 'live') return buySetLive(p, set, name);
+    const seasons = itemSeasons(), status = setBuyStatus(p, statsOf(p), set, seasons);
     if (status.kind !== 'buyable') return refusePurchase(status, name);
     purchase(p, () => buySetParts(p, statsOf(p), id, seasons));
     boughtToast(name);

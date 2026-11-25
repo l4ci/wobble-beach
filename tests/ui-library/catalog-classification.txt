@@ -309,7 +309,7 @@ weekly-event-supported composition
 weekly-event-unsupported composition
 shop-needs-connection composition
 shop-buy-pending composition
-shop-sets-unavailable composition
+shop-sets-buy-pending composition
 stats-achievement-claim-offline composition
 quests-claim-offline composition
 wardrobe-needs-connection composition

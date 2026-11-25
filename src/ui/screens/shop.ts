@@ -163,15 +163,15 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   /** The footer of a selected set: its name and price (warning colour when too dear) and the one buy button. */
   function setFootHtml(o: SetOffer): string {
     const p = s.profile!, status = setBuyStatus(p, statsOf(p), o.set, seasons(), ctx.catalog);
-    // The server has no set route yet: while it owns the economy a buyable set is not on sale (#1346 slice 4).
-    const b = status.kind === 'buyable' && modeOf(p) !== 'local' ? { label: t('screens.shop.setsOff'), disabled: true } : shopButton(status);
+    const b = liveOf(p, shopButton(status));   // live: through the server's set route (#1523), like an item
     const foot = { id: o.set.id, nameHtml: `<span class="cosmetic-name"><b>${esc(setName(o))}</b></span>`, priceText: gold(o.price), priceShort: status.kind === 'short', action: 'buy' as const, label: b.label, disabled: b.disabled };
     return `<div class="item-foot-line">${itemFootLineHtml(foot)}</div>` +
-      `<button type="button" class="primary" id="shop-buy" data-buy-set="${esc(o.set.id)}"${b.disabled ? ' disabled' : ''}${status.kind === 'buyable' && modeOf(p) !== 'local' ? ` title="${esc(t('screens.shop.setsUnavailable'))}"` : ''}>${esc(b.label)}</button>`;
+      `<button type="button" class="primary" id="shop-buy" data-buy-set="${esc(o.set.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button>`;
   }
   function setStatusText(o: SetOffer): string {
-    const p = s.profile!, status = setBuyStatus(p, statsOf(p), o.set, seasons(), ctx.catalog);
-    return `${setName(o)}, ${t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })}${status.kind === 'short' ? `, ${shopButton(status).label}` : status.kind === 'buyable' && modeOf(p) !== 'local' ? `, ${t('screens.shop.setsUnavailable')}` : ''}`;
+    const p = s.profile!, status = setBuyStatus(p, statsOf(p), o.set, seasons(), ctx.catalog), button = liveOf(p, shopButton(status));
+    const note = status.kind === 'short' || (status.kind === 'buyable' && button.disabled) ? button.label : '';
+    return `${setName(o)}, ${t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })}${note ? `, ${note}` : ''}`;
   }
   const selectedSet = (offers: readonly SetOffer[]): SetOffer | undefined => offers.find(o => !o.complete && sel?.part === SET_PART + o.set.id);
 
@@ -286,8 +286,13 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const setId = closestTarget(e, 'button[data-buy-set]')?.dataset.buySet;
     if (setId) {
       if (!ctx.sets || sel?.part !== SET_PART + setId) return;
-      if (!ctx.sets.buySet(setId)) { render(); return; }
-      sel = null; render({ chip: SETS_TAB });   // the bought card stays as a complete card, which takes no focus
+      const finish = (bought: boolean): void => {
+        if (!bought) { render(); return; }
+        sel = null; render({ chip: SETS_TAB });   // the bought card stays as a complete card, which takes no focus
+      };
+      const bought = ctx.sets.buySet(setId);
+      if (typeof bought === 'boolean') finish(bought);
+      else { render(); void bought.then(finish); }   // the footer shows "Buying…" until the server answers (#1523)
       return;
     }
     const id = closestTarget(e, 'button[data-buy]')?.dataset.buy;
