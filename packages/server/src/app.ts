@@ -110,7 +110,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     if(cloud&&req.headers.authorization)await deviceOf(req);
   });
-  // One shared budget per device for every route without its own config (GET and POST /v3/sync): routes with a
+  // One shared budget per device for every route without its own config (GET and POST /v4/sync and /v3/sync): routes with a
   // route-level rateLimit get a separate child store, which would double the budget. Callers without a valid
   // secret share their IP's bucket. POST /devices sets its own per-IP window.
   app.addHook('onResponse', async (req, reply) => {
