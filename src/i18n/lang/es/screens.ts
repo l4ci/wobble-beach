@@ -264,8 +264,6 @@ export const esScreens = {
   'screens.shop.staleQuote': "Los precios han cambiado. Recarga el juego para comprar.",
   'screens.shop.outOfSeason': "Este objeto está fuera de temporada.",
   'screens.shop.notBooked': "No registrado. Inténtalo de nuevo.",
-  'screens.shop.setsUnavailable': "Los sets aún no se pueden comprar con sesión iniciada.",
-  'screens.shop.setsOff': "No a la venta",
   'screens.shop.toastBought': '¡Comprado!',
   'screens.inv.note': 'Se guarda al instante',
   'screens.inv.back': '← Volver',

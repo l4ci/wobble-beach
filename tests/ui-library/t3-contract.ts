@@ -79,7 +79,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'shop-selected': ['selected-tile', 'footer-buy'], 'shop-too-expensive': ['too-expensive'],
   'shop-variants-bought': ['variants-bought', 'colour-choice'], 'shop-empty': ['all-bought'],
   // #1346 slice 4: the server owns the economy.
-  'shop-needs-connection': ['needs-connection'], 'shop-buy-pending': ['buy-pending'], 'shop-sets-unavailable': ['sets-unavailable'],
+  'shop-needs-connection': ['needs-connection'], 'shop-buy-pending': ['buy-pending'], 'shop-sets-buy-pending': ['set-buy-pending'],
 };
 /** Registry case id -> the live registry whose every member must be a declared state of that case. */
 export const REGISTRY_CASES = ['registry-colors', 'registry-balls', 'registry-items', 'registry-countries', 'registry-achievements', 'registry-devices'] as const;

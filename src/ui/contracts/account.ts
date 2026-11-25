@@ -30,6 +30,11 @@ export interface AccountSaveCandidateSummary { readonly collection: readonly { k
 export interface AccountSaveCandidate extends AccountSaveCandidateSummary { readonly source: 'local' | 'account' | 'tab' }
 /** Exactly two saves; the player keeps one and the other one is deleted for good. Nothing is merged. */
 export interface AccountSaveConflict { readonly local: AccountSaveCandidate; readonly other: AccountSaveCandidate }
+/**
+ * What a save reply of the account API says about the economy (#1347): `live` once the server owns gold, XP and items, so
+ * guest gold and items are not imported; `shadow` before. Optional until the server sends it (plan T2 of #1347).
+ */
+export interface AccountSaveReply { readonly economy?: 'live' | 'shadow' }
 export interface AccountSaveView {
   readonly scope: string | null; readonly epoch: number; readonly busy: boolean;
   readonly status: 'disabled' | 'signed-out' | 'conflict' | 'ready' | 'pending' | 'paused' | 'device-bound' | 'rate-limited' | 'error' | 'local-error';

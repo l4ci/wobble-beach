@@ -72,19 +72,33 @@ describe('shop footer on a live profile', () => {
   });
 });
 
-describe('sets tab on a live profile', () => {
-  const setFoot = (mode: Mode) => {
-    const m = mount({ mode, sets: true }); m.screen.open('sets');
+describe('sets tab on a live profile (#1523)', () => {
+  const setFoot = (mode: Mode, inFlight: { busy?: boolean } = {}) => {
+    const m = mount({ mode, sets: true }, inFlight); m.screen.open('sets');
     m.d.get('shop-grid').fire('click', { target: { closest: () => ({ dataset: { part: 'set:elf' } }) } });
-    return { foot: m.d.get('shop-foot').innerHTML, status: m.d.get('shop-status').textContent };
+    return { m, foot: m.d.get('shop-foot').innerHTML, status: m.d.get('shop-status').textContent };
   };
-  it('local: the set can be bought', () => {
-    expect(setFoot('local').foot).toMatch(/data-buy-set="elf"(?![^>]*disabled)/);
-  });
-  it.each(['live', 'offline'] as const)('%s: the set button is disabled with the short label, the status says why', mode => {
+  it.each(['local', 'live'] as const)('%s: the set can be bought', mode => {
     const { foot, status } = setFoot(mode);
-    expect(foot).toMatch(new RegExp(`data-buy-set="elf" disabled title="[^"]*">${t('screens.shop.setsOff')}<`));
-    expect(status).toContain(t('screens.shop.setsUnavailable'));
+    expect(foot).toMatch(new RegExp(`data-buy-set="elf">${t('screens.shop.buy')}<`));
+    expect(status).not.toContain(t('screens.shop.needsConnection'));
+  });
+  it('offline: the set button is disabled and asks for a connection, the status says so', () => {
+    const { foot, status } = setFoot('offline');
+    expect(foot).toMatch(new RegExp(`data-buy-set="elf" disabled>${t('screens.shop.needsConnection')}<`));
+    expect(status).toContain(t('screens.shop.needsConnection'));
+  });
+  it('a pending set purchase shows "Buying…" at once and re-renders when the answer comes', async () => {
+    const inFlight = { busy: false }, { m } = setFoot('live', inFlight);
+    let answer!: (v: boolean) => void;
+    (m.ctx.sets!.buySet as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<boolean>(r => { answer = r; }));
+    inFlight.busy = true;
+    m.d.get('shop-foot').fire('click', { target: { closest: () => ({ dataset: { buySet: 'elf' } }) } });
+    expect(m.d.get('shop-foot').innerHTML).toContain(t('screens.shop.buying'));
+    inFlight.busy = false;
+    answer(false);
+    await Promise.resolve();
+    expect(m.d.get('shop-foot').innerHTML).toMatch(new RegExp(`data-buy-set="elf">${t('screens.shop.buy')}<`));
   });
 });
 

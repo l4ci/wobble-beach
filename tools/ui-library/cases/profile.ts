@@ -533,7 +533,7 @@ const shopSets: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'out-of-season', { sets: {} }),
   },
 ];
-// ---------------------------------------------------------------- Shop · server economy (#1346 slice 4)
+// ---------------------------------------------------------------- Shop · server economy (#1346 slice 4, sets #1523)
 const shopLive: LibraryCase[] = [
   {
     ...shopMeta, id: 'shop-needs-connection', title: 'Shop · offline, server economy',
@@ -558,15 +558,15 @@ const shopLive: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'santahat', economy: { mode: 'live', busy: true } }),
   },
   {
-    ...setsMeta, id: 'shop-sets-unavailable', title: 'Shop · Sets tab · server economy',
-    description: `A profile whose economy the server owns: the server has no set purchase yet, so a selected set's button is disabled and reads "Not on sale"; its title and the status region carry the full reason. ${NOTE}`,
-    states: ['sets-unavailable'],
+    ...setsMeta, id: 'shop-sets-buy-pending', title: 'Shop · Sets tab · purchase waits for the server',
+    description: `A profile whose economy the server owns buys a set through the server's set route (#1523), with its purchase on the way: the set's button is disabled and reads "Buying…" until the server answers, as for a single item. ${NOTE}`,
+    states: ['set-buy-pending'],
     expectations: [
-      { state: 'sets-unavailable', selector: `${setCard('elf')}.on` },
-      { state: 'sets-unavailable', selector: '#shop-buy[data-buy-set="elf"]:disabled', text: () => t('screens.shop.setsOff') },
-      { state: 'sets-unavailable', selector: '#shop-status', text: () => `${t('screens.shop.setsUnavailable')}`, absent: '#shop-foot .shop-price.short' },
+      { state: 'set-buy-pending', selector: `${setCard('elf')}.on` },
+      { state: 'set-buy-pending', selector: '#shop-buy[data-buy-set="elf"]:disabled', text: () => t('screens.shop.buying') },
+      { state: 'set-buy-pending', selector: '#shop-status', text: () => t('screens.shop.buying'), absent: '#shop-foot .shop-price.short' },
     ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 500, sets: {}, select: 'set:elf', economy: { mode: 'live' } }),
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 500, sets: {}, select: 'set:elf', economy: { mode: 'live', busy: true } }),
   },
 ];
 const shopCases: LibraryCase[] = [shopInSeason, shopSeasonalTab, shopOutOfSeason, ...shopCategories, ...shopSelected, ...shopSets, ...shopLive];

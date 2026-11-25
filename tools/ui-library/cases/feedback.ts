@@ -6,7 +6,7 @@ import { t } from '../../../src/i18n';
 /** The refusal messages of a server command (#1346 slice 4), as app/profile-service.ts toasts them with the item as the second line. */
 const COMMAND_TOASTS = {
   'needs-connection': 'screens.shop.needsConnection', 'stale-quote': 'screens.shop.staleQuote', 'out-of-season': 'screens.shop.outOfSeason',
-  'not-booked': 'screens.shop.notBooked', 'sets-unavailable': 'screens.shop.setsUnavailable',
+  'not-booked': 'screens.shop.notBooked',
 } as const;
 
 export const feedback: LibraryCase[] = [
@@ -14,7 +14,7 @@ export const feedback: LibraryCase[] = [
     id: 'feedback-toast', presentation: 'atom', title: 'Toast · compact notification stack', group: 'Feedback',
     description: 'Production toast() with an icon, title and optional second line. Three slots share one FIFO queue.',
     sources: [{ file: 'src/ui/components/toast.ts', symbol: 'toast', selector: '#toast / .toast-item' }, { file: 'src/styles/toast.css', symbol: 'production stylesheet', selector: '#toast' }],
-    owners: ['global'], states: ['text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'sets-unavailable-toast', 'three-stacked', 'queue-draining', 'dismissed'],
+    owners: ['global'], states: ['text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'three-stacked', 'queue-draining', 'dismissed'],
     capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup. Geometry fixtures may request hold-toasts=1 and release the canonical queue with Resume notification timers.',
     obligations: ['Court deferral and Lobby chrome clearance are exercised by browser integration tests. Match-end rewards use game-over-awards.'],
     expectations: [
@@ -25,7 +25,7 @@ export const feedback: LibraryCase[] = [
       { state: 'claimed-toast', selector: '#toast.show .achtoast .tt', text: () => t('screens.ach.claimedTitle', { gold: 70 }), act: () => click('button[data-toast="claimed"]') },
       ...(['warning', 'purchase', 'quest'] as const).map(kind => ({ state: `${kind}-toast`, selector: '#toast .achtoast .ic svg[aria-hidden="true"]', act: () => click(`button[data-toast="${kind}"]`) })),
       // #1346 slice 4: the messages of a shop or claim command the server did not book (shown by app/profile-service.ts).
-      ...(['needs-connection', 'stale-quote', 'out-of-season', 'not-booked', 'sets-unavailable'] as const).map(kind => ({
+      ...(['needs-connection', 'stale-quote', 'out-of-season', 'not-booked'] as const).map(kind => ({
         state: `${kind}-toast`, selector: '#toast.show .achtoast .tt', text: () => t(COMMAND_TOASTS[kind]), act: () => click(`button[data-toast="${kind}"]`),
       })),
       { state: 'three-stacked', selector: '#toast .toast-item:nth-child(3)', act: () => click('button[data-toast="stack"]') },
@@ -38,7 +38,7 @@ export const feedback: LibraryCase[] = [
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
       let releaseHold: (() => void) | undefined;
-      for (const [kind, label] of [['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['sets-unavailable', 'Show sets unavailable'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
+      for (const [kind, label] of [['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
           releaseHold?.(); releaseHold = undefined;
