@@ -35,6 +35,9 @@ export interface TournamentStore {
   deleteAllForAccount(accountId: string): Promise<void>;
 }
 
+/** Won matches a winner's path needs before its podium pays (maintainer decision on #1497): one won match, after a bye, farms. */
+export const PODIUM_MIN_WINS = 2;
+
 /** The ledger key of a bracket: the unique key (receipt, account, profile, source) pays it once. */
 export const tournamentReceipt = (bracketId: string): string => `tournament:${bracketId}`;
 
@@ -56,7 +59,7 @@ export interface RegistrationState {
  * rejected or void; an open one is `unsettled` unless another ticket is already refused (that answer is final), a settled one's
  * stored winner must be the claimed `winnerSide`. The tickets must come in the order they were issued, and the profile's path
  * (a loss where it was not the winner) must be a complete winner's path of the bracket's format and size (`winnerPathFits`),
- * the last match won. The path lists every ticket of the profile in the bracket (a loss left out, or a match never sent, refuses).
+ * the last match won, with at least `PODIUM_MIN_WINS` won matches (fewer is `refused`, nothing booked). The path lists every ticket of the profile in the bracket (a loss left out, or a match never sent, refuses).
  * Shared by both stores so they cannot disagree.
  */
 export function decideRegistration(accountId: string, input: Pick<RegisterInput, 'profileId' | 'bracketId' | 'matches'>, state: RegistrationState): RegisterResult | { kind: 'book' } {
@@ -81,7 +84,9 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
   const listed = new Set(matches.map(m => m.ticketId));
   if (state.bracketTickets.some(t => !listed.has(t.id) && (t.profileId === profileId || (t.opponentAccountId === accountId && t.opponentProfileId === profileId)))) return { kind: 'refused' };
   if (open) return { kind: 'unsettled' };
-  return winnerPathFits(bracket.format, bracket.players, lost) ? { kind: 'book' } : { kind: 'refused' };
+  if (!winnerPathFits(bracket.format, bracket.players, lost)) return { kind: 'refused' };
+  // Maintainer decision on #1497: a path of one won match (a bye is no match) pays no podium; two or more pay in full.
+  return lost.filter(l => !l).length >= PODIUM_MIN_WINS ? { kind: 'book' } : { kind: 'refused' };
 }
 
 /** The ledger entry of a booked bracket: the podium gold, no XP, under the server's economy version. */

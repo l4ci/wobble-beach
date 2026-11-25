@@ -157,12 +157,21 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       expect(await register(f, b, [first, final])).toEqual({ kind: 'booked' });
     });
 
-    it('a three-player single bracket has a bye: one won match is a whole path, two are too', async () => {
-      const f = await make();
+    it('pays no podium for a path of one won match (a three-player bracket with a bye), and in full from two won matches', async () => {
+      // Maintainer decision on #1497: a winner's path of one won match pays no podium gold; two or more pay in full. A bye is no match.
+      const f = await make(), me = f.proof.accountId, l = f.store.ledger;
       await withDocs(f);
-      const one = await open(f, 'br-3a', 'single', 3), two = await open(f, 'br-3b', 'single', 3);
-      expect(await register(f, one, await path(f, one, 'x', [true]))).toEqual({ kind: 'booked' });
-      expect(await register(f, two, await path(f, two, 'y', [true, true]))).toEqual({ kind: 'booked' });
+      const bye = await open(f, 'br-3a', 'single', 3), three = await open(f, 'br-3b', 'single', 3), four = await open(f, 'br-4');
+      expect(await register(f, bye, await path(f, bye, 'x', [true]))).toEqual({ kind: 'refused' });
+      expect(podium(await l.entries(me))).toEqual([]);
+      if (rows) expect((await rows()).filter(r => r.paid_profile_id !== null)).toEqual([]);
+      // A double bracket of three: a loss and one won match is a winner path, but still only one won match.
+      const dbl = await open(f, 'br-3d', 'double', 3);
+      expect(await register(f, dbl, await path(f, dbl, 'z', [false, true]))).toEqual({ kind: 'refused' });
+      expect(podium(await l.entries(me))).toEqual([]);
+      expect(await register(f, three, await path(f, three, 'y', [true, true]))).toEqual({ kind: 'booked' });
+      expect(await register(f, four, await path(f, four, 'w', [true, true]))).toEqual({ kind: 'booked' });
+      expect(podium(await l.entries(me)).map(e => e.gold)).toEqual([tournamentAward(1).gold, tournamentAward(1).gold]);
     });
 
     it('double elimination: a path with one loss is a winner path, two losses are not, and the last match must be won', async () => {

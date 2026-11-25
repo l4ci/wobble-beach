@@ -32,7 +32,7 @@ async function setup(enabled = true, limits: { registrationsPerMinute?: number; 
     return { ...a, id: (session.json() as { accountId: string }).accountId };
   };
   const fx = fixtureOf('tournament-match');
-  /** Opens a bracket (a three-player single bracket has one won match as its whole winner path). Answers its id. */
+  /** Opens a bracket (a three-player single bracket has one or two matches on its winner path; one won match pays no podium). Answers its id. */
   const bracket = async (a: Account, players = 3, format = 'single'): Promise<string> => {
     const res = await post(a, BRACKETS, { format, players });
     expect(res.statusCode).toBe(201);
@@ -111,8 +111,9 @@ describe('local ticket with profiles', () => {
 describe('tournament podium route', () => {
   it('books a won bracket once: 201 booked, 200 already, the gold in the ledger', async () => {
     const r = await setup(), a = await r.account('tp-ok');
-    const bracketId = await r.bracket(a), id = await r.ticket(a, { profiles: ['p1', null] }, bracketId);
-    const body = { profileId: 'p1', bracketId, matches: [{ ticketId: id, winnerSide: 0 }] };
+    // Two won matches: a path of one won match pays no podium (maintainer decision on #1497).
+    const bracketId = await r.bracket(a), semi = await r.ticket(a, { profiles: ['p1', null] }, bracketId), id = await r.ticket(a, { profiles: ['p1', null] }, bracketId);
+    const body = { profileId: 'p1', bracketId, matches: [{ ticketId: semi, winnerSide: 0 }, { ticketId: id, winnerSide: 0 }] };
     const first = await r.post(a, PODIUM, body);
     expect([first.statusCode, first.json(), first.headers['cache-control']]).toEqual([201, { status: 'booked' }, 'no-store']);
     const again = await r.post(a, PODIUM, body);
@@ -220,8 +221,8 @@ describe('tournament ticket and its bracket', () => {
       const res = await ticket(a, id);
       expect([res.statusCode, res.json()]).toEqual([400, { error: 'unknown-bracket' }]);
     }
-    const won = await r.ticket(a, { profiles: ['p1', null] }, mine);
-    expect((await r.post(a, PODIUM, { profileId: 'p1', bracketId: mine, matches: [{ ticketId: won, winnerSide: 0 }] })).statusCode).toBe(201);
+    const semi = await r.ticket(a, { profiles: ['p1', null] }, mine), won = await r.ticket(a, { profiles: ['p1', null] }, mine);
+    expect((await r.post(a, PODIUM, { profileId: 'p1', bracketId: mine, matches: [{ ticketId: semi, winnerSide: 0 }, { ticketId: won, winnerSide: 0 }] })).statusCode).toBe(201);
     const paid = await ticket(a, mine);
     expect([paid.statusCode, paid.json()]).toEqual([400, { error: 'unknown-bracket' }]);
     // The foreign bracket is not paid by this account's registration either.
