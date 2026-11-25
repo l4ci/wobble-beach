@@ -151,11 +151,10 @@ test('repeat overlays settle within 150ms without overshoot; hero remains staged
   // Reveal the actual mounted overlays to inspect their native animation before app rendering hides them again.
   const animations = await page.evaluate(() => {
     const results: { id: string; duration: number; delay: number; easing: string; frames: (string | number | null | undefined)[] }[] = [];
-    // The pause is a card board since #1204 and opens with the shared panel transition, not .fly buttons.
-    for (const id of ['gameover', 'online-end', 'm-brand']) {
+    // The pause and the result are boards since #1204 (T1, T6) and open with the board host's transition, not .fly buttons.
+    for (const id of ['online-end', 'm-brand']) {
       const root = document.getElementById(id)!;
       root.hidden = false;
-      if (id === 'gameover') root.querySelector('.plist')!.innerHTML = '<button class="fly d1">Next</button>';
       for (const el of root.querySelectorAll('.plist .fly, .menu-brand.fly')) {
         const s = getComputedStyle(el);
         const a = el.getAnimations()[0], timing = a?.effect?.getTiming();
@@ -166,7 +165,7 @@ test('repeat overlays settle within 150ms without overshoot; hero remains staged
     }
     return results;
   });
-  for (const id of ['gameover', 'online-end']) {
+  for (const id of ['online-end']) {
     const buttons = animations.filter(a => a.id === id);
     expect(buttons.length).toBeGreaterThan(0);
     for (const a of buttons) {

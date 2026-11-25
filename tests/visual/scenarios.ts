@@ -428,7 +428,7 @@ const expectShown = async (page: Page, sel: string) => {
 /** Unterste Karte und Button-Block überlappen nicht: sichtbarer Abstand (> Kartenschatten 5px) und Buttons im Viewport. */
 const expectAwardsClearOfButtons = async (page: Page) => {
   const r = await page.evaluate(() => {
-    const cards = [...document.querySelectorAll('#gameover .award')], btns = [...document.querySelectorAll('#gameover .plist button')];
+    const cards = [...document.querySelectorAll('#gameover .award')], btns = [...document.querySelectorAll('#gameover .board-foot button')];
     const bottom = Math.max(...cards.map(c => c.getBoundingClientRect().bottom)), top = Math.min(...btns.map(b => b.getBoundingClientRect().top));
     return { cards: cards.length, gap: top - bottom, btnBottom: Math.max(...btns.map(b => b.getBoundingClientRect().bottom)), vh: innerHeight };
   });

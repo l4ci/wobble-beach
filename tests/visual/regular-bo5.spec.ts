@@ -192,7 +192,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').gold)).toBe(70);
   await finishAnimations(page);
   await fits(page.locator('#gameover .award'));
-  const card = await page.locator('#gameover .award').boundingBox(), buttons = await page.locator('#gameover .plist').boundingBox();
+  const card = await page.locator('#gameover .award').boundingBox(), buttons = await page.locator('#gameover .board-foot').boundingBox();
   expect(card!.y + card!.height + 8).toBeLessThanOrEqual(buttons!.y);
   console.log(`MEASURE ${lang} five sets: rows=${states[4].rows}, winner=${states[4].sets[0]}, credited/displayed gold=70, award/button gap=${buttons!.y - card!.y - card!.height}`);
 
