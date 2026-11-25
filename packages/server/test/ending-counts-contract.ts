@@ -296,16 +296,18 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       const qh3 = async (s: Seat) => (await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'qh3').map(e => e.source);
       expect(await qh3(b), 'qh3 b').toEqual(['held']);
       expect(await qh3(a), 'qh3 a').toContain('match');
+      // #1408: the quests the held win would finish for b, by the client's own reducers, stay unfinished on the server, so b's
+      // claim of exactly those is refused. Without the held rule the server finishes them and the claim pays.
+      const finishedIds = (ms: ClientMatch[]) => questClient.settleAll(pb, ms).finished;
+      const before = finishedIds(earlier(1)), heldWould = finishedIds([...earlier(1), match(0, 200)]).filter(id => !before.includes(id));
+      expect(heldWould.length, 'quests the held win would finish for b').toBeGreaterThan(0);
+      for (const [n, id] of heldWould.entries()) {
+        expect(await f.store.quests.claim(b.proof, b.device, { profileId: pb, questId: id, requestId: `hb${n}`, at: 600 + DEFAULT_ENDINGS.objectionMs }), id).toEqual({ kind: 'unfinished' });
+      }
       const [aq, bq] = await quests();
       expect(bq, 'blamed seat b').toEqual(credited[1]);
       expect(aq!.state?.settlementSequence, 'unblamed seat a').toBe(3);
       expect(aq!.paid, 'unblamed seat a quest gold').toBeGreaterThan(credited[0]!.paid);
-      // The quest the held ticket would have finished for b is not finished on the server, so b cannot claim it.
-      const open = [bq!.state!.daily, bq!.state!.weekly].flatMap(p => p.quests).filter(q => q.progress < q.target);
-      expect(open.length, 'b has an unfinished quest').toBeGreaterThan(0);
-      for (const [n, q] of open.entries()) {
-        expect(await f.store.quests.claim(b.proof, b.device, { profileId: pb, questId: q.id, requestId: `hb${n}`, at: 600 + DEFAULT_ENDINGS.objectionMs }), q.id).toEqual({ kind: 'unfinished' });
-      }
       // AC-2: a's next win against b is not held, and both seats are credited again.
       await ranked(f, 'qh4', b, pa, pb);
       await normal(f, 'qh4', b, lim);
