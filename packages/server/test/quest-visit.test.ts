@@ -38,11 +38,11 @@ async function setup() {
   };
   const visit = (as: Account | null, profileId = pid) => app.inject({ method: 'POST', url: ROUTES.questVisit.path,
     headers: { ...(as?.headers ?? {}), 'content-type': 'application/json' }, payload: JSON.stringify({ profileId }) });
-  return { store, a, id, addDocs, visit, advance: (ms: number) => { now += ms; } };
+  return { app, store, a, id, addDocs, visit, advance: (ms: number) => { now += ms; } };
 }
 
 describe('server quests: the visit event', () => {
-  it('counts each server day once for W01 and pays its receipt once at the target', async () => {
+  it('counts each server day once for W01; at the target it waits for its claim, which pays it once (#1408)', async () => {
     const r = await setup();
     await r.addDocs();
     expect((await r.visit(r.a)).statusCode).toBe(204);
@@ -55,9 +55,14 @@ describe('server quests: the visit event', () => {
     for (let d = 2; d < target + 2; d++) { r.advance(DAY); await r.visit(r.a); }
     const done = w01(await r.store.quests.state(r.id, pid))!;
     expect(done.progress).toBe(target);
-    expect(done.receipt).toBe(`quest:${done.id}`);
+    expect(done.receipt).toBeUndefined();
+    expect((await r.store.ledger.entries(r.id)).filter(e => e.source === 'quest')).toEqual([]);
+    const claim = (requestId: string) => r.app.inject({ method: 'POST', url: ROUTES.questClaim.path, headers: { ...r.a.headers, 'content-type': 'application/json' },
+      payload: JSON.stringify({ profileId: pid, questId: done.id, requestId }) });
+    expect((await claim('w1')).json()).toEqual({ requestId: 'w1', profileId: pid, questId: done.id, gold: done.gold });
+    expect([(await claim('w2')).statusCode, w01(await r.store.quests.state(r.id, pid))!.receipt]).toEqual([409, `quest:${done.id}`]);
     const paid = (await r.store.ledger.entries(r.id)).filter(e => e.source === 'quest');
-    expect(paid).toEqual([expect.objectContaining({ ticketId: done.receipt, gold: done.gold })]);
+    expect(paid).toEqual([expect.objectContaining({ ticketId: `quest:${done.id}`, requestId: 'w1', gold: done.gold })]);
     expect((await r.store.ledger.balance(r.id, pid))!.gold).toBe(done.gold);
   });
 

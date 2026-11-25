@@ -92,3 +92,30 @@ export const isAchievementClaimRequest = (v: unknown): v is AchievementClaimRequ
 export const isAchievementClaimReply = (v: unknown): v is AchievementClaimReply =>
   isObj(v) && str(v.requestId, REQUEST_ID) && str(v.profileId, PROFILE_ID) && str(v.id, ACH_ID) && tierOk(v.tier)
   && typeof v.gold === 'number' && Number.isInteger(v.gold) && v.gold > 0;
+
+/**
+ * A quest claim (#1408 AC-5): the gold of one finished quest of the current daily or weekly period, booked in the shadow ledger
+ * once the server's own quest state shows the quest finished. Dark until `MATCH_VERIFY=1`, like the achievement claim.
+ */
+export interface QuestClaimRequest {
+  profileId: string;
+  /** The quest's instance id (`<profile id>:<daily|weekly>:<period key>:<slot>`); its receipt is `quest:<instance id>`. */
+  questId: string;
+  /** Chosen by the client, unique per account; a repeat answers what the first request booked. */
+  requestId: string;
+}
+/** A booked quest claim: also the answer to every repeat of its request id. */
+export interface QuestClaimReply { requestId: string; profileId: string; questId: string; gold: number }
+export type QuestClaimRefusal = { error: 'invalid-claim' | 'unknown-profile' | 'unknown-quest' | 'unfinished' | 'claimed' | 'request-reused' };
+
+/** Body limit of the quest claim route: three short fields. */
+export const QUEST_CLAIM_BODY_LIMIT = 1024;
+
+const QUEST_ID = /^[A-Za-z0-9_-]{1,64}:(?:daily|weekly):\d{4}-\d{2}-\d{2}:[A-Z]$/;
+
+export const isQuestClaimRequest = (v: unknown): v is QuestClaimRequest =>
+  isObj(v) && Object.keys(v).length === 3 && str(v.profileId, PROFILE_ID) && str(v.questId, QUEST_ID) && str(v.requestId, REQUEST_ID);
+
+export const isQuestClaimReply = (v: unknown): v is QuestClaimReply =>
+  isObj(v) && str(v.requestId, REQUEST_ID) && str(v.profileId, PROFILE_ID) && str(v.questId, QUEST_ID)
+  && typeof v.gold === 'number' && Number.isInteger(v.gold) && v.gold > 0;
