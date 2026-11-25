@@ -2,11 +2,11 @@ import { ROUTES, boardName, type BoardEntry, type BoardEntryWrite } from '@wobbl
 import type { AccountSession } from '../ui/contracts/account';
 import type { BoardView } from '../ui/contracts/board';
 import type { Profile } from '../config/types';
-import { requestDeadline } from './request-deadline';
+import type { AccountRequests } from './account-request';
 
 export interface BoardEntryDeps {
-  origin: string; fetch: typeof fetch;
-  deviceToken(): string | null;
+  /** Sends the entry routes with the account's session and device secret. */
+  api: AccountRequests;
   session(): AccountSession | null;
   /** The account the local collection belongs to (`accountCloud.view.scope`); the entry is only published once it is the signed-in account. */
   scope(): string | null;
@@ -57,19 +57,11 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
   const sameAsConfirmed = (b: BoardEntryWrite): boolean => !!confirmed && confirmed.profileId === b.profileId && confirmed.name === (boardName(b.name) ?? b.name) && confirmed.country === b.country && confirmed.chosen === b.chosen;
 
   async function call(route: { method: string; path: string }, body?: unknown): Promise<BoardEntry> {
-    const device = deps.deviceToken(), identity = deps.session();
-    if (!device || !identity) throw new Error('no account device');
-    const reply = await requestDeadline(async signal => {
-      const res = await deps.fetch(`${deps.origin}${route.path}`, {
-        method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
-        headers: { Authorization: `Bearer ${device}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(route.method !== 'GET' ? { 'X-CSRF-Token': identity.csrfToken } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      });
-      if (!res.ok) throw new BoardRequestError(res.status);
-      return await res.json() as unknown;
-    }, 15_000);
-    if (!ROUTES.boardEntryRead.res(reply)) throw new Error('invalid board entry');
-    return reply;
+    const r = await deps.api.send(route, { body });
+    if (r.kind === 'signed-out') throw new Error('no account device');
+    if (r.kind !== 'ok') throw new BoardRequestError(r.status);
+    if (!ROUTES.boardEntryRead.res(r.body)) throw new Error('invalid board entry');
+    return r.body;
   }
 
   async function publish(body: BoardEntryWrite, gen: number): Promise<void> {

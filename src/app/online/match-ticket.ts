@@ -1,5 +1,5 @@
 import {
-  ROUTES, routePath, MATCH_CHECKPOINT_STRIDE, isMatchSeatRating,
+  ROUTES, MATCH_CHECKPOINT_STRIDE, isMatchSeatRating,
   type MatchCheckpoint, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict,
 } from '@wobble/shared/protocol';
 import { CHECKPOINT_STRIDES } from '../../config/net';
@@ -7,7 +7,7 @@ import { createMatchChain } from '../../net/match-chain';
 import { encodeInputBody } from '../../storage/input-body';
 import type { InputFrame } from '../../sim/types';
 import type { InputLog } from '../../sim/replay';
-import { requestDeadline } from '../request-deadline';
+import type { AccountRequests } from '../account-request';
 import type { OnlineRating } from '../../config/online-view';
 
 /**
@@ -15,8 +15,6 @@ import type { OnlineRating } from '../../config/online-view';
  * only with the server's `MATCH_VERIFY=1`: without them the ticket request answers 404 and the online match runs as before.
  */
 
-/** Who calls: the account session (cookie, CSRF token) and the device secret, as the replay cloud sends them. */
-export interface TicketAuth { identity(): { accountId: string; csrfToken: string } | null; deviceToken(): string | null }
 /** A reply, or why there is none: `status` 0 for a network error, a timeout or a seat that cannot call (signed out). */
 export type Reply<T> = { ok: true; status: number; body: T } | { ok: false; status: number; error: string | null; reason: string | null; retryAfterMs: number | null };
 export interface TicketClient {
@@ -35,36 +33,23 @@ export interface TicketClient {
 /** After a 404 (the server runs without `MATCH_VERIFY`) no ticket is asked for this long (online and local matches alike). */
 export const TICKETS_OFF_MS = 10 * 60_000;
 
-const TIMEOUT_MS = 15_000;
 const failed = (status: number, error: string | null, reason: string | null = null, retryAfterMs: number | null = null) => ({ ok: false as const, status, error, reason, retryAfterMs });
 
-export function createTicketClient(deps: { origin: string; fetch: typeof fetch; auth: TicketAuth; timeoutMs?: number }): TicketClient {
-  const usable = () => !!deps.auth.identity() && !!deps.auth.deviceToken();
+/** Sends through the account adapter, which owns the session, the headers and the deadline; this maps its reply to `Reply`. */
+export function createTicketClient(deps: { api: AccountRequests }): TicketClient {
   async function call<T>(route: { method: string; path: string }, params: Record<string, string>, body: unknown, guard: ((v: unknown) => v is T) | null, verdictStatus = false): Promise<Reply<T>> {
-    const identity = deps.auth.identity(), device = deps.auth.deviceToken();
-    if (!identity || !device) return failed(0, 'signed-out');
-    try {
-      return await requestDeadline(async signal => {
-        const res = await deps.fetch(`${deps.origin}${routePath(route.path, params)}`, {
-          method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
-          headers: { Authorization: `Bearer ${device}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(route.method !== 'GET' ? { 'X-CSRF-Token': identity.csrfToken } : {}) },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        });
-        const json: unknown = res.status === 204 ? null : await res.json().catch(() => undefined);
-        if (res.ok || (verdictStatus && res.status === 422)) {
-          if (guard && !guard(json)) return failed(res.status, 'bad-reply');
-          return { ok: true as const, status: res.status, body: json as T };
-        }
-        const e = (typeof json === 'object' && json !== null ? json : {}) as { error?: unknown; reason?: unknown };
-        const after = Number(res.headers.get('Retry-After'));
-        return failed(res.status, typeof e.error === 'string' ? e.error : null, typeof e.reason === 'string' ? e.reason : null, Number.isFinite(after) && after > 0 ? after * 1000 : null);
-      }, deps.timeoutMs ?? TIMEOUT_MS);
-    } catch {
-      return failed(0, 'network');
+    const r = await deps.api.send(route, { params, body, errorBody: true });
+    if (r.kind === 'signed-out') return failed(0, 'signed-out');
+    if (r.status === 0) return failed(0, 'network');
+    if (r.kind === 'ok' || (verdictStatus && r.status === 422)) {
+      if (guard && !guard(r.body)) return failed(r.status, 'bad-reply');
+      return { ok: true as const, status: r.status, body: r.body as T };
     }
+    const e = (typeof r.body === 'object' && r.body !== null ? r.body : {}) as { error?: unknown; reason?: unknown };
+    return failed(r.status, typeof e.error === 'string' ? e.error : null, typeof e.reason === 'string' ? e.reason : null, r.retryAfterMs);
   }
   return {
-    usable,
+    usable: () => deps.api.usable(),
     issue: req => call(ROUTES.matchTicket, {}, req, ROUTES.matchTicket.res),
     join: (id, req) => call(ROUTES.matchJoin, { id }, req, ROUTES.matchJoin.res),
     rankedPass: req => call(ROUTES.matchRankedPass, {}, req, ROUTES.matchRankedPass.res),

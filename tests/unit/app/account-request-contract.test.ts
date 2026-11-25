@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLeaderboard } from '../../../src/app/leaderboard';
 import { createBoardEntry } from '../../../src/app/board-entry';
 import { createTicketClient } from '../../../src/app/online/match-ticket';
+import { createAccountRequests } from '../../../src/app/account-request';
 import type { Profile } from '../../../src/config/types';
 import type { AccountSession } from '../../../src/ui/contracts/account';
 
@@ -37,17 +38,18 @@ function rig(answers: Answer[] = [{ status: 200, body: {} }], who: { session: Ac
 }
 type Rig = ReturnType<typeof rig>;
 
+const api = (r: Rig) => createAccountRequests({ origin: ORIGIN, fetch: r.fetch, identity: () => r.who.session, deviceToken: () => r.who.device });
 const make = {
   leaderboard: (r: Rig) => createLeaderboard({
-    origin: ORIGIN, fetch: r.fetch, deviceToken: () => r.who.device, session: () => r.who.session, changed: () => {},
+    api: api(r), changed: () => {},
     pageHidden: () => false, onVisibilityChange: () => {},
     setInterval: () => undefined as unknown as ReturnType<typeof setInterval>, clearInterval: () => {},
   }),
   board: (r: Rig) => createBoardEntry({
-    origin: ORIGIN, fetch: r.fetch, deviceToken: () => r.who.device, session: () => r.who.session,
+    api: api(r), session: () => r.who.session,
     scope: () => 'a-1', profiles: () => [P1, P2], active: () => P1, changed: () => {},
   }),
-  tickets: (r: Rig) => createTicketClient({ origin: ORIGIN, fetch: r.fetch, auth: { identity: () => r.who.session, deviceToken: () => r.who.device } }),
+  tickets: (r: Rig) => createTicketClient({ api: api(r) }),
 };
 
 /** The exact `RequestInit` of one request, with the header keys in the order they are sent. */
@@ -161,7 +163,7 @@ describe('replies of today (#1435)', () => {
     const svc = make.board(r); svc.connect(SESSION);
     await svc.sync();
     expect(svc.view().status).toBe(status);
-    if (answer !== 'throw') expect(r.sent[0].json!.mock.calls.length).toBe(answer.status === 200 ? 1 : 0);
+    if (typeof answer === 'object') expect(r.sent[0].json!.mock.calls.length).toBe(answer.status === 200 ? 1 : 0);
   });
 
   it('board entry: a refused publish (400) is ready and not resent; 401 and 500 are error', async () => {
@@ -218,5 +220,27 @@ describe('replies of today (#1435)', () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(await reply).toEqual({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null });
     expect(r.sent[0].init.signal!.aborted).toBe(true);
+  });
+});
+
+describe('the adapter reply (#1435)', () => {
+  const route = { method: 'GET', path: '/x' };
+  it.each<[string, Answer, boolean, unknown]>([
+    ['200', { status: 200, body: { a: 1 } }, false, { kind: 'ok', status: 200, body: { a: 1 } }],
+    ['204', { status: 204 }, false, { kind: 'ok', status: 204, body: null }],
+    ['200 not JSON', { status: 200, body: NOT_JSON }, false, { kind: 'ok', status: 200, body: undefined }],
+    ['401', { status: 401, body: { error: 'e' } }, false, { kind: 'unauthorized', status: 401, body: undefined, retryAfterMs: null }],
+    ['401 with errorBody', { status: 401, body: { error: 'e' } }, true, { kind: 'unauthorized', status: 401, body: { error: 'e' }, retryAfterMs: null }],
+    ['503 Retry-After 2', { status: 503, body: {}, headers: { 'Retry-After': '2' } }, false, { kind: 'failed', status: 503, body: undefined, retryAfterMs: 2000 }],
+    ['network', 'throw', true, { kind: 'failed', status: 0, body: undefined, retryAfterMs: null }],
+  ])('%s', async (_, answer, errorBody, reply) => {
+    const r = rig([answer]);
+    expect(await api(r).send(route, { errorBody })).toEqual(reply);
+  });
+  it('sends nothing while signed out', async () => {
+    const r = rig(undefined, { session: SESSION, device: null });
+    expect(await api(r).send(route)).toEqual({ kind: 'signed-out' });
+    expect(api(r).usable()).toBe(false);
+    expect(r.sent).toEqual([]);
   });
 });
