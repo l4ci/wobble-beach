@@ -70,7 +70,8 @@ export const frAccount = {
   "account.save.source.tab": "Progression d’un autre onglet",
   "account.save.title": "Conflit de synchronisation",
   "account.save.text": "Il semble y avoir un conflit de synchronisation du compte. Choisis la sauvegarde avec laquelle jouer ; l’autre sera supprimée.",
-  "account.save.guestImportNote": "L’or et les objets du jeu en invité ne sont pas transférés vers ton compte.",
+  // German and English only (maintainer decision on #1519, 2026-11-25): English on purpose, do not translate.
+  "account.save.guestImportNote": "Gold and items from guest play are not carried over to your account.",
   "account.save.keep": "Garder celle-ci",
   "account.save.later": "Choisir plus tard",
   "account.save.confirmTitle": "Supprimer l’autre sauvegarde ?",

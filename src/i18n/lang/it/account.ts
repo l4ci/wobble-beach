@@ -68,7 +68,8 @@ export const itAccount = {
   'account.save.source.tab': 'Progressi da un’altra scheda',
   'account.save.title': 'Conflitto di sincronizzazione',
   'account.save.text': 'Sembra esserci un conflitto nella sincronizzazione dell’account. Scegli il salvataggio con cui continuare; l’altro verrà eliminato.',
-  'account.save.guestImportNote': 'L’oro e gli oggetti del gioco come ospite non vengono trasferiti nel tuo account.',
+  // German and English only (maintainer decision on #1519, 2026-11-25): English on purpose, do not translate.
+  'account.save.guestImportNote': "Gold and items from guest play are not carried over to your account.",
   'account.save.keep': 'Conserva questo',
   'account.save.later': 'Decidi più tardi',
   'account.save.confirmTitle': 'Eliminare l’altro salvataggio?',
