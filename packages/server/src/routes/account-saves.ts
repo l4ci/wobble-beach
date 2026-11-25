@@ -1,4 +1,4 @@
-import { ROUTES, normalizeCurrentCollection, parseKnown, previousSavePath, type AccountCollection, type AccountSave, type AccountSaveReply, type AccountSelection } from '@wobble/shared';
+import { ROUTES, normalizeCurrentCollection, parseKnown, previousSavePath, type AccountCollection, type AccountSave, type AccountSaveReply, type AccountSelection, type SaveEconomy } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { ACCOUNT_BODY_BYTES, AccountSaveError, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof, type SaveFence } from '../account-save-store';
@@ -29,13 +29,16 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
  }
  /** The store's fence: every collection a write path keeps, the stored one of a select `account` included, fenced and checked again. */
  const storeFence=(viewOf:ViewOf):SaveFence=>c=>{const out=normalizeCurrentCollection(fenceCollection(c,viewOf));if(!out)throw new AccountSaveError('implausible');return out;};
+ /** `economy` of a read or changed poll reply, so the save choice can tell the player before it selects (#1347 T7). */
+ const economyOf=async():Promise<SaveEconomy>=>await economyLive(deps)?'live':'shadow';
  const replied=async(save:Promise<AccountSave>,viewOf:ViewOf|null):Promise<AccountSaveReply>=>({...(await save),economy:viewOf?'live':'shadow'});
  // Each route under the current and the previous prefix; app.ts answers the previous one 426 while the economy is live.
  const both=(path:string):string[]=>[path,previousSavePath(path)];
- for(const path of both(ROUTES.accountSavesRead.path))app.get(path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,(proof,device)=>deps.store.accounts.read(proof,device));});
+ for(const path of both(ROUTES.accountSavesRead.path))app.get(path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>({...(await deps.store.accounts.read(proof,device)),economy:await economyOf()}));});
  for(const path of both(ROUTES.accountSavesPoll.path))app.get(path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>{
   const known=parseKnown(req.query);if(!known)return reply.code(400).send({error:'collection'});
-  return deps.store.accounts.poll(proof,device,known);
+  const polled=await deps.store.accounts.poll(proof,device,known);
+  return 'unchanged' in polled?polled:{...polled,economy:await economyOf()};
  });});
  for(const path of both(ROUTES.accountSavesSelect.path))app.post(path,options,async(req,reply)=>run(req,async(proof,device)=>{
   const body=req.body as Partial<AccountSelection>|null;tooMany(body?.local);
