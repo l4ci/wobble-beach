@@ -11,8 +11,11 @@ afterAll(async()=>{await pool.end();});
 authStoreContract('postgres',async()=>{await pool.query('TRUNCATE accounts CASCADE');return pgAuthStore(pool);},()=>pgStore(pool).deletions);
 describe('223 additive ownership and token lifecycle',()=>{
  it('invalidates ownerless grants when upgrading an old SQL backup while preserving activated account roles',async()=>{
-  const database='wobble_legacy_auth_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);
-  const url=new URL(process.env.DATABASE_URL!);url.pathname='/'+database;const legacy=createPool(url.toString());
+  // A throwaway schema, not a throwaway database: DROP DATABASE forces a cluster-wide checkpoint that flushes every
+  // dirty buffer the earlier test files left, which took up to 15 s under load (#1493). search_path holds only this
+  // schema, so migrate() and the stores see nothing of the suite's own tables.
+  const schema='wobble_legacy_auth_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE SCHEMA ${schema}`);
+  const url=new URL(process.env.DATABASE_URL!);url.searchParams.set('options',`-c search_path=${schema}`);const legacy=createPool(url.toString());
   try{
    // Materialize the pre-fix schema, as restored from an old SQL snapshot.
    const {readFile}=await import('node:fs/promises');
@@ -27,7 +30,7 @@ describe('223 additive ownership and token lifecycle',()=>{
    expect(await pgAuthStore(legacy).accountByEmail('admin@example.com')).toEqual({accountId:a.id,isAdmin:true,email:'admin@example.com'});
    // Migration 009 drops grants that carry no browser binding.
    expect((await legacy.query("SELECT 1 FROM account_login_grants WHERE token_hash='owned'")).rowCount).toBe(0);
-  }finally{await legacy.end();await pool.query(`DROP DATABASE ${database} WITH (FORCE)`);}
+  }finally{await legacy.end();await pool.query(`DROP SCHEMA ${schema} CASCADE`);}
  });
 
  it('owns grants before confirmation without registering the email or exposing role administration',async()=>{
