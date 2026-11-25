@@ -9,13 +9,19 @@ import { economyReply } from '../src/routes/economy';
 import { openEconomyAtBoot } from '../src/economy-cutover';
 import type { LedgerEntry } from '../src/ledger';
 import type { Outcome } from '../src/match-store';
+import type { QuestState } from '../../../src/config/quests';
+import { finishedOf, profileBody, questClient, statsBody, ZONE } from './quest-fixtures';
+import { input as questInput, limits as questLimits, ok as questOk, ticket as questTicket } from './quest-ledger-contract';
 
 // The economy cutover (#1347 plan T1, #1518): the switch opens each synced profile once with its save values, and the read is
 // live only with an open epoch AND the env set. Runs on memory (economy-cutover.test.ts) and PostgreSQL in a throwaway schema
 // (economy-cutover.int.test.ts).
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
-/** A raw shadow row of (account, profile), as an earlier settlement booked it; the balance row moves with it except for `held`. */
-export interface ShadowRow { source: 'match' | 'level' | 'held'; gold: number; xp: number }
+/**
+ * A raw shadow row of (account, profile), as an earlier settlement booked it; the balance row moves with it except for `held`.
+ * A `quest` row is a settlement's quest booking before #1501 (no request id), under its receipt `ticketId`.
+ */
+export interface ShadowRow { source: 'match' | 'level' | 'held' | 'quest'; gold: number; xp: number; ticketId?: string }
 export interface CutoverRig {
   f: Harness;
   book(accountId: string, profileId: string, rows: ShadowRow[]): Promise<void>;
@@ -236,6 +242,77 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1234 });
       expect((await f.store.ledger.entries(me)).filter(e => e.source === 'purchase')).toEqual([]);
       expect(await buy('cap:rot', 'buy-new')).toMatchObject({ kind: 'ok' });
+    });
+  });
+
+  // #1531 (#1347 plan T5): before the switch the client pays quest gold itself. A quest the server shows as finished and
+  // unclaimed, but the snapshot shows as claimed, was paid by the client: the opening closes it with the receipt `opening` and
+  // no ledger row, so its claim books nothing. Quests run in 1970 here, as in the quest contract (`questClient`).
+  contractSuite(`1531 ${name} quests the snapshot already paid`, () => {
+    const AT = 300;
+    const questRows = async (f: Harness) => (await f.store.ledger.entries(f.proof.accountId)).filter(e => e.source === 'quest');
+    const claim = (f: Harness, profileId: string, questId: string, requestId: string) => f.store.quests.claim(f.proof, f.device, { profileId, questId, requestId, at: AT });
+    /** The save of `pid` whose quest state is the server's, with `claimed` paid by the client (receipt `quest:<id>`). */
+    const save = (pid: string, server: QuestState, claimed: readonly string[]): AccountCollection => {
+      const quests = JSON.parse(JSON.stringify(server)) as QuestState;
+      for (const q of [quests.daily, quests.weekly, ...quests.archived].flatMap(p => p.quests)) if (claimed.includes(q.id)) q.receipt = `quest:${q.id}`;
+      return [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 250 }, { key: `stats:${pid}`, body: { ...(statsBody(pid, ZONE) as object), quests }, updatedAt: 250 }];
+    };
+    /** A won bot ticket of `pid` issued at 100 and settled at 200: the server's state and its finished, unclaimed quests. */
+    const won = async (f: Harness, pid: string) => {
+      await store(f, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }]);
+      expect(await f.store.matches.issue(f.proof, f.device, questTicket('c1', 'bot', pid), questLimits)).toMatchObject({ kind: 'ok' });
+      await f.store.matches.commit(f.proof, f.device, 'c1', questInput(1, questOk('c1')));
+      const state = (await f.store.quests.state(f.proof.accountId, pid))!, done = finishedOf(state);
+      expect(done.length, 'finished quests').toBeGreaterThan(0);
+      return { state, done };
+    };
+
+    it('RED: a quest claimed in the snapshot gets the receipt opening and no ledger row; its claim books nothing and answers claimed', async () => {
+      const { f } = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      const { state, done } = await won(f, pid), paid = done[0]!;
+      await store(f, save(pid, state, [paid.id]));
+      await f.store.cutover.open(250);
+      const balance = await f.store.ledger.balance(me, pid);
+      const answer = await claim(f, pid, paid.id, 'r1');
+      expect((await questRows(f)).length, 'expected 0 quest rows after opening').toBe(0);
+      expect(answer).toEqual({ kind: 'claimed' });
+      expect(await f.store.ledger.balance(me, pid)).toEqual(balance);
+      const closed = (await f.store.quests.state(me, pid))!;
+      expect([closed.daily, closed.weekly].flatMap(p => p.quests).find(q => q.id === paid.id)!.receipt).toBe('opening');
+      // The other finished quests the snapshot shows as unclaimed are untouched.
+      for (const q of done.slice(1)) expect([closed.daily, closed.weekly].flatMap(p => p.quests).find(x => x.id === q.id)!.receipt).toBeUndefined();
+    });
+
+    it('a quest the snapshot shows as unclaimed stays claimable exactly once; a repeat books nothing', async () => {
+      const { f } = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      const { state, done } = await won(f, pid), q = done[0]!;
+      await store(f, save(pid, state, []));
+      await f.store.cutover.open(250);
+      expect(await f.store.quests.state(me, pid)).toEqual(state);
+      const before = (await f.store.ledger.balance(me, pid))!.gold;
+      expect(await claim(f, pid, q.id, 'u1')).toMatchObject({ kind: 'ok', claim: { questId: q.id, gold: q.gold } });
+      expect(await claim(f, pid, q.id, 'u2')).toEqual({ kind: 'claimed' });
+      expect((await questRows(f)).map(e => [e.ticketId, e.gold])).toEqual([[`quest:${q.id}`, q.gold]]);
+      expect((await f.store.ledger.balance(me, pid))!.gold).toBe(before + q.gold);
+    });
+
+    it('a quest with a settlement-time row (booked before #1501) stays unpayable, claimed in the snapshot or not', async () => {
+      const r = await make(), f = r.f, me = f.proof.accountId, pid = questClient.creditingProfile();
+      const { state, done } = await won(f, pid), q = done[0]!;
+      await r.book(me, pid, [{ source: 'quest', gold: q.gold, xp: 0, ticketId: `quest:${q.id}` }]);
+      await store(f, save(pid, state, []));
+      await f.store.cutover.open(250);
+      expect(await claim(f, pid, q.id, 'l1')).toEqual({ kind: 'claimed' });
+      expect((await questRows(f)).map(e => [e.ticketId, e.requestId ?? null])).toEqual([[`quest:${q.id}`, null]]);
+    });
+
+    it('the opening of a profile without a server quest state or without claimed quests writes no quest state', async () => {
+      const { f } = await make(), me = f.proof.accountId;
+      await store(f, FIXTURE);
+      await f.store.cutover.open(OPEN_AT);
+      expect(await f.store.quests.state(me, 'pa')).toBeNull();
+      expect(await f.store.quests.state(me, 'pc')).toBeNull();
     });
   });
 }

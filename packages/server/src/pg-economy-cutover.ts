@@ -2,6 +2,8 @@ import type pg from 'pg';
 import type { AccountCollection } from '@wobble/shared';
 import { liveProfiles, openingOf, type CutoverEpoch, type EconomyCutoverStore, type Opening } from './economy-cutover';
 import { freezeBaseline } from './pg-achievement-progress';
+import { closeQuestsAtOpening } from './pg-quest-ledger';
+import { snapshotClaims } from './quest-ledger';
 import { storedCollection } from './stored-save';
 
 interface EpochRow { epoch: number; opened_at: string; closed_at: string | null; boundary_id: string }
@@ -26,7 +28,8 @@ const openingRow = (r: OpeningRow): Opening => ({
  *      epoch afterwards (`bookSettled`), so a ticket issued before `opened_at` books `preopen`. Plain reads (the economy read)
  *      do not wait;
  *   3. epoch 1 with the boundary, one opening per live profile of every stored save, the balance rows replaced by the openings,
- *      and each profile's achievement baseline frozen (`freezeBaseline`).
+ *      and each profile's achievement baseline frozen (`freezeBaseline`) and the quests its snapshot already paid closed
+ *      (`closeQuestsAtOpening`, #1531).
  * A fault rolls all of it back: no epoch, so the API stays closed.
  */
 export function pgEconomyCutover(pool: pg.Pool): EconomyCutoverStore {
@@ -67,6 +70,7 @@ export function pgEconomyCutover(pool: pg.Pool): EconomyCutoverStore {
               'INSERT INTO ledger_balances(account_id, profile_id, gold, xp, gold_earned, reward_streak, reward_level, updated_at) VALUES($1, $2, $3, $4, $5, $6, $7, $8)',
               [save.account_id, profileId, v.gold, v.xp, v.goldEarned, v.rewardStreak, v.rewardLevel, at]);
             await freezeBaseline(client, save.account_id, profileId, baseline);
+            await closeQuestsAtOpening(client, save.account_id, profileId, snapshotClaims(collection, profileId), at);
             opened++;
           }
         }
