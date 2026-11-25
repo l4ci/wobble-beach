@@ -1,0 +1,54 @@
+import { afterEach } from 'vitest';
+import { ROUTES, routePath, type MatchTicket } from '@wobble/shared/protocol';
+import { buildApp, type AppDeps } from '../../../packages/server/src/app';
+import { memoryStore } from '../../../packages/server/src/memory-store';
+import { memoryAuthStore } from '../../../packages/server/src/auth-store';
+import { memoryLedgerStore } from '../../../packages/server/src/ledger';
+import { DECLARED, authDeps, fixtureOf, origin, request, submissionOf, type Account } from '../../../packages/server/test/match-http';
+import { heldAccount } from '../../../packages/server/test/economy-rig';
+import { CANONICAL_VERSION } from '@wobble/shared/match';
+import { createTicketClient, type TicketClient } from '../../../src/app/online/match-ticket';
+
+/** The server of #1346 on the memory store with a ledger, plus the fetch and ticket client a browser would hold. */
+const closers: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+
+export const ORIGIN = 'https://wobble-beach.gg';
+type App = Awaited<ReturnType<typeof buildApp>>;
+export type Held = Account & { id: string };
+
+/** `fetch` over `app.inject`, as the browser sends it: same-origin cookie and `Origin`. `fail` makes the call a network error. */
+export const fetchVia = (app: App, a: Account, hook?: { fail?(url: string, method: string): 'before' | 'after' | null }): typeof fetch => (async (input: string | URL | Request, init: RequestInit = {}) => {
+  const u = new URL(String(input)), method = init.method ?? 'GET';
+  const fault = hook?.fail?.(u.pathname, method) ?? null;
+  if (fault === 'before') throw new TypeError('network');
+  const res = await app.inject({
+    method: method as 'GET', url: u.pathname + u.search,
+    headers: { ...(init.headers as Record<string, string>), cookie: a.cookie, origin },
+    ...(init.body ? { payload: String(init.body) } : {}),
+  });
+  if (fault === 'after') throw new TypeError('network');
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(res.headers)) if (typeof v === 'string') headers.set(k, v);
+  return new Response(res.statusCode === 204 ? null : res.body, { status: res.statusCode, headers });
+}) as typeof fetch;
+
+export async function economyRig(opts: { economyLive: boolean; matches?: boolean }) {
+  let now = 10_000_000;
+  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger), auth = authDeps(memoryAuthStore(), () => now);
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: opts.matches ?? true, economyLive: opts.economyLive, now: () => now, newSeed: () => fixtureOf('bot-hard-win').seed, sweepMs: 0 } } as AppDeps);
+  closers.push(() => app.close());
+  const account = (name: string, ...ids: string[]): Promise<Held> => heldAccount(app, store, auth.token, name, ids, now);
+  const client = (a: Held, f: typeof fetch = fetchVia(app, a)): TicketClient =>
+    createTicketClient({ origin: ORIGIN, fetch: f, auth: { identity: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer } });
+  /** A bot ticket of `profileId` and the log of the recorded `bot-hard-win` match: what the client queues when it cannot upload. */
+  async function ticketAndLog(a: Held, profileId: string, name = 'bot-hard-win') {
+    const fx = fixtureOf(name);
+    const res = await app.inject({ method: 'POST', url: ROUTES.matchTicket.path, headers: { ...a.headers, 'content-type': 'application/json' }, payload: { ...request(fx), profileId, declared: DECLARED } });
+    const ticket = res.json() as MatchTicket;
+    return { ticket, submission: submissionOf(fx), fx, version: CANONICAL_VERSION };
+  }
+  const ledgerRows = async (a: Held) => (await store.ledger.entries(a.id));
+  const economyUrl = (id: string) => routePath(ROUTES.accountEconomy.path, { profileId: id });
+  return { app, store, now: () => now, advance: (ms: number) => { now += ms; }, account, client, ticketAndLog, ledgerRows, economyUrl };
+}

@@ -19,6 +19,8 @@ export const itScreens = {
   'screens.common.close': 'Chiudi',
   'screens.common.yourGold': 'Il tuo oro',
   'screens.common.gold': '{n} oro',
+  'screens.menu.goldPending': '+{n} in sospeso',
+  'screens.menu.resultNotBooked': 'Un risultato non è stato registrato',
   'screens.common.color': 'Colore',
   'screens.common.input': 'Comandi',
   'screens.common.country': 'Paese',

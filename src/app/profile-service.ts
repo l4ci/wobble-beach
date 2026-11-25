@@ -59,6 +59,16 @@ export interface ProfileServiceDeps {
   quests: Pick<Quests, 'activateQuestProfile' | 'settleQuestMatch'> & { quests: Pick<Quests['quests'], 'claim'> };
   /** Called after every profile save (rename, country, switch, create, delete); the public board entry follows from it. */
   boardChanged?: () => void;
+  /** The profile is gone from this device: results queued for it have no profile to book to (#1346). */
+  profileDeleted?: (profileId: string) => void;
+  /** The server's economy (#1346): while `live(profileId)` holds, no client path sets that profile's gold, XP or inventory. */
+  economy?: {
+    live(profileId: string): boolean;
+    /** The booked XP of a live profile; null when none is cached. */
+    xp?(profileId: string): number | null;
+    /** A profile became the active one: its economy is read again. */
+    activated?(profileId: string): void;
+  };
 }
 
 export type ProfileService = ReturnType<typeof createProfileService>;
@@ -71,6 +81,19 @@ export function createProfileService(d: ProfileServiceDeps) {
   const { reportSave, saveStatsOf } = d.persistence;
   const saveProfile = (): void => { d.persistence.saveProfile(); d.boardChanged?.(); };
   const { activateQuestProfile, settleQuestMatch } = d.quests;
+  /**
+   * Award guard (#1346): while the server's economy is live for `p`, a settlement still counts games, wins, points and achievement
+   * progress, but gold, XP and the inventory stay as they were: the server's ledger is the only writer of those numbers.
+   */
+  function keepServerEconomy<T>(p: Profile, st: ProfileStats, run: () => T): T {
+    if (!d.economy?.live(p.id)) return run();
+    const { gold, xp } = st, inventory = [...p.inventory];
+    const out = run();
+    st.gold = gold; st.xp = xp; p.inventory.splice(0, p.inventory.length, ...inventory);
+    return out;
+  }
+  /** Spending and claiming on a live profile wait for the server commands of slice 4 (#1346): until then nothing is paid or taken locally. */
+  const serverOwnsEconomy = (p: Profile): boolean => d.economy?.live(p.id) === true;
   // ---------- Profil, Statistiken, Erfolge ----------
   // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
   function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
@@ -92,6 +115,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     S.profile = p; saveProfile();
     applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
     activateQuestProfile();
+    if (p) d.economy?.activated?.(p.id);
   }
   /** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
   function refreshProfileButton(): void {
@@ -108,6 +132,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (!S.inputPreferences.deleted.includes(inputKey(gone.id))) S.inputPreferences.deleted.push(inputKey(gone.id));
     reportSave(repo.deleteInputSelection(gone.id));
     delete S.stats[gone.id]; reportSave(repo.deleteStats(gone.id));
+    d.profileDeleted?.(gone.id);
     S.coopProf = S.coopProf.map(id => id === gone.id ? null : id) as typeof S.coopProf;
     setActiveProfile(S.profiles[0] ?? null); return gone;
   }
@@ -263,7 +288,7 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /** Claim button (#1406): pays every open tier of `id` through the profile layer, saves the stats once and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */
   function claimAchievement(id: string): number {
-    const p = S.profile; if (!p) return 0;
+    const p = S.profile; if (!p || serverOwnsEconomy(p)) return 0;
     const st = statsOf(p), owned = ownedCounts(p.inventory), before = achTiers(st, owned);
     const gold = payAchievement(st, id, owned);
     if (gold <= 0) return 0;
@@ -281,6 +306,7 @@ export function createProfileService(d: ProfileServiceDeps) {
    */
   async function claimQuest(profileId: string, instanceId: string): Promise<number> {
     const p = profileById(profileId);
+    if (p && serverOwnsEconomy(p)) return 0;
     const owned = p ? ownedCounts(p.inventory) : undefined, before = p && owned ? achTiers(statsOf(p), owned) : undefined;
     const gold = await d.quests.quests.claim(profileId, instanceId);
     if (gold > 0 && p && owned && before) {
@@ -306,7 +332,7 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
   function buyItem(id: string): boolean {
-    const p = S.profile; if (!p) return false;
+    const p = S.profile; if (!p || serverOwnsEconomy(p)) return false;
     const seasons = itemSeasons(), status = buyStatus(p, statsOf(p), id, seasons);
     if (status.kind !== 'buyable') return refusePurchase(status, itemLabel(id));
     purchase(p, () => buy(p, statsOf(p), id, seasons));
@@ -316,7 +342,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
   /** Set purchase (#1282): one status check, the set price deducted once, every missing part added, one save; feedback like `buyItem`. */
   function buySet(id: string): boolean {
-    const p = S.profile, set = cosmeticSetById(id); if (!p || !set) return false;
+    const p = S.profile, set = cosmeticSetById(id); if (!p || !set || serverOwnsEconomy(p)) return false;
     const seasons = itemSeasons(), status = setBuyStatus(p, statsOf(p), set, seasons), name = t(cosmeticSetKey(id));
     if (status.kind !== 'buyable') return refusePurchase(status, name);
     purchase(p, () => buySetParts(p, statsOf(p), id, seasons));
@@ -325,7 +351,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   /** XP des Profils; Level und Ringfüllung werden daraus abgeleitet. */
-  function xpOf(p: Profile): number { return statsOf(p).xp; }
+  function xpOf(p: Profile): number { return d.economy?.xp?.(p.id) ?? statsOf(p).xp; }
 
   function secret(key: string, n = 1): void {
     if (!S.profile) return;
@@ -355,7 +381,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   const afkSettlement = createAfkSettlement({
     session: S, repo, hour: () => new Date().getHours(),
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
-    reportSave, saveProfile, announceUnlocks, refreshProfileButton,
+    reportSave, saveProfile, announceUnlocks, refreshProfileButton, keepServerEconomy,
   });
 
   /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
@@ -420,7 +446,8 @@ export function createProfileService(d: ProfileServiceDeps) {
     const views: [GameAwardView | null, GameAwardView | null] = [null, null];
     for (let i = 0; i < 2; i++) {
       const p = profiles[i], base = awards[i]; if (!p || !base) continue;
-      const settled = settleGame(statsOf(p), { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
+      const st = statsOf(p);
+      const settled = keepServerEconomy(p, st, () => settleGame(st, { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() }));
       saveStatsOf(p.id);
       if (settled.view?.levelItems) saveProfile();   // the milestone items are in the inventory now
       announceUnlocks(p.id, settled.unlocks);
@@ -436,7 +463,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms });
     if (tour.stage === 'done') {
       const first = podium(tour).first, awards = tournamentAwards(tour);
-      tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { recordTournament(st, first === i); applyAward(st, awards[i]); }); });
+      tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { recordTournament(st, first === i); keepServerEconomy(p, st, () => applyAward(st, awards[i])); }); });
     }
   }
 

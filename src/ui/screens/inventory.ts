@@ -1,4 +1,5 @@
 import { icon } from '../components/icon';
+import type { EconomyPorts } from '../contracts/economy';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
@@ -90,6 +91,8 @@ export interface InventoryHandle extends ScreenHandle { show(): void; readonly p
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface InventoryPorts {
+  /** The server's numbers while its economy is live (#1346). */
+  economy?: EconomyPorts;
   /** Optional catalog context for canonical UI-library samples. */
   catalog?: readonly Item[];
   router: Pick<ScreenRouter, 'show'>;
@@ -189,7 +192,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const sets = ownedSets();
     if (cat === SETS_TAB && !sets.length) cat = visibleCategories()[0];
     if (cat === SETS_TAB) {
-      $('inv-gold').textContent = String(s.stats[p.id]?.gold ?? 0);
+      $('inv-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id]?.gold ?? 0);   // the server's balance while its economy is live (#1346)
       legend.render();
       $('inv-buybar').hidden = true; footAction = null;
       renderChips(true);
@@ -201,7 +204,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       return;
     }
     const view = inventoryView({ profile: p, stats: s.stats[p.id], category: cat, picked, preview, seasons: ctx.query.itemSeasons?.(), catalog: ctx.catalog }, inventoryLabels());
-    $('inv-gold').textContent = String(view.gold);
+    $('inv-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? view.gold);
     legend.render();
     const { barTile, variants, buyBar: barView } = view;
     const bar = $('inv-buybar'); bar.hidden = barView.hidden;

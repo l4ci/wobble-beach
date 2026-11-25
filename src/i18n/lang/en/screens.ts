@@ -22,6 +22,8 @@ export const enScreens = {
   'screens.common.close': 'Close',
   'screens.common.yourGold': 'Your gold',
   'screens.common.gold': '{n} gold',
+  'screens.menu.goldPending': '+{n} pending',
+  'screens.menu.resultNotBooked': 'A result could not be booked',
   'screens.common.color': 'Color',
   'screens.common.input': 'Controls',
   'screens.common.country': 'Country',

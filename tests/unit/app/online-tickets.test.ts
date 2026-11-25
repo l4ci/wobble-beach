@@ -11,6 +11,14 @@ import type { NetMsg } from '../../../src/net/protocol';
 import type { ConnectOptions, PeerLink } from '../../../src/net/webrtc';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 import { handChannel } from '../net/fake-channel';
+import type { createMatchSeat } from '../../../src/app/online/match-ticket';
+
+// Every seat the service creates, with the deps it got: a test can play the seat's end without running the sim to frames.
+const seats = vi.hoisted(() => [] as Parameters<typeof createMatchSeat>[0][]);
+vi.mock('../../../src/app/online/match-ticket', async load => {
+  const real = await load<typeof import('../../../src/app/online/match-ticket')>();
+  return { ...real, createMatchSeat: (d: Parameters<typeof createMatchSeat>[0]) => { seats.push(d); return real.createMatchSeat(d); } };
+});
 
 // #1329: online matches take a server ticket (seat 0 issues, seat 1 joins) before the handshake; without the routes
 // (`MATCH_VERIFY` off: 404) or a signed-in account, the handshake is exactly the one from before.
@@ -47,14 +55,14 @@ function fakeLink() {
   };
 }
 
-function setup(tickets: TicketClient | undefined) {
+function setup(tickets: TicketClient | undefined, extra: Pick<Parameters<typeof createOnlineService>[0], 'account' | 'unsent'> = {}) {
   const attempts: { opts: ConnectOptions; resolve(l: PeerLink): void }[] = [];
   const sockets: FakeSignaling[] = [];
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
   const log = { info: vi.fn(), warn: vi.fn() };
   const svc = createOnlineService({
     app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2),
-    openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {}, tickets, log,
+    openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {}, tickets, log, ...extra,
     net: {
       connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>(resolve => { attempts.push({ opts, resolve }); }),
@@ -164,6 +172,32 @@ describe('guest: joins before welcome', () => {
     onlineMatch(t.app).tick({} as never);
     await vi.advanceTimersByTimeAsync(15_000);
     expect(tickets.status).toHaveBeenCalledWith('T1');
+  });
+
+  it('a log the server never took is queued under the account that held the seat when the match began', async () => {
+    let who: string | null = 'acc-A';
+    const unsent = vi.fn();
+    const tickets = fakeTickets(), t = setup(tickets, { account: () => who, unsent });
+    t.app.session.profile = { id: 'p1' } as never;
+    const link = await guestHello(t, { ticket: 'T1' });
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    expect(t.app.session.online.phase).toBe('playing');
+    who = 'acc-B';   // an account switch (or a sign-out) while the match runs
+    seats.at(-1)!.onUnsent!({ length: 1, body: 'AA', checksum: 0 });
+    expect(unsent).toHaveBeenCalledTimes(1);
+    expect(unsent.mock.calls[0]![0], 'expected the account captured at seat creation').toMatchObject({ accountId: 'acc-A', profileId: 'p1', ticketId: 'T1' });
+  });
+
+  it('a seat that began signed out queues nothing', async () => {
+    const unsent = vi.fn();
+    const tickets = fakeTickets(), t = setup(tickets, { account: () => null, unsent });
+    t.app.session.profile = { id: 'p1' } as never;
+    const link = await guestHello(t, { ticket: 'T1' });
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    seats.at(-1)!.onUnsent!({ length: 1, body: 'AA', checksum: 0 });
+    expect(unsent).not.toHaveBeenCalled();
   });
 
   it('a joined ticket whose seed differs from hello gets no seat: the match plays unverified', async () => {

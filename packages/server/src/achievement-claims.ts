@@ -1,14 +1,16 @@
 import type { AccountCollection } from '@wobble/shared';
-import { ACH_TIERS, achTier, achTierGold, decodeProfiles, decodeStats, ownedCounts } from '@wobble/shared/match';
+import { ACH_TIERS, achTierGold } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { EMPTY_BALANCE, type LedgerEntry, type LedgerPost } from './ledger';
 import { holdsProfile } from './match-store';
+import { baselineClaimed, reachedTier, type AchievementBaseline, type ProgressRow } from './achievement-progress';
 
 /**
  * Achievement claims on the server (#1409): a command (profile, achievement, tier, request id) that books the tier's gold from
  * the shared tier table (`ACH_TIERS`, `achTierGold`) as one `achievement` ledger entry, once per (profile, achievement, tier),
- * when the profile's stored documents reach the tier. Shadow: nothing reads it yet and the client stays authoritative.
- * The server trusts the uploaded statistics here; whether it should at the cutover is the open question of #1409.
+ * when the server's own facts reach the tier (#1481, option A): the baseline frozen at the cutover plus the counters of verified
+ * tickets settled since, and for wardrobe and sets the baseline inventory plus booked purchases (`achievement-progress.ts`).
+ * The statistics the client uploads are never read. Shadow: nothing reads it yet and the client stays authoritative.
  */
 export interface ClaimInput { profileId: string; id: string; tier: number; requestId: string; at: number }
 export interface Claim { requestId: string; profileId: string; id: string; tier: number; gold: number; bookedAt: number }
@@ -19,24 +21,21 @@ export type ClaimResult =
 export interface AchievementClaimStore {
   /** Books the tier once per (account, request id) and once per (profile, achievement, tier); every refusal books nothing. */
   claim(proof: AccountProof, device: string, input: ClaimInput): Promise<ClaimResult>;
+  /** The profile's baseline and server counters (#1481); both null before anything was counted or frozen. */
+  progress(accountId: string, profileId: string): Promise<ProgressRow>;
+  /**
+   * The cutover's step (#1347) for one profile: stores `baseline` once and resets the counters, which from then on count on top
+   * of it (the uploaded statistics already hold every match before the cutover). False when a baseline exists: it never moves.
+   */
+  freezeBaseline(accountId: string, profileId: string, baseline: AchievementBaseline): Promise<boolean>;
 }
 
 /** The ledger key of a tier: the unique key (receipt, account, profile, source) pays it once. */
 export const claimReceipt = (id: string, tier: number): string => `achievement:${id}:${tier}`;
 
-/**
- * The tier of achievement `id` that `profileId` reached by the account's stored documents: the statistics of `stats:<id>` and,
- * for an inventory achievement, the inventory of `profile:<id>`. A missing document reads as a fresh profile; 0 for an unknown id.
- */
-export function reachedTier(collection: AccountCollection | undefined, profileId: string, id: string): number {
-  const a = ACH_TIERS.find(x => x.id === id);
-  if (!a) return 0;
-  const body = (key: string): unknown => collection?.find(d => d.key === key)?.body ?? null;
-  const statsBody = body(`stats:${profileId}`), profileBody = body(`profile:${profileId}`);
-  const stats = decodeStats(statsBody === null ? null : JSON.stringify(statsBody));
-  const profile = a.fromInventory && profileBody !== null ? decodeProfiles(JSON.stringify([profileBody]), null, () => profileId).profiles[0] : undefined;
-  return achTier(a, stats, ownedCounts(profile?.inventory ?? []));
-}
+/** The items the ledger booked as purchases of `profileId`, from the account's entries. */
+export const purchasedItems = (entries: readonly Pick<LedgerEntry, 'source' | 'profileId' | 'itemId'>[], profileId: string): string[] =>
+  entries.flatMap(e => (e.source === 'purchase' && e.profileId === profileId && e.itemId ? [e.itemId] : []));
 
 /** What a claim decision reads, all under the account's lock. */
 export interface ClaimState {
@@ -45,14 +44,15 @@ export interface ClaimState {
   holdsProfile: boolean;
   /** Whether the profile booked this tier before (under any request id). */
   booked: boolean;
-  /** Reads the reached tier from the stored documents; called only when the decision gets that far. */
-  reached: () => number;
+  /** Reads the server's facts of the profile (`ProgressRow` and its booked purchases); called only when the decision gets that far. */
+  facts: () => { row: ProgressRow; purchased: readonly string[] };
 }
 
 /**
  * The decision, in this order: a repeat of a booked request id answers the booking (or `request-reused` for another profile,
  * achievement or tier, or a request id a purchase booked); then the profile, the achievement and tier, the gold (an unpaid
- * achievement books nothing), a tier booked before, the stored documents. Shared by both stores so they cannot disagree.
+ * achievement books nothing), a tier booked before or claimed before the cutover (its gold is in the opening balance), the
+ * server's facts. Shared by both stores so they cannot disagree.
  */
 export function decideClaim(input: ClaimInput, state: ClaimState): ClaimResult {
   const { prior } = state;
@@ -64,7 +64,9 @@ export function decideClaim(input: ClaimInput, state: ClaimState): ClaimResult {
   const gold = achTierGold(a, input.tier);
   if (gold <= 0) return { kind: 'unpaid' };
   if (state.booked) return { kind: 'claimed' };
-  if (state.reached() < input.tier) return { kind: 'unreached' };
+  const { row, purchased } = state.facts();
+  if (baselineClaimed(row, input.id, input.tier)) return { kind: 'claimed' };
+  if (reachedTier(row, purchased, input.id) < input.tier) return { kind: 'unreached' };
   return { kind: 'ok', claim: { requestId: input.requestId, profileId: input.profileId, id: input.id, tier: input.tier, gold, bookedAt: input.at } };
 }
 
@@ -78,6 +80,9 @@ export function claimOf(e: Pick<LedgerEntry, 'ticketId' | 'requestId' | 'profile
   return m && e.requestId ? { requestId: e.requestId, profileId: e.profileId, id: m[1]!, tier: Number(m[2]), gold: e.gold, bookedAt: e.bookedAt } : null;
 }
 
+/** What the memory claim store reads and writes of the memory progress store (`memoryAchievementProgress`). */
+export interface ProgressRows { read(accountId: string, profileId: string): ProgressRow; freeze(accountId: string, profileId: string, baseline: AchievementBaseline): boolean }
+
 /** In-memory twin of `pgAchievementClaimStore`: one synchronous step over the ledger, so two claims cannot interleave. */
 export function memoryAchievementClaimStore(
   authorize: (proof: AccountProof, device: string) => void,
@@ -85,8 +90,11 @@ export function memoryAchievementClaimStore(
   collectionOf: (accountId: string) => AccountCollection | undefined,
   ledger: { post: LedgerPost },
   economyVersion: number,
+  progress: ProgressRows,
 ): AchievementClaimStore {
   return {
+    async progress(accountId, profileId) { return progress.read(accountId, profileId); },
+    async freezeBaseline(accountId, profileId, baseline) { return progress.freeze(accountId, profileId, baseline); },
     async claim(proof, device, input) {
       const pending = wait();
       if (pending) await pending;
@@ -99,7 +107,7 @@ export function memoryAchievementClaimStore(
           prior: priorEntry ? (priorEntry.source === 'achievement' && claimOf(priorEntry)) || 'taken' : null,
           holdsProfile: holdsProfile(collection, input.profileId),
           booked: mine.some(e => e.profileId === input.profileId && e.ticketId === receipt),
-          reached: () => reachedTier(collection, input.profileId, input.id),
+          facts: () => ({ row: progress.read(me, input.profileId), purchased: purchasedItems(entries, input.profileId) }),
         });
         if (result.kind !== 'ok' || priorEntry) return { result };
         const b = balance ?? EMPTY_BALANCE, gold = result.claim.gold;

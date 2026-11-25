@@ -1,4 +1,5 @@
 import { overlayHeadHtml } from '../components/gold-chip';
+import type { EconomyPorts } from '../contracts/economy';
 import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { drawItemThumb } from '../../render/skins/thumbnail';
@@ -64,6 +65,8 @@ export interface ShopHandle extends ScreenHandle { open(tab?: ShopTab): void }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ShopPorts {
+  /** The server's numbers while its economy is live (#1346). */
+  economy?: EconomyPorts;
   query?: Partial<Pick<SessionQuery, 'itemSeasons' | 'itemSeasonRemaining' | 'blobColor'>>;
   /** Optional catalog context for library samples; production uses ITEMS. */
   catalog?: readonly Item[];
@@ -182,7 +185,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   function render(focus: ShopFocus | null = focusBefore()): void {
     title();
     const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; $('shop-foot').hidden = true; return; }
-    $('shop-gold').textContent = String(s.stats[p.id].gold);
+    $('shop-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id].gold);   // the server's balance while its economy is live (#1346)
     legend.render();
     // Emptied categories lose their chip; an emptied active one hands over to its neighbour (#1121).
     const visible = shopTabs(p.inventory, seasons(), ctx.catalog, ctx.sets?.list), shown = nextShopTab(tab, visible);

@@ -20,6 +20,8 @@ export const frScreens = {
   "screens.common.close": "Fermer",
   "screens.common.yourGold": "Ton or",
   "screens.common.gold": "{n} or",
+  "screens.menu.goldPending": "+{n} en attente",
+  "screens.menu.resultNotBooked": "Un résultat n'a pas pu être enregistré",
   "screens.common.color": "Couleur",
   "screens.common.input": "Commandes",
   "screens.common.country": "Pays",

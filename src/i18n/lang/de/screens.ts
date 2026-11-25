@@ -20,6 +20,8 @@ export const deScreens = {
   'screens.common.close': 'Schließen',
   'screens.common.yourGold': 'Dein Gold',
   'screens.common.gold': '{n} Gold',
+  'screens.menu.goldPending': '+{n} offen',
+  'screens.menu.resultNotBooked': 'Ein Ergebnis wurde nicht gebucht',
   'screens.common.color': 'Farbe',
   'screens.common.input': 'Eingabe',
   'screens.common.country': 'Land',

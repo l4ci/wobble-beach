@@ -20,6 +20,8 @@ export const daScreens = {
   'screens.common.close': "Luk",
   'screens.common.yourGold': "Dit guld",
   'screens.common.gold': "{n} guld",
+  'screens.menu.goldPending': "+{n} afventer",
+  'screens.menu.resultNotBooked': "Et resultat kunne ikke bogføres",
   'screens.common.color': "Farve",
   'screens.common.input': "Styring",
   'screens.common.country': "Land",

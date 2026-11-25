@@ -4,6 +4,7 @@ import { withAccountTransaction, withAccountsTransaction } from './pg-account-tr
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, isConnectionFault, isLockConflict } from './pg-ledger';
 import { creditQuests } from './pg-quest-ledger';
+import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
 import { endingOf, heldPair } from './ending-counts';
@@ -45,7 +46,8 @@ const seatAccounts = (r: { account_id: string; opponent_account_id: string | nul
  *      order, then the pair's row (keyed lower id first), each locked by its upsert,
  *   5. a ranked settlement only: both seats' rating rows in account-id order, FOR UPDATE (`rateSettled`, #1331),
  *   6. the seats' ledger balance rows in (account, profile) order (`bookSettled`, again `creditQuests`),
- *   7. the seats' quest state rows in (account, profile) order (`creditQuests`, #1345).
+ *   7. the seats' quest state rows in (account, profile) order (`creditQuests`, #1345),
+ *   8. the seats' achievement progress rows in (account, profile) order (`creditProgress`, #1481).
  * Step 2 is what the ledger's foreign keys to `accounts` take on insert. Taken after the ticket, it waited for the other seat's
  * request, which holds that account and waits for the ticket: a deadlock (#1343). KEY SHARE does not conflict with a request's
  * NO KEY UPDATE, so two seats' requests never wait on each other's account; only a deletion or a login (FOR UPDATE) makes step
@@ -139,6 +141,7 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
   if (p.result && p.status === 'settled') {
     await bookSettled(client, t, p.result, p.closedAt ?? now, idle, held !== null);
     await creditQuests(client, t, p.result, p.closedAt ?? now);
+    await creditProgress(client, t, p.result, p.closedAt ?? now, idle);
   }
 }
 /** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */

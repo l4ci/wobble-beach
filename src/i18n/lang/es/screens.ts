@@ -20,6 +20,8 @@ export const esScreens = {
   'screens.common.close': 'Cerrar',
   'screens.common.yourGold': 'Tu oro',
   'screens.common.gold': '{n} de oro',
+  'screens.menu.goldPending': '+{n} pendiente',
+  'screens.menu.resultNotBooked': 'No se pudo registrar un resultado',
   'screens.common.color': 'Color',
   'screens.common.input': 'Controles',
   'screens.common.country': 'País',

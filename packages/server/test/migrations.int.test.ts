@@ -600,3 +600,36 @@ describe('migration 032 (held match gold, #1445)', () => {
     await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','t1','held',5,0,1,3)", [acc]);
   });
 });
+
+describe('migration 033 (achievement progress)', () => {
+  it('only adds its table and two ticket indexes: earlier rows stay, a second run applies nothing, the checks hold and rows go with the account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo(files[files.indexOf('033_achievement_progress.sql') - 1]!);
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('p@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('t1',$1,'p1','bot','{}',1,'v',1,2,'{}','{}')", [acc]);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const before = await tables(), tickets = (await pool.query('SELECT * FROM match_tickets')).rows;
+
+    expect(await upTo('033_achievement_progress.sql')).toEqual(['033_achievement_progress.sql']);
+    expect((await tables()).filter(t => !before.includes(t))).toEqual(['achievement_progress']);
+    expect((await pool.query('SELECT * FROM match_tickets')).rows).toEqual(tickets);
+    expect((await pool.query("SELECT indexname FROM pg_indexes WHERE tablename='match_tickets' AND indexname LIKE '%profile_issued' ORDER BY 1")).rows.map(r => r.indexname))
+      .toEqual(['match_tickets_opponent_profile_issued', 'match_tickets_profile_issued']);
+    expect(await upTo('033_achievement_progress.sql')).toEqual([]);
+
+    const row = (counters: string | null, through: number | null, throughId: string | null, baseline: [string, string, string, number] | null) => pool.query(
+      'INSERT INTO achievement_progress(account_id,profile_id,counters,counted_through,counted_through_id,baseline_stats,baseline_inventory,baseline_claims,baseline_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1)',
+      [acc, `p${Math.random()}`, counters, through, throughId, ...(baseline ?? [null, null, null, null])]);
+    await row(null, null, null, null);
+    await row('{"games":1}', 5, 't1', null);
+    await row(null, null, null, ['{}', '[]', '{}', 3]);
+    await expect(row('{"games":1}', null, null, null)).rejects.toThrow(/achievement_progress_counters/);
+    await expect(row(null, 5, 't1', null)).rejects.toThrow(/achievement_progress_counters/);
+    await expect(row('{"games":1}', 5, null, null)).rejects.toThrow(/achievement_progress_counters/);
+    await expect(row(null, null, null, ['{}', '[]', '{}', null as unknown as number])).rejects.toThrow(/achievement_progress_baseline/);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM achievement_progress')).n).toBe(0);
+  });
+});

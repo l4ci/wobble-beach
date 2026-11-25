@@ -33,7 +33,7 @@ interface OnlineInputs {
   menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: DestinationState };
-  account: Pick<AccountGroup, 'matchTickets' | 'rating'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'rating'>;
 }
 
 /** Online area: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
@@ -58,6 +58,9 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
     signalUrl: debug.signalUrl || signalUrlFor(location),
     ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
+    account: () => h.account.identity.view.session?.accountId ?? null,
+    unsent: e => h.account.resultQueue?.enqueue(e),
+    seatClosed: id => { void h.account.economy?.refresh(id); },
     rated: step => h.account.rating.handOver(step),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
