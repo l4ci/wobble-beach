@@ -24,6 +24,7 @@ export const plScreens = {
   'screens.common.gold': "Złoto: {n}",
   'screens.menu.goldPending': "+{n} oczekuje",
   'screens.menu.resultNotBooked': "Nie udało się zaksięgować wyniku",
+  'screens.menu.offlineNoReward': 'Offline: ten mecz nie przyniesie nagrody',
   'screens.common.color': "Kolor",
   'screens.common.input': "Sterowanie",
   'screens.common.country': "Kraj",

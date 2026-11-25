@@ -5,6 +5,10 @@ import { createDebugSession } from '../debug-session';
 import { createDebugApi } from '../debug-hook';
 import { createGameOverHandler } from '../match-end';
 import { createLocalTickets } from '../local-tickets';
+import { podiumClaim } from '../tournament-podium';
+import { nextMatch as upcomingMatch } from '../../tournament/bracket';
+import { toast } from '../../ui/components/toast';
+import { t } from '../../i18n';
 import { declaredOf } from '../online/declared';
 import { createUrlNavigation } from '../navigation/url-navigation';
 import { createFxRng, randomFxSeed } from '../fx-rng';
@@ -60,7 +64,7 @@ interface MatchInputs {
   menu: Pick<MenuGroup, 'menu'>;
   input: Pick<InputGroup, 'inputApi' | 'frame'>;
   online: Pick<OnlineGroup, 'online'>;
-  account: Pick<AccountGroup, 'matchTickets' | 'identity'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
 }
 
@@ -69,7 +73,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const { app, S } = h.core.host;
   const { savePlayHistory } = h.core.persistence;
   const { startQuestMatch } = h.core.quests;
-  const { profileAt, rerollAfterQuit, refreshMenuBlobColor } = h.core.profiles;
+  const { profileAt, profileById, rerollAfterQuit, refreshMenuBlobColor } = h.core.profiles;
   const fxSeed = randomFxSeed();
   const fxRng = createFxRng(fxSeed);
   const seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
@@ -80,14 +84,27 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
   const navigation = navigationSlot.ref;
   const matchAdmissionSlot = late<() => boolean>('match admission');
-  // Signed-in bot matches take a server ticket (#1346, shadow); without an account client every start stays synchronous.
+  /**
+   * The profile on a side of the match a ticket is for. In a tournament `tour.cur` still names the last match until the next one
+   * starts, so a ticket asked for before that looks at the upcoming bracket match: the same one `nextMatch` makes current.
+   */
+  const seatProfile = (side: Side) => {
+    if (S.mode !== 'tournament') return profileAt(side);
+    const m = upcomingMatch(S.tour), slot = m ? (side === 0 ? m.a : m.b) : null;
+    return typeof slot === 'number' ? profileById(S.tour.players[slot]?.profileId) : null;
+  };
+  // Signed-in bot, 2p and tournament matches take a server ticket (#1346, shadow); without an account client every start stays synchronous.
   const tickets = createLocalTickets({
     client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
-    declared: () => { const p = profileAt(0); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
+    declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
+    // A log the server did not take goes to the result queue, which takes it only for a profile whose server economy is live (AC-6: switch off, nothing changes).
+    unsent: e => { const award = S.lastAwards[e.side]; h.account.resultQueue?.enqueue({ accountId: e.accountId, ticketId: e.ticketId, profileId: e.profileId, submission: e.submission, expiresAt: e.expiresAt, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } }); },
     log: { info: line => console.info(line), warn: line => console.warn(line) },
   });
   const session = createSessionFacade({
-    tickets,
+    tickets, seatProfile,
+    // D6: a match that starts offline earns nothing once the server owns the economy; said only for a profile whose economy is live.
+    offlineStart: () => { if ([0, 1].some(i => { const p = seatProfile(i as Side); return !!p && h.account.economy?.live(p.id); })) toast(t('screens.menu.offlineNoReward')); },
     app, deps: () => deps, navigation: () => navigation, game: G,
     rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
     matchStarted: mode => { recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },
@@ -111,7 +128,9 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
     rng: mathRng, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),
-    buzz, tourRecord, recordProfileGame, recordBotWatchTime,
+    buzz, recordProfileGame, recordBotWatchTime,
+    // A finished tournament registers the winner's podium (AC-7); only for someone signed in, nothing shown.
+    tourRecord: (winIdx, ms) => { tourRecord(winIdx, ms); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
     showInputAssignments: createShowInputAssignments({
       resetInput: () => h.input.inputApi.resetAll(), releasePointerLock, isTournament: () => S.mode === 'tournament', showTournamentUi: () => showTournamentUi(),

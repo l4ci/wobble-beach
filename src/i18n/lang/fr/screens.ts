@@ -22,6 +22,7 @@ export const frScreens = {
   "screens.common.gold": "{n} or",
   "screens.menu.goldPending": "+{n} en attente",
   "screens.menu.resultNotBooked": "Un résultat n'a pas pu être enregistré",
+  "screens.menu.offlineNoReward": "Hors ligne : ce match ne rapporte aucune récompense",
   "screens.common.color": "Couleur",
   "screens.common.input": "Commandes",
   "screens.common.country": "Pays",

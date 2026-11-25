@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { MatchTicket, MatchTicketStatus, MatchVerdict, VerifiedResult } from '@wobble/shared/protocol';
-import { createMatchSeat, STATUS_EVERY_MS, STATUS_READS_MAX, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
+import { createMatchSeat, createTicketClient, STATUS_EVERY_MS, STATUS_READS_MAX, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { IDLE } from '../../../src/sim/input-frame';
 
@@ -302,5 +302,29 @@ describe('the rating outcome', () => {
     const r = rig();
     await end(r);
     expect(r.onRating).not.toHaveBeenCalled();
+  });
+});
+
+describe('tournament registration client (#1346 AC-7)', () => {
+  const reg = { profileId: 'p0', matches: [{ ticketId: 'T1', winnerSide: 0 as const }] };
+  const clientFor = (res: { status: number; body: unknown }) => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json' } })));
+    const client = createTicketClient({ origin: 'https://x.test', fetch: fetchMock as unknown as typeof fetch, auth: { identity: () => ({ accountId: 'a', csrfToken: 'c' }), deviceToken: () => 'dev' } });
+    return { client, fetchMock };
+  };
+  it('posts the registration to /account/tournaments with the account headers and returns the reply', async () => {
+    const { client, fetchMock } = clientFor({ status: 200, body: { status: 'booked' } });
+    const reply = await client.register(reg);
+    expect(reply).toEqual({ ok: true, status: 200, body: { status: 'booked' } });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://x.test/account/tournaments');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual(reg);
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer dev', 'X-CSRF-Token': 'c' });
+  });
+  it('maps 409 unsettled and 422 refused to refusals, and a bad reply to bad-reply', async () => {
+    expect(await clientFor({ status: 409, body: { error: 'unsettled' } }).client.register(reg)).toMatchObject({ ok: false, status: 409, error: 'unsettled' });
+    expect(await clientFor({ status: 422, body: { error: 'refused' } }).client.register(reg)).toMatchObject({ ok: false, status: 422, error: 'refused' });
+    expect(await clientFor({ status: 200, body: { status: 'weird' } }).client.register(reg)).toMatchObject({ ok: false, error: 'bad-reply' });
   });
 });

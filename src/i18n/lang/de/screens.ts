@@ -22,6 +22,7 @@ export const deScreens = {
   'screens.common.gold': '{n} Gold',
   'screens.menu.goldPending': '+{n} offen',
   'screens.menu.resultNotBooked': 'Ein Ergebnis wurde nicht gebucht',
+  'screens.menu.offlineNoReward': 'Offline: Dieses Match bringt keine Belohnung',
   'screens.common.color': 'Farbe',
   'screens.common.input': 'Eingabe',
   'screens.common.country': 'Land',
