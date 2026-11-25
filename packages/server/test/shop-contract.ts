@@ -1,8 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import { CATALOGUE_VERSION } from '@wobble/shared/match';
+import { CATALOGUE_VERSION, setPrice } from '@wobble/shared/match';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
-import type { PurchaseInput } from '../src/shop';
+import type { PurchaseInput, SetPurchaseInput } from '../src/shop';
+import { catalogueItem } from '../src/catalogue';
 import { input, limits, ok, ticket } from './ledger-contract';
 
 // Shop purchases (#1344) booked in the shadow ledger: priced from the sale catalogue, once per request id, never twice per
@@ -15,6 +16,14 @@ export type Fund = (accountId: string, profileId: string, gold: number) => Promi
 export const SUMMER = Date.UTC(2026, 6, 1, 12);
 // A permanent pebble cap (60 gold) and a Halloween hat (shell, 110 gold, 25–31 October).
 export const CAP = 'cap:rot', CAP_PRICE = 60, WITCH = 'witchhat', WITCH_PRICE = 110;
+/** 2026-12-15 12:00 UTC: winter everywhere, the season of every set's parts. */
+export const WINTER = Date.UTC(2026, 11, 15, 12);
+/** The santa set and its parts in set order. */
+export const SANTA = 'santa', SANTA_PARTS = ['santahat', 'santabeard', 'santaoutfit'] as const;
+/** The set price of `parts` from their single catalogue prices: the client's rule. */
+export const setPriceOf = (parts: readonly string[]): number => setPrice(parts.map(id => catalogueItem(id)!.price));
+const buySet = (over: Partial<SetPurchaseInput> = {}): SetPurchaseInput =>
+  ({ profileId: 'p1', setId: SANTA, quoteVersion: CATALOGUE_VERSION, requestId: 's1', at: WINTER, ...over });
 const buy = (over: Partial<PurchaseInput> = {}): PurchaseInput =>
   ({ profileId: 'p1', itemId: CAP, quoteVersion: CATALOGUE_VERSION, requestId: 'r1', at: SUMMER, ...over });
 
@@ -131,6 +140,108 @@ export function shopContract(name: string, make: () => Promise<{ f: Harness; fun
       await l.deleteAllForAccount(me);
       expect(await l.entries(me)).toEqual([]);
       expect(await l.balance(me, 'p1')).toBeNull();
+    });
+
+    // #1511: a set purchase books every missing part at the set price, once per request id, in one step.
+    it('books every part of a set at the set price in one step; a repeat answers the same and books nothing', async () => {
+      const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 2000);
+      const price = setPriceOf(SANTA_PARTS);
+      const first = await s.purchaseSet(f.proof, f.device, buySet());
+      expect(first).toEqual({ kind: 'ok', purchase: { requestId: 's1', profileId: 'p1', setId: SANTA, items: [...SANTA_PARTS], price, bookedAt: WINTER } });
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ at: WINTER + 5000 }))).toEqual(first);
+      const bought = (await l.entries(me)).filter(e => e.source === 'purchase');
+      expect(bought.map(e => e.itemId)).toEqual([...SANTA_PARTS]);
+      expect(bought.every(e => e.profileId === 'p1' && e.ticketId === null && e.gold < 0 && e.xp === 0 && e.bookedAt === WINTER)).toBe(true);
+      expect(bought.reduce((n, e) => n + e.gold, 0)).toBe(-price);
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: 2000 - price });
+      expect((await l.profileEconomy(me, 'p1')).owned).toEqual([...SANTA_PARTS]);
+    });
+
+    it('charges a partly owned set the set price of its missing parts and adds only those', async () => {
+      const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 2000);
+      const hat = catalogueItem('santahat')!.price;
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'santahat', requestId: 'r0', at: WINTER }))).toMatchObject({ kind: 'ok' });
+      const missing = SANTA_PARTS.slice(1), price = setPriceOf(missing);
+      expect(await s.purchaseSet(f.proof, f.device, buySet())).toEqual({ kind: 'ok', purchase: { requestId: 's1', profileId: 'p1', setId: SANTA, items: missing, price, bookedAt: WINTER } });
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: 2000 - hat - price });
+      expect((await l.entries(me)).filter(e => e.source === 'purchase').map(e => e.itemId)).toEqual([...SANTA_PARTS]);
+    });
+
+    it('refuses a reused request id for another set, profile, item or command and books nothing', async () => {
+      const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1', 'p2');
+      await fund(me, 'p1', 2000);
+      await fund(me, 'p2', 2000);
+      expect(await s.purchaseSet(f.proof, f.device, buySet())).toMatchObject({ kind: 'ok' });
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ setId: 'elf' }))).toEqual({ kind: 'request-reused' });
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ profileId: 'p2' }))).toEqual({ kind: 'request-reused' });
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: CAP, requestId: 's1', at: WINTER }))).toEqual({ kind: 'request-reused' });
+      expect(await s.purchase(f.proof, f.device, buy({ requestId: 'r1', at: WINTER }))).toMatchObject({ kind: 'ok' });
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ setId: 'elf', requestId: 'r1' }))).toEqual({ kind: 'request-reused' });
+      expect((await l.entries(me)).filter(e => e.source === 'purchase')).toHaveLength(SANTA_PARTS.length + 1);
+      expect(await l.balance(me, 'p2')).toMatchObject({ gold: 2000 });
+    });
+
+    it('refuses a request id reused across the item and the set route for an item of a set, both directions', async () => {
+      const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 3000);
+      // Set first: its first part sits under the bare id, the others under derived keys.
+      expect(await s.purchaseSet(f.proof, f.device, buySet())).toMatchObject({ kind: 'ok' });
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: SANTA_PARTS[0], requestId: 's1', at: WINTER }))).toEqual({ kind: 'request-reused' });
+      // Item first: an item of a set whose other parts the profile does not own was no one-part set booking.
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'elfhat', requestId: 'r9', at: WINTER }))).toMatchObject({ kind: 'ok' });
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ setId: 'elf', requestId: 'r9' }))).toEqual({ kind: 'request-reused' });
+      expect((await l.entries(me)).filter(e => e.source === 'purchase')).toHaveLength(SANTA_PARTS.length + 1);
+    });
+
+    it('answers a one-part set booking and an item purchase of that last part alike under one request id (no marker tells them apart)', async () => {
+      const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 3000);
+      for (const [i, part] of SANTA_PARTS.slice(0, -1).entries()) expect(await s.purchase(f.proof, f.device, buy({ itemId: part, requestId: `r${i}`, at: WINTER }))).toMatchObject({ kind: 'ok' });
+      const last = SANTA_PARTS[SANTA_PARTS.length - 1]!, price = setPriceOf([last]);
+      const set = await s.purchaseSet(f.proof, f.device, buySet());
+      expect(set).toEqual({ kind: 'ok', purchase: { requestId: 's1', profileId: 'p1', setId: SANTA, items: [last], price, bookedAt: WINTER } });
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: last, requestId: 's1', at: WINTER }))).toEqual({ kind: 'ok', purchase: { requestId: 's1', profileId: 'p1', itemId: last, price, bookedAt: WINTER } });
+      expect((await l.entries(me)).filter(e => e.source === 'purchase')).toHaveLength(SANTA_PARTS.length);
+    });
+
+    it('refuses a stale quote, an unknown set, an unknown profile, short gold, out of season and a complete set; nothing is booked', async () => {
+      const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 100);
+      const before = await l.balance(me, 'p1'), entries = (await l.entries(me)).length;
+      for (const v of [CATALOGUE_VERSION - 1, CATALOGUE_VERSION + 1]) expect(await s.purchaseSet(f.proof, f.device, buySet({ quoteVersion: v }))).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ setId: 'nosuchset' }))).toEqual({ kind: 'not-for-sale' });
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ profileId: 'ghost' }))).toEqual({ kind: 'unknown-profile' });
+      expect(await s.purchaseSet(f.proof, f.device, buySet())).toEqual({ kind: 'short', missing: setPriceOf(SANTA_PARTS) - 100 });
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ at: SUMMER }))).toEqual({ kind: 'out-of-season' });
+      expect(await l.balance(me, 'p1')).toEqual(before);
+      expect(await l.entries(me)).toHaveLength(entries);
+      await fund(me, 'p1', 2000);
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ setId: 'elf', requestId: 'e1' }))).toMatchObject({ kind: 'ok' });
+      const after = await l.balance(me, 'p1'), booked = (await l.entries(me)).length;
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ setId: 'elf', requestId: 'e2' }))).toEqual({ kind: 'owned' });
+      expect(await l.balance(me, 'p1')).toEqual(after);
+      expect(await l.entries(me)).toHaveLength(booked);
+    });
+
+    it('books one of two concurrent purchases of one set, and one booking for one request id sent twice at once', async () => {
+      const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 5000);
+      const pair = await Promise.all([s.purchaseSet(f.proof, f.device, buySet({ requestId: 'a' })), s.purchaseSet(f.proof, f.device, buySet({ requestId: 'b' }))]);
+      expect(pair.map(r => r.kind).sort()).toEqual(['ok', 'owned']);
+      const same = await Promise.all([s.purchaseSet(f.proof, f.device, buySet({ setId: 'elf', requestId: 'c' })), s.purchaseSet(f.proof, f.device, buySet({ setId: 'elf', requestId: 'c' }))]);
+      expect(same[0]).toEqual(same[1]);
+      expect(same[0]).toMatchObject({ kind: 'ok' });
+      expect((await l.entries(me)).filter(e => e.source === 'purchase')).toHaveLength(SANTA_PARTS.length + 2);
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: 5000 - setPriceOf(SANTA_PARTS) - setPriceOf(['elfhat', 'elfoutfit']) });
     });
 
     // The real settlement path (ticket row, every seat's account, the balance row) against a purchase of the same profile, in

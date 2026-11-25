@@ -6,7 +6,7 @@ import { join } from 'node:path';
  * #1435 AC-1: the signed-in account services send through the one request adapter (`src/app/account-request.ts`)
  * and build no request themselves: no fetch, no auth or CSRF header, no credentials or cache mode.
  */
-const SERVICES = ['app/online/match-ticket.ts', 'app/board-entry.ts', 'app/leaderboard.ts'];
+const SERVICES = ['app/online/match-ticket.ts', 'app/board-entry.ts', 'app/leaderboard.ts', 'app/economy-service.ts'];
 const REQUEST_BUILDING = [/\bfetch\b/, /Authorization/, /Bearer/, /X-CSRF-Token/, /credentials\s*:/, /cache\s*:/, /requestDeadline/];
 
 describe('account services build no request (#1435)', () => {

@@ -10,5 +10,5 @@ export interface QuestUi {
   retry(profileId: string): Promise<void>;
   refresh(): Promise<void>;
   /** Pays the gold of a finished quest of the current period once; resolves with the gold once saved (0: nothing paid, e.g. after the reset, or the save failed). */
-  claim(profileId: string, instanceId: string): Promise<number>;
+  claim(profileId: string, instanceId: string, opts?: { unpaid?: boolean }): Promise<number>;
 }

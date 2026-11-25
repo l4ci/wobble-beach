@@ -76,12 +76,16 @@ test('headline fit: the in-game pause ribbon stays on screen at 360px, 450px and
   }
 });
 
-test('headline fit: running-tournament overlay headline (#t-title) is capped at 740x360 @desktop', async ({ page }) => {
+test('headline fit: running-tournament board ribbon stays inside 740x360 and is capped @desktop', async ({ page }) => {
   await boot(page, 'tournament', 740, 360);
   await openPlay(page); await page.click('[data-mode="tournament"]'); await page.click('#t-start');
   await page.evaluate(() => window.__tick(10)); await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);
-  expect(await fontOf(page, '#t-title')).toBeLessThanOrEqual(34);
+  // The bracket is a board (#1204 T7): its title is the board ribbon with a fixed size, not the scaled #t-title headline.
+  const ribbon = (await page.locator('#tour .ptitle').boundingBox())!;
+  expect(ribbon.y).toBeGreaterThanOrEqual(0);
+  expect(ribbon.y + ribbon.height).toBeLessThanOrEqual(360);
+  expect(await fontOf(page, '#tour .ptitle')).toBeLessThanOrEqual(34);
 });
 
 test('headline fit: boundary, the cap applies at 450px height and not at 451px @desktop', async ({ page }) => {

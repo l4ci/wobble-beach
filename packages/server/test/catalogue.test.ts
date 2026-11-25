@@ -4,8 +4,9 @@ import { COSMETIC_SETS, type CosmeticSet } from '../../../src/data/cosmetic-sets
 import { setOffer } from '../../../src/profile/cosmetic-sets';
 import { CATALOGUE_VERSION, ITEMS, FREE_ITEMS, COLOR_ITEMS, cosmeticById } from '../../../src/data/items';
 import { BALL_ITEMS } from '../../../src/data/balls';
-import { shopCategoryItems, SHOP_CATEGORIES } from '../../../src/profile/shop';
-import { catalogueItem, quote, quoteSet } from '../src/catalogue';
+import { buySet, shopCategoryItems, SHOP_CATEGORIES } from '../../../src/profile/shop';
+import type { Profile, ProfileStats } from '../../../src/config/types';
+import { catalogueItem, quote, quoteSet, setOfItem, splitSetPrice } from '../src/catalogue';
 
 // AC-4 (#1344): the server's catalogue is the client's, item for item and price for price, at the current version.
 const sold = new Set(SEASON_IDS.flatMap(s => SHOP_CATEGORIES.flatMap(c => shopCategoryItems(c, [s]).map(i => i.id))));
@@ -56,5 +57,41 @@ describe('server set quote', () => {
   it('quotes an unknown set as not for sale and any other version as stale', () => {
     expect(quoteSet('nosuchset', [], CATALOGUE_VERSION)).toEqual({ kind: 'not-for-sale' });
     for (const v of [CATALOGUE_VERSION - 1, CATALOGUE_VERSION + 1]) expect(quoteSet(COSMETIC_SETS[0]!.id, [], v)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+  });
+});
+
+// #1511 AC-4: the server books a set at what the client's `buySet` charges today, for every owned subset of every set.
+describe('server set price against the client buySet', () => {
+  const winter = activeSeasons(2026, 12, 1);
+  const subsets = (items: readonly string[]): string[][] => items.reduce<string[][]>((all, id) => [...all, ...all.map(s => [...s, id])], [[]]);
+
+  it('charges the gold and adds the parts that buySet does, for every subset short of the whole set', () => {
+    let cases = 0;
+    for (const set of COSMETIC_SETS) for (const owned of subsets(set.items).filter(s => s.length < set.items.length)) {
+      const p = { inventory: [...owned] } as unknown as Profile, st = { gold: 1_000_000 } as unknown as ProfileStats;
+      buySet(p, st, set.id, winter);
+      const q = quoteSet(set.id, owned, CATALOGUE_VERSION);
+      expect(q, `${set.id} owning ${owned.join()}`).toEqual({ kind: 'ok', price: 1_000_000 - st.gold, missing: p.inventory.slice(owned.length), seasons: expect.any(Array) });
+      cases++;
+    }
+    expect(cases).toBe(COSMETIC_SETS.reduce((n, s) => n + 2 ** s.items.length - 1, 0));
+  });
+
+  it('splits every set price over its missing parts: each part pays at least 1 gold, the parts sum to the set price', () => {
+    for (const set of COSMETIC_SETS) for (const missing of subsets(set.items).filter(s => s.length > 0)) {
+      const prices = missing.map(id => catalogueItem(id)!.price), q = quoteSet(set.id, set.items.filter(id => !missing.includes(id)), CATALOGUE_VERSION);
+      if (q.kind !== 'ok') throw new Error(set.id);
+      const shares = splitSetPrice(prices, q.price);
+      expect(shares.length, `${set.id} missing ${missing.join()}`).toBe(missing.length);
+      expect(shares.every(n => Number.isInteger(n) && n >= 1), `${set.id} missing ${missing.join()}`).toBe(true);
+      expect(shares.reduce((a, b) => a + b, 0)).toBe(q.price);
+    }
+  });
+
+  it('names one set per part, so a booked part names its set', () => {
+    const parts = COSMETIC_SETS.flatMap(s => s.items);
+    expect(new Set(parts).size).toBe(parts.length);
+    for (const set of COSMETIC_SETS) for (const id of set.items) expect(setOfItem(id)).toBe(set.id);
+    expect(setOfItem('cap:rot')).toBeNull();
   });
 });

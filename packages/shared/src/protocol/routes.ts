@@ -6,7 +6,7 @@ import { isAccountRating } from './rating';
 import { isLeaderboardReply } from './leaderboard';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
-import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest } from './shop';
+import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest, isShopSetPurchaseReply, isShopSetPurchaseRequest } from './shop';
 import { isEconomyReply } from './economy';
 import { isTournamentBracket, isTournamentBracketRequest, isTournamentRegistration, isTournamentRegistrationReply } from './tournament';
 import { isConnectFailureReport } from './connect-failure';
@@ -70,6 +70,8 @@ export const ROUTES = {
   questVisit: { method: 'POST', path: '/account/quests/visit', req: isQuestVisitRequest },
   /** A shop purchase booked in the shadow ledger (#1344); registered only with `MATCH_VERIFY=1`, like the match routes. */
   shopPurchase: { method: 'POST', path: '/account/shop/purchases', req: isShopPurchaseRequest, res: isShopPurchaseReply },
+  /** A set purchase (#1511): every missing part of a set at the set price, booked once per request id; registered with the item purchase. */
+  shopSetPurchase: { method: 'POST', path: '/account/shop/set-purchases', req: isShopSetPurchaseRequest, res: isShopSetPurchaseReply },
   /** One profile's server economy (#1346): `{ live: false }` alone until the server env `ECONOMY_LIVE=1`; registered with the match routes (`MATCH_VERIFY=1`). */
   accountEconomy: { method: 'GET', path: '/account/economy/:profileId', res: isEconomyReply },
   /** An achievement tier claim booked in the shadow ledger (#1409); registered only with `MATCH_VERIFY=1`, like the purchase. */

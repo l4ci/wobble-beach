@@ -3,7 +3,7 @@ import { KEYS } from '../../../src/storage/keys';
 import { isGuestKey } from '../../../src/storage/account-root';
 import { parseLocalKey } from '../../../src/storage/doc-keys';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
-import { readEconomyCache, readResultQueue, writeEconomyCache, writeResultQueue, type QueuedResult } from '../../../src/storage/account-economy';
+import { readEconomyCache, readEconomyCommands, readResultQueue, writeEconomyCache, writeEconomyCommands, writeResultQueue, type QueuedResult } from '../../../src/storage/account-economy';
 
 const memory = (): KeyValueStore & { map: Map<string, string> } => {
   const map = new Map<string, string>();
@@ -18,7 +18,8 @@ describe('device-local economy keys', () => {
   it('are never synced: neither a guest key nor a sync document key', () => {
     expect(KEYS.economy).toBe('bv.economy.v1');
     expect(KEYS.results).toBe('bv.results.v1');
-    for (const k of [KEYS.economy, KEYS.results]) {
+    expect(KEYS.economyCommands).toBe('bv.economyCommands.v1');
+    for (const k of [KEYS.economy, KEYS.results, KEYS.economyCommands]) {
       expect(isGuestKey(k)).toBe(false);
       expect(parseLocalKey(k)).toBeNull();
     }
@@ -64,5 +65,22 @@ describe('result queue', () => {
     const bad = [{ ...entry(), ticketId: 3 }, { ...entry({ ticketId: 't9' }), submission: { length: 0, body: 'x', checksum: 1 } }, { ...entry({ ticketId: 't8' }), state: 'done' }, null, entry({ ticketId: 't3' })];
     kv.set(KEYS.results, JSON.stringify({ version: 1, entries: bad }));
     expect(readResultQueue(kv).entries.map(e => e.ticketId)).toEqual(['t3']);
+  });
+});
+
+describe('economy commands', () => {
+  const entry = { accountId: 'a1', kind: 'shop' as const, profileId: 'p1', target: 'cap:rot', requestId: 'r1' };
+  it('round-trips and drops invalid entries; invalid data reads as empty', () => {
+    const kv = memory();
+    expect(readEconomyCommands(kv)).toEqual({ version: 1, entries: [] });
+    expect(writeEconomyCommands(kv, { version: 1, entries: [entry] })).toBe(true);
+    expect(readEconomyCommands(kv).entries).toEqual([entry]);
+    kv.set(KEYS.economyCommands, JSON.stringify({ version: 1, entries: [entry, { ...entry, kind: 'x' }, { ...entry, requestId: '' }, 'bad'] }));
+    expect(readEconomyCommands(kv).entries).toEqual([entry]);
+    for (const raw of ['not json', '[]', JSON.stringify({ version: 2, entries: [entry] })]) { kv.set(KEYS.economyCommands, raw); expect(readEconomyCommands(kv).entries).toEqual([]); }
+  });
+  it('reports a refused write', () => {
+    const kv = { ...memory(), set: () => { throw new Error('full'); } };
+    expect(writeEconomyCommands(kv, { version: 1, entries: [entry] })).toBe(false);
   });
 });

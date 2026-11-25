@@ -34,6 +34,7 @@ it('constructs an independent account group, retaining a consumed grant without 
     leaderboardScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render: vi.fn() },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
+    shop: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   };
   const inputs = { core, visits, menuScreens, profileScreens };
   const group = buildAccount(inputs);
@@ -69,6 +70,7 @@ it('binds the later views before identity activation and resumes a deferred admi
     leaderboardScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
+    shop: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   });
   await group.identity.confirm(); await group.identity.settled();
   expect(registered).toHaveBeenCalledOnce();
@@ -105,6 +107,7 @@ it('passes the current UI language to each login email request', async () => {
       leaderboardScreen: { el: { hidden: true }, render() {} },
       replays: { el: { hidden: true }, render() {} },
       saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
+      shop: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
     },
   });
   try {

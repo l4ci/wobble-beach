@@ -22,4 +22,6 @@ export const KEYS = {
   economy: 'bv.economy.v1',
   /** Match results waiting for the server (#1346); device-local, never synced. */
   results: 'bv.results.v1',
+  /** Economy commands sent or about to be sent, with their request ids (#1346 slice 4); device-local, never synced. */
+  economyCommands: 'bv.economyCommands.v1',
 } as const;

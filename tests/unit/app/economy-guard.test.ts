@@ -18,6 +18,7 @@ import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService } from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
+import { t } from '../../../src/i18n';
 
 const hostRng = seededRng(1);
 const app = createAppState({ createFxState, rng: hostRng });
@@ -121,7 +122,8 @@ describe('1346 award guard', () => {
     expect(await guarded.claimQuest(p.id, 'x')).toBe(0);
     expect(S.stats[p.id]).toEqual(before);
     expect(p.inventory).toEqual(inventory);
-    expect(toast).not.toHaveBeenCalled();
+    // Slice 4: the only message is the one that sets are not on sale while signed in (the server has no set route).
+    expect(vi.mocked(toast).mock.calls.map(([c]) => (typeof c === 'string' ? c : c.title))).toEqual([t('screens.shop.setsUnavailable')]);
     live = false;
     expect(guarded.buyItem('cap:rot')).toBe(true);
     expect(guarded.claimAchievement('wins')).toBe(70);
