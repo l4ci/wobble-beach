@@ -1,5 +1,5 @@
 import { CANONICAL_VERSION } from '../profile/canonical-match';
-import type { MatchDeclared, MatchRequestRules, MatchStoredRules, MatchSubmission, MatchTicketRequest, TournamentRegistration } from '@wobble/shared/protocol';
+import type { MatchDeclared, MatchRequestRules, MatchStoredRules, MatchSubmission, MatchTicketRequest, TournamentFormat, TournamentRegistration } from '@wobble/shared/protocol';
 import { encodeInputBody } from '../storage/input-body';
 import type { GameMode, RuleInputs } from '../config/rules';
 import { isTicketMode, type MatchTicketEnd, type MatchTicketGrant, type TicketMode } from '../game/session';
@@ -13,6 +13,9 @@ import { TICKETS_OFF_MS, type SeatLog, type SeatTimers, type TicketClient } from
  * for the server (AC-6): the first match after loading, and any start without a fitting ticket, runs exactly as without an
  * account. At game over the log is uploaded; the server re-simulates and books a shadow ledger row. Nothing the player sees
  * depends on it: the client economy stays authoritative until the cutover.
+ *
+ * A tournament's tickets belong to a server bracket (#1497): `openBracket` asks for it when the run starts, and a tournament
+ * request without its id asks for nothing, so a match of a run without a bracket stays unverified and the podium is not claimed.
  */
 
 /** A ticket request gets this long; past it the request counts as failed. */
@@ -25,8 +28,8 @@ export const SPARE_MAX_AGE_MS = 5 * 60_000;
 
 /** The profile on each side (null: a guest or a bot). Bot: `[profile, null]`; 2p and tournament need at least one profile, never the same on both. */
 export type SideProfiles = [string | null, string | null];
-/** What a match start asks for: its mode, rules and bot level, the scene frame now, the profile on each side. */
-export interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles }
+/** What a match start asks for: its mode, rules and bot level, the scene frame now, the profile on each side, a tournament's server bracket. */
+export interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; bracketId?: string }
 /** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, once per profile side. */
 export interface UnsentLocal { accountId: string; ticketId: string; profileId: string; side: 0 | 1; submission: MatchSubmission; expiresAt: number }
 /** Waits before the retries of a tournament registration that the server could not take yet (unsettled ticket, network, busy). */
@@ -42,6 +45,12 @@ export interface LocalTickets {
    * ticket of the next start with `req`.
    */
   take(req: LocalTicketRequest): MatchTicketGrant | null;
+  /**
+   * Asks for the server bracket of a tournament run of `players` entrants; resolves to its id, or null (guest, no client, the
+   * backoff window, no answer in time, a refusal). A failure backs off like a failed ticket.
+   * Never rejects, nothing is shown.
+   */
+  openBracket(format: TournamentFormat, players: number): Promise<string | null>;
   /** Fetches a ticket now for a start that follows later (the next tournament match), unless a fitting one waits or a request runs. */
   prime(req: LocalTicketRequest): void;
   /** True when the last attempt to get a ticket failed for being offline (no answer in time, a network error); a successful issue clears it. */
@@ -112,7 +121,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const base = { version: CANONICAL_VERSION, declared: d0, mode: req.mode, rules, level: req.level, initialFrame: req.initialFrame };
     const body: MatchTicketRequest = req.mode === 'bot'
       ? { ...base, ...(req.profiles[0] === null ? {} : { profileId: req.profiles[0] }) }
-      : { ...base, profiles: req.profiles, ...(d1 ? { declared1: d1 } : {}) };
+      : { ...base, profiles: req.profiles, ...(d1 ? { declared1: d1 } : {}), ...(req.mode === 'tournament' && req.bracketId ? { bracketId: req.bracketId } : {}) };
     const reply = await bounded(c.issue(body));
     if (!reply) { fail('no answer in time', true); return; }
     if (!reply.ok) { fail(String(reply.error ?? reply.status), reply.status === 0 && reply.error !== 'signed-out'); return; }
@@ -123,7 +132,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     } else log.warn(`match ticket ${t.id}: differs from the match, not used`);
   }
   function fetchNext(req: LocalTicketRequest): void {
-    if (!client || fetching || !wanted(req.mode)) return;
+    if (!client || fetching || !wanted(req.mode) || (req.mode === 'tournament' && !req.bracketId)) return;
     fetching = true;
     // `fetchOne` is async: a throw anywhere in it (even before its first await) becomes a rejection, caught here.
     track(fetchOne(client, req)
@@ -131,7 +140,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       .finally(() => { fetching = false; }));
   }
   const sameProfiles = (a: SideProfiles, b: SideProfiles): boolean => a[0] === b[0] && a[1] === b[1];
-  const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && sameProfiles(s.req.profiles, req.profiles)
+  const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameProfiles(s.req.profiles, req.profiles)
     && sameInputs(s.req.rules, req.rules) && deps.now() - s.at < SPARE_MAX_AGE_MS && s.account === deps.account() && s.declared === claimNow(req);
   /** The server did not take the log (no answer, network error, busy): hand it over once per profile side, under the account that took the ticket. */
   function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined): void {
@@ -140,6 +149,16 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       const profileId = t.profiles[side];
       if (profileId !== null) deps.unsent?.({ accountId: t.account, ticketId: end.id, profileId, side, submission, expiresAt: t.expiresAt });
     }
+  }
+  /** The bracket of a run: bounded like a ticket request, and any failure backs off like one. */
+  async function openOne(c: TicketClient, format: TournamentFormat, players: number): Promise<string | null> {
+    try {
+      const reply = await bounded(c.bracket({ format, players }));
+      if (!reply) { fail('bracket: no answer in time', true); return null; }
+      if (!reply.ok) { fail(`bracket: ${String(reply.error ?? reply.status)}`, reply.status === 0 && reply.error !== 'signed-out'); return null; }
+      wasOffline = false;
+      return reply.body.bracketId;
+    } catch (e) { fail(`bracket: ${e instanceof Error ? e.message : String(e)}`, true); return null; }
   }
   async function upload(end: MatchTicketEnd, t: Taken | undefined): Promise<void> {
     if (!client || end.frames.length === 0) return;
@@ -177,6 +196,12 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     prime(req) {
       if (fetching || (spare && fits(spare, req))) return;
       fetchNext(req);
+    },
+    openBracket(format, players) {
+      if (!client || !wanted('tournament')) return Promise.resolve(null);
+      const run = openOne(client, format, players);
+      track(run.then(() => undefined));
+      return run;
     },
     offline: () => wasOffline,
     ended(end) {

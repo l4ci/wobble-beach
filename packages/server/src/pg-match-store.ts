@@ -20,7 +20,7 @@ export interface Row {
   digest0: Buffer | null; digest1: Buffer | null; pending: VerifiedResult | null; reason: StoredTicket['reason']; detail: StoredTicket['detail'];
   issued_at: string; expires_at: string; closed_at: string | null; result_json: VerifiedResult | null;
   checkpoints: StoredTicket['checkpoints'] | null; ends: StoredTicket['ends'] | null; mutual: StoredTicket['mutual']; due_at: string | null;
-  joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
+  bracket_id: string | null; joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
 }
 export const rowTicket = (r: Row): StoredTicket => ({
   id: r.id, accountId: r.account_id, profileId: r.profile_id, opponentAccountId: r.opponent_account_id, ranked: r.ranked, opponentProfileId: r.opponent_profile_id,
@@ -31,7 +31,7 @@ export const rowTicket = (r: Row): StoredTicket => ({
   closedAt: r.closed_at === null ? null : Number(r.closed_at), result: r.result_json,
   checkpoints: r.checkpoints ?? [[], []], ends: r.ends ?? [null, null], mutual: r.mutual, dueAt: r.due_at === null ? null : Number(r.due_at),
   joinedAt: r.joined_at === null ? null : Number(r.joined_at), seen: r.seen ?? [null, null], received: r.received ?? [[], []], diverged: r.diverged, closing: r.closing,
-  evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at),
+  evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at), bracketId: r.bracket_id,
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
 const seatAccounts = (r: { account_id: string; opponent_account_id: string | null }): string[] =>
@@ -172,6 +172,13 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
     issue(proof, device, t, maxOpen) {
       return withAccountTransaction(pool, proof, device, async client => {
         for (const profile of [t.profileId, t.localSeat?.profileId ?? null]) if (profile !== null && !(await holdsProfile(client, proof.accountId, profile))) return { kind: 'unknown-profile' as const };
+        // A tournament ticket names an unpaid bracket of this account (#1497); the row is read FOR SHARE, so a registration paying it
+        // (FOR UPDATE, `pgTournamentStore`) and this issue never interleave. Both already hold the account row.
+        // Checked before the open-ticket cap, as the memory store does: a bad bracket reads the same at any count.
+        if (t.bracketId) {
+          const bracket = await client.query<{ paid_at: string | null }>('SELECT paid_at FROM tournament_brackets WHERE id=$1 AND account_id=$2 FOR SHARE', [t.bracketId, proof.accountId]);
+          if (t.mode !== 'tournament' || !bracket.rows[0] || bracket.rows[0].paid_at !== null) return { kind: 'unknown-bracket' as const };
+        }
         // The account row is locked by the transaction, so concurrent issues of one account count one after the other.
         // Local and online tickets have separate caps (`sameCap`).
         const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [proof.accountId, t.issuedAt, t.mode === 'online']);
@@ -180,10 +187,10 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         const seat = t.localSeat ? declaredCopy(t.localSeat.declared) : null;
         await client.query(
           `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,
-            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,bracket_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
           [t.id, proof.accountId, t.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt,
             JSON.stringify(declaredCopy(t.declared).loadout), JSON.stringify(declaredCopy(t.declared).questPeriod), t.ranked,
-            seat ? proof.accountId : null, t.localSeat?.profileId ?? null, seat && JSON.stringify(seat.loadout), seat && JSON.stringify(seat.questPeriod)]);
+            seat ? proof.accountId : null, t.localSeat?.profileId ?? null, seat && JSON.stringify(seat.loadout), seat && JSON.stringify(seat.questPeriod), t.bracketId ?? null]);
         return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
       });
     },
