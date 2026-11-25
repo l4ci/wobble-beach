@@ -11,8 +11,8 @@ import type { StoredTicket } from './match-store';
 /**
  * Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, the gold of the levels reached,
  * a shop purchase (#1344, negative gold), a completed quest (#1345; its `ticketId` is the quest receipt `quest:<instance id>`,
- * so the unique key pays it once) or a claimed achievement tier (#1409; receipt `achievement:<id>:<tier>`). `tournament` is
- * reserved for #1346, `held` for #1445 (match gold held for a flagged pair). The full reserved list: every migration that
+ * so the unique key pays it once), a claimed achievement tier (#1409; receipt `achievement:<id>:<tier>`) or a held ticket
+ * (#1445: the gold and XP the seat would have been paid, never paid). `tournament` is reserved for #1346. The full reserved list: every migration that
  * recreates `ledger_entries_source_check` (029 on) writes exactly these, so the migrations give the same check in any order.
  */
 export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held'] as const;
@@ -46,8 +46,8 @@ export interface LedgerStore {
   deleteAllForAccount(accountId: string): Promise<void>;
 }
 
-/** One profile's share of a settled ticket: its new entries and the balance they leave. */
-export interface SideBooking { accountId: string; profileId: string; entries: LedgerEntry[]; balance: LedgerBalance }
+/** One profile's share of a settled ticket: its new entries and the balance they leave (null: a held ticket leaves it as it is). */
+export interface SideBooking { accountId: string; profileId: string; entries: LedgerEntry[]; balance: LedgerBalance | null }
 
 export const EMPTY_BALANCE: LedgerBalance = { gold: 0, xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 };
 
@@ -62,8 +62,10 @@ export function economyOf(version: string): number | null {
  * (`settleVerified`, the client's rules) run on the seat's current balance, split into the base award of the ending, the
  * streak extra and the level gold. `idle`: the local two-player rule from the re-simulation (null for online tickets and
  * whenever the caller did not re-simulate). Nothing for a ticket of another economy version: this server has only its own rules.
+ * `held`: the suspicious-pair rule holds the ticket (#1445, `heldPair` in ending-counts.ts): each seat books one `held` row with
+ * the gold and XP it would have been paid, and its balance (streak and level included) stays as it is.
  */
-export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null): SideBooking[] {
+export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null, held = false): SideBooking[] {
   const economyVersion = economyOf(t.version);
   if (economyVersion !== ECONOMY_VERSION) return [];
   const seats = [[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const, out: SideBooking[] = [];
@@ -77,6 +79,7 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
     if (!s?.award) continue;
     const view = s.view, extraGold = view?.streakExtraGold ?? 0, extraXp = view?.streakExtraXp ?? 0, levelGold = view?.levelGold ?? 0;
     const entry = (source: LedgerSource, gold: number, xp: number): LedgerEntry => ({ ticketId: t.id, accountId, profileId, source, gold, xp, economyVersion, bookedAt: at });
+    if (held) { out.push({ accountId, profileId, entries: [entry('held', s.award.gold + levelGold, s.award.xp)], balance: null }); continue; }
     const entries = [entry(result.ending === 'afk' || result.ending === 'departure' ? result.ending : 'match', s.award.gold - extraGold, s.award.xp - extraXp)];
     if (extraGold || extraXp) entries.push(entry('streak', extraGold, extraXp));
     if (levelGold) entries.push(entry('level', levelGold, 0));
@@ -86,7 +89,7 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
 }
 
 /** Books a settled ticket inside the store's write (the ticket's transaction); a fault is reported, never thrown (shadow). */
-export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null): void }
+export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held?: boolean): void }
 
 const key = (accountId: string, profileId: string): string => `${accountId}\u0000${profileId}`;
 
@@ -103,12 +106,12 @@ export type LedgerPost = <T>(accountId: string, profileId: string, run: (entries
 export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & QuestBooker & { post: LedgerPost } {
   const balances = new Map<string, LedgerBalance>(), entries: LedgerEntry[] = [];
   return {
-    book(t, result, at, idle) {
+    book(t, result, at, idle, held = false) {
       try {
         // Computed in full before anything is written, so a fault leaves no half booking.
-        const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle)
+        const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held)
           .filter(b => !entries.some(e => e.ticketId === t.id && e.accountId === b.accountId && e.profileId === b.profileId));
-        for (const b of booked) { entries.push(...b.entries.map(e => ({ ...e }))); balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
+        for (const b of booked) { entries.push(...b.entries.map(e => ({ ...e }))); if (b.balance) balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
       } catch (e) { onError(e); }
     },
     bookQuest(accountId, profileId, receipt, gold, at) {

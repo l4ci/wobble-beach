@@ -52,6 +52,23 @@ describe('shadow ledger conformance: each fixture booked from its opening equals
   }
 });
 
+describe('1445 a held ticket: one held row per seat with what the seat would have been paid, the balance left as it is', () => {
+  for (const fx of fixtures.filter(f => f.rules.mode === 'online')) {
+    it(`${fx.name}: held gold and XP equal the booking's sums`, () => {
+      const o = outcomeOf(fx), result = verifiedOf(fx, o);
+      const t = { id: fx.name, version: CANONICAL_VERSION, rules: { ...fx.rules, level: fx.rules.level ?? 1 }, accountId: 'a0', profileId: 'p0', opponentAccountId: 'a1', opponentProfileId: 'p1' } as unknown as StoredTicket;
+      const opening = (a: string): LedgerBalance | null => { const open = fx.opening[a === 'a0' ? 0 : 1]; return open ? balanceOf({ ...newProfileStats(), ...open }) : null; };
+      const paid = bookingsOf(t, result, opening, 1), held = bookingsOf(t, result, opening, 1, null, true);
+      expect(held.map(b => b.accountId)).toEqual(paid.map(b => b.accountId));
+      for (const [k, b] of held.entries()) {
+        const sum = (key: 'gold' | 'xp') => paid[k]!.entries.reduce((n, e) => n + e[key], 0);
+        expect(b.entries, `${fx.name} ${b.accountId}`).toEqual([{ ticketId: fx.name, accountId: b.accountId, profileId: b.profileId, source: 'held', gold: sum('gold'), xp: sum('xp'), economyVersion: paid[k]!.entries[0]!.economyVersion, bookedAt: 1 }]);
+        expect(b.balance, `${fx.name} ${b.accountId} balance`).toBeNull();
+      }
+    });
+  }
+});
+
 describe('shadow ledger conformance through the match route', () => {
   async function setup() {
     let now = 10_000_000, seed = 1;
