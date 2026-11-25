@@ -27,9 +27,10 @@ export interface EconomyService {
 export type EconomyMode = 'local' | 'live' | 'offline';
 export type EconomyCommand =
   | { kind: 'shop'; profileId: string; itemId: string }
+  | { kind: 'set'; profileId: string; setId: string }
   | { kind: 'achievement'; profileId: string; id: string; tier: number }
   | { kind: 'quest'; profileId: string; questId: string };
-export type CommandReply = Res<'shopPurchase'> | Res<'achievementClaim'> | Res<'questClaim'>;
+export type CommandReply = Res<'shopPurchase'> | Res<'shopSetPurchase'> | Res<'achievementClaim'> | Res<'questClaim'>;
 /** `refused`: the server said no, with its `error` (`version` of a stale quote, `missing` gold of a short one). `offline`: not sent, or lost on the way: the same command may be sent again. `failed`: not booked, no news why. */
 export type CommandResult =
   | { kind: 'ok'; reply: CommandReply }
@@ -144,7 +145,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       if (inFlight.has(cmd.profileId)) return { kind: 'busy' };
       if (offline()) return { kind: 'offline' };
       lastProfile = cmd.profileId;
-      const target = cmd.kind === 'shop' ? cmd.itemId : cmd.kind === 'quest' ? cmd.questId : `${cmd.id}:${cmd.tier}`;
+      const target = cmd.kind === 'shop' ? cmd.itemId : cmd.kind === 'set' ? cmd.setId : cmd.kind === 'quest' ? cmd.questId : `${cmd.id}:${cmd.tier}`;
       const same = (e: PendingCommand): boolean => e.accountId === session.accountId && e.kind === cmd.kind && e.profileId === cmd.profileId && e.target === target;
       inFlight.add(cmd.profileId);
       try {
@@ -162,15 +163,18 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
           writeEconomyCommands(deps.kv, left);
         };
         const requestId = entry.requestId;
+        const quoteVersion = deps.quoteVersion?.() ?? CATALOGUE_VERSION;
         const res = cmd.kind === 'shop'
-          ? await deps.api.send(ROUTES.shopPurchase, { body: { profileId: cmd.profileId, itemId: cmd.itemId, quoteVersion: deps.quoteVersion?.() ?? CATALOGUE_VERSION, requestId }, errorBody: true })
+          ? await deps.api.send(ROUTES.shopPurchase, { body: { profileId: cmd.profileId, itemId: cmd.itemId, quoteVersion, requestId }, errorBody: true })
+          : cmd.kind === 'set'
+            ? await deps.api.send(ROUTES.shopSetPurchase, { body: { profileId: cmd.profileId, setId: cmd.setId, quoteVersion, requestId }, errorBody: true })
           : cmd.kind === 'quest'
             ? await deps.api.send(ROUTES.questClaim, { body: { profileId: cmd.profileId, questId: cmd.questId, requestId }, errorBody: true })
             : await deps.api.send(ROUTES.achievementClaim, { body: { profileId: cmd.profileId, id: cmd.id, tier: cmd.tier, requestId }, errorBody: true });
         if (res.kind === 'signed-out') return { kind: 'failed' };
         heard(res.status);
         if (res.kind === 'ok') {
-          const guard: (v: unknown) => v is CommandReply = cmd.kind === 'shop' ? ROUTES.shopPurchase.res : cmd.kind === 'quest' ? ROUTES.questClaim.res : ROUTES.achievementClaim.res;
+          const guard: (v: unknown) => v is CommandReply = cmd.kind === 'shop' ? ROUTES.shopPurchase.res : cmd.kind === 'set' ? ROUTES.shopSetPurchase.res : cmd.kind === 'quest' ? ROUTES.questClaim.res : ROUTES.achievementClaim.res;
           const reply = guard(res.body) ? res.body : null;
           if (!reply) return { kind: 'failed' };
           forget();

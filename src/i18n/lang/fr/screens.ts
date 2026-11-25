@@ -264,8 +264,6 @@ export const frScreens = {
   "screens.shop.staleQuote": "Les prix ont changé. Recharge le jeu pour acheter.",
   "screens.shop.outOfSeason": "Cet objet n’est plus de saison.",
   "screens.shop.notBooked": "Non enregistré. Réessaie.",
-  "screens.shop.setsUnavailable": "Les packs ne s’achètent pas encore une fois connecté.",
-  "screens.shop.setsOff": "Pas en vente",
   "screens.shop.toastBought": "Acheté !",
   "screens.inv.note": "Enregistré immédiatement",
   "screens.inv.back": "← Retour",
