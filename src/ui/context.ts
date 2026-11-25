@@ -138,7 +138,7 @@ export interface UiActions {
   /** Sprache wechseln: speichert die Wahl, wirkt sofort auf alle Screens, Canvas-Texte und den Seitenkopf. Liefert true, wenn sich die Sprache wirklich geändert hat. */
   setLanguage(lang: Lang): Promise<boolean>;
   /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
-  buyItem(id: string): boolean;
+  buyItem(id: string): boolean | Promise<boolean>;
   resumeGame(): void;
   /** "ANPFIFF!" / "WEITER": resume when paused, else start a new game. */
   startMatch(): void;
@@ -178,7 +178,7 @@ export interface ProfileActions {
   /** Profil-Button (Farbe, Name, Flagge, Level-Badge) neu zeichnen; ohne Level im Puristen-Modus. */
   refreshButton(): void;
   /** Achievements (#1406): pays every open tier of achievement `id` to the active profile, saves its stats and toasts; returns the gold paid (0: nothing open). */
-  claimAchievement(id: string): number;
+  claimAchievement(id: string): number | Promise<number>;
   /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
   equip(id: string): void;
   /** Inventar: Item probeweise an der Menüfigur zeigen (nur Session, nie gespeichert, kein Besitz nötig). */

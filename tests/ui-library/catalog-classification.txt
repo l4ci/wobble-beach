@@ -307,3 +307,10 @@ weekly-event-probing composition
 weekly-event-purist composition
 weekly-event-supported composition
 weekly-event-unsupported composition
+shop-needs-connection composition
+shop-buy-pending composition
+shop-sets-unavailable composition
+stats-achievement-claim-offline composition
+quests-claim-offline composition
+wardrobe-needs-connection composition
+wardrobe-buy-pending composition

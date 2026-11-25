@@ -84,7 +84,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
     },
     rating: h.account.rating,
-    ...(economy ? { economy: { shown: id => economy.shown(id) } } : {}),
+    ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), busy: id => economy.busy(id) } } : {}),
     // The claim runs through the profile layer, which announces a lifetime-gold tier the quest gold crosses (#1408).
     quests: { ...quests, claim: claimQuest },
     recentUnlocks,

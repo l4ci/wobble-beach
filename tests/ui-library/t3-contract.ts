@@ -47,6 +47,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'stats-achievement-rows': ['row-locked', 'row-in-progress', 'row-done'],
   // #1406: claim button, tier amounts, unpaid lifetime gold, claim and focus hand-off; the pause preview never claims
   'stats-achievement-claim': ['row-claimable', 'tier-gold', 'unpaid', 'claimed', 'claim-focus', 'pause-no-claim'],
+  'stats-achievement-claim-offline': ['claim-offline'],
   // #1406: the home Achievements entry counts open rewards; none claimable, no badge
   'home-ach-claims': ['claims-open'],
   'home-gold-pending': ['gold-pending'],
@@ -66,6 +67,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'news-short': ['short-post'],
   // PR484: back button is a top .back.btn outside .actions
   'wardrobe-owned': ['owned', 'equipped', 'close-x'],
+  'wardrobe-needs-connection': ['needs-connection'], 'wardrobe-buy-pending': ['buy-pending'],
   'wardrobe-preview-purchase': ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
   'wardrobe-footer-states': ['footer-equipped', 'footer-owned', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive'],
   'wardrobe-colors': ['free:Orange', 'price:Pink', 'price:Gold'],
@@ -76,6 +78,8 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'shop-cat-eye-line': ['tab-eye-line', 'offer-eye-line', 'variants-bought', 'fully-owned-absent'],
   'shop-selected': ['selected-tile', 'footer-buy'], 'shop-too-expensive': ['too-expensive'],
   'shop-variants-bought': ['variants-bought', 'colour-choice'], 'shop-empty': ['all-bought'],
+  // #1346 slice 4: the server owns the economy.
+  'shop-needs-connection': ['needs-connection'], 'shop-buy-pending': ['buy-pending'], 'shop-sets-unavailable': ['sets-unavailable'],
 };
 /** Registry case id -> the live registry whose every member must be a declared state of that case. */
 export const REGISTRY_CASES = ['registry-colors', 'registry-balls', 'registry-items', 'registry-countries', 'registry-achievements', 'registry-devices'] as const;
