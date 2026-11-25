@@ -10,15 +10,18 @@ import type { StoredTicket } from './match-store';
 
 /**
  * Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, the gold of the levels reached,
- * a shop purchase (#1344, negative gold) or a completed quest (#1345; its `ticketId` is the quest receipt `quest:<instance id>`,
- * so the unique key pays it once).
+ * a shop purchase (#1344, negative gold), a completed quest (#1345; its `ticketId` is the quest receipt `quest:<instance id>`,
+ * so the unique key pays it once) or a claimed achievement tier (#1409; receipt `achievement:<id>:<tier>`). `tournament` is
+ * reserved for #1346, `held` for #1445 (match gold held for a flagged pair). The full reserved list: every migration that
+ * recreates `ledger_entries_source_check` (029 on) writes exactly these, so the migrations give the same check in any order.
  */
-export type LedgerSource = 'match' | 'afk' | 'departure' | 'streak' | 'level' | 'purchase' | 'quest';
+export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held'] as const;
+export type LedgerSource = typeof LEDGER_SOURCES[number];
 
 export interface LedgerEntry {
-  /** The settled ticket; null for a purchase. */
+  /** The settled ticket, or the receipt of a quest or achievement claim; null for a purchase. */
   ticketId: string | null;
-  /** A purchase's request id (unique per account) and the item it bought; absent on ticket entries. */
+  /** The request id of a purchase or claim (unique per account) and the item a purchase bought; absent on ticket entries. */
   requestId?: string;
   itemId?: string;
   accountId: string;

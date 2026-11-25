@@ -27,6 +27,9 @@ export interface ParticipantLabel { mark: ParticipantMark | null; text: string }
 
 const flagOf = (p: { country: string | null }): CountryCode => flagCode(p.country === null ? 'XX' : countryCode(p.country, 'XX'));
 
+/** The flag a human with this stored country shows; null (guest) and unknown countries show the neutral flag. */
+export const countryMark = (country: string | null): ParticipantMark => ({ kind: 'flag', code: flagOf({ country }) });
+
 /** The same label in two lines (the VS bar, #1441): mark + raw name, and the level or difficulty on its own, or null. */
 export interface ParticipantLines { mark: ParticipantMark | null; name: string; detail: string | null }
 

@@ -24,11 +24,14 @@ export interface LeaderboardRow {
   you: boolean;
 }
 
-/** The caller's own position. `listed` can rank beyond the top 100; the other states carry no rank. */
+/**
+ * The caller's own position. `listed` can rank beyond the top 100; the other states carry no rank. Every rated state says
+ * whether the rating is provisional, as the server decides it (#1438): the client keeps no threshold of its own.
+ */
 export type LeaderboardMe =
   | { state: 'listed'; row: LeaderboardRow }
-  | { state: 'hidden'; rating: number; games: number }
-  | { state: 'no-entry'; rating: number; games: number }
+  | { state: 'hidden'; rating: number; games: number; provisional: boolean }
+  | { state: 'no-entry'; rating: number; games: number; provisional: boolean }
   | { state: 'unrated' };
 
 export interface LeaderboardReply {
@@ -43,11 +46,11 @@ export interface LeaderboardReply {
 export const isLeaderboardRow: Check<LeaderboardRow> = obj<LeaderboardRow>({
   rank: int(1), name: str(1, BOARD_NAME_MAX), country: isBoardCountry, rating: int(), games: int(1), provisional: bool, you: bool,
 });
-const standing = { rating: int(), games: int(1) };
+const standing = { rating: int(), games: int(1), provisional: bool };
 export const isLeaderboardMe: Check<LeaderboardMe> = tagged<LeaderboardMe, 'state'>('state', {
   listed: obj<{ state: 'listed'; row: LeaderboardRow }>({ state: lit('listed'), row: isLeaderboardRow }),
-  hidden: obj<{ state: 'hidden'; rating: number; games: number }>({ state: lit('hidden'), ...standing }),
-  'no-entry': obj<{ state: 'no-entry'; rating: number; games: number }>({ state: lit('no-entry'), ...standing }),
+  hidden: obj<Extract<LeaderboardMe, { state: 'hidden' }>>({ state: lit('hidden'), ...standing }),
+  'no-entry': obj<Extract<LeaderboardMe, { state: 'no-entry' }>>({ state: lit('no-entry'), ...standing }),
   unrated: obj<{ state: 'unrated' }>({ state: lit('unrated') }),
 });
 export const isLeaderboardReply: Check<LeaderboardReply> = obj<LeaderboardReply>({ top: list(isLeaderboardRow, LEADERBOARD_TOP), me: isLeaderboardMe, asOf: int(0) });

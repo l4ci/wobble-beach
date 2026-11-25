@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CANONICAL_VERSION, decideAfk, startResimulation, type FramePair } from '@wobble/shared/match';
 import { decodeFrames, driveLog, IDLE } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp, type AppDeps } from '../src/app';
@@ -16,7 +16,14 @@ import { authDeps, checksumOf, fixtureOf, joinBody, joinUrl, login, logOf, reque
 // Non-normal endings of an online ticket (#1078, slice 3): server checkpoints, evidence, one receipt, departure and AFK.
 // Rule: design note section 9 (the design on #1078, approved 2026-11-19): decision table 9.4, threats 9.6, bounds 9.7.
 const closers: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+afterEach(async () => { vi.restoreAllMocks(); for (const close of closers.splice(0)) await close(); });
+
+/** Captures the `result-rejected` lines (#1469). */
+function rejectedLines(): () => unknown[] {
+  const lines: string[] = [];
+  vi.spyOn(console, 'info').mockImplementation((...args: unknown[]) => { lines.push(args.map(String).join(' ')); });
+  return () => lines.filter(l => l.startsWith('{')).map(l => JSON.parse(l) as { event?: string }).filter(l => l.event === 'result-rejected');
+}
 
 const SECOND = 1000;
 const fx = fixtureOf('online-turbo-bo3');
@@ -218,12 +225,14 @@ describe('design threats (section 9.6): each attack of one seat alone', () => {
   });
 
   it('D2: a finished log longer than the wall clock allows is refused as too-fast; the ticket stays open', async () => {
+    const rejected = rejectedLines();
     const r = await setup();
     await r.join();
     r.advance(10 * SECOND);
     const res = await r.post(r.a, resultUrl(r.id), submissionOf(fx));
     expect(res.statusCode).toBe(422);
     expect(res.json()).toEqual({ status: 'rejected', reason: 'too-fast' });
+    expect(rejected()).toEqual([{ event: 'result-rejected', ticket: r.id, seat: 0, reason: 'too-fast' }]);
     expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
   });
 
@@ -505,9 +514,11 @@ describe('evidence: what both seats confirmed stays, and a seat cannot contradic
     expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
     const forged = driveLog(fx.seed, head.rules, [2, null]).frames as FramePair[];
     expect(forged.length).toBeGreaterThan(LEADING);
+    const rejected = rejectedLines();
     const res = await r.submit(r.a, forged);
     expect(res.statusCode).toBe(422);
     expect(res.json()).toEqual({ status: 'rejected', reason: 'contradicts' });
+    expect(rejected()).toEqual([{ event: 'result-rejected', ticket: r.id, seat: 0, reason: 'contradicts' }]);
     r.advance(91 * SECOND);
     expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'open' });
     // The refused log counted as presence 91 s ago; the staying seat's own log then wins (R5).

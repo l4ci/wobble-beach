@@ -2,7 +2,7 @@ import { ACH } from '../data/achievements';
 import type { AchievementDef, AchievementIconId, OwnedCounts } from '../data/achievements';
 import type { ProfileStats } from '../config/types';
 import { t } from '../i18n';
-import { ACH_HIDDEN_GOLD, ACH_TIER_GOLD, ACH_UNPAID } from '../data/economy';
+import { achTier, achTierGold } from '../data/achievement-tiers';
 import { applyAward } from './economy';
 
 /** For callers whose action cannot change the inventory: both snapshots then read 0. */
@@ -11,13 +11,8 @@ const NO_OWNED: OwnedCounts = { wardrobe: 0, sets: 0 };
 /** `gold`: the claimable gold of the tier (0 for an achievement that pays none). */
 export interface AchievementUnlock { id: string; tier: number; title: string; icon: AchievementIconId; sub: string; gold: number }
 
-/** `owned`: inventory counts (data/achievements `ownedCounts`). Callers whose action cannot change the inventory may omit them: both snapshots then read 0. */
-export function achTier(a: AchievementDef, st: ProfileStats, owned: OwnedCounts = NO_OWNED): number {
-  let t = 0;
-  const v = a.val(st, owned);
-  for (const [n] of a.tiers) if (v >= n) t++;
-  return t;
-}
+/** Reached tier and tier gold come from the tier table the server shares (#1409). */
+export { achTier, achTierGold };
 
 /** Current tier per achievement id; snapshot it before a stat mutation and diff afterwards with unlocksBetween. */
 export function achTiers(st: ProfileStats, owned: OwnedCounts = NO_OWNED): Record<string, number> {
@@ -63,12 +58,6 @@ export function achStatus(a: AchievementDef, st: ProfileStats, owned: OwnedCount
 /** The achievements a filter keeps, in the given order. */
 export function filterAchievements(defs: readonly AchievementDef[], filter: AchFilter, st: ProfileStats, owned: OwnedCounts = NO_OWNED): AchievementDef[] {
   return filter === 'all' ? [...defs] : defs.filter(a => achStatus(a, st, owned) === filter);
-}
-
-/** Gold of tier `tier` (1-based) of `a` (data/economy `ACH_TIER_GOLD`); an unpaid achievement pays 0. */
-export function achTierGold(a: AchievementDef, tier: number): number {
-  if (ACH_UNPAID.includes(a.id) || tier < 1 || tier > a.tiers.length) return 0;
-  return a.hidden ? ACH_HIDDEN_GOLD : ACH_TIER_GOLD[Math.min(tier, ACH_TIER_GOLD.length) - 1]!;
 }
 
 /** Claimed tier of `a`: the stored field, never above the tier count; absent reads 0, so an old save can claim every reached tier. */

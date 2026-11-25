@@ -25,15 +25,19 @@ export interface Listed { id: string; rating: number; games: number; at: number;
 /** The caller's own state: its rating, its hide-me flag, and its listing when it qualifies (rating, published entry, not hidden). */
 export interface Own { rating: Rating | null; hidden: boolean; listed: Listed | null }
 
-/** How long one ranking serves every caller: a settled match shows within it, as does a hidden or deleted account (#1411). */
+/**
+ * How long one ranking serves every caller: a settled match shows within it, as does a hidden or deleted account (#1411). Plus the
+ * open screen's reload (`LEADERBOARD_RELOAD_MS`) it stays at most 60 s (#1470); a test holds the sum.
+ */
 export const LEADERBOARD_CACHE_MS = 30_000;
 
 /** The total order of the board. */
 export const boardOrder = (a: Listed, b: Listed): number =>
   b.rating - a.rating || b.games - a.games || a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+const provisional = (games: number): boolean => games < RATING_PROVISIONAL_GAMES;
 const wireRow = (l: Listed, rank: number, you: boolean): LeaderboardRow =>
-  ({ rank, name: l.name, country: l.country, rating: l.rating, games: l.games, provisional: l.games < RATING_PROVISIONAL_GAMES, you });
+  ({ rank, name: l.name, country: l.country, rating: l.rating, games: l.games, provisional: provisional(l.games), you });
 
 /** The reply for `callerId` from the ranked list (sorted by `boardOrder`) with the caller's own live listing put in its place. */
 export function boardReply(ranked: readonly Listed[], callerId: string, own: Own, asOf: number): LeaderboardReply {
@@ -54,12 +58,13 @@ export function boardReply(ranked: readonly Listed[], callerId: string, own: Own
     }
     if (i >= LEADERBOARD_TOP && (mine || !own.listed)) break;
   }
+  const standing = own.rating && { rating: own.rating.rating, games: own.rating.games, provisional: provisional(own.rating.games) };
   const me: LeaderboardMe = mine ? { state: 'listed', row: mine }
-    : !own.rating ? { state: 'unrated' }
+    : !standing ? { state: 'unrated' }
     // "Hide me" wins over a missing entry: it is the player's own choice, and the hidden state is what the screen offers to undo.
-    : own.hidden ? { state: 'hidden', rating: own.rating.rating, games: own.rating.games }
+    : own.hidden ? { state: 'hidden', ...standing }
     // Rated, not hidden and not listed: no published entry.
-    : { state: 'no-entry', rating: own.rating.rating, games: own.rating.games };
+    : { state: 'no-entry', ...standing };
   return { top, me, asOf };
 }
 

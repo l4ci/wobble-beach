@@ -79,7 +79,10 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
     board: { view: () => h.account.board.view(), setHidden: v => h.account.board.setHidden(v), choose: id => h.account.board.choose(id) },
-    leaderboard: { view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts) },
+    leaderboard: {
+      view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts),
+      open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
+    },
     rating: h.account.rating,
     ...(economy ? { economy: { shown: id => economy.shown(id) } } : {}),
     // The claim runs through the profile layer, which announces a lifetime-gold tier the quest gold crosses (#1408).

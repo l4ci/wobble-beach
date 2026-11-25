@@ -6,7 +6,7 @@ import { isAccountRating } from './rating';
 import { isLeaderboardReply } from './leaderboard';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
-import { isShopPurchaseReply, isShopPurchaseRequest } from './shop';
+import { isAchievementClaimReply, isAchievementClaimRequest, isShopPurchaseReply, isShopPurchaseRequest } from './shop';
 import { isEconomyReply } from './economy';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
@@ -71,6 +71,8 @@ export const ROUTES = {
   shopPurchase: { method: 'POST', path: '/account/shop/purchases', req: isShopPurchaseRequest, res: isShopPurchaseReply },
   /** One profile's server economy (#1346): `{ live: false }` alone until the server env `ECONOMY_LIVE=1`; registered with the match routes (`MATCH_VERIFY=1`). */
   accountEconomy: { method: 'GET', path: '/account/economy/:profileId', res: isEconomyReply },
+  /** An achievement tier claim booked in the shadow ledger (#1409); registered only with `MATCH_VERIFY=1`, like the purchase. */
+  achievementClaim: { method: 'POST', path: '/account/achievements/claim', req: isAchievementClaimRequest, res: isAchievementClaimReply },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
   replayShared: { method: 'GET', path: '/replays/:shareId' },
   ice: { method: 'GET', path: '/ice', res: isIceReply },

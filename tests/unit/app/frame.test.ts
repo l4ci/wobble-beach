@@ -351,7 +351,8 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
   expect(run(3, true), 'render frequency must not change simulation or rewards').toEqual(ordinary);
 });
 
-function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void): string[] {
+/** Texts of a HUD frame drawn after the label marks have settled: the frame holds a label back while its mark decodes (#1460). */
+async function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void, firstFrame: string[] = [], ys?: { first: Map<string, number>; then: Map<string, number> }): Promise<string[]> {
   vi.stubGlobal('Path2D', class { ellipse() {} });
   const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.playerNames = ['A', 'B'];
@@ -361,7 +362,7 @@ function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void)
   const ctx = new Proxy({ canvas: { width: 1000, height: 600 } }, {
     get(target, key) {
       if (key in target) return Reflect.get(target, key);
-      if (key === 'fillText') return (t: string) => texts.push(t);
+      if (key === 'fillText') return (t: string, _x: number, y: number) => { texts.push(t); ys?.[drawn ? 'then' : 'first'].set(t, y); };
       if (key === 'measureText') return (text: string) => ({ width: text.length });
       if (String(key).includes('Gradient')) return () => ({ addColorStop() {} });
       return () => {};
@@ -369,6 +370,12 @@ function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void)
   }) as unknown as CanvasRenderingContext2D;
   const frame = createFrame({ app, scenery: sceneryFixture(), ctx, visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
+  let drawn = false;
+  frame.draw();
+  firstFrame.push(...texts);
+  await new Promise(resolve => { setTimeout(resolve, 0); });   // no Image in Node: the requested decodes fail at once and release their labels
+  texts.length = 0;
+  drawn = true;
   frame.draw();
   return texts;
 }
@@ -377,16 +384,39 @@ const onlineWithMeta = (app: ReturnType<typeof createAppState>) => onlineMatch(a
   cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:earth', country: 'DE', level: 4 }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:swirl', country: 'FR', level: 9 }],
 } });
 
-it('HUD draws name and level (the flag is a drawn mark, not text) for both humans; Purist drops only the level', () => {
-  expect(labelTexts(onlineWithMeta)).toEqual(expect.arrayContaining(['A (Lv 4)', 'B (Lv 9)']));
-  const purist = labelTexts(app => { onlineWithMeta(app); app.session.purist = true; });
+it('HUD draws name and level (the flag is a drawn mark, not text) for both humans; Purist drops only the level', async () => {
+  expect(await labelTexts(onlineWithMeta)).toEqual(expect.arrayContaining(['A (Lv 4)', 'B (Lv 9)']));
+  const purist = await labelTexts(app => { onlineWithMeta(app); app.session.purist = true; });
   expect(purist).toEqual(expect.arrayContaining(['A', 'B']));
   expect(purist.some(t => t.includes('Lv'))).toBe(false);
 });
 
-it('HUD draws name and difficulty (the robot is a drawn mark) for a bot, with Purist on or off', () => {
+it('HUD holds a label back while its flag decodes, then draws it (#1460: marks decode on demand)', async () => {
+  // JP is used by no other test in this file, so its flag is requested for the first time here.
+  const japan = (app: ReturnType<typeof createAppState>) => { app.session.mode = 'bot'; app.session.level = 2; app.session.playerLevels = [5, null]; app.session.playerCountries = ['JP', null]; };
+  const first: string[] = [];
+  await labelTexts(japan, first);
+  expect(first).not.toContain('A (Lv 5)');
+  expect(await labelTexts(japan)).toContain('A (Lv 5)');
+});
+
+it('a held two-line label still reserves its height, so the reason line does not move when the flag arrives (#1460)', async () => {
+  // KR is used by no other test in this file. The fake measures one unit per character, so this name wraps to two lines.
+  const long = 'Word '.repeat(25).trim();
+  const korea = (app: ReturnType<typeof createAppState>) => {
+    app.session.mode = 'bot'; app.session.level = 2; app.session.playerNames = [long, 'B']; app.session.playerLevels = [5, null]; app.session.playerCountries = ['KR', null];
+    app.session.hud.reason = 'out'; app.session.hud.reasonTimer = 30;
+  };
+  const ys = { first: new Map<string, number>(), then: new Map<string, number>() }, first: string[] = [];
+  const then = await labelTexts(korea, first, ys);
+  expect(first.some(t => t.startsWith('Word'))).toBe(false);
+  expect(then.some(t => t.startsWith('Word'))).toBe(true);
+  expect(ys.first.get('OUT')).toBe(ys.then.get('OUT'));
+});
+
+it('HUD draws name and difficulty (the robot is a drawn mark) for a bot, with Purist on or off', async () => {
   for (const purist of [false, true]) {
-    const texts = labelTexts(app => { app.session.mode = 'bot'; app.session.level = 2; app.session.purist = purist; app.session.playerLevels = [5, null]; app.session.playerCountries = ['AT', null]; });
+    const texts = await labelTexts(app => { app.session.mode = 'bot'; app.session.level = 2; app.session.purist = purist; app.session.playerLevels = [5, null]; app.session.playerCountries = ['AT', null]; });
     expect(texts).toContain('BOT (Schwer)');
     expect(texts).toContain(purist ? 'A' : 'A (Lv 5)');
   }
