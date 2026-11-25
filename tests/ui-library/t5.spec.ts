@@ -95,9 +95,34 @@ test('tournament: start is disabled by an input conflict; abort and start emit t
   await expect(frame.locator('.match.next')).toHaveCount(1);
   await frame.locator('#t-go').click();
   await event(page, 'match.newGame');
+  // #1204 T7: Abbrechen in a running tournament asks first; Zurück closes the question and the tournament goes on.
   frame = await openCase(page, 'tournament-running', pristine);
   await frame.locator('#t-abort').click();
+  await expect(frame.locator('#t-abort-text')).toBeVisible();
+  await expect(frame.locator('#t-abort-go')).toBeDisabled();
+  await expect(frame.locator('#t-go')).toBeHidden();
+  await expect(frame.locator('#t-abort-cancel')).toBeFocused();
+  await frame.locator('#t-abort-cancel').click();
+  await expect(frame.locator('#t-abort-box')).toBeHidden();
+  await expect(frame.locator('#t-go')).toBeEnabled();
+  await expect(frame.locator('#t-abort')).toBeFocused();
+  await expect(page.locator('#events li', { hasText: 'tournament.leave' })).toHaveCount(0);
+  // A finished tournament has nothing to lose: Hauptmenü leaves at once.
+  frame = await openCase(page, 'tournament-finished', pristine);
+  await frame.locator('#t-abort').click();
   await event(page, 'tournament.leave');
+});
+
+test('tournament: the board keeps the focus order of the overlay (Abbrechen, the device chips, Spiel starten)', async ({ page }) => {
+  const frame = await openCase(page, 'tournament-running', pristine);
+  // AC-2 (#1204): the footer start comes first in the DOM, so Tab still meets Abbrechen first and Spiel starten last.
+  const order = await frame.locator('#tour').evaluate(root => [...root.querySelectorAll<HTMLElement>('button, [tabindex]')]
+    .filter(el => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0)
+    .map(el => el.id || (el.closest('[id^="t-dev-"]')?.id ?? '?')));
+  expect(order[0]).toBe('t-abort');
+  expect(order.at(-1)).toBe('t-go');
+  expect(order.slice(1, -1).length).toBeGreaterThan(0);
+  expect(order.slice(1, -1).every(id => id === 't-dev-0' || id === 't-dev-1')).toBe(true);
 });
 
 test('tournament: a finished run offers a rematch that rebuilds the bracket', async ({ page }) => {

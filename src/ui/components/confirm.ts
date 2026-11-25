@@ -56,9 +56,14 @@ export function openConfirm(id: string): void {
 
 /** `labelKey`: Text des „Wirklich …“-Knopfs; er wird bei jedem Schritt neu aufgelöst, damit ein Sprachwechsel mitten im Countdown greift. */
 export function setupConfirm(id: string, labelKey: TextKey, onConfirm: () => void, opts: ConfirmOptions = {}): void {
+  wireConfirm(id, labelKey, onConfirm, opts);
+  $(id).addEventListener('click', () => openConfirm(id));
+}
+
+/** Like `setupConfirm`, but the trigger opens nothing itself: its owner calls `openConfirm(id)` only when it must ask (the bracket asks only while the tournament runs). */
+export function wireConfirm(id: string, labelKey: TextKey, onConfirm: () => void, opts: ConfirmOptions = {}): void {
   const go = $<HTMLButtonElement>(id + '-go');
   confirmLabels[id] = labelKey; confirmOpts[id] = opts;
-  $(id).addEventListener('click', () => openConfirm(id));
   $(id + '-cancel').addEventListener('click', () => { resetConfirmIdle(id); if (opts.box) $(id).focus(); opts.onCancel?.(); });
   go.addEventListener('click', () => { if (go.disabled) return; resetConfirmIdle(id); onConfirm(); });
 }

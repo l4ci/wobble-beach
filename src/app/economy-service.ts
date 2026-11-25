@@ -1,7 +1,8 @@
-import { ROUTES, routePath } from '@wobble/shared/protocol';
-import { readEconomyCache, writeEconomyCache, type EconomyEntry } from '../storage/account-economy';
+import { ROUTES, type Res } from '@wobble/shared/protocol';
+import { CATALOGUE_VERSION } from '@wobble/shared/match';
+import { readEconomyCache, readEconomyCommands, writeEconomyCache, writeEconomyCommands, type EconomyEntry, type PendingCommand } from '../storage/account-economy';
 import type { KeyValueStore } from '../storage/kv-repository';
-import { requestDeadline } from './request-deadline';
+import type { AccountRequests } from './account-request';
 
 /** The server's economy of one profile (#1346 T4): what the ledger booked. `owned`: the items bought from the server. */
 export type EconomyView = EconomyEntry;
@@ -14,13 +15,38 @@ export interface EconomyService {
   shown(profileId: string): EconomyShown | null;
   /** Reads the route and updates the cache. Never rejects. */
   refresh(profileId: string): Promise<void>;
+  /** No connection: the browser says so, or the last economy request ended in a network error or past the deadline. */
+  offline(): boolean;
+  /** `local`: the client owns the numbers; `live`: the server does; `offline`: the server does and cannot be reached. */
+  mode(profileId: string): EconomyMode;
+  /** A command of this profile is on its way. */
+  busy(profileId: string): boolean;
+  /** One shop or claim command. Never rejects; sends nothing while offline or busy. */
+  command(cmd: EconomyCommand): Promise<CommandResult>;
 }
+export type EconomyMode = 'local' | 'live' | 'offline';
+export type EconomyCommand =
+  | { kind: 'shop'; profileId: string; itemId: string }
+  | { kind: 'achievement'; profileId: string; id: string; tier: number }
+  | { kind: 'quest'; profileId: string; questId: string };
+export type CommandReply = Res<'shopPurchase'> | Res<'achievementClaim'> | Res<'questClaim'>;
+/** `refused`: the server said no, with its `error` (`version` of a stale quote, `missing` gold of a short one). `offline`: not sent, or lost on the way: the same command may be sent again. `failed`: not booked, no news why. */
+export type CommandResult =
+  | { kind: 'ok'; reply: CommandReply }
+  | { kind: 'refused'; error: string; version?: number; missing?: number }
+  | { kind: 'offline' } | { kind: 'failed' } | { kind: 'busy' };
 export interface EconomyDeps {
   kv: KeyValueStore;
-  /** Account API origin; null when no account API is configured. */
-  origin: string | null;
-  fetch: typeof fetch;
-  deviceToken(): string | null;
+  /** The signed-in request, with the economy deadline (`ECONOMY_DEADLINE_MS`). */
+  api: AccountRequests;
+  /** `navigator.onLine`: false means nothing is sent. */
+  online(): boolean;
+  /** A fresh request id: `[A-Za-z0-9_-]`, at most 64 characters. */
+  newRequestId(): string;
+  /** Runs `fn` once after `ms`: the re-read that ends offline by itself (`OFFLINE_RETRY_MS`). Absent: no timer, only the next read. */
+  schedule?(ms: number, fn: () => void): void;
+  /** The catalogue version of a purchase quote; defaults to this bundle's. A seam for the stale-quote test. */
+  quoteVersion?(): number;
   session(): { accountId: string; csrfToken: string } | null;
   /** The cache changed: screens that show a number re-render. */
   changed(): void;
@@ -29,16 +55,8 @@ export interface EconomyDeps {
 }
 
 export const ECONOMY_DEADLINE_MS = 10_000;
-
-/** The `error` of a refusal body; null when the body is not JSON or has none. */
-async function errorOf(res: Response): Promise<string | null> {
-  try {
-    const body: unknown = await res.json();
-    return typeof body === 'object' && body !== null && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error : null;
-  } catch {
-    return null;
-  }
-}
+/** While offline after a network error, the economy is read again after these delays; the last one repeats until an answer comes. */
+export const OFFLINE_RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
 
 /** `gone`: the server does not hold this profile (not pushed yet, or deleted): only its entry goes. `off`: the switch or the routes are off. */
 type Outcome = { kind: 'live'; entry: EconomyEntry } | { kind: 'gone' } | { kind: 'off' } | { kind: 'keep' };
@@ -56,24 +74,38 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     const e = readEconomyCache(deps.kv).accounts[session.accountId]?.[profileId];
     return e ? { ...e, owned: [...e.owned] } : null;
   };
-  async function read(origin: string, device: string, profileId: string): Promise<Outcome> {
-    try {
-      return await requestDeadline<Outcome>(async signal => {
-        const route = ROUTES.accountEconomy;
-        const res = await deps.fetch(`${origin}${routePath(route.path, { profileId })}`, {
-          method: route.method, credentials: 'same-origin', cache: 'no-store', signal, headers: { Authorization: `Bearer ${device}` },
-        });
-        if (res.status === 404) return (await errorOf(res)) === 'unknown-profile' ? { kind: 'gone' } : { kind: 'off' };
-        if (!res.ok) return { kind: 'keep' };
-        const body: unknown = await res.json();
-        if (!route.res(body)) return { kind: 'keep' };
-        return body.live ? { kind: 'live', entry: { gold: body.gold, xp: body.xp, owned: body.owned, revision: body.revision } } : { kind: 'off' };
-      }, ECONOMY_DEADLINE_MS);
-    } catch {
-      return { kind: 'keep' };
-    }
+  let failedNetwork = false;
+  const inFlight = new Set<string>();
+  const offline = (): boolean => !deps.online() || failedNetwork;
+  // The re-read after a network error (#1515 review): offline ends by itself once the server answers, with no player action.
+  let lastProfile: string | null = null, retryArmed = false, retryStep = 0;
+  function armRetry(): void {
+    if (retryArmed || !deps.schedule || lastProfile === null) return;
+    retryArmed = true;
+    const profileId = lastProfile;
+    deps.schedule(OFFLINE_RETRY_MS[Math.min(retryStep++, OFFLINE_RETRY_MS.length - 1)]!, () => {
+      retryArmed = false;
+      if (failedNetwork) void service.refresh(profileId);
+    });
   }
-  return {
+  /** A reply with a status is an answer from the server; status 0 is a network error or the deadline. */
+  function heard(status: number): void {
+    const was = offline();
+    failedNetwork = status === 0;
+    if (failedNetwork) armRetry(); else retryStep = 0;
+    if (offline() !== was) deps.changed();
+  }
+  async function read(profileId: string): Promise<Outcome> {
+    lastProfile = profileId;
+    const res = await deps.api.send(ROUTES.accountEconomy, { params: { profileId }, errorBody: true });
+    if (res.kind === 'signed-out') return { kind: 'keep' };
+    heard(res.status);
+    if (res.status === 404) return (res.body as { error?: unknown } | undefined | null)?.error === 'unknown-profile' ? { kind: 'gone' } : { kind: 'off' };
+    if (res.kind !== 'ok' || !ROUTES.accountEconomy.res(res.body)) return { kind: 'keep' };
+    const body = res.body;
+    return body.live ? { kind: 'live', entry: { gold: body.gold, xp: body.xp, owned: body.owned, revision: body.revision } } : { kind: 'off' };
+  }
+  const service: EconomyService = {
     view,
     live: profileId => view(profileId) !== null,
     shown(profileId) {
@@ -81,9 +113,9 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       return v ? { gold: v.gold, xp: v.xp, pending: deps.pending(profileId) } : null;
     },
     async refresh(profileId) {
-      const session = deps.session(), device = deps.deviceToken();
-      if (deps.origin === null || !session || !device) return;
-      const out = await read(deps.origin, device, profileId);
+      const session = deps.session();
+      if (!session) return;
+      const out = await read(profileId);
       if (out.kind === 'keep') return;
       // The session may have changed while the request ran: the answer belongs to the account that asked.
       const cache = readEconomyCache(deps.kv);
@@ -103,5 +135,62 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       writeEconomyCache(deps.kv, cache);
       deps.changed();
     },
+    offline,
+    mode: profileId => (view(profileId) === null ? 'local' : offline() ? 'offline' : 'live'),
+    busy: profileId => inFlight.has(profileId),
+    async command(cmd) {
+      const session = deps.session();
+      if (!session) return { kind: 'failed' };
+      if (inFlight.has(cmd.profileId)) return { kind: 'busy' };
+      if (offline()) return { kind: 'offline' };
+      lastProfile = cmd.profileId;
+      const target = cmd.kind === 'shop' ? cmd.itemId : cmd.kind === 'quest' ? cmd.questId : `${cmd.id}:${cmd.tier}`;
+      const same = (e: PendingCommand): boolean => e.accountId === session.accountId && e.kind === cmd.kind && e.profileId === cmd.profileId && e.target === target;
+      inFlight.add(cmd.profileId);
+      try {
+        const doc = readEconomyCommands(deps.kv);
+        let entry = doc.entries.find(same);
+        if (!entry) {
+          entry = { accountId: session.accountId, kind: cmd.kind, profileId: cmd.profileId, target, requestId: deps.newRequestId() };
+          doc.entries.push(entry);
+          // Stored before the send: a reply lost on the way is retried with the same id, so the server books it once.
+          if (!writeEconomyCommands(deps.kv, doc)) return { kind: 'failed' };
+        }
+        const forget = (): void => {
+          const left = readEconomyCommands(deps.kv);
+          left.entries = left.entries.filter(e => !same(e));
+          writeEconomyCommands(deps.kv, left);
+        };
+        const requestId = entry.requestId;
+        const res = cmd.kind === 'shop'
+          ? await deps.api.send(ROUTES.shopPurchase, { body: { profileId: cmd.profileId, itemId: cmd.itemId, quoteVersion: deps.quoteVersion?.() ?? CATALOGUE_VERSION, requestId }, errorBody: true })
+          : cmd.kind === 'quest'
+            ? await deps.api.send(ROUTES.questClaim, { body: { profileId: cmd.profileId, questId: cmd.questId, requestId }, errorBody: true })
+            : await deps.api.send(ROUTES.achievementClaim, { body: { profileId: cmd.profileId, id: cmd.id, tier: cmd.tier, requestId }, errorBody: true });
+        if (res.kind === 'signed-out') return { kind: 'failed' };
+        heard(res.status);
+        if (res.kind === 'ok') {
+          const guard: (v: unknown) => v is CommandReply = cmd.kind === 'shop' ? ROUTES.shopPurchase.res : cmd.kind === 'quest' ? ROUTES.questClaim.res : ROUTES.achievementClaim.res;
+          const reply = guard(res.body) ? res.body : null;
+          if (!reply) return { kind: 'failed' };
+          forget();
+          await service.refresh(cmd.profileId);
+          return { kind: 'ok', reply };
+        }
+        if (res.status === 0) return { kind: 'offline' };
+        const body = res.body as { error?: unknown; version?: unknown; missing?: unknown } | null | undefined;
+        if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 429 && typeof body?.error === 'string') {
+          forget();
+          return {
+            kind: 'refused', error: body.error,
+            ...(typeof body.version === 'number' ? { version: body.version } : {}), ...(typeof body.missing === 'number' ? { missing: body.missing } : {}),
+          };
+        }
+        return { kind: 'failed' };
+      } finally {
+        inFlight.delete(cmd.profileId);
+      }
+    },
   };
+  return service;
 }

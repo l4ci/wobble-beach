@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ROUTES, type EconomyReply } from '@wobble/shared/protocol';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { createEconomyService } from '../../../src/app/economy-service';
-import { economyRig, fetchVia, ORIGIN, type Held } from './economy-rig';
+import { economyApi, economyRig, fetchVia, ORIGIN, type Held } from './economy-rig';
 
 const memory = (): KeyValueStore => {
   const map = new Map<string, string>();
@@ -25,7 +25,7 @@ const serviceOf = (r: Awaited<ReturnType<typeof economyRig>>, a: Held | null, ov
   const base = a ? fetchVia(r.app, a) : (async () => { throw new Error('no request expected'); }) as typeof fetch;
   const spy = ((url: string | URL | Request, init?: RequestInit) => { calls.push(String(url)); return (over.fetch ?? base)(url, init); }) as typeof fetch;
   const service = createEconomyService({
-    kv, origin: ORIGIN, fetch: spy, deviceToken: () => a?.bearer ?? null,
+    kv, api: economyApi(spy, a), online: () => true, newRequestId: () => 'req',
     session: () => (a ? { accountId: a.id, csrfToken: a.headers['x-csrf-token']! } : null), changed: () => { changes.n++; }, pending: () => over.pending ?? 0,
   });
   return { service, kv, changes, calls };
@@ -124,7 +124,9 @@ describe('economy service against the real economy route', () => {
       const s = serviceOf(r, a, { kv, fetch: f });
       await expect(s.service.refresh('p1'), name).resolves.toBeUndefined();
       expect(s.service.view('p1'), name).toEqual(before);
-      expect(s.changes.n, name).toBe(0);
+      // A network error is news too (the shop asks for a connection), but the cached numbers stay.
+      expect(s.changes.n, name).toBe(name === 'network' ? 1 : 0);
+      expect(s.service.offline(), name).toBe(name === 'network');
     }
     expect(changes.n).toBe(1);
   });
@@ -139,10 +141,11 @@ describe('economy service against the real economy route', () => {
     expect(changes.n).toBe(0);
   });
 
-  it('without an API origin it makes no request', async () => {
+  it('a signed-in account without a device secret makes no request', async () => {
     const { r, a } = await booked(true);
     const calls: string[] = [];
-    const s = createEconomyService({ kv: memory(), origin: null, fetch: (async (u: string) => { calls.push(u); throw new Error('x'); }) as unknown as typeof fetch, deviceToken: () => a.bearer, session: () => ({ accountId: a.id, csrfToken: 'x' }), changed: () => undefined, pending: () => 0 });
+    const f = (async (u: string) => { calls.push(u); throw new Error('x'); }) as unknown as typeof fetch;
+    const s = createEconomyService({ kv: memory(), api: economyApi(f, a, { device: null }), online: () => true, newRequestId: () => 'req', session: () => ({ accountId: a.id, csrfToken: 'x' }), changed: () => undefined, pending: () => 0 });
     await s.refresh('p1');
     expect(calls).toEqual([]);
     expect(r).toBeTruthy();
