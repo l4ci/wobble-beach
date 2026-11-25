@@ -471,7 +471,7 @@ export const daScreens = {
   'screens.go.new': "Ny runde",
   'screens.go.exit': "Exit",
   'screens.go.winner': "{name} vinder!",
-  'screens.go.setScore': "Sæt · {list}",
+  'screens.go.setResults': "Sæt · {list}",
   'screens.go.xp': "+{n} XP",
   'screens.go.gold': "+{n} guld",
   'screens.go.streak': "Sejrsrække ×{n}",

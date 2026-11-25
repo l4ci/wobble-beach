@@ -485,7 +485,7 @@ export const deScreens = {
   'screens.go.new': 'Neue Runde',
   'screens.go.exit': 'Exit',
   'screens.go.winner': '{name} gewinnt!',
-  'screens.go.setScore': 'Sätze · {list}',
+  'screens.go.setResults': 'Sätze · {list}',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} Gold',
   'screens.go.streak': 'Siegesserie ×{n}',

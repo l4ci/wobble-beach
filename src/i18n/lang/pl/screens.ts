@@ -487,7 +487,7 @@ export const plScreens = {
   'screens.go.new': "Nowa runda",
   'screens.go.exit': "Wyjdź",
   'screens.go.winner': "{name} wygrywa!",
-  'screens.go.setScore': "Sety · {list}",
+  'screens.go.setResults': "Sety · {list}",
   'screens.go.xp': "+{n} XP",
   'screens.go.gold': "Złoto: +{n}",
   'screens.go.streak': "Seria zwycięstw ×{n}",

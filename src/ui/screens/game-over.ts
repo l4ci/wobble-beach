@@ -37,7 +37,7 @@ export function winnerTitle(overview: MatchOverview, score: MatchScore): string 
 /** Visible set score under the ribbon: sets won, then each set's points. */
 export function setScoreHtml(score: MatchScore): string {
   const list = score.setScores.map(([a, b]) => `${a}:${b}`).join(' · ');
-  return `<span class="go-sets">${score.sets[0]} : ${score.sets[1]}</span><small>${esc(t('screens.go.setScore', { list }))}</small>`;
+  return `<span class="go-sets">${score.sets[0]} : ${score.sets[1]}</span><small>${esc(t('screens.go.setResults', { list }))}</small>`;
 }
 
 // The result board (#1204 T6, mockup section C): centred on the game overlay host, no X (no neutral "go back" exists),

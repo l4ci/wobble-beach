@@ -487,7 +487,7 @@ export const enScreens = {
   'screens.go.new': 'New round',
   'screens.go.exit': 'Exit',
   'screens.go.winner': '{name} wins!',
-  'screens.go.setScore': 'Sets · {list}',
+  'screens.go.setResults': 'Sets · {list}',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} gold',
   'screens.go.streak': 'Streak ×{n}',

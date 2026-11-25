@@ -470,7 +470,7 @@ export const itScreens = {
   'screens.go.new': 'Nuovo turno',
   'screens.go.exit': 'Esci',
   'screens.go.winner': '{name} vince!',
-  'screens.go.setScore': 'Set · {list}',
+  'screens.go.setResults': 'Set · {list}',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} oro',
   'screens.go.streak': 'Serie ×{n}',

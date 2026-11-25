@@ -265,7 +265,7 @@ const gameOverButtons: LibraryCase = {
     { state: 'bot', selector: '#gameover:not([hidden]) #go-new', role: 'button', text: key('screens.go.new'), act: setGameOver({ mode: 'bot' }) },
     { state: 'bot', selector: '#gameover .board-foot > .left > #go-exit', text: key('screens.go.exit'), absent: '#gameover .pclose' },
     { state: 'bot', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Ada' }) },
-    { state: 'bot', selector: '#gameover .go-score small', text: key('screens.go.setScore', { list: '15:12 · 9:15 · 15:13' }) },
+    { state: 'bot', selector: '#gameover .go-score small', text: key('screens.go.setResults', { list: '15:12 · 9:15 · 15:13' }) },
     { state: 'bot', selector: '#gameover .go-stats span:first-child', text: key('hud.stats.longest', { n: 4 }) },
     { state: 'loser-wins', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Bo' }), act: setGameOver({ mode: 'bot', score: { sets: [0, 1], setScores: [[11, 15]], stats: { longest: 7, smashes: [0, 2], faults: [1, 0] } } }) },
     { state: 'loser-wins', selector: '#gameover .go-sets', text: '0 : 1' },
