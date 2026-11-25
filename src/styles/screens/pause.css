@@ -85,7 +85,8 @@
   #gameover .award .lvpill{order:2;align-self:center;width:min(220px,100%);box-sizing:border-box;box-shadow:0 3px 0 var(--ink)}
   #gameover .award .awtotals{order:3;gap:12px}
   #gameover .award .plus{font-size:24px}
-  #gameover .award :is(.awline,.awslot){order:4;font:700 14px/1.25 Fredoka,system-ui,sans-serif}
+  /* Longhands, not the font shorthand: it would reset the tabular figures the changing numbers need (.award). */
+  #gameover .award :is(.awline,.awslot){order:4;font-family:Fredoka,system-ui,sans-serif;font-size:14px;font-weight:700;line-height:1.25}
   #gameover .award .awline{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
   #gameover .award .awline:is(.levelup,.levelgold,.levelitem){color:var(--o-fill)}
   .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid}
