@@ -111,7 +111,7 @@ Der Löschschutz für Kontotabellen (`packages/server/test/deletion-coverage.int
 
 Runbook für den Tag, an dem `ECONOMY_LIVE=1` auf Eve gesetzt wird. Danach besitzt der Server Gold, XP, Gegenstände und Belohnungszähler jedes angemeldeten Profils. Grundlage ist der Plan in #1347 (`rota item note show 1347 --kind plan`). Alle Befehle laufen auf Eve in `/srv/wobble-beach/repo`, außer wo „Entwicklerrechner“ steht. Kein Schritt gibt `deploy/.env` oder eine expandierte Compose-Konfiguration aus.
 
-Stand beim Schreiben (2026-11-25): Die Plan-Tasks T1 (#1518, PR #1527), T2 (#1516, PR #1524), T4 (#1513), T6 und T9 sind noch nicht auf `main`. Befehle und Logzeilen aus diesen Tasks sind mit „liefert Tn, nicht geprüft“ markiert. Die Logzeilen von T1 stammen aus PR #1527. Vor dem Termin gegen den gemergten Code prüfen.
+Stand beim Schreiben (2026-11-25): Auf `main` sind T4 (#1513, PR #1536), T7 (#1519, PR #1525) und der Setkauf im Client (#1523, PR #1537). Die Befehle von T4 sind gegen diesen Code geprüft, aber nicht auf Eve ausgeführt. Noch nicht auf `main` sind T1 (#1518, PR #1527), T2 (#1516, PR #1524), T6, T9 (#1533) und der Zaun aus #1529. Befehle und Logzeilen aus diesen Tasks sind mit „liefert Tn, nicht geprüft“ markiert. Die Logzeilen von T1 stammen aus PR #1527. Vor dem Termin gegen den gemergten Code prüfen.
 
 ### Entscheidungen des Maintainers
 
@@ -123,13 +123,14 @@ Alle am 2026-11-25 entschieden (Entscheidungskommentare auf #1347 und #1521).
 - **Q10** Probe-Wiederherstellung: auf Eve in Wegwerf-Containern, mit Kopien von Dump und Journal. Produktionsdaten verlassen Eve dafür nicht; das Produktionsvolume und das echte Journal werden nie eingehängt (Schritt 8).
 - **Q11** Sicherung vor dem Schalter: ein geprüfter Dump und eine Kopie des Löschjournals, beide auch außerhalb von Eve, von Hand nach diesem Runbook (Schritt 3 bis 5). Beide Kopien werden innerhalb von 14 Tagen von Hand gelöscht, wie #1378 es für Dumps mit gelöschten Konten verlangt. Danach ist keine Rücknahme per Restore mehr möglich, die Rücknahme per Zurückschreiben (T6) schon. #771 bleibt geparkt.
 - **Q12** Profile, die beim Schalter nur auf einem Gerät liegen (nie synchronisiert), beginnen neu, wie angekündigt.
+- **#1529 (b)** Levelbelohnungen über den Schalter: Der Client gewährt den Meilensteingegenstand (Level 5, 10, 15 und 20). Der Zaun des Servers behält einen gesendeten Meilensteingegenstand nur bis zum Level aus den Server-XP. Keine Migration. Hingenommen: Ein veränderter Client bekommt höchstens diese vier Kosmetikteile für Level, die er auf dem Server erreicht hat, auch außerhalb der Saison. Den Zaun liefert #1529, die Clientseite T9 (#1533). Beide müssen vor dem Schalter deployt sein (Prüfung 4).
 
 ### Vorlauf: Basislinie mindestens 1 Tag vorher
 
 Das Deployment von T4 ist ein eigenes, früheres Deployment, nicht Schritt 6 am Umstellungstag.
 
 - **V1** T4 deployen: `deploy/deploy.sh`. Gut: Exit-Code 0, Release-Prüfung wie in Schritt 6. Stopp: bei jedem anderen Exit-Code.
-- **V2** Basislinie schreiben (liefert T4, nicht geprüft): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --baseline`. Gut: Exit-Code 0. Stopp: bei einem Fehler; ohne Basislinie gibt es keinen Bericht.
+- **V2** Basislinie schreiben (T4, PR #1536): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --baseline`. Gut: Exit-Code 0 und `economy-report baseline: <n> profiles stored, <k> kept from an earlier run` mit `n` größer 0 beim ersten Lauf. Ein späterer Lauf behält jede gespeicherte Zeile und ergänzt nur neue Profile; das Vergleichsfenster beginnt beim ersten Lauf. Stopp: bei `economy-report failed: …`; ohne Basislinie gibt es keinen Bericht.
 - **V3** Mindestens 1 Tag Spiel abwarten (Q9). Der Umstellungstag beginnt frühestens 24 h nach V2. Schritt 6 schreibt keine neue Basislinie.
 
 ### Betreiberprüfungen
@@ -147,11 +148,11 @@ Kein PR beweist diese Punkte. Jede Prüfung nennt, wann sie läuft. Jede Prüfun
    Gut: jede Datei aus `ls packages/server/migrations` ab 029 steht in der Liste, mindestens bis 037 (037 liefert T1, 035 liefert T4). 036 gibt es nur, wenn #1511 eine Migration bringt; PR #1520 bringt keine.
 4. Nach Schritt 6, auf dem Entwicklerrechner im Checkout von `main`, mit `REV` = Revision aus Prüfung 2: für jeden PR prüfen, ob er im laufenden Image steckt.
    `git merge-base --is-ancestor "$(gh pr view <PR> --json mergeCommit -q .mergeCommit.oid)" "$REV" && echo deployed`
-   Gut: `deployed` für #1515 (#1346 Slice 4), #1502, #1520 (#1511), #1524 (T2, der Client wechselt auf `/v4`), #1525 (T7), #1527 (T1), die PRs von T4 (#1513), T5, T6 und T9, den PR von #1523 (Setkauf im Client; PR beim Schreiben noch offen) und die PRs von #1445, #1496 und #1339. Gemergt allein reicht nicht.
+   Gut: `deployed` für #1515 (#1346 Slice 4), #1502, #1520 (#1511), #1524 (T2, der Client wechselt auf `/v4`), #1525 (T7), #1527 (T1), #1536 (T4), #1537 (#1523, Setkauf im Client), die PRs von T5, T6, T9 (#1533) und #1529 (Zaun der Levelbelohnungen) und die PRs von #1445, #1496 und #1339. Gemergt allein reicht nicht.
    Danach: `gh issue view 1529 --json state -q .state` und dasselbe für #1530. Gut: `CLOSED` für beide (Nacharbeiten aus den Reviews von #1524 und #1527).
-5. Vor Schritt 9: die Basislinie des Berichts prüfen (Tabelle liefert T4, nicht geprüft).
-   `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc "SELECT count(*), min(created_at) FROM economy_report_baselines"`
-   Gut: Anzahl größer 0, das Datum liegt mindestens 1 Tag zurück (Q9, V2). Der Spaltenname `created_at` ist nicht geprüft.
+5. Vor Schritt 9: die Basislinie des Berichts prüfen (Tabelle aus Migration 035, T4).
+   `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc "SELECT count(*), to_timestamp(min(taken_at) / 1000) FROM economy_report_baselines"`
+   Gut: Anzahl größer 0, der Zeitpunkt liegt mindestens 1 Tag zurück (Q9, V2). `taken_at` speichert Millisekunden, daher die Division.
 6. Vor Schritt 3: prüfen, dass das Löschjournal eine reguläre Datei ist.
    `docker compose -f deploy/docker-compose.yml exec -T api sh -c 'test -f /var/lib/wobble-deletions/journal.jsonl && echo regular'`
    Gut: `regular`. Stopp bei jeder anderen Ausgabe. Das Journal nie neu initialisieren, keine leere Ersatzdatei anlegen.
@@ -220,10 +221,10 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
    13. Aufräumen: `docker rm -f -v wobble-rehearsal-api wobble-rehearsal-db && docker volume rm wobble-rehearsal-journal && docker network rm wobble-rehearsal`. Gut: `docker ps -a --filter name=wobble-rehearsal -q` gibt nichts aus.
    Jeden Unterschritt, der vom Text abweicht, im Issue notieren und diesen Abschnitt korrigieren.
 
-9. **Abgleichsbericht auf Produktion** (liefert T4, nicht geprüft). Erst Betreiberprüfungen 5 und 11.
+9. **Abgleichsbericht auf Produktion** (T4, PR #1536). Erst Betreiberprüfungen 5 und 11.
    `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs`
    Dann dieselben Zeilen als Datei: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --json > "$B/cutover-$TS-report.json"` (Modus 600 durch `umask 077` aus Schritt 2).
-   Gut: Exit-Code 0. Die Bezeichnungen `quest-gap` und `achievement-gap` sind erwartet: Vor dem Schalter sendet der Client keine Einlösungen an den Server. `held` zählt nicht.
+   Gut: Exit-Code 0 und die Zusammenfassung `economy-report: <n> profiles compared since <Zeitpunkt>; <d> differ in <r> rows (labels: …).` Der Zeitpunkt ist der aus Prüfung 5. Die Markierungen erklärt der Abschnitt „Abgleichbericht vor der Umstellung auf die Serverwirtschaft“ oben. `quest-gap` und `achievement-gap` sind erwartet: Vor dem Schalter sendet der Client keine Einlösungen an den Server. `held` ist nur ein Hinweis: Das gehaltene Gold zählt in `server`, allein erzeugt es keine Zeile. Meilensteingegenstände der Level gewährt der Client selbst (#1529 (b)); sie zählen beim Inventar in `server` wie Käufe. Stopp: bei `economy-report: no baseline yet`; zurück zu V2, der Termin verschiebt sich um 1 Tag.
    Der Maintainer liest die Zeilen mit `unexplained` und sagt Go oder No-Go. Stopp: ohne ausdrückliches Go.
 
 10. **Sicherung von `deploy/.env`.**
@@ -249,7 +250,7 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
 
 15. **Eine Stunde beobachten.**
     - Fehler im Log (nicht geprüft, ob das Muster alle Fehlerzeilen trifft): `docker compose -f deploy/docker-compose.yml logs --since 1h api | grep -E '"status":5[0-9][0-9]|error'`. Gut: keine neuen Fehler gegenüber der Stunde vor dem Schalter.
-    - Eröffnungen gleich Spielstand: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs` (liefert T4, nicht geprüft). Gut: keine neuen `unexplained`-Zeilen.
+    - Eröffnungen gleich Spielstand: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs` (T4). Gut: keine neuen `unexplained`-Zeilen.
     - Release-Prüfung wie in Schritt 6.
     - Testgerät: zweimal synchronisieren. Gut: genau eine neue Revision. Zwei Revisionen heißen, dass T9 fehlt oder nicht wirkt.
     Stopp: bei einem dieser Fehler die Rücknahme ausführen.
@@ -262,6 +263,6 @@ Nur auf Entscheidung des Maintainers. Spieler behalten, was sie während des Sch
 - **R2** Den Schalter entfernen: `sed -i '/^ECONOMY_LIVE=/d' deploy/.env`. Gut: `grep -c '^ECONOMY_LIVE=' deploy/.env` gibt `0` aus.
 - **R3** Nur `api` neu erstellen: `docker compose -f deploy/docker-compose.yml up -d --no-deps api`
 - **R4** Das Log prüfen: `docker compose -f deploy/docker-compose.yml logs --since 10m api | grep economy`. Gut: `economy closed: <n> saves written back`. Ein zweiter Start schreibt nichts mehr. Stopp: ohne diese Zeile; dann nicht neu starten, sondern den Maintainer fragen.
-- **R5** Nach 24 h die späten Zeilen auflisten (Tickets aus der Zeit mit Schalter, die die Warteschlange noch abschließt): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --late` (liefert T6, nicht geprüft). Danach nach Q6 das zweite Zurückschreiben ausführen: Es schreibt Gold und XP dieser Zeilen in die Spielstände und ist idempotent. Den Befehl liefert T6 (nicht geprüft; Name beim Schreiben noch offen).
+- **R5** Nach 24 h die späten Zeilen auflisten (Tickets aus der Zeit mit Schalter, die die Warteschlange noch abschließt): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs`, dann die Zeilen mit der Markierung `late` lesen (die Markierung setzt T6, nicht geprüft; der Bericht aus T4 kennt nur `--baseline` und `--json`). Danach nach Q6 das zweite Zurückschreiben ausführen: Es schreibt Gold und XP dieser Zeilen in die Spielstände und ist idempotent. Den Befehl liefert T6 (nicht geprüft; Name beim Schreiben noch offen).
 - **R6** Eine zweite Umstellung braucht zuerst die Basislinie der Erfolge je Epoche (Q7). Ohne sie bleibt die Wirtschaft beim nächsten Start geschlossen, das Log sagt `economy stays closed (live: false): …` (T1, PR #1527).
 - **R7** Nur bei beschädigten Daten und nur bis 14 Tage nach dem Dump (Q11): den Dump aus Schritt 3 nach dem Abschnitt „Separates Löschjournal und Wiederherstellung“ oben zurückspielen, mit dem **aktuellen** Journal, nie mit der Kopie aus Schritt 4. Danach die Migrationen anwenden wie beim normalen Start. Alle Schreibvorgänge seit dem Dump gehen verloren. Das Journal wird nie neu initialisiert. Nach 14 Tagen bleibt nur die Rücknahme per Zurückschreiben (R1 bis R5).
