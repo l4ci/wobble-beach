@@ -237,7 +237,7 @@ async function awardView(name: string, xpBefore: number, won: boolean, streak?: 
 }
 interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean; score?: UiContext['query']['matchScore'] }
 /** Ada beat Bo 2:1 (the fixture's participants), as in the mockup's example (section C); a state may pass another score. */
-const WON_21: UiContext['query']['matchScore'] = { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]] };
+const WON_21: UiContext['query']['matchScore'] = { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] } };
 const setGameOver = (spec: GameOverSpec) => (): void => {
   const { ctx, render } = cur();
   ctx.session.mode = spec.mode ?? 'bot';
@@ -266,7 +266,8 @@ const gameOverButtons: LibraryCase = {
     { state: 'bot', selector: '#gameover .board-foot > .left > #go-exit', text: key('screens.go.exit'), absent: '#gameover .pclose' },
     { state: 'bot', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Ada' }) },
     { state: 'bot', selector: '#gameover .go-score small', text: key('screens.go.setScore', { list: '15:12 · 9:15 · 15:13' }) },
-    { state: 'loser-wins', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Bo' }), act: setGameOver({ mode: 'bot', score: { sets: [0, 1], setScores: [[11, 15]] } }) },
+    { state: 'bot', selector: '#gameover .go-stats span:first-child', text: key('hud.stats.longest', { n: 4 }) },
+    { state: 'loser-wins', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Bo' }), act: setGameOver({ mode: 'bot', score: { sets: [0, 1], setScores: [[11, 15]], stats: { longest: 7, smashes: [0, 2], faults: [1, 0] } } }) },
     { state: 'loser-wins', selector: '#gameover .go-sets', text: '0 : 1' },
     { state: '2p', selector: '#gameover:not([hidden]) #go-new', act: setGameOver({ mode: '2p' }) },
     { state: 'tournament', selector: '#gameover .board-foot > #go-plan.primary', text: key('screens.go.plan'), absent: '#go-new', act: setGameOver({ mode: 'tournament' }) },

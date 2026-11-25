@@ -69,6 +69,7 @@
   #gameover .go-score{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:0 0 var(--space-3);text-align:center}
   #gameover .go-sets{font:400 34px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums}
   #gameover .go-score small{font:700 13px/1.3 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
+  #gameover .go-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:0 0 var(--space-3);font:600 13px/1.35 Fredoka,system-ui,sans-serif;color:var(--text-hint);text-align:center;white-space:pre-wrap}
   #gameover .awards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
   /* Two cards side by side from 640px, so a phone in landscape keeps both beside each other (mockup C, 844x390). */
   @media (min-width:640px){#gameover.twoawards .awards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}

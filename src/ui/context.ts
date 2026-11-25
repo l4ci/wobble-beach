@@ -89,6 +89,8 @@ export interface MatchOverview {
 export interface MatchScore {
   readonly sets: readonly [number, number];
   readonly setScores: readonly (readonly [number, number])[];
+  /** Match stats the court paints at the end; the result board repeats them because it covers that area. */
+  readonly stats: { readonly longest: number; readonly smashes: readonly [number, number]; readonly faults: readonly [number, number] };
 }
 export interface MatchParticipant {
   readonly name: string;

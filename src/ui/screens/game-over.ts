@@ -42,9 +42,19 @@ export function setScoreHtml(score: MatchScore): string {
 
 // The result board (#1204 T6, mockup section C): centred on the game overlay host, no X (no neutral "go back" exists),
 // the winner in the ribbon, the set score, a reward card per side, the labelled buttons in the footer.
+/**
+ * The match stats line under the set score, in the texts the court paints today (`render/hud.ts`). The centred board covers
+ * that area, so the line repeats them (orchestrator call, round 26, open for the maintainer's look): one element, one read.
+ */
+export function statsHtml(score: MatchScore): string {
+  const { longest, smashes, faults } = score.stats;
+  return `<span>${esc(t('hud.stats.longest', { n: longest }))}</span><span>${esc(t('hud.stats.smashFault', { a: smashes[0], b: smashes[1], c: faults[0], d: faults[1] }))}</span>`;
+}
+
 const HTML = boardHtml({
   id: 'gameover', titleKey: 'screens.go.winner',
   body: `<div class="go-score"></div>
+      <p class="go-stats"></p>
       <div class="awards"></div>`,
   foot: '',
 });
@@ -60,6 +70,7 @@ export interface GameOverPorts {
 export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const el = insertBefore('help', 'gameover', HTML);
   const foot = el.querySelector<HTMLElement>('.board-foot')!, score = el.querySelector<HTMLElement>('.go-score')!;
+  const stats = el.querySelector<HTMLElement>('.go-stats')!;
   const presentAwards = createAwardPresenter(el), board = el.querySelector<HTMLElement>('.board');
   const act: Record<string, () => void> = {
     'go-new': () => ctx.actions.newRound(),
@@ -81,11 +92,12 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
       // One card (or none) fits the narrow board, two cards take the default width (mockup C).
       if (board) board.classList.toggle('narrow', !el.classList.contains('twoawards'));
       if (shownLang !== getLang()) { shownLang = getLang(); shownMode = null; shownResult = ''; }
-      const key = JSON.stringify([overview.participants.map(p => p.name), result.sets, result.setScores]);
+      const key = JSON.stringify([overview.participants.map(p => p.name), result.sets, result.setScores, result.stats]);
       if (key !== shownResult) {
         shownResult = key;
         setBoardTitle(el, winnerTitle(overview, result));
         score.innerHTML = setScoreHtml(result);
+        stats.innerHTML = statsHtml(result);
       }
       if (shownMode === mode) return;
       shownMode = mode;
