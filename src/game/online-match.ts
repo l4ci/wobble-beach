@@ -119,9 +119,11 @@ function endVerify(app: AppState, leaving: boolean): void {
   v.port.ended({ frames, checksum: checksumMatch(app.session.match), leaving });
 }
 
-/** The rating outcome of a seat's ticket (#1424); a seat of an earlier match (a new one started since) is ignored. */
-function rateOnline(app: AppState, port: OnlineVerify, rating: NonNullable<OnlineView['rating']>): void {
-  if (verifies.get(app)?.port === port) app.session.online.rating = rating;
+/** The rating outcome of a seat's ticket (#1424); a seat of an earlier match (a new one started since) is ignored. True when it landed. */
+function rateOnline(app: AppState, port: OnlineVerify, rating: NonNullable<OnlineView['rating']>): boolean {
+  if (verifies.get(app)?.port !== port) return false;
+  app.session.online.rating = rating;
+  return true;
 }
 
 /** This side has paused (menu or lost focus): the single definition of "the player is paused". Settings and routing add their own conditions on top (e.g. a locked control, the match phase). */
@@ -642,8 +644,8 @@ export interface OnlineMatch {
   /** The only writer of `S.online.conn`: the way to the other side, before and after a match. */
   readonly conn: OnlineConnOps;
   start(o: OnlineStart): void;
-  /** The rating step a ranked ticket's seat learned (#1424); only the seat of the running or last match lands. */
-  rate(seat: OnlineVerify, rating: NonNullable<OnlineView['rating']>): void;
+  /** The rating step a ranked ticket's seat learned (#1424); only the seat of the running or last match lands (returns true). */
+  rate(seat: OnlineVerify, rating: NonNullable<OnlineView['rating']>): boolean;
   /** One game tick: judges the deadlines, runs the runner, settles the result. Returns what the rewards seam must record; the events are latched (once per match), so dropping them loses the reward. */
   tick(deps: TickDeps): OnlineEvent[];
   /** A control message from the other side (pause, resume, leave, sync, AFK). The channel feeds it from `start` on. */
