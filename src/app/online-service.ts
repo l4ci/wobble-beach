@@ -5,7 +5,7 @@ import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
-import type { OnlineFailure } from '../config/online-view';
+import type { OnlineFailure, OnlineRating } from '../config/online-view';
 import type { OnlineActions } from '../ui/contracts/online';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog } from '../game/online-log';
@@ -114,6 +114,8 @@ export interface OnlineDeps {
   unsent?(e: Omit<QueuedResult, 'state'>): void;
   /** This device's seat of a match closed (any way): the economy of that profile may have changed on the server. */
   seatClosed?(profileId: string): void;
+  /** The rating step of this match's seat, once it landed (#1449): the ranked search's rating takes a rated step without a read. */
+  rated?(step: OnlineRating): void;
   /** Where ticket verdicts are logged. Default: the console. */
   log?: SeatLog;
 }
@@ -252,7 +254,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const profileId = S.profile?.id ?? null, accountId = d.account?.() ?? null;
     const seat: ReturnType<typeof createMatchSeat> = createMatchSeat({
       client: tickets, ticket, timers: seatTimers, log: seatLog,
-      onRating: r => { match.rate(seat, r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },   // the end screen shows it; a seat of an earlier match lands nowhere
+      // The end screen shows it and the next ranked search starts from it (#1449); a seat of an earlier match lands nowhere.
+      onRating: r => { if (match.rate(seat, r)) d.rated?.(r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },
       onUnsent: submission => {
         if (profileId === null || accountId === null) return;
         const award = S.lastAwards[side];

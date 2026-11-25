@@ -1,5 +1,6 @@
 import type { AccountSession } from '../ui/contracts/account';
 import type { RatingPorts, RatingRead } from '../ui/contracts/online';
+import type { OnlineRating } from '../config/online-view';
 import { ROUTES } from '@wobble/shared/protocol';
 import { requestDeadline } from './request-deadline';
 
@@ -51,6 +52,29 @@ export async function readRating(deps: RatingDeps, signal: AbortSignal): Promise
   }
 }
 
-export function createRating(deps: RatingDeps): RatingPorts {
-  return { read: signal => readRating(deps, signal) };
+/** The rating port plus the hand-over from a rated result (#1449). */
+export interface RatingCache extends RatingPorts {
+  /** A ticket's rating step for this seat: only `rated` hands its `after` to the next read; anything else hands over nothing. */
+  handOver(step: OnlineRating): void;
+}
+
+/**
+ * The next read after a rated result answers with its new rating at once, without a request; the hand-over serves that one
+ * read only, so the read after it asks the server again and a wrong hand-over corrects itself. It belongs to the account
+ * that was signed in when the result came, and a later result replaces an unused one.
+ */
+export function createRating(deps: RatingDeps): RatingCache {
+  let handed: { accountId: string; read: RatingRead } | null = null;
+  return {
+    read(signal) {
+      const h = handed; handed = null;
+      if (h && h.accountId === deps.session()?.accountId) return Promise.resolve(h.read);
+      return readRating(deps, signal);
+    },
+    handOver(step) {
+      const accountId = deps.session()?.accountId;
+      if (step.kind !== 'rated' || !accountId) return;
+      handed = { accountId, read: { state: 'rated', rating: step.after, provisional: step.provisional } };
+    },
+  };
 }

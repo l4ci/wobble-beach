@@ -7,8 +7,7 @@ import { startHeartbeat } from '../account-heartbeat';
 import { attachReplayCloud } from '../replay-cloud';
 import { createBoardEntry } from '../board-entry';
 import { createLeaderboard, type LeaderboardService } from '../leaderboard';
-import { createRating } from '../rating';
-import type { RatingPorts } from '../../ui/contracts/online';
+import { createRating, type RatingCache } from '../rating';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
 import type { EconomyService } from '../economy-service';
 import type { ResultQueue } from '../result-queue';
@@ -32,7 +31,7 @@ export interface AccountGroup {
   board: ReturnType<typeof createBoardEntry>;
   leaderboard: LeaderboardService;
   /** The own rating for the Ranked search (`GET /account/rating`). */
-  rating: RatingPorts;
+  rating: RatingCache;
   account: { ready: boolean };
   /** The match ticket routes (#1329); null without an account API. */
   matchTickets: TicketClient | null;
