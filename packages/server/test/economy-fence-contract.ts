@@ -132,6 +132,20 @@ contractSuite(`1516 ${name} economy fence while live`, () => {
 });
 
 contractSuite(`1516 ${name} not live: saves behave as /v3 does today`, () => {
+  it('read and changed poll replies carry economy like write and select; an unchanged poll stays bare', async () => {
+    const f = await fixture();
+    for (const [live, economy] of [[false, 'shadow'], [true, 'live']] as const) {
+      const app = await f.appWith(live);
+      const read = await app.inject({ url: '/v4/account/saves', headers: f.headers });
+      expect(read.statusCode).toBe(200); expect(read.json(), `read live=${live}`).toMatchObject({ economy });
+      const poll = await app.inject({ url: '/v4/account/saves/poll?account=none&device=99&linked=0', headers: f.headers });
+      expect(poll.json(), `poll live=${live}`).toMatchObject({ economy });
+      const known = read.json() as { account: { revision: number } | null; device: { revision: number; linked: boolean } };
+      const same = await app.inject({ url: `/v4/account/saves/poll?account=${known.account?.revision ?? 'none'}&device=${known.device.revision}&linked=${known.device.linked ? 1 : 0}`, headers: f.headers });
+      expect(same.json()).toEqual({ unchanged: true });
+    }
+  });
+
   it('select account while not live reads no stored save beyond the store\'s own', async () => {
     const f = await fixture(); const app = await f.appWith(false);
     await select(app, f.headers, docs('A', { gold: 7, goldEarned: 7 }));
