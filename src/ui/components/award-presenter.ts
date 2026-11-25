@@ -49,7 +49,7 @@ const FILL_SHARE = 1 - POP_MS / BAR_MS;
  * eine Serie hat, eine unsichtbare Zeile frei, damit die Zähler beider Karten auf einer Höhe bleiben.
  * Rechenwege (Gold-Teile, Faktor, Serienbonus) stehen hier nicht mehr.
  */
-export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserveStreak = false): string {
+export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserveStreak = false, color?: string): string {
   const { level } = levelProgress(a.xpAfter), before = segs[0].level, up = segs.length > 1;
   const num = up ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
   const streak = a.streakCount ? `<div class="awline streak">${icon('achievement:flame', achievements)} ${t('screens.go.streak', { n: a.streakCount })}</div>`
@@ -58,7 +58,9 @@ export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserv
   // One line for the level-up and its gold: a second line would push the card into the stats on small screens.
   const levelUp = a.levelGold ? `<div class="awline${up ? ' levelup' : ''} levelgold">${t(up ? 'screens.go.levelUpGold' : 'screens.go.levelGold', { n: a.levelGold })}</div>`
     : up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>` : '';
-  return `<div class="award" role="group" aria-label="${esc(a.name)}">${streak}<div class="awtotals"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
+  // On the result board (#1204) the card is a light card on sand and names its side with the player's colour.
+  const who = color === undefined ? '' : `<div class="who" aria-hidden="true"><span class="av" style="--av:${esc(color)}"></span>${esc(a.name)}</div>`;
+  return `<div class="award" role="group" aria-label="${esc(a.name)}">${who}${streak}<div class="awtotals"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
     + `<div class="lvpill"><span class="lvbadge">${t('screens.go.lv')} <span class="lvnum">${num}</span></span><div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div></div>`
     + `${levelUp}${levelItems}</div>`;
 }
@@ -79,23 +81,27 @@ function animateCard(card: HTMLElement, segs: readonly LevelSegment[]): void {
 type AwardTuple = readonly [GameAwardView | null, GameAwardView | null];
 const NO_AWARDS: AwardTuple = [null, null];
 
-/** Presents already-credited rewards; repeated frame renders keep the current animations. */
-export function createAwardPresenter(root: HTMLElement): (awards: AwardTuple, progression: boolean) => void {
+/**
+ * Presents already-credited rewards; repeated frame renders keep the current animations.
+ * `colors` (one per side) adds the name line with the side's colour, as the result board shows it (#1204).
+ */
+export function createAwardPresenter(root: HTMLElement): (awards: AwardTuple, progression: boolean, colors?: readonly [string, string]) => void {
   const container = root.querySelector<HTMLElement>('.awards')!;
-  let shownAwards: AwardTuple | null = null, shownLang = getLang();
-  return (awards, progression) => {
-    const current = progression ? awards : NO_AWARDS, lang = getLang();
-    if (shownAwards === current && shownLang === lang) return;
-    shownAwards = current; shownLang = lang;
+  let shownAwards: AwardTuple | null = null, shownLang = getLang(), shownColors: string | undefined;
+  return (awards, progression, colors) => {
+    const current = progression ? awards : NO_AWARDS, lang = getLang(), colorKey = colors?.join();
+    if (shownAwards === current && shownLang === lang && shownColors === colorKey) return;
+    shownAwards = current; shownLang = lang; shownColors = colorKey;
     const cards = awardCards(current);
     container.replaceChildren();
     root.classList.toggle('hasawards', cards.length > 0);
     root.classList.toggle('twoawards', cards.length > 1);
     const reserveStreak = cards.length > 1 && cards.some(a => a.streakCount);
-    for (const a of cards) {
+    current.forEach((a, side) => {
+      if (!a) return;
       const segs = levelSegments(a.xpBefore, a.xpAfter);
-      container.insertAdjacentHTML('beforeend', cardHtml(a, segs, reserveStreak));
+      container.insertAdjacentHTML('beforeend', cardHtml(a, segs, reserveStreak, colors?.[side]));
       animateCard(container.lastElementChild as HTMLElement, segs);
-    }
+    });
   };
 }

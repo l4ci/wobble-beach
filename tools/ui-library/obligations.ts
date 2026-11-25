@@ -672,7 +672,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('tournament-conflict', 'input-conflict', 'start-disabled'), kase('tournament-finished', 'finished', 'podium', 'stats-box', 'again', 'to-menu'),
   kase('tournament-double', 'losers-bracket', 'grand-final'),
   kase('tilt-hud', 'permission-visible', 'hidden', 'granted-hidden'),
-  kase('game-over-buttons', 'bot', '2p', 'tournament', 'hidden-bots', 'hidden-online', 'hidden-running'),
+  kase('game-over-buttons', 'bot', '2p', 'tournament', 'loser-wins', 'hidden-bots', 'hidden-online', 'hidden-running'),
   kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'progression-off', 'no-awards'),
   kase('menu-button', 'menu', 'in-match', 'close', 'hidden'), kase('touch-sticks', 'sticks', 'jump-button'), kase('reaction-picker-touch', 'closed', 'open', 'locked'),
   kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'off'),

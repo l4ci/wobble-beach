@@ -803,12 +803,19 @@ test('compact popups show during a remote pause but stay deferred during a live 
   await expect(page.locator('#toast .toast-item')).toBeVisible();
 });
 
+// Result board (#1204 T6, mockup C `S.resultBot`): one card sits on the narrow 520px board and fills the body column.
+// It holds three rows (name with colour, level pill, +XP/+Gold), 118px today; 124 leaves room for font metrics only.
 test('measure match-end reward card dimensions', async ({ page }) => {
   await page.goto('/tools/ui-library/frame.html?case=game-over-awards&state=one-award');
   const card = page.locator('.award'); await expect(card).toHaveCount(1);
-  const size = await card.evaluate(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height }));
-  expect(size.width).toBeLessThanOrEqual(240);
-  expect(size.height).toBeLessThan(100);
+  const m = await card.evaluate(el => ({
+    card: el.getBoundingClientRect(),
+    column: el.parentElement!.getBoundingClientRect().width,
+    board: el.closest('.board')!.getBoundingClientRect().width,
+  }));
+  expect(m.board).toBeLessThanOrEqual(520);
+  expect(Math.abs(m.card.width - m.column)).toBeLessThanOrEqual(1);
+  expect(m.card.height).toBeLessThanOrEqual(124);
 });
 
 test('compact popups catalog states all verify', async ({ page }) => {

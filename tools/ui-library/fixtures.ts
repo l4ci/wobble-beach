@@ -33,6 +33,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
   const query: SessionQuery = {
     phase: paused ? 'paused' : 'menu', menuMode: paused ? 'pause' : 'start',
     matchOverview: { participants: [{ name: 'Ada', color: '#ff7a1a', difficulty: null }, { name: 'Bo', color: '#2f8cff', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false, customRules: null },
+    matchScore: { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] } },
     get features() { return visibleFeatures(session); },
     tiltDenied: false, tiltReady: false, inputSelection: () => selection,
     twoHumans: () => paused, profileById: () => null, profileAt: () => null,

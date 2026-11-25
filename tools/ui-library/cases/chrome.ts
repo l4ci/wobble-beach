@@ -235,11 +235,14 @@ async function awardView(name: string, xpBefore: number, won: boolean, streak?: 
     ...(boosted ? { streakCount: boosted.count, streakTenths: boosted.tenths, ...(boosted.extraXp || boosted.extraGold ? { streakExtraXp: boosted.extraXp, streakExtraGold: boosted.extraGold } : {}) } : {}),
   };
 }
-interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean }
+interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean; score?: UiContext['query']['matchScore'] }
+/** Ada beat Bo 2:1 (the fixture's participants), as in the mockup's example (section C); a state may pass another score. */
+const WON_21: UiContext['query']['matchScore'] = { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] } };
 const setGameOver = (spec: GameOverSpec) => (): void => {
   const { ctx, render } = cur();
   ctx.session.mode = spec.mode ?? 'bot';
   (ctx.query as Mutable<UiContext['query']>).phase = spec.phase ?? 'over';
+  (ctx.query as Mutable<UiContext['query']>).matchScore = spec.score ?? WON_21;
   ctx.session.purist = !!spec.purist;
   if (spec.awards) (ctx.session as Mutable<UiContext['session']>).lastAwards = [spec.awards[0] ?? null, spec.awards[1] ?? null];
   render();
@@ -254,15 +257,21 @@ async function mountGameOverCase(fixture: FixtureContext, spec: GameOverSpec): P
 }
 const overMeta = { group: 'Screens', owners: ['gameover'], sources: [src(`${U}game-over.ts`, 'mountGameOver / gameOverButtons / gameOverVisible', '#gameover'), src(`${C}award-presenter.ts`, 'createAwardPresenter / cardHtml', '.award')] } as const;
 const gameOverButtons: LibraryCase = {
-  ...overMeta, id: 'game-over-buttons', title: 'Game over · buttons per mode',
-  description: `The overlay after a match: new round and exit for bot and local 2p, only "to the plan" for a tournament, and no overlay for bot-vs-bot, online (online-end owns it) or while the game still runs. ${NOTE}`,
-  states: ['bot', '2p', 'tournament', 'hidden-bots', 'hidden-online', 'hidden-running'],
+  ...overMeta, id: 'game-over-buttons', title: 'Game over · result board and buttons per mode',
+  description: `The result board on the game overlay host (#1204): no X, the winner in the ribbon, the set score, and labelled buttons in the footer: Exit left and Neue Runde right for bot and local 2p, only "to the plan" for a tournament. No board for bot-vs-bot, online (online-end owns it) or while the game still runs. ${NOTE}`,
+  states: ['bot', '2p', 'tournament', 'loser-wins', 'hidden-bots', 'hidden-online', 'hidden-running'],
   obligations: ['The award cards over these buttons are shown by game-over-awards.'], capabilities: 'Real overlay factory; clicks emit round.new, match.exitToMenu and tournament.show.',
   expectations: [
     { state: 'bot', selector: '#gameover:not([hidden]) #go-new', role: 'button', text: key('screens.go.new'), act: setGameOver({ mode: 'bot' }) },
-    { state: 'bot', selector: '#go-exit.dim', text: key('screens.go.exit') },
+    { state: 'bot', selector: '#gameover .board-foot > #go-new:first-child', absent: '#gameover .board-foot > .left:first-child' },
+    { state: 'bot', selector: '#gameover .board-foot > .left > #go-exit', text: key('screens.go.exit'), absent: '#gameover .pclose' },
+    { state: 'bot', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Ada' }) },
+    { state: 'bot', selector: '#gameover .go-score small', text: key('screens.go.setResults', { list: '15:12 · 9:15 · 15:13' }) },
+    { state: 'bot', selector: '#gameover .go-stats span:first-child', text: key('hud.stats.longest', { n: 4 }) },
+    { state: 'loser-wins', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Bo' }), act: setGameOver({ mode: 'bot', score: { sets: [0, 1], setScores: [[11, 15]], stats: { longest: 7, smashes: [0, 2], faults: [1, 0] } } }) },
+    { state: 'loser-wins', selector: '#gameover .go-sets', text: '0 : 1' },
     { state: '2p', selector: '#gameover:not([hidden]) #go-new', act: setGameOver({ mode: '2p' }) },
-    { state: 'tournament', selector: '#go-plan', text: key('screens.go.plan'), absent: '#go-new', act: setGameOver({ mode: 'tournament' }) },
+    { state: 'tournament', selector: '#gameover .board-foot > #go-plan.primary', text: key('screens.go.plan'), absent: '#go-new', act: setGameOver({ mode: 'tournament' }) },
     { state: 'hidden-bots', selector: '#gameover[hidden]', act: setGameOver({ mode: 'bots' }) },
     { state: 'hidden-online', selector: '#gameover[hidden]', act: setGameOver({ mode: 'online' }) },
     { state: 'hidden-running', selector: '#gameover[hidden]', act: setGameOver({ mode: 'bot', phase: 'play' }) },
@@ -271,12 +280,12 @@ const gameOverButtons: LibraryCase = {
 };
 const gameOverAwards: LibraryCase = {
   ...overMeta, id: 'game-over-awards', title: 'Game over · award cards',
-  description: `XP and gold cards from real awardFor()/streakAward() results: one or two sides, a win streak, a level-up (old and new level), progression hidden (Purist) and no profile. ${NOTE}`,
+  description: `XP and gold cards from real awardFor()/streakAward() results, each a light card on the result board's sand with the side's name and colour: one or two sides (side by side from 640px), a win streak, a level-up (old and new level), progression hidden (Purist) and no profile. ${NOTE}`,
   states: ['one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'progression-off', 'no-awards'],
   obligations: ['The animated bar fill is a Web Animations timeline; the catalog asserts its end state, not the motion.'], capabilities: 'Real award presenter over the Game over overlay.',
   expectations: [
-    { state: 'one-award', selector: '#gameover.hasawards:not(.twoawards) .award .xpbar', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true)] })() },
-    { state: 'two-awards', selector: '#gameover.twoawards .award:nth-child(2)', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true), await awardView('Bo', 100, false)] })() },
+    { state: 'one-award', selector: '#gameover.hasawards:not(.twoawards) .board .award .xpbar', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true)] })() },
+    { state: 'two-awards', selector: '#gameover.twoawards .award:nth-child(2) .who', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true), await awardView('Bo', 100, false)] })() },
     { state: 'streak', selector: '.award .awline.streak svg[aria-hidden="true"]', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true, 3), await awardView('Bo', 100, false)] })() },
     { state: 'level-up', selector: '.award .lvnum .old', act: async () => {
       const { thresholdFor } = await import('../../../src/profile/economy');

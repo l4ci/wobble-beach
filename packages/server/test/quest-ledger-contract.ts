@@ -7,10 +7,11 @@ import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
 import { DEFAULT_ENDINGS, encodeTrail, type SeatEnd } from '../src/match-endings';
 import type { LedgerEntry } from '../src/ledger';
 import type { QuestState } from '../../../src/config/quests';
-import { questClient, ZONE, profileBody, statsBody } from './quest-fixtures';
+import { finishedOf, questClient, ZONE, profileBody, statsBody } from './quest-fixtures';
 
 // Server quests (#1345) through the match store: a ticket that settles as verified credits its seats' quests exactly as the
-// client's reducers do for the same period, inventory and result, and books each completed quest's gold once (source `quest`).
+// client's reducers do for the same period, inventory and result. Since #1408 (AC-5) a finished quest waits for its claim: the
+// settlement books no quest gold, the claim books it once (source `quest`, receipt `quest:<instance id>`).
 // Runs on memory (quest-ledger.test.ts) and PostgreSQL (quest-ledger.int.test.ts).
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
 const V = CANONICAL_VERSION;
@@ -33,6 +34,8 @@ export const limits = 20;
 const quests = (entries: LedgerEntry[]) => entries.filter(e => e.source === 'quest');
 const gold = (entries: LedgerEntry[]) => entries.reduce((n, e) => n + e.gold, 0);
 const boards = (s: QuestState | null) => s && { daily: s.daily, weekly: s.weekly, archived: s.archived };
+/** The finished quests of a state that wait for their claim, as `[receipt, gold]`. */
+const claimable = (s: QuestState | null) => finishedOf(s).map(q => [`quest:${q.id}`, q.gold] as const).sort();
 
 /** Stores the profile document and, unless `zone` is null, a stats document whose quest state pins `zone`. */
 async function withDocs(f: Harness, proof: Harness['proof'], device: string, id: string, zone: string | null = ZONE): Promise<void> {
@@ -66,13 +69,14 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
         const claim: MatchDeclared = attack ? { ...declared, questPeriod: { daily: '1970-01-02', weekly: '1969-12-29' } } : declared;
         await f.store.matches.issue(f.proof, f.device, { ...ticket('qz', 'bot', pid, late), declared: claim }, limits);
         await f.store.matches.commit(f.proof, f.device, 'qz', input(1, ok('qz'), late + 100));
-        return { state: await f.store.quests.state(me, pid), paid: quests(await f.store.ledger.entries(me)).map(e => [e.ticketId, e.gold]).sort() };
+        const state = await f.store.quests.state(me, pid);
+        return { state, finished: claimable(state) };
       };
       const honest = await run(false), patched = await run(true);
       expect(patched.state!.zone).toBe(ZONE);
       expect(patched.state!.daily.key).toBe('1970-01-01');
-      expect(patched.paid.length).toBeGreaterThan(0);
-      expect(patched.paid.filter(([receipt]) => String(receipt).includes('1970-01-02'))).toEqual([]);
+      expect(patched.finished.length).toBeGreaterThan(0);
+      expect(patched.finished.filter(([receipt]) => receipt.includes('1970-01-02'))).toEqual([]);
       expect(patched).toEqual(honest);
     });
 
@@ -85,7 +89,8 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
         expect(await f.store.quests.visit(f.proof, f.device, pid, monday)).toBe('ok');
         if (attack) await moveZone(f, pid, AHEAD);
         expect(await f.store.quests.visit(f.proof, f.device, pid, monday + 60_000)).toBe('ok');
-        return { state: await f.store.quests.state(me, pid), paid: quests(await f.store.ledger.entries(me)).map(e => [e.ticketId, e.gold]).sort() };
+        const state = await f.store.quests.state(me, pid);
+        return { state, finished: claimable(state) };
       };
       const honest = await run(false), patched = await run(true);
       expect(patched.state!.zone).toBe(ZONE);
@@ -96,30 +101,30 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
   });
 
   contractSuite(`1345 ${name} server quests contract`, () => {
-    it('assigns a bot ticket\'s profile the client\'s quests of the issue period and credits and pays them as the client does', async () => {
+    it('assigns a bot ticket\'s profile the client\'s quests of the issue period and credits them as the client does; the settlement pays no quest', async () => {
       const f = await make(), m = f.store.matches, me = f.proof.accountId, pid = questClient.creditingProfile();
       await withDocs(f, f.proof, f.device, pid);
       await m.issue(f.proof, f.device, ticket('q1', 'bot', pid), limits);
       await m.commit(f.proof, f.device, 'q1', input(1, ok('q1')));
       const client = questClient.settle(pid, { issuedAt: 100, settledAt: 200, mode: 'bot', level: 1, declared, result: verified('q1') });
-      expect(boards(await f.store.quests.state(me, pid))).toEqual(boards(client.state));
-      const paid = quests(await f.store.ledger.entries(me));
-      expect(paid.map(e => e.ticketId).sort()).toEqual(client.receipts.sort());
-      expect(gold(paid)).toBe(client.gold);
+      const state = await f.store.quests.state(me, pid);
+      expect(boards(state)).toEqual(boards(client.state));
+      expect(finishedOf(state).map(q => q.id).sort()).toEqual(client.finished);
       expect(client.gold).toBeGreaterThan(0);
-      // The balance holds the match award and the quest gold.
+      // #1408 AC-5: finished, not claimed. The balance holds the match award alone.
+      expect(quests(await f.store.ledger.entries(me))).toEqual([]);
       expect((await f.store.ledger.balance(me, pid))!.gold).toBe(gold(await f.store.ledger.entries(me)));
     });
 
-    it('pays a quest once: repeated and concurrent commits of one ticket book no second quest entry', async () => {
+    it('credits a ticket once: repeated and concurrent commits of one ticket move its quests once', async () => {
       const f = await make(), m = f.store.matches, me = f.proof.accountId, pid = questClient.creditingProfile();
       await withDocs(f, f.proof, f.device, pid);
       await m.issue(f.proof, f.device, ticket('q2', 'bot', pid), limits);
       await Promise.all([m.commit(f.proof, f.device, 'q2', input(1, ok('q2'))), m.commit(f.proof, f.device, 'q2', input(1, ok('q2')))]);
       await m.commit(f.proof, f.device, 'q2', input(1, ok('q2')));
-      const paid = quests(await f.store.ledger.entries(me));
-      expect(paid.length).toBeGreaterThan(0);
-      expect(new Set(paid.map(e => e.ticketId)).size).toBe(paid.length);
+      const client = questClient.settle(pid, { issuedAt: 100, settledAt: 200, mode: 'bot', level: 1, declared, result: verified('q2') });
+      expect(boards(await f.store.quests.state(me, pid))).toEqual(boards(client.state));
+      expect(quests(await f.store.ledger.entries(me))).toEqual([]);
       expect((await f.store.quests.state(me, pid))!.settlementSequence).toBe(1);
     });
 
@@ -132,7 +137,7 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
       expect((await f.store.quests.state(me, pid))!.settlementSequence).toBe(2);
       const client = questClient.settleAll(pid, [{ issuedAt: 100, settledAt: 200, mode: 'bot', level: 1, declared, result: verified('qa') }, { issuedAt: 100, settledAt: 200, mode: 'bot', level: 1, declared, result: verified('qb') }]);
       expect(boards(await f.store.quests.state(me, pid))).toEqual(boards(client.state));
-      expect(gold(quests(await f.store.ledger.entries(me)))).toBe(client.gold);
+      expect(quests(await f.store.ledger.entries(me))).toEqual([]);
     });
 
     it('assigns nothing to a profile without a stored zone; its match award is still booked', async () => {
@@ -157,7 +162,7 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
       for (const [account, side] of [[me, 0], [other.accountId, 1]] as const) {
         const client = questClient.settle(pid, { issuedAt: 100, settledAt: 200, mode: 'online', level: 1, declared, result: verified('q4', 'online'), side });
         expect(boards(await f.store.quests.state(account, pid))).toEqual(boards(client.state));
-        expect(gold(quests(await f.store.ledger.entries(account)))).toBe(client.gold);
+        expect(quests(await f.store.ledger.entries(account))).toEqual([]);
       }
     });
 
@@ -168,10 +173,104 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
       await m.issue(f.proof, f.device, ticket('q5', 'bot', pid, before), limits);
       await m.commit(f.proof, f.device, 'q5', input(1, ok('q5'), after));
       const client = questClient.settle(pid, { issuedAt: before, settledAt: after, mode: 'bot', level: 1, declared, result: verified('q5') });
-      expect(client.receipts.length).toBeGreaterThan(0);
-      expect(client.receipts.every(r => r.includes(':daily:1970-01-01:') || r.includes(':weekly:'))).toBe(true);
-      expect(quests(await f.store.ledger.entries(me)).map(e => e.ticketId).sort()).toEqual(client.receipts.sort());
-      expect((await f.store.quests.state(me, pid))!.daily.key).toBe('1970-01-02');
+      expect(client.finished.length).toBeGreaterThan(0);
+      expect(client.finished.every(id => id.includes(':daily:1970-01-01:') || id.includes(':weekly:'))).toBe(true);
+      const state = await f.store.quests.state(me, pid);
+      expect(finishedOf(state).map(q => q.id).sort()).toEqual(client.finished);
+      expect(state!.daily.key).toBe('1970-01-02');
+    });
+  });
+
+  // #1408 AC-5: the server books the `quest` receipt on the claim, not at settlement, and refuses a claim for a quest its own
+  // state does not show as finished. A claimed quest pays once per (profile, quest, period): the receipt names all three.
+  contractSuite(`1408 ${name} quest claim contract`, () => {
+    const AT = 300;
+    type Proof = Harness['proof'];
+    const claim = (f: Harness, profileId: string, questId: string, requestId: string, at = AT, proof: Proof = f.proof, device = f.device) =>
+      f.store.quests.claim(proof, device, { profileId, questId, requestId, at });
+    /** A won bot ticket of `pid` issued at 100, settled at 200: the profile's finished quests, by the server's own state. */
+    const won = async (f: Harness, pid: string, id = 'c1') => {
+      await withDocs(f, f.proof, f.device, pid);
+      await f.store.matches.issue(f.proof, f.device, ticket(id, 'bot', pid), limits);
+      await f.store.matches.commit(f.proof, f.device, id, input(1, ok(id)));
+      const done = finishedOf(await f.store.quests.state(f.proof.accountId, pid));
+      expect(done.length, 'finished quests').toBeGreaterThan(0);
+      return done;
+    };
+
+    it('books each finished quest once at its claim with its gold; a repeat of the request id answers the same, another one is claimed', async () => {
+      const f = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      const done = await won(f, pid), before = (await f.store.ledger.balance(me, pid))!.gold;
+      for (const [n, q] of done.entries()) {
+        expect(await claim(f, pid, q.id, `r${n}`)).toEqual({ kind: 'ok', claim: { requestId: `r${n}`, profileId: pid, questId: q.id, gold: q.gold, bookedAt: AT } });
+      }
+      const booked = quests(await f.store.ledger.entries(me));
+      expect(booked.map(e => [e.ticketId, e.requestId, e.gold, e.xp]).sort()).toEqual(done.map((q, n) => [`quest:${q.id}`, `r${n}`, q.gold, 0]).sort());
+      expect((await f.store.ledger.balance(me, pid))!).toMatchObject({ gold: before + gold(booked) });
+      const state = await f.store.quests.state(me, pid);
+      expect(finishedOf(state)).toEqual([]);
+      for (const q of done) expect([state!.daily, state!.weekly].flatMap(p => p.quests).find(x => x.id === q.id)!.receipt).toBe(`quest:${q.id}`);
+      // A lost reply: the same request answers the booking again. A second press is a new request and books nothing.
+      expect(await claim(f, pid, done[0]!.id, 'r0', AT + 50)).toEqual({ kind: 'ok', claim: { requestId: 'r0', profileId: pid, questId: done[0]!.id, gold: done[0]!.gold, bookedAt: AT } });
+      expect(await claim(f, pid, done[0]!.id, 'again')).toEqual({ kind: 'claimed' });
+      // A repeated commit of the settled ticket does not reopen a claimed quest.
+      await f.store.matches.commit(f.proof, f.device, 'c1', input(1, ok('c1')));
+      expect(await claim(f, pid, done[0]!.id, 'again2')).toEqual({ kind: 'claimed' });
+      expect(quests(await f.store.ledger.entries(me))).toHaveLength(done.length);
+    });
+
+    it('refuses a quest its own state does not show as finished, also when the uploaded client state says it is; nothing is booked', async () => {
+      const f = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      await won(f, pid);
+      const state = (await f.store.quests.state(me, pid))!;
+      const open = [...state.daily.quests, ...state.weekly.quests].find(q => q.progress < q.target)!;
+      expect(open, 'an unfinished quest').toBeDefined();
+      // The client's own stats document claims the quest is done; the server never reads it for progress.
+      const forged: QuestState = JSON.parse(JSON.stringify(state)) as QuestState;
+      for (const q of [...forged.daily.quests, ...forged.weekly.quests]) q.progress = q.target;
+      const revision = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
+      await f.store.accounts.write(f.proof, f.device, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 250 }, { key: `stats:${pid}`, body: { ...(statsBody(pid, ZONE) as object), quests: forged }, updatedAt: 250 }], revision, { maxDocs: 100, maxBytes: 1_000_000 });
+      const balance = await f.store.ledger.balance(me, pid);
+      expect(await claim(f, pid, open.id, 'u1')).toEqual({ kind: 'unfinished' });
+      expect(quests(await f.store.ledger.entries(me))).toEqual([]);
+      expect(await f.store.ledger.balance(me, pid)).toEqual(balance);
+      expect(await f.store.quests.state(me, pid)).toEqual(state);
+    });
+
+    it('refuses a profile the account does not hold, a quest the state does not hold and a request id used for another quest', async () => {
+      const f = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      const done = await won(f, pid);
+      expect(await claim(f, 'nobody', done[0]!.id.replace(pid, 'nobody'), 'x1')).toEqual({ kind: 'unknown-profile' });
+      expect(await claim(f, pid, `${pid}:daily:1970-01-01:Z`, 'x2')).toEqual({ kind: 'unknown-quest' });
+      // A profile the account holds whose quests the server never assigned.
+      const revision = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
+      await f.store.accounts.write(f.proof, f.device, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 250 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 250 }, { key: 'profile:fresh', body: profileBody('fresh'), updatedAt: 250 }], revision, { maxDocs: 100, maxBytes: 1_000_000 });
+      expect(await claim(f, 'fresh', 'fresh:daily:1970-01-01:A', 'x3')).toEqual({ kind: 'unknown-quest' });
+      // Another account's profile of the same id: its own state, not this one's.
+      const other = await f.other(), device = await f.store.createDevice('guest-claim');
+      await withDocs(f, other, device, pid);
+      expect(await claim(f, pid, done[0]!.id, 'x4', AT, other, device)).toEqual({ kind: 'unknown-quest' });
+      expect(await claim(f, pid, done[0]!.id, 'x5')).toMatchObject({ kind: 'ok' });
+      if (done[1]) expect(await claim(f, pid, done[1].id, 'x5')).toEqual({ kind: 'request-reused' });
+      expect(await claim(f, pid, `${pid}:daily:1970-01-01:Z`, 'x5')).toEqual({ kind: 'request-reused' });
+      expect(quests(await f.store.ledger.entries(me))).toHaveLength(1);
+      expect(quests(await f.store.ledger.entries(other.accountId))).toEqual([]);
+    });
+
+    it('pays nothing for a daily quest that was not claimed before its reset (AC-4: it is lost)', async () => {
+      const f = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      const daily = (await won(f, pid)).filter(q => q.id.includes(':daily:'));
+      expect(daily.length, 'a finished daily quest').toBeGreaterThan(0);
+      for (const [n, q] of daily.entries()) expect(await claim(f, pid, q.id, `late${n}`, questClient.midnight + 60_000)).toEqual({ kind: 'unknown-quest' });
+      expect(quests(await f.store.ledger.entries(me))).toEqual([]);
+    });
+
+    it('books one of two concurrent claims of one quest', async () => {
+      const f = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      const [q] = await won(f, pid);
+      const kinds = (await Promise.all([claim(f, pid, q!.id, 'k1'), claim(f, pid, q!.id, 'k2')])).map(r => r.kind).sort();
+      expect(kinds).toEqual(['claimed', 'ok']);
+      expect(quests(await f.store.ledger.entries(me))).toHaveLength(1);
     });
   });
 }

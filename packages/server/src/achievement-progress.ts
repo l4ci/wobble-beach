@@ -1,6 +1,7 @@
 import type { AccountCollection, VerifiedResult } from '@wobble/shared';
 import { ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
 import type { StoredTicket, TicketStatus } from './match-store';
+import type { HeldSeats } from './ending-counts';
 
 /**
  * Achievement progress on the server (#1481, option A of the decision on that issue): the server pays an achievement tier only
@@ -118,16 +119,20 @@ export function baselineOf(collection: AccountCollection | undefined, profileId:
 /**
  * The seats of `t` that hold an (account, profile), with their side: each (account, profile) once, from its lower side. Both
  * stores count from this list, so a ticket counts once per profile. One profile on both seats cannot happen today (an online
- * ticket refuses its own account as opponent); if it ever does, side 0 counts.
+ * ticket refuses its own account as opponent); if it ever does, side 0 counts. `held`: the seats whose match gold the
+ * settlement holds (`heldSeats`, #1480); a held seat gains no progress from the match (#1496), the other seat counts as usual.
  */
-export const progressSeats = (t: StoredTicket): (readonly [string, string, 0 | 1])[] =>
+export const progressSeats = (t: StoredTicket, held: HeldSeats | null = null): (readonly [string, string, 0 | 1])[] =>
   ([[t.accountId, t.profileId, 0], [t.opponentAccountId, t.opponentProfileId, 1]] as const)
-    .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null)
+    .filter((s): s is readonly [string, string, 0 | 1] => s[0] !== null && s[1] !== null && !held?.[s[2]])
     .filter((s, i, all) => all.findIndex(o => o[0] === s[0] && o[1] === s[1]) === i);
 
-/** Counts a ticket's seats inside the store's settling write; a fault is reported, never thrown (shadow). `gaps`: the profile's tickets. */
+/**
+ * Counts a ticket's seats inside the store's settling write; a fault is reported, never thrown (shadow). `gaps`: the profile's
+ * tickets. `held`: the seats the settlement holds (`heldSeats`), which count nothing (`progressSeats`).
+ */
 export interface ProgressCreditor {
-  credit(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, gaps: (accountId: string, profileId: string) => TicketGap[]): void;
+  credit(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, gaps: (accountId: string, profileId: string) => TicketGap[], held: HeldSeats | null): void;
 }
 
 const copyRow = (r: ProgressRow): ProgressRow => JSON.parse(JSON.stringify(r)) as ProgressRow;
@@ -138,10 +143,10 @@ export function memoryAchievementProgress(onError: (error: unknown) => void = e 
   const key = (a: string, p: string): string => `${a}\u0000${p}`;
   const read = (a: string, p: string): ProgressRow => copyRow(rows.get(key(a, p)) ?? { baseline: null, progress: null });
   const creditor: ProgressCreditor = {
-    credit(t, result, _at, idle, gaps) {
+    credit(t, result, _at, idle, gaps, held) {
       try {
         // Computed for every seat before anything is written, so a fault leaves no half count.
-        const next = progressSeats(t).map(([a, p, side]) => {
+        const next = progressSeats(t, held).map(([a, p, side]) => {
           const row = read(a, p), broken = breaksStreak(row.progress, t, gaps(a, p));
           return [a, p, { ...row, progress: advanceProgress(row.progress, t, side, result, idle, broken) }] as const;
         });

@@ -473,6 +473,8 @@ export const trScreens = {
   "screens.go.plan": "Maç planına",
   "screens.go.new": "Yeni tur",
   "screens.go.exit": "Çıkış",
+  "screens.go.winner": "{name} kazandı!",
+  "screens.go.setResults": "Set · {list}",
   "screens.go.xp": "+{n} XP",
   "screens.go.gold": "+{n} altın",
   "screens.go.streak": "Galibiyet serisi ×{n}",

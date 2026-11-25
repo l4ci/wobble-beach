@@ -3,6 +3,7 @@ import type { VerifiedResult } from '@wobble/shared';
 import { advanceProgress, before, breaksStreak, progressSeats, statsOf, type AchievementBaseline, type ProgressRow, type TicketGap, type TicketKey } from './achievement-progress';
 import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
 import type { StoredTicket, TicketStatus } from './match-store';
+import type { HeldSeats } from './ending-counts';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
@@ -48,10 +49,10 @@ async function gapTickets(client: Client, accountId: string, profileId: string, 
  * the same locks: (1)-(7) as `lockTicket`, then (8) the seats' `achievement_progress` rows in (account, profile) order, created
  * if missing and locked. Under its own savepoint: a fault is reported and rolled back, the ticket, its booking and its quests
  * still commit (shadow). A lock conflict or a statement timeout fails the whole transaction, as in `bookSettled`, so the ticket
- * stays open and its retry counts once.
+ * stays open and its retry counts once. A seat in `held` (`heldSeats`) is skipped: it gains no progress from the match (#1496).
  */
-export async function creditProgress(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
-  const seats = progressSeats(t).sort(([a1, p1], [a2, p2]) => a1.localeCompare(a2) || p1.localeCompare(p2));
+export async function creditProgress(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held: HeldSeats | null = null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
+  const seats = progressSeats(t, held).sort(([a1, p1], [a2, p2]) => a1.localeCompare(a2) || p1.localeCompare(p2));
   if (!seats.length) return;
   await client.query('SAVEPOINT achievement_progress');
   try {

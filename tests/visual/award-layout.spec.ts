@@ -5,7 +5,7 @@ import { SCENARIOS, finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
 for (const profiles of [1, 2]) for (const lang of ['de', 'en'] as const) {
-  test(`result cards clear painted stats (${profiles} profiles, ${lang}) @mobile`, async ({ page }, info) => {
+  test(`result board holds stats, cards and buttons (${profiles} profiles, ${lang}) @mobile`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 664 });
     const scenario = SCENARIOS.find(s => s.name === (profiles === 2 ? 'game-over-mobile-2p' : 'game-over-mobile'))!;
     const preset = { ...PRESETS[scenario.preset] };
@@ -21,43 +21,31 @@ for (const profiles of [1, 2]) for (const lang of ['de', 'en'] as const) {
       await Promise.all(['500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka', '64px "Luckiest Guy"'].map(f => document.fonts.load(f)));
     });
     await finishAnimations(page);
-    const painted = await page.evaluate(() => {
-      const lines: { text: string; left: number; right: number; top: number; bottom: number }[] = [];
-      const original = CanvasRenderingContext2D.prototype.fillText;
-      CanvasRenderingContext2D.prototype.fillText = function(text, x, y, maxWidth) {
-        if (/^(Längster Ballwechsel:|Longest rally:|Schmetterbälle |Smashes )/.test(text)) {
-          const m = this.measureText(text), tr = this.getTransform(), pad = this.lineWidth / 2;
-          const canvas = this.canvas as HTMLCanvasElement, rect = canvas.getBoundingClientRect();
-          const corners = [
-            [x - m.actualBoundingBoxLeft - pad, y - m.actualBoundingBoxAscent - pad],
-            [x + m.actualBoundingBoxRight + pad, y + m.actualBoundingBoxDescent + pad],
-          ].map(([px, py]) => new DOMPoint(px, py).matrixTransform(tr));
-          lines.push({ text, left: rect.left + corners[0].x * rect.width / canvas.width, right: rect.left + corners[1].x * rect.width / canvas.width,
-            top: rect.top + corners[0].y * rect.height / canvas.height, bottom: rect.top + corners[1].y * rect.height / canvas.height });
-        }
-        if (maxWidth === undefined) original.call(this, text, x, y); else original.call(this, text, x, y, maxWidth);
-      };
-      try { window.__tick(1); } finally { CanvasRenderingContext2D.prototype.fillText = original; }
-      const cards = [...document.querySelectorAll('#gameover .award')].map(el => el.getBoundingClientRect());
-      const buttons = [...document.querySelectorAll<HTMLButtonElement>('#gameover .plist button')].map(el => {
-        const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    // #1204 T6: the result is a board over the court. The court's painted stats lie under it, so the board repeats them
+    // in one line; cards and buttons stay inside the board, the buttons in its footer below the cards.
+    const box = await page.evaluate(() => {
+      const rect = (el: Element) => el.getBoundingClientRect();
+      const board = document.querySelector('#gameover .board')!, body = document.querySelector('#gameover .board-body')!;
+      const cards = [...document.querySelectorAll('#gameover .award')].map(rect);
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('#gameover .board-foot button')].map(el => {
+        const r = rect(el), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return { top: r.top, bottom: r.bottom, reachable: at === el || el.contains(at) };
       });
-      return { lines, cardTop: Math.min(...cards.map(r => r.top)), cardBottom: Math.max(...cards.map(r => r.bottom)), buttons };
+      // A scrolling body clips its cards at its own bottom edge: the visible card bottom is the lower of the two.
+      const visibleCardBottom = Math.min(rect(body).bottom, Math.max(...cards.map(r => r.bottom)));
+      return { board: rect(board), bodyScrolls: body.scrollHeight > body.clientHeight + 1, cardBottom: visibleCardBottom, buttons,
+        stats: document.querySelector('#gameover .go-stats')?.textContent ?? '' };
     });
-    expect(painted.lines).toHaveLength(2);
-    const statsBottom = Math.max(...painted.lines.map(l => l.bottom));
-    console.log(`MEASURE ${info.project.name} ${profiles}p ${lang}: statsBottom=${statsBottom}, cardTop=${painted.cardTop}, stats/card gap=${painted.cardTop - statsBottom}`);
-    expect(painted.cardTop - statsBottom, 'both painted stats lines clear the card border and shadow').toBeGreaterThanOrEqual(4);
-    for (const line of painted.lines) {
-      expect(line.left).toBeGreaterThanOrEqual(0); expect(line.right).toBeLessThanOrEqual(390);
-      expect(line.top).toBeGreaterThanOrEqual(0);
-    }
+    console.log(`MEASURE ${info.project.name} ${profiles}p ${lang}: board=${box.board.top}..${box.board.bottom}, bodyScrolls=${box.bodyScrolls}`);
+    expect(box.stats).toContain(lang === 'de' ? 'Längster Ballwechsel' : 'Longest rally');
+    expect(box.board.left).toBeGreaterThanOrEqual(0); expect(box.board.right).toBeLessThanOrEqual(390);
+    expect(box.board.bottom).toBeLessThanOrEqual(664);
     await expect(page.locator('#gameover .award')).toHaveCount(profiles);
     await expect(page.locator('#gameover .goldparts, #gameover .streakbonus, #gameover .xpline')).toHaveCount(0);
     await expect(page.locator('#gameover .award .lvpill .xpbar')).toHaveCount(profiles);
-    for (const button of painted.buttons) {
-      expect(button.top - painted.cardBottom).toBeGreaterThanOrEqual(8);
+    expect(box.buttons.length).toBeGreaterThan(0);
+    for (const button of box.buttons) {
+      expect(button.top - box.cardBottom, `visible card to button gap (body scrolls: ${box.bodyScrolls})`).toBeGreaterThanOrEqual(8);
       expect(button.bottom).toBeLessThanOrEqual(664); expect(button.reachable).toBe(true);
     }
     const clipped = await page.locator('#gameover .award').evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth));

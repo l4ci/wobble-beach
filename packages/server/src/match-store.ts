@@ -490,7 +490,8 @@ export function memoryMatchStore(
    * one (#1331) unless the counted pair is suspicious under `lim`'s rule, and books it (the ledger, #1343) in the same step; the
    * same rule holds the gold of any online ticket it settles (#1445), ranked or not: of each seat it finds suspicious (#1480).
    * The count is stored and the rating made first: a rating that throws leaves the ticket and the counts as they were, like
-   * the rolled-back PostgreSQL transaction. A settlement also counts its seats' achievement progress (#1481).
+   * the rolled-back PostgreSQL transaction. A settlement also counts its seats' achievement progress (#1481), except a held
+   * seat's (#1496).
    */
   const write = (t: StoredTicket, patch: TicketPatch, now: number, lim: EndingLimits, idle: [boolean, boolean] | null = null): void => {
     const ending = endingOf(t, patch), count = ending && endings ? endings.count(t, ending) : null;
@@ -501,8 +502,9 @@ export function memoryMatchStore(
     applyPatch(t, patch);
     if (rating && rating.kind !== 'rate') logRatingSkip(t, rating.why);
     if (patch.status === 'settled' && patch.result) {
-      ledger?.book(t, patch.result, patch.closedAt ?? now, idle, heldSeats(pair, t, patch, lim));
-      progress?.credit(t, patch.result, patch.closedAt ?? now, idle, gaps);
+      const held = heldSeats(pair, t, patch, lim);
+      ledger?.book(t, patch.result, patch.closedAt ?? now, idle, held);
+      progress?.credit(t, patch.result, patch.closedAt ?? now, idle, gaps, held);
     }
   };
   /** `versionStep` before a request. */

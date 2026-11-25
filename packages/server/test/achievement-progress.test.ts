@@ -141,6 +141,14 @@ describe('1481 achievement progress: seats', () => {
     expect(progressSeats(both)).toEqual([['a', 'p1', 0]]);
     expect(progressSeats(ticketOf('y', { mode: 'online' }))).toEqual([['a', 'p1', 0], ['b', 'q1', 1]]);
   });
+  it('1496 leaves out each held seat; no hold counts both', () => {
+    const t = ticketOf('h', { mode: 'online' });
+    expect(progressSeats(t, [false, true])).toEqual([['a', 'p1', 0]]);
+    expect(progressSeats(t, [true, false])).toEqual([['b', 'q1', 1]]);
+    expect(progressSeats(t, [true, true])).toEqual([]);
+    expect(progressSeats(t, [false, false])).toEqual([['a', 'p1', 0], ['b', 'q1', 1]]);
+    expect(progressSeats(t, null)).toEqual([['a', 'p1', 0], ['b', 'q1', 1]]);
+  });
 });
 
 describe('1481 achievement progress: the streak and tickets that never settle', () => {
