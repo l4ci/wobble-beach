@@ -9,7 +9,7 @@ function mount(phase: string, mode: GameOverPorts['session']['mode']) {
   const left: { append(b: { id: string; className: string; click: () => void }): void } = { append: b => { built.push(b); } };
   const foot = { replaceChildren: vi.fn(), append: (b: { id: string; className: string; click: () => void }) => { built.push(b); } };
   const score = { innerHTML: '' }, title = { textContent: '', removeAttribute: vi.fn() };
-  const parts: Record<string, unknown> = { '.board-foot': foot, '.go-score': score, '.board > .ptitle > h1': title, '.awards': { replaceChildren: vi.fn() } };
+  const parts: Record<string, unknown> = { '.board-foot': foot, '.go-score': score, '.go-stats': { innerHTML: '' }, '.board > .ptitle > h1': title, '.awards': { replaceChildren: vi.fn() } };
   Object.assign(d.get('gameover'), { querySelector: (sel: string) => parts[sel] ?? null });
   let created = 0;
   vi.stubGlobal('document', { ...(document as object), createElement: () => {
