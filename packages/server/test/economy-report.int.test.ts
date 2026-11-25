@@ -44,8 +44,8 @@ const questsOf = (pid: string): QuestState => structuredClone((statsBody(pid, ZO
 /** XP whose level is `level`, far enough below the next level that +40 XP crosses nothing. */
 const XP = 10_000, LEVEL = levelFor(XP);
 
-it('labels the quest gap, the achievement gap and settlement quest rows; equal numbers and held gold give no row', async () => {
-  expect(levelFor(XP + 40)).toBe(LEVEL);
+it('labels the quest gap, the achievement gap and settlement quest rows; equal numbers and held gold the client paid give no row', async () => {
+  expect(levelFor(XP + 60)).toBe(LEVEL);
   const acc = await account();
   const base = questsOf('pa'), [qa, qb] = base.daily.quests;
   const A: Client = { gold: 500, xp: XP, goldEarned: 900, rewardLevel: LEVEL, quests: base };
@@ -66,13 +66,14 @@ it('labels the quest gap, the achievement gap and settlement quest rows; equal n
   await book(acc, 'pb', 'held', 50, 20);
   await book(acc, 'pb', 'purchase', -80, 0, { ticket: null, request: 'r1', item: 'hat' });
 
-  // The save since the baseline: pa claimed qa and qb locally and the 20-gold tier 1 of `wins`; pb is paid exactly as the server.
+  // The save since the baseline: pa claimed qa and qb locally and the 20-gold tier 1 of `wins`. pb is paid exactly as the server,
+  // and the client also paid the held match (it knows nothing of held tickets and pays every match award locally).
   const saved = structuredClone(base);
   for (const q of saved.daily.quests.slice(0, 2)) { q.progress = q.target; q.receipt = `quest:${q.id}`; }
   const paid = 100 + qa!.gold + qb!.gold + 20;
   await save(acc, {
     pa: { gold: 500 + paid, xp: XP + 40, goldEarned: 900 + paid, rewardLevel: LEVEL, quests: saved, achClaims: { wins: 1 } },
-    pb: { gold: 300 + 100 - 80, xp: XP + 40, goldEarned: 400, rewardLevel: LEVEL, inventory: ['hat'] },
+    pb: { gold: 300 + 100 + 50 - 80, xp: XP + 40 + 20, goldEarned: 300 + 100 + 50, rewardLevel: LEVEL, inventory: ['hat'] },
   });
 
   const row = (field: 'gold' | 'goldEarned') => ({
@@ -82,22 +83,29 @@ it('labels the quest gap, the achievement gap and settlement quest rows; equal n
   expect(await reconcile(db)).toEqual([row('gold'), row('goldEarned')]);
 });
 
-it('marks what no label explains as unexplained, and puts the level gold of the server XP into the client level frame', async () => {
+it('marks what no label explains as unexplained, and puts the level gold and milestone items of the server XP into the client level frame', async () => {
   const acc = await account();
   let xp0 = XP; while (levelFor(xp0 + 40) === levelFor(xp0)) xp0 += 40; // the first XP from which one match reaches a level
-  const L0 = levelFor(xp0), L1 = levelFor(xp0 + 40), levelGold = levelRewards(L0, L1).gold;
+  const L0 = levelFor(xp0), L1 = levelFor(xp0 + 40), { gold: levelGold, items: levelItems } = levelRewards(L0, L1);
+  // pe: the first level from L0 on whose step grants a milestone item; the client puts the item in the save.
+  let xpe = xp0; while (levelRewards(levelFor(xpe), levelFor(xpe + 40)).items.length === 0) xpe += 40;
+  const E0 = levelFor(xpe), E1 = levelFor(xpe + 40), milestone = levelRewards(E0, E1);
+  expect(milestone.items.length).toBeGreaterThan(0);
   await save(acc, {
     pc: { gold: 100, xp: XP, goldEarned: 100, rewardLevel: LEVEL },
     pd: { gold: 100, xp: xp0, goldEarned: 100, rewardLevel: L0 },
+    pe: { gold: 100, xp: xpe, goldEarned: 100, rewardLevel: E0 },
   });
   await takeBaseline(db, 1_000);
   // pc: 60 gold in the save that the server never booked. pd: one match that reaches the next level in the client's frame; the
   // shadow balance booked its own level gold (7) in its own frame, which the report does not count.
   await book(acc, 'pd', 'match', 10, 40);
   await book(acc, 'pd', 'level', 7, 0);
+  await book(acc, 'pe', 'match', 10, 40);
   await save(acc, {
     pc: { gold: 160, xp: XP, goldEarned: 160, rewardLevel: LEVEL },
-    pd: { gold: 110 + levelGold, xp: xp0 + 40, goldEarned: 110 + levelGold, rewardLevel: L1 },
+    pd: { gold: 110 + levelGold, xp: xp0 + 40, goldEarned: 110 + levelGold, rewardLevel: L1, inventory: levelItems },
+    pe: { gold: 110 + milestone.gold, xp: xpe + 40, goldEarned: 110 + milestone.gold, rewardLevel: E1, inventory: milestone.items },
   });
   const rows = await reconcile(db);
   expect(L1).toBe(L0 + 1);

@@ -19,7 +19,8 @@ export type ReconField = typeof RECON_FIELDS[number];
  * Why a row differs. quest-gap: quests claimed in the save since the baseline that the server holds finished and unclaimed
  * (their gold); achievement-gap: tiers claimed in the save since the baseline without a server claim (their gold). Both stay
  * open until the switch: the client sends claims only while live. quest-settled: quest rows booked at settlement, before #1501
- * (no request id; their gold, part of the server's sum). held: held gold or XP (#1445), never part of the server's sum.
+ * (no request id; their gold, part of the server's sum). held: held gold or XP (#1445). Not in the shadow balance, but part of
+ * the server's sum here, because the client pays held matches locally; the label only names the amount on a row that differs.
  * late: rows booked after a rollback (T6; never set before the cutover exists). unexplained: what no label explains.
  */
 export const RECON_LABELS = ['quest-gap', 'achievement-gap', 'quest-settled', 'held', 'late', 'unexplained'] as const;
@@ -86,17 +87,21 @@ export function clientValuesOf(collection: AccountCollection, profileId: string)
 /** The rows of one profile, in `RECON_FIELDS` order; none when every change matches. */
 export function reconcileProfile(f: ProfileFacts): ReconRow[] {
   const b = f.baseline, c = f.client;
+  // Held rows are not in the shadow balance, but the client knows nothing of held tickets and pays every match award locally
+  // (`applyAward`), so they count as expected change. Shadow `level` rows are in the shadow's own frame and are left out.
   const counted = f.rows.filter(r => r.source !== 'held'), held = f.rows.filter(r => r.source === 'held');
-  const plain = counted.filter(r => r.source !== 'level');
-  const xp = sum(counted, r => r.xp);
-  const from = Math.max(1, b.rewardLevel), to = Math.max(from, levelFor(b.xp + xp)), levelGold = levelRewards(from, to).gold;
+  const plain = f.rows.filter(r => r.source !== 'level');
+  const xp = sum(counted, r => r.xp) + sum(held, r => r.xp);
+  const from = Math.max(1, b.rewardLevel), to = Math.max(from, levelFor(b.xp + xp));
+  const { gold: levelGold, items: levelItems } = levelRewards(from, to);
   const client: Record<ReconField, number> = {
     gold: c.gold - b.gold, xp: c.xp - b.xp, goldEarned: c.goldEarned - b.goldEarned, rewardLevel: c.rewardLevel - from,
     inventory: c.inventory.filter(i => !b.inventory.includes(i)).length,
   };
   const server: Record<ReconField, number> = {
     gold: sum(plain, r => r.gold) + levelGold, xp, goldEarned: sum(plain, r => Math.max(0, r.gold)) + levelGold, rewardLevel: to - from,
-    inventory: new Set(plain.filter(r => r.source === 'purchase' && r.itemId !== null && !b.inventory.includes(r.itemId)).map(r => r.itemId)).size,
+    // Purchases plus the milestone items of the levels reached: the client grants those itself (#1529, option b).
+    inventory: new Set([...plain.filter(r => r.source === 'purchase' && r.itemId !== null).map(r => r.itemId!), ...levelItems].filter(i => !b.inventory.includes(i))).size,
   };
 
   const serverQuest = new Map((f.quests ? periodsOf(f.quests) : []).flatMap(p => p.quests).map(q => [q.id, q] as const));

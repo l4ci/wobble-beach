@@ -74,11 +74,11 @@ Je Zeile: `client` ist die Änderung im Spielstand, `server` die Summe der Ledge
 - `quest-gap`: Quests, die der Spielstand seit der Grundlinie eingelöst hat und die der Server abgeschlossen, aber nicht eingelöst hält, mit ihrem Gold.
 - `achievement-gap`: Erfolgsstufen in `achClaims` seit der Grundlinie ohne Serverbuchung, mit ihrem Gold.
 - `quest-settled`: Quest-Zeilen ohne `request_id`, vor #1501 bei der Abrechnung gebucht. Ihr Gold steckt in `server`.
-- `held`: gehaltenes Gold oder XP (#1445). Es zählt nie in `server` und erzeugt allein keine Zeile.
+- `held`: gehaltenes Gold oder XP (#1445). Es steht nicht im Schattensaldo, zählt aber in `server`, weil der Client gehaltene Matches lokal auszahlt. Allein erzeugt es keine Zeile; auf einer abweichenden Zeile nennt die Markierung nur den Betrag.
 - `late`: Zeilen nach einer Rücknahme der Umstellung. Erst Aufgabe T6 setzt sie; vorher erscheint sie nie.
 - `unexplained`: der Rest, den keine Markierung erklärt.
 
-Vor der Umstellung schließen sich `quest-gap` und `achievement-gap` nie: Der Client sendet Einlösungen erst, wenn die Serverwirtschaft aktiv ist. Sie sind erwartet und kein Fehler. Zu beurteilen sind die `unexplained`-Zeilen. Levelgold rechnet der Bericht im Levelrahmen des Clients: von `rewardLevel` der Grundlinie bis zum Level aus Grundlinien-XP plus Server-XP. Die `level`-Zeilen des Schattenledgers zählen nicht, weil dessen Saldo bei null begann.
+Vor der Umstellung schließen sich `quest-gap` und `achievement-gap` nie: Der Client sendet Einlösungen erst, wenn die Serverwirtschaft aktiv ist. Sie sind erwartet und kein Fehler. Zu beurteilen sind die `unexplained`-Zeilen. Levelgold rechnet der Bericht im Levelrahmen des Clients: von `rewardLevel` der Grundlinie bis zum Level aus Grundlinien-XP plus Server-XP. Die `level`-Zeilen des Schattenledgers zählen nicht, weil dessen Saldo bei null begann. Meilensteingegenstände dieser Level gewährt der Client selbst (#1529); sie zählen in `server` beim Inventar wie Käufe.
 
 Ein Befehl für die PostgreSQL-Integrationstests: `pnpm check:int` startet einen Wegwerf-`postgres:16-alpine`-Container auf einem freien Loopback-Port, setzt `DATABASE_URL` und `RESTORE_PG_CONTAINER`, führt `pnpm -F @wobble/server test:int` aus und entfernt den Container danach. Er ist Teil von `pnpm check` und damit des Gates. Ohne Docker bricht er mit einer klaren Meldung ab, er überspringt nichts. `WB_INT_REQUIRE_RESTORE=1` (vom Skript gesetzt) lässt die `pg_dump`-Restore-Tests fehlschlagen, wenn `RESTORE_PG_CONTAINER` fehlt.
 
