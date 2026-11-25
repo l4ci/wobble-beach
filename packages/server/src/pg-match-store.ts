@@ -155,7 +155,7 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
     const held = heldSeats(pair, t, p, lim);
     await bookSettled(client, t, p.result, p.closedAt ?? now, idle, held);
     await creditQuests(client, t, p.result, p.closedAt ?? now, held);
-    await creditProgress(client, t, p.result, p.closedAt ?? now, idle);
+    await creditProgress(client, t, p.result, p.closedAt ?? now, idle, held);
   }
 }
 /** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */
