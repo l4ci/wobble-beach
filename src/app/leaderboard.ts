@@ -1,14 +1,11 @@
 import type { AccountSession } from '../ui/contracts/account';
 import type { LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../ui/contracts/leaderboard';
 import { ROUTES, type LeaderboardReply } from '@wobble/shared/protocol';
-import { requestDeadline } from './request-deadline';
+import type { AccountRequests } from './account-request';
 
 export interface LeaderboardDeps {
-  /** Account API origin; null when no account API is configured (`off`). */
-  origin: string | null;
-  fetch: typeof fetch;
-  deviceToken(): string | null;
-  session(): AccountSession | null;
+  /** Sends the leaderboard read with the account's session and device secret; null when no account API is configured (`off`). */
+  api: AccountRequests | null;
   changed(): void;
   /** Page visibility: read on every reload, and `onVisibilityChange` calls back on each change. */
   pageHidden(): boolean;
@@ -26,10 +23,6 @@ export interface LeaderboardService extends LeaderboardUi {
  * a verified result shows within 60 s (#1470); a test holds the sum.
  */
 export const LEADERBOARD_RELOAD_MS = 30_000;
-
-class LeaderboardRequestError extends Error {
-  constructor(readonly status: number) { super(`leaderboard request ${status}`); }
-}
 
 /**
  * The public leaderboard for the signed-in account: a guest gets `signin` without a request; a 401 also reads as
@@ -57,41 +50,34 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
   const stopReload = (): void => { deps.clearInterval(reloader); reloader = undefined; };
   function startReload(): void {
     stopReload();
-    if (deps.origin !== null) reloader = deps.setInterval(() => { if (live()) reload(); else stopReload(); }, LEADERBOARD_RELOAD_MS);
+    if (deps.api !== null) reloader = deps.setInterval(() => { if (live()) reload(); else stopReload(); }, LEADERBOARD_RELOAD_MS);
   }
   deps.onVisibilityChange(() => {
     if (!live()) { stopReload(); return; }
     reload(); startReload();
   });
 
-  async function read(device: string, origin: string): Promise<LeaderboardReply> {
-    const body = await requestDeadline(async signal => {
-      const res = await deps.fetch(`${origin}${ROUTES.leaderboard.path}`, {
-        method: ROUTES.leaderboard.method, credentials: 'same-origin', cache: 'no-store', signal,
-        headers: { Authorization: `Bearer ${device}` },
-      });
-      if (!res.ok) throw new LeaderboardRequestError(res.status);
-      return await res.json() as unknown;
-    }, 15_000);
-    if (!ROUTES.leaderboard.res(body)) throw new Error('invalid leaderboard reply');
-    return body;
+  /** The board, `signin` for a 401, or null for any other failure (status, network, deadline, invalid reply). */
+  async function read(api: AccountRequests): Promise<LeaderboardReply | 'signin' | null> {
+    const r = await api.send(ROUTES.leaderboard);
+    if (r.kind === 'unauthorized') return 'signin';
+    return r.kind === 'ok' && ROUTES.leaderboard.res(r.body) ? r.body : null;
   }
 
   const svc: LeaderboardService = {
-    view: () => deps.origin === null ? { status: 'off', reply: null } : { status, reply },
+    view: () => deps.api === null ? { status: 'off', reply: null } : { status, reply },
     async refresh(opts) {
-      const origin = deps.origin, device = deps.deviceToken(), background = opts?.background === true;
-      if (origin === null || (background && reading === generation)) return;
+      const api = deps.api, background = opts?.background === true;
+      if (api === null || (background && reading === generation)) return;
       const gen = ++generation;
-      if (!device || !deps.session()) { set('signin', null); return; }
+      if (!api.usable()) { set('signin', null); return; }
       if (!background) set('loading', reply);
       reading = gen;
       try {
-        const r = await read(device, origin);
-        if (gen === generation) set('ready', r);
-      } catch (e) {
+        const r = await read(api);
         if (gen !== generation) return;
-        if (e instanceof LeaderboardRequestError && e.status === 401) set('signin', null);
+        if (r === 'signin') set('signin', null);
+        else if (r !== null) set('ready', r);
         else if (!background || reply === null) set('error', reply);
       } finally {
         if (reading === gen) reading = null;

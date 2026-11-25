@@ -1,0 +1,38 @@
+/**
+ * The rules of one online attempt that differ between an ordinary match (a room, a quick match) and Ranked (#1330, #1437).
+ * Chosen once when the attempt starts (`OnlineConnOps.reset` gives `UNRATED`, `api.ranked()` picks `RANKED`) and read at
+ * the seams: the service (ticket, retry, failure, rematch, alternatives), the match (departure, reconnect window), the
+ * screens (rated). A second queue mode is a new value here, not a new hunt for branches.
+ */
+export interface MatchPolicy {
+  /**
+   * Where the match ticket comes from. `issued`: the host asks the ticket route and the guest joins it; no ticket only
+   * leaves the match unverified. `paired`: the server sends it on the socket at pairing; the match never runs without it.
+   */
+  readonly ticket: 'issued' | 'paired';
+  /** A failed pairing tries again (within `QUICK_TRIES`); false: the first failure ends the search. */
+  readonly retry: boolean;
+  /** `ranked`: whatever failed, the player sees one failure (`ranked`) and taps again; only an unreachable server keeps its own. */
+  readonly failure: 'kept' | 'ranked';
+  /** While waiting, the search offers a bot match and a share link. */
+  readonly alternatives: boolean;
+  /** The pair may play again on the same link. */
+  readonly rematch: boolean;
+  /**
+   * A 0:0 departure counts once both seats verified `DEPARTURE_VERIFIED` (#1332). One field with the reconnect window: a
+   * confirmed-scoreless link loss waits the full `RECONNECT_MS` where a departure can count, else the short `SCORELESS_ABANDON_MS`.
+   */
+  readonly scorelessDepartureCounts: boolean;
+  /** The match changes a rating: the search shows its clock and the own rating, the end screen the rating step and Nochmal Ranked. */
+  readonly rated: boolean;
+}
+
+/** Rooms and quick match. */
+export const UNRATED: MatchPolicy = Object.freeze({
+  ticket: 'issued', retry: true, failure: 'kept', alternatives: true, rematch: true, scorelessDepartureCounts: false, rated: false,
+});
+
+/** Ranked (#1330): the server's ticket, one pairing, no rematch, a counted 0:0 departure, a rating. */
+export const RANKED: MatchPolicy = Object.freeze({
+  ticket: 'paired', retry: false, failure: 'ranked', alternatives: false, rematch: false, scorelessDepartureCounts: true, rated: true,
+});

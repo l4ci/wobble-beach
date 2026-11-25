@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NetMsg } from '../../../src/net/protocol';
-import { connectPeer, fingerprintOf, ICE_DISCONNECTED_GRACE_MS, type RejoinOptions } from '../../../src/net/webrtc';
+import { connectPeer, fingerprintOf, ICE_DISCONNECTED_GRACE_MS, type ConnectCommon, type ConnectOptions, type RejoinOptions } from '../../../src/net/webrtc';
 import { FakeDataChannel, fakeSignaling, FakePeerConnection, type ConnectOverrides, type FakeSignaling } from './fake-webrtc';
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -573,9 +573,24 @@ describe('connectPeer: quick match', () => {
 
 describe('connectPeer: ranked (#1330)', () => {
   const TICKET = { id: 'T1', side: 0, mode: 'online', seed: 5, rules: {}, initialFrame: 0, version: 'v', expiresAt: 0, declared: {} } as never;
-  const rankedOpts = (tickets: unknown[] = []) => ({
-    role: 'quick' as const, timeoutMs: 0,
-    quick: { build: 'b1', pairedTimeoutMs: 15_000, onSeat: () => {}, ranked: { pass: 'P1', onTicket: (t: unknown) => { tickets.push(t); } } },
+  const rankedOpts = (tickets: unknown[] = []): ConnectOverrides => ({
+    role: 'ranked', timeoutMs: 0,
+    ranked: { build: 'b1', pairedTimeoutMs: 15_000, onSeat: () => {}, pass: 'P1', onTicket: (t: unknown) => { tickets.push(t); } },
+  });
+
+  it('#1437 AC-2: the options cannot be a quick and a ranked search at once, and a ranked one names no playlist', () => {
+    const quick = { build: 'b1', pairedTimeoutMs: 1, onSeat: () => {} }, ranked = { ...quick, pass: 'P1', onTicket: () => {} };
+    const common = { signaling: fakeSignaling(), iceServers: [], timeoutMs: 0 }, playlist = {} as NonNullable<ConnectCommon['playlist']>;
+    // Built first, then assigned: no excess-property check, so only the union's `Without` fields refuse them.
+    const both = { ...common, quick, ranked }, event = { ...common, ranked, playlist };
+    // @ts-expect-error a quick search takes no ranked pass
+    const quickRanked: ConnectOptions = { ...both, role: 'quick' as const };
+    // @ts-expect-error a ranked search is no quick search too
+    const rankedQuick: ConnectOptions = { ...both, role: 'ranked' as const };
+    // @ts-expect-error a ranked socket sends no playlist
+    const rankedEvent: ConnectOptions = { ...event, role: 'ranked' as const };
+    const legal: ConnectOptions[] = [{ ...common, role: 'quick', quick }, { ...common, role: 'ranked', ranked }];
+    expect([quickRanked, rankedQuick, rankedEvent, ...legal].map(o => o.role)).toEqual(['quick', 'ranked', 'ranked', 'quick', 'ranked']);
   });
 
   it('sends ranked with the pass instead of quick', () => {

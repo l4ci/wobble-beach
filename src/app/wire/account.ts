@@ -9,6 +9,7 @@ import { createBoardEntry } from '../board-entry';
 import { createLeaderboard, type LeaderboardService } from '../leaderboard';
 import { createRating, type RatingCache } from '../rating';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
+import { createAccountRequests } from '../account-request';
 import type { EconomyService } from '../economy-service';
 import type { ResultQueue } from '../result-queue';
 import { createServerEconomy } from '../server-economy';
@@ -72,16 +73,20 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     cloud: accountCloud,
     onRegistered: () => h.visits.visits.registered(),
   });
+  // The one signed-in request (#1435). Without an API origin there is no account cloud, so the board's scope() stays null and
+  // nothing is sent; leaderboard and ticket client get no adapter then.
+  const api = createAccountRequests({
+    origin: http.origin ?? '', fetch: http.fetch,
+    identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null,
+  });
   const board = createBoardEntry({
-    origin: http.origin ?? '', fetch: http.fetch,   // without an API origin there is no account cloud, so scope() stays null and nothing is sent
-    deviceToken: () => accountCloud?.deviceSecret() ?? null, session: () => identity.view.session,
+    api, session: () => identity.view.session,
     scope: () => accountCloud?.view.scope ?? null, profiles: () => S.profiles, active: () => S.profile,
     changed: () => h.profileScreens.profileScreen.renderBoard(),
   });
   h.core.boardHook.run = () => { void board.sync(); };
   const leaderboard = createLeaderboard({
-    origin: http.origin, fetch: http.fetch,
-    deviceToken: () => accountCloud?.deviceSecret() ?? null, session: () => identity.view.session,
+    api: http.origin === null ? null : api,
     changed: () => {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
       h.profileScreens.profileScreen.renderHead();
@@ -117,10 +122,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     account: () => identity.view, refreshAccount: () => identity.refresh(),
     changed: () => { h.menuScreens.mainMenu.render(); h.profileScreens.adminScreen.render(); },
   });
-  const matchTickets = http.origin === null ? null : createTicketClient({
-    origin: http.origin, fetch: http.fetch,
-    auth: { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null },
-  });
+  const matchTickets = http.origin === null ? null : createTicketClient({ api });
   let economy: EconomyService | null = null, resultQueue: ResultQueue | null = null;
   if (http.origin !== null && matchTickets) {
     const session = () => identity.view.session;

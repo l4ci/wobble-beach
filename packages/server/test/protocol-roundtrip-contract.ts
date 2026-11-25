@@ -8,6 +8,7 @@ import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { createAccountService } from '../../../src/app/account-service';
 import { createAdminService } from '../../../src/app/admin-service';
 import { createLeaderboard } from '../../../src/app/leaderboard';
+import { createAccountRequests } from '../../../src/app/account-request';
 import { createVisitTracker } from '../../../src/app/visit-tracker';
 import { createTokenSource, fetchTransport } from '../../../src/app/cloud-transport';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
@@ -164,7 +165,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       const service = await s.signIn();
       await s.store.createDevice(hash('device-secret'));
       const board = createLeaderboard({
-        origin: '', fetch: s.f, deviceToken: () => 'device-secret', session: () => service.view.session, changed() {},
+        api: createAccountRequests({ origin: '', fetch: s.f, identity: () => service.view.session, deviceToken: () => 'device-secret' }), changed() {},
         pageHidden: () => false, onVisibilityChange() {}, setInterval: () => { throw new Error('a round trip opens no screen'); }, clearInterval() {},
       });
       board.connect(service.view.session);
