@@ -5,7 +5,7 @@ import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/c
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
-import { TICKETS, authDeps, fixtureOf, login, request, resultUrl, submissionOf, type Account } from './match-http';
+import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
 import { accountHarness } from './account-saves-contract';
 import { ledgerContract } from './ledger-contract';
 
@@ -40,6 +40,7 @@ async function setup() {
     const issued = await post(a, TICKETS, { ...request(fx), ...(profileId === null ? {} : { profileId }) });
     expect(issued.statusCode).toBe(201);
     const id = (issued.json() as { id: string }).id;
+    now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
     return { status: (await post(a, resultUrl(id), submissionOf(fx))).statusCode, id };
   };
   return { store, account, addProfile, play, post, advance: (ms: number) => { now += ms; } };

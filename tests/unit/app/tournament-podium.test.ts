@@ -15,8 +15,9 @@ function lobby(n: number, format: TourFormat, profiles: (string | null)[] = []):
   return t;
 }
 /** Plays the whole bracket: the player `who` wins every match it plays, the lower index wins the others. Every match gets the ticket `t<n>`, except the first of `who` when `skipFirstOfWho`. */
-function play(t: Tournament, who: number, skipFirstOfWho = false): string[] {
+function play(t: Tournament, who: number, skipFirstOfWho = false, bracketId: string | null = 'br-1'): string[] {
   const played: string[] = [];
+  t.bracketId = bracketId ?? undefined;   // the server bracket of the run (#1497)
   let skipped = !skipFirstOfWho;
   for (let n = 0; nextMatch(t); n++) {
     const m = t.cur!.m, mine = m.a === who || m.b === who, skip = mine && !skipped;
@@ -52,11 +53,11 @@ describe('podiumClaim (#1346 AC-7)', () => {
     startRun(t, seededRng(1));
     const who = t.rounds[0][0].b as number;   // wins from the b side
     play(t, who);
-    expect(podiumClaim(t)).toEqual({ profileId: `p${who}`, matches: [{ ticketId: 't0', winnerSide: 1 }] });
+    expect(podiumClaim(t)).toEqual({ profileId: `p${who}`, bracketId: 'br-1', matches: [{ ticketId: 't0', winnerSide: 1 }] });
     const u = lobby(2, 'single', ['p0', 'p1']); startRun(u, seededRng(1));
     const whoA = u.rounds[0][0].a as number;
     play(u, whoA);
-    expect(podiumClaim(u)).toEqual({ profileId: `p${whoA}`, matches: [{ ticketId: 't0', winnerSide: 0 }] });
+    expect(podiumClaim(u)).toEqual({ profileId: `p${whoA}`, bracketId: 'br-1', matches: [{ ticketId: 't0', winnerSide: 0 }] });
   });
 
   it('double elimination: the winner path through the grand final (and the decider) in play order', () => {
@@ -74,6 +75,7 @@ describe('podiumClaim (#1346 AC-7)', () => {
     startRun(t, seededRng(3));
     // the player who loses the first round game wins everything else
     const loser = t.rounds[0][0].a as number;
+    t.bracketId = 'br-1';
     let first = true;
     for (let n = 0; nextMatch(t); n++) {
       const m = t.cur!.m; m.ticketId = `t${n}`;
@@ -87,6 +89,17 @@ describe('podiumClaim (#1346 AC-7)', () => {
     expect(ids.length).toBeGreaterThanOrEqual(4);
     expect(ids).toEqual([...ids].sort((x, y) => Number(x.slice(1)) - Number(y.slice(1))));   // play order = ticket order here
     expect(ids[ids.length - 1]).toBe(t.gf[t.gf.length - 1].ticketId);
+  });
+
+  it('the claim names the bracket of the run and is null without one', () => {
+    const t = lobby(4, 'single', ['p0', 'p1', 'p2', 'p3']);
+    startRun(t, seededRng(1));
+    play(t, 0, false, 'br-7');
+    expect(podiumClaim(t)).toMatchObject({ profileId: 'p0', bracketId: 'br-7' });
+    const u = lobby(4, 'single', ['p0', 'p1', 'p2', 'p3']);
+    startRun(u, seededRng(1));
+    play(u, 0, false, null);
+    expect(podiumClaim(u)).toBeNull();
   });
 
   it('a match of the winner without a ticket makes the claim null', () => {

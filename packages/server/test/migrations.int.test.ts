@@ -736,6 +736,66 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
   });
 });
 
+describe('migration 034 (server-issued tournament brackets, #1497)', () => {
+  const BRACKETS = '034_tournament_brackets.sql';
+  const ticket = (pool: pg.Pool, id: string, mode: string, account: string, bracket: string | null) => pool.query(
+    `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,bracket_id) VALUES($1,$2,'p1',$3,'{}',1,'v',1,2,'{}','{}',$4)`, [id, account, mode, bracket]);
+  const bracket = (pool: pg.Pool, id: string, account: string, format = 'single', players = 4, paid: [number, string, string] | [null, null, null] = [null, null, null]) => pool.query(
+    'INSERT INTO tournament_brackets(id,account_id,format,players,issued_at,paid_at,paid_profile_id,final_ticket_id) VALUES($1,$2,$3,$4,1,$5,$6,$7)', [id, account, format, players, ...paid]);
+
+  it('adds the bracket table and the ticket column: a bracket per account, a tournament ticket names one, both go with it and with the account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    await migrate(pool, await dirWith(files.filter(f => f < BRACKETS)));
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('b1@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('old',$1,'p1','tournament','{}',1,'v',1,2,'{}','{}')", [a]);
+
+    expect(await migrate(pool)).toEqual(files.filter(f => f >= BRACKETS));
+    expect(await migrate(pool)).toEqual([]);
+    // The ticket issued before 034 has no bracket and stays valid.
+    expect((await one(pool, "SELECT bracket_id FROM match_tickets WHERE id='old'")).bracket_id).toBeNull();
+
+    await bracket(pool, 'b1', a);
+    await bracket(pool, 'b2', a, 'double', 64);
+    await bracket(pool, 'b3', a, 'single', 3, [5, 'p1', 't2']);
+    await expect(bracket(pool, 'b1', a)).rejects.toThrow(/tournament_brackets_pkey/);
+    await expect(bracket(pool, 'bx', a, 'triple')).rejects.toThrow(/tournament_brackets_format_check/);
+    await expect(bracket(pool, 'bx', a, 'single', 2)).rejects.toThrow(/tournament_brackets_players_check/);
+    await expect(bracket(pool, 'bx', a, 'single', 65)).rejects.toThrow(/tournament_brackets_players_check/);
+    // Who was paid and for which final come together with the time.
+    for (const paid of [[5, null, null], [null, 'p1', null], [null, null, 't2'], [5, 'p1', null]]) {
+      await expect(pool.query('INSERT INTO tournament_brackets(id,account_id,format,players,issued_at,paid_at,paid_profile_id,final_ticket_id) VALUES($1,$2,$3,$4,1,$5,$6,$7)', ['bp', a, 'single', 4, ...paid])).rejects.toThrow(/tournament_brackets_paid/);
+    }
+    await expect(pool.query("INSERT INTO tournament_brackets(id,account_id,format,players,issued_at) VALUES('bn','00000000-0000-0000-0000-000000000000','single',4,1)")).rejects.toThrow(/tournament_brackets_account_id_fkey/);
+
+    await ticket(pool, 't1', 'tournament', a, 'b1');
+    await ticket(pool, 't2', 'tournament', a, 'b1');
+    await ticket(pool, 'plain', 'tournament', a, null);
+    await ticket(pool, 'bot', 'bot', a, null);
+    await expect(ticket(pool, 'botb', 'bot', a, 'b1')).rejects.toThrow(/match_tickets_bracket_mode/);
+    await expect(ticket(pool, 'twob', '2p', a, 'b1')).rejects.toThrow(/match_tickets_bracket_mode/);
+    await expect(ticket(pool, 'ghost', 'tournament', a, 'nothing')).rejects.toThrow(/match_tickets_bracket_id_fkey/);
+    expect((await one(pool, "SELECT count(*)::int AS n FROM match_tickets WHERE bracket_id='b1'")).n).toBe(2);
+
+    // 031's table is superseded, not dropped.
+    expect((await one(pool, "SELECT to_regclass('tournament_matches')::text AS t")).t).toBe('tournament_matches');
+    await pool.query("DELETE FROM tournament_brackets WHERE id='b1'");
+    expect((await pool.query("SELECT id FROM match_tickets WHERE id IN ('t1','t2')")).rows).toEqual([]);
+    expect((await pool.query("SELECT id FROM match_tickets WHERE id IN ('plain','bot')")).rowCount).toBe(2);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [a]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM tournament_brackets')).n).toBe(0);
+  });
+
+  it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    await migrate(pool, await dirWith(files));
+    const once = await schemaOf(pool);
+    await pool.query(await readFile(REAL + BRACKETS, 'utf8'));
+    expect(await schemaOf(pool)).toEqual(once);
+  });
+});
+
 describe('migration 030 (quest claims, #1408 AC-5)', () => {
   const CLAIMS = '030_quest_claims.sql';
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
