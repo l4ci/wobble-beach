@@ -30,7 +30,7 @@ export interface ServerEconomyDeps {
 export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomyService; queue: ResultQueue } {
   let queue: ResultQueue | null = null;
   const economy = createEconomyService({
-    kv: d.kv, api: d.api, online: d.online, newRequestId: d.newRequestId, quoteVersion: d.quoteVersion, session: d.session, changed: d.changed,
+    kv: d.kv, api: d.api, online: d.online, newRequestId: d.newRequestId, quoteVersion: d.quoteVersion, session: d.session, changed: d.changed, schedule: d.schedule,
     pending: profileId => queue?.pending(profileId) ?? 0,
   });
   const inner = createResultQueue({

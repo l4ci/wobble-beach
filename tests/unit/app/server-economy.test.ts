@@ -65,3 +65,38 @@ describe('server economy: the not-booked notice', () => {
     expect(out.notices).toBe(1);
   });
 });
+
+// #1515 review: offline must clear by itself. After a network error the wiring reads the economy again on its own timer,
+// with no player action, no profile switch and no online event; a good answer ends offline and the retries.
+describe('server economy: offline recovers without player action', () => {
+  it('a network error schedules a bounded re-read; the first good answer clears offline', async () => {
+    const r = await economyRig({ economyLive: true });
+    const a = await r.account('recover', 'p1');
+    let down = false;
+    const timers: { ms: number; fn: () => void }[] = [];
+    const f = fetchVia(r.app, a, { fail: () => (down ? 'before' : null) });
+    const { economy } = createServerEconomy({
+      kv: memory(), api: economyApi(f, a), online: () => true, newRequestId: () => 'req', client: r.client(a, f),
+      session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }),
+      now: r.now, schedule: (ms, fn) => { timers.push({ ms, fn }); }, changed: () => undefined, notBooked: () => undefined,
+    });
+    await economy.refresh('p1');
+    expect(economy.mode('p1')).toBe('live');
+    down = true;
+    expect((await economy.command({ kind: 'shop', profileId: 'p1', itemId: 'nothing' })).kind).toBe('offline');
+    expect(economy.mode('p1')).toBe('offline');
+    expect(timers.length, 'expected a re-read on a timer after the network error').toBe(1);
+    // Still down: the next try waits longer, never shorter, and is capped.
+    await timers.shift()!.fn(); await new Promise(res => setTimeout(res, 20));
+    expect(economy.mode('p1')).toBe('offline');
+    expect(timers.length).toBe(1);
+    const delays = [timers[0]!.ms];
+    for (let i = 0; i < 6; i++) { timers.shift()!.fn(); await new Promise(res => setTimeout(res, 20)); delays.push(timers[0]!.ms); }
+    expect(delays.every((ms, i) => i === 0 || ms >= delays[i - 1]!)).toBe(true);
+    expect(Math.max(...delays)).toBeLessThanOrEqual(60_000);
+    down = false;
+    timers.shift()!.fn(); await new Promise(res => setTimeout(res, 20));
+    expect(economy.mode('p1'), 'expected the timer read to end offline').toBe('live');
+    expect(timers.length, 'expected no more re-reads once connected').toBe(0);
+  });
+});

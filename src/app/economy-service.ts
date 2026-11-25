@@ -43,6 +43,8 @@ export interface EconomyDeps {
   online(): boolean;
   /** A fresh request id: `[A-Za-z0-9_-]`, at most 64 characters. */
   newRequestId(): string;
+  /** Runs `fn` once after `ms`: the re-read that ends offline by itself (`OFFLINE_RETRY_MS`). Absent: no timer, only the next read. */
+  schedule?(ms: number, fn: () => void): void;
   /** The catalogue version of a purchase quote; defaults to this bundle's. A seam for the stale-quote test. */
   quoteVersion?(): number;
   session(): { accountId: string; csrfToken: string } | null;
@@ -53,6 +55,8 @@ export interface EconomyDeps {
 }
 
 export const ECONOMY_DEADLINE_MS = 10_000;
+/** While offline after a network error, the economy is read again after these delays; the last one repeats until an answer comes. */
+export const OFFLINE_RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
 
 /** `gone`: the server does not hold this profile (not pushed yet, or deleted): only its entry goes. `off`: the switch or the routes are off. */
 type Outcome = { kind: 'live'; entry: EconomyEntry } | { kind: 'gone' } | { kind: 'off' } | { kind: 'keep' };
@@ -73,13 +77,26 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   let failedNetwork = false;
   const inFlight = new Set<string>();
   const offline = (): boolean => !deps.online() || failedNetwork;
+  // The re-read after a network error (#1515 review): offline ends by itself once the server answers, with no player action.
+  let lastProfile: string | null = null, retryArmed = false, retryStep = 0;
+  function armRetry(): void {
+    if (retryArmed || !deps.schedule || lastProfile === null) return;
+    retryArmed = true;
+    const profileId = lastProfile;
+    deps.schedule(OFFLINE_RETRY_MS[Math.min(retryStep++, OFFLINE_RETRY_MS.length - 1)]!, () => {
+      retryArmed = false;
+      if (failedNetwork) void service.refresh(profileId);
+    });
+  }
   /** A reply with a status is an answer from the server; status 0 is a network error or the deadline. */
   function heard(status: number): void {
     const was = offline();
     failedNetwork = status === 0;
+    if (failedNetwork) armRetry(); else retryStep = 0;
     if (offline() !== was) deps.changed();
   }
   async function read(profileId: string): Promise<Outcome> {
+    lastProfile = profileId;
     const res = await deps.api.send(ROUTES.accountEconomy, { params: { profileId }, errorBody: true });
     if (res.kind === 'signed-out') return { kind: 'keep' };
     heard(res.status);
@@ -126,6 +143,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       if (!session) return { kind: 'failed' };
       if (inFlight.has(cmd.profileId)) return { kind: 'busy' };
       if (offline()) return { kind: 'offline' };
+      lastProfile = cmd.profileId;
       const target = cmd.kind === 'shop' ? cmd.itemId : cmd.kind === 'quest' ? cmd.questId : `${cmd.id}:${cmd.tier}`;
       const same = (e: PendingCommand): boolean => e.accountId === session.accountId && e.kind === cmd.kind && e.profileId === cmd.profileId && e.target === target;
       inFlight.add(cmd.profileId);
