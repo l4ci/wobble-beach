@@ -7,13 +7,6 @@ import { RANKED } from '../../src/config/match-policy';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS, kontoDocs, achievementRewardDocs } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
-import { ACH_TIERS, achTierGold } from '@wobble/shared/match';
-import { COUNTED } from '../../packages/server/src/achievement-progress';
-
-// This fixture has no frozen baseline: only counted achievements and future purchases can reach new paid tiers.
-const achievementPayableTiers = Object.fromEntries(ACH_TIERS.map(a => [a.id,
-  (a.fromInventory || Object.hasOwn(COUNTED, a.id)) && achTierGold(a, 1) > 0 ? a.thresholds.length : 0,
-]));
 
 declare global {
   interface Window {
@@ -592,7 +585,8 @@ export const SCENARIOS: Scenario[] = [
         if (path === '/api/account') return route.fulfill({ json: KONTO_SESSION });
         if (path === '/api/v4/account/saves') return route.fulfill({ json: { device: { collection: achievementRewardDocs, revision: 3, linked: true }, account: { collection: achievementRewardDocs, revision: 3 }, economy: 'live' } });
         if (path === '/api/account/economy/p1') return route.fulfill({ json: { live: true, gold: 100, xp: 900, owned: [], revision: 1 } });
-        if (path === '/api/account/achievements/p1') return route.fulfill({ json: { live: true, tiers: { wins: 1 }, payableTiers: achievementPayableTiers } });
+        // Server facts for the visible counted rows; the rally stays frozen at zero.
+        if (path === '/api/account/achievements/p1') return route.fulfill({ json: { live: true, tiers: { wins: 1 }, payableTiers: { games: 4, wins: 4, points: 4, touches: 4, smashes: 4, smashgame: 4 } } });
         return route.fulfill({ status: 503, json: {} });
       });
     },
