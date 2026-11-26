@@ -75,7 +75,7 @@ Je Zeile: `client` ist die Änderung im Spielstand, `server` die Summe der Ledge
 - `achievement-gap`: Erfolgsstufen in `achClaims` seit der Grundlinie ohne Serverbuchung, mit ihrem Gold.
 - `quest-settled`: Quest-Zeilen ohne `request_id`, vor #1501 bei der Abrechnung gebucht. Ihr Gold steckt in `server`.
 - `held`: gehaltenes Gold oder XP (#1445). Es steht nicht im Schattensaldo, zählt aber in `server`, weil der Client gehaltene Matches lokal auszahlt. Allein erzeugt es keine Zeile; auf einer abweichenden Zeile nennt die Markierung nur den Betrag.
-- `late`, `late-written`, `late-unopened`: Zeilen nach einer Rücknahme der Umstellung (T6, PR #1543). Sie erscheinen nur mit `--late`, nie im Bericht ohne Flag; vor einer Rücknahme gibt es sie nicht. `late`: noch nicht im Spielstand; `late-written`: von `--write-late` eingetragen; `late-unopened`: Profil ohne Eröffnung, wird nie zurückgeschrieben (#1544). Ablauf im Runbook unten, Rücknahme R5.
+- `late`, `late-written`, `late-unopened`: Zeilen nach einer Rücknahme der Umstellung (T6, PR #1543). Sie erscheinen nur mit `--late`, nie im Bericht ohne Flag; vor einer Rücknahme gibt es sie nicht. `late`: noch nicht im Spielstand; `late-written`: von `--write-late` eingetragen; `late-unopened`: Profil ohne Eröffnung (erst während des Schalters synchronisiert); wird nie zurückgeschrieben, auch nicht von Hand (Entscheidung auf #1544). Preis: Bei einer Rücknahme verlieren diese Profile ihr spätes Gold und ihre späten XP. Ablauf im Runbook unten, Rücknahme R5.
 - `unexplained`: der Rest, den keine Markierung erklärt.
 
 Vor der Umstellung schließen sich `quest-gap` und `achievement-gap` nie: Der Client sendet Einlösungen erst, wenn die Serverwirtschaft aktiv ist. Sie sind erwartet und kein Fehler. Zu beurteilen sind die `unexplained`-Zeilen. Levelgold rechnet der Bericht im Levelrahmen des Clients: von `rewardLevel` der Grundlinie bis zum Level aus Grundlinien-XP plus Server-XP. Die `level`-Zeilen des Schattenledgers zählen nicht, weil dessen Saldo bei null begann. Meilensteingegenstände dieser Level gewährt der Client selbst (#1529); sie zählen in `server` beim Inventar wie Käufe.
@@ -111,15 +111,12 @@ Der Löschschutz für Kontotabellen (`packages/server/test/deletion-coverage.int
 
 Runbook für den Tag, an dem `ECONOMY_LIVE=1` auf Eve gesetzt wird. Danach besitzt der Server Gold, XP, Gegenstände und Belohnungszähler jedes angemeldeten Profils. Grundlage ist der Plan in #1347 (`rota item note show 1347 --kind plan`). Alle Befehle laufen auf Eve in `/srv/wobble-beach/repo`, außer wo „Entwicklerrechner“ steht. Kein Schritt gibt `deploy/.env` oder eine expandierte Compose-Konfiguration aus.
 
-Stand beim Schreiben (2026-11-26, `main` bei eee3c1371): Auf `main` sind T1 (#1518, PR #1527), T2 (#1516, PR #1524), T4 (#1513, PR #1536), T6 (#1532, PR #1543), T7 (#1519, PR #1525), der Setkauf im Client (#1523, PR #1537), der Zaun der Levelbelohnungen (#1529, PR #1546) und das Warten auf das Ticket beim Start (#1540, PR #1542). Befehle und Logzeilen aus diesen Tasks sind gegen den Code auf `main` geprüft, aber nicht auf Eve ausgeführt. Noch nicht auf `main` ist T9 (#1533, PR #1545); was davon abhängt, ist mit „liefert T9, nicht geprüft“ markiert. Vor dem Termin die Vorbedingungen unten prüfen.
+Stand beim Schreiben (2026-11-26, `main` bei 2da18b1bf): Auf `main` sind T1 (#1518, PR #1527), T2 (#1516, PR #1524), T4 (#1513, PR #1536), T6 (#1532, PR #1543), T7 (#1519, PR #1525), T9 (#1533, PR #1545), der Setkauf im Client (#1523, PR #1537), der Zaun der Levelbelohnungen (#1529, PR #1546) und das Warten auf das Ticket beim Start (#1540, PR #1542). Befehle und Logzeilen aus diesen Tasks sind gegen den Code auf `main` geprüft, aber nicht auf Eve ausgeführt. Vor dem Termin die Vorbedingungen unten prüfen.
 
-### Vorbedingungen (beim Schreiben offen)
+### Vorbedingungen
 
-Der Schalter wird erst gesetzt, wenn alle drei erledigt sind:
-
-- **#1545** (T9, Clientseite): Der Client übernimmt die geschützten Felder aus jeder Antwort auf einen Spielstand. Ohne T9 schreibt jedes Synchronisieren zwei Revisionen (Schritt 15).
-- **#1547** (Nacharbeit aus dem Review von #1545): Ein angemeldeter Spieler, dessen erster Wirtschaftsabruf bei ausgeschaltetem Schalter fehlschlägt, verliert Gold und XP jedes Matches, bis ein Abruf gelingt.
-- **#1544** (Nacharbeit aus dem Review von #1543): Späte Zeilen von Profilen, die erst während des Schalters synchronisiert wurden (`late-unopened`), werden bei einer Rücknahme nicht zurückgeschrieben. Offen ist eine Entscheidung des Maintainers: bezahlen oder den Verlust hinnehmen (R5).
+- **T9 deployt** (#1533, PR #1545): Der Client übernimmt die geschützten Felder aus jeder Antwort auf einen Spielstand. T9 wird vor dem Schalter deployt, mit leerem `ECONOMY_LIVE` (Entscheidung auf #1547). Betreiberprüfung 4 weist das nach. Ohne T9 schreibt jedes Synchronisieren zwei Revisionen (Schritt 15).
+- **Hingenommener Preis von T9** (Entscheidung auf #1547): Ab dem Deployment von T9, auch bei ausgeschaltetem Schalter, verdient ein angemeldetes Gerät, dessen erster Wirtschaftsabruf fehlschlägt, kein Gold und keine XP; Shop und Einlösungen zeigen „needs connection“, bis ein Abruf gelingt. Meldet ein Spieler das, ist es kein Fehler der Umstellung: Verbindung prüfen, das Spiel neu laden.
 
 ### Entscheidungen des Maintainers
 
@@ -156,7 +153,7 @@ Kein PR beweist diese Punkte. Jede Prüfung nennt, wann sie läuft. Jede Prüfun
    Gut: jede Datei aus `ls packages/server/migrations` ab 029 steht in der Liste, mindestens bis 037 (037 aus T1, 035 aus T4). 036 gibt es nur, wenn #1511 eine Migration bringt; PR #1520 bringt keine.
 4. Nach Schritt 6, auf dem Entwicklerrechner im Checkout von `main`, mit `REV` = Revision aus Prüfung 2: für jeden PR prüfen, ob er im laufenden Image steckt.
    `git merge-base --is-ancestor "$(gh pr view <PR> --json mergeCommit -q .mergeCommit.oid)" "$REV" && echo deployed`
-   Gut: `deployed` für #1515 (#1346 Slice 4), #1502, #1520 (#1511), #1524 (T2, der Client wechselt auf `/v4`), #1525 (T7), #1527 (T1), #1536 (T4), #1537 (#1523, Setkauf im Client), #1543 (T6), #1546 (#1529, Zaun der Levelbelohnungen), #1542 (#1540, Warten auf das Ticket), #1545 (T9, beim Schreiben offen), der PR von T5 und die PRs von #1445, #1496 und #1339. Gemergt allein reicht nicht.
+   Gut: `deployed` für #1515 (#1346 Slice 4), #1502, #1520 (#1511), #1524 (T2, der Client wechselt auf `/v4`), #1525 (T7), #1527 (T1), #1536 (T4), #1537 (#1523, Setkauf im Client), #1543 (T6), #1546 (#1529, Zaun der Levelbelohnungen), #1542 (#1540, Warten auf das Ticket), #1545 (T9), der PR von T5 und die PRs von #1445, #1496 und #1339. Gemergt allein reicht nicht.
    Danach: `gh issue view 1529 --json state -q .state` und dasselbe für #1530. Gut: `CLOSED` für beide (Nacharbeiten aus den Reviews von #1524 und #1527).
 5. Vor Schritt 9: die Basislinie des Berichts prüfen (Tabelle aus Migration 035, T4).
    `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc "SELECT count(*), to_timestamp(min(taken_at) / 1000) FROM economy_report_baselines"`
@@ -262,7 +259,7 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
     - Fehler im Log (nicht geprüft, ob das Muster alle Fehlerzeilen trifft): `docker compose -f deploy/docker-compose.yml logs --since 1h api | grep -E '"status":5[0-9][0-9]|error'`. Gut: keine neuen Fehler gegenüber der Stunde vor dem Schalter.
     - Eröffnungen gleich Spielstand: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs` (T4). Gut: keine neuen `unexplained`-Zeilen.
     - Release-Prüfung wie in Schritt 6.
-    - Testgerät: zweimal synchronisieren (liefert T9, nicht geprüft). Gut: genau eine neue Revision. Zwei Revisionen heißen, dass T9 fehlt oder nicht wirkt.
+    - Testgerät: zweimal synchronisieren (T9, PR #1545). Gut: genau eine neue Revision. Zwei Revisionen heißen, dass T9 fehlt oder nicht wirkt.
     Stopp: bei einem dieser Fehler die Rücknahme ausführen.
 
 ### Rücknahme
@@ -277,7 +274,7 @@ Nur auf Entscheidung des Maintainers. Spieler behalten, was sie während des Sch
   - Bei `economy closing (if an epoch is open) deferred: the deletion journal is not reconciled; the economy is not live` ist das Löschjournal nicht abgeglichen. Erst den Abschnitt „Separates Löschjournal und Wiederherstellung“ oben befolgen; der nächste Start schließt die Epoche.
 - **R5** Frühestens 24 h nach der Zeile `economy closed: …` aus R4 (deren Zeitstempel im Log notieren) die späten Zeilen auflisten. Der Code prüft diese Frist nicht; der Betreiber wacht über sie. Späte Zeilen stammen von Tickets aus der Zeit mit Schalter, die der Client erst danach abschließt. Befehl: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --late`. Gut: je Profil eine Zeile mit `late`, `late-written` oder `late-unopened`, dann `economy-report --late: <p> profiles with late rows not yet written back (gold <g>, xp <x>); …`. Mit `--json` dieselben Zeilen als JSON.
   Dann zurückschreiben (Q6): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --write-late`. Gut: `economy-report --write-late: <p> profiles written back (gold <g>, xp <x>), <s> skipped (no longer in the save)`. Ein zweiter Lauf schreibt nichts mehr. Solange eine Epoche offen ist, verweigert der Befehl: `economy-report failed: epoch <n> is open: late rows exist only after the rollback closed it`; dann ist R4 nicht durchgelaufen.
-  `late-unopened`-Zeilen (Profile, die erst während des Schalters synchronisiert wurden) listet `--late` auf, `--write-late` bezahlt sie aber nicht. Ob sie bezahlt werden, ist offen (#1544, Entscheidung des Maintainers).
+  `late-unopened`-Zeilen (Profile, die erst während des Schalters synchronisiert wurden) listet `--late` auf, `--write-late` bezahlt sie nie (Entscheidung auf #1544, endgültig). Preis: Diese Profile verlieren bei einer Rücknahme ihr spätes Gold und ihre späten XP. Nicht von Hand nachbuchen.
 - **R6** Eine zweite Umstellung braucht zuerst die Basislinie der Erfolge je Epoche (Q7). Ohne sie bleibt die Wirtschaft beim nächsten Start geschlossen, das Log sagt `economy stays closed (live: false): …` (T1, PR #1527).
 - **R7** Nur bei beschädigten Daten und nur bis 14 Tage nach dem Dump (Q11): den Dump aus Schritt 3 nach dem Abschnitt „Separates Löschjournal und Wiederherstellung“ oben zurückspielen, mit dem **aktuellen** Journal, nie mit der Kopie aus Schritt 4. Danach die Migrationen anwenden wie beim normalen Start. Alle Schreibvorgänge seit dem Dump gehen verloren. Das Journal wird nie neu initialisiert. Nach 14 Tagen bleibt nur die Rücknahme per Zurückschreiben (R1 bis R5).
 
