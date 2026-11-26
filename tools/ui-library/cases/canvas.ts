@@ -91,7 +91,7 @@ const hudMember = (state: string): StateExpectation => ({ state, selector: `canv
 const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-in-view', 'ball-left-edge', 'ball-right-edge'] as const;
 export const canvasHudLive: LibraryCase = {
   id: 'canvas-hud-live', title: 'Canvas · HUD announcements, messages, ball indicator', group: 'Canvas',
-  description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line, the score pulse and the off-screen ball preview.',
+  description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line, the score pulse and the off-screen ball preview inside its joined white caret/container, with height below.',
   sources: [
     { file: 'src/render/hud.ts', symbol: 'drawHUD', selector: 'zoomFx / message / reason / streak' }, { file: 'src/game/hud-state.ts', symbol: 'showZoom / showReason / showScoreFx' },
     { file: 'src/render/draw.ts', symbol: 'drawFrame' },

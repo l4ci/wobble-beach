@@ -111,42 +111,45 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   ctx.restore();
   // Pfeil, wenn der Ball oben aus dem Bild ist
   if (match.phase === 'play' && ball.y < view.y0 - rules.ballR) {
-    const ax = Math.max(view.x0 + 24, Math.min(view.x1 - 24, ball.x)), ay = view.y0 + 16 + Math.sin(match.frame * 0.2) * 3;
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - 13, ay + 18); ctx.lineTo(ax + 13, ay + 18); ctx.closePath(); ctx.stroke(); ctx.fill();
-    ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff';
-    ctx.fillText(Math.round((view.y0 - ball.y) / 10) / 10 + ' m', ax, ay + 22);
-    // Half-size copy beside the existing caret; include rotating overlays in its bounds.
     const radius = rules.ballR / 2, extent = radius * Math.max(1, s.ballStyle.overlayExtent ?? 1);
-    const offset = 17 + extent;
-    let px = Math.max(view.x0 + extent + 2, Math.min(view.x1 - extent - 2,
-      ax + offset + extent + 2 <= view.x1 ? ax + offset : ax - offset));
-    let py = Math.max(view.y0 + extent + 2, ay + 9);
+    const height = Math.round((view.y0 - ball.y) / 10) / 10 + ' m';
+    ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const half = Math.max(extent + 5, ctx.measureText(height).width / 2 + 2);
+    const ax = Math.max(view.x0 + half + 2, Math.min(view.x1 - half - 2, ball.x));
+    const tipX = Math.max(view.x0 + 2, Math.min(view.x1 - 2, ball.x));
+    let ay = view.y0 + 16 + Math.sin(match.frame * 0.2) * 3;
+    // Move the joined shape down intact; its ball remains at the return x, never beside the caret.
+    const occupied = [{
+      x: W / 2 - 130 * k, right: W / 2 + 130 * k, y: scoreY - 4 * k,
+      bottom: scoreY + (reasonTimer > 0 ? reasonY(labelH, m) + 20 : m.nameY + labelH + 4) * k,
+    }];
     if (rules.sets > 1) {
       const row = setDiamondLayout(rules.sets, view.s * k, view.oy + scoreY * view.s);
-      const half = row.width * k / 2 + 1 / view.s;
-      const top = scoreY + (row.y - row.radius) * k - 1 / view.s;
-      const bottom = scoreY + (row.y + row.radius) * k + 1 / view.s;
-      if (px + extent > W / 2 - half && px - extent < W / 2 + half && py + extent > top && py - extent < bottom) {
-        // Stay beside the caret, on the nearest free side of the marker row.
-        px = Math.max(view.x0 + extent + 2, Math.min(view.x1 - extent - 2,
-          ax < W / 2 ? Math.min(ax - offset, W / 2 - half - extent - 4)
-            : Math.max(ax + offset, W / 2 + half + extent + 4)));
-      }
+      const rowHalf = row.width * k / 2 + 1 / view.s;
+      occupied.push({ x: W / 2 - rowHalf, right: W / 2 + rowHalf,
+        y: scoreY + (row.y - row.radius) * k - 1 / view.s,
+        bottom: scoreY + (row.y + row.radius) * k + 1 / view.s });
     }
     const toolbar = s.hudObstruction;
-    if (toolbar) {
-      const x = view.ox + px * view.s, y = view.oy + py * view.s, r = extent * view.s;
-      if (x + r > toolbar.x && x - r < toolbar.right && y + r > toolbar.y && y - r < toolbar.bottom) {
-        py = (toolbar.bottom - view.oy) / view.s + extent + 4;
-      }
+    if (toolbar) occupied.push({
+      x: (toolbar.x - view.ox) / view.s, right: (toolbar.right - view.ox) / view.s,
+      y: (toolbar.y - view.oy) / view.s, bottom: (toolbar.bottom - view.oy) / view.s,
+    });
+    for (const box of occupied.sort((a, b) => a.bottom - b.bottom)) {
+      if (ax + half + 1.5 > box.x && ax - half - 1.5 < box.right &&
+        ay + 18 + half * 2 + 18 > box.y && ay - 1.5 < box.bottom) ay = box.bottom + 4;
     }
-    // A large custom ball or a toolbar on a narrow screen may push the copy into the score.
-    const scoreHalfWidth = 130 * k;
-    const scoreBottom = scoreY + (reasonTimer > 0 ? reasonY(labelH, m) + 20 : m.nameY + labelH + 4) * k;
-    if (px + extent > W / 2 - scoreHalfWidth && px - extent < W / 2 + scoreHalfWidth &&
-      py + extent > scoreY - 4 * k && py - extent < scoreBottom) py = scoreBottom + extent + 4;
-    drawBall(ctx, { ...ball, x: px, y: py }, radius, null, s.ballStyle);
+    const top = ay + 18, bottom = top + half * 2, left = ax - half, right = ax + half, corner = 3;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    // One outline joins the old caret to a rounded white container, without an internal seam.
+    ctx.beginPath(); ctx.moveTo(tipX, ay); ctx.lineTo(ax + 13, top); ctx.lineTo(right - corner, top);
+    ctx.quadraticCurveTo(right, top, right, top + corner); ctx.lineTo(right, bottom - corner);
+    ctx.quadraticCurveTo(right, bottom, right - corner, bottom); ctx.lineTo(left + corner, bottom);
+    ctx.quadraticCurveTo(left, bottom, left, bottom - corner); ctx.lineTo(left, top + corner);
+    ctx.quadraticCurveTo(left, top, left + corner, top); ctx.lineTo(ax - 13, top);
+    ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.fillText(height, ax, bottom + 4);
+    drawBall(ctx, { ...ball, x: ax, y: top + half }, radius, null, s.ballStyle);
   }
   if (zoomFx) drawZoomText(ctx, s, zoomFx);
   // Statistik & Serie am Spielende, Serie auf dem Startbildschirm

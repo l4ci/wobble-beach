@@ -14,6 +14,31 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
     await page.addInitScript(() => {
       const gradient = CanvasRenderingContext2D.prototype.createRadialGradient;
       Reflect.set(window, '__ballPreviews', []);
+      Reflect.set(window, '__ballContainers', []);
+      const proto = CanvasRenderingContext2D.prototype;
+      const begin = proto.beginPath, move = proto.moveTo, line = proto.lineTo, curve = proto.quadraticCurveTo, fill = proto.fill;
+      const paths = new WeakMap<CanvasRenderingContext2D, { points: DOMPoint[]; curves: number }>();
+      const point = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
+        paths.get(ctx)?.points.push(ctx.getTransform().transformPoint({ x, y }));
+      };
+      proto.beginPath = function() { paths.set(this, { points: [], curves: 0 }); begin.call(this); };
+      proto.moveTo = function(x, y) { point(this, x, y); move.call(this, x, y); };
+      proto.lineTo = function(x, y) { point(this, x, y); line.call(this, x, y); };
+      proto.quadraticCurveTo = function(cx, cy, x, y) {
+        const path = paths.get(this); if (path) path.curves++;
+        point(this, cx, cy); point(this, x, y); curve.call(this, cx, cy, x, y);
+      };
+      proto.fill = function(pathOrRule?: Path2D | CanvasFillRule, fillRule?: CanvasFillRule) {
+        const path = paths.get(this);
+        if (this.canvas.id === 'c' && path?.curves === 4 && this.lineWidth === 3 && this.fillStyle === '#ffffff') {
+          const padding = 1.5 * this.getTransform().a;
+          Reflect.get(window, '__ballContainers').push({
+            x: Math.min(...path.points.map(p => p.x)) - padding, right: Math.max(...path.points.map(p => p.x)) + padding,
+            y: Math.min(...path.points.map(p => p.y)) - padding, bottom: Math.max(...path.points.map(p => p.y)) + padding,
+          });
+        }
+        Reflect.apply(fill, this, pathOrRule === undefined ? [] : typeof pathOrRule === 'string' ? [pathOrRule] : [pathOrRule, fillRule]);
+      };
       CanvasRenderingContext2D.prototype.createRadialGradient = function(x0, y0, r0, x1, y1, r1) {
         if (this.canvas.id === 'c' && r1 === 14) {
           const tr = this.getTransform(), p = tr.transformPoint({ x: x1, y: y1 });
@@ -27,21 +52,27 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
     await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     for (const position of ['left', 'center', 'right'] as const) {
-      const previews = await page.evaluate(position => {
+      const { previews, containers } = await page.evaluate(position => {
         const api = window.__wbDebug!, S = api.core!.host.S, v = api.sceneView();
         S.match.phase = 'play'; S.match.ball.y = v.y0 - S.ballR - 100;
         S.match.ball.x = position === 'left' ? v.x0 : position === 'right' ? v.x1 : 400;
         S.ballBySide = ['ball:present', 'ball:present']; S.hud.zoomFx = null;
-        Reflect.set(window, '__ballPreviews', []); api.paintScene();
-        return Reflect.get(window, '__ballPreviews') as { x: number; y: number; r: number }[];
+        Reflect.set(window, '__ballPreviews', []); Reflect.set(window, '__ballContainers', []); api.paintScene();
+        return {
+          previews: Reflect.get(window, '__ballPreviews') as { x: number; y: number; r: number }[],
+          containers: Reflect.get(window, '__ballContainers') as { x: number; y: number; right: number; bottom: number }[],
+        };
       }, position);
-      expect(previews).toHaveLength(1);
+      expect(previews).toHaveLength(1); expect(containers).toHaveLength(1);
+      const box = containers[0];
+      expect(box.x).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(width);
+      expect(box.y).toBeGreaterThanOrEqual(0); expect(box.bottom).toBeLessThanOrEqual(height);
       const p = previews[0];
       expect(p.x - p.r).toBeGreaterThanOrEqual(0); expect(p.x + p.r).toBeLessThanOrEqual(width);
       expect(p.y - p.r).toBeGreaterThanOrEqual(0);
       for (const id of ['menubtn', 'settings-button']) {
         const control = await page.locator(`#${id}`).boundingBox();
-        if (control) expect(p.x + p.r < control.x || p.x - p.r > control.x + control.width || p.y - p.r > control.y + control.height).toBe(true);
+        if (control) expect(box.right < control.x || box.x > control.x + control.width || box.y > control.y + control.height).toBe(true);
       }
     }
     for (const state of ['above', 'in-view'] as const) {

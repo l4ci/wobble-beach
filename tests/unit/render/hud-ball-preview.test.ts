@@ -26,13 +26,26 @@ function fixture() {
     hud: createHud(), names: ['A', 'B'], levels: [null, null], countries: [null, null], showLevel: false,
     streak: undefined, rng: { next: () => 0.5 },
   };
-  const fillText = vi.fn(), moveTo = vi.fn(), rotate = vi.fn(), fillRect = vi.fn();
+  const containers: { x: number; y: number; right: number; bottom: number }[] = [];
+  let points: [number, number][] = [];
+  const fillText = vi.fn(), rotate = vi.fn(), fillRect = vi.fn();
+  const moveTo = vi.fn((x: number, y: number) => { points.push([x, y]); });
+  const lineTo = vi.fn((x: number, y: number) => { points.push([x, y]); });
+  const quadraticCurveTo = vi.fn((cx: number, cy: number, x: number, y: number) => { points.push([cx, cy], [x, y]); });
   const previews: { x: number; y: number; r: number }[] = [];
   let x = 0, y = 0;
   const stack: [number, number][] = [];
   const gradient = { addColorStop() {} };
   const target = {
-    font: '', fillText, moveTo, rotate, fillRect, measureText: () => ({ width: 20 }),
+    font: '', fillStyle: '',
+    beginPath() { points = []; },
+    fill() {
+      if (target.fillStyle === '#fff' && points.length >= 10) containers.push({
+        x: Math.min(...points.map(p => p[0])) - 1.5, right: Math.max(...points.map(p => p[0])) + 1.5,
+        y: Math.min(...points.map(p => p[1])) - 1.5, bottom: Math.max(...points.map(p => p[1])) + 1.5,
+      });
+    },
+    fillText, moveTo, lineTo, quadraticCurveTo, rotate, fillRect, measureText: () => ({ width: 20 }),
     save() { stack.push([x, y]); }, restore() { [x, y] = stack.pop()!; },
     translate(dx: number, dy: number) { x += dx; y += dy; },
     createLinearGradient: () => gradient,
@@ -43,7 +56,7 @@ function fixture() {
   const ctx = new Proxy(target, {
     get: (target, key) => key in target ? target[key as keyof typeof target] : () => {},
   }) as unknown as CanvasRenderingContext2D;
-  return { scene, ctx, fillText, moveTo, rotate, fillRect, previews };
+  return { scene, ctx, containers, fillText, moveTo, lineTo, quadraticCurveTo, rotate, fillRect, previews };
 }
 
 it('draws the equipped ball with its current angle at half size without changing the match', () => {
@@ -57,7 +70,7 @@ it('draws the equipped ball with its current angle at half size without changing
   expect(fillRect).toHaveBeenCalledWith(expect.closeTo(-1.96), -14, expect.closeTo(3.92), 28); // present ribbon
   expect(radius / scene.rules.ballR).toBe(0.5);
   expect(moveTo).toHaveBeenCalledWith(200, 16);
-  expect(fillText).toHaveBeenCalledWith('1 m', 200, 38);
+  expect(fillText).toHaveBeenCalledWith('1 m', 200, expect.any(Number));
   expect(checksumMatch(scene.match)).toBe(before);
   scene.match.ball.ang = 2.4; drawHUD(ctx, scene);
   expect(rotate).toHaveBeenCalledWith(2.4);
@@ -103,5 +116,32 @@ it('keeps the preview clear of the set diamonds above the score', () => {
   const p = previews[0], extent = p.r * 1.1;
   // At scale 1: three 16px diamonds, 23px apart, centred at (400, 28), plus 1px outline.
   expect(p.x + extent < 368 || p.x - extent > 432 || p.y + extent < 19 || p.y - extent > 37).toBe(true);
-  expect(p.x + extent < 347 || p.x - extent > 373).toBe(true); // keep the caret at x=360 uncovered too
+  expect(p.x).toBe(360); // the ball stays directly under its caret, even at the score
+});
+
+it('joins a rounded white container under the caret, centres the ball and puts height below it', () => {
+  const { scene, ctx, previews, moveTo, lineTo, quadraticCurveTo, fillText } = fixture();
+  drawHUD(ctx, scene);
+  const p = previews[0], extent = p.r * 1.1;
+  expect(p.x).toBe(scene.match.ball.x);
+  const tip = moveTo.mock.calls.find(([x, y]) => x === 200 && y === 16)!;
+  expect(tip).toBeDefined();
+  expect(lineTo).toHaveBeenCalledWith(213, 34); // caret joins the container's top
+  expect(quadraticCurveTo).toHaveBeenCalled();
+  expect(p.y - extent).toBeGreaterThan(34);
+  const height = fillText.mock.calls.find(([text]) => text === '1 m')!;
+  expect(height[1]).toBe(200);
+  expect(height[2]).toBeGreaterThan(p.y + extent);
+});
+
+it.each([0, 800])('clamps the joined shape at x=%s and keeps its tip pointing toward the ball', x => {
+  const { scene, ctx, containers, previews, moveTo } = fixture(); scene.match.ball.x = x;
+  drawHUD(ctx, scene);
+  const p = previews[0], tip = moveTo.mock.calls.find(([, y]) => y === 16)!;
+  expect(tip).toBeDefined();
+  expect(Math.abs(tip[0] - x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(p.x - x)).toBeLessThan(24);
+  expect(containers).toHaveLength(1);
+  expect(containers[0].x).toBeGreaterThanOrEqual(0);
+  expect(containers[0].right).toBeLessThanOrEqual(800);
 });
