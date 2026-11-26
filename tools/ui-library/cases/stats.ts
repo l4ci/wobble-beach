@@ -19,6 +19,7 @@ const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, cap
 
 /** The mounted handle, so a state act can reopen the screen from the other origin. */
 let handle: StatsHandle | null = null;
+let showPendingRewards: ((offline: boolean) => void) | null = null;
 async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false, rewardTiers?: Record<string, number>): Promise<void> {
   const [{ mountStats }, model] = await Promise.all([import('../../../src/ui/screens/stats'), screenModel(fixture, { profile: true, ...options })]);
   const profile = model.ctx.session.profile;
@@ -27,7 +28,11 @@ async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: S
   if (shape && profile && !options.openClaims) settleClaims(model.ctx.session.stats[profile.id], profile);
   // #1346 slice 4: the server owns this profile's economy and cannot be reached; the screen only reads the mode.
   const ctx = offline ? { ...model.ctx, economy: { shown: () => null, mode: () => 'offline' as const } } : model.ctx;
-  if (rewardTiers) Object.assign(ctx, { economy: { shown: () => null, mode: () => 'live' as const }, achievementRewards: { read: async () => rewardTiers } });
+  if (rewardTiers) {
+    let tiers: Record<string, number> | null = rewardTiers, disconnected = offline;
+    Object.assign(ctx, { economy: { shown: () => null, mode: () => disconnected ? 'offline' as const : 'live' as const }, achievementRewards: { read: async () => tiers } });
+    showPendingRewards = offline => { tiers = null; disconnected = offline; handle!.show('menu', 'ach'); };
+  }
   handle = mountStats(document.getElementById('cardwrap')!, ctx, origin => fixture.emit({ name: 'stats.back', value: origin }));
   model.ctx.router.register(handle.def, handle.el);
   handle.show(from, tab);
@@ -73,12 +78,14 @@ export const stats: LibraryCase[] = [
   },
   {
     ...meta, id: 'stats-achievement-no-gold', title: 'Stats · reached tiers without server gold',
-    description: `Local progress stays reached. The server reaches only the first wins tier, so its button offers 20 gold; the higher local tier and the uncounted rally tier say no gold. Lifetime gold pays nothing too. ${NOTE}`,
-    states: ['no-gold', 'mixed-gold', 'unpaid-gold'],
+    description: `Local progress stays reached. The server reaches only the first wins tier, so its button offers 20 gold; the higher local tier and the uncounted rally tier say no gold. Lifetime gold pays nothing too. An unknown reward read withholds claims and explains the pending confirmation, or the missing connection when offline. ${NOTE}`,
+    states: ['no-gold', 'mixed-gold', 'unpaid-gold', 'reward-pending', 'reward-pending-offline'],
     expectations: [
       { state: 'no-gold', selector: '#pf-ach .achr:not(.locked)[data-ach="rally"] .ach-no-gold', text: () => t('screens.ach.noGold'), absent: '#pf-ach [data-claim="rally"]' },
       { state: 'mixed-gold', selector: '#pf-ach [data-ach="wins"] button[data-claim="wins"] span', text: '20', also: '#pf-ach [data-ach="wins"] .ach-no-gold' },
       { state: 'unpaid-gold', selector: '#pf-ach [data-ach="goldearned"] .ach-no-gold', text: () => t('screens.ach.noGold') },
+      { state: 'reward-pending', selector: '#pf-ach [data-ach="wins"] .ach-reward-pending', text: () => t('screens.ach.awaitingGold'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(false) },
+      { state: 'reward-pending-offline', selector: '#pf-ach [data-ach="wins"] .ach-reward-pending', text: () => t('screens.shop.needsConnection'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(true) },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.wins = 20; stats.longestRally = 100; stats.goldEarned = 600; }, false, { wins: 1 }),
   },
   {

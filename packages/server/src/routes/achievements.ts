@@ -30,7 +30,8 @@ export function achievementRoutes(app: FastifyInstance, deps: AppDeps, deviceOf:
   const budgets = new AuthBudgets(BUDGET_BUCKETS);
   const store = deps.store.achievements;
 
-  // Read-only eligibility: use the same facts as decideClaim, never uploaded client progress.
+  // Read-only eligibility from server progress and current-epoch ownership, never uploaded client progress.
+  // Inventory-based claims read all purchase rows instead; ownership can differ across epochs.
   app.get<{ Params: { profileId: string } }>(ROUTES.achievementRewards.path, {
     config: { surface: 'matches', rateLimit: { max: ECONOMY_READS_PER_MINUTE, timeWindow: ECONOMY_RATE_WINDOW, keyGenerator: req => `achievement-rewards:ip:${clientKey(req.ip)}` } },
   }, async (req, reply) => {

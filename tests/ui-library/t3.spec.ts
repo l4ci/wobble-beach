@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { NEWS, neighbours } from '../../src/data/news';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
 import { REGISTRY_CASES, REQUIRED_CASES } from './t3-contract';
+import { openVerifiedFrame } from './verified-frame';
 
 const route = '/tools/ui-library/index.html';
 
@@ -632,6 +633,17 @@ for (const id of ['setup-vs-bot-names', 'setup-vs-two-names']) {
       }
     });
   }
+}
+
+for (const offline of [false, true]) {
+  test(`achievement reward pending explains ${offline ? 'offline' : 'live'} rewards`, async ({ page }) => {
+    await openVerifiedFrame(page, 'stats-achievement-no-gold', offline ? 'reward-pending-offline' : 'reward-pending');
+    const wins = page.locator('#pf-ach [data-ach="wins"]');
+    await expect(wins.locator('.ach-reward-pending')).toHaveText(offline ? 'Braucht Verbindung' : 'Gold erst nach Serverbestätigung');
+    await expect(wins.locator('.mark')).toHaveAccessibleName('erreicht');
+    await expect(wins.locator('button, .ach-no-gold')).toHaveCount(0);
+    await expect(wins.locator('.pips .on')).toHaveCount(2);
+  });
 }
 
 for (const locale of ['de', 'en']) for (const width of [390, 1280]) {

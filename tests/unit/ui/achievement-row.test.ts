@@ -84,6 +84,17 @@ describe('1485 server reward eligibility', () => {
     expect(html).not.toContain('data-claim=');
     expect(html).not.toContain('ach-no-gold');
   });
+  for (const locale of ['de', 'en'] as const) for (const offline of [false, true]) {
+    it(`explains an unknown server reward (${locale}, ${offline ? 'offline' : 'live'})`, () => {
+      setLang(locale);
+      const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: null, offline });
+      const note = t(offline ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold');
+      expect(html).toContain(`<span class="ach-reward-pending">${note}</span>`);
+      expect(html).not.toContain('data-claim=');
+      expect(html).not.toContain('ach-no-gold');
+      expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
+    });
+  }
   it('explicitly labels an unpaid reached achievement', () => {
     const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
     expect(html).toContain('Kein Gold');
