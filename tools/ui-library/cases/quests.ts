@@ -1,3 +1,4 @@
+import { t } from '../../../src/i18n';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import type { FixtureContext, LibraryCase } from '../types';
 import type { QuestEvent } from '../../../src/ui/contracts/quests';
@@ -19,6 +20,15 @@ const instance = (profile: string, typeId: QuestInstance['typeId'], slot: QuestI
 
 function board(profile: string): QuestState {
   return { schemaVersion: 1, settlementSequence: 0, zone: 'Pacific/Auckland', daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [instance(profile, 'D02', 'A', 15, 5), instance(profile, 'D13', 'B', 2, 10), instance(profile, 'D10', 'C', 3, 15)] }, weekly: { key: '2026-11-09', kind: 'weekly', catalogueVersion: 1, quests: [weekly(profile, 'W09', 'R'), weekly(profile, 'W03', 'S'), weekly(profile, 'W04', 'T'), weekly(profile, 'W05', 'U'), weekly(profile, 'W07', 'V')] }, archived: [] };
+}
+
+/** Expected fixed fixture durations in the active locale, independent of the production formatter. */
+function countdownLabel(phase: string): string {
+  const hour = t('quests.unit.hour'), minute = t('quests.unit.minute');
+  const time = phase.includes('weekly')
+    ? phase.endsWith('-red') ? `10${hour} 30${minute}` : `6${t('quests.unit.day')} 10${hour} 55${minute}`
+    : phase.endsWith('-red') ? `2${hour} 30${minute}` : `5${hour} 30${minute}`;
+  return t(phase.includes('weekly') ? 'quests.weeklyReset' : 'quests.dailyReset', { time });
 }
 
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
@@ -238,7 +248,7 @@ export const questCases: LibraryCase[] = [
             : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-help .helpbtn' }]
               : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
-                : phase.startsWith('countdown-') ? [{ state: phase, selector: `#m-quests-screen [data-quest-reset="${phase.includes('weekly') ? 'weekly' : 'daily'}"]${phase.endsWith('-red') ? '.quest-reset-urgent' : ':not(.quest-reset-urgent)'}`, text: phase.includes('weekly') ? (phase.endsWith('-red') ? 'in 10Std 30Min' : 'in 6T 10Std 55Min') : (phase.endsWith('-red') ? 'in 2Std 30Min' : 'in 5Std 30Min') }]
+                : phase.startsWith('countdown-') ? [{ state: phase, selector: `#m-quests-screen [data-quest-reset="${phase.includes('weekly') ? 'weekly' : 'daily'}"]${phase.endsWith('-red') ? '.quest-reset-urgent' : ':not(.quest-reset-urgent)'}`, text: () => countdownLabel(phase) }]
                 : [{ state: phase, selector: `#m-quests-screen [data-quest-state="${phase}"]` }],
     mount: fixture => mount(fixture, 'daily', phase, true),
   })),

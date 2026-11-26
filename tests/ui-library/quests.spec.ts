@@ -532,7 +532,9 @@ test('claim buttons hand keyboard focus to the next claim, then to the close but
 for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
   for (const viewport of ['320x568', '1280x800']) {
     test(`quest countdown units and panel fit ${locale} ${viewport}`, async ({ page }) => {
-      const frame = await openQuest(page, 'quests-countdown-weekly', `&verify=off&locale=${locale}&viewport=${viewport}`);
+      const frame = await openQuest(page, 'quests-countdown-weekly', `&locale=${locale}&viewport=${viewport}`);
+      await expect(page.locator('#expectations li[data-state="countdown-weekly"]')).toHaveAttribute('data-status', 'pass');
+      await expect(page.locator('#diagnostics')).toHaveText('');
       const reset = frame.locator('[data-quest-reset]');
       const metrics = await reset.evaluate(el => {
         const panel = el.closest('.cv')!.getBoundingClientRect();
