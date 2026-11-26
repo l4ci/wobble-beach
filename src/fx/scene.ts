@@ -16,17 +16,20 @@ export interface SceneEnv {
   sunPos?: { x: number; y: number };
   /** The home scene hides the net post; omitted keeps the normal court target. */
   postVisible?: boolean;
+  /** Resting home ball: centre in this view's world coordinates; scale maps its original radius and halo into this view. */
+  menuBall?: { x: number; y: number; radius: number; scale: number };
 }
 
 /**
  * Click targets shared by `sceneClick` (secret achievements) and `sceneFx` (click effects), in world coordinates.
  * Both legacy callers used the same four regions in the same order, so one priority list serves both:
- * sun > net post > dead ball > first turtle/fish (gimmick list order). Returns the first match.
+ * sun > net post > menu/dead ball > first turtle/fish (gimmick list order). Returns the first match.
  */
 export function hitTestScene(wx: number, wy: number, env: SceneEnv): { target: SceneTarget; ref?: Gimmick } | null {
   const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
   if (env.sunOn && (env.sunPos ? near(env.sunPos.x, env.sunPos.y, 60) : near(660, 110 + Math.min(0, env.viewY0) * 0.85, 60))) return { target: 'sun' };
   if (env.postVisible !== false && Math.abs(wx - NET_X) < 12 && wy > NET_TOP - 8 && wy < GROUND) return { target: 'post' };
+  if (env.menuBall && hitTestMenuBall(wx, wy, env.menuBall, env.menuBall.radius, env.menuBall.scale)) return { target: 'ball' };
   if ((env.phase === 'point' || env.phase === 'setend' || env.phase === 'over') && near(env.ball.x, env.ball.y, env.ballR + 6)) return { target: 'ball' };
   for (const g of env.gimmicks) {
     if (g.type === 'turtle' && near(g.x, g.y, 26)) return { target: 'turtle', ref: g };
@@ -36,8 +39,8 @@ export function hitTestScene(wx: number, wy: number, env: SceneEnv): { target: S
 }
 
 /** Main-menu click target (#577): the resting ball, in world coordinates of the view it is drawn in. */
-export function hitTestMenuBall(wx: number, wy: number, ball: { x: number; y: number }, radius: number): boolean {
-  return Math.hypot(wx - ball.x, wy - ball.y) < radius + 8;
+export function hitTestMenuBall(wx: number, wy: number, ball: { x: number; y: number }, radius: number, scale = 1): boolean {
+  return Math.hypot(wx - ball.x, wy - ball.y) < (radius + 8) * scale;
 }
 
 /** Main-menu click target (#577): a blob's body (lower and upper circle, same shape the click effects skip). */
