@@ -9,16 +9,21 @@ import { economyReply } from '../src/routes/economy';
 import { economyAtBoot } from '../src/economy-cutover';
 import type { LedgerEntry } from '../src/ledger';
 import type { Outcome } from '../src/match-store';
-import { SANTA, SANTA_PARTS, WINTER, setPriceOf } from './shop-contract';
+import type { QuestState } from '../../../src/config/quests';
 import { finishedOf, profileBody, questClient, statsBody, ZONE } from './quest-fixtures';
-import { input as questInput, ok as questOk, ticket as questTicket } from './quest-ledger-contract';
+import { input as questInput, limits as questLimits, ok as questOk, ticket as questTicket } from './quest-ledger-contract';
+import { SANTA, SANTA_PARTS, WINTER, setPriceOf } from './shop-contract';
 
 // The economy cutover (#1347 plan T1, #1518): the switch opens each synced profile once with its save values, and the read is
 // live only with an open epoch AND the env set. Runs on memory (economy-cutover.test.ts) and PostgreSQL in a throwaway schema
 // (economy-cutover.int.test.ts).
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
-/** A raw shadow row of (account, profile), as an earlier settlement booked it; the balance row moves with it except for `held`. */
-export interface ShadowRow { source: 'match' | 'level' | 'held'; gold: number; xp: number; /** The row's ticket (default: one of its own, with no ticket row) and booking time. */ ticket?: string; bookedAt?: number }
+/**
+ * A raw shadow row of (account, profile), as an earlier settlement booked it; the balance row moves with it except for `held`.
+ * A `quest` row is a settlement's quest booking before #1501 (no request id), under its receipt `ticketId`. `ticketId` may also
+ * name a real match ticket (a late row, #1532); `bookedAt` is the booking time.
+ */
+export interface ShadowRow { source: 'match' | 'level' | 'held' | 'quest'; gold: number; xp: number; ticketId?: string; bookedAt?: number }
 export interface CutoverRig {
   f: Harness;
   book(accountId: string, profileId: string, rows: ShadowRow[]): Promise<void>;
@@ -247,7 +252,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await f.store.cutover.late()).toEqual([]);
 
       // What a settlement after the close books for the ticket issued while live.
-      await r.book(me, 'pa', [{ source: 'match', gold: 30, xp: 12, ticket: 'late', bookedAt: CLOSE + 100 }]);
+      await r.book(me, 'pa', [{ source: 'match', gold: 30, xp: 12, ticketId: 'late', bookedAt: CLOSE + 100 }]);
       const late = { gold: 30, xp: 12 };
       // Issued after the close: the client pays it itself, so it is not late.
       await settle(f, 'after', CLOSE + 50, CLOSE + 200);
@@ -273,7 +278,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       await expect(f.store.cutover.writeLate(OPEN_AT + 10)).rejects.toThrow(/open/);
       await issue(f, 'late', OPEN_AT + 500);
       await economyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
-      await r.book(f.proof.accountId, 'pa', [{ source: 'match', gold: 30, xp: 12, ticket: 'late', bookedAt: CLOSE + 100 }]);
+      await r.book(f.proof.accountId, 'pa', [{ source: 'match', gold: 30, xp: 12, ticketId: 'late', bookedAt: CLOSE + 100 }]);
       await store(f, FIXTURE.filter(d => !d.key.endsWith(':pa')));
       const before = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
       expect(await f.store.cutover.writeLate(CLOSE + 400)).toMatchObject({ written: 0, skipped: 1, gold: 0 });
@@ -289,7 +294,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       await store(f, [...FIXTURE, pb as AccountCollection[number]]);
       await issue(f, 'late-b', OPEN_AT + 500, 'pb');
       await economyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
-      await r.book(me, 'pb', [{ source: 'match', gold: 30, xp: 12, ticket: 'late-b', bookedAt: CLOSE + 100 }]);
+      await r.book(me, 'pb', [{ source: 'match', gold: 30, xp: 12, ticketId: 'late-b', bookedAt: CLOSE + 100 }]);
       expect(await f.store.cutover.late()).toEqual([{ accountId: me, profileId: 'pb', count: 1, gold: 30, xp: 12, label: 'late-unopened' }]);
       const before = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
       expect(await f.store.cutover.writeLate(CLOSE + 400)).toEqual({ written: 0, skipped: 0, gold: 0, xp: 0 });
@@ -373,6 +378,79 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await buySet(g, 'set-2')).toEqual({ kind: 'owned' });
       expect(await g.store.ledger.balance(g.proof.accountId, 'pa')).toMatchObject({ gold: 1234 });
       expect((await g.store.ledger.entries(g.proof.accountId)).filter(e => e.source === 'purchase')).toEqual([]);
+    });
+  });
+
+  // #1531 (#1347 plan T5): before the switch the client pays quest gold itself. A quest the server shows as finished and
+  // unclaimed, but the snapshot shows as claimed, was paid by the client: the opening closes it with the receipt `opening` and
+  // no ledger row, so its claim books nothing. Quests run in 1970 here, as in the quest contract (`questClient`).
+  contractSuite(`1531 ${name} quests the snapshot already paid`, () => {
+    const AT = 300;
+    const questRows = async (f: Harness) => (await f.store.ledger.entries(f.proof.accountId)).filter(e => e.source === 'quest');
+    const claim = (f: Harness, profileId: string, questId: string, requestId: string) => f.store.quests.claim(f.proof, f.device, { profileId, questId, requestId, at: AT });
+    /** The save of `pid` whose quest state is the server's, with `claimed` paid by the client (receipt `quest:<id>`). */
+    const save = (pid: string, server: QuestState, claimed: readonly string[]): AccountCollection => {
+      const quests = JSON.parse(JSON.stringify(server)) as QuestState;
+      for (const q of [quests.daily, quests.weekly, ...quests.archived].flatMap(p => p.quests)) if (claimed.includes(q.id)) q.receipt = `quest:${q.id}`;
+      return [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 250 }, { key: `stats:${pid}`, body: { ...(statsBody(pid, ZONE) as object), quests }, updatedAt: 250 }];
+    };
+    /** A won bot ticket of `pid` issued at 100 and settled at 200: the server's state and its finished, unclaimed quests. */
+    const won = async (f: Harness, pid: string) => {
+      await store(f, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }]);
+      expect(await f.store.matches.issue(f.proof, f.device, questTicket('c1', 'bot', pid), questLimits)).toMatchObject({ kind: 'ok' });
+      await f.store.matches.commit(f.proof, f.device, 'c1', questInput(1, questOk('c1')));
+      const state = (await f.store.quests.state(f.proof.accountId, pid))!, done = finishedOf(state);
+      expect(done.length, 'finished quests').toBeGreaterThan(0);
+      return { state, done };
+    };
+
+    it('RED: a quest claimed in the snapshot gets the receipt opening and no ledger row; its claim books nothing and answers claimed', async () => {
+      const { f } = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      // The issue names a 20-gold quest; the catalogue has no such tier (5, 10, 15, 100, 150), so the finished 5-gold quest stands in.
+      const { state, done } = await won(f, pid), paid = done[0]!;
+      expect(paid.gold).toBe(5);
+      await store(f, save(pid, state, [paid.id]));
+      await f.store.cutover.open(250);
+      const balance = await f.store.ledger.balance(me, pid);
+      const answer = await claim(f, pid, paid.id, 'r1');
+      expect((await questRows(f)).length, 'expected 0 quest rows after opening').toBe(0);
+      expect(answer).toEqual({ kind: 'claimed' });
+      expect(await f.store.ledger.balance(me, pid)).toEqual(balance);
+      const closed = (await f.store.quests.state(me, pid))!;
+      expect([closed.daily, closed.weekly].flatMap(p => p.quests).find(q => q.id === paid.id)!.receipt).toBe('opening');
+      // The other finished quests the snapshot shows as unclaimed are untouched.
+      for (const q of done.filter(x => x !== paid)) expect([closed.daily, closed.weekly].flatMap(p => p.quests).find(x => x.id === q.id)!.receipt).toBeUndefined();
+    });
+
+    it('a quest the snapshot shows as unclaimed stays claimable exactly once; a repeat books nothing', async () => {
+      const { f } = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      const { state, done } = await won(f, pid), q = done[0]!;
+      await store(f, save(pid, state, []));
+      await f.store.cutover.open(250);
+      expect(await f.store.quests.state(me, pid)).toEqual(state);
+      const before = (await f.store.ledger.balance(me, pid))!.gold;
+      expect(await claim(f, pid, q.id, 'u1')).toMatchObject({ kind: 'ok', claim: { questId: q.id, gold: q.gold } });
+      expect(await claim(f, pid, q.id, 'u2')).toEqual({ kind: 'claimed' });
+      expect((await questRows(f)).map(e => [e.ticketId, e.gold])).toEqual([[`quest:${q.id}`, q.gold]]);
+      expect((await f.store.ledger.balance(me, pid))!.gold).toBe(before + q.gold);
+    });
+
+    it('a quest with a settlement-time row (booked before #1501) stays unpayable, claimed in the snapshot or not', async () => {
+      const r = await make(), f = r.f, me = f.proof.accountId, pid = questClient.creditingProfile();
+      const { state, done } = await won(f, pid), q = done[0]!;
+      await r.book(me, pid, [{ source: 'quest', gold: q.gold, xp: 0, ticketId: `quest:${q.id}` }]);
+      await store(f, save(pid, state, []));
+      await f.store.cutover.open(250);
+      expect(await claim(f, pid, q.id, 'l1')).toEqual({ kind: 'claimed' });
+      expect((await questRows(f)).map(e => [e.ticketId, e.requestId ?? null])).toEqual([[`quest:${q.id}`, null]]);
+    });
+
+    it('the opening of a profile without a server quest state or without claimed quests writes no quest state', async () => {
+      const { f } = await make(), me = f.proof.accountId;
+      await store(f, FIXTURE);
+      await f.store.cutover.open(OPEN_AT);
+      expect(await f.store.quests.state(me, 'pa')).toBeNull();
+      expect(await f.store.quests.state(me, 'pc')).toBeNull();
     });
   });
 }
