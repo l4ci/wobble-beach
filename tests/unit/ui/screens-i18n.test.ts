@@ -5,7 +5,7 @@ import { ITEMS } from '../../../src/data/items';
 import { itemLabel, shopButton } from '../../../src/ui/screens/shop';
 import { gameOverButtons } from '../../../src/ui/screens/game-over';
 import { profileDeviceOptions } from '../../../src/ui/components/device-options';
-import { unlocksBetween } from '../../../src/profile/achievements';
+import { mutateWithUnlocks } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 
 afterEach(() => setLang('de'));
@@ -65,10 +65,10 @@ describe('Shop-, Umkleide- und Spielende-Texte folgen der Sprache', () => {
     expect(profileDeviceOptions(ctx)[0].label).toBe('Mouse');
   });
   it('geheimer Erfolg: Untertitel wird beim Freischalten in der aktiven Sprache gebaut', () => {
-    const st = newProfileStats(), before = { owl: 0 } as Record<string, number>;
-    st.secret = { owl: 1 };
+    const st = newProfileStats();
     setLang('en');
-    expect(unlocksBetween(before, st, 'Ann', true).find(u => u.id === 'owl')!.sub).toBe('Ann · Secret achievement unlocked');
+    const { unlocks } = mutateWithUnlocks({ stats: () => st, owned: () => ({ wardrobe: 0, sets: 0 }), name: 'Ann', withName: true }, stats => { stats.secret.owl = 1; });
+    expect(unlocks.find(u => u.id === 'owl')!.sub).toBe('Ann · Secret achievement unlocked');
   });
 });
 

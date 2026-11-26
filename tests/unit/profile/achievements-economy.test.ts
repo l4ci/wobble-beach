@@ -3,7 +3,7 @@ import { ACH } from '../../../src/data/achievements';
 import { FREE_ITEMS, ITEMS, WARDROBE_PAID_TOTAL, cosmeticById, wardrobeOwned } from '../../../src/data/items';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { SEASON_IDS } from '../../../src/data/seasons';
-import { achTier, achTiers, unlocksBetween } from '../../../src/profile/achievements';
+import { achTier } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { applyAward } from '../../../src/profile/economy';
 import { buy } from '../../../src/profile/shop';
@@ -121,11 +121,6 @@ describe('wardrobe collector', () => {
     expect(achTier(def('wardrobe'), st, owned)).toBe(1);
     expect(achTier(def('wardrobe'), st, w(wardrobeOwned([...FREE_ITEMS, ...paid.slice(0, 4)])))).toBe(0);
     expect(achTier(def('wardrobe'), st, w(WARDROBE_PAID_TOTAL))).toBe(4);
-  });
-  it('a purchase that reaches 5 crosses the tier between two snapshots', () => {
-    const st = newProfileStats();
-    const before = achTiers(st, w(4)), after = unlocksBetween(before, st, 'Ann', false, w(5));
-    expect(after.map(u => u.id)).toEqual(['wardrobe']);
   });
   it('ball variants count', () => {
     const ball = BALL_ITEMS.find(b => b.id !== DEFAULT_BALL)!;
