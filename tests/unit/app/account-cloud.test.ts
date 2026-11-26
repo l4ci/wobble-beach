@@ -8,6 +8,8 @@ import { settleGame } from '../../../src/profile/settle';
 import type { Award } from '../../../src/profile/economy';
 import type { ProfileStats } from '../../../src/profile/model';
 import type { ProfileView } from '../../../packages/server/src/economy-fence';
+import { thresholdFor } from '../../../src/profile/level';
+import { MILESTONE_ITEMS } from '../../../src/data/level-rewards';
 
 const identity = { accountId: 'a', csrfToken: 'csrf' };
 /** A new account takes the save of this device without a question (one empty side). */
@@ -1015,6 +1017,21 @@ describe('1533 fence: the client takes the server\'s protected fields from each 
     expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.view.conflict).toBeNull();
     expect(c.cloud.repo.state()?.dirty).toBe(false);
     expect(await c.cloud.repo.loadStats('p')).toMatchObject({ gold: 120, games: 3 });
+  });
+  it('fence: a milestone item the client sent stays after the reply when the server keeps it up to its level (contract of #1529)', async () => {
+    const s = server(); const c = await linked(s);
+    const xp = thresholdFor(5);
+    const st = await c.cloud.repo.loadStats('p'); st.xp = xp; expect((await c.cloud.repo.saveStats('p', st)).ok).toBe(true);
+    await c.cloud.refresh();
+    s.live(viewOf(s, { xp }));
+    const { profiles, activeId } = await c.cloud.repo.loadProfiles();
+    profiles[0]!.inventory.push(MILESTONE_ITEMS[5]!); expect((await c.cloud.repo.saveProfiles(profiles, activeId)).ok).toBe(true);
+    // The server half of #1529 (not on main yet): a sent milestone item at or below the server level is kept.
+    const base = viewOf(s, { xp })();
+    s.live(() => ({ ...base, inventory: [...base.inventory, MILESTONE_ITEMS[5]!] }));
+    await c.cloud.refresh(); await c.cloud.refresh();
+    expect((await c.cloud.repo.loadProfiles()).profiles[0]!.inventory).toContain(MILESTONE_ITEMS[5]);
+    expect(c.cloud.repo.state()?.dirty).toBe(false);
   });
   it('fence: a reply without `economy: live` is not taken over', async () => {
     const s = server(); const c = await linked(s); s.live(viewOf(s));

@@ -4,6 +4,8 @@ import { newPlayerStats } from '../../../src/tournament/model';
 import { nextMatch, startRun } from '../../../src/tournament/run';
 import { seededRng } from '../../../src/sim/rng';
 import type { MatchStats } from '../../../src/sim/types';
+import { thresholdFor } from '../../../src/profile/level';
+import { MILESTONE_ITEMS } from '../../../src/data/level-rewards';
 
 // The award guard of #1346 T4: while the server's economy is live for a profile, the client settles stats but never sets gold, XP or items.
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
@@ -95,6 +97,17 @@ describe('1346 award guard', () => {
     await guarded.recordProfileOnlineResult({ kind: 'scored', id: 'guard:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } });
     expect(S.stats[p.id]).toMatchObject({ gold: 100, xp: 40, games: 1, wins: 1 });
     S.mode = 'bot'; S.online.phase = 'idle';
+  });
+
+  it('1533 reaching level 5 while live keeps the milestone item the settlement granted; no other item, no gold, no XP (decision on #1529, option b)', () => {
+    const p = profile('Milestone'); live = true;
+    S.mode = 'bot'; S.level = 1; S.setsMode = 1; S.matchIdentity++;
+    S.match.score = [15, 9]; S.match.sets = [1, 0];
+    Object.assign(S.stats[p.id], { gold: 100, xp: thresholdFor(5) - 1 });
+    const inventory = [...p.inventory];
+    guarded.recordProfileGame(0, ST);
+    expect(p.inventory, 'expected the level 5 item in the inventory').toEqual([...inventory, MILESTONE_ITEMS[5]]);
+    expect(S.stats[p.id]).toMatchObject({ gold: 100, xp: thresholdFor(5) - 1 });
   });
 
   it('with live false or no port the stats are byte-equal to today', () => {

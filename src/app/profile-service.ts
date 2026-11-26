@@ -39,6 +39,7 @@ import { createFxRng } from './fx-rng';
 import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, type ItemSlot } from '../data/items';
 import { ACH, ownedCounts } from '../data/achievements';
+import { MILESTONE_ITEMS } from '../data/level-rewards';
 import { cosmeticSetById } from '../data/cosmetic-sets';
 import type { ColorName } from '../data/colors';
 import { evidenceOf } from '../game/online-terminal';
@@ -80,6 +81,9 @@ export interface ProfileServiceDeps {
 
 export type ProfileService = ReturnType<typeof createProfileService>;
 
+/** The items a level milestone grants (levels 5, 10, 15, 20). */
+const MILESTONE_IDS: ReadonlySet<string> = new Set(Object.values(MILESTONE_ITEMS));
+
 /** Profile, stats and achievement operations on the host's session. */
 export function createProfileService(d: ProfileServiceDeps) {
   const { app, repo, applyColors, twoHumans } = d.host;
@@ -96,7 +100,9 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (!d.economy?.live(p.id)) return run();
     const { gold, xp } = st, inventory = [...p.inventory];
     const out = run();
-    st.gold = gold; st.xp = xp; p.inventory.splice(0, p.inventory.length, ...inventory);
+    // The milestone items it just granted stay (maintainer decision on #1529, option b): the server keeps a sent one up to its level.
+    const granted = p.inventory.filter(id => MILESTONE_IDS.has(id) && !inventory.includes(id));
+    st.gold = gold; st.xp = xp; p.inventory.splice(0, p.inventory.length, ...inventory, ...granted);
     return out;
   }
   /** Who owns the numbers of `p` (#1346 slice 4): the client (`local`), or the server (`live`, `offline` when it cannot be reached). */
