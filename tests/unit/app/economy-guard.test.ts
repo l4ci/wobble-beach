@@ -121,7 +121,8 @@ describe('1346 award guard', () => {
     expect(await guarded.claimQuest(p.id, 'x')).toBe(0);
     expect(S.stats[p.id]).toEqual(before);
     expect(p.inventory).toEqual(inventory);
-    expect(toast).not.toHaveBeenCalled();
+    // Without the server's view and command port nothing is bought and nothing is toasted, a set as an item (#1523).
+    expect(vi.mocked(toast).mock.calls).toEqual([]);
     live = false;
     expect(guarded.buyItem('cap:rot')).toBe(true);
     expect(guarded.claimAchievement('wins')).toBe(70);

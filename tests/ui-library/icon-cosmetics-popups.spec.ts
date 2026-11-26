@@ -21,7 +21,7 @@ const cases = [
   ['wardrobe-variant-bar', 'bar-level-lock', '#inv-vbar small svg'],
   ['shop-featured-in-season', 'featured-tab', '#shop-cats .ci svg'],
   ['game-over-awards', 'streak', '.awline.streak svg'],
-  ...['text', 'achievement', 'warning', 'purchase', 'quest'].map(kind => ['feedback-toast', `${kind}-toast`, '#toast .ic svg']),
+  ...['text', 'achievement', 'warning', 'purchase', 'quest', 'needs-connection', 'stale-quote', 'out-of-season', 'not-booked'].map(kind => ['feedback-toast', `${kind}-toast`, '#toast .ic svg']),
 ];
 for (const width of [1280, 390]) for (const daytime of ['noon', 'night'] as const) {
   for (const [id, state, selector] of cases) test(`${id} ${state} ${width} ${daytime}`, async ({ page }) => {

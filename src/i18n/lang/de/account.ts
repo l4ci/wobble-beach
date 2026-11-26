@@ -67,6 +67,7 @@ export const deAccount = {
   "account.save.source.tab": "Fortschritt aus einem anderen Tab",
   "account.save.title": "Synchronisierungskonflikt",
   "account.save.text": "Bei der Konto-Synchronisierung scheint es einen Konflikt zu geben. Wähle den Spielstand, mit dem du weiterspielen willst; der andere wird entfernt.",
+  "account.save.guestImportNote": "Gold und Gegenstände aus dem Gastspiel werden nicht in dein Konto übernommen.",
   "account.save.keep": "Diesen Stand behalten",
   "account.save.later": "Später entscheiden",
   "account.save.confirmTitle": "Anderen Spielstand löschen?",

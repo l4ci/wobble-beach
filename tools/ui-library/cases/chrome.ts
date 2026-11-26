@@ -110,7 +110,7 @@ const pauseOnline: LibraryCase = {
 };
 
 // ---------------------------------------------------------------- Tournament overlay
-interface TourSpec { format?: 'single' | 'double'; names: readonly string[]; played: number; shared?: boolean }
+interface TourSpec { format?: 'single' | 'double'; names: readonly string[]; played: number; shared?: boolean; ask?: boolean }
 async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<void> {
   const [{ mountTournamentOverlay }, { startRun, nextMatch, recordResult }, { seededRng }, model] = await Promise.all([
     import('../../../src/ui/screens/tournament-overlay'), import('../../../src/tournament/run'), import('../../../src/sim/rng'),
@@ -135,6 +135,7 @@ async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<v
   const overlay = mountTournamentOverlay(ctx);
   ctx.router.register(overlay.def, overlay.host);
   overlay.show();
+  if (spec.ask) document.getElementById('t-abort')!.click();
   const keyboard = createMenuKeyboard(document.getElementById('menu')!, ctx.router);
   overlay.el.addEventListener('fixture-pad-down', () => keyboard.menuAction('down'));
   overlay.el.addEventListener('pointerdown', () => keyboard.noteInput('pointer'));
@@ -149,16 +150,17 @@ const tourRunning: LibraryCase = {
   obligations: ['The play loop that records each real result is covered by the tournament unit tests; the overlay is shown with a recorded bracket.'],
   capabilities: 'Real overlay and tournament modules with a seeded bracket; Start emits match.newGame, Abort emits tournament.leave.',
   expectations: [
-    { state: 'title', selector: '#t-title small' },
+    { state: 'title', selector: '#tour .board > .ptitle > h1', text: key('menu.tsetup.title') },
+    { state: 'title', selector: '#t-sub.hint' },
     { state: 'pending', selector: '#t-bracket .match .p.tbd' },
     { state: 'next', selector: '#t-bracket .match.next' },
     { state: 'done', selector: '#t-bracket .match.done .match-score' },
     { state: 'winner-loser', selector: '#t-bracket .match.done .p.win' },
     { state: 'winner-loser', selector: '#t-bracket .match.done .p.lose' },
-    { state: 'last-result', selector: '#t-next > .elims:nth-child(1) .elim' },
-    { state: 'eliminated', selector: '#t-next > .elims:nth-child(2) .elim' },
-    { state: 'abort', selector: '#t-abort', role: 'button', text: key('menu.tour.abort') },
-    { state: 'start', selector: '#t-go:not(:disabled)', role: 'button', text: key('menu.tour.startGame') },
+    { state: 'last-result', selector: '#t-next > .tnote:nth-child(1)' },
+    { state: 'eliminated', selector: '#t-next > .tnote:nth-child(2)' },
+    { state: 'abort', selector: '#tour .board-foot-start > #t-abort', role: 'button', text: key('menu.tour.abort') },
+    { state: 'start', selector: '#tour .board-foot > #t-go:not(:disabled)', role: 'button', text: key('menu.tour.startGame') },
     { state: 'pad-focus', selector: '#t-go', focused: true, act: () => { document.getElementById('tour')!.dispatchEvent(new Event('fixture-pad-down')); } },
   ],
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 1 }),
@@ -180,13 +182,26 @@ const tourFinished: LibraryCase = {
   states: ['finished', 'podium', 'stats-box', 'again', 'to-menu'], obligations: [],
   capabilities: 'Real overlay with a fully recorded bracket.',
   expectations: [
-    { state: 'finished', selector: '#t-title', text: key('menu.tour.done') },
+    { state: 'finished', selector: '#tour .board > .ptitle > h1', text: key('menu.tour.done') },
     { state: 'podium', selector: '#t-podium .podium .pod.p1' },
     { state: 'stats-box', selector: '#t-statsbox table.stats tr' },
-    { state: 'again', selector: '#t-go:not(:disabled)', text: key('menu.tour.again') },
-    { state: 'to-menu', selector: '#t-abort', text: key('menu.tour.toMenu') },
+    { state: 'again', selector: '#tour .board-foot > #t-go:not(:disabled)', text: key('menu.tour.again') },
+    { state: 'to-menu', selector: '#tour .board-foot-start > #t-abort', text: key('menu.tour.toMenu') },
   ],
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 99 }),
+};
+const tourAbortConfirm: LibraryCase = {
+  ...tourMeta, id: 'tournament-abort-confirm', title: 'Tournament overlay · abort asks first',
+  description: `Abbrechen in a running tournament asks first (#1203 choice 6): the footer shows the question, Zurück and the red Turnier beenden, which turns active after a 5 s countdown; Spiel starten is gone until the question closes. A finished tournament leaves at once (tournament-finished). ${NOTE}`,
+  states: ['ask', 'countdown', 'back', 'start-hidden'], obligations: ['The countdown timing is covered by tests/unit/ui/tournament-overlay-mount.test.ts with fake timers.'],
+  capabilities: 'Real overlay and the real confirm component; Turnier beenden emits tournament.leave after the countdown.',
+  expectations: [
+    { state: 'ask', selector: '#tour .board-foot-start > #t-abort-box:not([hidden]) > #t-abort-text[role="alert"]', text: key('menu.tour.abortAsk') },
+    { state: 'countdown', selector: '#t-abort-go.danger:disabled', role: 'button', text: key('menu.tour.abortGo') },
+    { state: 'back', selector: '#t-abort-cancel', role: 'button', text: key('screens.common.back'), focused: true },
+    { state: 'start-hidden', selector: '#t-abort-box:not([hidden])', absent: '#t-go:not([hidden])' },
+  ],
+  mount: fixture => mountTourCase(fixture, { names: FOUR, played: 1, ask: true }),
 };
 const tourDouble: LibraryCase = {
   ...tourMeta, id: 'tournament-double', title: 'Tournament overlay · double elimination',
@@ -536,6 +551,6 @@ const menuBrand: LibraryCase = {
 let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').createMenuBrand> | null = null;
 
 export const chrome: LibraryCase[] = [
-  pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourDouble, tiltHud, gameOverButtons, gameOverAwards,
+  pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, gameOverButtons, gameOverAwards,
   menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];

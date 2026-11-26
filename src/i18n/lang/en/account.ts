@@ -67,6 +67,7 @@ export const enAccount = {
   "account.save.source.tab": "Progress from another tab",
   "account.save.title": "Sync conflict",
   "account.save.text": "There seems to be a conflict with the account sync. Choose the save you want to play with; the other one is removed.",
+  "account.save.guestImportNote": "Gold and items from guest play are not carried over to your account.",
   "account.save.keep": "Keep this save",
   "account.save.later": "Decide later",
   "account.save.confirmTitle": "Delete the other save?",

@@ -76,6 +76,16 @@ describe('quest claim service (#1408)', () => {
     expect(f.persisted.p!.gold).toBe(105);
   });
 
+  it('unpaid: stores and saves the claim exactly as before but adds no gold (the server booked it, #1346)', async () => {
+    const f = fixture();
+    await finishQuest(f);
+    expect(await f.service.claim('p', f.id, { unpaid: true })).toBe(5);
+    expect(f.persisted.p!.gold, 'expected gold 100').toBe(100);
+    expect(f.persisted.p!.goldEarned ?? 0).toBe(0);
+    expect((f.persisted.p!.quests as QuestState).daily.quests[0]!.receipt).toBe(`quest:${f.id}`);
+    expect(await f.service.claim('p', f.id, { unpaid: true })).toBe(0);
+  });
+
   // #1408 review: the claim resolves with the gold only once its save went through, so achievements are announced after a durable claim.
   it('resolves 0 while the claim is not saved, and confirms the gold once the retry saves it', async () => {
     const f = fixture();

@@ -138,7 +138,7 @@ export interface UiActions {
   /** Sprache wechseln: speichert die Wahl, wirkt sofort auf alle Screens, Canvas-Texte und den Seitenkopf. Liefert true, wenn sich die Sprache wirklich geändert hat. */
   setLanguage(lang: Lang): Promise<boolean>;
   /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
-  buyItem(id: string): boolean;
+  buyItem(id: string): boolean | Promise<boolean>;
   resumeGame(): void;
   /** "ANPFIFF!" / "WEITER": resume when paused, else start a new game. */
   startMatch(): void;
@@ -178,7 +178,7 @@ export interface ProfileActions {
   /** Profil-Button (Farbe, Name, Flagge, Level-Badge) neu zeichnen; ohne Level im Puristen-Modus. */
   refreshButton(): void;
   /** Achievements (#1406): pays every open tier of achievement `id` to the active profile, saves its stats and toasts; returns the gold paid (0: nothing open). */
-  claimAchievement(id: string): number;
+  claimAchievement(id: string): number | Promise<number>;
   /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
   equip(id: string): void;
   /** Inventar: Item probeweise an der Menüfigur zeigen (nur Session, nie gespeichert, kein Besitz nötig). */
@@ -210,7 +210,7 @@ export type DevicePorts = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt' | 
 export interface CosmeticSetUi {
   list: readonly CosmeticSet[];
   /** Buys every missing part for the set price; false (with the shop's toast) when the set is not buyable. */
-  buySet(id: string): boolean;
+  buySet(id: string): boolean | Promise<boolean>;
   /** Equips every owned part of the set; other slots stay as they were. */
   equipSet(id: string): void;
 }

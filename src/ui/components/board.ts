@@ -15,6 +15,11 @@ export interface BoardOptions {
   body: string;
   /** Inner markup of the footer row; omitted, the board has no footer. */
   foot?: string;
+  /**
+   * Start of the footer row that comes before the body in the DOM, so it keeps a screen's first Tab stop (the bracket's
+   * Abbrechen, #1204 T7). Shown at the left of the footer row (board-overlay.css); needs `foot`.
+   */
+  footStart?: string;
   /** Board width: `narrow` 520px (pause), default 720px, `wide` 980px (bracket). */
   size?: 'narrow' | 'wide';
 }
@@ -29,6 +34,7 @@ export function boardHtml(o: BoardOptions): string {
   return `<div id="${o.id}" class="board-host" hidden>
     <section class="board${o.size ? ` ${o.size}` : ''}" role="dialog" aria-labelledby="${titleId}">
       <div class="ptitle"><h1 id="${titleId}" data-i18n="${o.titleKey}"></h1></div>
+      ${o.footStart === undefined ? '' : `<div class="actions board-foot-start">${o.footStart}</div>`}
       <div class="board-body">${o.body}</div>
       ${o.close ? closeButton(o.close.id, o.close.labelKey) : ''}
       ${o.foot === undefined ? '' : `<div class="actions board-foot">${o.foot}</div>`}

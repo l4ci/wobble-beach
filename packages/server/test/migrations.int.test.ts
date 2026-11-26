@@ -15,11 +15,13 @@ const REAL = fileURLToPath(new URL('../migrations/', import.meta.url));
 let admin: pg.Pool;
 const pools: pg.Pool[] = [];
 const databases: string[] = [];
+const schemas: string[] = [];
 const dirs: string[] = [];
 beforeAll(() => { admin = createPool(url); });
 afterEach(async () => {
   await Promise.all(pools.splice(0).map(p => p.end()));
   for (const d of databases.splice(0)) await admin.query(`DROP DATABASE ${d} WITH (FORCE)`);
+  for (const s of schemas.splice(0)) await admin.query(`DROP SCHEMA ${s} CASCADE`);
   await Promise.all(dirs.splice(0).map(d => rm(d, { recursive: true, force: true })));
 });
 afterAll(async () => { await admin.end(); });
@@ -30,6 +32,18 @@ async function freshDatabase(): Promise<pg.Pool> {
   await admin.query(`CREATE DATABASE ${name}`);
   databases.push(name);
   const u = new URL(url!); u.pathname = '/' + name;
+  const pool = createPool(u.toString()); pools.push(pool);
+  return pool;
+}
+/**
+ * A new empty schema on the test database, with a pool whose search_path holds only it: a throwaway schema, not a throwaway
+ * database, since DROP DATABASE forces a cluster-wide checkpoint (#1493).
+ */
+async function freshSchema(): Promise<pg.Pool> {
+  const name = 'wobble_migrate_' + randomBytes(6).toString('hex');
+  await admin.query(`CREATE SCHEMA ${name}`);
+  schemas.push(name);
+  const u = new URL(url!); u.searchParams.set('options', `-c search_path=${name}`);
   const pool = createPool(u.toString()); pools.push(pool);
   return pool;
 }
@@ -936,8 +950,8 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
     expect(await migrate(pool, await dirWith(others))).toEqual(others);
     expect(await migrate(pool)).toEqual([CUTOVER]);
     expect(await schemaOf(pool)).toEqual(await schemaOf(reference));
-    // 035 (T4) and 036 (#1511) land before 037; any of them that recreates the source check writes the list with preopen, so
-    // whichever is applied last leaves the same check (the plan's reserved list).
+    // Any file from 035 on that recreates the source check writes the list with preopen, so whichever is applied last leaves
+    // the same check (the plan's reserved list). 035 (T4) adds only its table; #1511 shipped without a migration.
     for (const f of files.filter(x => x >= '035')) {
       const sql = await readFile(REAL + f, 'utf8');
       const add = /ADD CONSTRAINT ledger_entries_source_check CHECK \(source IN \(([^)]*)\)\)/.exec(sql);
@@ -951,5 +965,32 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + CUTOVER, 'utf8'));
     expect(await schemaOf(pool)).toEqual(once);
+  });
+});
+
+describe('migration 035 (reconciliation report baselines, #1513)', () => {
+  it('only adds its table: earlier rows stay, a second run applies nothing, a row goes with its account', async () => {
+    const files = await realFiles(), file = '035_report_baselines.sql';
+    const pool = await freshSchema();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo(files[files.indexOf(file) - 1]!);
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('p@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO account_collections(account_id,revision,body) VALUES($1,3,'[]')", [acc]);
+    await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','t1','match',5,2,1,3)", [acc]);
+    const tables = async () => (await pool.query('SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY table_name')).rows.map(r => r.table_name as string);
+    const before = await tables(), saves = (await pool.query('SELECT * FROM account_collections')).rows, entries = (await pool.query('SELECT * FROM ledger_entries')).rows;
+
+    expect(await upTo(file)).toEqual([file]);
+    expect((await tables()).filter(t => !before.includes(t))).toEqual(['economy_report_baselines']);
+    expect((await pool.query('SELECT * FROM account_collections')).rows).toEqual(saves);
+    expect((await pool.query('SELECT * FROM ledger_entries')).rows).toEqual(entries);
+    expect(await upTo(file)).toEqual([]);
+
+    await pool.query(`INSERT INTO economy_report_baselines(account_id,profile_id,gold,xp,inventory,gold_earned,reward_level,quest_receipts,ach_claims,ledger_through,taken_at)
+      VALUES($1,'p1',500,10,'[]',900,3,'[]','{}',1,1000)`, [acc]);
+    await expect(pool.query(`INSERT INTO economy_report_baselines(account_id,profile_id,gold,xp,inventory,gold_earned,reward_level,quest_receipts,ach_claims,ledger_through,taken_at)
+      VALUES($1,'p1',1,1,'[]',1,1,'[]','{}',1,1)`, [acc])).rejects.toThrow(/economy_report_baselines_pkey/);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM economy_report_baselines')).n).toBe(0);
   });
 });
