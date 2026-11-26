@@ -2,6 +2,10 @@
 
 # Wobble Beach
 
+[![API Uptime](https://healthchecks.io/b/2/63da0e6e-aa79-4f83-851f-5a7648d79138.svg)](https://wobble-beach.gg)
+[![Game Uptime](https://healthchecks.io/b/2/0087dbc6-b048-41c0-90fc-eb6799488726.svg)](https://wobble-beach.gg)
+![Backup](https://healthchecks.io/b/2/a37be5a7-64b5-49db-973f-92e93cc5e297.svg)
+
 Beach-Volleyball im Browser. Läuft als TypeScript/Vite-App. Entstanden aus einer Einzeldatei (`legacy/Wobble Beach.html`), die als Referenz für den visuellen Test erhalten bleibt.
 
 Dieses Repo ist die Quelle für **[wobble-beach.gg](https://wobble-beach.gg)**. Gebaut wird es mit [rota](https://github.com/l4ci/rota): Backlog, Planung und Umsetzung laufen über rota-Skills und parallele Worker, der Zustand liegt in `.rota/`.
