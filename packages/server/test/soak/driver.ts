@@ -115,7 +115,7 @@ export async function runSoak(o: SoakOptions): Promise<SoakReport> {
     // Every client comes from one loopback address, so the per-address limits are lifted; the caps are covered by limits.test.ts and signal-liveness.test.ts.
     limits: { ...DEFAULT_LIMITS, signalConnectsPerMinutePerIp: big, signalMessagesPerMinute: big, signalMessagesPerMinutePerIp: big, signalBytesPerMinute: big * 1024, signalBytesPerMinutePerIp: big * 1024,
       signalJoinsPerMinute: big, signalJoinsPerMinutePerIp: big, signalQuickPerIp: big, signalSocketsPerIp: big, signalSocketsTotal: big },
-    signal: { now, idleMs: o.idleMs, pingMs: o.pingMs },
+    now, signal: { idleMs: o.idleMs, pingMs: o.pingMs },
   });
   await app.listen({ port: 0, host: '127.0.0.1' });
   const port = (app.server.address() as { port: number }).port;

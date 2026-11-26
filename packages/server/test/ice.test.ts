@@ -6,7 +6,7 @@ import { loadTurnConfig } from '../src/config';
 const now = 1_800_000_000_999;
 const turn = { urls: ['turn:relay.example:3478?transport=udp', 'turn:relay.example:3478?transport=tcp'], secret: 'a1b2c3d4e5f60718293a4b5c6d7e8f90A1B2C3D4E5F60718' };
 const makeApp = (config = turn) => buildApp({
-  store: memoryStore(), hashSecret: s => s, newSecret: () => 'device-secret', turn: config, signal: { now: () => now },
+  store: memoryStore(), hashSecret: s => s, newSecret: () => 'device-secret', turn: config, now: () => now,
 });
 
 describe('GET /ice', () => {

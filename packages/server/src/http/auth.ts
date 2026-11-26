@@ -57,5 +57,5 @@ export async function authenticate(app: FastifyInstance, req: FastifyRequest, de
   const device = await deviceOf(req);
   const session = await app.accountGuard.requireSession(req);
   if (!device) throw new AuthError(401, 'unauthorized');
-  return { device, proof: { accountId: session.accountId, sessionHash: deps.hashSecret(cookieSecret(req)!), now: deps.auth?.now ?? Date.now } };
+  return { device, proof: { accountId: session.accountId, sessionHash: deps.hashSecret(cookieSecret(req)!), now: app.now } };
 }

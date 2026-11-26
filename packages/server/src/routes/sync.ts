@@ -8,8 +8,8 @@ import type { GrowthGuard, SyncDoc } from '../store';
 const PULL_LIMIT = 500;
 const CURSOR = /^(0|[1-9][0-9]*)$/;
 
-export function syncRoutes(app: FastifyInstance, { store, signal, auth }: AppDeps, limits: Limits, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
-  const now = signal?.now ?? auth?.now ?? Date.now;
+export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Limits, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+  const now = app.now;
   // `surface: 'device'` names the status table of the linked-guest denial (409 account-linked). No route-level rateLimit config: both routes use the plugin's shared per-device budget (see app.ts).
   // Served under the current and the previous prefix alike; app.ts answers the previous one 426 while the economy is live.
   for (const path of [ROUTES.syncPush.path, previousSavePath(ROUTES.syncPush.path)]) app.post(path, { config: { surface: 'device' as const } }, async (req, reply) => {

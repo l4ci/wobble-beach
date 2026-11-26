@@ -28,7 +28,7 @@ const HOUR = 3600000, DAY = 86400000;
 
 /** Decorates `app.accountGuard` and adds the session check of mutating requests. Register it before any route. */
 export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void {
-  const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = auth?.now ?? Date.now;
+  const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const budgets = new AuthBudgets(policy.bucketCapacity);
   const hash = deps.hashSecret;
   const origin = (req: FastifyRequest): void => {

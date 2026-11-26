@@ -36,7 +36,8 @@ test.beforeEach(async () => {
     ...deletion,
     store: guestStore, hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => randomBytes(32).toString('base64url'),
-    auth: { store: memoryAuthStore(), policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 }, now: () => Date.now() + authOffset,
+    now: () => Date.now() + authOffset,
+    auth: { store: memoryAuthStore(), policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
       mailer: { async sendLogin(_email, link, _purpose, code) { mail.push(link); codes.push(code ?? ''); } } },
   });
   server = createServer(async (req, res) => {
