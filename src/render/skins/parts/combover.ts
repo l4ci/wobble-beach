@@ -1,10 +1,11 @@
 import { HAIR_BASE } from '../../../data/colors';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
+import { HEAD_SHAPES } from '../head-shapes';
 
 /** Kopfkreis am Scheitelanker (Mitte, Radius) und die gekämmten Strähnen darauf: Radius, Winkel hinten, Winkel vorne (ab Scheitel). */
 const HEAD_Y = 23;
-const STRANDS = [[22.5, -0.95, 0.5], [19.5, -0.9, 0.52], [16.5, -0.85, 0.5]] as const;
+const STRANDS = [[24, -1.05, 0.85], [20.5, -1.08, 0.88], [17, -1.1, 0.88]] as const;
 
 /**
  * Überkämmte Glatze in Dreiviertelansicht: ein Haarkranz liegt hinten (−x) am Hinterkopf;
@@ -14,6 +15,7 @@ const STRANDS = [[22.5, -0.95, 0.5], [19.5, -0.9, 0.52], [16.5, -0.85, 0.5]] as 
 export const combover: SkinPart = {
   id: 'combover',
   anchor: 'hair',
+  headShape: HEAD_SHAPES.plain,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? HAIR_BASE.fill, edge = f.tint?.edge ?? HAIR_BASE.edge;
     beginHat(ctx, f, true, 1.6);

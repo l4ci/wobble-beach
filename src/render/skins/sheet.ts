@@ -65,11 +65,12 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor, fitFrameFor(item.part, item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor)), k = size / v.size;
   ctx.translate(x + size / 2, y + size / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
   const frames = anchorFrames(g, 0, 0, idx, palette, gaze, kind);
-  const body = { g, shape: HEAD_SHAPES[shapeId], x: 0, y: 0 };
+  const headShape = part?.headShape ?? HEAD_SHAPES[shapeId];
+  const body = { g, shape: headShape, x: 0, y: 0 };
   if (part) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   ctx.save();
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
-  buildBodyPath(ctx, g, HEAD_SHAPES[shapeId]);
+  buildBodyPath(ctx, g, headShape);
   ctx.fillStyle = palette.base; ctx.fill();
   ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
@@ -122,12 +123,14 @@ export const itemsOfPart = (partId: string): Item[] => ITEMS.filter((i) => i.par
 
 /** Compact plan: no repeated base tiles; extra forms and variants use the resting pose. */
 export function sheetTiles(items: Item[], shapes = Object.keys(HEAD_SHAPES)): SheetTile[] {
-  const base = items[0].id;
+  const base = items[0].id, fixedShape = partForItem(base)?.headShape?.id;
+  const baseShape = fixedShape ?? 'bumps';
+  if (fixedShape) shapes = [fixedShape];
   return [
-    ...SHEET_STATES.map((s, state): SheetTile => ({ item: base, state, idx: 0, shape: 'bumps', label: s.label })),
-    { item: base, state: 0, idx: 1, shape: 'bumps', label: 'Gegenrichtung' },
-    ...shapes.filter(shape => shape !== 'bumps').map((shape): SheetTile => ({ item: base, state: 0, idx: 0, shape, label: shape })),
-    ...items.slice(1).map((it): SheetTile => ({ item: it.id, state: 0, idx: 0, shape: 'bumps', label: it.id })),
+    ...SHEET_STATES.map((s, state): SheetTile => ({ item: base, state, idx: 0, shape: baseShape, label: s.label })),
+    { item: base, state: 0, idx: 1, shape: baseShape, label: 'Gegenrichtung' },
+    ...shapes.filter(shape => shape !== baseShape).map((shape): SheetTile => ({ item: base, state: 0, idx: 0, shape, label: shape })),
+    ...items.slice(1).map((it): SheetTile => ({ item: it.id, state: 0, idx: 0, shape: baseShape, label: it.id })),
   ];
 }
 
@@ -205,7 +208,9 @@ function measureColorAndOverlap(items: Item[], isEyes: boolean, probe: Ctx, issu
   const exemptFace = isEyes || items[0].slot === 'eye-line' || items[0].slot === 'mouth';
   const ctx = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   // Cache geometry masks across all variants. The drawing itself still runs for every item.
-  for (const [stateIndex, state] of SHEET_STATES.entries()) for (const shape of Object.keys(HEAD_SHAPES)) for (const idx of [0, 1] as const) {
+  const fixedShape = partForItem(items[0].id)?.headShape?.id;
+  const shapes = fixedShape ? [fixedShape] : Object.keys(HEAD_SHAPES);
+  for (const [stateIndex, state] of SHEET_STATES.entries()) for (const shape of shapes) for (const idx of [0, 1] as const) {
     const g = blobGeometry({ ...state, wobT: 0 }, 0, 0), gaze = idx === 0 ? 0 : Math.PI;
     const frames = anchorFrames(g, 150, 260, idx, PALETTES.Orange, gaze);
     const scene: PartBody = { g, shape: HEAD_SHAPES[shape], x: 150, y: 260 };

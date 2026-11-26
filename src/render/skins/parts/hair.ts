@@ -1,6 +1,7 @@
 import { HAIR_BASE } from '../../../data/colors';
 import type { PartFrame, SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
+import { HEAD_SHAPES } from '../head-shapes';
 
 // Haar liegt unter Hüten (PART_ORDER) und über dem Gesicht: Haaransatz bleibt über den Brauen (y ≤ 8 im Mittel).
 // Koordinaten am Kopfscheitel-Anker: Ursprung oben auf dem Kopf, +y nach unten, +x nach vorne (Blickrichtung).
@@ -32,29 +33,43 @@ export const shorthair = hair('shorthair', true, (ctx, fill, edge) => { cap(ctx,
 /** Seitenscheitel: der Pony fällt nach vorne (+x) in die Stirn, hinten liegt das Haar tiefer an. */
 export const sidepart = hair('sidepart', true, (ctx, fill, edge) => {
   ctx.beginPath(); ctx.moveTo(-22, 15);
-  ctx.bezierCurveTo(-25, -4, -8, -10, 2, -9); ctx.bezierCurveTo(14, -10, 25, -3, 23, 5);
-  ctx.quadraticCurveTo(14, 1, 5, 2); ctx.quadraticCurveTo(-8, 1, -22, 15); ctx.closePath();
+  ctx.bezierCurveTo(-25, -4, -8, -10, 2, -9); ctx.bezierCurveTo(12, -9, 22, -1, 17, 11);
+  ctx.quadraticCurveTo(13, 5, 5, 3); ctx.quadraticCurveTo(-8, 1, -22, 15); ctx.closePath();
   fillStroke(ctx, fill, edge);
   ctx.beginPath(); ctx.moveTo(3, -8); ctx.quadraticCurveTo(7, -3, 5, 2); ctx.stroke();   // Scheitellinie
 });
 
-export const curls = hair('curls', true, (ctx, fill, edge) => {
-  for (const [x, y, r] of [[-19, 7, 5.5], [-13, 0, 6], [-5, -3.5, 6], [4, -3.5, 6], [12, 0, 6], [18, 7, 5.5]]) {
+/** Far curls recede behind the crown; their radius decreases toward +x. */
+function curlRow(ctx: CanvasRenderingContext2D, fill: string, edge: string, row: readonly (readonly number[])[]): void {
+  for (const [x, y, r] of row) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fillStroke(ctx, fill, edge);
   }
-});
+}
 
-/** Irokese: Kamm plus rasierte Seiten mit kurzen Koteletten außen am Kopf, die neben Hüten sichtbar bleiben. */
-export const mohawk = hair('mohawk', true, (ctx, fill, edge) => {
-  for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.moveTo(s * 19, 3); ctx.bezierCurveTo(s * 24, 5, s * 26, 10, s * 23, 13);
-    ctx.quadraticCurveTo(s * 20, 12, s * 19, 10); ctx.quadraticCurveTo(s * 18, 7, s * 19, 3); ctx.closePath();
-    fillStroke(ctx, fill, edge);
-  }
-  ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(-9, -4); ctx.lineTo(-5, -1); ctx.lineTo(-3, -8); ctx.lineTo(1, -2);
-  ctx.lineTo(4, -8); ctx.lineTo(6, -1); ctx.lineTo(10, -5); ctx.lineTo(11, 6); ctx.quadraticCurveTo(0, 1, -11, 6); ctx.closePath();
-  fillStroke(ctx, fill, edge);
-});
+export const curls: SkinPart = {
+  ...hair('curls', true, (ctx, fill, edge) => {
+    curlRow(ctx, fill, edge, [[-19, 7, 6], [-12, 0, 6], [-4, -3.5, 5.7], [4, -2, 5.1]]);
+  }),
+  drawBehind(ctx, f) {
+    beginHat(ctx, f, true, 1.6);
+    curlRow(ctx, f.tint?.fill ?? HAIR_BASE.fill, f.tint?.edge ?? HAIR_BASE.edge, [[12, 1.5, 4.4], [18, 7, 3.8]]);
+    ctx.restore();
+  },
+};
+
+/** Irokese: diagonal crest and attached, asymmetric temple stubble on a smooth crown. */
+export const mohawk: SkinPart = {
+  ...hair('mohawk', true, (ctx, fill, edge) => {
+    ctx.beginPath(); ctx.moveTo(-18, 7); ctx.bezierCurveTo(-22, 9, -24, 14, -21, 16);
+    ctx.quadraticCurveTo(-18, 14, -18, 11); ctx.closePath(); fillStroke(ctx, fill, edge);
+    ctx.beginPath(); ctx.moveTo(16, 7); ctx.quadraticCurveTo(21, 9, 20, 14);
+    ctx.quadraticCurveTo(17, 13, 16, 10); ctx.closePath(); fillStroke(ctx, fill, edge);
+    ctx.beginPath(); ctx.moveTo(-12, 5); ctx.lineTo(-8, -3); ctx.lineTo(-5, 0); ctx.lineTo(-1, -9); ctx.lineTo(2, -2);
+    ctx.lineTo(7, -7); ctx.lineTo(8, 0); ctx.lineTo(12, -2); ctx.lineTo(10, 8);
+    ctx.quadraticCurveTo(-1, 3, -12, 5); ctx.closePath(); fillStroke(ctx, fill, edge);
+  }),
+  headShape: HEAD_SHAPES.plain,
+};
 
 /** Langhaar: Haarkappe plus zwei Strähnen, die außen am Kopf bis zur Schulter fallen. */
 export const longhair = hair('longhair', true, (ctx, fill, edge) => {
