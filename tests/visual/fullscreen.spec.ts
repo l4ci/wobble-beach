@@ -125,10 +125,13 @@ test('fullscreen changes and viewport resizing preserve a paused match and input
   expect(await state()).toEqual(before);
   await page.evaluate(() => document.exitFullscreen());
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.evaluate(() => window.__tick(10));
+  // WebKit delivers the viewport event after setViewportSize resolves; advance its queued resize frame too.
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__tick(1));
+    const canvas = await page.locator('#c').boundingBox();
+    return { width: canvas?.width, height: canvas?.height };
+  }).toEqual({ width: 1280, height: 800 });
   expect(await state()).toEqual(before);
-  const canvas = await page.locator('#c').boundingBox();
-  expect(canvas?.width).toBe(1280); expect(canvas?.height).toBe(800);
   await page.locator('#m-settings-back').click();
   await page.locator('#p-resume').click();
   await page.keyboard.down('d');
