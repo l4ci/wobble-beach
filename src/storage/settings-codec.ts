@@ -30,6 +30,7 @@ export function defaultSettings(): Settings {
     coopProf: ['__active', null],
     custom: { ...CUSTOM_DEFAULT },
     accountNudgeLastShown: 0,
+    fullscreenOffered: undefined, // participates in collect/apply; old encoded settings keep their bytes
     newsRead: [],
     bindings: cloneBindings(DEFAULT_BINDINGS),
   };
@@ -95,6 +96,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   out.tiltSensitivity = Number.isInteger(st.tiltSensitivity) && st.tiltSensitivity >= 1 && st.tiltSensitivity <= 10 ? st.tiltSensitivity : DEFAULT_TILT_SENSITIVITY;
   out.purist = st.purist === true;
   out.accountNudgeLastShown = Number.isSafeInteger(st.accountNudgeLastShown) && st.accountNudgeLastShown >= 0 && st.accountNudgeLastShown <= 8.64e15 ? st.accountNudgeLastShown : 0;
+  out.fullscreenOffered = st.fullscreenOffered === true ? true : undefined;
   out.newsRead = decodeNewsRead(st.newsRead);
   out.lang = isLang(st.lang) ? st.lang : null;
   if (st.fx) for (const k of Object.keys(out.fx) as (keyof FxFlags)[]) if (typeof st.fx[k] === 'boolean') out.fx[k] = st.fx[k];

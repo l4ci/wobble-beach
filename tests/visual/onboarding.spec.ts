@@ -1,3 +1,4 @@
+import { dismissFullscreenOffer } from './menu-entry';
 import { finishAnimations } from './scenarios';
 import { expect, test, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
@@ -49,7 +50,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await page.fill('#ob-name', 'Final name');
   await page.locator('#ob-lang').selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.name)).toBe('Final name');
   await page.reload();
@@ -104,7 +105,7 @@ test('welcome color previews the draft immediately without saving it @desktop @m
   await expect.poll(() => canvasHasColor(page, [255, 210, 31])).toBe(true);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playerColor)).toBe('Blau');
   expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(profilesBefore);
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.color)).toBe('Gelb');
   await expect.poll(() => canvasHasColor(page, [255, 210, 31])).toBe(true);
@@ -228,7 +229,7 @@ test('start explains the game, translates the brand and carries language into th
   await page.click('#ob-login-back');
   await page.click('#ob-new');
   await page.fill('#ob-name', 'Brand position');
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await finishAnimations(page);   // the brand flies in after the profile is made
   // The Lobby home centres the brand under the top bar (#1126); the start screen keeps it beside the card, so the position differs. It must stay whole and on screen.

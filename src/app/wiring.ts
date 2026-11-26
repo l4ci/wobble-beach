@@ -64,7 +64,7 @@ export function wire(core: AppCore): Wired {
     core, match, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
   });
   const context = buildUiContext({
-    core, account, match, online, routing, navigation: match, menu: menuSlot.ref,
+    core, account, match, online, routing, navigation: match, destination: { dest }, menu: menuSlot.ref,
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     matchScreens: matchScreensSlot.ref, input: inputSlot.ref,
   });

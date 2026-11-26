@@ -1,3 +1,4 @@
+import type { FullscreenUi } from '../contracts/fullscreen';
 import { effectiveInputs, type InputDevice } from '../../profile/input-selection';
 import type { Device } from '../../config/types';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
@@ -71,6 +72,9 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div id="settings-bindings"></div>
       </div>
       <div class="sect" id="s-display" role="tabpanel" aria-labelledby="settings-tab-display" hidden>
+        <div class="row" id="r-fullscreen" hidden><span class="rl" id="l-fullscreen" data-i18n="screens.settings.fullscreen"></span><span class="swhost" id="c-fullscreen"></span></div>
+        <p id="fullscreen-home-hint" class="hint" data-i18n="screens.fullscreen.homeHint" hidden></p>
+        <div id="fullscreen-status" class="hint" role="status" hidden></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.extras"></span><span class="chips" id="c-fx"></span></div>
       </div>
       <div class="sect" id="s-sound" role="tabpanel" aria-labelledby="settings-tab-sound" hidden>
@@ -99,6 +103,7 @@ export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad'
   session: SessionView;
   /** The admin entry lives here since the Lobby home (#1126); absent or not allowed hides it. */
   admin?: AdminUi;
+  fullscreen?: FullscreenUi;
   /** Optional safe language-selection port for catalogues that preview future choices. */
   languageChoices?: { options: readonly DropdownOption<string>[]; value(): string; select(code: string): Promise<boolean> };
 }
@@ -108,6 +113,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsReturnTarget | null = null;
   let focusOrigin: HTMLElement | null = null;
+  let fullscreenFailed = false;
+  let fullscreenPending = false;
   let tab: SettingsTab = 'general';
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
   const calibrate = $<HTMLButtonElement>('settings-tilt-calibrate');
@@ -161,6 +168,18 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   function renderSettings(): void {
     renderBackLabel();
     renderTabs();
+    $('r-fullscreen').hidden = !ctx.fullscreen?.supported;
+    $('fullscreen-home-hint').hidden = !ctx.fullscreen || ctx.fullscreen.supported || ctx.fullscreen.standalone;
+    $('fullscreen-status').hidden = !fullscreenFailed || !ctx.fullscreen?.supported;
+    $('fullscreen-status').textContent = fullscreenFailed ? t('screens.fullscreen.failed') : '';
+    if (ctx.fullscreen?.supported) toggleSwitch($('c-fullscreen'), ctx.fullscreen.active, value => {
+      fullscreenFailed = false;
+      fullscreenPending = true;
+      $('c-fullscreen').querySelector<HTMLButtonElement>('button')!.disabled = true;
+      const settle = (ok: boolean): void => { fullscreenFailed = !ok; fullscreenPending = false; renderSettingsKeepingPlace(); };
+      // The request runs directly in the click handler, while browser user activation is live.
+      void ctx.fullscreen!.setActive(value).then(settle, () => settle(false));
+    }, { labelledBy: 'l-fullscreen', disabled: fullscreenPending });
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // English and native name, never translated (#1233); the selected entry is the effective language
     const languages = ctx.languageChoices ?? {
@@ -248,6 +267,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     else if (origin?.isConnected && origin !== document.body && origin.getClientRects().length) origin.focus();
     else document.getElementById('settings-button')?.focus();
   }
+  ctx.fullscreen?.subscribe(() => { if (!el.hidden) renderSettingsKeepingPlace(); });
   applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);
   $('settings-credits').addEventListener('click', () => a.openCredits());

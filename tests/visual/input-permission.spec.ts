@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { dismissFullscreenOffer, openPlay } from './menu-entry';
 
 const BUILD = '/dist/index.html';
 type PermissionState = { calls: number; activated: boolean; resolve?: (value: 'granted' | 'denied') => void };
@@ -55,7 +55,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await answer(page, 'granted');
     await expect(tilt(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(touch(page)).toHaveAttribute('aria-pressed', 'false');
-    await page.fill('#ob-name', 'Tilt draft'); await page.click('#ob-go');
+    await page.fill('#ob-name', 'Tilt draft'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await expect.poll(() => saved(page)).toEqual(['tilt']);
     await page.click('#settings-button');
     await page.click('#settings-tab-input');
@@ -67,7 +67,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     if (failure === 'denied') await answer(page, 'denied');
     await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false');
-    await page.fill('#ob-name', 'Keep touch'); await page.click('#ob-go');
+    await page.fill('#ob-name', 'Keep touch'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await page.click('#settings-button');
     await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
@@ -84,14 +84,14 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await answer(page, 'granted');
     await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false');
-    await page.fill('#ob-name', 'Touch choice'); await page.click('#ob-go');
+    await page.fill('#ob-name', 'Touch choice'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await expect.poll(() => saved(page)).toEqual(['touch']);
   });
 
   test('a grant after submitting onboarding does not change the created profile @mobile', async ({ page }) => {
     await boot(page, 'deferred', lang);
     await tilt(page).click();
-    await page.fill('#ob-name', 'Submitted'); await page.click('#ob-go');
+    await page.fill('#ob-name', 'Submitted'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await answer(page, 'granted');
     await page.click('#settings-button');
     await page.click('#settings-tab-input');
@@ -106,7 +106,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
   for (const result of ['granted', 'denied'] as const) test(`late ${result} after a profile switch preserves the new profile choice @mobile`, async ({ page }) => {
     await connectPad(page);
     await boot(page, 'deferred', lang);
-    await page.fill('#ob-name', 'First'); await page.click('#ob-go');
+    await page.fill('#ob-name', 'First'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await page.click('#settings-button'); await page.click('#settings-tab-input'); await tilt(page, 'c-devs').click();
     await page.click('#m-settings-back'); await page.click('#m-profile1');
     await page.locator('#pf-switch').getByRole('button', { name: /^\+ (Neu|New)$/ }).click();
@@ -132,7 +132,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(touch(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(gamepad).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#ob-dev')).not.toContainText(/Alle Geräte|All devices/);
-    await page.fill('#ob-name', 'Pad choice'); await page.click('#ob-go');
+    await page.fill('#ob-name', 'Pad choice'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await expect.poll(() => saved(page)).toEqual(['gamepad']);
     await page.reload(); await page.click('#settings-button'); await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
@@ -153,7 +153,7 @@ test.describe('tournament permission', () => {
       };
     });
     await boot(page);
-    await page.fill('#ob-name', 'Tournament input'); await page.click('#ob-go');
+    await page.fill('#ob-name', 'Tournament input'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await openPlay(page); await page.locator('.modebtn[data-mode="tournament"]').click();
     await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
     if (stage !== 'setup') await page.click('#t-start');
@@ -217,7 +217,7 @@ test.describe('tournament permission', () => {
   test('solo paused Settings ignores a grant after resuming @mobile', async ({ page }) => {
     await boot(page);
     await touch(page).click(); // Establish an explicit saved choice, rather than the implicit default.
-    await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go');
+    await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await openPlay(page); await page.locator('.modebtn[data-mode="bot"]').click();
     await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-settings');
     await page.click('#settings-tab-input');

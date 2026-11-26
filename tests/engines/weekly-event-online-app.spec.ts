@@ -2,6 +2,7 @@ import { expect, type Browser, type BrowserContext, type Page } from '@playwrigh
 import { isWeeklyEventDescriptor, weeklyEventAt, type WeeklyEventDescriptor } from '../../packages/shared/src/protocol'; // relative: Playwright's loader ignores the Vite alias (#1224)
 import { eventRuleInputs } from '../../src/config/weekly-event';
 import { collectErrors } from '../visual/errors';
+import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { signalingUrl, test } from './signaling';
 
 const opened: BrowserContext[] = [];
@@ -37,6 +38,7 @@ async function openApp(browser: Browser, name: string) {
   await page.click('#ob-new'); await page.fill('#ob-name', name); await page.locator('#ob-color .chip').first().click(); await page.click('#ob-go');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-playbig')).toBeVisible();
+  await dismissFullscreenOffer(page);
   return { page, errors, messages };
 }
 async function eventEntry(page: Page): Promise<string> {

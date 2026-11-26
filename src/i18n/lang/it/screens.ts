@@ -1,6 +1,13 @@
 import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 export const itScreens = {
+  "screens.fullscreen.homeHint": "Aggiungi questa pagina alla schermata Home per giocare senza le barre del browser.",
+  "screens.settings.fullscreen": "Schermo intero",
+  "screens.fullscreen.title": "Giocare a schermo intero?",
+  "screens.fullscreen.body": "Nascondi le barre del browser e usa tutto lo schermo. Puoi uscire dallo schermo intero nelle Impostazioni in qualsiasi momento.",
+  "screens.fullscreen.no": "No, grazie",
+  "screens.fullscreen.yes": "Attiva schermo intero",
+  "screens.fullscreen.failed": "Impossibile cambiare lo schermo intero. Riprova nelle Impostazioni.",
   'screens.replayViewer.failed': 'Impossibile aprire questo replay.',
   'screens.replayViewer.title': 'Replay',
   'screens.replayViewer.play': 'Riproduci',

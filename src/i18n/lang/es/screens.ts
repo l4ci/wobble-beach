@@ -2,6 +2,13 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const esScreens = {
+  "screens.fullscreen.homeHint": "Añade esta página a la pantalla de inicio para jugar sin las barras del navegador.",
+  "screens.settings.fullscreen": "Pantalla completa",
+  "screens.fullscreen.title": "¿Jugar a pantalla completa?",
+  "screens.fullscreen.body": "Oculta las barras del navegador y usa toda la pantalla. Puedes salir de la pantalla completa en Ajustes cuando quieras.",
+  "screens.fullscreen.no": "No, gracias",
+  "screens.fullscreen.yes": "Usar pantalla completa",
+  "screens.fullscreen.failed": "No se pudo cambiar la pantalla completa. Inténtalo de nuevo en Ajustes.",
   'screens.replayViewer.failed': 'No se ha podido abrir esta repetición.',
   'screens.replayViewer.title': 'Repetición',
   'screens.replayViewer.play': 'Reproducir',
