@@ -88,6 +88,28 @@ export const feedback: LibraryCase[] = [
     },
   },
   {
+    id: 'feedback-start-wait', presentation: 'atom', atomLayout: 'single-sheet', cellHeight: 360, title: 'Start wait · live match start waits for its ticket', group: 'Feedback',
+    description: 'Real mountStartWait(): while a live start waits for its server ticket (at most LOCAL_TICKET_DEADLINE_MS, #1540) a layer takes every click and key; the dimmed spinner fades in after a moment, so a quick answer shows nothing. No new text: the spinner lines are loading.messages.',
+    sources: [{ file: 'src/ui/components/start-wait.ts', symbol: 'mountStartWait', selector: '#start-wait' }, { file: 'src/styles/spinner.css', symbol: 'production stylesheet', selector: '.ws-wait' }],
+    owners: ['global'], states: ['waiting', 'input-blocked'],
+    capabilities: 'Production layer and spinner; mounted in a positioned scene, as the game mounts it on the page. The start button under it only emits a fixture event.',
+    obligations: ['The wait itself (no answer: start without a ticket and the no-reward toast) is the session facade; its unit tests in tests/unit/app/local-tickets.test.ts cover it.'],
+    expectations: [
+      { state: 'waiting', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden]) .ws-msg span' },
+      { state: 'input-blocked', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden])', also: '#fb-wait-start' },
+    ],
+    async mount({ card, emit }) {
+      const { mountStartWait } = await import('../../../src/ui/components/start-wait');
+      const root = specimen(card, 'mountStartWait()');
+      const scene = document.createElement('div'); scene.id = 'fb-wait-scene';
+      scene.style.cssText = 'position:relative;height:260px;border-radius:12px;overflow:hidden;background:linear-gradient(#5fb6ff 62%,#e6c98f 62%);display:grid;place-items:center;transform:translateZ(0)';
+      scene.innerHTML = '<button id="fb-wait-start" class="primary" data-i18n="menu.setup.kickoff"></button>';
+      root.append(scene);
+      scene.querySelector('button')!.addEventListener('click', () => emit({ name: 'start.click' }));
+      mountStartWait(scene).show();
+    },
+  },
+  {
     id: 'feedback-confirm', presentation: 'atom', title: 'Destructive confirmation · cancel and countdown', group: 'Feedback',
     description: 'Real setupConfirm(): the red button arms a five second countdown, Cancel resets, and the final button only emits after the countdown ends.',
     sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'setupConfirm', selector: '-cancel / -go' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-delgrp' }],

@@ -228,8 +228,9 @@ export function bindNavigationEvents(h: NavigationContext): void {
   const { dest, navigation } = h;
   h.profileScreen.onTabChange = () => navigation.schedule();
   h.statsScreen.onTabChange = () => navigation.schedule();
-  addEventListener('popstate', () => navigation.intake());
-  addEventListener('hashchange', () => navigation.intake());
+  // Browser back or forward drops a live start that waits for its ticket (#1540): the screen it leads to is the one that stays.
+  addEventListener('popstate', () => { h.session.cancelStart(); navigation.intake(); });
+  addEventListener('hashchange', () => { h.session.cancelStart(); navigation.intake(); });
   const backButtons = historyBackSelector();
   document.addEventListener('click', event => onBackClick(h, event, backButtons), true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.

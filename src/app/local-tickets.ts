@@ -55,6 +55,11 @@ export interface LocalTickets {
   prime(req: LocalTicketRequest): void;
   /** True when the last attempt to get a ticket failed for being offline (no answer in time, a network error); a successful issue clears it. */
   offline(): boolean;
+  /**
+   * Null when no ticket or bracket request is in flight; else a promise that resolves once none is (each request is bounded by
+   * the deadline). A live start without a fitting ticket waits on it (#1540). Uploads and registrations do not count.
+   */
+  pending(): Promise<void> | null;
   /** Fire and forget: uploads the finished match's log and logs the verdict. A log the server did not take goes to `unsent`. */
   ended(end: MatchTicketEnd): void;
   /**
@@ -95,7 +100,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const deadlineMs = deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS;
   let offUntil = -Infinity, spare: Spare | null = null, fetching = false, wasOffline = false;
   const taken = new Map<string, Taken>();
-  const inFlight = new Set<Promise<void>>(), uploads = new Set<Promise<void>>();
+  const inFlight = new Set<Promise<void>>(), uploads = new Set<Promise<void>>(), requests = new Set<Promise<void>>();
   const track = (run: Promise<void>, into?: Set<Promise<void>>): void => {
     for (const set of into ? [inFlight, into] : [inFlight]) { set.add(run); void run.finally(() => set.delete(run)); }
   };
@@ -137,7 +142,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     // `fetchOne` is async: a throw anywhere in it (even before its first await) becomes a rejection, caught here.
     track(fetchOne(client, req)
       .catch((e: unknown) => { fail(e instanceof Error ? e.message : String(e), true); })
-      .finally(() => { fetching = false; }));
+      .finally(() => { fetching = false; }), requests);
   }
   const sameProfiles = (a: SideProfiles, b: SideProfiles): boolean => a[0] === b[0] && a[1] === b[1];
   const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameProfiles(s.req.profiles, req.profiles)
@@ -200,10 +205,14 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     openBracket(format, players) {
       if (!client || !wanted('tournament')) return Promise.resolve(null);
       const run = openOne(client, format, players);
-      track(run.then(() => undefined));
+      track(run.then(() => undefined), requests);
       return run;
     },
     offline: () => wasOffline,
+    pending() {
+      if (requests.size === 0) return null;
+      return (async () => { while (requests.size > 0) await Promise.all([...requests]); })();
+    },
     ended(end) {
       const t = taken.get(end.id); taken.delete(end.id);
       const run = upload(end, t).catch((e: unknown) => { log.warn(`match ticket ${end.id}: ${String(e)}`); });
