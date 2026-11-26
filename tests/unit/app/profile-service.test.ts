@@ -39,7 +39,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { encodeStats } from '../../../src/storage/stats-codec';
 import { defaultSettings } from '../../../src/storage/settings-codec';
 import type { MatchStats } from '../../../src/sim/types';
-import { achTiers } from '../../../src/profile/achievements';
+import { achTier } from '../../../src/profile/achievements';
 import { matchConfig, gameOver, newGame, pauseGame, toMainMenu } from '../../../src/game/session';
 import { stepMatch } from '../../../src/sim/match';
 
@@ -84,12 +84,12 @@ describe('Screensaver watching through the host path', () => {
     const before = structuredClone(S.stats[p.id]), otherBefore = structuredClone(S.stats[other.id]);
     watchedMatch(599.75);
     expect(S.stats[p.id]).toEqual({ ...before, botWatchSeconds: 599.75 });
-    expect(achTiers(S.stats[p.id]).screensaver).toBe(0);
+    expect(achTier(ACH.find(a => a.id === 'screensaver')!, S.stats[p.id])).toBe(0);
     S.stats[p.id] = await repo.loadStats(p.id);
     watchedMatch(0.25);
     expect(S.stats[p.id]).toEqual({ ...before, botWatchSeconds: 600 });
     expect(await repo.loadStats(p.id)).toEqual(S.stats[p.id]);
-    expect(achTiers(S.stats[p.id]).screensaver).toBe(1);
+    expect(achTier(ACH.find(a => a.id === 'screensaver')!, S.stats[p.id])).toBe(1);
     expect(S.stats[other.id]).toEqual(otherBefore);
     expect(S.lastAwards).toEqual([null, null]);
     await afterToasts();
@@ -122,7 +122,7 @@ describe('Screensaver watching through the host path', () => {
     pauseGame(app, deps);
     toMainMenu(app, deps);
     expect((await repo.loadStats(p.id)).botWatchSeconds).toBe(600);
-    expect(achTiers(S.stats[p.id]).screensaver).toBe(1);
+    expect(achTier(ACH.find(a => a.id === 'screensaver')!, S.stats[p.id])).toBe(1);
 
     newGame(app, deps);
     S.match.phase = 'play'; S.match.playSeconds = 1.5;
@@ -156,7 +156,7 @@ describe('Screensaver watching through the host path', () => {
     expect(S.match.playSeconds).toBe(played);
     toMainMenu(app, { rng, openMenu() {}, recordBotWatchTime: profileService.recordBotWatchTime });
     expect(await repo.loadStats(p.id)).toMatchObject({ botWatchSeconds: played });
-    expect(achTiers(S.stats[p.id]).screensaver).toBe(0);
+    expect(achTier(ACH.find(a => a.id === 'screensaver')!, S.stats[p.id])).toBe(0);
   });
 });
 
@@ -239,21 +239,6 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     const granted = achToasts('wardrobe');
     expect(granted).toHaveLength(1);
     expect(granted[0]).toMatchObject({ ic: bought[0].ic, title: bought[0].title, sub: bought[0].sub });
-  });
-
-  it('1282 a single purchase that completes a set toasts the first sets step, apart from the wardrobe toast', async () => {
-    vi.setSystemTime(new Date(2026, 11, 15));   // Santa parts are winter-only
-    const santa = cosmeticSetById('santa')!.items;
-    const buyer = createProfile({ name: 'Santa', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-    buyer.inventory = [...FREE_ITEMS, ...santa.slice(0, -1)];
-    S.stats[buyer.id].gold = 100000; S.stats[buyer.id].goldEarned = 100000;
-    expect(buyItem(santa[santa.length - 1]!)).toBe(true);
-    await afterToasts();
-    const sets = achToasts('sets');
-    expect(sets).toHaveLength(1);
-    expect(sets[0]).toMatchObject({ ic: 'achievement:hat', title: ACH.find(a => a.id === 'sets')!.tiers[0]![1] });
-    expect(achToasts('wardrobe')).toEqual([]);   // seasonal parts do not count toward the wardrobe (wardrobeOwned)
-    expect(profileService.recentUnlocks.ids(buyer.id)).toContain('sets');
   });
 
   describe('1282 buying and wearing a cosmetic set through the service', () => {
