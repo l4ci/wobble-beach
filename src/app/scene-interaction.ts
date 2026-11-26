@@ -24,6 +24,8 @@ export interface SceneInteractionDeps {
   gimmicks: readonly Gimmick[];
   clouds: readonly Cloud[];
   menuOpen(): boolean;
+  /** Matches the renderer's net visibility for the currently shown scene. */
+  postVisible?(): boolean;
   /** Main menu (#577): placement of the resting menu ball (with its own transform), or undefined when the free menu is not showing it. */
   menuBallAt?(): { ball: { x: number; y: number }; transform?: { s: number; ox: number; oy: number } } | undefined;
   /** Rerolls the flagged Random picks among `kinds`; true when a pick changed. */
@@ -50,7 +52,7 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
       if (!d.session.profile || d.menuOpen()) return;
       const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
       // legacy: der alte Test `sunHit() !== null` war immer wahr (undefined, nie null); Verhalten bleibt, daher kein Nacht-Check
-      const hit = hitTestScene(wx, wy, { sunOn: d.fx.sun, sunPos: sun, viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, gimmicks: d.gimmicks });
+      const hit = hitTestScene(wx, wy, { sunOn: d.fx.sun, sunPos: sun, postVisible: d.postVisible?.(), viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, gimmicks: d.gimmicks });
       if (!hit) return;
       d.secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
     },
@@ -63,7 +65,7 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
     },
     sceneFxAt(canvasX, canvasY, ground, pointerType = 'mouse') {
       const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
-      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
+      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, postVisible: d.postVisible?.(), viewY0: d.view.y0, viewScale: d.view.s, pointerType,
         visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
           ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,
         phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs: d.blobs, clouds: d.clouds }, wx, wy, ground);
