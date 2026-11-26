@@ -15,7 +15,7 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps, roomStats: (now
     if (raw !== undefined && !cursor) return reply.code(400).send({ error: 'invalid-cursor' });
     try {
       const page = await deps.auth!.store.accountsPage(cursor);
-      return { asOf: new Date((deps.auth?.now ?? Date.now)()).toISOString(), ...page };
+      return { asOf: new Date(app.now()).toISOString(), ...page };
     } catch {
       return reply.code(503).send({ error: 'accounts-unavailable' });
     }
@@ -24,7 +24,7 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps, roomStats: (now
     reply.header('Cache-Control', 'no-store');
     const session = await app.accountGuard.requireSession(req);
     if (!session.isAdmin) throw new AuthError(403, 'forbidden');
-    const now = (deps.auth?.now ?? Date.now)();
+    const now = app.now();
     try {
       const [accounts, rest, rooms, tracking] = await Promise.all([deps.auth!.store.stats(now), deps.store.admin.stats(now), roomStats(now), trackingStats(now).catch(() => ({ coverage: 'unavailable' as const }))]);
       const result: AdminStats = { asOf: new Date(now).toISOString(), accounts, ...rest, rooms, tracking };

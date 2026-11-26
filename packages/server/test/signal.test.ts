@@ -11,12 +11,15 @@ let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; });
 
 async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number }, metrics?: AppDeps['metrics']) {
+  // The server clock rides in with the signalling options here; buildApp takes it as `now`.
+  const { now, ...rooms } = signal ?? {};
   app = await buildApp({
     store: memoryStore(),
+    now,
     hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => 'secret',
     limits: { ...DEFAULT_LIMITS, ...limits },
-    signal,
+    signal: rooms,
     metrics,
   });
   await app.ready();
@@ -279,7 +282,7 @@ it('224 room creation metrics count only successful allocations, with current ro
   await auth.setRole(account.accountId, true);
   await auth.issue({ hash: 'again', email: 'admin@example.com', accountId: account.accountId, expiresAt: time + 1000,requestHash:'r' }, time);
   await auth.redeem('again', session);
-  app = await buildApp({ store: memoryStore(), hashSecret: hash, newSecret: () => 'unused', auth: { store: auth, policy: loadAuthPolicy({}), now: () => time }, signal: { now: () => time, idleMs: 1000 } });
+  app = await buildApp({ store: memoryStore(), hashSecret: hash, newSecret: () => 'unused', now: () => time, auth: { store: auth, policy: loadAuthPolicy({}) }, signal: { idleMs: 1000 } });
   await app.ready();
   const host = await connect(app), guest = await connect(app), quick = await connect(app), partner = await connect(app);
   host.send({ t: 'create' }); const room = await host.next() as { t: 'room'; code: string };

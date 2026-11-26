@@ -11,12 +11,15 @@ let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; vi.useRealTimers(); });
 
 async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number; pingMs?: number; buildIds?: readonly string[] }) {
+  // The server clock rides in with the signalling options here; buildApp takes it as `now`.
+  const { now, ...rooms } = signal ?? {};
   app = await buildApp({
     store: memoryStore(),
+    now,
     hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => 'secret',
     limits: { ...DEFAULT_LIMITS, ...limits },
-    signal,
+    signal: rooms,
   });
   await app.ready();
   return app;

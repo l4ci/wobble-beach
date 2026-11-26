@@ -8,7 +8,10 @@ import type { Mailer } from '../mailer';
 import { timingSafeEqual } from 'node:crypto';
 import { isLoginCode, newLoginCode } from '../login-code';
 import { SESSION_COOKIE as COOKIE, LOGIN_COOKIE, cookieSecret, loginRequestSecret } from '../http/auth';
-export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer; now?: () => number;
+export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer;
+  /** Never set by callers: `buildApp` refuses it and fills it with the server clock (`AppDeps.now`) for the routes #1506
+   *  left out (matches, tournaments, quest and achievement claims). Removed with their follow-up. */
+  now?: () => number;
   /** The 6-digit sign-in code; tests inject fixed values. Defaults to a uniform CSPRNG draw. */
   newCode?: () => string }
 /** `p***@example.com`: enough for a recipient to recognise the address, not enough to harvest it. */
@@ -23,7 +26,7 @@ function normalizedEmail(value: unknown): string | null {
   return value.toLowerCase();
 }
 export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
-  const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = auth?.now ?? Date.now;
+  const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const hash = deps.hashSecret;
   /** The code is hashed together with this browser's binding secret, so a leaked table holds nothing to brute-force: 10^6 codes times a 256-bit secret. */
   const codeHash = (requestSecret: string, code: string): string => hash(`login-code:${requestSecret}:${code}`);
