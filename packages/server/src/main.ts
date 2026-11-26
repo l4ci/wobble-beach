@@ -15,6 +15,7 @@ import { shutdownAndExit } from './shutdown';
 import { prepareCloud } from './cloud-startup';
 import { pgRoomMetricsStore } from './pg-room-metrics-store';
 import { pgVisitStore } from './pg-visit-store';
+import { economyAtBoot } from './economy-cutover';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
@@ -38,6 +39,14 @@ const store=pgStore(pool);
 const journalPath=process.env.DELETION_JOURNAL_PATH;
 let cloudReady=await prepareCloud(store,journalPath);
 if(!cloudReady)console.error('Cloud and accounts remain unavailable until deletion journal recovery succeeds. Signaling is available.');
+const matches = loadMatchConfig(process.env);
+// The economy cutover (#1347 T1): with ECONOMY_LIVE=1 and no epoch, each synced profile opens once, before any route serves. A
+// failure is logged and the API starts closed (live: false). The rollback (T6, #1532): with ECONOMY_LIVE unset an open epoch
+// closes and the saves get the server's view. Neither runs while the deletion journal is unreconciled: an account it would
+// delete must not open or be written; the next boot does it.
+if (!cloudReady) console.error(`economy ${matches.economyLive ? 'opening' : 'closing (if an epoch is open)'} deferred: the deletion journal is not reconciled; the economy is not live`);
+// A failed close exits: the API must not serve with the epoch open and the env unset; the restart policy retries.
+else if (!(await economyAtBoot(store.cutover, matches.economyLive, Date.now(), line => (/^economy (opening|closing) failed/.test(line) ? console.error(line) : console.log(line))))) process.exit(1);
 const limits = loadLimits(process.env);
 const app = await buildApp({
   cloudReady:()=>cloudReady,
@@ -54,7 +63,7 @@ const app = await buildApp({
   limits,
   turn,
   accountLimits: loadAccountSaveLimits(process.env),
-  matches: loadMatchConfig(process.env),
+  matches,
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   signal: { buildIds: loadSignalBuildIds(process.env) },
 });

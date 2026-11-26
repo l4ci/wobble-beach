@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import net from 'node:net';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
-import { ROUTES, routePath } from '@wobble/shared';
+import { ROUTES, isCloudPath, routePath } from '@wobble/shared';
 
 const apps: Awaited<ReturnType<typeof buildApp>>[] = [];
 afterEach(async () => { await Promise.all(apps.splice(0).map(app => app.close())); });
@@ -32,6 +32,15 @@ it('705 percent-encoded spellings of every cloud route stay closed while the clo
       expect(res.statusCode, `${method} ${url}`).toBe(503);
     }
   }
+});
+
+it('1516 the current (/v4) and the previous (/v3) save prefixes both fail closed while the cloud is not ready', async () => {
+  const paths = ['/v3/sync', '/v4/sync', '/v3/account/saves', '/v4/account/saves', '/v3/account/saves/poll', '/v4/account/saves/poll', '/v3/account/saves/select', '/v4/account/saves/select'];
+  for (const path of paths) expect(isCloudPath(path), path).toBe(true);
+  const app = await buildApp({ store: memoryStore(), hashSecret: secret => secret, newSecret: () => 'test-1516', cloudReady: () => false }); apps.push(app);
+  for (const url of paths) expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(503);
+  expect(ROUTES.syncPush.path).toBe('/v4/sync');
+  expect(ROUTES.accountSavesWrite.path).toBe('/v4/account/saves');
 });
 
 it('705 percent-encoded legacy save paths still answer 426', async () => {

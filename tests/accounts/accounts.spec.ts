@@ -103,7 +103,7 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     await first.locator('#account-del-go').click();
     expect((await deleted).status()).toBe(204);
     await expect(first.locator('#account-del-text')).toContainText('online save deleted');
-    expect((await a.request.get(origin + '/api/v3/sync', { headers: { Authorization: `Bearer ${oldBearer}` } })).status()).toBe(410);
+    expect((await a.request.get(origin + '/api/v4/sync', { headers: { Authorization: `Bearer ${oldBearer}` } })).status()).toBe(410);
 
     await first.reload();
     await expect(first.locator('#m-profile1')).toContainText('Keep after delete');
@@ -116,7 +116,7 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     await expect(second.locator('#account-status')).toContainText(/Save only on this device|Cloud paused|Cloud backup deleted/);
     expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations);
     const afterDeletion = requests.map(r => r.method === 'POST' && r.path === '/api/account/delete').lastIndexOf(true);
-    expect(requests.slice(afterDeletion + 1).filter(r => (r.method === 'POST' && r.path === '/api/v3/sync') || (r.method === 'PUT' && r.path === '/api/v3/account/saves'))).toEqual([]);
+    expect(requests.slice(afterDeletion + 1).filter(r => (r.method === 'POST' && r.path === '/api/v4/sync') || (r.method === 'PUT' && r.path === '/api/v4/account/saves'))).toEqual([]);
 
     // Reactivation is a new identity and a visible upload decision, never an automatic retry.
     await confirmLink(second, await requestLink(second, 'delete@example.test'), false);
@@ -411,7 +411,7 @@ test('400 a rename before polling an unchanged account selection syncs without a
     await confirmLink(first, await requestLink(first, 'before-poll@example.test'));
     await expect(first.locator('#m-profile1')).toContainText('Account A');
     // Hold A's next account read until its rename is durable, regardless of the idle timer.
-    await first.route('**/api/v3/account/saves', async route => {
+    await first.route('**/api/v4/account/saves', async route => {
       if (route.request().method() === 'GET') await readsHeld;
       await route.continue();
     });
@@ -561,7 +561,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
       const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope].deviceToken as string;
     });
     const headers = { Origin: origin, Authorization: `Bearer ${token}`, 'X-CSRF-Token': session.csrfToken };
-    const saved = await (await a.request.get(origin + '/api/v3/account/saves', { headers })).json();
+    const saved = await (await a.request.get(origin + '/api/v4/account/saves', { headers })).json();
     const collection = saved.account.collection as { key: string; body: Record<string, unknown> }[];
     const profileDoc = collection.find(d => d.key === 'profile:upgrade-p')!;
     expect(profileDoc.body).toMatchObject({ ball: 'ball:white', ballEquipmentVersion: 2 });
@@ -588,11 +588,11 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     await expect(first.locator('#inv-gold')).toHaveText('290');
     await first.locator('#inv-back').click();
     await expect.poll(async () => {
-      const reply = await (await a.request.get(origin + '/api/v3/account/saves', { headers })).json();
+      const reply = await (await a.request.get(origin + '/api/v4/account/saves', { headers })).json();
       const docs = reply.account.collection as { key: string; body: Record<string, unknown> }[];
       return [docs.find(d => d.key === 'profile:upgrade-p')?.body.ball, docs.find(d => d.key === 'stats:upgrade-p')?.body.gold];
     }).toEqual(['ball:swirl', 290]);
-    const bought = (await (await a.request.get(origin + '/api/v3/account/saves', { headers })).json()).account;
+    const bought = (await (await a.request.get(origin + '/api/v4/account/saves', { headers })).json()).account;
     const oldDevice = await b.request.post(origin + '/api/devices');
     const oldSecret = (await oldDevice.json()).secret as string;
     const old = [{ key: 'profile:upgrade-p', body: oldProfile(2), updatedAt: 99999 }, { key: 'stats:upgrade-p', body: { gold: 350, goldEarned: 350 }, updatedAt: 99999 }];
@@ -604,7 +604,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
         });
         expect(reply.status(), method + ' ' + path).toBe(426);
       }
-      const after = await (await a.request.get(origin + '/api/v3/account/saves', { headers })).json();
+      const after = await (await a.request.get(origin + '/api/v4/account/saves', { headers })).json();
       expect(after.account).toEqual(bought);
       await first.reload(); await account(first);
       await expect(first.locator('#account-status')).toContainText(/Save synced/);
@@ -800,7 +800,7 @@ test('936 sign-in with guest progress opens the popup; a failed choice keeps bot
     await expect.poll(async () => (await guestStore.since(deviceId, 0, 500)).docs.map(d => (d.body as { name?: string })?.name)).toContain('Guest Local');
     const deviceNames = async () => {
       // The guest endpoint refuses linked devices. Read their actual docs with the account session instead.
-      const response = await b.request.get(origin + '/api/v3/account/saves', { headers: { Authorization: `Bearer ${secret}` } });
+      const response = await b.request.get(origin + '/api/v4/account/saves', { headers: { Authorization: `Bearer ${secret}` } });
       expect(response.ok()).toBe(true);
       const reply = await response.json() as { device: { collection: { body: { name?: string } | null }[] } };
       return reply.device.collection.map(d => d.body?.name);
@@ -814,7 +814,7 @@ test('936 sign-in with guest progress opens the popup; a failed choice keeps bot
 
     // The server refuses the choice: nothing is deleted anywhere and the popup asks again.
     let refuse = true;
-    await page.route('**/api/v3/account/saves/select', route => refuse ? route.fulfill({ status: 500, json: {} }) : route.continue());
+    await page.route('**/api/v4/account/saves/select', route => refuse ? route.fulfill({ status: 500, json: {} }) : route.continue());
     await popup.locator('[data-keep="other"]').click();
     await expect(popup).toContainText('deleted for good');
     await popup.locator('[data-act="confirm"]').click();

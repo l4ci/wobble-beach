@@ -6,7 +6,7 @@ import type { HeldSeats } from './ending-counts';
 import { seatHeld } from './ledger';
 import type { StoredTicket } from './match-store';
 import {
-  decideQuestClaim, questClaimEntry, questClaimOf, questCreditOf, questDocsOf, questReceipt, questVisitOf, type QuestDocs, type QuestStore,
+  closeAtOpening, decideQuestClaim, questClaimEntry, questClaimOf, questCreditOf, questDocsOf, questReceipt, questVisitOf, type QuestDocs, type QuestStore,
 } from './quest-ledger';
 import { withAccountTransaction } from './pg-account-transaction';
 import { holdsProfile } from './match-store';
@@ -90,6 +90,20 @@ export async function creditQuests(client: Client, t: StoredTicket, result: Veri
     if (isLockConflict(e)) throw e;
     onError(e);
   }
+}
+
+/**
+ * The opening's close (`closeAtOpening`, #1531) of the profile's quest state, in the opening's transaction. That transaction
+ * holds `ledger_balances` IN EXCLUSIVE MODE, which every quest writer takes before its `quest_state` row (lock order step 6
+ * before 7), so no claim or settlement of the profile runs in between. Writes only when it closes a quest, and then creates the
+ * row when the profile has none yet (#1539); the count.
+ */
+export async function closeQuestsAtOpening(client: Client, accountId: string, profileId: string, claimed: readonly string[], at: number): Promise<number> {
+  if (!claimed.length) return 0;
+  const previous = await readQuestState(client, accountId, profileId, true);
+  const { state, closed } = closeAtOpening(previous, profileId, await questDocs(client, accountId, profileId), claimed, at);
+  if (closed) await writeQuestState(client, accountId, profileId, state!, at);
+  return closed;
 }
 
 /** The account's quest states; called inside the account-deletion purge (the rows also cascade with the account row). */

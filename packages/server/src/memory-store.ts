@@ -1,7 +1,7 @@
 import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { memoryBoardEntryStore } from './board-entry-store';
-import { memoryMatchStore } from './match-store';
+import { memoryMatchStore, type StoredTicket } from './match-store';
 import { memoryLedgerStore } from './ledger';
 import { memoryRatingStore } from './rating';
 import { memoryEndingCounts } from './ending-counts';
@@ -9,12 +9,15 @@ import { memoryLeaderboardStore } from './leaderboard';
 import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
-import { memoryAchievementProgress } from './achievement-progress';
+import { memoryAchievementProgress, type ProgressCreditor } from './achievement-progress';
+import type { HeldSeats } from './ending-counts';
 import { memoryBracketBook, memoryTournamentStore } from './tournaments';
+import { memoryEconomyCutover, serverWrittenBases } from './economy-cutover';
+import { profileViews } from './economy-fence';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
-import { AccountSaveError, adoptAccountBases, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
+import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
 import { wins } from '@wobble/shared';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
@@ -55,15 +58,26 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   const endings=memoryEndingCounts();
   const leaderboard=memoryLeaderboardStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced:id=>pendingDeletions.has(id)});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  // A ticket issued before the open epoch's opening books `preopen` and counts nothing: no quest credit, no progress (#1530).
+  const uncounted=(t:StoredTicket,held:HeldSeats|null):HeldSeats|null=>{const e=ledger.cutover.epoch();return e&&t.issuedAt<e.openedAt?[true,true]:held;};
   // A settled ticket books its awards, then credits its quests (#1345), in the same write.
-  const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2],a[4]);}};
+  const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2],uncounted(a[0],a[4]??null));}};
   // ... and counts its seats' achievement progress (#1481).
   const progress=memoryAchievementProgress();
+  const creditor:ProgressCreditor={credit:(t,result,at,idle,gaps,held)=>progress.credit(t,result,at,idle,gaps,uncounted(t,held))};
   const brackets=memoryBracketBook();
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings,progress,brackets);
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings,creditor,brackets);
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
+  // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.
+  const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b),(a,p,c,at)=>quests.closeAtOpening(a,p,c,at),{
+    stored:()=>[...collections].map(([id,s])=>[id,clone(s.collection)] as const),
+    views:(accountId,ids)=>profileViews({ledger,achievements},accountId,ids),
+    issuedAt:id=>matches.issuedAt(id),
+    // The rollback's writes (#1532): the next revision, and the written stats documents start new growth bases.
+    write:(accountId,collection,keys,at)=>{const save=collections.get(accountId)!;collections.set(accountId,{collection:clone(collection),revision:save.revision+1});growthBases.set(accountId,serverWrittenBases(growthBases.get(accountId)??{},collection,keys,at));},
+  });
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await boardEntries.deleteAllForAccount(intent.accountId);
@@ -92,6 +106,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     shop,
     achievements,
     tournaments,
+    cutover,
     admin: {
       async stats(at){
         const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));
@@ -135,24 +150,26 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
         if(account===known.account&&revision===known.device&&linked===known.linked)return {unchanged:true as const};
         return clone({account:saved(proof.accountId)??null,device:{collection:deviceCollection(device),revision,linked}});
       },
-      async select(proof,device,selection,limits) {
+      async select(proof,device,selection,limits,fence) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device);
         const account=saved(proof.accountId);
         const revision=account?.revision??0;
         assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
-        const chosen=selection.choice==='local'?selection.local:account?.collection;
-        if(!chosen)throw new AccountSaveError('invalid-choice');checkCollectionQuota(chosen,limits);
+        const picked=selection.choice==='local'?selection.local:account?.collection;
+        if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
         const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};
         const result={collection:clone(chosen),revision:revision+1};
         // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
         collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);rows.get(device)!.clear();memberships.set(device,proof.accountId);
         return clone(result);
       },
-      async write(proof,device,collection,revision,limits) {
+      async write(proof,device,sent,revision,limits,fence) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device,true);const account=saved(proof.accountId);
-        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);checkCollectionQuota(collection,limits);
+        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);const collection=fence?fence(sent):sent;
+        if(fencedNoChange(fence,collection,account.collection))return clone(account);
+        checkCollectionQuota(collection,limits);
         const bases=nextAccountBases(growthBases.get(proof.accountId)??{},collection,proof.now());
         const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);return clone(result);
       },

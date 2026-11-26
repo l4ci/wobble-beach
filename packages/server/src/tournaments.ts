@@ -2,7 +2,7 @@ import type { AccountCollection, TournamentFormat, TournamentMatchClaim } from '
 import { winnerPathFits } from '@wobble/shared';
 import { ECONOMY_VERSION, tournamentAward } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
-import { EMPTY_BALANCE, economyOf, type LedgerEntry, type LedgerPost } from './ledger';
+import { EMPTY_BALANCE, economyOf, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
 import { holdsProfile, type MatchStore, type StoredTicket } from './match-store';
 
 /**
@@ -89,9 +89,13 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
   return lost.filter(l => !l).length >= PODIUM_MIN_WINS ? { kind: 'book' } : { kind: 'refused' };
 }
 
-/** The ledger entry of a booked bracket: the podium gold, no XP, under the server's economy version. */
-export const registrationEntry = (accountId: string, profileId: string, bracketId: string, at: number, economyVersion: number): LedgerEntry =>
-  ({ ticketId: tournamentReceipt(bracketId), accountId, profileId, source: 'tournament', gold: tournamentAward(1).gold, xp: 0, economyVersion, bookedAt: at });
+/**
+ * The ledger entry of a booked bracket: the podium gold, no XP, under the server's economy version. `preopen` (#1530): the path's
+ * final ticket was issued before the open epoch's opening, so the client paid the podium before the switch and the opening holds
+ * it; the row records it as `preopen` and moves no balance, like a ticket of the same age.
+ */
+export const registrationEntry = (accountId: string, profileId: string, bracketId: string, at: number, economyVersion: number, preopen = false): LedgerEntry =>
+  ({ ticketId: tournamentReceipt(bracketId), accountId, profileId, source: preopen ? 'preopen' : 'tournament', gold: tournamentAward(1).gold, xp: 0, economyVersion, bookedAt: at });
 
 /** The brackets of the memory store: the ticket issue reads them too (`memoryMatchStore`), so they live outside the tournament store. */
 export interface BracketBook {
@@ -120,7 +124,7 @@ export function memoryTournamentStore(
   authorize: (proof: AccountProof, device: string) => void,
   wait: () => Promise<void> | undefined,
   collectionOf: (accountId: string) => AccountCollection | undefined,
-  ledger: { post: LedgerPost },
+  ledger: { post: LedgerPost; cutover: Pick<MemoryCutoverBook, 'epoch'> },
   economyVersion: number,
   brackets: BracketBook,
 ): TournamentStore {
@@ -143,10 +147,12 @@ export function memoryTournamentStore(
         const bracket = brackets.get(input.bracketId) ?? null;
         const decision = decideRegistration(me, input, { holdsProfile: holdsProfile(collectionOf(me), input.profileId), bracket, tickets: new Map(read), bracketTickets: inBracket });
         if (decision.kind !== 'book') return { result: decision };
-        const entry = registrationEntry(me, input.profileId, input.bracketId, input.at, economyVersion);
+        const epoch = ledger.cutover.epoch(), final = read.find(([id]) => id === ids[ids.length - 1])![1]!;
+        const entry = registrationEntry(me, input.profileId, input.bracketId, input.at, economyVersion, epoch !== null && final.issuedAt < epoch.openedAt);
         brackets.set({ ...bracket!, paid: { at: input.at, profileId: input.profileId, finalTicketId: ids[ids.length - 1]! } });
         const b = balance ?? EMPTY_BALANCE;
-        return { result: { kind: 'booked' as const }, entries: [entry], balance: { ...b, gold: b.gold + entry.gold, goldEarned: b.goldEarned + entry.gold } };
+        const paid = entry.source === 'preopen' ? 0 : entry.gold;
+        return { result: { kind: 'booked' as const }, entries: [entry], balance: { ...b, gold: b.gold + paid, goldEarned: b.goldEarned + paid } };
       });
     },
     async deleteAllForAccount(accountId) { brackets.deleteAllForAccount(accountId); },

@@ -1,4 +1,4 @@
-import { ROUTES, isCloudPath } from '@wobble/shared';
+import { ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -31,6 +31,7 @@ import type { matchDigest } from './match-digest';
 import type { EndingLimits } from './match-endings';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes, HEALTH_PATH } from './routes/health';
+import { economyLive } from './economy-cutover';
 import { createRoomMetrics } from './room-metrics';
 import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-store';
 import { createVisitRecorder } from './visit-recorder';
@@ -65,7 +66,7 @@ export interface AppDeps {
     /** Purchase budgets of the shop route (#1344), registered with the match routes; tests lower them. */ shop?: Partial<ShopLimits>;
     /** Budgets of the achievement (#1409) and quest (#1408) claim routes, likewise; each route counts its own claims. */ claims?: Partial<ClaimLimits>;
     /** Budgets of the tournament podium route (#1346), likewise. */ tournaments?: Partial<TournamentLimits>;
-    /** `ECONOMY_LIVE=1` (#1346): the economy read serves the ledger's numbers. Unset: it answers `{ live: false }` only. */ economyLive?: boolean };
+    /** `ECONOMY_LIVE=1` (#1346). Live is this AND an open cutover epoch (`economyLive(deps)` in economy-cutover.ts, #1347 T1): only then does the economy read serve numbers; otherwise it answers `{ live: false }` only. */ economyLive?: boolean };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
@@ -91,7 +92,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // request with no route (legacy save paths, 404) falls back to the decoded path.
     const path=req.routeOptions.url??decodedPath(req.url);
     // Reject obsolete save clients before readiness, authentication, body parsing or rate-limit lookups.
-    if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')) {
+    // The previous prefix (/v3) joins them only while the economy is live (#1347 T2): its clients would write protected fields.
+    if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')
+      ||(isPreviousSavePath(path)&&await economyLive(deps))) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
     if(path===ROUTES.connectFailure.path||path===ROUTES.visit.path){
@@ -105,7 +108,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     if(cloud&&req.headers.authorization)await deviceOf(req);
   });
-  // One shared budget per device for every route without its own config (GET and POST /v3/sync): routes with a
+  // One shared budget per device for every route without its own config (GET and POST /v4/sync and /v3/sync): routes with a
   // route-level rateLimit get a separate child store, which would double the budget. Callers without a valid
   // secret share their IP's bucket. POST /devices sets its own per-IP window.
   app.addHook('onResponse', async (req, reply) => {
@@ -121,7 +124,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version });
+  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.matches?.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
   iceRoutes(app);
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,

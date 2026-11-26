@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.19.0 — 2026-11-26
+
+The result screen and the tournament bracket move onto the beach board, bot matches start at once, and the leaderboard marks provisional ranks.
+
+### Improved
+
+- **Result screen on the beach board.** It repeats the match stats, and "Neue Runde" is the first Tab stop.
+- **Tournament bracket on the beach board**, like pause and match setup.
+- **Bot matches start at once** for signed-in players.
+- **Leaderboard.** A rank from few matches shows as provisional. A verified ranked result appears on an open board within 60 seconds.
+- After a ranked match, the next search starts from your new rating.
+
+### Fixed
+
+- The result's Exit button has the height of the other controls.
+- The award lines on the result keep their figures aligned.
+
+### Under the hood
+
+- Preparation for gold and XP booked on the server. Nothing changes for players yet.
+
+## Stats
+159 commits, 333 files changed, +13348 −2553 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.18.0...v0.19.0
+
 ## v0.18.0 — 2026-11-24
 
 Ranked duels with a rating and a leaderboard, an Online card on the play screen, and drawn icons in place of emoji.

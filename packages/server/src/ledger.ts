@@ -2,6 +2,7 @@ import type { VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, newProfileStats, settleVerified } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
+import type { CutoverEpoch, Opening, OpeningValues } from './economy-cutover';
 
 /**
  * The shadow economy ledger (#1341 slice 1, #1343): every ticket the server settles as verified books its awards per
@@ -13,11 +14,16 @@ import type { StoredTicket } from './match-store';
  * Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, the gold of the levels reached,
  * a shop purchase (#1344, negative gold), a claimed quest (#1408; its `ticketId` is the quest receipt `quest:<instance id>`,
  * so the unique key pays it once, and its `requestId` the claim's; entries without one were booked at settlement by #1345), a claimed achievement tier (#1409; receipt `achievement:<id>:<tier>`) or a held ticket
- * (#1445: the gold and XP the seat would have been paid, never paid) or a tournament podium (#1346; receipt `tournament:<final ticket id>`). The full reserved list: every migration that
- * recreates `ledger_entries_source_check` (029 on) writes exactly these, so the migrations give the same check in any order.
+ * (#1445: the gold and XP the seat would have been paid, never paid) or a tournament podium (#1346; receipt `tournament:<final ticket id>`)
+ * or a ticket issued before the economy opened and settled after (`preopen`, #1347 T1: what the seat would have been paid; the
+ * pre-cutover client already paid it, so it counts nowhere). The full reserved list: every migration that recreates
+ * `ledger_entries_source_check` (029 on) writes exactly these, so the migrations give the same check in any order (037 added `preopen`).
  */
-export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held'] as const;
+export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held', 'preopen'] as const;
 export type LedgerSource = typeof LEDGER_SOURCES[number];
+/** The sources whose rows are never paid: they count in no balance, no read and no revision. */
+export const UNPAID_SOURCES: readonly LedgerSource[] = ['held', 'preopen'];
+const paid = (s: LedgerSource): boolean => !UNPAID_SOURCES.includes(s);
 
 export interface LedgerEntry {
   /** The settled ticket, or the receipt of a quest or achievement claim; null for a purchase. */
@@ -43,7 +49,10 @@ export interface LedgerStore {
   balance(accountId: string, profileId: string): Promise<LedgerBalance | null>;
   /** The account's entries in booking order. */
   entries(accountId: string): Promise<LedgerEntry[]>;
-  /** One profile's live view, from its rows alone in one read (#1346): sums, bought items in booking order, row count. */
+  /**
+   * One profile's live view in one read (#1346): sums, bought items in booking order, row count. With an open epoch (#1347 T1)
+   * it is the profile's opening (none: the fresh economy) plus its rows after the epoch's boundary; without one, all its rows.
+   */
   profileEconomy(accountId: string, profileId: string): Promise<ProfileEconomy>;
   /** Called inside the account-deletion purge: the account's entries and balances. */
   deleteAllForAccount(accountId: string): Promise<void>;
@@ -53,18 +62,30 @@ export interface ProfileEconomy { gold: number; xp: number; owned: string[]; rev
 
 /**
  * The live view of one profile from rows in booking order: the memory store's read, and the model the SQL read follows. A
- * `held` row (#1445) records gold that was never paid, so it counts nowhere: not in the sums, not in the revision.
+ * `held` row (#1445) records gold that was never paid, and a `preopen` row (#1347 T1) gold the client paid before the opening,
+ * so neither counts: not in the sums, not in the revision. `opening`: the profile's opening when the rows are those after an
+ * open epoch's boundary (`onOpening`).
  */
-export function profileEconomyOf(entries: readonly LedgerEntry[], profileId: string): ProfileEconomy {
+export function profileEconomyOf(entries: readonly LedgerEntry[], profileId: string, opening: OpeningView | null = null): ProfileEconomy {
   let gold = 0, xp = 0, revision = 0;
   const owned: string[] = [];
   for (const e of entries) {
-    if (e.profileId !== profileId || e.source === 'held') continue;
+    if (e.profileId !== profileId || !paid(e.source)) continue;
     gold += e.gold; xp += e.xp; revision++;
     if (e.source === 'purchase' && e.itemId !== undefined && !owned.includes(e.itemId)) owned.push(e.itemId);
   }
-  return { gold, xp, owned, revision };
+  return onOpening({ gold, xp, owned, revision }, opening);
 }
+
+/** What the read takes of an opening. */
+export type OpeningView = Pick<Opening, 'gold' | 'xp' | 'owned'>;
+/**
+ * The read after an opening: its gold, XP and items plus the rows booked after the boundary (`rows`); the revision counts those
+ * rows only. Without an opening (a profile first seen after the switch, or no epoch) the rows alone: the fresh economy.
+ */
+export const onOpening = (rows: ProfileEconomy, opening: OpeningView | null): ProfileEconomy => (opening
+  ? { gold: opening.gold + rows.gold, xp: opening.xp + rows.xp, owned: [...new Set([...opening.owned, ...rows.owned])], revision: rows.revision }
+  : rows);
 
 /** One profile's share of a settled ticket: its new entries and the balance they leave (null: a held ticket leaves it as it is). */
 export interface SideBooking { accountId: string; profileId: string; entries: LedgerEntry[]; balance: LedgerBalance | null }
@@ -92,8 +113,11 @@ export const seatHeld = (held: HeldSeats | null, side: 0 | 1): boolean => held?.
  * `held`: the seats the suspicious-pair rule holds (#1445, decision on #1480; `heldSeats` in ending-counts.ts), null for none:
  * a held seat books one `held` row with the gold and XP it would have been paid, and its balance (streak and level included)
  * stays as it is. The held row is never paid, not even when the pair's flag clears later. The other seat books as usual.
+ * `preopen` (#1347 T1): the ticket was issued before the open epoch's opening. Each seat that is not held books one `preopen`
+ * row with what it would have been paid, and its balance stays as it is: the pre-cutover client paid the ticket itself, and
+ * the opening took the client's numbers. A held seat books `held` as before.
  */
-export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null, held: HeldSeats | null = null): SideBooking[] {
+export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null, held: HeldSeats | null = null, preopen = false): SideBooking[] {
   const economyVersion = economyOf(t.version);
   if (economyVersion !== ECONOMY_VERSION) return [];
   const seats = [[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const, out: SideBooking[] = [];
@@ -107,7 +131,7 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
     if (!s?.award) continue;
     const view = s.view, extraGold = view?.streakExtraGold ?? 0, extraXp = view?.streakExtraXp ?? 0, levelGold = view?.levelGold ?? 0;
     const entry = (source: LedgerSource, gold: number, xp: number): LedgerEntry => ({ ticketId: t.id, accountId, profileId, source, gold, xp, economyVersion, bookedAt: at });
-    if (seatHeld(held, side)) { out.push({ accountId, profileId, entries: [entry('held', s.award.gold + levelGold, s.award.xp)], balance: null }); continue; }
+    if (seatHeld(held, side) || preopen) { out.push({ accountId, profileId, entries: [entry(seatHeld(held, side) ? 'held' : 'preopen', s.award.gold + levelGold, s.award.xp)], balance: null }); continue; }
     const entries = [entry(result.ending === 'afk' || result.ending === 'departure' ? result.ending : 'match', s.award.gold - extraGold, s.award.xp - extraXp)];
     if (extraGold || extraXp) entries.push(entry('streak', extraGold, extraXp));
     if (levelGold) entries.push(entry('level', levelGold, 0));
@@ -127,30 +151,93 @@ const key = (accountId: string, profileId: string): string => `${accountId}\u000
  */
 export type LedgerPost = <T>(accountId: string, profileId: string, run: (entries: readonly LedgerEntry[], balance: LedgerBalance | null) => { result: T; entries?: LedgerEntry[]; balance?: LedgerBalance }) => T;
 
+/**
+ * Memory only: the epochs and openings of the cutover (#1347 T1), kept beside the entries they bound, as `economy_epochs` and
+ * `economy_openings` sit beside `ledger_entries`. `open` writes epoch 1, the openings and their balance rows in one step (every
+ * other balance row goes: a profile without an opening has the fresh economy); the boundary is the last entry's id.
+ */
+export interface MemoryCutoverBook {
+  /** The open epoch; null when none is open. */
+  epoch(): CutoverEpoch | null;
+  /** The latest epoch, open or closed. */
+  last(): CutoverEpoch | null;
+  open(at: number, openings: readonly { accountId: string; profileId: string; values: OpeningValues }[]): number;
+  /** The profile's opening in the open epoch. */
+  opening(accountId: string, profileId: string): Opening | null;
+  /** Closes the open epoch at `at` (#1532); each of its openings is written through the last entry id. */
+  close(at: number): void;
+  /** The entries after id `after`, with their ids. */
+  rowsAfter(after: number): { id: number; entry: LedgerEntry }[];
+  /** The opening's `written_through_id` in `epoch`: undefined without an opening, null before the close. */
+  writtenThrough(accountId: string, profileId: string, epoch: number): number | null | undefined;
+  setWrittenThrough(accountId: string, profileId: string, epoch: number, id: number): void;
+}
+
 /** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write, `post` the memory shop's and the claims'. */
-export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost } {
-  const balances = new Map<string, LedgerBalance>(), entries: LedgerEntry[] = [];
+export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost; cutover: MemoryCutoverBook } {
+  // Each entry keeps the id PostgreSQL's bigserial would give it, so an epoch's boundary means the same on both stores.
+  const balances = new Map<string, LedgerBalance>(), rows: { id: number; e: LedgerEntry }[] = [];
+  const epochs: CutoverEpoch[] = [], openings = new Map<string, Opening>(), written = new Map<string, number | null>();
+  let lastId = 0;
+  const append = (list: readonly LedgerEntry[]): void => { for (const e of list) rows.push({ id: ++lastId, e: { ...e } }); };
+  const all = (): LedgerEntry[] => rows.map(r => r.e);
+  const open = (): CutoverEpoch | null => epochs.find(e => e.closedAt === null) ?? null;
+  const cutover: MemoryCutoverBook = {
+    epoch: () => { const e = open(); return e ? { ...e } : null; },
+    last: () => { const e = epochs[epochs.length - 1]; return e ? { ...e } : null; },
+    open(at, list) {
+      const epoch = epochs.length + 1;
+      epochs.push({ epoch, openedAt: at, closedAt: null, boundaryId: lastId });
+      balances.clear();
+      for (const o of list) {
+        openings.set(`${key(o.accountId, o.profileId)}\u0000${epoch}`, { ...o.values, owned: [...o.values.owned], provenance: 'unverified', epoch, openedAt: at });
+        written.set(`${key(o.accountId, o.profileId)}\u0000${epoch}`, null);
+        balances.set(key(o.accountId, o.profileId), { gold: o.values.gold, xp: o.values.xp, goldEarned: o.values.goldEarned, rewardStreak: o.values.rewardStreak, rewardLevel: o.values.rewardLevel });
+      }
+      return epoch;
+    },
+    opening(accountId, profileId) {
+      const e = open(), o = e ? openings.get(`${key(accountId, profileId)}\u0000${e.epoch}`) : undefined;
+      return o ? { ...o, owned: [...o.owned] } : null;
+    },
+    close(at) {
+      const e = open();
+      if (!e) return;
+      e.closedAt = at;
+      for (const k of written.keys()) if (k.endsWith(`\u0000${e.epoch}`)) written.set(k, lastId);
+    },
+    rowsAfter: after => rows.filter(r => r.id > after).map(r => ({ id: r.id, entry: { ...r.e } })),
+    writtenThrough: (accountId, profileId, epoch) => written.get(`${key(accountId, profileId)}\u0000${epoch}`),
+    setWrittenThrough(accountId, profileId, epoch, id) { written.set(`${key(accountId, profileId)}\u0000${epoch}`, id); },
+  };
   return {
+    cutover,
     book(t, result, at, idle, held = null) {
       try {
         // Computed in full before anything is written, so a fault leaves no half booking.
-        const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held)
-          .filter(b => !entries.some(e => e.ticketId === t.id && e.accountId === b.accountId && e.profileId === b.profileId));
-        for (const b of booked) { entries.push(...b.entries.map(e => ({ ...e }))); if (b.balance) balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
+        const e = open(), preopen = e !== null && t.issuedAt < e.openedAt;
+        const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held, preopen)
+          .filter(b => !rows.some(r => r.e.ticketId === t.id && r.e.accountId === b.accountId && r.e.profileId === b.profileId));
+        for (const b of booked) { append(b.entries); if (b.balance) balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
       } catch (e) { onError(e); }
     },
     post(accountId, profileId, run) {
-      const out = run(entries.filter(e => e.accountId === accountId).map(e => ({ ...e })), balances.has(key(accountId, profileId)) ? { ...balances.get(key(accountId, profileId))! } : null);
-      if (out.entries) entries.push(...out.entries.map(e => ({ ...e })));
+      const out = run(all().filter(e => e.accountId === accountId).map(e => ({ ...e })), balances.has(key(accountId, profileId)) ? { ...balances.get(key(accountId, profileId))! } : null);
+      if (out.entries) append(out.entries);
       if (out.balance) balances.set(key(accountId, profileId), { ...out.balance });
       return out.result;
     },
     async balance(accountId, profileId) { const b = balances.get(key(accountId, profileId)); return b ? { ...b } : null; },
-    async entries(accountId) { return entries.filter(e => e.accountId === accountId).map(e => ({ ...e })); },
-    async profileEconomy(accountId, profileId) { return profileEconomyOf(entries.filter(e => e.accountId === accountId), profileId); },
+    async entries(accountId) { return all().filter(e => e.accountId === accountId).map(e => ({ ...e })); },
+    async profileEconomy(accountId, profileId) {
+      const e = open(), after = rows.filter(r => r.e.accountId === accountId && r.id > (e?.boundaryId ?? 0)).map(r => r.e);
+      return profileEconomyOf(after, profileId, e ? cutover.opening(accountId, profileId) : null);
+    },
     async deleteAllForAccount(accountId) {
-      for (let i = entries.length - 1; i >= 0; i--) if (entries[i]!.accountId === accountId) entries.splice(i, 1);
+      for (let i = rows.length - 1; i >= 0; i--) if (rows[i]!.e.accountId === accountId) rows.splice(i, 1);
       for (const k of balances.keys()) if (k.startsWith(`${accountId}\u0000`)) balances.delete(k);
+      // The openings go with the account too (`economy_openings` cascades on PostgreSQL).
+      for (const k of openings.keys()) if (k.startsWith(`${accountId}\u0000`)) { openings.delete(k); written.delete(k); }
     },
   };
 }

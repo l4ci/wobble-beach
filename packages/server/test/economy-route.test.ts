@@ -14,12 +14,14 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 const NOW = Date.UTC(2026, 6, 1, 12);
 let n = 0;
 
-economyRouteContract('memory', async ({ economyLive }) => {
+economyRouteContract('memory', async ({ economyLive, epoch = economyLive }) => {
   const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger), auth = authDeps(memoryAuthStore(), () => NOW);
+  if (epoch) await store.cutover.open(NOW);
   const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive, now: () => NOW, sweepMs: 0 } });
   closers.push(() => app.close());
   return {
     app,
+    async open() { await store.cutover.open(NOW); },
     account: (name, ...ids) => heldAccount(app, store, auth.token, name, ids, NOW),
     async book(accountId, profileId, rows) {
       for (const r of rows) ledger.post(accountId, profileId, () => ({
@@ -34,6 +36,7 @@ economyRouteContract('memory', async ({ economyLive }) => {
 describe('1346 economy read: budget and bounded read (review)', () => {
   async function live() {
     const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger), auth = authDeps(memoryAuthStore(), () => NOW);
+    await store.cutover.open(NOW);
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: true, now: () => NOW, sweepMs: 0 } });
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, `econ-budget-${++n}`, ['p1'], NOW);
