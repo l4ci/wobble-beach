@@ -29,10 +29,18 @@ function frameMatrix(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void
   return first;
 }
 
-/** T(anchor) · S(sx, sy) · R(tilt) · M(mirror). */
-function expected(f: PartFrame, sx: number, sy: number, mirror: number): Mat {
+/** A part may position its drawing locally while keeping the shared head transform. */
+function localOrigin(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void): [number, number] {
+  const m = frameMatrix(draw, { x: 0, y: 0, scale: 1, rot: 0, facing: 1, gaze: 0,
+    palette: PALETTES.Orange, bodyScale: { x: 1, y: 1 } })!;
+  return [m[4], m[5]];
+}
+
+/** T(anchor) · S(sx, sy) · R(tilt) · M(mirror) · T(local drawing origin). */
+function expected(f: PartFrame, sx: number, sy: number, mirror: number, [x, y]: [number, number]): Mat {
   const c = Math.cos(f.rot), s = Math.sin(f.rot);
-  return [sx*c*mirror, sy*s*mirror, -sx*s, sy*c, f.x, f.y];
+  return [sx*c*mirror, sy*s*mirror, -sx*s, sy*c,
+    f.x + sx*(c*mirror*x - s*y), f.y + sy*(s*mirror*x + c*y)];
 }
 
 const closeTo = (a: Mat, b: Mat) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
@@ -58,16 +66,18 @@ describe.each([
       for (const draw of [part.draw, part.drawBehind].filter(d => d !== undefined)) {
         const m = frameMatrix(draw.bind(part), f);
         expect(m, `${id} draws nothing at its frame depth`).toBeDefined();
+        const origin = localOrigin(draw.bind(part));
         // Either the facing mirror (directed parts) or none (symmetric parts such as crown).
-        const ok = closeTo(m!, expected(f, sx, sy, f.facing)) || closeTo(m!, expected(f, sx, sy, 1));
+        const ok = closeTo(m!, expected(f, sx, sy, f.facing, origin)) || closeTo(m!, expected(f, sx, sy, 1, origin));
         expect(ok, `${id} wob=${wob} sway=${sway} idx=${idx}: ${m!.map(v => v.toFixed(4)).join(',')}`).toBe(true);
       }
     }
   });
 
-  it.each(ids)('%s keeps the old mapping on a scalar frame', id => {
+  it.each(ids)('%s keeps its local drawing origin on a scalar frame', id => {
     const f: PartFrame = { x: 17, y: 39, scale: 0.7, rot: 0.3, palette: PALETTES.Orange, gaze: 0, facing: -1 };
     const m = frameMatrix(PARTS[id].draw.bind(PARTS[id]), f)!;
-    expect(closeTo(m, expected(f, f.scale, f.scale, -1)) || closeTo(m, expected(f, f.scale, f.scale, 1))).toBe(true);
+    const origin = localOrigin(PARTS[id].draw.bind(PARTS[id]));
+    expect(closeTo(m, expected(f, f.scale, f.scale, -1, origin)) || closeTo(m, expected(f, f.scale, f.scale, 1, origin))).toBe(true);
   });
 });

@@ -13,6 +13,7 @@ export const pandahood: SkinPart = {
   anchor: 'head-top',
   draw(ctx, f) {
     beginHat(ctx, f, true, 1.8);
+    ctx.translate(0, 3);
     // Ohren hinter der Kuppel: [x, y, Radius]
     for (const [x, y, r] of [[-14, -9, 6], [15, -10, 6.8]] as const) {
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -22,12 +23,12 @@ export const pandahood: SkinPart = {
     ctx.beginPath(); ctx.moveTo(-24, 14);
     ctx.bezierCurveTo(-28, -6, -12, -13, 3, -13);
     ctx.bezierCurveTo(18, -13, 27, -4, 26, 8);
-    ctx.quadraticCurveTo(10, 3, -6, 8);
+    ctx.quadraticCurveTo(23, 6.5, 20, 5.5); ctx.quadraticCurveTo(9, -6, -6, 6);
     ctx.quadraticCurveTo(-14, 14, -24, 14); ctx.closePath();
     fillStroke(ctx, FUR, FUR_EDGE);
     // Saum der Gesichtsöffnung
     ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(24.5, 4.5); ctx.quadraticCurveTo(10, 0, -4, 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(24.5, 4.5); ctx.quadraticCurveTo(10, -4, -4, 5); ctx.stroke();
     // Augenflecken, Augen, Nase: das Pandagesicht nach vorne versetzt, das hintere Auge verkürzt
     ctx.fillStyle = BLACK;
     for (const [x, side, k] of [[4.5, -1, 0.8], [17, 1, 1]] as const) {

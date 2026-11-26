@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import test, { after } from 'node:test';
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { chromium } from '@playwright/test';
+import { createServer } from 'vite';
+
+export async function measureHeadFit(page, options = {}) {
+  return page.evaluate(async options => {
+    const { partForItem, resolveSkin } = await import('/src/render/skins/registry.ts');
+    const { ITEMS } = await import('/src/data/items.ts');
+    const { PALETTES } = await import('/src/data/colors.ts');
+    const { HEAD_SHAPES } = await import('/src/render/skins/head-shapes.ts');
+    const { anchorFrames, blobGeometry } = await import('/src/render/skins/geometry.ts');
+    const { buildBodyPath } = await import('/src/render/skins/body.ts');
+    const { drawFace } = await import('/src/render/skins/face.ts');
+    const { SHEET_STATES } = await import('/src/render/skins/sheet.ts');
+    const ids = options.parts ?? ['napoleon', 'aviatorcap', 'pandahood', 'froghood', 'divinghelmet'];
+    const N = 440, S = 3, X = 220, Y = 420;
+    const canvas = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c.getContext('2d', { willReadFrequently: true }); };
+    const body = canvas(), part = canvas(), face = canvas();
+    const reset = c => { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, N, N); c.setTransform(S, 0, 0, S, X, Y); };
+    const pixels = c => c.getImageData(0, 0, N, N).data;
+    const rows = [];
+    for (const item of ITEMS.filter(i => ids.includes(i.part) && (!options.baseOnly || i.id === i.part))) for (const state of SHEET_STATES) for (const idx of [0, 1]) {
+      const g = blobGeometry({ ...state, wobT: 0 }, 0, 0);
+      const frames = anchorFrames(g, 0, 0, idx, PALETTES.Orange, idx ? Math.PI : 0);
+      reset(part); partForItem(item.id).draw(part, frames['head-top']); const ink = pixels(part);
+      for (const shape of Object.values(HEAD_SHAPES).filter(s => !options.plainOnly || s.id === 'plain')) {
+        reset(body); body.save(); body.scale(g.sx * g.shr, g.sy * g.shr); buildBodyPath(body, g, shape); body.fill(); body.restore(); body.lineWidth = 2.6; body.stroke(); const silhouette = pixels(body);
+        // Rest checks both shoulders of the head; deformations keep a central seat.
+        // The outer brim intentionally overhangs when the head tilts.
+        // Any empty vertical run between the hat's bottom and head's top is background.
+        let maxGap = 0;
+        const seat = state.label === 'ruhe' ? 20 : 12;
+        for (let lx = -seat; lx <= seat; lx++) {
+          const x = Math.round(X + (g.ux + lx) * g.sx * g.shr * S);
+          let top = N, bottom = -1;
+          for (let y = 0; y < N; y++) {
+            const n = (y * N + x) * 4 + 3;
+            if (silhouette[n] > 127) top = Math.min(top, y);
+            if (ink[n] > 127) bottom = y;
+          }
+          if (bottom >= 0) maxGap = Math.max(maxGap, top - bottom - 1);
+        }
+        for (const eyes of options.eyes ?? [undefined, 'cyclops', 'googlyeyes']) for (const kind of options.kinds ?? ['neutral', 'jump', 'smash', 'lost', 'cheer']) {
+          face.save(); reset(face);
+          // Measure the eyes themselves, excluding eyebrows and the mouth. The
+          // bounds include each eye's outline, including the largest jump pose.
+          const f = frames['eye-line'];
+          face.translate(f.x, f.y); face.rotate(f.rot); face.scale(f.scale, f.scale);
+          face.beginPath();
+          for (const x of eyes === 'cyclops' ? [0] : [-8, 8]) {
+            const rx = eyes === 'cyclops' ? 11.1 : eyes === 'googlyeyes' ? (kind === 'jump' ? 8.65 : 8.05) : 6.5;
+            const ry = eyes === 'cyclops' ? (kind === 'jump' ? 8.4 : kind === 'lost' ? 6.2 : 7.5) : eyes === 'googlyeyes' ? rx : 4.5;
+            face.moveTo(x + rx, 0); face.ellipse(x, 0, rx, ry, 0, 0, Math.PI * 2);
+          }
+          face.clip(); face.setTransform(S, 0, 0, S, X, Y);
+          drawFace(face, frames['eye-line'], kind, idx, eyes ? resolveSkin({ id: shape.id, parts: [eyes] }).eyes : undefined);
+          const eyePixels = pixels(face); face.restore(); let hidden = 0, overlapAt;
+          for (let n = 3; n < ink.length; n += 4) if (ink[n] > 127 && eyePixels[n] > 127) {
+            hidden++;
+            if (options.locate && !overlapAt) {
+              const h = frames['head-top'], pixel = (n - 3) / 4;
+              const dx = ((pixel % N + 0.5 - X) / S - h.x) / h.bodyScale.x;
+              const dy = ((Math.floor(pixel / N) + 0.5 - Y) / S - h.y) / h.bodyScale.y;
+              overlapAt = { x: h.facing * (Math.cos(h.rot) * dx + Math.sin(h.rot) * dy), y: -Math.sin(h.rot) * dx + Math.cos(h.rot) * dy };
+            }
+          }
+          rows.push({ item: item.id, state: state.label, idx, shape: shape.id, eyes: eyes ?? 'default', kind, maxGap, hidden, ...(overlapAt ? { overlapAt } : {}) });
+        }
+      }
+    }
+    return rows;
+  }, options);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const server = await createServer({ configFile: false, logLevel: 'error', server: {
+    host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false,
+  }, optimizeDeps: { noDiscovery: true, entries: [] } });
+  await server.listen();
+  const browser = await chromium.launch();
+  after(async () => { await browser.close(); await server.close(); });
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-sheet.html`);
+
+  const rows = await measureHeadFit(page);
+  if (process.env.HEAD_FIT_REPORT) writeFileSync(process.env.HEAD_FIT_REPORT, JSON.stringify(rows));
+  test('five fitted hats meet the resting head outline and keep contact in all sheet poses', () => {
+    const gaps = rows.filter(r => r.maxGap > 0);
+    console.log('Worst gaps (device px):', Object.fromEntries([...new Set(rows.map(r => r.item))].map(id => [id, Math.max(...rows.filter(r => r.item === id).map(r => r.maxGap))])));
+    assert.deepEqual(gaps.slice(0, 10), [], 'no background slit between the lower edge and the head');
+  });
+
+  test('default eyes and the largest eye items stay clear for every expression', () => {
+    const covered = rows.filter(r => r.hidden > 0);
+    console.log(`${rows.length} combinations; eye overlaps: ${covered.length}`);
+    console.log('Worst covered eye pixels:', Object.fromEntries([...new Set(rows.map(r => r.item))].map(id => [id, Math.max(...rows.filter(r => r.item === id).map(r => r.hidden))])));
+    assert.deepEqual(covered.slice(0, 10), [], 'hats leave the real default, cyclops and googly eyes unobstructed');
+  });
+}
