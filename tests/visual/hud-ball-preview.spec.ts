@@ -30,7 +30,8 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
       };
       proto.fill = function(pathOrRule?: Path2D | CanvasFillRule, fillRule?: CanvasFillRule) {
         const path = paths.get(this);
-        if (this.canvas.id === 'c' && path?.curves === 4 && this.lineWidth === 3 && this.fillStyle === '#ffffff') {
+        // A fill(Path2D) paints that separate path, not the context's retained polygon.
+        if (typeof pathOrRule !== 'object' && this.canvas.id === 'c' && path?.curves === 4 && path.points.length >= 12 && this.lineWidth === 3 && this.fillStyle === '#ffffff') {
           const padding = 1.5 * this.getTransform().a;
           Reflect.get(window, '__ballContainers').push({
             x: Math.min(...path.points.map(p => p.x)) - padding, right: Math.max(...path.points.map(p => p.x)) + padding,
@@ -75,6 +76,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
         if (control) expect(box.right < control.x || box.x > control.x + control.width || box.y > control.y + control.height).toBe(true);
       }
     }
+    let cropHeight = 0;
     for (const state of ['above', 'in-view'] as const) {
       const view = await page.evaluate(state => {
         const api = window.__wbDebug!, S = api.core!.host.S, view = api.sceneView();
@@ -82,13 +84,17 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
         S.match.ball.x = 200; S.match.ball.y = state === 'above' ? view.y0 - S.ballR - 100 : view.y0 + 110;
         S.match.ball.ang = 1.2; S.ballBySide = ['ball:present', 'ball:present'];
         S.hud.zoomFx = null; S.hud.scoreFx = null; S.hud.msgTimer = 0;
-        Reflect.set(window, '__ballPreviews', []); api.paintScene(); return view;
+        Reflect.set(window, '__ballPreviews', []); Reflect.set(window, '__ballContainers', []); api.paintScene();
+        const containers = Reflect.get(window, '__ballContainers') as { bottom: number }[];
+        return { ...view, indicatorBottom: containers.at(-1)?.bottom ?? 0 };
       }, state);
       expect(await page.evaluate(() => Reflect.get(window, '__ballPreviews').length)).toBe(state === 'above' ? 1 : 0);
       if (state === 'above') await page.screenshot({ path: info.outputPath('hud-ball-above.png') });
       // A crop makes this small indicator large enough for meaningful pixel comparison.
       const center = view.ox + 200 * view.s;
-      const clip = { x: Math.max(0, center - 45), y: 0, width: 100, height: Math.min(height, Math.ceil(150 * view.s)) };
+      // Portrait HUD clearance can place the joined shape below the old top-only crop.
+      cropHeight = Math.max(cropHeight, Math.ceil(150 * view.s), Math.ceil(view.indicatorBottom + 18 * view.s));
+      const clip = { x: Math.max(0, center - 45), y: 0, width: 100, height: Math.min(height, cropHeight) };
       const shot = await page.screenshot({ clip });
       const ref = join(import.meta.dirname, '__refs__', `hud-ball-${state}-${width}x${height}-${info.project.name}.png`);
       if (process.env.UPDATE_REFS) {

@@ -98,15 +98,17 @@ it.each(['menu', 'serve', 'paused', 'point', 'over'] as const)('does not add an 
 });
 
 it.each([0, 200, 400, 800])('keeps the whole preview inside the view and clear of score/top controls at x=%s', x => {
-  const { scene, ctx, previews } = fixture(); scene.match.ball.x = x;
+  const { scene, ctx, previews, containers } = fixture(); scene.match.ball.x = x;
   scene.hudObstruction = { x: 700, y: 8, right: 792, bottom: 48 };
   drawHUD(ctx, scene);
   expect(previews).toHaveLength(1);
   const p = previews[0], extent = p.r * 1.1;
   expect(p.x - extent).toBeGreaterThanOrEqual(0); expect(p.x + extent).toBeLessThanOrEqual(800);
   expect(p.y - extent).toBeGreaterThanOrEqual(0);
-  expect(p.x + extent < 700 || p.x - extent > 792 || p.y - extent > 48).toBe(true);
-  expect(p.x + extent < 270 || p.x - extent > 530 || p.y + extent < 48).toBe(true);
+  const box = containers[0];
+  expect(box.right < 700 || box.x > 792 || box.y > 48).toBe(true);
+  // Full score/name bounds: x=270..530, y=44..123. The joined shape may sit below it.
+  expect(box.right < 270 || box.x > 530 || box.bottom < 44 || box.y > 123).toBe(true);
 });
 
 it('keeps the preview clear of the set diamonds above the score', () => {
