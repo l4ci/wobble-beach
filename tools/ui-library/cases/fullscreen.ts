@@ -41,7 +41,7 @@ export const fullscreenCases: LibraryCase[] = [{
   sources: [{ file: 'src/ui/components/fullscreen-offer.ts', symbol: 'mountFullscreenOffer', selector: '#fullscreen-offer' }],
   states: ['shown', 'accepted', 'declined', 'unsupported', 'active', 'standalone-supported', 'standalone-unsupported', 'deferred-supported', 'deferred-unsupported'], capabilities: 'Safe fullscreen fixture records requests and offers. No real browser fullscreen.',
   expectations: [
-    { state: 'shown', selector: '#fullscreen-offer[open] #fullscreen-decline', also: '#fullscreen-offer', focused: true, text: () => t('screens.fullscreen.no') },
+    { state: 'shown', selector: '#fullscreen-offer[open] #fullscreen-decline', also: '#fullscreen-offer, #fullscreen-offer *', focused: true, text: () => t('screens.fullscreen.no') },
     { state: 'accepted', selector: '#fullscreen-offer:not([open])', act: () => { document.dispatchEvent(new Event('fixture-fullscreen-reset')); document.getElementById('fullscreen-accept')!.click(); } },
     { state: 'accepted', selector: 'html[data-fullscreen-requests="1"]' },
     { state: 'declined', selector: '#fullscreen-offer:not([open])', act: () => { document.dispatchEvent(new Event('fixture-fullscreen-reset')); document.getElementById('fullscreen-decline')!.click(); } },
