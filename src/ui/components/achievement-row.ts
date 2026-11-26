@@ -1,6 +1,6 @@
 import type { AchievementDef, OwnedCounts } from '../../data/achievements';
 import type { ProfileStats } from '../../config/types';
-import { achOpenGold, achTier, achTierGold } from '../../profile/achievements';
+import { achClaimed, achTier, achTierGold } from '../../profile/achievements';
 import { t } from '../../i18n';
 import { esc } from '../dom';
 import { achievementGlyph, ACH_QUESTION } from './achievement-icons';
@@ -20,7 +20,7 @@ const LOCK = '<svg class="lk" viewBox="0 0 16 16" aria-hidden="true"><rect x="3"
  * a running preview). The button is compact (coin and amount, so a phone row keeps its title whole); its aria-label
  * carries the full wording. It has `data-claim` with the achievement id; the screen delegates the click.
  */
-export interface AchievementRowOpts { gold?: boolean; claim?: boolean; /** The server pays this profile and cannot be reached (#1346): the claim button stays, disabled, and says why. */ offline?: boolean }
+export interface AchievementRowOpts { gold?: boolean; claim?: boolean; /** Server reached tier; undefined for local rewards, null while unknown. */ rewardTier?: number | null; /** Highest tier the server can pay once reached; independent of its current progress. */ payableTier?: number | null; /** The server pays this profile and cannot be reached (#1346): the claim button stays, disabled, and says why. */ offline?: boolean }
 export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: OwnedCounts, opts: AchievementRowOpts = {}): string {
   const tier = achTier(ac, st, owned), tiers = ac.tiers, maxed = tier >= tiers.length;
   if (ac.hidden && tier === 0) {
@@ -31,7 +31,8 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const nextN = next?.[0] ?? 0, prevN = prev?.[0] ?? 0;
   const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
   const title = (prev ?? tiers[0])?.[1] ?? '';
-  const nextGold = opts.gold && !maxed ? achTierGold(ac, tier + 1) : 0;
+  const payableTier = opts.payableTier === undefined ? opts.rewardTier : opts.payableTier;
+  const nextGold = opts.gold && !maxed && (payableTier === undefined || (payableTier !== null && tier + 1 <= payableTier)) ? achTierGold(ac, tier + 1) : 0;
   const sub = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)} → ${next?.[1] ?? ''}`;
   // The next tier's gold: coin and amount drawn, the screen reader hears "N gold" instead (#1406).
   const tierGold = nextGold > 0 ? ` · <span class="ach-gold"><span aria-hidden="true">+${nextGold}</span>${GOLD_COIN}<span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span>` : '';
@@ -40,11 +41,17 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
     : '';
   const bar = maxed ? '' : `<div class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></div>`;
   const reached = tier > 0;
-  const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned) : 0;
+  const ceiling = opts.rewardTier === undefined ? tier : Math.min(tier, opts.rewardTier ?? 0);
+  let open = 0;
+  if (opts.gold && opts.claim) for (let n = achClaimed(ac, st) + 1; n <= ceiling; n++) open += achTierGold(ac, n);
+  const noGold = opts.gold && ((reached && (achTierGold(ac, tier) === 0 || (opts.rewardTier != null && tier > opts.rewardTier)))
+    || (!maxed && payableTier != null && tier + 1 > payableTier));
+  const rewardNote = noGold ? ` · <span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span>`
+    : opts.gold && opts.claim && opts.rewardTier === null ? ` · <span class="ach-reward-pending">${esc(t(opts.offline ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold'))}</span>` : '';
   const end = open > 0
     ? `<button type="button" class="ach-claim" data-claim="${ac.id}"${opts.offline ? ` disabled title="${esc(t('screens.shop.needsConnection'))}"` : ''} aria-label="${esc(t('screens.ach.claimAria', { gold: open, name: ac.name }) + (opts.offline ? `. ${t('screens.shop.needsConnection')}` : ''))}">${GOLD_COIN}<span aria-hidden="true">${open}</span></button>`
     : `<span class="mark" role="img" aria-label="${t(reached ? 'screens.ach.markDone' : 'screens.ach.markLocked')}">${reached ? CHECK : LOCK}</span>`;
-  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${esc(ac.name)} · ${esc(sub)}${tierGold}</small>${bar}</div>${end}</div>`;
+  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${esc(ac.name)} · ${esc(sub)}${tierGold}${rewardNote}</small>${bar}</div>${end}</div>`;
 }
 
 /** Own line of an unlock toast (#1406): a paying tier names its reward ready to claim; `gold` 0 adds no line. */
