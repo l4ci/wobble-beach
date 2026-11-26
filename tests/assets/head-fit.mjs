@@ -117,9 +117,38 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const expected = JSON.parse(readFileSync(new URL('../fixtures/head-item-placement.json', import.meta.url), 'utf8'));
   const actual = await measureHeadPixels(page);
   // The maintainer chose whole-item placement over the previous cut-out contours.
-  // Pin those approved pixels; the canonical asset-sheet fit rules remain unchanged.
+  // Pin those approved pixels; shared slot bounds and quality limits stay unchanged.
   test('five head items retain the approved main silhouettes and whole-item shifts', () => {
     assert.deepEqual(actual, expected.pixels, 'main shape + approved shift, with the helmet corner bolt removed');
+  });
+  test('aviatorcap at +3 fits its own envelope and face limit; +4 still fails', async () => {
+    const fit = await page.evaluate(async () => {
+      const { PARTS } = await import('/src/render/skins/registry.ts');
+      const { itemsOfPart, measureDrawn, renderSheet } = await import('/src/render/skins/sheet.ts');
+      const { fitFrameFor, fitViolations } = await import('/src/render/skins/fit.ts');
+      const report = renderSheet('aviatorcap');
+      const part = PARTS.aviatorcap, draw = part.draw;
+      const ctx = document.createElement('canvas').getContext('2d');
+      const next = [];
+      try {
+        // measureDrawn uses scale 1, rotation 0: another anchor pixel is +4.
+        part.draw = (ctx, f) => draw(ctx, { ...f, y: f.y + 1 });
+        for (const item of itemsOfPart('aviatorcap')) for (const facing of [1, -1]) {
+          const box = measureDrawn(ctx, item, facing);
+          next.push({ item: item.id, facing, box, issues: fitViolations(box, fitFrameFor(item.part, 'head-top'), 1, item.part) });
+        }
+      } finally { part.draw = draw; }
+      return { issues: report.issues, box: report.box, face: report.metrics.faceRest, next };
+    });
+    if (process.env.HEAD_SLOT_REPORT) writeFileSync(process.env.HEAD_SLOT_REPORT, JSON.stringify(fit, null, 2));
+    assert.deepEqual(fit.issues, [], JSON.stringify(fit));
+    for (const box of Object.values(fit.box)) assert.equal(box.y1, 20);
+    assert.ok(fit.face.value <= 0.02, JSON.stringify(fit.face));
+    for (const next of fit.next) {
+      assert.equal(next.box.y1, 21, JSON.stringify(next));
+      assert.deepEqual(next.issues, ['ragt 2 px über den Slot-Rahmen nach unten']);
+    }
+    console.log(`aviatorcap resting-face overlap: ${fit.face.numerator}/${fit.face.denominator} px (${(fit.face.value * 100).toFixed(2)}%)`);
   });
   if (process.env.HEAD_FIT_REPORT) {
     const rows = await measureHeadFit(page);

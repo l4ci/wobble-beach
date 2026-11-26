@@ -142,7 +142,7 @@ function measureSheet(items: Item[], anchor: Anchor, isEyes: boolean, doc: Docum
       const b = drawn.length ? { x0: Math.min(...drawn.map(b => b.x0)), y0: Math.min(...drawn.map(b => b.y0)),
         x1: Math.max(...drawn.map(b => b.x1)), y1: Math.max(...drawn.map(b => b.y1)) } : null;
       if (it === items[0]) box[facing === 1 ? 'rechts' : 'links'] = b;
-      const messages = fitViolations(b, fitFrameFor(it.part, anchor));
+      const messages = fitViolations(b, fitFrameFor(it.part, anchor), 1, it.part);
       if (messages.length) issues.push({ item: it.id, facing, box: b, messages });
     }
     for (const kind of kinds) {

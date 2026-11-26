@@ -29,9 +29,9 @@ function frameMatrix(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void
   return first;
 }
 
-// Maintainer choice: #1573 decision 7198524834. These local origins are product values.
+// Maintainer choices: #1573 decisions 7198524834 and 7199356119 (aviatorcap).
 const APPROVED_LOCAL_ORIGINS: Readonly<Partial<Record<string, [number, number]>>> = {
-  napoleon: [0, 4], aviatorcap: [0, 2], pandahood: [0, 4], froghood: [0, 4], divinghelmet: [0, 1],
+  napoleon: [0, 4], aviatorcap: [0, 3], pandahood: [0, 4], froghood: [0, 4], divinghelmet: [0, 1],
 };
 const localOrigin = (id: string): [number, number] => APPROVED_LOCAL_ORIGINS[id] ?? [0, 0];
 
