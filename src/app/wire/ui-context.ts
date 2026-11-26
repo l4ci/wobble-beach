@@ -5,7 +5,7 @@ import { matchOverview } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearWeeklyEvent } from '../../game/weekly-event';
 import * as G from '../../game/session';
-import { onlineMatch } from '../../game/online-match';
+import { onlineMatch, onlineView } from '../../game/online-match';
 import { assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
 import { COSMETIC_SETS } from '../../data/cosmetic-sets';
@@ -72,10 +72,13 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const uiCtx: UiContext = {
     fullscreen: createFullscreen({
       document, settings: S, repository: h.core.host.deviceRepo,
-      offerContext: () => ({
-        url: h.destination.dest.pendingDestination?.url ?? location.href,
-        onlineFlow: S.online.conn.phase !== 'idle' || S.online.phase !== 'idle',
-      }),
+      offerContext: () => {
+        const online = onlineView(S);
+        return {
+          url: h.destination.dest.pendingDestination?.url ?? location.href,
+          onlineFlow: online.conn.phase !== 'idle' || online.phase !== 'idle',
+        };
+      },
     }),
     weeklyEvent: weeklyEvent.ports,
     achievementRewards: h.account.achievementRewards,

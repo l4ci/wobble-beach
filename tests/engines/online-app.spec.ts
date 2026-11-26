@@ -168,14 +168,10 @@ for (const supported of [true, false]) test(`first-start room link defers fullsc
   expect(await openedOffers(), 'no transient dialog before or during the join').toBe(0);
   expect(await offered(), 'holding the offer must not mark it shown').toBe(false);
   await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
-  // Leave via the real screen actions, without a document reload.
+  // Direct-entry Back returns to the main-menu entry created by onboarding, without a reload.
   await page.click('#os-back');
-  await shown(page, '#m-online');
-  await page.click('#ol-back');
-  await shown(page, '#m-sub');
-  expect(await openedOffers()).toBe(0);
-  await page.click('#m-sub-back');
   await shown(page, '#m-step1');
+  expect(new URL(page.url()).searchParams.has('room')).toBe(false);
   await expect(page.locator('#fullscreen-offer')).toBeVisible();
   expect(await openedOffers()).toBe(1);
   await expect(page.locator('#fullscreen-accept')).toHaveJSProperty('hidden', !supported);
