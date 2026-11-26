@@ -24,6 +24,7 @@ async function rig() {
       });
     },
     async breakOpening() { ledger.cutover.open = () => { throw new Error('forced opening fault'); }; },
+    async breakClosing() { ledger.cutover.close = () => { throw new Error('forced closing fault'); }; },
   };
 }
 

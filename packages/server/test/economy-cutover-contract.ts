@@ -29,6 +29,8 @@ export interface CutoverRig {
   book(accountId: string, profileId: string, rows: ShadowRow[]): Promise<void>;
   /** Makes every later opening fail inside its write (PostgreSQL: a check the snapshot breaks; memory: a throwing snapshot). */
   breakOpening(): Promise<void>;
+  /** Makes every later close fail inside its write (PostgreSQL: a check the close breaks; memory: a throwing close). */
+  breakClosing(): Promise<void>;
 }
 
 /** 2026-07-01 12:00 UTC: no shop season anywhere. */
@@ -191,8 +193,10 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       const r = await make(), f = r.f, me = f.proof.accountId, log: string[] = [];
       await store(f, FIXTURE);
       await r.book(me, 'pa', SHADOW);
-      await economyAtBoot(f.store.cutover, false, OPEN_AT, line => log.push(line));
+      const revision = (await savedStats(f)).revision;
+      expect(await economyAtBoot(f.store.cutover, false, OPEN_AT, line => log.push(line))).toBe(true);
       expect(log).toEqual([]);
+      expect((await savedStats(f)).revision).toBe(revision);
       expect(await f.store.cutover.epoch()).toBeNull();
       expect(await f.store.cutover.opening(me, 'pa')).toBeNull();
       expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 40 });
@@ -208,7 +212,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       await store(f, FIXTURE);
       await r.book(me, 'pa', SHADOW);
       await r.breakOpening();
-      await economyAtBoot(f.store.cutover, true, OPEN_AT, line => log.push(line));
+      expect(await economyAtBoot(f.store.cutover, true, OPEN_AT, line => log.push(line))).toBe(true);
       expect(log).toHaveLength(1);
       expect(log[0]).toMatch(/^economy opening failed: .+; the economy stays closed \(live: false\)$/);
       expect(await f.store.cutover.epoch()).toBeNull();
@@ -226,7 +230,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       const before = await savedStats(f);
       expect(before.gold).toBe(1234);
 
-      await economyAtBoot(f.store.cutover, false, OPEN_AT + 1000, line => log.push(line));
+      expect(await economyAtBoot(f.store.cutover, false, OPEN_AT + 1000, line => log.push(line))).toBe(true);
       const after = await savedStats(f);
       expect(after.gold).toBe(1334);
       expect(after).toEqual({ revision: before.revision + 1, gold: 1334, xp: 5678 });
@@ -237,6 +241,25 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       await economyAtBoot(f.store.cutover, false, OPEN_AT + 2000, line => log.push(line));
       expect(await savedStats(f)).toEqual(after);
       expect(log).toHaveLength(1);
+
+      // The client's first write after the rollback carries the gold earned while live; its growth is judged from what the
+      // close wrote, so it is accepted.
+      const pulled = (await f.store.accounts.read(f.proof, f.device)).account!;
+      expect(await f.store.accounts.write(f.proof, f.device, pulled.collection, pulled.revision, LIMITS)).toMatchObject({ revision: pulled.revision + 1 });
+    });
+
+    it('#1532 a failed close logs why and tells the boot not to serve; the epoch stays open and no save changes', async () => {
+      const r = await make(), f = r.f, me = f.proof.accountId, log: string[] = [];
+      await store(f, FIXTURE);
+      await f.store.cutover.open(OPEN_AT);
+      await r.book(me, 'pa', [{ source: 'match', gold: 100, xp: 0 }]);
+      const before = await savedStats(f);
+      await r.breakClosing();
+      expect(await economyAtBoot(f.store.cutover, false, OPEN_AT + 1000, line => log.push(line))).toBe(false);
+      expect(log).toHaveLength(1);
+      expect(log[0]).toMatch(/^economy closing failed: .+/);
+      expect(await f.store.cutover.epoch()).toMatchObject({ epoch: 1, closedAt: null });
+      expect(await savedStats(f)).toEqual(before);
     });
 
     it('#1532 rows booked after the close for a ticket issued while live are late; the late write-back adds their gold and XP once and never runs on its own', async () => {

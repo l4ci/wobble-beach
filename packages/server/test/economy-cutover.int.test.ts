@@ -32,6 +32,7 @@ afterAll(async () => {
 let n = 0;
 async function rig() {
   await pool.query('ALTER TABLE economy_openings DROP CONSTRAINT IF EXISTS cutover_broken');
+  await pool.query('ALTER TABLE economy_epochs DROP CONSTRAINT IF EXISTS closing_broken');
   await pool.query(`TRUNCATE accounts, devices, account_login_grants, pending_account_deletions, revoked_device_tokens, ledger_entries, ledger_balances,
     economy_openings, economy_epochs, achievement_progress RESTART IDENTITY CASCADE`);
   const f = await accountHarness(pgStore(pool), pgAuthStore(pool));
@@ -47,6 +48,8 @@ async function rig() {
     },
     // Breaks the opening of pa (gold 1234) inside its transaction, after the epoch row was written.
     async breakOpening() { await pool.query('ALTER TABLE economy_openings ADD CONSTRAINT cutover_broken CHECK (gold < 1000)'); },
+    // Breaks the close inside its transaction, after the saves were written back.
+    async breakClosing() { await pool.query('ALTER TABLE economy_epochs ADD CONSTRAINT closing_broken CHECK (closed_at IS NULL)'); },
   };
 }
 
