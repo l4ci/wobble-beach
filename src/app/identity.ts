@@ -2,16 +2,17 @@ import type { Lang } from '../i18n/registry';
 import type { AccountSession } from '../ui/contracts/account';
 import type { AccountCloud } from './account-cloud';
 import { createAccountService, type AccountService } from './account-service';
+import type { AccountRequestsFor } from './account-request';
 
 /** Who plays right now, as last announced: the signed-in account's session, or `null` for a guest (signed out included). */
 export type IdentitySnapshot = AccountSession | null;
 type Reaction = (identity: IdentitySnapshot) => void | Promise<void>;
 
 interface IdentityDeps {
-  origin: string | null; fetch: typeof fetch; token?: string | null; deletionToken?: string | null;
+  /** The account adapter; null without an account API. */
+  requests: AccountRequestsFor | null; token?: string | null; deletionToken?: string | null;
   /** The guest/account save cloud that holds the device secret and the local copy; `null` without a cloud. */
   cloud: AccountCloud | null;
-  timeoutMs?: number;
   language?(): Lang;
   onRegistered?(): void;
 }
@@ -34,7 +35,7 @@ export function createIdentity(d: IdentityDeps): Identity {
   const views = new Set<() => void>(), reactions = new Set<Reaction>();
   let key: string | undefined, settled: Promise<void> = Promise.resolve();
   const service = createAccountService({
-    origin: d.origin, fetch: d.fetch, language: d.language, token: d.token, deletionToken: d.deletionToken, timeoutMs: d.timeoutMs, onRegistered: d.onRegistered,
+    requests: d.requests, language: d.language, token: d.token, deletionToken: d.deletionToken, onRegistered: d.onRegistered,
     deviceToken: () => cloud?.deviceSecret() ?? null,
     wasSignedOut: () => { try { return !!cloud?.repo.root().signedOut; } catch { return false; } },
     canSignOut: () => cloud?.canSignOut() ?? true,

@@ -1,6 +1,6 @@
-import { ROUTES, routePath, type ReplaySummary } from '@wobble/shared/protocol';
+import { ROUTES, type ReplaySummary } from '@wobble/shared/protocol';
 import type { ReplayDoc } from '../storage/replay-codec';
-import { requestDeadline } from './request-deadline';
+import type { AccountAuth, AccountRequests, AccountRequestsFor } from './account-request';
 
 export interface ReplayIdentity { accountId: string; csrfToken: string }
 export interface ReplayCloudPort {
@@ -14,35 +14,43 @@ export interface ReplayCloudPort {
   share(doc: ReplayDoc): Promise<string>;
   loadShared(shareId: string): Promise<unknown>;
 }
-interface Deps { origin: string; fetch: typeof fetch; deviceToken(): string | null }
+interface Deps { requests: AccountRequestsFor; deviceToken(): string | null }
 export class ReplayRequestError extends Error {
   constructor(readonly status: number) { super(`replay request ${status}`); }
 }
 /** A 4xx the server will repeat forever; 401, 408 and 429 can succeed on a later attempt. */
 export const isPermanentReplayRejection = (error: unknown): boolean => error instanceof ReplayRequestError
   && error.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status);
+/**
+ * `account`: the session and the device secret. `share`: the device secret, plus the session's CSRF token when signed in.
+ * `public`: a shared replay, read without cookie or credential.
+ */
+const AUTH: Record<'account' | 'share' | 'public', AccountAuth> = {
+  account: { session: 'required', device: 'required' },
+  share: { session: 'if-held', device: 'required' },
+  public: 'public',
+};
 /** Account bodies are opaque until ReplayService verifies them before playback. */
 export class ReplayCloud implements ReplayCloudPort {
   private identity: ReplayIdentity | null = null;
   private generation = 0;
-  constructor(private readonly deps: Deps) {}
+  private readonly api: AccountRequests;
+  constructor(private readonly deps: Deps) {
+    // Bound to the identity this cloud was last connected with, read when a request is sent.
+    this.api = deps.requests({ identity: () => this.identity, deviceToken: () => deps.deviceToken() });
+  }
   connect(identity: ReplayIdentity | null): void { this.identity = identity; this.generation++; }
   canUpload(): boolean { return !!this.identity && !!this.deps.deviceToken(); }
   private async call(route: { method: string; path: string }, params: Record<string, string> = {}, body?: ReplayDoc, scope: 'account' | 'share' | 'public' = 'account'): Promise<unknown> {
-    const identity = this.identity, device = scope === 'public' ? null : this.deps.deviceToken(), generation = this.generation;
-    if ((scope === 'account' && !identity) || (scope !== 'public' && !device)) throw new Error('no account device');
-    const method = route.method;
-    const result = await requestDeadline(async signal => {
-      const res = await this.deps.fetch(`${this.deps.origin}${routePath(route.path, params)}`, {
-        method, credentials: scope === 'public' ? 'omit' : 'same-origin', cache: 'no-store', signal,
-        headers: { ...(scope !== 'public' ? { Authorization: `Bearer ${device}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(method !== 'GET' && identity ? { 'X-CSRF-Token': identity.csrfToken } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      });
-      if (!res.ok) throw new ReplayRequestError(res.status);
-      return method === 'GET' || scope === 'share' ? await res.json() as unknown : null;
-    }, 15_000);
+    const generation = this.generation;
+    const reply = await this.api.send(route, { params, auth: AUTH[scope], ...(body ? { body } : {}) });
+    if (reply.kind === 'signed-out') throw new Error('no account device');
+    // Status 0: no reply (network, deadline). Only an HTTP refusal is a ReplayRequestError, so its status reaches the toast.
+    if (reply.kind !== 'ok') throw reply.status === 0 ? new Error('replay request') : new ReplayRequestError(reply.status);
+    const read = route.method === 'GET' || scope === 'share';
+    if (read && reply.body === undefined) throw new Error('invalid replay reply');
     if (scope !== 'public' && generation !== this.generation) throw new Error('replay session changed');
-    return result;
+    return read ? reply.body : null;
   }
   async share(doc: ReplayDoc): Promise<string> {
     const reply = await this.call(ROUTES.replayShare, {}, doc, 'share');
@@ -60,10 +68,10 @@ export class ReplayCloud implements ReplayCloudPort {
   async remove(id: string): Promise<void> { await this.call(ROUTES.accountReplayDelete, { id }); }
 }
 
-type CloudDeps = Omit<Deps, 'origin'> & { origin: string | null };
-/** The cloud only exists when the account API has an origin; without one, replays stay local and nothing is attached. */
+type CloudDeps = Omit<Deps, 'requests'> & { requests: AccountRequestsFor | null };
+/** The cloud only exists when there is an account API; without one, replays stay local and nothing is attached. */
 function createReplayCloud(deps: CloudDeps): ReplayCloud | null {
-  return deps.origin === null ? null : new ReplayCloud({ ...deps, origin: deps.origin });
+  return deps.requests === null ? null : new ReplayCloud({ ...deps, requests: deps.requests });
 }
 /** Attaches the replay cloud to the service, if there is one. */
 export function attachReplayCloud(service: { setCloud(cloud: ReplayCloudPort): void }, deps: CloudDeps): ReplayCloud | null {

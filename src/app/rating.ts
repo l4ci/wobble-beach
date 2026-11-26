@@ -2,13 +2,11 @@ import type { AccountSession } from '../ui/contracts/account';
 import type { RatingPorts, RatingRead } from '../ui/contracts/online';
 import type { OnlineRating } from '../config/online-view';
 import { ROUTES } from '@wobble/shared/protocol';
-import { requestDeadline } from './request-deadline';
+import type { AccountRequests } from './account-request';
 
 export interface RatingDeps {
-  /** Account API origin; null when no account API is configured. */
-  origin: string | null;
-  fetch: typeof fetch;
-  deviceToken(): string | null;
+  /** The account adapter with the rating deadline (`RATING_DEADLINE_MS`); null when no account API is configured. */
+  api: AccountRequests | null;
   session(): AccountSession | null;
 }
 
@@ -22,34 +20,10 @@ const ERROR: RatingRead = { state: 'error' };
  * the deadline, the caller's abort and an invalid reply all read as `error`; `{ rating: null }` reads as `unrated`.
  */
 export async function readRating(deps: RatingDeps, signal: AbortSignal): Promise<RatingRead> {
-  const origin = deps.origin, device = deps.deviceToken();
-  if (origin === null || !device || !deps.session() || signal.aborted) return ERROR;
-  try {
-    const body = await requestDeadline(async deadline => {
-      // One request signal for both the deadline and the caller; the caller's abort settles the read at once.
-      const request = new AbortController();
-      const stop = (): void => request.abort();
-      deadline.addEventListener('abort', stop, { once: true });
-      signal.addEventListener('abort', stop, { once: true });
-      const aborted = new Promise<never>((_, reject) => { request.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }); });
-      try {
-        return await Promise.race([aborted, (async () => {
-          const res = await deps.fetch(`${origin}${ROUTES.accountRating.path}`, {
-            method: ROUTES.accountRating.method, credentials: 'same-origin', cache: 'no-store', signal: request.signal,
-            headers: { Authorization: `Bearer ${device}` },
-          });
-          if (!res.ok) throw new Error(`rating request ${res.status}`);
-          return await res.json() as unknown;
-        })()]);
-      } finally {
-        signal.removeEventListener('abort', stop);
-      }
-    }, RATING_DEADLINE_MS);
-    if (!ROUTES.accountRating.res(body)) return ERROR;
-    return body.rating === null ? { state: 'unrated' } : { state: 'rated', rating: body.rating, provisional: body.provisional };
-  } catch {
-    return ERROR;
-  }
+  if (deps.api === null || !deps.session() || signal.aborted) return ERROR;
+  const res = await deps.api.send(ROUTES.accountRating, { signal });
+  if (res.kind !== 'ok' || !ROUTES.accountRating.res(res.body)) return ERROR;
+  return res.body.rating === null ? { state: 'unrated' } : { state: 'rated', rating: res.body.rating, provisional: res.body.provisional };
 }
 
 /** The rating port plus the hand-over from a rated result (#1449). */

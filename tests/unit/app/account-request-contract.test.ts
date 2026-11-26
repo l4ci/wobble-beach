@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLeaderboard } from '../../../src/app/leaderboard';
 import { createBoardEntry } from '../../../src/app/board-entry';
 import { createTicketClient } from '../../../src/app/online/match-ticket';
-import { createAccountRequests } from '../../../src/app/account-request';
+import { accountRequestsFor, createAccountRequests } from '../../../src/app/account-request';
 import type { Profile } from '../../../src/config/types';
 import type { AccountSession } from '../../../src/ui/contracts/account';
 import { createAccountService } from '../../../src/app/account-service';
@@ -254,6 +254,50 @@ describe('the adapter reply (#1435)', () => {
   });
 });
 
+describe('the credential modes (#1505)', () => {
+  const get = { method: 'GET', path: '/x' }, post = { method: 'POST', path: '/x' };
+  const sentWith = async (who: Rig['who'], route: { method: string; path: string }, opts: Parameters<ReturnType<typeof api>['send']>[1]) => {
+    const r = rig(undefined, who);
+    const reply = await api(r).send(route, opts);
+    return { reply, sent: r.sent.map(wireShape) };
+  };
+  const both = { session: SESSION, device: 'dev-1' }, noDevice = { session: SESSION, device: null }, guest = { session: null, device: 'dev-1' }, nobody = { session: null, device: null };
+
+  it('session alone: CSRF on a non-GET, no Bearer, refused without a session even with a device', async () => {
+    const auth = { session: 'required', device: 'none' } as const;
+    expect((await sentWith(noDevice, post, { auth })).sent[0].headers).toEqual([['X-CSRF-Token', 'csrf-1']]);
+    expect((await sentWith(both, get, { auth })).sent[0].headers).toEqual([]);
+    expect(await sentWith(guest, get, { auth })).toEqual({ reply: { kind: 'signed-out' }, sent: [] });
+  });
+  it('if held: the credential goes when there is one and its absence refuses nothing', async () => {
+    const auth = { session: 'if-held', device: 'if-held' } as const;
+    expect((await sentWith(both, post, { auth })).sent[0].headers).toEqual([['Authorization', 'Bearer dev-1'], ['X-CSRF-Token', 'csrf-1']]);
+    expect((await sentWith(nobody, post, { auth })).sent[0]).toMatchObject({ credentials: 'same-origin', cache: 'no-store', headers: [] });
+  });
+  it('none: a sign-in sends the cookie but neither token nor secret', async () => {
+    const auth = { session: 'none', device: 'none' } as const;
+    expect((await sentWith(both, post, { auth, body: { a: 1 } })).sent[0]).toMatchObject({ credentials: 'same-origin', body: '{"a":1}', headers: [['Content-Type', 'application/json']] });
+  });
+  it('public: no cookie and no credential, also when signed in', async () => {
+    expect((await sentWith(both, get, { auth: 'public' })).sent[0]).toMatchObject({ credentials: 'omit', cache: 'no-store', headers: [] });
+  });
+  it('query and extra headers; the adapter\'s own headers win', async () => {
+    const { sent } = await sentWith(both, post, { query: '?a=1', headers: { 'X-Wobble-Confirm': '1', 'X-CSRF-Token': 'forged' } });
+    expect(sent[0].url).toBe(`${ORIGIN}/x?a=1`);
+    expect(sent[0].headers).toEqual([['Authorization', 'Bearer dev-1'], ['X-CSRF-Token', 'csrf-1'], ['X-Wobble-Confirm', '1']]);
+  });
+  it('the caller\'s abort settles the reply at once as a failure and aborts the request', async () => {
+    const r = rig(['hang']), caller = new AbortController();
+    const reply = api(r).send(get, { signal: caller.signal });
+    caller.abort();
+    expect(await reply).toEqual({ kind: 'failed', status: 0, body: undefined, retryAfterMs: null });
+    expect(r.sent[0].init.signal!.aborted).toBe(true);
+    const before = rig();
+    expect(await api(before).send(get, { signal: caller.signal })).toEqual({ kind: 'failed', status: 0, body: undefined, retryAfterMs: null });
+    expect(before.sent).toEqual([]);
+  });
+});
+
 /**
  * #1505: the requests of the five modules that built their own request until then (account service, admin, account cloud,
  * rating, replay cloud), pinned end to end before the move and kept across it. Header order and the order of the
@@ -265,11 +309,12 @@ function wireShape(s: Sent) {
   return { url: s.url, method: s.init.method, credentials: s.init.credentials, cache: s.init.cache, body: s.init.body, signal: s.init.signal instanceof AbortSignal, headers };
 }
 const ADMIN_VIEW = { enabled: true, busy: false, pendingConfirmation: false, pendingDeletion: false, status: 'idle', session: { ...SESSION, isAdmin: true } } as const;
+const requests = (r: Rig) => accountRequestsFor({ origin: ORIGIN, fetch: r.fetch });
 const wire = {
-  accountService: (r: Rig, token: string | null = null) => createAccountService({ origin: ORIGIN, fetch: r.fetch, token, language: () => 'de', deviceToken: () => r.who.device, beforeDelete: async () => true, changed: () => {} }),
-  admin: (r: Rig) => createAdminService({ origin: ORIGIN, fetch: r.fetch, account: () => ADMIN_VIEW, refreshAccount: async () => {}, changed: () => {} }),
-  rating: (r: Rig) => (signal: AbortSignal) => readRating({ origin: ORIGIN, fetch: r.fetch, deviceToken: () => r.who.device, session: () => r.who.session }, signal),
-  replays: (r: Rig) => new ReplayCloud({ origin: ORIGIN, fetch: r.fetch, deviceToken: () => r.who.device }),
+  accountService: (r: Rig, token: string | null = null) => createAccountService({ requests: requests(r), token, language: () => 'de', deviceToken: () => r.who.device, beforeDelete: async () => true, changed: () => {} }),
+  admin: (r: Rig) => createAdminService({ api: api(r), account: () => ADMIN_VIEW, refreshAccount: async () => {}, changed: () => {} }),
+  rating: (r: Rig) => (signal: AbortSignal) => readRating({ api: api(r), session: () => r.who.session }, signal),
+  replays: (r: Rig) => new ReplayCloud({ requests: requests(r), deviceToken: () => r.who.device }),
   accountCloud: async (r: Rig) => {
     const data = new Map<string, string>([[KEYS.syncToken, 'dev-1']]);
     const kv: KeyValueStore = { get: k => data.get(k) ?? null, set: (k, v) => { data.set(k, v); }, remove: k => { data.delete(k); } };
@@ -277,7 +322,7 @@ const wire = {
     await guest.initializeInputs({ hasFine: true, hasCoarse: false, hasTilt: false });
     return createAccountCloud({
       guest: { repo: guest, pause: async () => {}, start: async () => {} } as never, kv, exclusive: fn => fn(), genId: () => 'id',
-      origin: ORIGIN, fetch: r.fetch, schedule: () => {}, canApplyIncoming: () => true, canReloadNow: () => true,
+      requests: requests(r), schedule: () => {}, canApplyIncoming: () => true, canReloadNow: () => true,
       onAccountStoreWrite: () => {}, onCollectionChanged: () => true, changed: () => {},
     });
   },
@@ -727,7 +772,7 @@ describe('requests of today (#1505)', () => {
         },
         {
           "body": undefined,
-          "cache": undefined,
+          "cache": "no-store",
           "credentials": "same-origin",
           "headers": [
             [

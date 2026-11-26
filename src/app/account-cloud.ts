@@ -6,7 +6,7 @@ import type { KeyValueStore } from '../storage/kv-repository';
 import type { Cloud } from './cloud';
 import type { AccountSaveView, AccountSaveConflict, AccountSaveActions } from '../ui/contracts/account';
 import { guestImportNoteOf } from './account-service';
-import { requestDeadline } from './request-deadline';
+import type { AccountReply, AccountRequestsFor } from './account-request';
 import * as schedule from './account-schedule';
 import { DEFAULT_RETRY_AFTER_MS, IDLE_MS, MAX_BACKOFF_MS, refreshFailureStatus, type ScheduleState } from './account-schedule';
 
@@ -15,7 +15,8 @@ type Version = AccountSave;
 type Candidates = AccountSaveCandidates;
 interface Deps {
   guest: Cloud; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string;
-  origin: string; fetch: typeof fetch; schedule(ms: number, fn: () => void): void;
+  /** The account adapter, bound here to this cloud's own session and device secret. */
+  requests: AccountRequestsFor; schedule(ms: number, fn: () => void): void;
   canApplyIncoming(): boolean;
   /** True while the tab is in the background. Absent: never hidden (tests, non-browser hosts). */
   hidden?(): boolean;
@@ -39,9 +40,9 @@ export interface AccountCloud extends AccountSaveActions {
 }
 class LocalCommitError extends Error {}
 class ApiError extends Error { constructor(readonly status: number, readonly retryAfterMs = 0) { super('account save request'); } }
-const retryAfterMs = (res: Response): number => {
-  const v = Number(res.headers?.get('Retry-After'));
-  return Number.isFinite(v) && v > 0 ? Math.min(v * 1000, MAX_BACKOFF_MS) : DEFAULT_RETRY_AFTER_MS;
+const retryAfterMs = (res: AccountReply): number => {
+  const after = res.kind === 'unauthorized' || res.kind === 'failed' ? res.retryAfterMs : null;
+  return after === null ? DEFAULT_RETRY_AFTER_MS : Math.min(after, MAX_BACKOFF_MS);
 };
 const versionOf = (raw: unknown, empty = false): Version => {
   if (!raw || typeof raw !== 'object') throw new Error('invalid collection response');
@@ -67,6 +68,8 @@ export function createAccountCloud(d: Deps): AccountCloud {
    */
   let conflict: AccountSaveConflict | null = null;
   let pending: { kind: 'account'; remote: Candidates; local: LocalCapture; other?: Version['collection']; connection: number } | { kind: 'tab'; id: string; generation: number; connection: number } | null = null;
+  // Bound to the session and device secret this cloud holds, which can differ from the stored one (a new device's secret).
+  const api = d.requests({ identity: () => session, deviceToken: () => token });
   const repo = new AccountRepository({ guest: d.guest.repo, kv: d.kv, exclusive: d.exclusive, genId: d.genId, onWrite: () => { arm(300); } });
   try { if (accountCloudState(d.kv).disabled) status = 'disabled'; } catch { status = 'local-error'; }
   const view: AccountSaveView = {
@@ -126,17 +129,13 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   async function call<T>(route: { method: string; path: string; res: (v: unknown) => v is T }, body?: unknown, query = ''): Promise<T> {
     if (!session || !token) throw new Error('no account device');
-    const identity = session, secret = token, requestScope = repo.scope, requestEpoch = repo.epoch, requestConnection = connection;
-    const { res, data } = await requestDeadline(async signal => {
-      const res = await d.fetch(`${d.origin}${route.path}${query}`, {
-        method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
-        headers: { Authorization: `Bearer ${secret}`, ...(route.method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': identity.csrfToken } : {}) },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      });
-      return { res, data: res.ok ? await res.json() as unknown : null };
-    }, 15_000);
+    const requestScope = repo.scope, requestEpoch = repo.epoch, requestConnection = connection;
+    const reply = await api.send(route, { query, ...(body !== undefined ? { body } : {}) });
+    // Nothing came back (network, deadline) or nothing was sent: a plain failure, not an API status.
+    if (reply.kind === 'signed-out' || reply.status === 0) throw new Error('account save request');
+    const res = { status: reply.status, ok: reply.kind === 'ok' }, data = reply.kind === 'ok' ? reply.body : null;
     if (res.status === 410 && requestConnection === connection) await deletionAnswered({ scope: requestScope, epoch: requestEpoch });
-    if (!res.ok) throw new ApiError(res.status, res.status === 429 ? retryAfterMs(res) : 0);
+    if (!res.ok) throw new ApiError(res.status, res.status === 429 ? retryAfterMs(reply) : 0);
     if (!route.res(data)) throw new Error('invalid account save response');
     // Every call is a save route. An unchanged poll carries no save and keeps what the last full reply said.
     if (requestConnection === connection && !(data && typeof data === 'object' && 'unchanged' in data)) economyNote = { live: guestImportNoteOf(data), connection };
@@ -359,15 +358,13 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   async function newDevice(): Promise<void> {
     if (busy || !session) return;
-    const identity = session, c = connection; busy = true; changed();
+    const c = connection; busy = true; changed();
     try {
-      const secret = await requestDeadline(async signal => {
-        const res = await d.fetch(`${d.origin}${ROUTES.deviceCreate.path}`, { method: ROUTES.deviceCreate.method, credentials: 'same-origin', signal, headers: { 'X-CSRF-Token': identity.csrfToken } });
-        if (!res.ok) throw new Error('device registration');
-        const raw = await res.json() as unknown;
-        if (!ROUTES.deviceCreate.res(raw)) throw new Error('device response');
-        return raw.secret;
-      }, 15_000);
+      // Session alone: the device is what this request creates. Never cached (#1505).
+      const reply = await api.send(ROUTES.deviceCreate, { auth: { session: 'required', device: 'none' } });
+      if (reply.kind !== 'ok') throw new Error('device registration');
+      if (!ROUTES.deviceCreate.res(reply.body)) throw new Error('device response');
+      const secret = reply.body.secret;
       if (c === connection) { token = secret; reactivating = accountCloudState(d.kv).disabled; }
     } catch { if (c === connection) status = 'error'; }
     finally { busy = false; changed(); }

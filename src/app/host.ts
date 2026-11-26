@@ -11,6 +11,7 @@ import { toast } from '../ui/components/toast';
 import { t } from '../i18n';
 import { setupCloud } from './cloud';
 import { createAccountCloud } from './account-cloud';
+import { accountRequestsFor } from './account-request';
 import { applyLanguage } from './language';
 import { browserTabs, onAccountStoreWrite } from './tabs';
 import { ReplayStore } from '../storage/replay-store';
@@ -41,7 +42,7 @@ export async function createHost() {
   const inIdleMenu = (): boolean => isIdleMenu(S.match.phase) && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(onlineView(S).phase);
   const accountCloud = apiOrigin && tabs ? createAccountCloud({
     guest: guestCloud, kv: localStorageKv(), exclusive: tabs.exclusive, genId: () => newId(mathRng),
-    origin: apiOrigin, fetch: (...args) => globalThis.fetch(...args),
+    requests: accountRequestsFor({ origin: apiOrigin, fetch: (...args) => globalThis.fetch(...args) }),
     schedule: (ms, fn) => { setTimeout(fn, ms); },
     hidden: () => document.hidden,
     canApplyIncoming: () => isIdleMenu(S.match.phase) && S.tour.stage !== 'running',

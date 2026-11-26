@@ -4,7 +4,8 @@ import { createAdminService } from '../../../src/app/admin-service';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
 import { ReplayService } from '../../../src/app/replay-service';
 import { ReplayStore } from '../../../src/storage/replay-store';
-import { client, json, server } from './support/account-server';
+import { client, server } from './support/account-server';
+import { memoryAccount, replyOf } from './memory-account';
 
 /**
  * Lifecycle of the account identity through the public services and a fake server: sign in, handover, sign out,
@@ -16,18 +17,17 @@ async function rig() {
   const c = await client(s);
   const events: string[] = [];
   const hooks = { lose: null as string | null, afterReply: null as ((path: string) => void) | null };
-  const fetch: typeof globalThis.fetch = async (url, init) => {
-    const path = String(url).replace('/api', '');
-    if (path === '/account/delete') events.push(`fence:${c.cloud.repo.root().disabled ? 'durable' : 'missing'}`);
-    events.push(`${init?.method ?? 'GET'} ${path}`);
-    if (path === hooks.lose) throw new Error('response lost');
-    const res = await s.fetch(url, init);
-    hooks.afterReply?.(path);
+  const mem = memoryAccount(async req => {
+    if (req.path === '/account/delete') events.push(`fence:${c.cloud.repo.root().disabled ? 'durable' : 'missing'}`);
+    events.push(`${req.method} ${req.path}`);
+    if (req.path === hooks.lose) return replyOf(0);
+    const res = await s.answer(req);
+    hooks.afterReply?.(req.path);
     return res;
-  };
+  });
   const values = new Map<string, string>();
   const replayService = new ReplayService(new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } }));
-  const replayCloud = new ReplayCloud({ origin: '/api', fetch, deviceToken: () => c.cloud.deviceSecret() });
+  const replayCloud = new ReplayCloud({ requests: mem.for, deviceToken: () => c.cloud.deviceSecret() });
   const connectReplay = replayCloud.connect.bind(replayCloud);
   replayCloud.connect = identity => { events.push(`replay-cloud:${identity?.accountId ?? 'guest'}`); connectReplay(identity); };
   replayService.setCloud(replayCloud);
@@ -35,8 +35,8 @@ async function rig() {
   const signOut = c.cloud.signOut.bind(c.cloud);
   c.cloud.signOut = async () => { events.push('cloud:signOut'); await signOut(); };
   // Registers through the same function as wire(): views first, then replays, then the cloud.
-  const service = createIdentity({ origin: '/api', fetch, cloud: c.cloud });
-  const admin = createAdminService({ origin: '/api', fetch, account: () => service.view, refreshAccount: () => service.refresh(), changed() {} });
+  const service = createIdentity({ requests: mem.for, cloud: c.cloud });
+  const admin = createAdminService({ api: mem.for({ identity: () => service.view.session, deviceToken: () => c.cloud.deviceSecret() }), account: () => service.view, refreshAccount: () => service.refresh(), changed() {} });
   bindIdentityConsumers(service, {
     profile: () => events.push(`profile:${service.view.status}${service.view.busy ? '*' : ''}`),
     admin: () => { admin.syncAuth(); events.push(`admin:${admin.view.allowed ? 'allowed' : 'no'}`); },
@@ -245,7 +245,7 @@ describe('account identity lifecycle', () => {
     r.s.web.deleted = true; r.take();
     const before = r.s.log.length;
     await r.service.refresh(); await r.settle();
-    expect(r.s.log.slice(before).find(e => e.path === '/account')?.init.headers).toMatchObject({ Authorization: 'Bearer device' });
+    expect(r.s.log.slice(before).find(e => e.path === '/account')?.device).toBe('device');
     expect(r.take()).toMatchInlineSnapshot(`
       [
         "profile:idle*",
@@ -298,7 +298,7 @@ describe('account identity lifecycle', () => {
     expect(r.service.view.pendingDeletion).toBe(true);
     expect(r.take().filter(e => e.startsWith('POST'))).toEqual([]);
     await r.service.confirmDeletion();
-    expect(r.s.log.at(-1)).toMatchObject({ path: '/account/delete', body: { token: 'delete-secret', confirm: true }, init: { headers: { 'X-CSRF-Token': 'csrf' } } });
+    expect(r.s.log.at(-1)).toMatchObject({ path: '/account/delete', body: { token: 'delete-secret', confirm: true }, auth: { session: 'required', device: 'if-held' } });
   });
 
   it('refuses deletion when the fence cannot be made durable, keeping grant, session and cloud', async () => {
@@ -328,7 +328,7 @@ describe('account identity lifecycle', () => {
     r.s.web.deleted = true;
     r.hooks.afterReply = path => { if (path === '/account') r.c.kv.set('bv.sync.token', 'newer-device'); };
     await r.service.refresh(); await r.settle();
-    expect(r.s.log[0].init.headers).toMatchObject({ Authorization: 'Bearer device' });
+    expect(r.s.log[0].device).toBe('device');
     expect(r.service.view).toMatchObject({ session: null, status: 'error' });
     expect(r.c.cloud.repo.root().disabled).toBeFalsy();
   });
@@ -347,7 +347,7 @@ describe('account identity lifecycle', () => {
     const r = await rig();
     await r.service.refresh(); await signIn(r);
     await r.service.logout(); await r.settle(); r.take();
-    const reloaded = createIdentity({ origin: '/api', fetch: r.s.fetch, cloud: r.c.cloud });
+    const reloaded = createIdentity({ requests: r.s.requests, cloud: r.c.cloud });
     expect(reloaded.view.status).toBe('signed-out');
     await reloaded.refresh();
     expect(reloaded.view.status).toBe('signed-out');
@@ -379,19 +379,15 @@ describe('account identity at boot with a linked account on disk', () => {
     const envelope = c.cloud.repo.root().accounts.a;
     expect(envelope.dirty).toBe(true);
     c.reboot();
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementationOnce(async () => {
-      if (failure === 'network failure') throw new Error('offline');
-      if (failure === 'timeout') return new Promise<Response>(() => {});
-      return json({}, Number(failure));
-    }).mockResolvedValueOnce(json({ status: 'sent' }, 202));
+    // The adapter owns the deadline: a network failure and a late reply both reach the identity as status 0.
+    const answer = vi.fn<Parameters<typeof memoryAccount>[0]>().mockImplementationOnce(async () => (
+      failure === 'network failure' || failure === 'timeout' ? replyOf(0) : replyOf(Number(failure), {})
+    )).mockResolvedValueOnce(replyOf(202, { status: 'sent' }));
     const signOut = vi.spyOn(c.cloud, 'signOut');
-    const identity = createIdentity({ origin: '/api', fetch, cloud: c.cloud, timeoutMs: 10 });
+    const identity = createIdentity({ requests: memoryAccount(answer).for, cloud: c.cloud });
     identity.subscribe(who => c.cloud.connect(who));
-    vi.useFakeTimers();
-    try {
-      const refresh = identity.refresh();
-      if (failure === 'timeout') await vi.advanceTimersByTimeAsync(10);
-      await refresh; await c.cloud.hold();
+    {
+      await identity.refresh(); await c.cloud.hold();
       expect(identity.view.status).toBe(status);
       await identity.requestLink('player@example.com'); await identity.settled();
       expect(identity.view.status).toBe('sent');
@@ -399,7 +395,7 @@ describe('account identity at boot with a linked account on disk', () => {
       expect(c.cloud.repo.root().accounts.a).toEqual(envelope);
       expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Unsynced progress');
       expect(signOut).not.toHaveBeenCalled();
-    } finally { vi.useRealTimers(); }
+    }
   });
 
   it('a confirmed 401 wipes the account envelope and shows the signed-out notice over the unchanged guest save', async () => {
@@ -408,7 +404,7 @@ describe('account identity at boot with a linked account on disk', () => {
     const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Unsynced account';
     await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
     c.reboot();
-    const identity = createIdentity({ origin: '/api', fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(json({}, 401)), cloud: c.cloud });
+    const identity = createIdentity({ requests: memoryAccount(async () => replyOf(401, {})).for, cloud: c.cloud });
     await identity.refresh();
     expect(identity.view).toMatchObject({ session: null, status: 'signed-out' });
     expect(c.cloud.repo.scope).toBeNull();

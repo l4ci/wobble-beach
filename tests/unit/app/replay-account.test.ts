@@ -4,6 +4,7 @@ import { ReplayStore } from '../../../src/storage/replay-store';
 import { encodeReplay } from '../../../src/storage/replay-codec';
 import { ReplayCloud, ReplayRequestError } from '../../../src/app/replay-cloud';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { memoryAccount, replyOf } from './memory-account';
 const identity = { accountId: 'account-a', csrfToken: 'csrf' };
 const make = (id: string, createdAt = Number(id)) => encodeReplay({ seed: 1, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames: [] }, {
   id, createdAt, names: ['A', 'B'], skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }], faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['a', 'b'], ['c', 'd']], ballStyle: 0, build: 'test', marks: [], finalChecksum: 0, score: [0, 0], sets: [0, 0],
@@ -65,21 +66,19 @@ it('does not upload another account pending entries or publish a late list after
 
 it.each(['5xx', 'network'] as const)('retains the finished match after a %s upload failure, retries on open and clears on 200', async failure => {
   const f = setup(); let offline = true;
-  const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') {
-      if (offline) { if (failure === 'network') throw new Error('offline'); return new Response(null, { status: 503 }); }
-      return new Response('{}', { status: 200 });
-    }
-    return new Response(JSON.stringify({ replays: [] }), { status: 200 });
+  const mem = memoryAccount(req => {
+    if (req.method === 'PUT') return offline ? replyOf(failure === 'network' ? 0 : 503) : replyOf(200, {});
+    return replyOf(200, { replays: [] });
   });
-  f.service.setCloud(new ReplayCloud({ origin: '/api', fetch: fetch as typeof globalThis.fetch, deviceToken: () => 'device' }));
+  const puts = () => mem.requests.filter(r => r.method === 'PUT');
+  f.service.setCloud(new ReplayCloud({ requests: mem.for, deviceToken: () => 'device' }));
   expect(f.service.onMatchEnd(make('1'))).toBe(true);
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(mem.requests).toHaveLength(1));
   expect(f.store.pending(identity.accountId)).toEqual(['1']); expect(f.store.load('1')).not.toBeNull();
-  expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', headers: { 'X-CSRF-Token': 'csrf' } });
+  expect(mem.requests[0]).toMatchObject({ method: 'PUT', device: 'device' });
   offline = false; await f.service.refresh();
   expect(f.store.pending(identity.accountId)).toEqual([]); expect(f.store.load('1')).not.toBeNull();
-  expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(2);
+  expect(puts()).toHaveLength(2);
 });
 
 it('keeps corrupt remote documents listed as unplayable and deletable', async () => {
