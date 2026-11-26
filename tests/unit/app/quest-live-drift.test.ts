@@ -28,13 +28,18 @@ const current = (s: QuestState): QuestInstance[] => [...s.daily.quests, ...s.wee
 
 type Rig = Awaited<ReturnType<typeof economyRig>>;
 /** `name` signed in with the one profile `PID`, its stats document holding `quests`: what the client stored before the switch. */
-async function holder(r: Rig, name: string, quests: QuestState): Promise<Held> {
+async function holder(r: Rig, name: string, quests: QuestState, also: string[] = []): Promise<Held> {
   const a = await r.signIn(name);
   const id = ((await r.app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json() as { accountId: string }).accountId;
   const read = await r.app.inject({ method: 'GET', url: ROUTES.accountSavesRead.path, headers: a.headers });
   const st = newProfileStats();
   st.quests = quests;
   const docs = [{ key: `profile:${PID}`, body: profileBody(PID), updatedAt: r.now() }, { key: `stats:${PID}`, body: JSON.parse(encodeStats(st)) as unknown, updatedAt: r.now() }];
+  for (const id of also) {
+    const other = newProfileStats();
+    other.quests = activateQuests(undefined, { profileId: id, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+    docs.push({ key: `profile:${id}`, body: profileBody(id), updatedAt: r.now() }, { key: `stats:${id}`, body: JSON.parse(encodeStats(other)) as unknown, updatedAt: r.now() });
+  }
   const sel = await r.app.inject({ method: 'POST', url: ROUTES.accountSavesSelect.path, headers: { ...a.headers, 'content-type': 'application/json' },
     payload: JSON.stringify({ local: docs, accountRevision: 0, deviceRevision: (read.json() as { device: { revision: number } }).device.revision, choice: 'local' }) });
   expect(sel.statusCode).toBe(200);
@@ -49,10 +54,11 @@ async function play(r: Rig, a: Held): Promise<{ ticket: MatchTicket; verdict: Ex
 }
 
 /** The economy of `a` as the wiring builds it; `session` null: a guest. */
-function economyOf(r: Rig, a: Held, over: { session?: boolean; online?: () => boolean } = {}): EconomyService {
+function economyOf(r: Rig, a: Held, over: { session?: boolean; online?: () => boolean; visits?: string[] } = {}): EconomyService {
   let n = 0;
+  const f = fetchVia(r.app, a, { fail: (url, method) => { if (method === 'POST' && url.endsWith(ROUTES.questVisit.path)) over.visits?.push(url); return null; } });
   return createEconomyService({
-    kv: memory(), api: economyApi(fetchVia(r.app, a), a), online: over.online ?? (() => true), newRequestId: () => `req${++n}`,
+    kv: memory(), api: economyApi(f, a), online: over.online ?? (() => true), newRequestId: () => `req${++n}`, now: r.now, zone: () => ZONE,
     session: () => (over.session === false ? null : { accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => undefined, pending: () => 0,
   });
 }
@@ -189,3 +195,62 @@ describe('1549 quest service with server-owned quests', () => {
   });
 });
 
+describe('1549 review: the visit and a new day', () => {
+  const DAY = 86_400_000;
+  const fresh = (r: Rig) => activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+
+  it('sends one visit per activation: one at the start whatever asks, none on a return the same day, one the next day and one on a profile switch', async () => {
+    const r = await economyRig({ economyLive: true, startAt: THURSDAY });
+    const a = await holder(r, 'counted', fresh(r), ['p2']), visits: string[] = [];
+    const economy = economyOf(r, a, { visits });
+    // The start: the quest activation, the profile's activation and the sign-in each ask at once.
+    await Promise.all([economy.visit(PID), economy.visit(PID), economy.visit(PID)]);
+    expect(visits, 'expected one visit at the start').toHaveLength(1);
+    await economy.visit(PID);
+    expect(visits, 'expected no second visit on a return to the tab the same day').toHaveLength(1);
+    r.advance(DAY);
+    await economy.visit(PID);
+    expect(visits, 'expected one visit on a return the next day').toHaveLength(2);
+    await economy.visit('p2');
+    expect(visits, 'expected one visit for the profile switched to').toHaveLength(3);
+  });
+
+  it('a new day that began offline: the read once online sends the visit and shows the current quests, not loading', async () => {
+    const r = await economyRig({ economyLive: true, startAt: THURSDAY });
+    const a = await holder(r, 'offline-day', fresh(r));
+    let online = true;
+    const visits: string[] = [], economy = economyOf(r, a, { online: () => online, visits }), quests = clientOf(r, fresh(r), economy);
+    await economy.visit(PID);
+    expect(quests.view(PID).state?.daily.key).toBe('2026-11-19');
+    r.advance(DAY);
+    online = false;
+    await economy.visit(PID);
+    expect(quests.view(PID).status, 'expected yesterday\'s server state to show as loading while offline').toBe('loading');
+    online = true;
+    await economy.refresh(PID);   // the `online` listener and the offline retry read this way
+    expect(visits).toHaveLength(2);
+    expect(quests.view(PID).state?.daily.key).toBe('2026-11-20');
+  });
+
+  it('a new day with the tab open: the clock tells the economy, which draws and reads the current quests', async () => {
+    const r = await economyRig({ economyLive: true, startAt: Date.UTC(2026, 10, 19, 22, 50) });
+    const a = await holder(r, 'midnight', fresh(r));
+    const visits: string[] = [], economy = economyOf(r, a, { visits }), timers: (() => void)[] = [];
+    const stats = newProfileStats();
+    stats.quests = fresh(r);
+    let told: Promise<void> = Promise.resolve();
+    const quests = createQuestService({
+      getStats: id => (id === PID ? stats : undefined), inventory: () => inventory, activeProfileId: () => PID, now: r.now, zone: () => ZONE,
+      saveStats: async () => ({ ok: true }), schedule: (_ms, run) => { timers.push(run); return () => undefined; }, reportSave: () => undefined,
+      server: id => economy.quests(id), periodChanged: id => { told = economy.visit(id); },
+    });
+    await economy.visit(PID);
+    await quests.activate(PID, true);
+    expect(quests.view(PID).state?.daily.key).toBe('2026-11-19');
+    r.advance(20 * 60_000);   // past midnight in Berlin
+    timers.at(-1)!();
+    await told;
+    expect(visits).toHaveLength(2);
+    expect(quests.view(PID).state?.daily.key).toBe('2026-11-20');
+  });
+});
