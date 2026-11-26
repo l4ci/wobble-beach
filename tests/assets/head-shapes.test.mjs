@@ -15,7 +15,7 @@ test('head shapes keep their pixels, one outline and the expected peaks; sheet c
 });
 
 // Reuse the head-shape listener slot after the silhouette check above has closed.
-test('five head items meet the head and clear default and large eyes', () => {
+test('five head items retain the approved shapes and placement', () => {
   const r = spawnSync(process.execPath, ['--test', 'tests/assets/head-fit.mjs'], {
     encoding: 'utf8',
     env: { ...process.env, ROTA_PORT_BASE: String(assetPort('head-shapes')) },

@@ -14,18 +14,18 @@ export const aviatorcap: SkinPart = {
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);
-    ctx.translate(0, 3);
+    ctx.translate(0, 2);
     // Haube, hinten tiefer als vorne
     ctx.beginPath(); ctx.moveTo(-24, 11); ctx.bezierCurveTo(-26, -9, -12, -14, 1, -14); ctx.bezierCurveTo(15, -14, 25, -8, 25, 7);
-    ctx.quadraticCurveTo(23, 6.75, 20, 5.75); ctx.quadraticCurveTo(9, -6, -6, 6); ctx.quadraticCurveTo(-15, 12, -24, 11); ctx.closePath();
+    ctx.quadraticCurveTo(9, 3, -6, 8); ctx.quadraticCurveTo(-15, 12, -24, 11); ctx.closePath();
     fillStroke(ctx, fill, edge);
     ctx.lineWidth = 1.1;
     ctx.beginPath(); ctx.moveTo(1, -14); ctx.quadraticCurveTo(-1, -10, -2, -6); ctx.moveTo(-13, -11); ctx.quadraticCurveTo(-17, -4, -18, 4); ctx.stroke();
     // Ohrenklappe an der Kopfseite
     ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-10, 6); ctx.lineTo(-18, 5); ctx.quadraticCurveTo(-21, 11, -16, 14); ctx.quadraticCurveTo(-9, 14.5, -10, 11); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(-18, 5); ctx.quadraticCurveTo(-21, 12, -16, 16); ctx.quadraticCurveTo(-9, 16.5, -6, 11); ctx.closePath();
     fillStroke(ctx, fill, edge);
-    ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-12, 8); ctx.quadraticCurveTo(-17, 8, -15, 12); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-8, 8); ctx.quadraticCurveTo(-17, 8, -15, 13.5); ctx.stroke();
     // Brillenband
     ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(-24, 2); ctx.quadraticCurveTo(0, -8, 25, -1); ctx.lineTo(25, 2.5); ctx.quadraticCurveTo(0, -4.5, -24, 5.5); ctx.closePath();

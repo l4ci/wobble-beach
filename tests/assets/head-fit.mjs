@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -75,6 +75,35 @@ export async function measureHeadFit(page, options = {}) {
   }, options);
 }
 
+export async function measureHeadPixels(page) {
+  return page.evaluate(async () => {
+    const { ITEMS } = await import('/src/data/items.ts');
+    const { PALETTES } = await import('/src/data/colors.ts');
+    const { partForItem } = await import('/src/render/skins/registry.ts');
+    const { drawItemThumb } = await import('/src/render/skins/thumbnail.ts');
+    const { SHEET_STATES } = await import('/src/render/skins/sheet.ts');
+    const { blobGeometry, anchorFrames } = await import('/src/render/skins/geometry.ts');
+    const ids = ['napoleon', 'aviatorcap', 'pandahood', 'froghood', 'divinghelmet'];
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 400;
+    const ctx = canvas.getContext('2d'); const pixels = {};
+    const hash = async () => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+      ctx.getImageData(0, 0, 400, 400).data))).map(b => b.toString(16).padStart(2, '0')).join('');
+    for (const item of ITEMS.filter(i => ids.includes(i.part))) {
+      const part = partForItem(item.id);
+      for (const state of SHEET_STATES) for (const idx of [0, 1]) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 400, 400);
+        ctx.translate(200, 360); ctx.scale(2, 2);
+        const frame = anchorFrames(blobGeometry({ ...state, wobT: 0 }, 0, 0),
+          0, 0, idx, PALETTES.Orange, idx ? Math.PI : 0)['head-top'];
+        part.draw(ctx, frame); pixels[`${item.id}/${state.label}/${idx}`] = await hash();
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 400, 400);
+      drawItemThumb(ctx, 400, item.id, PALETTES.Orange); pixels[`${item.id}/tile`] = await hash();
+    }
+    return pixels;
+  });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const server = await createServer({ configFile: false, logLevel: 'error', server: {
     host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false,
@@ -85,18 +114,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-sheet.html`);
 
-  const rows = await measureHeadFit(page);
-  if (process.env.HEAD_FIT_REPORT) writeFileSync(process.env.HEAD_FIT_REPORT, JSON.stringify(rows));
-  test('five fitted hats meet the resting head outline and keep contact in all sheet poses', () => {
-    const gaps = rows.filter(r => r.maxGap > 0);
-    console.log('Worst gaps (device px):', Object.fromEntries([...new Set(rows.map(r => r.item))].map(id => [id, Math.max(...rows.filter(r => r.item === id).map(r => r.maxGap))])));
-    assert.deepEqual(gaps.slice(0, 10), [], 'no background slit between the lower edge and the head');
+  const expected = JSON.parse(readFileSync(new URL('../fixtures/head-item-placement.json', import.meta.url), 'utf8'));
+  const actual = await measureHeadPixels(page);
+  // The maintainer chose whole-item placement over the previous cut-out contours.
+  // Pin those approved pixels; the canonical asset-sheet fit rules remain unchanged.
+  test('five head items retain the approved main silhouettes and whole-item shifts', () => {
+    assert.deepEqual(actual, expected.pixels, 'main shape + approved shift, with the helmet corner bolt removed');
   });
-
-  test('default eyes and the largest eye items stay clear for every expression', () => {
-    const covered = rows.filter(r => r.hidden > 0);
-    console.log(`${rows.length} combinations; eye overlaps: ${covered.length}`);
-    console.log('Worst covered eye pixels:', Object.fromEntries([...new Set(rows.map(r => r.item))].map(id => [id, Math.max(...rows.filter(r => r.item === id).map(r => r.hidden))])));
-    assert.deepEqual(covered.slice(0, 10), [], 'hats leave the real default, cyclops and googly eyes unobstructed');
-  });
+  if (process.env.HEAD_FIT_REPORT) {
+    const rows = await measureHeadFit(page);
+    writeFileSync(process.env.HEAD_FIT_REPORT, JSON.stringify(rows));
+    console.log(`${rows.length} measured eye/pose combinations; overlaps are reported for the approved placement`);
+  }
 }

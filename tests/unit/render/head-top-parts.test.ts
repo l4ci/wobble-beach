@@ -29,12 +29,11 @@ function frameMatrix(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void
   return first;
 }
 
-/** A part may position its drawing locally while keeping the shared head transform. */
-function localOrigin(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void): [number, number] {
-  const m = frameMatrix(draw, { x: 0, y: 0, scale: 1, rot: 0, facing: 1, gaze: 0,
-    palette: PALETTES.Orange, bodyScale: { x: 1, y: 1 } })!;
-  return [m[4], m[5]];
-}
+// Maintainer choice: #1573 decision 7198524834. These local origins are product values.
+const APPROVED_LOCAL_ORIGINS: Readonly<Partial<Record<string, [number, number]>>> = {
+  napoleon: [0, 4], aviatorcap: [0, 2], pandahood: [0, 4], froghood: [0, 4], divinghelmet: [0, 1],
+};
+const localOrigin = (id: string): [number, number] => APPROVED_LOCAL_ORIGINS[id] ?? [0, 0];
 
 /** T(anchor) · S(sx, sy) · R(tilt) · M(mirror) · T(local drawing origin). */
 function expected(f: PartFrame, sx: number, sy: number, mirror: number, [x, y]: [number, number]): Mat {
@@ -66,7 +65,7 @@ describe.each([
       for (const draw of [part.draw, part.drawBehind].filter(d => d !== undefined)) {
         const m = frameMatrix(draw.bind(part), f);
         expect(m, `${id} draws nothing at its frame depth`).toBeDefined();
-        const origin = localOrigin(draw.bind(part));
+        const origin = localOrigin(id);
         // Either the facing mirror (directed parts) or none (symmetric parts such as crown).
         const ok = closeTo(m!, expected(f, sx, sy, f.facing, origin)) || closeTo(m!, expected(f, sx, sy, 1, origin));
         expect(ok, `${id} wob=${wob} sway=${sway} idx=${idx}: ${m!.map(v => v.toFixed(4)).join(',')}`).toBe(true);
@@ -77,7 +76,7 @@ describe.each([
   it.each(ids)('%s keeps its local drawing origin on a scalar frame', id => {
     const f: PartFrame = { x: 17, y: 39, scale: 0.7, rot: 0.3, palette: PALETTES.Orange, gaze: 0, facing: -1 };
     const m = frameMatrix(PARTS[id].draw.bind(PARTS[id]), f)!;
-    const origin = localOrigin(PARTS[id].draw.bind(PARTS[id]));
+    const origin = localOrigin(id);
     expect(closeTo(m, expected(f, f.scale, f.scale, -1, origin)) || closeTo(m, expected(f, f.scale, f.scale, 1, origin))).toBe(true);
   });
 });

@@ -18,7 +18,7 @@ export const froghood: SkinPart = {
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
-    ctx.translate(0, 3);
+    ctx.translate(0, 4);
     const fill = tintFill(ctx, f.tint, FILL, [-27, -21, 27, 15]);
     // Glubschaugen hinter der Kuppel
     for (const [x, y, r] of EYES) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fillStroke(ctx, fill, edge); }
@@ -26,12 +26,12 @@ export const froghood: SkinPart = {
     ctx.beginPath(); ctx.moveTo(-24, 14);
     ctx.bezierCurveTo(-28, -6, -12, -12, 3, -12);
     ctx.bezierCurveTo(18, -12, 27, -4, 26, 8);
-    ctx.quadraticCurveTo(23, 6.5, 20, 5.5); ctx.quadraticCurveTo(9, -6, -6, 6);
+    ctx.quadraticCurveTo(10, 3, -6, 8);
     ctx.quadraticCurveTo(-14, 14, -24, 14); ctx.closePath();
     fillStroke(ctx, fill, edge);
     // Saum der Gesichtsöffnung
     ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(24.5, 4.5); ctx.quadraticCurveTo(10, -4, -4, 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(24.5, 4.5); ctx.quadraticCurveTo(10, 0, -4, 5); ctx.stroke();
     // Augäpfel mit Pupillen, Blick nach vorne
     for (const [x, y, r] of EYES) {
       ctx.beginPath(); ctx.arc(x, y - 1, r * 0.62, 0, Math.PI * 2);
