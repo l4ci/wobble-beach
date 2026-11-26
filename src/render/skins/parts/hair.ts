@@ -50,6 +50,7 @@ export const curls: SkinPart = {
   ...hair('curls', true, (ctx, fill, edge) => {
     curlRow(ctx, fill, edge, [[-19, 7, 6], [-12, 0, 6], [-4, -3.5, 5.7], [4, -2, 5.1]]);
   }),
+  headShape: HEAD_SHAPES.plain,
   drawBehind(ctx, f) {
     beginHat(ctx, f, true, 1.6);
     curlRow(ctx, f.tint?.fill ?? HAIR_BASE.fill, f.tint?.edge ?? HAIR_BASE.edge, [[12, 1.5, 4.4], [18, 7, 3.8]]);
@@ -57,13 +58,9 @@ export const curls: SkinPart = {
   },
 };
 
-/** Irokese: diagonal crest and attached, asymmetric temple stubble on a smooth crown. */
+/** Irokese: one diagonal centre crest on a smooth crown. */
 export const mohawk: SkinPart = {
   ...hair('mohawk', true, (ctx, fill, edge) => {
-    ctx.beginPath(); ctx.moveTo(-18, 7); ctx.bezierCurveTo(-22, 9, -24, 14, -21, 16);
-    ctx.quadraticCurveTo(-18, 14, -18, 11); ctx.closePath(); fillStroke(ctx, fill, edge);
-    ctx.beginPath(); ctx.moveTo(16, 7); ctx.quadraticCurveTo(21, 9, 20, 14);
-    ctx.quadraticCurveTo(17, 13, 16, 10); ctx.closePath(); fillStroke(ctx, fill, edge);
     ctx.beginPath(); ctx.moveTo(-12, 5); ctx.lineTo(-8, -3); ctx.lineTo(-5, 0); ctx.lineTo(-1, -9); ctx.lineTo(2, -2);
     ctx.lineTo(7, -7); ctx.lineTo(8, 0); ctx.lineTo(12, -2); ctx.lineTo(10, 8);
     ctx.quadraticCurveTo(-1, 3, -12, 5); ctx.closePath(); fillStroke(ctx, fill, edge);
