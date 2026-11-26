@@ -1,4 +1,5 @@
 import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../context';
+import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { ACH, ownedCounts } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
@@ -65,7 +66,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   const el = insertCard(root, STATS_DEF.id, HTML);
   const s = ctx.session;
   let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu', achFilter: AchFilter = 'all';
-  let rewardTiers: Record<string, number> | null = null, rewardRead = 0, rewardScope = '';
+  let rewardTiers: AchievementRewardTiers | null = null, rewardRead = 0, rewardScope = '';
   const serverRewards = (): boolean => !!ctx.achievementRewards && (ctx.economy?.mode?.(s.profile?.id ?? '') ?? 'local') !== 'local';
   const scope = (): string => `${ctx.achievementRewards?.scope?.() ?? ''}/${s.profile?.id ?? ''}`;
   async function readRewards(): Promise<void> {
@@ -112,7 +113,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     // Claims pay from stored stats; the pause list shows a running preview, so it never offers one.
     const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions, offline: ctx.economy?.mode?.(s.profile!.id) === 'offline' };
     $('pf-ach').innerHTML = shown.map(ac => {
-      const reward = serverRewards() ? { rewardTier: rewardTiers === null ? null : rewardTiers[ac.id] ?? 0 } : {};
+      const reward = serverRewards() ? { rewardTier: rewardTiers === null ? null : rewardTiers.tiers[ac.id] ?? 0, payableTier: rewardTiers === null ? null : rewardTiers.payableTiers[ac.id] ?? 0 } : {};
       return achievementRow(ac, st, owned, { ...rowOpts, ...reward });
     }).join('');
     $('pf-achempty').hidden = shown.length > 0;
@@ -145,7 +146,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
       if (hadFocus) { const left = claims(); (left[at] ?? left[at - 1] ?? filterSel).focus(); }
     };
     // A live profile claims through the server: the answer comes later (#1346); a local claim answers at once.
-    const paid = ctx.profileActions.claimAchievement(id, serverRewards() ? rewardTiers?.[id] ?? 0 : undefined);
+    const paid = ctx.profileActions.claimAchievement(id, serverRewards() ? rewardTiers?.tiers[id] ?? 0 : undefined);
     if (typeof paid === 'number') done(); else void paid.then(done);
   });
   $('st-back').addEventListener('click', () => {

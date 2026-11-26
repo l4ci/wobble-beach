@@ -635,6 +635,21 @@ for (const id of ['setup-vs-bot-names', 'setup-vs-two-names']) {
   }
 }
 
+for (const state of ['next-tier-paid', 'next-tier-unpaid', 'reward-offline']) {
+  test(`achievement next tier reward: ${state}`, async ({ page }) => {
+    await openVerifiedFrame(page, 'stats-achievement-no-gold', state);
+    const row = page.locator(`#pf-ach [data-ach="${state === 'next-tier-unpaid' ? 'replays' : 'wins'}"]`);
+    if (state === 'next-tier-unpaid') {
+      await expect(row.locator('.ach-no-gold')).toHaveText('Kein Gold');
+      await expect(row.locator('.ach-gold, button')).toHaveCount(0);
+    } else {
+      await expect(row.locator('.ach-gold > span[aria-hidden=true]')).toHaveText('+100');
+      await expect(row.locator('button')).toHaveAccessibleName(/20 Gold/);
+      if (state === 'reward-offline') await expect(row.locator('button')).toBeDisabled();
+    }
+  });
+}
+
 for (const offline of [false, true]) {
   test(`achievement reward pending explains ${offline ? 'offline' : 'live'} rewards`, async ({ page }) => {
     await openVerifiedFrame(page, 'stats-achievement-no-gold', offline ? 'reward-pending-offline' : 'reward-pending');

@@ -151,7 +151,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     achievementRewards = { scope: () => session()?.accountId ?? null, async read(profileId) {
       const accountId = session()?.accountId;
       const res = await economyApi.send(ROUTES.achievementRewards, { params: { profileId } });
-      return accountId && session()?.accountId === accountId && res.kind === 'ok' && ROUTES.achievementRewards.res(res.body) && res.body.live ? res.body.tiers : null;
+      return accountId && session()?.accountId === accountId && res.kind === 'ok' && ROUTES.achievementRewards.res(res.body) && res.body.live ? res.body : null;
     } };
     const { economy: svc, queue } = createServerEconomy({
       kv: localStorageKv(), api: economyApi, client: matchTickets, session,

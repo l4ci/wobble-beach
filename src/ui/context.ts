@@ -1,4 +1,5 @@
 import type { WeeklyEventPorts } from './contracts/weekly-event';
+import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { InputSelection } from '../profile/input-selection';
 import type { ScreenRouter } from './router';
 import type { SettingsReturnTarget } from './settings-return';
@@ -227,7 +228,7 @@ export interface BindingPadPort {
 
 export interface UiContext {
   /** Read-only server tiers for the claim view; null is unknown, and read never rejects. */
-  achievementRewards?: { scope?(): string | null; read(profileId: string): Promise<Record<string, number> | null> };
+  achievementRewards?: { scope?(): string | null; read(profileId: string): Promise<AchievementRewardTiers | null> };
 
   /** Without it the shop and the wardrobe have no Sets tab. */
   sets?: CosmeticSetUi;

@@ -25,8 +25,10 @@ const isLive: Check<EconomyLive> = (v): v is EconomyLive => isObj(v) && v.live =
 export const isEconomyReply: Check<EconomyReply> = (v): v is EconomyReply =>
   isObj(v) && ((v.live === false && Object.keys(v).length === 1) || isLive(v));
 
-/** Server reached tiers, used only to decide the gold shown in the claim view (#1485). */
-export type AchievementRewardsReply = { live: false } | { live: true; tiers: Record<string, number> };
+/** Claim ceilings now, and future paid-tier ceilings under the server's current counting rules (#1485). */
+export interface AchievementRewardTiers { tiers: Record<string, number>; payableTiers: Record<string, number> }
+export type AchievementRewardsReply = { live: false } | ({ live: true } & AchievementRewardTiers);
+const tierMap = (v: unknown): v is Record<string, number> => isObj(v) && Object.keys(v).length <= 100
+  && Object.entries(v).every(([id, tier]) => /^[a-z0-9]+$/.test(id) && int(0, 100)(tier));
 export const isAchievementRewardsReply: Check<AchievementRewardsReply> = (v): v is AchievementRewardsReply =>
-  isObj(v) && ((v.live === false && Object.keys(v).length === 1) || (v.live === true && isObj(v.tiers)
-    && Object.keys(v.tiers).length <= 100 && Object.entries(v.tiers).every(([id, tier]) => /^[a-z0-9]+$/.test(id) && int(0, 100)(tier))));
+  isObj(v) && ((v.live === false && Object.keys(v).length === 1) || (v.live === true && tierMap(v.tiers) && tierMap(v.payableTiers)));

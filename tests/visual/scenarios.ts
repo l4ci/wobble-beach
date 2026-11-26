@@ -7,6 +7,13 @@ import { RANKED } from '../../src/config/match-policy';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS, kontoDocs, achievementRewardDocs } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
+import { ACH_TIERS, achTierGold } from '@wobble/shared/match';
+import { COUNTED } from '../../packages/server/src/achievement-progress';
+
+// This fixture has no frozen baseline: only counted achievements and future purchases can reach new paid tiers.
+const achievementPayableTiers = Object.fromEntries(ACH_TIERS.map(a => [a.id,
+  (a.fromInventory || Object.hasOwn(COUNTED, a.id)) && achTierGold(a, 1) > 0 ? a.thresholds.length : 0,
+]));
 
 declare global {
   interface Window {
@@ -585,7 +592,7 @@ export const SCENARIOS: Scenario[] = [
         if (path === '/api/account') return route.fulfill({ json: KONTO_SESSION });
         if (path === '/api/v4/account/saves') return route.fulfill({ json: { device: { collection: achievementRewardDocs, revision: 3, linked: true }, account: { collection: achievementRewardDocs, revision: 3 }, economy: 'live' } });
         if (path === '/api/account/economy/p1') return route.fulfill({ json: { live: true, gold: 100, xp: 900, owned: [], revision: 1 } });
-        if (path === '/api/account/achievements/p1') return route.fulfill({ json: { live: true, tiers: { wins: 1 } } });
+        if (path === '/api/account/achievements/p1') return route.fulfill({ json: { live: true, tiers: { wins: 1 }, payableTiers: achievementPayableTiers } });
         return route.fulfill({ status: 503, json: {} });
       });
     },
@@ -594,6 +601,7 @@ export const SCENARIOS: Scenario[] = [
       const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
       await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(/20 Gold/);
       await expect(wins.locator('.ach-no-gold')).toHaveText('Kein Gold');
+      await expect(wins.locator('.ach-gold')).toContainText('+100');
       await expect(rally).not.toHaveClass(/locked/);
       await expect(rally.locator('.pips .on')).toHaveCount(2);
       await expect(rally.locator('.ach-no-gold')).toHaveText('Kein Gold');

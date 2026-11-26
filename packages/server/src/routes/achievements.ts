@@ -1,5 +1,5 @@
-import { ACH_TIERS } from '@wobble/shared/match';
-import { reachedTier } from '../achievement-progress';
+import { ACH_TIERS, achTierGold } from '@wobble/shared/match';
+import { COUNTED, reachedTier } from '../achievement-progress';
 import { economyLive } from '../economy-cutover';
 import { clientKey } from '../client-ip';
 import { ECONOMY_READS_PER_MINUTE, ECONOMY_RATE_WINDOW } from '../config';
@@ -42,7 +42,12 @@ export function achievementRoutes(app: FastifyInstance, deps: AppDeps, deviceOf:
     if (!(await economyLive(deps))) return { live: false };
     const row = await store.progress(proof.accountId, profileId);
     const { owned } = await deps.store.ledger.profileEconomy(proof.accountId, profileId);
-    return { live: true, tiers: Object.fromEntries(ACH_TIERS.map(a => [a.id, reachedTier(row, owned, a.id)])) };
+    const tiers = Object.fromEntries(ACH_TIERS.map(a => [a.id, reachedTier(row, owned, a.id)]));
+    const payableTiers = Object.fromEntries(ACH_TIERS.map(a => {
+      const limit = a.fromInventory || Object.hasOwn(COUNTED, a.id) ? a.thresholds.length : tiers[a.id]!;
+      return [a.id, achTierGold(a, limit) > 0 ? limit : 0];
+    }));
+    return { live: true, tiers, payableTiers };
   });
 
   app.post(ROUTES.achievementClaim.path, { bodyLimit: ACHIEVEMENT_CLAIM_BODY_LIMIT, config: { surface: 'matches' } }, async (req, reply) => {

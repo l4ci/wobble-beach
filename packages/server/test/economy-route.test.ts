@@ -90,6 +90,7 @@ describe('1485 achievement reward view', () => {
     expect(res.statusCode).toBe(200);
     expect((await import('@wobble/shared')).ROUTES.achievementRewards.res(res.json())).toBe(true);
     expect(res.json().tiers).toMatchObject({ wins: 1, rally: 2, replays: 0 });
+    expect(res.json().payableTiers).toMatchObject({ wins: 4, rally: 2, replays: 0, wardrobe: 4, goldearned: 0 });
     expect(res.headers['cache-control']).toBe('no-store');
     expect(await store.ledger.entries(a.id)).toEqual([]);
     const refused = await app.inject({ method: 'POST', url: '/account/achievements/claim', headers: a.headers, payload: { profileId: 'p1', id: 'wins', tier: 2, requestId: 'unreached-view-test' } });
