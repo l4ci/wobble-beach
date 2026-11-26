@@ -39,7 +39,7 @@ async function rig() {
     f,
     async book(accountId: string, profileId: string, rows: ShadowRow[]) {
       for (const r of rows) {
-        await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,1,1)", [accountId, profileId, `shadow-${++n}`, r.source, r.gold, r.xp]);
+        await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,1,1)", [accountId, profileId, r.ticketId ?? `shadow-${++n}`, r.source, r.gold, r.xp]);
         if (r.source !== 'held') await pool.query(
           `INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,$3,$4,0,0,1,1)
            ON CONFLICT (account_id,profile_id) DO UPDATE SET gold=ledger_balances.gold+EXCLUDED.gold, xp=ledger_balances.xp+EXCLUDED.xp`, [accountId, profileId, r.gold, r.xp]);

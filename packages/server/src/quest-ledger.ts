@@ -73,6 +73,36 @@ function activate(previous: QuestState | null, profileId: string, docs: QuestDoc
   }, CLAIM).state;
 }
 
+/** The receipt the economy opening writes (#1347 plan T5, #1531): the client paid the quest before the switch; no ledger row. */
+export const OPENING_RECEIPT = 'opening';
+
+/**
+ * The quest instances the stored save shows as claimed: every instance with a receipt in the quest state of its `stats:<id>`
+ * document, in any period that state holds. A missing, deleted or unreadable document claims nothing.
+ */
+export function snapshotClaims(collection: AccountCollection, profileId: string): string[] {
+  const body = collection.find(d => d.key === `stats:${profileId}`)?.body ?? null;
+  const s = body === null ? null : parseQuestState(decodeStats(JSON.stringify(body)).quests);
+  return s ? periodsOf(s).flatMap(p => p.quests.filter(q => q.receipt).map(q => q.id)) : [];
+}
+
+/**
+ * The opening's close of the quests the snapshot already paid (#1531): every instance of `state` that is finished and has no
+ * receipt on the server, and that `claimed` names, gets the receipt `opening`. Its claim then answers `claimed` and books
+ * nothing (`decideQuestClaim`). A finished quest the snapshot shows as unclaimed stays claimable; one the server credited below
+ * its target is left alone, as the client codec holds no receipt below the target. `closed` counts the instances it closed.
+ */
+export function closeAtOpening(state: QuestState, claimed: readonly string[]): { state: QuestState; closed: number } {
+  const next = JSON.parse(JSON.stringify(state)) as QuestState;
+  let closed = 0;
+  for (const q of periodsOf(next).flatMap(p => p.quests)) {
+    if (q.receipt || q.progress < q.target || !claimed.includes(q.id)) continue;
+    q.receipt = OPENING_RECEIPT;
+    closed++;
+  }
+  return { state: next, closed };
+}
+
 /** The client's quest result of a verified ending: a finished log (`one-receipt` included) is a normal end; AFK and departure count for no quest. */
 export function questResultOf(result: VerifiedResult): QuestMatchResult {
   const endKind = result.ending === 'afk' ? 'afk' : result.ending === 'departure' ? 'abandoned' : 'normal';
@@ -198,7 +228,11 @@ export function memoryQuestStore(
   ledger: { post: LedgerPost }, collectionOf: (accountId: string) => AccountCollection | undefined, economyVersion: number,
   authorize: (proof: AccountProof, device: string) => void = () => {}, wait: () => Promise<void> | undefined = () => undefined,
   onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`),
-): QuestStore & QuestCreditor & { deleteAllForAccount(accountId: string): Promise<void> } {
+): QuestStore & QuestCreditor & {
+  deleteAllForAccount(accountId: string): Promise<void>;
+  /** The opening's close (`closeAtOpening`) of the profile's server state; the opening's write, so it waits for nothing. */
+  closeAtOpening(accountId: string, profileId: string, claimed: readonly string[]): number;
+} {
   const states = new Map<string, QuestState>();
   const key = (a: string, p: string): string => `${a}\u0000${p}`;
   const copy = (s: QuestState): QuestState => JSON.parse(JSON.stringify(s)) as QuestState;
@@ -243,6 +277,13 @@ export function memoryQuestStore(
         const b = balance ?? EMPTY_BALANCE, gold = result.claim.gold;
         return { result, entries: [questClaimEntry(me, result.claim, economyVersion)], balance: { ...b, gold: b.gold + gold, goldEarned: b.goldEarned + gold } };
       });
+    },
+    closeAtOpening(accountId, profileId, claimed) {
+      const previous = states.get(key(accountId, profileId));
+      if (!previous || !claimed.length) return 0;
+      const { state, closed } = closeAtOpening(previous, claimed);
+      if (closed) states.set(key(accountId, profileId), state);
+      return closed;
     },
     async deleteAllForAccount(accountId) { for (const k of states.keys()) if (k.startsWith(`${accountId}\u0000`)) states.delete(k); },
   };

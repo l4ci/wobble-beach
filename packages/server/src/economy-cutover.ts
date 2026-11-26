@@ -2,6 +2,7 @@ import type { AccountCollection } from '@wobble/shared';
 import { baselineOf, type AchievementBaseline } from './achievement-progress';
 import { describeError } from './error-log';
 import type { MemoryCutoverBook } from './ledger';
+import { snapshotClaims } from './quest-ledger';
 
 /**
  * The economy cutover (#1347 plan T1, #1518). When the maintainer sets `ECONOMY_LIVE=1`, the API opens epoch 1 at boot: each live
@@ -82,19 +83,24 @@ export async function openEconomyAtBoot(cutover: EconomyCutoverStore, envLive: b
 
 /**
  * In-memory twin of `pgEconomyCutover`: `book` holds the epochs and openings beside the ledger rows, `saves` lists every stored
- * account save, `freeze` is the achievement progress store's freeze. Everything is computed before the first write, so a fault
- * (an unreadable save) leaves nothing behind.
+ * account save, `freeze` is the achievement progress store's freeze, `closeQuests` the quest store's close of the quests the
+ * snapshot already paid (#1531). Everything is computed before the first write, so a fault (an unreadable save) leaves nothing
+ * behind.
  */
-export function memoryEconomyCutover(book: MemoryCutoverBook, saves: () => (readonly [string, AccountCollection])[], freeze: (accountId: string, profileId: string, baseline: AchievementBaseline) => boolean): EconomyCutoverStore {
+export function memoryEconomyCutover(
+  book: MemoryCutoverBook, saves: () => (readonly [string, AccountCollection])[], freeze: (accountId: string, profileId: string, baseline: AchievementBaseline) => boolean,
+  closeQuests: (accountId: string, profileId: string, claimed: readonly string[]) => number = () => 0,
+): EconomyCutoverStore {
   return {
     async epoch() { return book.epoch(); },
     async opening(accountId, profileId) { return book.opening(accountId, profileId); },
     async open(at) {
       const last = book.last();
       if (last) return { epoch: last.epoch, opened: 0 };
-      const list = saves().flatMap(([accountId, collection]) => liveProfiles(collection).map(profileId => ({ accountId, profileId, ...openingOf(collection, profileId, at) })));
+      const list = saves().flatMap(([accountId, collection]) =>
+        liveProfiles(collection).map(profileId => ({ accountId, profileId, ...openingOf(collection, profileId, at), claimed: snapshotClaims(collection, profileId) })));
       const epoch = book.open(at, list);
-      for (const o of list) freeze(o.accountId, o.profileId, o.baseline);
+      for (const o of list) { freeze(o.accountId, o.profileId, o.baseline); closeQuests(o.accountId, o.profileId, o.claimed); }
       return { epoch, opened: list.length };
     },
   };
