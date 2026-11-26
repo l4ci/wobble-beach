@@ -10,6 +10,7 @@ import { V, declared, input, limits, lk, ok, opponent, seatEnd, ticket, withProf
 import { account } from './rating-contract';
 import { finishedOf, profileBody, questClient, statsBody, ZONE, type ClientMatch } from './quest-fixtures';
 
+// Shared closing-effects contract: ratings, ledger, quests and progress through both stores.
 // Online endings per account and per pair of accounts (#1339) through the match store: every closing of a two-seat online
 // ticket is counted once, whatever path closes it; a ranked result between a pair the configured rule marks suspicious changes
 // no Elo and is logged. Runs on memory (ending-counts.test.ts) and PostgreSQL (ending-counts.int.test.ts).
@@ -62,9 +63,40 @@ async function oneReceipt(f: Harness, id: string, guest: Seat, at: number, lim: 
   expect(await m.read(host.proof, host.device, id)).toMatchObject({ status: 'settled', result: { ending: 'one-receipt', winner: 0 } });
 }
 
-export function endingCountContract(name: string, make: () => Promise<Harness>): void {
-  contractSuite(`1339 ${name} ending count contract`, () => {
+export function ticketClosingContract(name: string, make: () => Promise<Harness>): void {
+  contractSuite(`1434 ${name} ticket closing contract`, () => {
     afterEach(() => { vi.restoreAllMocks(); });
+
+    it('publishes every normal closing consequence once, and none while the ticket is pending', async () => {
+      const f = await make(), m = f.store.matches, a = me(f);
+      await withQuestDocs(f, a.proof, a.device, 'p1');
+      const b = { proof: await f.other(), device: await f.store.createDevice('closing-b') };
+      await withQuestDocs(f, b.proof, b.device, 'p2');
+      await ranked(f, 'all-effects', b);
+      const snapshot = async () => Promise.all(([[a, 'p1'], [b, 'p2']] as const).map(async ([s, pid]) => {
+        return {
+          rating: await ratingOf(f, s), entries: await f.store.ledger.entries(s.proof.accountId),
+          quests: await f.store.quests.state(s.proof.accountId, pid), progress: await f.store.achievements.progress(s.proof.accountId, pid),
+          endings: await f.store.endings.account(s.proof.accountId),
+        };
+      }));
+      const before = await snapshot();
+      await m.commit(a.proof, a.device, 'all-effects', input(1, ok('all-effects', 'online')));
+      expect(await snapshot()).toEqual(before);
+      await normal(f, 'all-effects', b);
+      const closed = await snapshot();
+      for (const [side, state] of closed.entries()) {
+        expect(state.rating).toEqual({ rating: side === 0 ? 1020 : 980, games: 1 });
+        expect(state.entries.filter(e => e.source === 'match')).toHaveLength(1);
+        expect(state.quests?.settlementSequence).toBe(1);
+        expect(state.progress.progress?.counters).toMatchObject({ games: 1, wins: side === 0 ? 1 : 0 });
+        expect(state.endings).toMatchObject({ endings: 1, rankedResults: 1 });
+      }
+      await normal(f, 'all-effects', b);
+      await m.status(a.proof, a.device, 'all-effects', 300, V, DEFAULT_ENDINGS);
+      expect(await m.settleDue(100_000, 10, V)).toBe(0);
+      expect(await snapshot()).toEqual(closed);
+    });
 
     it('AC-1 counts each closing of a two-seat online ticket once per account and per pair; local tickets and the queue void count nothing', async () => {
       const f = await make(), m = f.store.matches, a = me(f);
