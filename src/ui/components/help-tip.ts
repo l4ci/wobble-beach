@@ -1,3 +1,4 @@
+import { readSafeAreaInsets } from '../dom';
 import type { TextKey } from '../../i18n';
 import { t } from '../../i18n';
 
@@ -113,11 +114,12 @@ function placeFloating(panel: HTMLElement): boolean {
   const box = panel.getBoundingClientRect(), r = row.getBoundingClientRect();
   const rowTop = r.top + row.clientTop, rowBottom = rowTop + row.clientHeight;
   const clip = clipAncestor(row)?.getBoundingClientRect();
-  const floor = Math.min(window.innerHeight, clip?.bottom ?? Infinity), ceiling = Math.max(0, clip?.top ?? 0);
+  const safe = readSafeAreaInsets(), viewportBottom = window.innerHeight - safe.bottom;
+  const floor = Math.min(viewportBottom, clip?.bottom ?? Infinity), ceiling = Math.max(safe.top, clip?.top ?? 0);
   const below = rowBottom + TIP_GAP, above = rowTop - TIP_GAP - box.height;
   const fits = (top: number, lo: number, hi: number) => top >= lo && top + box.height <= hi;
   const up = !fits(below, ceiling, floor) && (fits(above, ceiling, floor)
-    || (!fits(below, 0, window.innerHeight) && (fits(above, 0, window.innerHeight) || rowTop > window.innerHeight - rowBottom)));
+    || (!fits(below, safe.top, viewportBottom) && (fits(above, safe.top, viewportBottom) || rowTop - safe.top > viewportBottom - rowBottom)));
   panel.classList.toggle('up', up);
   s.position = 'fixed'; s.bottom = 'auto'; s.left = '0px'; s.top = '0px'; s.width = `${box.width}px`;
   const origin = panel.getBoundingClientRect();   // the fixed frame is not always the viewport (a transformed ancestor)
@@ -156,21 +158,21 @@ export function mountChipTip(chip: HTMLElement, text: string): void {
     chip.removeAttribute('aria-description'); chip.setAttribute('aria-describedby', panel.id);
   };
   const place = () => {
-    const gap = 10, margin = 8;
-    const maxW = Math.min(280, window.innerWidth - 2 * margin);
+    const gap = 10, margin = 8, safe = readSafeAreaInsets();
+    const maxW = Math.min(280, window.innerWidth - safe.left - safe.right - 2 * margin);
     panel.style.maxWidth = `${maxW}px`;
     panel.style.left = `${chip.offsetLeft}px`; panel.style.top = 'auto';
     const host = chip.offsetParent as HTMLElement;
     panel.style.bottom = `${host.clientHeight - chip.offsetTop + gap}px`;
     panel.classList.remove('below');
     let r = panel.getBoundingClientRect();
-    if (r.top < margin) { // oben kein Platz: unter den Chip
+    if (r.top < safe.top + margin) { // oben kein Platz: unter den Chip
       panel.classList.add('below'); panel.style.bottom = 'auto'; panel.style.top = `${chip.offsetTop + chip.offsetHeight + gap}px`;
       r = panel.getBoundingClientRect();
     }
     let dx = 0;
-    if (r.right > window.innerWidth - margin) dx = window.innerWidth - margin - r.right;
-    if (r.left + dx < margin) dx = margin - r.left;
+    if (r.right > window.innerWidth - safe.right - margin) dx = window.innerWidth - safe.right - margin - r.right;
+    if (r.left + dx < safe.left + margin) dx = safe.left + margin - r.left;
     panel.style.left = `${chip.offsetLeft + dx}px`;
     const c = chip.getBoundingClientRect();
     panel.style.setProperty('--ax', `${Math.max(14, Math.min(panel.getBoundingClientRect().width - 14, c.left + c.width / 2 - (r.left + dx)))}px`);

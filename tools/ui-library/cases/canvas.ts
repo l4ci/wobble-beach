@@ -56,6 +56,8 @@ const hudBase: LibraryCase[] = [{
       import('../../../src/ui/components/match-status'), import('../../../src/ui/components/app-controls'), import('../fixtures'),
     ]);
     const { ctx } = settingsFixture(fixture, 'default');
+    // Same compact menu control as a running match.
+    document.getElementById('menubtn')!.classList.add('in-match');
     const toolbar = mountAppControls(document.body, ctx); toolbar.update({ visible: true });
     document.getElementById('menu')!.classList.add('hidden');
     const target = document.getElementById('c');

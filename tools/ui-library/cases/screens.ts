@@ -75,6 +75,8 @@ const homeCases: LibraryCase[] = [
       const router = await mountHome(fixture, { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 0, online: 0, '2p': 4, tournament: 2, bots: 0, event: 0 } } });
       const { mountAppControls } = await import('../../../src/ui/components/app-controls');
       const model = await screenModel(fixture, { profile: true });
+      // The home has no match to return to; the app hides the menu button here.
+      document.getElementById('menubtn')!.classList.add('hidden');
       mountAppControls(document.body, model.ctx).update({ visible: true });
       const keyboard = createMenuKeyboard(menuRoot(), router);
       menuRoot().addEventListener('fixture-pad-history-event', () => { menuRoot().querySelector<HTMLElement>('[data-quick="tournament"]')!.focus(); keyboard.menuAction('right'); });
