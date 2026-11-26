@@ -4,7 +4,7 @@ import type { GameMode } from '../config/rules';
 import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
 import type { MatchStats } from '../sim/types';
-import { achTiers, unlocksBetween, type AchievementUnlock } from './achievements';
+import { mutateWithUnlocks, type AchievementUnlock } from './achievements';
 import { applyAward, levelFor, levelRewards, milestoneItemsUpTo, type Award, type GameAwardView } from './economy';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, type StreakAward } from './reward-streak';
 import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordOnlineWin, recordProfileSide, type MatchResult } from './stats';
@@ -72,32 +72,37 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
   const mode = modeOf(o), streaming = streakEligible(mode, o.full);
   const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
 
-  if (o.kind === 'forfeit') {
-    const tiers = achTiers(st);
-    recordForfeitSide(st, o.side, winner);
-    if (won) recordOnlineWin(st);
-    // A forfeit pays no reward, but the winner's streak advances and the loser's breaks, as for a played online game.
-    if (streaming) setRewardStreak(st, nextRewardStreak(st.rewardStreak ?? 0, won));
-    return { award: null, view: null, unlocks: unlocksBetween(tiers, st, o.name, false) };
-  }
+  const { result, unlocks } = mutateWithUnlocks(
+    { stats: () => st, owned: () => ownedCounts(ctx.inventory), name: o.name, withName: toastNamesProfile(o) },
+    () => {
+      if (o.kind === 'forfeit') {
+        recordForfeitSide(st, o.side, winner);
+        if (won) recordOnlineWin(st);
+        // A forfeit pays no reward, but the winner's streak advances and the loser's breaks, as for a played online game.
+        if (streaming) setRewardStreak(st, nextRewardStreak(st.rewardStreak ?? 0, won));
+        return { award: null, view: null };
+      }
 
-  const before = achTiers(st, ownedCounts(ctx.inventory)), xpBefore = st.xp;
-  if (o.kind === 'game') recordProfileSide(st, o.side, { ...o.result, hour: ctx.hour });
-  else recordAfkSide(st, o.side, { winner, points: o.points, stats: o.stats, playSeconds: o.playSeconds });
-  if (mode === 'online' && won) recordOnlineWin(st);
-  if (o.kind === 'game' && o.result.houseRules && won) bumpSecret(st, 'houserules');
+      const xpBefore = st.xp;
+      if (o.kind === 'game') recordProfileSide(st, o.side, { ...o.result, hour: ctx.hour });
+      else recordAfkSide(st, o.side, { winner, points: o.points, stats: o.stats, playSeconds: o.playSeconds });
+      if (mode === 'online' && won) recordOnlineWin(st);
+      if (o.kind === 'game' && o.result.houseRules && won) bumpSecret(st, 'houserules');
 
-  const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
-  const boosted = streaming && won ? streakAward(o.base, next) : null, award = boosted?.award ?? o.base;
-  applyAward(st, award);
-  const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);
-  if (streaming) setRewardStreak(st, next);
-  if (o.kind !== 'game') addAfkReceipt(st, o.receiptId);
-  const view: GameAwardView = {
-    name: o.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: goldFactorOf(o),
-    ...(levelGold ? { levelGold } : {}),
-    ...(levelItems.length ? { levelItems } : {}),
-    ...streakFields(boosted),
-  };
-  return { award, view, unlocks: unlocksBetween(before, st, o.name, toastNamesProfile(o), ownedCounts(ctx.inventory)) };
+      const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
+      const boosted = streaming && won ? streakAward(o.base, next) : null, award = boosted?.award ?? o.base;
+      applyAward(st, award);
+      const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);
+      if (streaming) setRewardStreak(st, next);
+      if (o.kind !== 'game') addAfkReceipt(st, o.receiptId);
+      const view: GameAwardView = {
+        name: o.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: goldFactorOf(o),
+        ...(levelGold ? { levelGold } : {}),
+        ...(levelItems.length ? { levelItems } : {}),
+        ...streakFields(boosted),
+      };
+      return { award, view };
+    },
+  );
+  return { ...result, unlocks };
 }

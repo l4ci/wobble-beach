@@ -60,13 +60,12 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   // A ticket issued before the open epoch's opening books `preopen` and counts nothing: no quest credit, no progress (#1530).
   const uncounted=(t:StoredTicket,held:HeldSeats|null):HeldSeats|null=>{const e=ledger.cutover.epoch();return e&&t.issuedAt<e.openedAt?[true,true]:held;};
-  // A settled ticket books its awards, then credits its quests (#1345), in the same write.
-  const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2],uncounted(a[0],a[4]??null));}};
-  // ... and counts its seats' achievement progress (#1481).
+  // The closing rule orders these independent writes; the cutover excludes preopen seats from both credit stores.
+  const questCreditor={credit:(...a:Parameters<typeof quests.credit>)=>quests.credit(a[0],a[1],a[2],uncounted(a[0],a[3]??null))};
   const progress=memoryAchievementProgress();
   const creditor:ProgressCreditor={credit:(t,result,at,idle,gaps,held)=>progress.credit(t,result,at,idle,gaps,uncounted(t,held))};
   const brackets=memoryBracketBook();
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings,creditor,brackets);
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests:questCreditor,progress:creditor},brackets);
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);

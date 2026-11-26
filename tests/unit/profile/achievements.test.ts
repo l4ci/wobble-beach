@@ -4,10 +4,16 @@ import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { FREE_ITEMS } from '../../../src/data/items';
 import { t } from '../../../src/i18n';
 import { normProfile } from '../../../src/storage/profile-codec';
-import { achStatus, achTier, achTiers, filterAchievements, unlocksBetween, type AchFilter } from '../../../src/profile/achievements';
+import { achStatus, achTier, filterAchievements, mutateWithUnlocks, type AchievementMutation, type AchFilter } from '../../../src/profile/achievements';
+import { buy, shopItems } from '../../../src/profile/shop';
+import { DEFAULT_BALL } from '../../../src/data/balls';
+import type { Profile } from '../../../src/config/types';
 import { newProfileStats } from '../../../src/profile/model';
 
 const def = (id: string) => ACH.find(a => a.id === id)!;
+const NONE = { wardrobe: 0, sets: 0 };
+const context = (st = newProfileStats(), overrides: Partial<AchievementMutation> = {}): AchievementMutation =>
+  ({ stats: () => st, owned: () => NONE, name: 'Ann', withName: false, ...overrides });
 
 describe('achTier', () => {
   it('Screensaver reaches exactly three tiers at 10, 30 and 60 watched minutes', () => {
@@ -16,8 +22,7 @@ describe('achTier', () => {
     for (const [botWatchSeconds, tier] of [[0, 0], [599.9, 0], [600, 1], [1799.9, 1], [1800, 2], [3599.9, 2], [3600, 3], [7200, 3]]) {
       expect(achTier(a, Object.assign(newProfileStats(), { botWatchSeconds }))).toBe(tier);
     }
-    const before = achTiers(newProfileStats());
-    const unlocked = unlocksBetween(before, Object.assign(newProfileStats(), { botWatchSeconds: 3600 }), 'Ann', false);
+    const { unlocks: unlocked } = mutateWithUnlocks(context(), st => { st.botWatchSeconds = 3600; });
     expect(unlocked.map(u => u.sub)).toEqual(['Screensaver · 10 min', 'Screensaver · 30 min', 'Screensaver · 1 h 0 min']);
   });
 
@@ -30,25 +35,74 @@ describe('achTier', () => {
   });
 });
 
-describe('unlocksBetween', () => {
-  it('returns only newly reached tiers; same stats give []', () => {
-    const st = newProfileStats();
-    const before = achTiers(st);
-    st.games = 10; st.wins = 1;
-    const u = unlocksBetween(before, st, 'Ann', false);
-    expect(u.map(x => x.id)).toEqual(['games', 'wins']);
-    expect(u[0]).toMatchObject({ tier: 1, title: 'Warmgespielt', icon: 'achievement:ball', sub: 'Spiele · 10' });
-    expect(unlocksBetween(achTiers(st), st, 'Ann', false)).toEqual([]);
-    const b2 = achTiers(st);
-    st.games = 50;
-    expect(unlocksBetween(b2, st, 'Ann', false).map(x => x.title)).toEqual(['Stammgast']);
+describe('mutateWithUnlocks', () => {
+  it('returns the mutation result and only newly reached tiers, in catalogue order', () => {
+    const c = context();
+    const { result, unlocks } = mutateWithUnlocks(c, st => { st.wins = 1; st.games = 10; return 42; });
+    expect(result).toBe(42);
+    expect(unlocks.map(x => x.id)).toEqual(['games', 'wins']);
+    expect(unlocks[0]).toMatchObject({ tier: 1, title: 'Warmgespielt', icon: 'achievement:ball', sub: 'Spiele · 10' });
+    expect(mutateWithUnlocks(c, () => {}).unlocks).toEqual([]);
+    expect(mutateWithUnlocks(c, st => { st.games = 50; }).unlocks.map(x => x.title)).toEqual(['Stammgast']);
   });
-  it('prefixes name, hides secret detail, formats time', () => {
-    const st = newProfileStats(); const before = achTiers(st);
-    st.secret.owl = 1; st.seconds = 3600;
-    const u = unlocksBetween(before, st, 'Ann', true);
-    expect(u.find(x => x.id === 'owl')!.sub).toBe('Ann · Geheimer Erfolg freigeschaltet');
-    expect(u.find(x => x.id === 'time')!.sub).toBe('Ann · Spielzeit · 1 h 0 min');
+
+  it('prefixes name, hides secret detail, formats time and carries claimable tier gold', () => {
+    const { unlocks } = mutateWithUnlocks(context(undefined, { withName: true }), st => {
+      st.secret.owl = 1; st.seconds = 3600; st.games = 199; st.goldEarned = 500;
+    });
+    expect(unlocks.find(x => x.id === 'owl')!.sub).toBe('Ann · Geheimer Erfolg freigeschaltet');
+    expect(unlocks.find(x => x.id === 'time')!.sub).toBe('Ann · Spielzeit · 1 h 0 min');
+    expect(unlocks.filter(u => u.id === 'games').map(u => u.gold)).toEqual([20, 50]);
+    expect(unlocks.find(u => u.id === 'goldearned')?.gold).toBe(0);
+  });
+
+  it('a real purchase completing a set returns its crossed tier once', () => {
+    const santa = cosmeticSetById('santa')!.items;
+    const p: Profile = { id: 'p', name: 'Ann', color: 'Blau', device: 'auto', ball: DEFAULT_BALL, ballEquipmentVersion: 2,
+      country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: [...FREE_ITEMS, ...santa.slice(0, -1)] };
+    const st = Object.assign(newProfileStats(), { gold: 100000, goldEarned: 100000 });
+    const c = context(st, { owned: () => ownedCounts(p.inventory) });
+    const { unlocks } = mutateWithUnlocks(c, stats => buy(p, stats, santa[santa.length - 1]!, ['winter']));
+    expect(unlocks).toEqual([expect.objectContaining({ id: 'sets', tier: 1, title: def('sets').tiers[0]![1], gold: 20 })]);
+    expect(mutateWithUnlocks(c, () => {}).unlocks).toEqual([]);
+  });
+
+  it('reads wardrobe ownership before and after the mutation, without re-announcing existing collection tiers', () => {
+    const inventory = [...FREE_ITEMS, ...shopItems().slice(0, 4).map(i => i.id)];
+    expect(ownedCounts(inventory).wardrobe).toBe(4);
+    const c = context(undefined, { owned: () => ownedCounts(inventory) });
+    const { unlocks } = mutateWithUnlocks(c, () => { inventory.push('headband:gold'); });
+    expect(unlocks.map(u => u.id)).toEqual(['wardrobe']);
+    expect(mutateWithUnlocks(c, st => { st.games = 10; }).unlocks.map(u => u.id)).toEqual(['games']);
+  });
+
+  it('waits for an async mutation and reads its current stats document', async () => {
+    let st = newProfileStats();
+    let resolve!: (gold: number) => void;
+    const claim = new Promise<number>(done => { resolve = done; });
+    const pending = mutateWithUnlocks(context(st, { stats: () => st }), () => claim);
+    st = Object.assign(newProfileStats(), { goldEarned: 500 });
+    resolve(50);
+    const { result, unlocks } = await pending;
+    expect(result).toBe(50);
+    expect(unlocks.map(u => u.id)).toEqual(['goldearned']);
+  });
+
+  it('does not re-read a deleted stats document after a claim returns zero', async () => {
+    let st: ReturnType<typeof newProfileStats> | undefined = newProfileStats();
+    const c = context(st, { stats: () => {
+      if (!st) throw new Error('profile deleted');
+      return st;
+    } });
+    const pending = mutateWithUnlocks(c, async () => { st = undefined; return 0; }, gold => gold > 0);
+    await expect(pending).resolves.toEqual({ result: 0, unlocks: [] });
+  });
+
+  it('propagates a failed async mutation without diffing it', async () => {
+    let reads = 0;
+    const c = context(undefined, { owned: () => { reads++; return NONE; } });
+    await expect(mutateWithUnlocks(c, async () => { throw new Error('save failed'); })).rejects.toThrow('save failed');
+    expect(reads).toBe(1);
   });
 });
 
@@ -77,10 +131,11 @@ describe('filterAchievements', () => {
 });
 
 describe('sets achievement (#1282)', () => {
-  const NONE = { wardrobe: 0, sets: 0 };
   it('sets: going from 0 to 2 complete sets of 2 unlocks "1 set" and then "all sets"', () => {
     const st = newProfileStats();
-    const u = unlocksBetween(achTiers(st, NONE), st, 'Ann', false, { wardrobe: 0, sets: 2 }).filter(x => x.id === 'sets');
+    let owned = NONE;
+    const { unlocks } = mutateWithUnlocks(context(st, { owned: () => owned }), () => { owned = { wardrobe: 0, sets: 2 }; });
+    const u = unlocks.filter(x => x.id === 'sets');
     expect(u.map(x => [x.tier, x.title])).toEqual([[1, t('ach.sets.t0')], [2, t('ach.sets.t2')]]);
     expect(achStatus(def('sets'), st, { wardrobe: 0, sets: 2 })).toBe('done');
     expect(achStatus(def('sets'), st, { wardrobe: 0, sets: 1 })).toBe('progress');
