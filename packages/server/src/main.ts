@@ -45,7 +45,8 @@ const matches = loadMatchConfig(process.env);
 // closes and the saves get the server's view. Neither runs while the deletion journal is unreconciled: an account it would
 // delete must not open or be written; the next boot does it.
 if (!cloudReady) console.error(`economy ${matches.economyLive ? 'opening' : 'closing (if an epoch is open)'} deferred: the deletion journal is not reconciled; the economy is not live`);
-else await economyAtBoot(store.cutover, matches.economyLive, Date.now(), line => (/^economy (opening|closing) failed/.test(line) ? console.error(line) : console.log(line)));
+// A failed close exits: the API must not serve with the epoch open and the env unset; the restart policy retries.
+else if (!(await economyAtBoot(store.cutover, matches.economyLive, Date.now(), line => (/^economy (opening|closing) failed/.test(line) ? console.error(line) : console.log(line))))) process.exit(1);
 const limits = loadLimits(process.env);
 const app = await buildApp({
   cloudReady:()=>cloudReady,

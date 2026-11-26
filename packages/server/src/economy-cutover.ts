@@ -168,22 +168,27 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 /**
  * The boot step (`main.ts`, between `prepareCloud` and `buildApp`). Env unset: an open epoch closes now (the rollback, #1532)
  * and the saves get the server's view; without one nothing is written. Env set: an open epoch is logged; otherwise epoch 1
- * opens now. A fault is logged with its reason; the API starts with the economy not live either way. The late write-back never
- * runs here: it is the operator's step (`economy-report --write-late`).
+ * opens now. The late write-back never runs here: it is the operator's step (`economy-report --write-late`).
+ *
+ * Returns whether the API may serve. A failed opening is logged and the API serves with the economy closed (live: false). A
+ * failed close returns false: with the epoch open and the env unset, clients would write their own economy while the server
+ * still counts the epoch, the retry would overwrite those writes and `--write-late` could pay the gap twice. So the process
+ * exits and the container restarts until the close succeeds (review findings on #1543 at 92d1cc67).
  */
-export async function economyAtBoot(cutover: EconomyCutoverStore, envLive: boolean, at: number, log: (line: string) => void): Promise<void> {
+export async function economyAtBoot(cutover: EconomyCutoverStore, envLive: boolean, at: number, log: (line: string) => void): Promise<boolean> {
   if (!envLive) {
     try {
       const closed = await cutover.close(at);
       if (closed) log(`economy closed: epoch ${closed.epoch}, ${closed.written} saves written back`);
+      return true;
     } catch (e) {
-      log(`economy closing failed: ${describeError(e)}; the epoch stays open and the next boot with ECONOMY_LIVE unset retries (live: false)`);
+      log(`economy closing failed: ${describeError(e)}; the epoch stays open and the API does not start until a boot closes it`);
+      return false;
     }
-    return;
   }
   try {
     const before = await cutover.epoch();
-    if (before) { log(`economy live: epoch ${before.epoch}, opened at ${iso(before.openedAt)}`); return; }
+    if (before) { log(`economy live: epoch ${before.epoch}, opened at ${iso(before.openedAt)}`); return true; }
     const { epoch, opened } = await cutover.open(at), now = await cutover.epoch();
     if (!now) log(`economy stays closed (live: false): epoch ${epoch} is closed, and a second cutover needs a per-epoch achievement baseline (#1347 Q7)`);
     else if (now.openedAt === at) log(`economy opened: epoch ${now.epoch}, ${opened} profiles`);
@@ -191,6 +196,7 @@ export async function economyAtBoot(cutover: EconomyCutoverStore, envLive: boole
   } catch (e) {
     log(`economy opening failed: ${describeError(e)}; the economy stays closed (live: false)`);
   }
+  return true;
 }
 
 /** What the memory twin's close and late write-back read and write beside the book (`memory-store.ts`). */
