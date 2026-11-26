@@ -1,5 +1,5 @@
 import { normalizeCollection } from './account-protocol';
-import type { AccountCollection } from '@wobble/shared/protocol';
+import { PROTECTED_PROFILE_FIELDS, type AccountCollection } from '@wobble/shared/protocol';
 import { decodeInputPreferences, reduceInputPreferences, type InputCapabilities, type InputPreferences } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import type { KeyValueStore } from './kv-repository';
@@ -167,10 +167,34 @@ function changeScope(kv: KeyValueStore, at: AccountPosition, change: (r: Account
   kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); return true;
 }
 const firstLive = (e: AccountEnvelope): void => { const ids = liveProfileIds(e.collection); if (!ids.includes(e.activeId ?? '')) e.activeId = ids[0] ?? null; };
-/** The server took a push: `collection` is the new base. The outbox stays dirty when the save moved on since. */
-export function acknowledgePush(kv: KeyValueStore, at: AccountPosition, collection: AccountCollection, revision: number): boolean {
+const STATS_PROTECTED = PROTECTED_PROFILE_FIELDS.filter(k => k !== 'inventory');
+/**
+ * `local` with the protected fields (`PROTECTED_PROFILE_FIELDS`) of `reply` in every `profile:`/`stats:` document that is
+ * still as it was `sent`: `inventory` of the profile, the rest of the stats, a field absent in the reply absent here too. A
+ * document changed since the push keeps its own values and goes out with the next push.
+ */
+function adoptProtected(local: AccountCollection, sent: AccountCollection, reply: AccountCollection): AccountCollection {
+  const was = new Map(sent.map(d => [d.key, JSON.stringify(d.body)])), server = new Map(reply.map(d => [d.key, d.body]));
+  const next = local.map(d => {
+    const kind = parseDocKey(d.key)?.kind, theirs = server.get(d.key);
+    if ((kind !== 'profile' && kind !== 'stats') || d.body === null || !theirs || was.get(d.key) !== JSON.stringify(d.body)) return d;
+    const body = { ...d.body } as Record<string, unknown>, from = theirs as Record<string, unknown>;
+    for (const k of kind === 'profile' ? ['inventory'] : STATS_PROTECTED) { if (k in from) body[k] = clone(from[k]); else delete body[k]; }
+    return { ...d, body } as typeof d;
+  });
+  return normalizeCollection(next) ?? local;
+}
+/**
+ * The server took a push: `collection` is the new base. The outbox stays dirty when the save moved on since. `live`: the reply
+ * said the server owns the economy (#1347 T9), so its protected fields replace the local ones in the documents `sent` unchanged.
+ */
+export function acknowledgePush(kv: KeyValueStore, at: AccountPosition, collection: AccountCollection, revision: number, live?: { sent: AccountCollection }): boolean {
   return changeScope(kv, at, (_r, e) => {
     if (revision < e.revision) return false;
+    if (live) {
+      const adopted = adoptProtected(e.collection, live.sent, collection);
+      if (!collectionsEqual(adopted, e.collection)) { e.collection = adopted; e.generation++; }
+    }
     e.base = collection; e.revision = revision; e.dirty = !collectionsEqual(e.collection, collection); return true;
   });
 }

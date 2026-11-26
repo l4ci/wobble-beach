@@ -8,6 +8,7 @@ import { fromDocs } from '../../../src/storage/sync-docs';
 import { activateAccount, captureGuestSave, signOutAccount, type AccountActivation } from '../../../src/storage/account-root';
 import type { Profile } from '../../../src/config/types';
 import { newProfileStats } from '../../../src/profile/model';
+import { normalizeCollection } from '../../../src/storage/account-protocol';
 
 /** Pins the account/cloud ownership rules that cross the storage and app layers, over an in-memory key-value store. */
 function memKv(root?: unknown) {
@@ -293,6 +294,38 @@ describe('1134 transitions of the active account save', () => {
     expect(env(f)).toMatchObject({ revision: 2, dirty: true });
     expect(acknowledgePush(f.kv, at, env(f).collection, 3)).toBe(true);
     expect(env(f).dirty).toBe(false);
+  });
+  describe('1533 a live write reply: the server owns the protected fields', () => {
+    const save = (o: { gold: number; inventory?: string[]; name?: string; games?: number; claims?: Record<string, number> }) => normalizeCollection([
+      { key: 'profile:p', body: { id: 'p', name: o.name ?? 'A', color: 'Orange', ball: 0, country: 'DE', device: 'tilt', inventory: o.inventory ?? ['plain'], skin: { id: 'plain', parts: [] } } },
+      { key: 'stats:p', body: { ...newProfileStats(), games: o.games ?? 1, gold: o.gold, goldEarned: o.gold, ...(o.claims ? { achClaims: o.claims } : {}) } },
+    ])!;
+    const sent = save({ gold: 999 });
+    const reply = save({ gold: 120, inventory: ['plain', 'color:Pink'], claims: { wins: 1 } });
+
+    it('takes the reply\'s protected fields into every document unchanged since the push: the outbox is clean', () => {
+      const f = scoped({ collection: sent, dirty: true });
+      expect(acknowledgePush(f.kv, at, reply, 2, { sent })).toBe(true);
+      expect(env(f).collection, 'expected the reply\'s gold, items and claims in the local save').toEqual(reply);
+      expect(env(f)).toMatchObject({ revision: 2, dirty: false, base: reply });
+    });
+    it('keeps a document the player changed after the push, and every field the server does not own', () => {
+      const changed = save({ gold: 999, games: 2 });
+      const f = scoped({ collection: changed, dirty: true });
+      // A reply whose unprotected `name` differs is not taken over: only the protected fields are.
+      const renamed = save({ gold: 120, inventory: ['plain', 'color:Pink'], name: 'B' });
+      expect(acknowledgePush(f.kv, at, renamed, 2, { sent })).toBe(true);
+      const docs = new Map(env(f).collection.map(d => [d.key, d.body as Record<string, unknown>]));
+      expect(docs.get('stats:p')).toMatchObject({ games: 2, gold: 999 });
+      expect(docs.get('profile:p')).toMatchObject({ name: 'A', inventory: expect.arrayContaining(['color:Pink']) });
+      expect(env(f).dirty).toBe(true);
+    });
+    it('a shadow reply changes nothing in the local save', () => {
+      const f = scoped({ collection: sent, dirty: true });
+      expect(acknowledgePush(f.kv, at, reply, 2)).toBe(true);
+      expect(env(f).collection).toEqual(sent);
+      expect(env(f).dirty).toBe(true);
+    });
   });
   it('refuses an older revision, another scope or another epoch without writing', () => {
     const f = scoped({ revision: 5 });

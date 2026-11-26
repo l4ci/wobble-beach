@@ -289,9 +289,11 @@ export function createAccountCloud(d: Deps): AccountCloud {
         status = 'ready'; await notify('explicit');
       } else if (state.dirty) {
         // `adopt-local` lands here too: the account save is empty, so this push replaces it under the same revision check.
-        const result = versionOf(await call(ROUTES.accountSavesWrite, { collection: state.collection, revision: remote.account.revision }));
+        const reply = await call(ROUTES.accountSavesWrite, { collection: state.collection, revision: remote.account.revision });
+        const result = versionOf(reply);
         if (!valid(c, scope, epoch)) return;
-        if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation))) throw new LocalCommitError();
+        // While live the server kept its own protected fields (#1347 T9): take them, else the outbox never gets clean.
+        if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation, guestImportNoteOf(reply) ? { sent: state.collection } : undefined))) throw new LocalCommitError();
         status = repo.state()?.dirty ? 'pending' : 'ready';
       } else if (!collectionsEqual(state.collection, remote.account.collection)) {
         if (!d.canApplyIncoming()) { status = 'pending'; return; }

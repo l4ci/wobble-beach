@@ -152,7 +152,8 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     economy = svc; resultQueue = queue;
     const hook = h.core.economyHook;
     if (hook) {
-      hook.live = id => svc.live(id); hook.xp = id => svc.view(id)?.xp ?? null;
+      // The award guard holds while the first economy read is awaited too (#1347 T9); queue, notices and ticket wait need confirmed live.
+      hook.live = id => svc.guarded(id); hook.xp = id => svc.view(id)?.xp ?? null;
       hook.activated = id => { void svc.refresh(id); }; hook.dropped = id => queue.dropProfile(id);
       hook.mode = id => svc.mode(id); hook.command = cmd => svc.command(cmd); hook.view = id => { const v = svc.view(id); return v ? { gold: v.gold, owned: v.owned } : null; };
     }

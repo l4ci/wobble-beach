@@ -6,6 +6,7 @@ import type { KeyValueStore } from '../../../../src/storage/kv-repository';
 import type { AccountCollection } from '../../../../packages/shared/src/protocol';
 import { normalizeCollection } from '../../../../src/storage/account-protocol';
 import { newProfileStats } from '../../../../src/profile/model';
+import { fenceCollection, type ProfileView } from '../../../../packages/server/src/economy-fence';
 
 export const collection = (name: string, games = 1): AccountCollection => normalizeCollection([
   { key: 'profile:p', body: { id: 'p', name, color: 'Orange', ball: 0, country: 'DE', device: 'tilt', inventory: ['plain'], skin: { id: 'plain', parts: [] } } },
@@ -19,6 +20,9 @@ export function server() {
   let beforePut: (() => void) | null = null;
   const log: { path: string; init: RequestInit; body: Record<string, unknown> }[] = [];
   let offline = false;
+  /** While set, the economy is live (#1347 T2): every write and select keeps the server's protected fields, as the real fence does. */
+  let fence: ((c: AccountCollection) => AccountCollection) | null = null;
+  const replied = (save: object) => json(fence ? { ...save, economy: 'live' } : save);
   /** The account side of the fake: a cookie session plus the deletion fence. */
   const web = { session: null as { accountId: string; isAdmin: boolean; csrfToken: string } | null, deleted: false, nextAccount: { accountId: 'a', isAdmin: false, csrfToken: 'csrf' } };
   const fetch = vi.fn<typeof globalThis.fetch>(async (url, init = {}) => {
@@ -44,20 +48,25 @@ export function server() {
       if (body.choice !== 'local' && body.choice !== 'account') return json({ error: 'collection' }, 400);
       const chosen = body.choice === 'local' ? body.local : account?.collection; if (!chosen) return json({ error: 'invalid-choice' }, 400);
       // One online save: the kept one goes to the account, the guest docs of this device are deleted, nothing is archived.
-      account = { collection: chosen as AccountCollection, revision: (account?.revision ?? 0)+1 }; device.collection = []; device.linked = true; return json(account);
+      account = { collection: fence ? fence(chosen as AccountCollection) : chosen as AccountCollection, revision: (account?.revision ?? 0)+1 }; device.collection = []; device.linked = true; return replied(account);
     }
     if (init.method === 'PUT') {
       beforePut?.();
       if (!device.linked || body.revision !== account?.revision) return json({}, 409);
-      account = { collection: body.collection as AccountCollection, revision: account!.revision+1 }; return json(account);
+      const next = fence ? fence(body.collection as AccountCollection) : body.collection as AccountCollection;
+      // A fenced write that changes nothing keeps the revision (`fencedNoChange`).
+      if (fence && JSON.stringify(next) === JSON.stringify(account!.collection)) return replied(account!);
+      account = { collection: next, revision: account!.revision+1 }; return replied(account);
     }
     if (path.includes('/saves/poll')) {
       const q = new URLSearchParams(path.split('?')[1] ?? '');
       if (q.get('account') === String(account?.revision ?? 'none') && q.get('device') === String(device.revision) && q.get('linked') === (device.linked ? '1' : '0')) return json({ unchanged: true });
     }
-    return json({ account, device });
+    return replied({ account, device });
   });
   return { fetch, log, web, devices, get account() { return account; }, setAccount(name: string) { account = { collection: collection(name), revision: (account?.revision ?? 0)+1 }; },
+    /** Turns the economy live with the server's `view` of each profile, or back to shadow with null. */
+    live(view: ((profileId: string) => ProfileView) | null) { fence = view ? c => normalizeCollection(fenceCollection(c, view))! : null; },
     setCollection(docs: AccountCollection) { account = { collection: docs, revision: (account?.revision ?? 0)+1 }; }, onPut(fn: (() => void) | null) { beforePut = fn; }, offline(value: boolean) { offline = value; } };
 }
 
