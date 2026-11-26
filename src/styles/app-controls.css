@@ -19,10 +19,10 @@
 /* Keep narrow quick-search placement from #294; wide banners leave room on both sides. */
 body.settings-online-pause:has(#settings-button:not([hidden])) #online-pause{top:max(14vh,calc(env(safe-area-inset-top) + 68px))}
 @container app-viewport (min-width:901px){
-  body:has(#settings-button:not([hidden])) #online-quick-bar{max-width:calc(100% - 360px)}
+  body:has(#settings-button:not([hidden])) #online-quick-bar{max-width:calc(100% - 360px - env(safe-area-inset-left) - env(safe-area-inset-right))}
 }
 /* The separate sensor-permission action stays below the shared controls. */
-body:has(#settings-button:not([hidden])) #tilthud{top:max(68px,calc(env(safe-area-inset-top) + 68px));max-width:calc(100% - 24px)}
+body:has(#settings-button:not([hidden])) #tilthud{top:max(68px,calc(env(safe-area-inset-top) + 68px));max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
 /* Narrow award notices leave the shared control row visible. */
 @container app-viewport (max-width:480px){
   body:has(#settings-button:not([hidden])) #toast.achtoast{top:max(68px,calc(env(safe-area-inset-top) + 68px))}

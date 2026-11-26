@@ -58,7 +58,7 @@
   #ctrlhint.dev-kb .touchonly{display:none}#ctrlhint.dev-kb .kbonly{display:flex}
   #ctrlhint.pad .touchonly,#ctrlhint.pad .kbonly{display:none}
   #ctrlhint.pad .padonly{display:flex}
-  #help{position:fixed;bottom:10px;left:0;right:0;text-align:center;font-size:.75rem;opacity:.6;pointer-events:none}
+  #help{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:env(safe-area-inset-left);right:env(safe-area-inset-right);text-align:center;font-size:.75rem;opacity:.6;pointer-events:none}
   #help .touch{display:none}
   @media (pointer:coarse){#help .kb{display:none}#help .touch{display:inline}}
   #gameover:not([hidden]) ~ #help{visibility:hidden}
@@ -66,5 +66,5 @@
   .tiltonly{display:none}
   #ctrlhint.tilt .touchonly,#ctrlhint.tilt .kbonly,#ctrlhint.tilt .padonly,#ctrlhint.tilt .tjs{display:none!important}
   #ctrlhint.tilt .tiltonly{display:flex}
-  #tilthud{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:8px}
+  #tilthud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);max-width:calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));transform:translateX(-50%);z-index:7;display:flex;gap:8px}
   #tilthud[hidden]{display:none!important}

@@ -49,6 +49,50 @@ Nach dem Speichern neuer Ball-Ausrüstung darf die API nicht auf einen alten Spi
 
 Für Updates ohne solchen Datenformatwechsel gilt `deploy/deploy.sh` (Abschnitt unten). Der frühere Rollback per `git checkout deploy-<datum>` entfällt; er ließ den Checkout losgelöst und brach das nächste `git pull`.
 
+## Tägliche Sicherung
+
+`deploy/backup.sh` ist die Vorlage für eine tägliche Sicherung: ein PostgreSQL-Custom-Dump (`pg_dump -Fc` aus `db`) und eine **separate**, nur gelesene Kopie des Löschjournals aus `api`. Beide bekommen denselben UTC-Zeitstempel im Namen (`backup-<UTC>-<Prozess-ID>.dump` und `backup-<UTC>-<Prozess-ID>-journal.jsonl`). Erst wird in `.partial` geschrieben, dann umbenannt. Ein abgebrochener Dump wird nicht als fertige Sicherung veröffentlicht. Das Skript erzeugt weder Container noch ein Journal und gibt weder Umgebungswerte noch die expandierte Compose-Konfiguration aus.
+
+Vor dem Transfer verschlüsselt `age` jede Datei einzeln mit dem öffentlichen Empfänger aus der Konfiguration (`.age`). Der private **age**-Schlüssel bleibt ausschließlich auf dem Wiederherstellungsrechner, nie auf dem Host. Ohne Empfänger endet der Lauf mit Fehler; die lokalen Klartextkopien bleiben zum kontrollierten Nachholen erhalten. Nur die verschlüsselten Dateien gehen per `rsync` über SSH durch das private Netz auf einen getrennten Speicher beim Maintainer. Ziel, Zugang und Hostschlüssel bleiben ausschließlich außerhalb des Checkouts; ins Repository und in Issues/PRs gehören keine echten Zieldaten.
+
+Jeder Lauf behält den **unverschlüsselten Datenbank-Dump und die unverschlüsselte Journal-Kopie** neben den `.age`-Dateien auf dem Host für `BACKUP_KEEP_DAYS` (Standard 14 Tage), bis die lokale Aufbewahrung sie entfernt. Das ist akzeptiert, weil der Host die produktive Datenbank und das aktuelle Journal bereits hält; das Backup-Verzeichnis hat Modus 700, neue Dateien Modus 600. Die Verschlüsselung schützt den Transport und den getrennten Speicher, nicht diese lokalen Kopien.
+
+Nach erfolgreichem Transfer entfernt das Skript seine eigenen fertigen Dateien, die älter als `BACKUP_KEEP_DAYS` (Standard **14 Tage**) sind, anhand der Änderungszeit. `cutover-*`, `rollback-*`, `pre-deploy-*`, `env-*` und fremde Namen bleiben immer unberührt. Die Löschung läuft nur bei erfolgreichen Sicherungen; einen längeren Ausfall muss der Betreiber auch wegen alter lokaler Kopien beheben. **Remote-Retention ist Aufgabe des Speichers**: dort vor Aktivierung ebenfalls eine Löschfrist von höchstens 14 Tagen einschließlich Snapshots und weiterer Kopien einrichten (#1378). Die manuellen Cutover-Kopien behalten ihren eigenen Löschtermin; `pre-deploy-*` verwaltet weiterhin `migrate.sh`.
+
+Der Maintainer ist für fehlgeschlagene oder ausgebliebene Läufe zuständig. Fehler nennen den betroffenen Schritt und Exit-Code und enden mit Exit-Code ungleich 0; sie stehen in `journalctl -u wobble-backup.service`; die lokalen fertigen Dateien bleiben bei einem Transferfehler erhalten. Optional meldet `BACKUP_DEADMAN_URL` nur einen vollständig erfolgreichen Lauf an einen externen Dead-Man-Check. Dessen Erwartungsintervall auf täglich mit Nachholreserve einstellen und den Maintainer als Empfänger hinterlegen. Ohne diesen Wert gibt es keine automatische Benachrichtigung; der Betreiber muss Timer und Journal täglich prüfen. Das ist keine allgemeine Monitoring-Einrichtung.
+
+Installation (erst nach Merge gemeinsam mit dem Maintainer; die Vorlage selbst installiert nichts):
+
+1. Auf dem Host `age`, `rsync`, OpenSSH-Client, `curl` und `flock` (util-linux) installieren; Docker Compose muss bereits funktionieren. Den öffentlichen age-Empfänger auf dem Wiederherstellungsrechner erzeugen und den privaten Schlüssel dort sicher verwahren. Für den Transfer einen eigenen, auf das Backup-Ziel beschränkten SSH-Zugang einrichten; dessen Authentisierungsschlüssel liegt geschützt auf dem Host und ist vom age-Entschlüsselungsschlüssel unabhängig.
+2. `sudo install -m 600 -o root -g root deploy/backup.env.example /etc/wobble-beach-backup.env`. Werte nur in dieser Datei eintragen, ohne Shell-Ausdrücke (optionale doppelte Anführungszeichen sind erlaubt). Die Beispieldatei enthält nur Schlüsselnamen. `BACKUP_DIR` ist ein lokales Verzeichnis außerhalb des Checkouts, etwa `/srv/wobble-beach/backups`. Der Wert ist verpflichtend; leere, relative und auf das Wurzelverzeichnis aufgelöste Pfade werden abgelehnt. Ein vorhandenes Verzeichnis muss bereits Modus 700 haben: Das Skript ändert dessen Rechte nie. Ein fehlendes Verzeichnis wird mit Modus 700 angelegt. `BACKUP_KEEP_DAYS` leer bedeutet 14. `BACKUP_TARGET` hat die Form `backup@nas.example:/backups/` (Platzhalter). `BACKUP_SSH_KEY` und `BACKUP_KNOWN_HOSTS` sind absolute Pfade ohne Leerzeichen oder Shell-Sonderzeichen, z. B. `/etc/wobble-beach-backup/key` und `/etc/wobble-beach-backup/known_hosts`. `BACKUP_AGE_RECIPIENT` ist der öffentliche Empfänger, `BACKUP_DEADMAN_URL` optional. Nicht `source` verwenden.
+3. Das separate `known_hosts` nach unabhängigem Vergleich des Hostschlüssels mit dem Betreiber des Speichers anlegen und root-eigen schützen; ein ungeprüftes `ssh-keyscan` allein bestätigt keinen Schlüssel. Der Lauf setzt `StrictHostKeyChecking=yes`, `BatchMode=yes` und ignoriert die allgemeine SSH-Konfiguration. Schlüsselwechsel kontrolliert prüfen, nicht die Prüfung abschalten.
+4. `sudo install -d -m 700 /srv/wobble-beach/backups`. `sudo install -m 644 deploy/wobble-backup.service deploy/wobble-backup.timer /etc/systemd/system/`. In der Service-Datei den Checkout-Pfad bei Bedarf anpassen. Die Konfiguration muss eine reguläre, root-eigene Datei mit Modus 600 außerhalb des Checkouts sein. `BACKUP_CONFIG_FILE` erlaubt einen anderen absoluten Konfigurationspfad unter denselben Regeln.
+5. `sudo systemctl daemon-reload && sudo systemctl start wobble-backup.service`. Exit-Code und `sudo journalctl -u wobble-backup.service` prüfen, die beiden verschlüsselten Dateien auf dem Ziel bestätigen und einmal außerhalb des Hosts entschlüsseln. Erst danach `sudo systemctl enable --now wobble-backup.timer`. `systemctl list-timers wobble-backup.timer` muss den nächsten täglichen Lauf zeigen; `Persistent=true` holt einen verpassten Lauf nach. Der Lauf hält eine Kernel-Sperre auf `.backup.lock`; ein Prozessende gibt sie frei, die Datei darf liegen bleiben. Nach Erwerb der Sperre entfernt der nächste Start nur unvollständige `.partial`-Dateien mit den exakten Namen dieses Skripts. Normales Ende und HUP/INT/TERM räumen die unvollständige Datei dieses Laufs auf. Die Unit setzt nach 30 Minuten ein Startzeitlimit und beendet einen dann noch aktiven Lauf; SSH verwendet 30 Sekunden Verbindungsaufbau und Keepalives alle 30 Sekunden mit höchstens drei unbeantworteten Prüfungen. Ein Link, der keine Daten mehr voranbringt, bleibt damit nicht unbegrenzt aktiv.
+
+Ein Deploy mit Migration braucht weiterhin den **zusätzlichen Pre-Deploy-Dump von `deploy/migrate.sh`** (Abschnitt „Datenbank-Migrationen“). Die tägliche Sicherung ersetzt diesen Schritt nicht; das Migrationsskript und sein gzip-Format bleiben unverändert.
+
+### Dump zur Probe wiederherstellen
+
+Auf einem kontrollierten Wiederherstellungsrechner einen ausgewählten `.dump.age` mit dem dort verwahrten age-Schlüssel entschlüsseln. Die unverschlüsselte Datei und Scratch-Datenbank enthalten Kontodaten: Zugriff beschränken, nach der Probe löschen. Die folgenden Befehle in einem privaten Arbeitsverzeichnis außerhalb des Checkouts ausführen. Beispiel ausschließlich mit Wegwerfwerten und einem eigenen Container, ohne Produktionsvolumes und ohne veröffentlichten Port:
+
+```sh
+umask 077
+age --decrypt -i /secure/backup-identity.txt -o rehearsal.dump 'backup-<UTC>-<Prozess-ID>.dump.age'
+docker run -d --name wobble-backup-scratch --network none \
+  -e POSTGRES_USER=wobble -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB=scratch postgres:16-alpine
+# Vor dem Restore: pg_isready muss Exit 0 liefern.
+docker exec wobble-backup-scratch pg_isready -U wobble -d scratch
+docker exec -i wobble-backup-scratch pg_restore --exit-on-error --no-owner --no-privileges \
+  -U wobble -d scratch < rehearsal.dump
+docker exec wobble-backup-scratch psql -U wobble -d scratch -c 'SELECT count(*) FROM schema_migrations'
+docker rm -f -v wobble-backup-scratch
+rm rehearsal.dump
+```
+
+Danach für eine vollständige Startprobe Migrationen und Journal-Replay mit einer isolierten API und einer **Kopie des aktuellen Journals** prüfen, bevor irgendein Verkehr freigegeben wird; Ablauf und Sperrregeln stehen in [Kontobetrieb und Wiederherstellung](account-operations.md#separates-löschjournal-und-wiederherstellung). Eine alte Journal-Kopie neben dem Dump ist kein Ersatz für den aktuellen Widerrufsstand.
+
+Restore-Nachweis: Am **2026-11-26 auf Eve** wurde die Probe aus dem Cutover-Runbook mit Kopien eines echten Dumps und des Journals in Wegwerf-Containern ausgeführt. Restore **Exit 0**, anschließend „no pending migrations“, Öffnen und Schließen der Wirtschaft geprüft und Scratch-Ressourcen entfernt; [Protokoll auf #1347](https://github.com/l4ci/wobble-beach/issues/1347#issuecomment-7186203294). Dauer des Restores: **not timed**. Diese Probe verwendete den damaligen gzip/SQL-Dump, nicht das neue age/Custom-Format. Den ersten verschlüsselten Backup-Lauf bei Installation wie oben separat prüfen; hier wird kein neuer Hostlauf behauptet.
+
 ## Datenbank-Migrationen
 
 Migrationen sind SQL-Dateien in `packages/server/migrations/`, nur vorwärts, ohne Down-Pfad. `migrate()` wendet neue Dateien in Namensreihenfolge an, jede in einer eigenen Transaktion und unter einem Advisory-Lock. Zu jeder angewendeten Datei speichert `schema_migrations` eine SHA-256-Prüfsumme. Wurde eine angewendete Datei danach geändert, bricht `migrate()` vor jeder weiteren Änderung mit einem Fehler ab, der die Datei nennt. Zeilen aus der Zeit vor der Prüfsummenspalte (nach dem ersten Lauf dieser Version) erhalten ihre Prüfsumme aus der aktuellen Datei.
