@@ -1,0 +1,10 @@
+# Template: enable only after a successful manual service run and restore check.
+[Unit]
+Description=Wobble Beach daily backup
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

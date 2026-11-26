@@ -1,5 +1,5 @@
   .vs small{display:block;font-family:Fredoka;font-weight:700;-webkit-text-stroke:0;text-shadow:none;font-size:clamp(12px,1.8vw,18px);color:var(--ink);letter-spacing:.2em;margin-top:6px}
-  .setup{position:absolute;left:0;right:0;top:22vh;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));overflow:auto;padding:0 16px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+  .setup{position:absolute;left:0;right:0;top:22vh;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));overflow:auto;padding:0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
   .setup .sect{display:contents}
   .setup > :first-child,.setup .sect:first-child > :first-child{margin-top:auto}
   .setup > :last-child,.setup .sect:last-child > :last-child{margin-bottom:auto}   /* zentriert, aber bei Überlauf scrollbar statt abgeschnitten */
@@ -38,6 +38,7 @@
   .vs.bot-vs{font-size:clamp(20px,2.3vw,26px);line-height:1.1}
   @media (max-height:600px){.vs.bot-vs + .setup{top:max(26vh,160px)}}
 
+  #m-tour > .setup-flow > .go{left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);width:max-content;max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));box-sizing:border-box;white-space:normal}
   .setup-flow{display:contents}
   #m-tour > .setup-flow > .setup{position:relative;inset:auto;min-height:0;padding-top:0}
   #m-tour > .setup-flow > .setup > :first-child,
@@ -91,3 +92,6 @@
   #m-step2 #m-input-conflict{display:flex;gap:8px;align-items:flex-start;width:auto;margin:var(--space-2) 0 0;padding:8px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;font:600 13.5px/1.35 Fredoka,sans-serif;text-align:left}
   #m-step2 #m-input-conflict[hidden]{display:none}
   #m-step2 #m-input-conflict .ic{width:20px;height:20px;margin-top:1px}
+
+/* Native scrolling rounds offsets; keep focused controls clear of the system edge. */
+#m-tour .setup-flow :is(button,input){scroll-margin-bottom:env(safe-area-inset-bottom)}
