@@ -2,6 +2,8 @@ import { ROUTES, type Res } from '@wobble/shared/protocol';
 import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import { readEconomyCache, readEconomyCommands, writeEconomyCache, writeEconomyCommands, type EconomyEntry, type PendingCommand } from '../storage/account-economy';
 import type { KeyValueStore } from '../storage/kv-repository';
+import { parseQuestState } from '../storage/quest-codec';
+import type { QuestState } from '../config/quests';
 import type { AccountRequests } from './account-request';
 
 /** The server's economy of one profile (#1346 T4): what the ledger booked. `owned`: the items bought from the server. */
@@ -22,6 +24,12 @@ export interface EconomyService {
   /** Reads the route and updates the cache. Never rejects. */
   refresh(profileId: string): Promise<void>;
   /**
+   * An intentional activation of the profile (#1549): when the server may own its economy (`guarded`) and a connection is there,
+   * sends the W01 visit event, so the server draws a new period at the moment the client does, then reads the economy (and with it
+   * the server's quests). Otherwise only the read. Never rejects.
+   */
+  visit(profileId: string): Promise<void>;
+  /**
    * A match of this profile settled on the server (#1548): reads the economy again when the server may own its numbers (`guarded`),
    * so the shown gold and XP follow without a reload. Switch off or a guest: nothing is sent. Never rejects.
    */
@@ -30,6 +38,12 @@ export interface EconomyService {
   offline(): boolean;
   /** `local`: the client owns the numbers; `live`: the server does; `offline`: the server does and cannot be reached. */
   mode(profileId: string): EconomyMode;
+  /**
+   * The quests the player sees (#1549). `undefined` while the client owns them (`local`: switch off, a guest) or the server sent
+   * no quests (an older server). Else the server's quest state from the last read, also offline; null before the first read
+   * answers or when the server has drawn none.
+   */
+  quests(profileId: string): QuestState | null | undefined;
   /** A command of this profile is on its way. */
   busy(profileId: string): boolean;
   /** One shop or claim command. Never rejects; sends nothing while offline or busy. */
@@ -126,7 +140,10 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     if (res.status === 404) return (res.body as { error?: unknown } | undefined | null)?.error === 'unknown-profile' ? { kind: 'gone' } : { kind: 'off' };
     if (res.kind !== 'ok' || !ROUTES.accountEconomy.res(res.body)) return { kind: 'keep' };
     const body = res.body;
-    return body.live ? { kind: 'live', entry: { gold: body.gold, xp: body.xp, owned: body.owned, revision: body.revision } } : { kind: 'off' };
+    if (!body.live) return { kind: 'off' };
+    const entry: EconomyEntry = { gold: body.gold, xp: body.xp, owned: body.owned, revision: body.revision };
+    if (body.quests !== undefined) entry.quests = parseQuestState(body.quests);
+    return { kind: 'live', entry };
   }
   const service: EconomyService = {
     view,
@@ -162,8 +179,20 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       deps.changed();
     },
     settled(profileId) { if (service.guarded(profileId)) void service.refresh(profileId); },
+    async visit(profileId) {
+      if (deps.session() && service.guarded(profileId) && !offline()) {
+        const res = await deps.api.send(ROUTES.questVisit, { body: { profileId } });
+        if (res.kind !== 'signed-out') heard(res.status);
+      }
+      await service.refresh(profileId);
+    },
     offline,
     mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() ? 'offline' : 'local'),
+    quests(profileId) {
+      if (service.mode(profileId) === 'local') return undefined;
+      const v = view(profileId);
+      return v ? v.quests : null;
+    },
     busy: profileId => inFlight.has(profileId),
     async command(cmd) {
       const session = deps.session();

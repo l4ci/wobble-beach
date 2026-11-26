@@ -1,4 +1,5 @@
 import type { Profile } from '../config/types';
+import type { QuestState } from '../config/quests';
 import type { MatchStats, Side } from '../sim/types';
 import { matchLiveness } from '../game/match-liveness';
 import type { Session } from '../game/state';
@@ -10,12 +11,19 @@ export interface QuestsDeps {
   S: Session;
   repo: Pick<SaveRepository, 'saveStats'>;
   reportSave(r: Promise<SaveResult>): void;
+  /**
+   * An intentional activation of the active profile at start or on return to the foreground (#1549): the server's W01 visit and
+   * economy read follow it. A profile switch tells the economy itself (`setActiveProfile`).
+   */
+  visited?(profileId: string): void;
+  /** The quests the player sees while the server owns the economy (#1549); see `QuestServiceDeps.server`. */
+  server?(profileId: string): QuestState | null | undefined;
 }
 
 export type Quests = ReturnType<typeof createQuests>;
 
 /** Subscribers can mount before bootstrap loads profiles. No activation or timer starts at construction. */
-export function createQuests({ S, repo, reportSave }: QuestsDeps) {
+export function createQuests({ S, repo, reportSave, visited, server }: QuestsDeps) {
   const foreground = () => typeof document !== 'undefined' && !document.hidden;
   const quests = createQuestService({
     getStats: id => S.profiles.some(p => p.id === id) ? S.stats[id] : undefined,
@@ -39,6 +47,7 @@ export function createQuests({ S, repo, reportSave }: QuestsDeps) {
       return () => clearTimeout(timer);
     },
     reportSave,
+    server,
   });
   let initialized = false;
   // Persistence failures resolve as an error view and are reported by the service.
@@ -65,6 +74,7 @@ export function createQuests({ S, repo, reportSave }: QuestsDeps) {
     }
     if (intentional && S.profile) {
       run(quests.activate(S.profile.id, true));
+      visited?.(S.profile.id);
     } else {
       run(quests.refresh());
     }
@@ -82,6 +92,7 @@ export function createQuests({ S, repo, reportSave }: QuestsDeps) {
         }
       });
       if (S.profile && foreground()) {
+        visited?.(S.profile.id);
         await quests.activate(S.profile.id, true);
       }
     },
