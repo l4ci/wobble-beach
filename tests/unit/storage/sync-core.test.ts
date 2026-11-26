@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  unionedStats, DEL, ackedMarks, carry, decideServerDoc, docHash, initialFlow, isPresync, mergeOutbox, provenVersion, pushTime, rebase, reduce, resolve, syncedOf,
+  unionedStats, mergeStats, DEL, ackedMarks, carry, decideServerDoc, docHash, initialFlow, isPresync, mergeOutbox, provenVersion, pushTime, rebase, reduce, resolve, syncedOf,
   type SyncEffect, type SyncEvent, type SyncFlow,
 } from '../../../src/storage/sync-core';
 import type { Outbox, Stamp } from '../../../src/storage/sync-state-codec';
@@ -158,6 +158,27 @@ describe('stats merge payment boundary', () => {
     const merged = unionedStats({ key: 'stats:p1', body: winner, updatedAt: 9 }, { body: loser }, true);
     expect(merged?.body).toMatchObject({ gold: 3, goldEarned: 100, achClaims: { games: 1 } });
     expect([winner, loser]).toEqual(before);
+  });
+});
+
+describe('stats merge no-write boundary', () => {
+  it('an equal claim adds no merge write', () => {
+    const winner = { ...newProfileStats(), games: 10, achClaims: { games: 1 } };
+    const loser = { ...newProfileStats(), games: 5000, achClaims: { games: 1 } };
+    expect(mergeStats(winner, loser)).toBeNull();
+  });
+  it('a crafted unearned claim adds no merge write', () => {
+    const crafted = { ...newProfileStats(), achClaims: { games: 99, sun: 99, nope: 5 } };
+    expect(mergeStats(newProfileStats(), crafted)).toBeNull();
+  });
+  it('repeating a merged claim adds no merge write', () => {
+    const winner = { ...newProfileStats(), games: 10, achClaims: { games: 1 } };
+    const loser = { ...newProfileStats(), secret: { sun: 10 }, achClaims: { sun: 1 } };
+    const merged = mergeStats(winner, loser);
+    expect(merged).toMatchObject({ achClaims: { games: 1, sun: 1 } });
+    if (!merged) throw new Error('the first merge must retain both claims');
+    expect(mergeStats(merged, loser)).toBeNull();
+    expect(mergeStats(merged, winner)).toBeNull();
   });
 });
 
