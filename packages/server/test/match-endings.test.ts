@@ -10,7 +10,7 @@ import { matchDigest } from '../src/match-digest';
 import { DEFAULT_ENDINGS, decide } from '../src/match-endings';
 import type { StoredTicket } from '../src/match-store';
 import { MATCH_BUDGET_BUCKETS } from '../src/match-verifier';
-import { AuthBudgets } from '../src/routes/accounts';
+import { AuthBudgets } from '../src/http/auth-budgets';
 import { authDeps, checksumOf, fixtureOf, joinBody, joinUrl, login, logOf, request, resultUrl, submissionOf, TICKETS, type Account } from './match-http';
 
 // Non-normal endings of an online ticket (#1078, slice 3): server checkpoints, evidence, one receipt, departure and AFK.

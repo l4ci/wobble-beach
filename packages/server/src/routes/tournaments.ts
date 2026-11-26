@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ROUTES, isTournamentBracketRequest, isTournamentRegistration, type TournamentBracket, type TournamentRegistrationReply } from '@wobble/shared';
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
-import { AuthBudgets } from './accounts';
+import { AuthBudgets } from '../http/auth-budgets';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
 /**
