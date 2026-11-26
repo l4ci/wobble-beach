@@ -103,4 +103,5 @@ it('keeps the preview clear of the set diamonds above the score', () => {
   const p = previews[0], extent = p.r * 1.1;
   // At scale 1: three 16px diamonds, 23px apart, centred at (400, 28), plus 1px outline.
   expect(p.x + extent < 368 || p.x - extent > 432 || p.y + extent < 19 || p.y - extent > 37).toBe(true);
+  expect(p.x + extent < 347 || p.x - extent > 373).toBe(true); // keep the caret at x=360 uncovered too
 });

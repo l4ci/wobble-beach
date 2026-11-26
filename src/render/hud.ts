@@ -130,7 +130,8 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
       if (px + extent > W / 2 - half && px - extent < W / 2 + half && py + extent > top && py - extent < bottom) {
         // Stay beside the caret, on the nearest free side of the marker row.
         px = Math.max(view.x0 + extent + 2, Math.min(view.x1 - extent - 2,
-          W / 2 + (ax < W / 2 ? -1 : 1) * (half + extent + 4)));
+          ax < W / 2 ? Math.min(ax - offset, W / 2 - half - extent - 4)
+            : Math.max(ax + offset, W / 2 + half + extent + 4)));
       }
     }
     const toolbar = s.hudObstruction;
