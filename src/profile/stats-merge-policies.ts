@@ -1,0 +1,38 @@
+import type { ProfileStats } from '../config/types';
+import { claimCeiling } from './achievements';
+import { mergeLinkJoins } from './stats';
+
+export type StatsMergePolicy<K extends keyof ProfileStats> = 'lww' | {
+  kind: 'union' | 'max';
+  /** Return the winner's value when the loser adds nothing, so order alone never writes. */
+  merge(winner: ProfileStats[K], loser: ProfileStats[K], losingStats: ProfileStats): ProfileStats[K];
+};
+
+/** Exhaustive: adding a stats field requires choosing its merge policy. No policy pays gold. */
+export const STATS_MERGE_POLICIES: { [K in keyof ProfileStats]-?: StatsMergePolicy<K> } = {
+  games: 'lww', wins: 'lww', losses: 'lww', points: 'lww', pointsAgainst: 'lww',
+  touches: 'lww', smashes: 'lww', faults: 'lww', longestRally: 'lww',
+  botWins: 'lww', tournaments: 'lww', tournamentWins: 'lww', seconds: 'lww',
+  bestStreak: 'lww', streak: 'lww', botWatchSeconds: 'lww',
+  shutouts: 'lww', comebacks: 'lww', turboWins: 'lww', bo3Wins: 'lww',
+  cleanWins: 'lww', maxSmashGame: 'lww', secret: 'lww', gold: 'lww', xp: 'lww',
+  inviteToken: 'lww', rewardStreak: 'lww', afkReceipts: 'lww', onlineWins: 'lww',
+  goldEarned: 'lww', rewardLevel: 'lww', quests: 'lww',
+  linkJoins: {
+    kind: 'union',
+    merge(winner, loser) {
+      const merged = mergeLinkJoins(loser, winner), known = new Set(winner);
+      return merged.some(hash => !known.has(hash)) ? merged : winner;
+    },
+  },
+  achClaims: {
+    kind: 'max',
+    merge(winner, loser, losingStats) {
+      // Inventory claims cannot be checked against this stats-only document: claimCeiling
+      // keeps their catalogue cap, while stat-based claims need the loser's own evidence.
+      const grown = Object.entries(loser ?? {}).map(([id, tier]) => [id, Math.min(tier, claimCeiling(id, losingStats))] as const)
+        .filter(([id, tier]) => tier > (winner?.[id] ?? 0));
+      return grown.length ? { ...winner, ...Object.fromEntries(grown) } : winner;
+    },
+  },
+};

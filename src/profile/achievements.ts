@@ -110,7 +110,7 @@ export function claimCeiling(id: string, st: ProfileStats): number {
   return !a ? 0 : a.fromInventory ? a.tiers.length : achTier(a, st);
 }
 
-/** Gold of the tiers above `from` up to and including `to` of achievement `id`; 0 for an unknown id. The sync merge pays a claim made only on the losing device with it. */
+/** Gold of the tiers above `from` up to and including `to` of achievement `id`; 0 for an unknown id. Claim reconciliation pays a claim made only on the losing device with it. */
 export function claimGoldBetween(id: string, from: number, to: number): number {
   const a = ACH.find(x => x.id === id);
   let gold = 0;
