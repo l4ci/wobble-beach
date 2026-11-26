@@ -8,7 +8,7 @@ import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { createAccountService } from '../../../src/app/account-service';
 import { createAdminService } from '../../../src/app/admin-service';
 import { createLeaderboard } from '../../../src/app/leaderboard';
-import { createAccountRequests } from '../../../src/app/account-request';
+import { accountRequestsFor, createAccountRequests } from '../../../src/app/account-request';
 import { createVisitTracker } from '../../../src/app/visit-tracker';
 import { createTokenSource, fetchTransport } from '../../../src/app/cloud-transport';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
@@ -57,7 +57,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       auth: { store: authStore, policy, now: Date.now, mailer: { async sendLogin(_email, link, _purpose, code) { links.push(decodeURIComponent(link.split('=')[1]!.split('&')[0]!)); if (code) codes.push(code); } } } });
     apps.push(app);
     const f = via(app);
-    const account = (extra: Partial<Parameters<typeof createAccountService>[0]> = {}) => createAccountService({ origin: '', fetch: f, deviceToken: () => 'device-secret', changed() {}, ...extra });
+    const account = (extra: Partial<Parameters<typeof createAccountService>[0]> = {}) => createAccountService({ requests: accountRequestsFor({ origin: '', fetch: f }), deviceToken: () => 'device-secret', changed() {}, ...extra });
     /** Signs in through the client service: link request, then the confirmation of the mailed token. */
     async function signIn(service = account()) {
       await service.requestLink('player@example.com');
@@ -181,7 +181,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       await service.requestLink('player@example.com');
       service.receiveToken(s.links.at(-1)!); await service.confirm();
       expect(service.view.session?.isAdmin).toBe(true);
-      const admin = createAdminService({ origin: '', fetch: s.f, account: () => service.view, refreshAccount: () => service.refresh(), changed() {} });
+      const admin = createAdminService({ api: createAccountRequests({ origin: '', fetch: s.f, identity: () => service.view.session, deviceToken: () => 'device-secret' }), account: () => service.view, refreshAccount: () => service.refresh(), changed() {} });
       await admin.refresh();
       expect(admin.view.status).toBe('ready');
       expect(admin.view.stats?.accounts.total).toBe(1);
@@ -217,7 +217,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       const s = await accountServer();
       const service = await s.signIn();
       await s.store.createDevice(hash('device-secret'));
-      const cloud = new ReplayCloud({ origin: '', fetch: s.f, deviceToken: () => 'device-secret' });
+      const cloud = new ReplayCloud({ requests: accountRequestsFor({ origin: '', fetch: s.f }), deviceToken: () => 'device-secret' });
       cloud.connect({ accountId: service.view.session!.accountId, csrfToken: service.view.session!.csrfToken });
       const doc = { id: 'a2b', rules: { mode: 'bot' }, names: ['A', 'B'], score: [2, 0] } as never;
       await cloud.upload(doc);
