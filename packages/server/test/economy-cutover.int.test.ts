@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
-import { openEconomyAtBoot } from '../src/economy-cutover';
+import { economyAtBoot } from '../src/economy-cutover';
 import { economyReply } from '../src/routes/economy';
 import { accountHarness } from './account-saves-contract';
 import { economyCutoverContract, FIXTURE, OPEN_AT, store, type ShadowRow } from './economy-cutover-contract';
@@ -60,7 +60,7 @@ describe('1518 postgres economy cutover', () => {
     await pool.query('UPDATE economy_epochs SET closed_at=$1', [OPEN_AT + 10]);
     expect(await r.f.store.cutover.open(OPEN_AT + 20)).toEqual({ epoch: 1, opened: 0 });
     expect(await r.f.store.cutover.epoch()).toBeNull();
-    await openEconomyAtBoot(r.f.store.cutover, true, OPEN_AT + 30, line => log.push(line));
+    await economyAtBoot(r.f.store.cutover, true, OPEN_AT + 30, line => log.push(line));
     expect(log).toEqual(['economy stays closed (live: false): epoch 1 is closed, and a second cutover needs a per-epoch achievement baseline (#1347 Q7)']);
     expect((await pool.query('SELECT count(*)::int AS n FROM economy_epochs')).rows[0].n).toBe(1);
   });

@@ -6,7 +6,7 @@ import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import { input, limits, ok, opponent, ticket } from './ledger-contract';
 import { economyReply } from '../src/routes/economy';
-import { openEconomyAtBoot } from '../src/economy-cutover';
+import { economyAtBoot } from '../src/economy-cutover';
 import type { LedgerEntry } from '../src/ledger';
 import type { Outcome } from '../src/match-store';
 import { SANTA, SANTA_PARTS, WINTER, setPriceOf } from './shop-contract';
@@ -184,14 +184,14 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       const r = await make(), f = r.f, me = f.proof.accountId, log: string[] = [];
       await store(f, FIXTURE);
       await r.book(me, 'pa', SHADOW);
-      await openEconomyAtBoot(f.store.cutover, false, OPEN_AT, line => log.push(line));
+      await economyAtBoot(f.store.cutover, false, OPEN_AT, line => log.push(line));
       expect(log).toEqual([]);
       expect(await f.store.cutover.epoch()).toBeNull();
       expect(await f.store.cutover.opening(me, 'pa')).toBeNull();
       expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 40 });
 
-      await openEconomyAtBoot(f.store.cutover, true, OPEN_AT, line => log.push(line));
-      await openEconomyAtBoot(f.store.cutover, true, OPEN_AT + 1, line => log.push(line));
+      await economyAtBoot(f.store.cutover, true, OPEN_AT, line => log.push(line));
+      await economyAtBoot(f.store.cutover, true, OPEN_AT + 1, line => log.push(line));
       expect(log).toEqual(['economy opened: epoch 1, 2 profiles', `economy live: epoch 1, opened at ${new Date(OPEN_AT).toISOString()}`]);
       expect(await read(f)).toMatchObject({ live: true, gold: 1234 });
     });
@@ -201,7 +201,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       await store(f, FIXTURE);
       await r.book(me, 'pa', SHADOW);
       await r.breakOpening();
-      await openEconomyAtBoot(f.store.cutover, true, OPEN_AT, line => log.push(line));
+      await economyAtBoot(f.store.cutover, true, OPEN_AT, line => log.push(line));
       expect(log).toHaveLength(1);
       expect(log[0]).toMatch(/^economy opening failed: .+; the economy stays closed \(live: false\)$/);
       expect(await f.store.cutover.epoch()).toBeNull();
@@ -219,7 +219,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       const before = await savedStats(f);
       expect(before.gold).toBe(1234);
 
-      await openEconomyAtBoot(f.store.cutover, false, OPEN_AT + 1000, line => log.push(line));
+      await economyAtBoot(f.store.cutover, false, OPEN_AT + 1000, line => log.push(line));
       const after = await savedStats(f);
       expect(after.gold).toBe(1334);
       expect(after).toEqual({ revision: before.revision + 1, gold: 1334, xp: 5678 });
@@ -227,7 +227,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await f.store.cutover.epoch()).toBeNull();
       expect(await read(f)).toEqual({ live: false });
 
-      await openEconomyAtBoot(f.store.cutover, false, OPEN_AT + 2000, line => log.push(line));
+      await economyAtBoot(f.store.cutover, false, OPEN_AT + 2000, line => log.push(line));
       expect(await savedStats(f)).toEqual(after);
       expect(log).toHaveLength(1);
     });
@@ -239,7 +239,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       const live = sum(await settle(f, 'live', OPEN_AT + 10, OPEN_AT + 20));
       await issue(f, 'late', OPEN_AT + 500);
       await settle(f, 'pre', OPEN_AT - 1, OPEN_AT + 600);
-      await openEconomyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
+      await economyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
       const closed = await savedStats(f);
       expect(closed).toMatchObject({ gold: 1234 + live.gold, xp: 5678 + live.xp });
       expect(await f.store.cutover.late()).toEqual([]);
@@ -253,7 +253,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await f.store.cutover.late()).toEqual([{ ...row, label: 'late' }]);
 
       // A boot never pays them.
-      await openEconomyAtBoot(f.store.cutover, false, CLOSE + 300, () => undefined);
+      await economyAtBoot(f.store.cutover, false, CLOSE + 300, () => undefined);
       expect(await savedStats(f)).toEqual(closed);
 
       expect(await f.store.cutover.writeLate(CLOSE + 400)).toEqual({ written: 1, skipped: 0, gold: 30, xp: late.xp });
@@ -270,7 +270,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       await f.store.cutover.open(OPEN_AT);
       await expect(f.store.cutover.writeLate(OPEN_AT + 10)).rejects.toThrow(/open/);
       await issue(f, 'late', OPEN_AT + 500);
-      await openEconomyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
+      await economyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
       await r.book(f.proof.accountId, 'pa', [{ source: 'match', gold: 30, xp: 12, ticket: 'late', bookedAt: CLOSE + 100 }]);
       await store(f, FIXTURE.filter(d => !d.key.endsWith(':pa')));
       const before = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
@@ -286,7 +286,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       const pb = { key: 'profile:pb', body: { id: 'pb', name: 'B', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: 1 };
       await store(f, [...FIXTURE, pb as AccountCollection[number]]);
       await issue(f, 'late-b', OPEN_AT + 500, 'pb');
-      await openEconomyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
+      await economyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
       await r.book(me, 'pb', [{ source: 'match', gold: 30, xp: 12, ticket: 'late-b', bookedAt: CLOSE + 100 }]);
       expect(await f.store.cutover.late()).toEqual([{ accountId: me, profileId: 'pb', count: 1, gold: 30, xp: 12, label: 'late-unopened' }]);
       const before = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
