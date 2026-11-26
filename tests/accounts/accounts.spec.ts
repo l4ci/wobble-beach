@@ -8,6 +8,7 @@ import { buildApp } from '../../packages/server/src/app';
 import { memoryStore } from '../../packages/server/src/memory-store';
 import { memoryAuthStore } from '../../packages/server/src/auth-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
+import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
 
 const port = Number(process.env.PORT ?? 20400);
@@ -149,6 +150,8 @@ async function profile(page: Page, name: string): Promise<void> {
   await page.locator('#ob-name').fill(name);
   await page.locator('#ob-go').click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await dismissFullscreenOffer(page);
 }
 /** The conflict popup; a modal dialog, so nothing behind it can be clicked while it is open. */
 const popupOf = (page: Page) => page.locator('#save-conflict');
@@ -161,6 +164,7 @@ async function resolveConflict(page: Page, keep: 'local' | 'other'): Promise<voi
   await expect(page.locator('#m-profile1')).toBeVisible({ timeout: 20_000 });
 }
 async function account(page: Page): Promise<void> {
+  await dismissFullscreenOffer(page);
   // After a load or reload the app restores the open card from history a few ms after the load event. Judge the state again on each attempt instead of once, so a card that appears between the check and the click is taken as it is.
   await expect(async () => {
     // A panel that was just closed stays in the DOM for its 200 ms close animation and still reads as visible (#1116).
@@ -320,6 +324,7 @@ async function confirmLinkToPopup(page: Page, link: string): Promise<void> {
 }
 /** Opens the profile on its Profile tab; the overlay may remember the Account tab. */
 async function openProfileTab(page: Page): Promise<void> {
+  await dismissFullscreenOffer(page);
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);   // a closing panel still reads as visible (#1116)
   if (!(await page.locator('#pf-tab-settings').isVisible())) await page.locator('#m-profile1').click();
   await page.locator('#pf-tab-settings').click();
