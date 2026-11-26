@@ -1,10 +1,11 @@
 import { SEASON_IDS, type SeasonId } from '../data/seasons';
 import { BALL_ITEMS } from '../data/balls';
-import { COLOR_ITEMS, FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemInSeason, type Item, type ItemSlot, type CosmeticItem } from '../data/items';
+import { COLOR_ITEMS, FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemInSeason, type Item, type CosmeticItem } from '../data/items';
 import { compareRelease, releaseOf } from '../data/releases';
 import type { Profile, ProfileStats } from '../config/types';
 import { cosmeticSetById, type CosmeticSet } from '../data/cosmetic-sets';
 import { setOffer, type SetOffer } from './cosmetic-sets';
+import { categoryOfSlot, type CosmeticCategory } from './categories';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
 
@@ -72,10 +73,9 @@ export function setsShop(owned: readonly string[], seasons: readonly SeasonId[] 
 }
 
 /** Shop tabs besides Featured: the wardrobe categories in wardrobe order (head shapes sit under hair). */
-export type ShopCategory = Exclude<ItemSlot, 'headShape'> | 'ball' | 'color';
-export const SHOP_CATEGORIES: readonly ShopCategory[] = ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
+export const SHOP_CATEGORIES: readonly CosmeticCategory[] = ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 
-const categoryOf = (item: CosmeticItem): ShopCategory => 'kind' in item ? item.kind : item.slot === 'headShape' ? 'hair' : item.slot;
+const categoryOf = (item: CosmeticItem): CosmeticCategory => 'kind' in item ? item.kind : categoryOfSlot(item.slot);
 const seasonal = (item: CosmeticItem): boolean => 'season' in item && item.season !== undefined;
 
 /** Everything the shop sells today: paid colours, then `shopItems`. */
@@ -89,7 +89,7 @@ export function saleCatalogue(catalog: readonly Item[] = ITEMS): CosmeticItem[] 
 }
 
 /** Items of one shop tab, in catalog order. */
-export function shopCategoryItems(category: ShopCategory, seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): CosmeticItem[] {
+export function shopCategoryItems(category: CosmeticCategory, seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): CosmeticItem[] {
   return offer(seasons, catalog).filter(i => categoryOf(i) === category);
 }
 
@@ -124,7 +124,7 @@ export const FEATURED_TAB = 'featured';
 export const SEASONAL_TAB = 'seasonal';
 /** The Sets tab (#1282): shown while a set on sale still has a missing part. */
 export const SETS_TAB = 'sets';
-export type ShopTabId = typeof FEATURED_TAB | typeof SEASONAL_TAB | typeof SETS_TAB | ShopCategory;
+export type ShopTabId = typeof FEATURED_TAB | typeof SEASONAL_TAB | typeof SETS_TAB | CosmeticCategory;
 const SHOP_TAB_ORDER: readonly ShopTabId[] = [FEATURED_TAB, SEASONAL_TAB, SETS_TAB, ...SHOP_CATEGORIES];
 
 /** Seasonal tab (#1236): the seasonal items on sale now, in shop order. */

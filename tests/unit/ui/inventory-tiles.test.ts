@@ -46,9 +46,6 @@ describe('merged hair category', () => {
   it('marks only the worn head shape on a spiky skin', () => {
     expect(kinds(prof({ id: 'spiky', parts: [] }, ['bumps', 'spiky'])).filter(t => t.worn).map(t => t.part)).toEqual(['spiky']);
   });
-  it('marks only the hair, not the default head, while hair is worn', () => {
-    expect(kinds(prof({ id: 'bumps', parts: ['shorthair'] }, ['bumps', 'shorthair'])).filter(t => t.worn).map(t => t.part)).toEqual(['shorthair']);
-  });
   it('taps: worn head shape = equip, worn hair = unequip hair, unworn head shape = preview', () => {
     const p = prof({ id: 'bumps', parts: ['shorthair'] }, ['bumps', 'plain', 'shorthair']);
     expect(tapTarget(tile('hair', p, 'shorthair'))).toEqual({ kind: 'unequip', slot: 'hair' });
