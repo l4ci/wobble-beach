@@ -26,12 +26,12 @@ export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, p
   const at = (lx: number, ly: number): PartFrame => ({
     x: bx + lx * g.sx * g.shr, y: by + ly * g.sy * g.shr, scale, rot, palette, gaze, facing: idx === 0 ? 1 : -1, expression,
   });
-  // Render-only achsweise Stauchung: Haar, Hüte, Hals und Körper folgen dem gestreckten/gestauchten Blob.
+  // Render-only body axes: hair, hats, neck, body and cheek spacing follow squash/stretch.
   const bodyScale = { x: g.sx * g.shr, y: g.sy * g.shr };
   return {
     hair: { ...at(g.ux, g.uy - BLOB_R_UP), bodyScale: { ...bodyScale } },   // gleiche Lage wie head-top, eigener Frame
     'head-top': { ...at(g.ux, g.uy - BLOB_R_UP), bodyScale: { ...bodyScale } },
-    'eye-line': at(g.ux + (idx === 0 ? 9 : -9), g.uy - 2),
+    'eye-line': { ...at(g.ux + (idx === 0 ? 9 : -9), g.uy - 2), bodyScale: { ...bodyScale } },
     mouth: at(g.ux + (idx === 0 ? 9 : -9), g.uy + 10),   // unter der Augenlinie, gleiche Blickseite
     neck: { ...at(g.mx, -52), bodyScale: { ...bodyScale } },
     body: { ...at(g.mx, -42), bodyScale: { ...bodyScale }, bodyEdgesAt: bodyEdgeAnchors(g, rot) },
