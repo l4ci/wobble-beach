@@ -6,8 +6,8 @@ import { questInventory } from '../../../src/profile/quest-inventory';
 import { newProfileStats } from '../../../src/profile/model';
 import { decodeProfiles } from '../../../src/storage/profile-codec';
 import { encodeStats } from '../../../src/storage/stats-codec';
-import { createQuestService } from '../../../src/app/quest-service';
-import { createEconomyService } from '../../../src/app/economy-service';
+import { createQuestService, type QuestCreditEvent } from '../../../src/app/quest-service';
+import { createEconomyService, type EconomyService } from '../../../src/app/economy-service';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { questResultOf } from '../../../packages/server/src/quest-ledger';
 import { ZONE, profileBody } from '../../../packages/server/test/quest-fixtures';
@@ -48,50 +48,144 @@ async function play(r: Rig, a: Held): Promise<{ ticket: MatchTicket; verdict: Ex
   return { ticket: t.ticket, verdict: res.json() as Extract<MatchVerdict, { status: 'accepted' }> };
 }
 
+/** The economy of `a` as the wiring builds it; `session` null: a guest. */
+function economyOf(r: Rig, a: Held, over: { session?: boolean; online?: () => boolean } = {}): EconomyService {
+  let n = 0;
+  return createEconomyService({
+    kv: memory(), api: economyApi(fetchVia(r.app, a), a), online: over.online ?? (() => true), newRequestId: () => `req${++n}`,
+    session: () => (over.session === false ? null : { accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => undefined, pending: () => 0,
+  });
+}
+/** The client's quest service on `quests` as saved, with the economy's quests wired as `wire/account.ts` wires them. */
+function clientOf(r: Rig, quests: QuestState, economy: EconomyService | null) {
+  const stats = newProfileStats();
+  stats.quests = structuredClone(quests);
+  return createQuestService({
+    getStats: id => (id === PID ? stats : undefined), inventory: () => inventory, activeProfileId: () => PID, now: r.now, zone: () => ZONE,
+    saveStats: async () => ({ ok: true }), schedule: () => () => undefined, reportSave: () => undefined,
+    ...(economy ? { server: (id: string) => economy.quests(id) } : {}),
+  });
+}
+
+/**
+ * The production fault: a save holds a quest one match short of its target, unclaimed, that the server never saw counted (play
+ * without a ticket before the switch). The switch opens; then one live match is played, verified, credited and settled locally.
+ */
+async function afterTheOpening(over: { economyLive?: boolean } = {}) {
+  const live = over.economyLive ?? true;
+  const r = await economyRig({ economyLive: live, startAt: THURSDAY, openLater: true });
+  const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+  // A probe account learns what one recorded match moves on the server, before the switch (shadow).
+  const probe = await holder(r, 'probe', fresh);
+  await play(r, probe);
+  const moved = current((await r.store.quests.state(probe.id, PID))!).find(q => q.progress > 0 && q.progress < q.target);
+  expect(moved, 'expected a quest one recorded match moves but does not finish').toBeDefined();
+  const step = moved!.progress, questId = moved!.id;
+  const saved = structuredClone(fresh);
+  current(saved).find(q => q.id === questId)!.progress = moved!.target - step;
+  const a = await holder(r, 'player', saved);
+  if (live) expect((await r.store.cutover.open(r.now())).opened).toBeGreaterThan(0);
+  const economy = economyOf(r, a), quests = clientOf(r, saved, economy);
+  await economy.visit(PID);
+  await quests.activate(PID, true);
+  const { ticket, verdict } = await play(r, a);
+  quests.start([{ matchId: ticket.id, profileId: PID, side: 0, rules: { mode: 'bot', custom: { ...ticket.rules.custom }, turbo: ticket.rules.turbo, setsMode: ticket.rules.setsMode } as never, loadout: { color: '', items: [], ball: '' }, botLevel: ticket.rules.level }]);
+  await quests.settle(questResultOf(verdict.result));
+  economy.settled(PID);
+  await economy.refresh(PID);
+  return { r, a, economy, quests, questId, step, target: moved!.target };
+}
+
 describe('1549 quest progress after the opening', () => {
-  it('AC-1: the client finishes a quest the opening left at its save progress; the server refuses its claim as unfinished', async () => {
-    const r = await economyRig({ economyLive: true, startAt: THURSDAY, openLater: true });
+  it('AC-1/AC-2: while live the client shows the server\'s progress, so it offers no claim the server refuses as unfinished', async () => {
+    const x = await afterTheOpening();
+    const server = current((await x.r.store.quests.state(x.a.id, PID))!).find(q => q.id === x.questId)!;
+    expect(server.progress, 'expected the server to count only the live match').toBe(x.step);
+    expect(x.economy.live(PID)).toBe(true);
+    const shown = current(x.quests.view(PID).state!).find(q => q.id === x.questId)!;
+    expect([shown.progress, shown.target], 'expected the client to show the server progress, not its save progress').toEqual([x.step, x.target]);
+    expect(await x.economy.command({ kind: 'quest', profileId: PID, questId: x.questId })).toEqual({ kind: 'refused', error: 'unfinished' });
+  });
+
+  it('AC-4: with the switch off the client shows its own progress, as before', async () => {
+    const x = await afterTheOpening({ economyLive: false });
+    expect(x.economy.mode(PID)).toBe('local');
+    const shown = current(x.quests.view(PID).state!).find(q => q.id === x.questId)!;
+    expect(shown.progress, 'expected the save progress plus the match').toBe(x.target);
+  });
+
+  it('AC-4: a guest sees its own quests; no read, no visit', async () => {
+    const r = await economyRig({ economyLive: true, startAt: THURSDAY });
     const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
-    // A probe account learns what one recorded match moves on the server, before the switch (shadow).
-    const probe = await holder(r, 'probe', fresh);
-    await play(r, probe);
-    const moved = current((await r.store.quests.state(probe.id, PID))!).find(q => q.progress > 0 && q.progress < q.target);
-    expect(moved, 'expected a quest one recorded match moves but does not finish').toBeDefined();
-    const step = moved!.progress;
-
-    // The player's save: that quest one match short of its target, unclaimed. The server never saw that play (no ticket).
-    const saved = structuredClone(fresh);
-    const questId = moved!.id;
-    current(saved).find(q => q.id === questId)!.progress = moved!.target - step;
-    const a = await holder(r, 'player', saved);
-    expect((await r.store.cutover.open(r.now())).opened).toBeGreaterThan(0);
-
-    // The client's quest service on the saved stats, as the browser runs it.
-    const stats = newProfileStats();
-    stats.quests = structuredClone(saved);
-    const quests = createQuestService({
-      getStats: id => (id === PID ? stats : undefined), inventory: () => inventory, activeProfileId: () => PID, now: r.now, zone: () => ZONE,
-      saveStats: async () => ({ ok: true }), schedule: () => () => undefined, reportSave: () => undefined,
-    });
+    const a = await holder(r, 'guest-device', fresh);
+    const economy = economyOf(r, a, { session: false }), quests = clientOf(r, fresh, economy);
+    await economy.visit(PID);
     await quests.activate(PID, true);
+    expect(economy.quests(PID)).toBeUndefined();
+    expect(quests.view(PID).state?.daily.key).toBe(fresh.daily.key);
+    expect(await r.store.quests.state(a.id, PID), 'expected no visit sent').toBeNull();
+  });
 
-    // One more live match: ticketed, verified and credited on the server; settled by the client.
-    const { ticket, verdict } = await play(r, a);
-    quests.start([{ matchId: ticket.id, profileId: PID, side: 0, rules: { mode: 'bot', custom: { ...ticket.rules.custom }, turbo: ticket.rules.turbo, setsMode: ticket.rules.setsMode } as never, loadout: { color: '', items: [], ball: '' }, botLevel: ticket.rules.level }]);
-    await quests.settle(questResultOf(verdict.result));
+  it('while live, before the first read answers and offline without one, the quests show as loading', async () => {
+    const r = await economyRig({ economyLive: true, startAt: THURSDAY });
+    const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+    const a = await holder(r, 'waiting', fresh);
+    const economy = economyOf(r, a, { online: () => false }), quests = clientOf(r, fresh, economy);
+    await economy.visit(PID);
+    await quests.activate(PID, true);
+    expect(quests.view(PID)).toEqual({ state: null, status: 'loading', pendingReceiptIds: [] });
+  });
 
-    const shown = current(quests.view(PID).state!).find(q => q.id === questId)!;
-    expect([shown.progress >= shown.target, shown.receipt], 'expected the client to show the quest finished and unclaimed').toEqual([true, undefined]);
-    const server = current((await r.store.quests.state(a.id, PID))!).find(q => q.id === questId)!;
-    expect(server.progress, 'expected the server to count only the live match').toBe(step);
-
-    let n = 0;
-    const economy = createEconomyService({
-      kv: memory(), api: economyApi(fetchVia(r.app, a), a), online: () => true, newRequestId: () => `req${++n}`,
-      session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => undefined, pending: () => 0,
-    });
-    await economy.refresh(PID);
-    expect(economy.live(PID)).toBe(true);
-    expect(await economy.command({ kind: 'quest', profileId: PID, questId })).toEqual({ kind: 'refused', error: 'unfinished' });
+  it('an intentional activation sends the visit: the server draws the periods then, and the client shows that draw', async () => {
+    const r = await economyRig({ economyLive: true, startAt: THURSDAY });
+    const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+    const a = await holder(r, 'visitor', fresh);
+    expect(await r.store.quests.state(a.id, PID)).toBeNull();
+    const economy = economyOf(r, a), quests = clientOf(r, fresh, economy);
+    await economy.visit(PID);
+    const drawn = await r.store.quests.state(a.id, PID);
+    expect(drawn, 'expected the visit to draw the server periods').not.toBeNull();
+    expect(quests.view(PID).state?.weekly.quests.map(q => [q.id, q.typeId, q.target, q.progress])).toEqual(drawn!.weekly.quests.map(q => [q.id, q.typeId, q.target, q.progress]));
   });
 });
+
+describe('1549 quest service with server-owned quests', () => {
+  const base = activateQuests(undefined, { profileId: PID, now: THURSDAY, zone: ZONE, inventory, intentional: false }).state;
+  const service = (server: () => QuestState | null | undefined) => {
+    const stats = newProfileStats();
+    stats.quests = structuredClone(base);
+    return createQuestService({
+      getStats: id => (id === PID ? stats : undefined), inventory: () => inventory, activeProfileId: () => PID, now: () => THURSDAY + 1000, zone: () => ZONE,
+      saveStats: async () => ({ ok: true }), schedule: () => () => undefined, reportSave: () => undefined, server,
+    });
+  };
+
+  it('announces a quest once when the server state turns it claimable; the first state seen announces nothing', () => {
+    let s: QuestState = structuredClone(base);
+    const q = service(() => s), events: (QuestCreditEvent | undefined)[] = [];
+    q.subscribe(e => events.push(e));
+    s.daily.quests[0]!.progress = s.daily.quests[0]!.target;
+    q.serverChanged(PID);
+    expect(events.filter(Boolean)).toEqual([]);
+    s = structuredClone(s);
+    s.daily.quests[1]!.progress = s.daily.quests[1]!.target;
+    q.serverChanged(PID);
+    q.serverChanged(PID);
+    expect(events.filter(Boolean)).toEqual([{ kind: 'ready', profileId: PID, gold: s.daily.quests[1]!.gold, instanceIds: [s.daily.quests[1]!.id] }]);
+  });
+
+  it('a server state of past periods shows as loading, its archive never', () => {
+    const old = structuredClone(base);
+    old.daily.key = '2026-11-18';
+    expect(service(() => old).view(PID)).toEqual({ state: null, status: 'loading', pendingReceiptIds: [] });
+    const withArchive = { ...structuredClone(base), archived: [structuredClone(old.daily)] };
+    expect(service(() => withArchive).view(PID).state?.archived).toEqual([]);
+  });
+
+  it('undefined: the client\'s own state, unchanged', async () => {
+    const q = service(() => undefined);
+    await q.activate(PID, true);
+    expect(q.view(PID).state?.daily.quests.map(x => x.id)).toEqual(base.daily.quests.map(x => x.id));
+  });
+});
+
