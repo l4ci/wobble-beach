@@ -5,11 +5,11 @@ import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 import { NET_X, NET_TOP } from '../../../src/config/constants';
 import type { Daytime } from '../../../src/data/daytime';
-import { postKnock } from '../../../src/audio/sfx';
+import { postKnock, sandCrunch, splash } from '../../../src/audio/sfx';
 
 vi.mock('../../../src/audio/sfx', async importOriginal => ({
   ...await importOriginal<typeof import('../../../src/audio/sfx')>(),
-  postKnock: vi.fn(),
+  postKnock: vi.fn(), sandCrunch: vi.fn(), splash: vi.fn(),
 }));
 
 const mk = (over: { profile?: object | null; menuOpen?: boolean; phase?: string; postVisible?: boolean } = {}) => {
@@ -242,5 +242,76 @@ describe('menuSceneClick (#577)', () => {
     const a = mkMenu({ ball: { x: 100, y: 350 } }); a.s.menuSceneClick(700, 100);
     const b = mkMenu(undefined); b.s.menuSceneClick(100, 350);
     expect(a.rerollPicks).not.toHaveBeenCalled(); expect(b.rerollPicks).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('home scene ground occlusion (#1574)', () => {
+  const fixture = (home = true, view = { ox: 30, oy: -80, s: 1.8, y0: 0 }) => {
+    vi.mocked(sandCrunch).mockClear(); vi.mocked(splash).mockClear();
+    const fxState = createFxState();
+    const state = { home, phase: 'menu' };
+    // The ball has its own stationary, smaller transform, even while the camera moves.
+    const placement = { ball: { x: 290, y: 490 }, transform: { ox: 55, oy: 20, s: 0.7 } };
+    const scene = createSceneInteraction({ view,
+      fx: { sun: false, sea: true, particles: true, gimmicks: false, clouds: false, shadows: false, fps: false },
+      fxState, rng: seededRng(1), session: { profile: null, ballR: 20, daytime: 'noon', purist: false },
+      match: { get phase() { return state.phase; }, ball: { x: 650, y: 490 } },
+      blobs: [{ x: 200, y: 500 }, { x: 600, y: 500 }], gimmicks: [], clouds: [],
+      menuOpen: () => state.phase === 'menu', secret: vi.fn(), postVisible: () => !state.home,
+      menuBallAt: () => state.home ? placement : undefined,
+    });
+    const click = (x: number, y: number) => scene.sceneFxAt(view.ox + x * view.s, view.oy + y * view.s, true);
+    return { scene, click, fxState, state, placement, view };
+  };
+  it.each([1, 1.8, 2.4])('blocks water and sand behind the drawn home wobble at camera scale %s', s => {
+    const f = fixture(true, { ox: 30, oy: -80, s, y0: 0 });
+    f.click(400, 445); // inside the drawn lower circle, over water
+    f.click(400, 485); // same body, over sand
+    expect(f.fxState.particles).toEqual([]);
+    expect(f.fxState.ripples).toEqual([]);
+    expect(splash).not.toHaveBeenCalled(); expect(sandCrunch).not.toHaveBeenCalled();
+  });
+  it('blocks the menu ball through its own transform and follows live placement', () => {
+    const f = fixture();
+    const clickBall = () => f.scene.sceneFxAt(f.placement.transform.ox + f.placement.ball.x * f.placement.transform.s,
+      f.placement.transform.oy + f.placement.ball.y * f.placement.transform.s, true);
+    // Put the painted ball over sand in the camera's coordinates.
+    f.placement.transform.oy = f.view.oy + 490 * f.view.s - f.placement.ball.y * f.placement.transform.s;
+    clickBall();
+    f.placement.transform.ox += 140; f.view.s = 2.4;
+    f.placement.transform.oy = f.view.oy + 450 * f.view.s - f.placement.ball.y * f.placement.transform.s;
+    clickBall();
+    expect(f.fxState.particles).toEqual([]); expect(f.fxState.ripples).toEqual([]);
+    expect(splash).not.toHaveBeenCalled(); expect(sandCrunch).not.toHaveBeenCalled();
+  });
+  it('scales the ball hit halo without blocking the sand just outside it', () => {
+    const f = fixture(), t = f.placement.transform;
+    const x = t.ox + f.placement.ball.x * t.s, y = f.view.oy + 490 * f.view.s;
+    t.oy = y - f.placement.ball.y * t.s;
+    // Painted radius is 19.6 CSS px; the existing halo ends at 25.2 CSS px.
+    f.scene.sceneFxAt(x + 19, y, true);
+    expect(f.fxState.particles).toEqual([]); expect(sandCrunch).not.toHaveBeenCalled();
+    f.scene.sceneFxAt(x + 26, y, true);
+    expect(sandCrunch).toHaveBeenCalledExactlyOnceWith();
+    expect(f.fxState.particles.length).toBeGreaterThan(0);
+  });
+  it('keeps free water, free sand and the unused match positions clickable on home', () => {
+    const f = fixture();
+    f.click(200, 450); // old blob position is empty on home
+    expect(splash).toHaveBeenCalledExactlyOnceWith();
+    expect(f.fxState.ripples).toHaveLength(2);
+    f.click(650, 490); // old ball position is empty on home
+    expect(sandCrunch).toHaveBeenCalledExactlyOnceWith();
+    expect(f.fxState.particles.length).toBeGreaterThan(0);
+  });
+  it.each(['menu', 'rally', 'point'])('preserves other menus and match effects (%s), including a wardrobe camera', phase => {
+    const f = fixture(false, { ox: -60, oy: 20, s: 2.5, y0: -100 }); f.state.phase = phase;
+    f.click(200, 450); // normal blob still occludes in wardrobe/match view
+    expect(splash).not.toHaveBeenCalled();
+    f.click(420, 450); // home blob is absent; clear of the visible net post
+    expect(splash).toHaveBeenCalledExactlyOnceWith();
+    f.click(650, 490);
+    expect(sandCrunch).toHaveBeenCalledTimes(phase === 'point' ? 0 : 1);
   });
 });
