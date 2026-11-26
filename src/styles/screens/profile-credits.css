@@ -98,11 +98,11 @@
   /* ===== Umkleide (#1122): Sheet im neuen Look =====
      Sand, Tintenkante, Band und X wie jedes Board, aber kein Dim und keine zentrierte Karte: die Menü-Figur auf dem Canvas bleibt sichtbar.
      Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */
-  #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:0;pointer-events:none}
+  #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
   #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - 36px);max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:34px var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
   #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{right:8px}   /* the panel touches the screen edge: keep the X on screen */
   @media (orientation:portrait){
-    #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0}
+    #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
     #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 52%;height:52%;width:100%;border-radius:var(--radius-card) var(--radius-card) 0 0;border-bottom-width:0}
   }
   @media (max-width:400px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-pad:14px}}
@@ -238,7 +238,7 @@
 
   /* The start card leaves the home brand at its usual position. Other onboarding views keep the centred card. */
   @media (min-width:701px){
-    #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])){justify-content:flex-end;padding:24px 3vw}
+    #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])){justify-content:flex-end;padding:calc(24px + env(safe-area-inset-top)) calc(3vw + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(3vw + env(safe-area-inset-left))}
     /* The Lobby brand is centred; beside the start card it takes the left part of the screen (#1126). */
     #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])) .menu-brand{right:auto;width:calc(100% - min(500px,46vw) - 6vw)}
     #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])) .cardwrap{box-sizing:border-box;width:min(500px,46vw)}
@@ -271,3 +271,6 @@
 
   .inv-lock svg,.vsw small svg{width:1em;height:1em;vertical-align:-.125em}
   .inv-dice svg{display:block;width:1em;height:1em}
+
+/* Preserve clearance when the nested wardrobe scrollers align a control to the bottom. */
+#m-inventory button{scroll-margin-bottom:env(safe-area-inset-bottom)}

@@ -78,3 +78,6 @@
   #menu:has(#m-inventory:not([hidden])) .cardwrap{--fade-top-color:var(--panel-fill);--fade-bottom-color:var(--panel-fill)}
   /* Only the card's own footer row sticks (a card, or an onboarding view, directly holds it); nested .actions rows such as the account deletion stay in the flow. */
   .cardwrap > .cv > .actions,.cardwrap > .cv > .ob-body > .actions,.board > .board-foot{position:sticky;bottom:0;z-index:1;background:var(--panel-shade);padding-top:var(--space-3);padding-bottom:var(--space-5);border-top:2px dashed var(--panel-line)}
+
+/* Shared CSS environment values for fixed popup placement (#1562). */
+:root{--safe-area-top:env(safe-area-inset-top);--safe-area-right:env(safe-area-inset-right);--safe-area-bottom:env(safe-area-inset-bottom);--safe-area-left:env(safe-area-inset-left)}

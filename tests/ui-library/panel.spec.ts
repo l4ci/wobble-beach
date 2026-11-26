@@ -186,40 +186,82 @@ test('the danger link in the profile footer has 4.5:1 on both sand stops', async
 
 // #1562: CDP overrides the actual CSS env() values; no duplicated layout or test-only production CSS.
 // Direct production-preview pages let the emulated insets apply to the same viewport as the controls.
-for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1280, height: 800 }]) {
   for (const [id, selectors] of [
     ['home-pad-navigation', '#m-profile1, #m-gold, #settings-button, .home-rail button, .home-quick button, .home-nav button'],
     ['settings-default', '#settings-button, #m-settings-back, #settings-tab-general'],
     ['pause-overview', '#p-resume, #p-settings, #p-main, #p-close'],
-    ['canvas-hud', '#menubtn, #settings-button'],
+    ['canvas-hud', '#menubtn, #settings-button, #help'],
+    ['mode-select', '#m-sub button'],
+    ['tournament-setup', '#m-tour button, #m-tour input'],
+    ['online-lobby', '#m-online button, #m-online input'],
+    ['online-status-views', '#m-online-status button, #m-online-status input'],
+    ['setup-bot', '#m-step2 button, #m-step2 input'],
+    ['wardrobe-sheet', '#m-inventory button'],
+    ['onboarding', '#m-onboard button, #m-onboard input, #m-onboard a'],
+    ['tilt-hud', '#tilthud button'],
+    ['online-quick-bar', '#online-quick-bar button'],
+    ['weekly-event-supported', '#weekly-event-details button, #weekly-event-details input'],
+    ['replay-viewer', '#m-replay-viewer button, #replay-timeline'],
+    ['online-end', '#online-end button'],
+    ['feedback-toast', '#toast .toast-item'],
+    ['reaction-picker-touch', '#react-btn, .reaction-wheel.touch .reaction-slot'],
   ]) {
     test(`safe area #1562: ${id} controls clear all edges at ${viewport.width}x${viewport.height}`, async ({ page, context }) => {
       await page.setViewportSize(viewport);
       const cdp = await context.newCDPSession(page);
-      const insets = { top: 30, right: 48, bottom: 20, left: 24 };
+      const insets = { top: 59, right: 59, bottom: 34, left: 47 };
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+      await page.addInitScript(() => {
+        window.addEventListener('message', event => {
+          if (event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') document.body.dataset.safeReady = '1';
+        });
+      });
       await page.goto(`/tools/ui-library/frame.html?case=${id}&verify=off`);
-      // The scaffold's menu button is visible before the async case mounts its toolbar.
-      await expect(page.locator(id === 'pause-overview' ? '#p-resume' : '#app-controls #settings-button')).toBeVisible();
+      await expect(page.locator('body')).toHaveAttribute('data-safe-ready', '1');
       await page.evaluate(() => document.fonts.ready);
       await page.evaluate(() => {
         for (const el of document.querySelectorAll('*')) for (const a of el.getAnimations()) {
           if (a.effect?.getComputedTiming().iterations === Infinity) a.cancel(); else a.finish();
         }
       });
-      const boxes = await page.locator(selectors).evaluateAll(els => els.filter(el => el.getClientRects().length).map(el => {
-        const r = el.getBoundingClientRect();
-        return { id: el.id || el.getAttribute('data-quick'), left: r.left, top: r.top, right: r.right, bottom: r.bottom,
-          hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
-      }));
+      if (id === 'feedback-toast') await page.locator('[data-toast="text"]').click();
+      const boxes: { id: string | null | undefined; left: number; top: number; right: number; bottom: number; interactive: boolean; hit: boolean }[] = [];
+      const measure = async (selector: string) => {
+        for (const el of await page.locator(selector).all()) {
+          if (!(await el.isVisible())) continue;
+          // Scrollable screens may expose their controls in several rows; each must be reachable.
+          await el.scrollIntoViewIfNeeded();
+          boxes.push(await el.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return { id: el.id || el.getAttribute('data-quick') || el.getAttribute('aria-label') || el.textContent?.trim(),
+              left: r.left, top: r.top, right: r.right, bottom: r.bottom, interactive: !el.matches('#help,.helppanel,:disabled,[aria-disabled="true"]'),
+              hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+          }));
+        }
+      };
+      await measure(selectors);
+      if (id === 'home-pad-navigation') {
+        await page.locator('#settings-button').hover();
+        await expect(page.locator('.icon-tooltip:not([hidden])')).toBeVisible();
+        await measure('.icon-tooltip:not([hidden])');
+      }
+      if (id === 'settings-default') {
+        await page.locator('#c-lang [role=combobox]').click();
+        await measure('#c-lang [role=option]');
+      }
+      if (id === 'wardrobe-sheet') {
+        await page.locator('#inv-rarity-help .helpbtn').click();
+        await measure('#inv-rarity-help .helppanel:not([hidden])');
+      }
       expect(boxes.length).toBeGreaterThan(0);
-      console.log('SAFE AREA #1562', JSON.stringify({ id, viewport, insets, boxes }));
+      await test.info().attach('safe-area-bounds', { body: JSON.stringify({ id, viewport, insets, boxes }), contentType: 'application/json' });
       for (const b of boxes) {
         expect.soft(b.left, `${b.id} left`).toBeGreaterThanOrEqual(insets.left);
         expect.soft(b.right, `${b.id} right`).toBeLessThanOrEqual(viewport.width - insets.right);
         expect.soft(b.top, `${b.id} top`).toBeGreaterThanOrEqual(insets.top);
         expect.soft(b.bottom, `${b.id} bottom`).toBeLessThanOrEqual(viewport.height - insets.bottom);
-        expect.soft(b.hit, `${b.id} receives a tap`).toBe(true);
+        if (b.interactive) expect.soft(b.hit, `${b.id} receives a tap`).toBe(true);
       }
     });
   }
