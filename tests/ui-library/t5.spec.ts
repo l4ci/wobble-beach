@@ -189,9 +189,12 @@ test('canvas: every daytime, season and face is a distinct real render', async (
 });
 
 test('canvas: the live HUD states paint distinct frames', async ({ page }) => {
-  const frame = await openCase(page, 'canvas-hud-live', pristine);
+  const frame = await openCase(page, 'canvas-hud-live');
   const prints = new Set<number>();
-  for (const member of REQUIRED_CHROME_CASES['canvas-hud-live']) prints.add((await fingerprint(frame, `canvas[data-hud="${member}"]`)).hash);
+  for (const member of REQUIRED_CHROME_CASES['canvas-hud-live']) {
+    await expect(page.locator(`#expectations li[data-state="${member}"]`)).toHaveAttribute('data-status', 'pass');
+    prints.add((await fingerprint(frame, `canvas[data-hud="${member}"]`)).hash);
+  }
   expect(prints.size).toBe(REQUIRED_CHROME_CASES['canvas-hud-live'].length);
 });
 

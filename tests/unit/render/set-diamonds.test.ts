@@ -1,3 +1,4 @@
+import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { describe, expect, it } from 'vitest';
 import { drawHUD, type HudScene } from '../../../src/render/hud';
 import { daytimeLook } from '../../../src/render/daytime';
@@ -12,7 +13,7 @@ function paint(history: [number, number][], maxSets = 3, predicted = false, disp
   if (sameColor) { result.blobs[1].color = result.blobs[0].color; }
   const preview = structuredClone(result);
   if (predicted) { preview.setScores = [[15, 0]]; preview.blobs[0].color = '#bad'; preview.blobs[1].color = '#bad'; }
-  const s: HudScene = {
+  const s: HudScene = { ballStyle: BALL_STYLES['ball:logo'],
     match: predicted ? preview : result, resultMatch: result,
     view: { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: 800, y1: 600, dpr: 1 },
     rules: { mode: 'online', ballR: 14, sets: maxSets, twoHumans: true, levelName: '', level: 1 },
