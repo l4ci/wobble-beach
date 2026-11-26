@@ -4,7 +4,7 @@ import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { EMPTY_BALANCE, memoryLedgerStore } from '../src/ledger';
 import { accountHarness } from './account-saves-contract';
-import { economyCutoverContract, FIXTURE, OPEN_AT, store } from './economy-cutover-contract';
+import { economyCutoverContract, FIXTURE, OPEN_AT, store, type ShadowRow } from './economy-cutover-contract';
 
 // The economy cutover contract (#1518) on the memory store.
 let n = 0;
@@ -13,12 +13,12 @@ async function rig() {
   const f = await accountHarness(s, memoryAuthStore());
   return {
     f, ledger,
-    async book(accountId: string, profileId: string, rows: { source: 'match' | 'level' | 'held'; gold: number; xp: number }[]) {
+    async book(accountId: string, profileId: string, rows: ShadowRow[]) {
       for (const r of rows) ledger.post(accountId, profileId, (_entries, balance) => {
         const b = balance ?? EMPTY_BALANCE;
         return {
           result: undefined,
-          entries: [{ ticketId: `shadow-${++n}`, accountId, profileId, source: r.source, gold: r.gold, xp: r.xp, economyVersion: ECONOMY_VERSION, bookedAt: OPEN_AT - 10_000 }],
+          entries: [{ ticketId: r.ticket ?? `shadow-${++n}`, accountId, profileId, source: r.source, gold: r.gold, xp: r.xp, economyVersion: ECONOMY_VERSION, bookedAt: r.bookedAt ?? OPEN_AT - 10_000 }],
           ...(r.source === 'held' ? {} : { balance: { ...b, gold: b.gold + r.gold, xp: b.xp + r.xp } }),
         };
       });
