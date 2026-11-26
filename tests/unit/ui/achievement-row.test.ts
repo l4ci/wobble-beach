@@ -62,3 +62,31 @@ describe('1406 achievement row: claim button and tier gold', () => {
     expect(unlockToastNote(0)).toBeUndefined();
   });
 });
+
+describe('1485 server reward eligibility', () => {
+  it('keeps a locally reached tier and its progress but replaces an ineligible claim with no gold', () => {
+    setLang('en');
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: 0 });
+    expect(html).not.toContain('data-claim=');
+    expect(html).toContain('No gold');
+    expect(html).not.toContain('achr locked');
+    expect(html).toContain('class="on"');
+    expect(html).toContain('20 / 100');
+    expect(html).not.toContain('ach-gold');
+  });
+  it('offers only eligible tiers when local progress is higher', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: 1 });
+    expect(html).toContain('<span aria-hidden="true">20</span></button>');
+    expect(html).toContain('Kein Gold');
+  });
+  it('does not label an unknown server answer as no gold or offer a claim', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: null });
+    expect(html).not.toContain('data-claim=');
+    expect(html).not.toContain('ach-no-gold');
+  });
+  it('explicitly labels an unpaid reached achievement', () => {
+    const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
+    expect(html).toContain('Kein Gold');
+    expect(html).not.toContain('data-claim=');
+  });
+});

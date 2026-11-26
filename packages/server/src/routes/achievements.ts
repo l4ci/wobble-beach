@@ -1,3 +1,8 @@
+import { ACH_TIERS } from '@wobble/shared/match';
+import { reachedTier } from '../achievement-progress';
+import { economyLive } from '../economy-cutover';
+import { clientKey } from '../client-ip';
+import { ECONOMY_READS_PER_MINUTE, ECONOMY_RATE_WINDOW } from '../config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ACHIEVEMENT_CLAIM_BODY_LIMIT, ROUTES, isAchievementClaimRequest, type AchievementClaimReply } from '@wobble/shared';
 import type { AppDeps } from '../app';
@@ -24,6 +29,20 @@ export function achievementRoutes(app: FastifyInstance, deps: AppDeps, deviceOf:
   const now = cfg.now ?? deps.auth?.now ?? Date.now;
   const budgets = new AuthBudgets(BUDGET_BUCKETS);
   const store = deps.store.achievements;
+
+  // Read-only eligibility: use the same facts as decideClaim, never uploaded client progress.
+  app.get<{ Params: { profileId: string } }>(ROUTES.achievementRewards.path, {
+    config: { surface: 'matches', rateLimit: { max: ECONOMY_READS_PER_MINUTE, timeWindow: ECONOMY_RATE_WINDOW, keyGenerator: req => `achievement-rewards:ip:${clientKey(req.ip)}` } },
+  }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    const { profileId } = req.params;
+    if (!(await deps.store.matches.ownsProfile(proof, device, profileId))) return reply.code(404).send({ error: 'unknown-profile' });
+    if (!(await economyLive(deps))) return { live: false };
+    const row = await store.progress(proof.accountId, profileId);
+    const { owned } = await deps.store.ledger.profileEconomy(proof.accountId, profileId);
+    return { live: true, tiers: Object.fromEntries(ACH_TIERS.map(a => [a.id, reachedTier(row, owned, a.id)])) };
+  });
 
   app.post(ROUTES.achievementClaim.path, { bodyLimit: ACHIEVEMENT_CLAIM_BODY_LIMIT, config: { surface: 'matches' } }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');

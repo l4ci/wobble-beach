@@ -178,7 +178,7 @@ export interface ProfileActions {
   /** Profil-Button (Farbe, Name, Flagge, Level-Badge) neu zeichnen; ohne Level im Puristen-Modus. */
   refreshButton(): void;
   /** Achievements (#1406): pays every open tier of achievement `id` to the active profile, saves its stats and toasts; returns the gold paid (0: nothing open). */
-  claimAchievement(id: string): number | Promise<number>;
+  claimAchievement(id: string, rewardTier?: number): number | Promise<number>;
   /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
   equip(id: string): void;
   /** Inventar: Item probeweise an der Menüfigur zeigen (nur Session, nie gespeichert, kein Besitz nötig). */
@@ -226,6 +226,9 @@ export interface BindingPadPort {
 }
 
 export interface UiContext {
+  /** Read-only server tiers for the claim view; null is unknown, and read never rejects. */
+  achievementRewards?: { scope?(): string | null; read(profileId: string): Promise<Record<string, number> | null> };
+
   /** Without it the shop and the wardrobe have no Sets tab. */
   sets?: CosmeticSetUi;
   quests?: QuestUi;

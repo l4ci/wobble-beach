@@ -495,7 +495,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}stats.ts`, 'screen:m-stats', 'stats screen', ['stats', 'achievements'], ['stats-stats', 'stats-achievements']),
   at(`${C}achievement-row.ts`, 'ui-module', 'achievement row', ['row-locked', 'row-in-progress', 'row-done'], ['stats-achievement-rows']),
   // #1406: the claim button, the tier amounts and the unpaid lifetime-gold row.
-  at(`${C}achievement-row.ts`, 'control:button.ach-claim', 'achievement claim button', ['row-claimable', 'claimed', 'claim-focus', 'pause-no-claim', 'claim-offline'], ['stats-achievement-claim', 'stats-achievement-claim-offline']),
+  at(`${C}achievement-row.ts`, 'control:button.ach-claim', 'achievement claim button', ['row-claimable', 'claimed', 'claim-focus', 'pause-no-claim', 'claim-offline', 'no-gold', 'mixed-gold', 'unpaid-gold'], ['stats-achievement-claim', 'stats-achievement-claim-offline', 'stats-achievement-no-gold']),
   at('src/data/economy.ts', 'registry:ACH_TIER_GOLD.*computed', 'achievement tier gold', ['row-claimable', 'tier-gold'], ['stats-achievement-claim']),
   at('src/data/economy.ts', 'registry:ACH_UNPAID.goldearned', 'unpaid achievement', ['unpaid'], ['stats-achievement-claim']),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'achievement claim badge', ['claims-open', 'claims-none'], ['home-ach-claims', 'home-ach-claims-none']),
@@ -611,6 +611,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('profile-board', 'board-visible', 'board-picker'), kase('profile-board-hidden', 'board-hidden'), kase('profile-board-loading', 'board-loading'), kase('profile-board-error', 'board-error'), kase('profile-board-signed-out', 'board-signed-out'),
   kase('profile-rank', 'default', 'focus'),
   kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-icons', ...STAT_ICON_NAMES.map(n => `icon-${n}`), ...STAT_NAMES.map(n => `stat-${n}`), ...STAT_GROUP_NAMES.map(n => `group-${n}`), 'groups'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done'),
+  kase('stats-achievement-no-gold', 'no-gold', 'mixed-gold', 'unpaid-gold'),
   kase('stats-achievement-claim', 'row-claimable', 'tier-gold', 'unpaid', 'claimed', 'claim-focus', 'pause-no-claim'), kase('stats-achievement-claim-offline', 'claim-offline'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
   kase('stats-seasonal-wardrobe', 'seasonal-excluded'),
   kase('stats-origin', 'from-menu', 'from-pause'),

@@ -19,7 +19,7 @@ const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, cap
 
 /** The mounted handle, so a state act can reopen the screen from the other origin. */
 let handle: StatsHandle | null = null;
-async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false): Promise<void> {
+async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false, rewardTiers?: Record<string, number>): Promise<void> {
   const [{ mountStats }, model] = await Promise.all([import('../../../src/ui/screens/stats'), screenModel(fixture, { profile: true, ...options })]);
   const profile = model.ctx.session.profile;
   if (shape && profile) shape(model.ctx.session.stats[profile.id]);
@@ -27,6 +27,7 @@ async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: S
   if (shape && profile && !options.openClaims) settleClaims(model.ctx.session.stats[profile.id], profile);
   // #1346 slice 4: the server owns this profile's economy and cannot be reached; the screen only reads the mode.
   const ctx = offline ? { ...model.ctx, economy: { shown: () => null, mode: () => 'offline' as const } } : model.ctx;
+  if (rewardTiers) Object.assign(ctx, { economy: { shown: () => null, mode: () => 'live' as const }, achievementRewards: { read: async () => rewardTiers } });
   handle = mountStats(document.getElementById('cardwrap')!, ctx, origin => fixture.emit({ name: 'stats.back', value: origin }));
   model.ctx.router.register(handle.def, handle.el);
   handle.show(from, tab);
@@ -69,6 +70,16 @@ export const stats: LibraryCase[] = [
       { state: 'claim-focus', selector: '#pf-ach button[data-claim="smashes"]', focused: true, absent: '#pf-ach [data-claim="touches"]', act: () => { document.querySelector<HTMLButtonElement>('#pf-ach button[data-claim="touches"]')!.focus(); click('#pf-ach button[data-claim="touches"]'); } },
       { state: 'pause-no-claim', selector: '#pf-ach .achr[data-ach="wins"] .mark', absent: '#pf-ach .ach-claim', act: reopen('pause', 'ach') },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.goldEarned = 600; }),
+  },
+  {
+    ...meta, id: 'stats-achievement-no-gold', title: 'Stats · reached tiers without server gold',
+    description: `Local progress stays reached. The server reaches only the first wins tier, so its button offers 20 gold; the higher local tier and the uncounted rally tier say no gold. Lifetime gold pays nothing too. ${NOTE}`,
+    states: ['no-gold', 'mixed-gold', 'unpaid-gold'],
+    expectations: [
+      { state: 'no-gold', selector: '#pf-ach .achr:not(.locked)[data-ach="rally"] .ach-no-gold', text: () => t('screens.ach.noGold'), absent: '#pf-ach [data-claim="rally"]' },
+      { state: 'mixed-gold', selector: '#pf-ach [data-ach="wins"] button[data-claim="wins"] span', text: '20', also: '#pf-ach [data-ach="wins"] .ach-no-gold' },
+      { state: 'unpaid-gold', selector: '#pf-ach [data-ach="goldearned"] .ach-no-gold', text: () => t('screens.ach.noGold') },
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.wins = 20; stats.longestRally = 100; stats.goldEarned = 600; }, false, { wins: 1 }),
   },
   {
     ...meta, id: 'stats-achievement-claim-offline', title: 'Stats · achievement claim without a connection',

@@ -633,3 +633,23 @@ for (const id of ['setup-vs-bot-names', 'setup-vs-two-names']) {
     });
   }
 }
+
+for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
+  test(`achievement no gold preserves reached tiers and offers only server gold (${locale}, ${width})`, async ({ page }) => {
+    await page.goto(`/tools/ui-library/frame.html?case=stats-achievement-no-gold&state=mixed-gold&locale=${locale}`);
+    await page.setViewportSize({ width, height: 844 });
+    const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
+    await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(locale === 'de' ? /20 Gold/ : /20 gold/);
+    await expect(wins.locator('.ach-no-gold')).toHaveText(locale === 'de' ? 'Kein Gold' : 'No gold');
+    await expect(rally).not.toHaveClass(/locked/);
+    await expect(rally.locator('.ach-no-gold')).toHaveText(locale === 'de' ? 'Kein Gold' : 'No gold');
+    await expect(rally.locator('.pips .on')).toHaveCount(4);
+    await expect(rally.locator('button')).toHaveCount(0);
+    const bounds = await wins.evaluate(row => {
+      const text = row.querySelector('.ach-txt')!.getBoundingClientRect(), button = row.querySelector('button')!.getBoundingClientRect();
+      return { textRight: text.right, buttonLeft: button.left, scrollWidth: row.scrollWidth, width: row.clientWidth };
+    });
+    expect(bounds.textRight).toBeLessThanOrEqual(bounds.buttonLeft);
+    expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.width);
+  });
+}

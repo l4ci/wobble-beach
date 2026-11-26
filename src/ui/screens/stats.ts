@@ -46,6 +46,7 @@ export interface StatsHandle extends ScreenHandle {
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface StatsPorts {
+  achievementRewards?: UiContext['achievementRewards'];
   /** The server's economy (#1346): offline, the claim buttons are disabled. */
   economy?: Pick<EconomyPorts, 'mode'>;
   router: Pick<ScreenRouter, 'show'>;
@@ -64,6 +65,16 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   const el = insertCard(root, STATS_DEF.id, HTML);
   const s = ctx.session;
   let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu', achFilter: AchFilter = 'all';
+  let rewardTiers: Record<string, number> | null = null, rewardRead = 0, rewardScope = '';
+  const serverRewards = (): boolean => !!ctx.achievementRewards && (ctx.economy?.mode?.(s.profile?.id ?? '') ?? 'local') !== 'local';
+  const scope = (): string => `${ctx.achievementRewards?.scope?.() ?? ''}/${s.profile?.id ?? ''}`;
+  async function readRewards(): Promise<void> {
+    const profileId = s.profile?.id, seq = ++rewardRead, readingScope = scope();
+    if (!profileId || !serverRewards()) return;
+    const tiers = await ctx.achievementRewards!.read(profileId);
+    if (seq !== rewardRead || scope() !== readingScope) return;
+    rewardTiers = tiers; render();
+  }
   const filterSel = $<HTMLSelectElement>('pf-achfilter');
 
   function renderTitle(): void {
@@ -85,6 +96,10 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   function render(): void {
     const profile = s.profile;
     if (!profile) return;
+    if (rewardScope !== scope()) {
+      rewardScope = scope(); rewardTiers = null;
+      if (!el.hidden) void readRewards();
+    }
     const st = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
     $('pf-stats').innerHTML = statGroupsHtml(st, { gold: ctx.query.features.progression });
     renderTabs();
@@ -96,7 +111,10 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const shown = filterAchievements(ordered, achFilter, st, owned);
     // Claims pay from stored stats; the pause list shows a running preview, so it never offers one.
     const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions, offline: ctx.economy?.mode?.(s.profile!.id) === 'offline' };
-    $('pf-ach').innerHTML = shown.map(ac => achievementRow(ac, st, owned, rowOpts)).join('');
+    $('pf-ach').innerHTML = shown.map(ac => {
+      const reward = serverRewards() ? { rewardTier: rewardTiers === null ? null : rewardTiers[ac.id] ?? 0 } : {};
+      return achievementRow(ac, st, owned, { ...rowOpts, ...reward });
+    }).join('');
     $('pf-achempty').hidden = shown.length > 0;
     renderFilter();
     renderTitle();
@@ -112,8 +130,8 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (changed) handle.onTabChange?.(tab);
   }
   function show(from: StatsFrom, next: StatsTab): void {
-    statsFrom = from; achFilter = 'all';
-    ctx.router.show(STATS_DEF.id); render(); setTab(next);
+    statsFrom = from; achFilter = 'all'; rewardTiers = null; rewardScope = scope();
+    ctx.router.show(STATS_DEF.id); render(); setTab(next); void readRewards();
   }
   filterSel.addEventListener('change', () => { achFilter = filterSel.value as AchFilter; render(); });
   /** One delegated handler for every claim button. The pressed button leaves with the re-render, so a focused one hands focus to the claim button now in its place, else the one before it, else the filter. */
@@ -127,7 +145,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
       if (hadFocus) { const left = claims(); (left[at] ?? left[at - 1] ?? filterSel).focus(); }
     };
     // A live profile claims through the server: the answer comes later (#1346); a local claim answers at once.
-    const paid = ctx.profileActions.claimAchievement(id);
+    const paid = ctx.profileActions.claimAchievement(id, serverRewards() ? rewardTiers?.[id] ?? 0 : undefined);
     if (typeof paid === 'number') done(); else void paid.then(done);
   });
   $('st-back').addEventListener('click', () => {
@@ -138,6 +156,6 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   });
   applyI18n(el);
   const handle: StatsHandle = { el, def: STATS_DEF, render, show, setTab, tab: () => tab, from: () => statsFrom,
-    leave: () => { statsFrom = 'menu'; $('m-title').textContent = 'Wobble Beach'; } };
+    leave: () => { rewardRead++; rewardTiers = null; statsFrom = 'menu'; $('m-title').textContent = 'Wobble Beach'; } };
   return handle;
 }

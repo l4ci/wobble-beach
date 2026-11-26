@@ -20,3 +20,9 @@ const isLive: Check<EconomyLive> = (v): v is EconomyLive => isObj(v) && v.live =
 /** `live: false` must come alone: a reply that carries any balance key next to it is refused. */
 export const isEconomyReply: Check<EconomyReply> = (v): v is EconomyReply =>
   isObj(v) && ((v.live === false && Object.keys(v).length === 1) || isLive(v));
+
+/** Server reached tiers, used only to decide the gold shown in the claim view (#1485). */
+export type AchievementRewardsReply = { live: false } | { live: true; tiers: Record<string, number> };
+export const isAchievementRewardsReply: Check<AchievementRewardsReply> = (v): v is AchievementRewardsReply =>
+  isObj(v) && ((v.live === false && Object.keys(v).length === 1) || (v.live === true && isObj(v.tiers)
+    && Object.keys(v.tiers).length <= 100 && Object.entries(v.tiers).every(([id, tier]) => /^[a-z0-9]+$/.test(id) && int(0, 100)(tier))));

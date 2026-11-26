@@ -76,3 +76,36 @@ describe('1346 ECONOMY_LIVE', () => {
     expect((await app.inject({ method: 'GET', url: economyUrl('p1'), headers: a.headers })).statusCode).toBe(404);
   });
 });
+
+describe('1485 achievement reward view', () => {
+  it('exposes server reached tiers, including baseline-only tiers, without paying anything', async () => {
+    const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger), auth = authDeps(memoryAuthStore(), () => NOW);
+    await store.cutover.open(NOW);
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: true, now: () => NOW, sweepMs: 0 } });
+    closers.push(() => app.close());
+    const a = await heldAccount(app, store, auth.token, `ach-view-${++n}`, ['p1'], NOW);
+    const { newProfileStats } = await import('@wobble/shared/match');
+    await store.achievements.freezeBaseline(a.id, 'p1', { stats: { ...newProfileStats(), wins: 1, longestRally: 20 }, claims: {}, inventory: [], at: NOW });
+    const res = await app.inject({ method: 'GET', url: '/account/achievements/p1', headers: a.headers });
+    expect(res.statusCode).toBe(200);
+    expect((await import('@wobble/shared')).ROUTES.achievementRewards.res(res.json())).toBe(true);
+    expect(res.json().tiers).toMatchObject({ wins: 1, rally: 2, replays: 0 });
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(await store.ledger.entries(a.id)).toEqual([]);
+    const refused = await app.inject({ method: 'POST', url: '/account/achievements/claim', headers: a.headers, payload: { profileId: 'p1', id: 'wins', tier: 2, requestId: 'unreached-view-test' } });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toEqual({ error: 'unreached' });
+    expect(await store.ledger.entries(a.id)).toEqual([]);
+    expect((await app.inject({ method: 'GET', url: '/account/achievements/missing', headers: a.headers })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/account/achievements/p1' })).statusCode).toBe(401);
+  });
+  it('does not expose shadow progress while the economy is off', async () => {
+    const store = memoryStore(() => NOW, memoryLedgerStore()), auth = authDeps(memoryAuthStore(), () => NOW);
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: false, now: () => NOW, sweepMs: 0 } });
+    closers.push(() => app.close());
+    const a = await heldAccount(app, store, auth.token, `ach-dark-${++n}`, ['p1'], NOW);
+    const res = await app.inject({ method: 'GET', url: '/account/achievements/p1', headers: a.headers });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ live: false });
+  });
+});
