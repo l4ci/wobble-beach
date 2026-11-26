@@ -1,36 +1,32 @@
-import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { createPool, migrate } from '../src/db';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { pgStore } from '../src/pg-store';
 import { authStoreContract } from './auth-store-contract';
+import { throwawaySchemas } from './throwaway-schema';
+const schemas=throwawaySchemas();
 let pool:pg.Pool;
 beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
 afterAll(async()=>{await pool.end();});
 authStoreContract('postgres',async()=>{await pool.query('TRUNCATE accounts CASCADE');return pgAuthStore(pool);},()=>pgStore(pool).deletions);
 describe('223 additive ownership and token lifecycle',()=>{
  it('invalidates ownerless grants when upgrading an old SQL backup while preserving activated account roles',async()=>{
-  // A throwaway schema, not a throwaway database: DROP DATABASE forces a cluster-wide checkpoint that flushes every
-  // dirty buffer the earlier test files left, which took up to 15 s under load (#1493). search_path holds only this
-  // schema, so migrate() and the stores see nothing of the suite's own tables.
-  const schema='wobble_legacy_auth_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE SCHEMA ${schema}`);
-  const url=new URL(process.env.DATABASE_URL!);url.searchParams.set('options',`-c search_path=${schema}`);const legacy=createPool(url.toString());
-  try{
-   // Materialize the pre-fix schema, as restored from an old SQL snapshot.
-   const {readFile}=await import('node:fs/promises');
-   for(const file of ['001_init.sql','002_accounts.sql','003_account_saves.sql','004_account_deletion.sql'])await legacy.query(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
-   await legacy.query("CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())");
-   for(const file of ['001_init.sql','002_accounts.sql','003_account_saves.sql','004_account_deletion.sql'])await legacy.query('INSERT INTO schema_migrations(name) VALUES($1)',[file]);
-   const a=(await legacy.query("INSERT INTO accounts(email,is_admin) VALUES('admin@example.com',true) RETURNING id")).rows[0];
-   await legacy.query("INSERT INTO account_login_grants(token_hash,email,expires_at) VALUES('unowned','deleted@example.com',10000)");
-   await legacy.query("INSERT INTO account_login_grants(token_hash,email,account_id,auth_epoch,expires_at) VALUES('owned','admin@example.com',$1,0,10000)",[a.id]);
-   expect(await migrate(legacy)).toContain('005_login_grant_owners.sql');
-   expect((await legacy.query("SELECT * FROM account_login_grants WHERE token_hash='unowned'")).rowCount).toBe(0);
-   expect(await pgAuthStore(legacy).accountByEmail('admin@example.com')).toEqual({accountId:a.id,isAdmin:true,email:'admin@example.com'});
-   // Migration 009 drops grants that carry no browser binding.
-   expect((await legacy.query("SELECT 1 FROM account_login_grants WHERE token_hash='owned'")).rowCount).toBe(0);
-  }finally{await legacy.end();await pool.query(`DROP SCHEMA ${schema} CASCADE`);}
+  // A throwaway schema (throwaway-schema.ts): migrate() and the stores see nothing of the suite's own tables.
+  const legacy=await schemas.fresh();
+  // Materialize the pre-fix schema, as restored from an old SQL snapshot.
+  const {readFile}=await import('node:fs/promises');
+  for(const file of ['001_init.sql','002_accounts.sql','003_account_saves.sql','004_account_deletion.sql'])await legacy.query(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
+  await legacy.query("CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())");
+  for(const file of ['001_init.sql','002_accounts.sql','003_account_saves.sql','004_account_deletion.sql'])await legacy.query('INSERT INTO schema_migrations(name) VALUES($1)',[file]);
+  const a=(await legacy.query("INSERT INTO accounts(email,is_admin) VALUES('admin@example.com',true) RETURNING id")).rows[0];
+  await legacy.query("INSERT INTO account_login_grants(token_hash,email,expires_at) VALUES('unowned','deleted@example.com',10000)");
+  await legacy.query("INSERT INTO account_login_grants(token_hash,email,account_id,auth_epoch,expires_at) VALUES('owned','admin@example.com',$1,0,10000)",[a.id]);
+  expect(await migrate(legacy)).toContain('005_login_grant_owners.sql');
+  expect((await legacy.query("SELECT * FROM account_login_grants WHERE token_hash='unowned'")).rowCount).toBe(0);
+  expect(await pgAuthStore(legacy).accountByEmail('admin@example.com')).toEqual({accountId:a.id,isAdmin:true,email:'admin@example.com'});
+  // Migration 009 drops grants that carry no browser binding.
+  expect((await legacy.query("SELECT 1 FROM account_login_grants WHERE token_hash='owned'")).rowCount).toBe(0);
  });
 
  it('owns grants before confirmation without registering the email or exposing role administration',async()=>{
