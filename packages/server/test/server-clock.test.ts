@@ -69,4 +69,9 @@ describe('1506 one injected server clock', () => {
     }
     expect((visits as MemoryVisitStore).dump().visits[0]).toMatchObject({ startedAt: T0 + 5 * IDLE_MS });
   });
+  it('refuses a clock under auth: it would be dropped for the app clock', async () => {
+    const deps: AppDeps = { store: memoryStore(), hashSecret: hash, newSecret: () => 'unused', auth: { store: memoryAuthStore(), policy: loadAuthPolicy({}), now: () => T0 } };
+    const outcome = await buildApp(deps).then(async app => { await app.close(); return 'built'; }, (e: Error) => e.message);
+    expect(outcome).toMatch(/AppDeps\.now/);
+  });
 });

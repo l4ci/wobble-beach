@@ -85,6 +85,8 @@ function decodedPath(url: string): string {
 declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number } }
 
 export async function buildApp(appDeps: AppDeps): Promise<FastifyInstance> {
+  // A clock under `auth` would be replaced below without a word: refuse it, so a caller moves it to `now`.
+  if (appDeps.auth?.now) throw new Error('buildApp: set the clock as AppDeps.now, not auth.now (#1506)');
   const now = appDeps.now ?? Date.now;
   // The routes left out of #1506 (matches, tournaments, quest and achievement claims) still read `auth.now`: give them the same clock.
   const deps: AppDeps = appDeps.auth ? { ...appDeps, auth: { ...appDeps.auth, now } } : appDeps;
