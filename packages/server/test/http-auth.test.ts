@@ -22,7 +22,7 @@ describe('bearer', () => {
 describe('authenticate', () => {
   async function fixture() {
     const store = memoryStore(), auth = memoryAuthStore(), now = Date.UTC(2026, 10, 3);
-    const deps: AppDeps = { store, hashSecret: hash, newSecret: () => 'unused', auth: { store: auth, policy: loadAuthPolicy({}), now: () => now } };
+    const deps: AppDeps = { store, hashSecret: hash, newSecret: () => 'unused', now: () => now, auth: { store: auth, policy: loadAuthPolicy({}) } };
     const app = await buildApp(deps);
     apps.push(app);
     const deviceId = await store.createDevice(hash('dev'));

@@ -16,7 +16,7 @@ const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(options:Partial<AccountDeletionDeps>={}){
  const dir=await mkdtemp(join(tmpdir(),'wobble-delete-w2-'));const path=join(dir,'journal');await initializeDeletionJournal(path);let now=1000;
  const links:{email:string;link:string;purpose?:string}[]=[];const store=memoryStore();const auth=memoryAuthStore();
- const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...options},auth:{store:auth,now:()=>now,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(email,link,purpose){links.push({email,link,purpose});}}}};
+ const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...options},now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(email,link,purpose){links.push({email,link,purpose});}}}};
  const app=await buildApp(deps);
  let requested=''; // this browser's login-request cookie
  const request=async(email='p@example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(requested?{cookie:requested}:{})},payload:{email}});if(r.headers['set-cookie'])requested=String(r.headers['set-cookie']).split(';')[0]!;return r;};

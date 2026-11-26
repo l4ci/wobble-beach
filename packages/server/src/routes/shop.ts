@@ -33,7 +33,7 @@ export function shopRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: 
   const cfg = deps.matches;
   if (!cfg?.enabled) return;
   const limits: ShopLimits = { ...DEFAULT_SHOP_LIMITS, ...cfg.shop };
-  const now = cfg.now ?? deps.auth?.now ?? Date.now;
+  const now = app.now;
   const budgets = new AuthBudgets(BUDGET_BUCKETS);
   const store = deps.store.shop;
 

@@ -51,8 +51,10 @@ export interface AppDeps {
   turn?: TurnConfig;
   /** Proxy addresses or CIDRs whose X-Forwarded-For is believed (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
   trustProxy?: string[] | false;
-  /** Signaling rooms: the clock and the idle lifetime of a room with one member. Tests pass a fake clock. */
-  signal?: { now?: () => number; idleMs?: number; pingMs?: number; /** Build ids that may use quick match; unset accepts any well-formed one. */ buildIds?: readonly string[] };
+  /** The one server clock (#1506): sessions, sync, visits, admin, signalling and room metrics read it. Absent: `Date.now`. Tests pass a fake clock. */
+  now?: () => number;
+  /** Signaling rooms: the idle lifetime of a room with one member. */
+  signal?: { idleMs?: number; pingMs?: number; /** Build ids that may use quick match; unset accepts any well-formed one. */ buildIds?: readonly string[] };
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
   /** Release version shown by `/healthz`. */
@@ -79,9 +81,15 @@ function decodedPath(url: string): string {
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
-export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number } }
+
+export async function buildApp(appDeps: AppDeps): Promise<FastifyInstance> {
+  const now = appDeps.now ?? Date.now;
+  // The routes left out of #1506 (matches, tournaments, quest and achievement claims) still read `auth.now`: give them the same clock.
+  const deps: AppDeps = appDeps.auth ? { ...appDeps, auth: { ...appDeps.auth, now } } : appDeps;
   const limits = deps.limits ?? DEFAULT_LIMITS;
   const app = Fastify({ bodyLimit: limits.bodyBytes, trustProxy: deps.trustProxy ?? false });
+  app.decorate('now', now);
   let runtimeReady=true;
   // The one readiness source: the cloud-route gate and `/healthz` both read it, so health matches route behavior.
   const cloudReady=():boolean=>runtimeReady&&deps.cloudReady?.()!==false;
@@ -138,7 +146,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       ...(iceServers !== undefined ? { iceServers } : {}) }));
     return reply.code(204).send();
   });
-  const now = deps.signal?.now ?? deps.auth?.now ?? Date.now;
   const visitStore = deps.visits?.store ?? memoryVisitStore();
   const visits = createVisitRecorder(visitStore, now, deps.visits);
   visitRoutes(app, visits, now);
@@ -149,7 +156,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const ranked = matchesRoutes(app, deps, deviceOf);
-  const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn, ranked);
+  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn, ranked);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);
   ratingRoutes(app, deps, deviceOf);

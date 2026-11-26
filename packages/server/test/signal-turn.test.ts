@@ -12,7 +12,7 @@ let app: Awaited<ReturnType<typeof buildApp>> | undefined;
 afterEach(async () => { await app?.close(); app = undefined; vi.restoreAllMocks(); });
 async function setup(config: Partial<AppDeps> = {}, addressed = true) {
   let time = 1_800_000_000_000;
-  app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'secret', turn, signal: { now: () => time, idleMs: 60_000 }, ...config });
+  app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'secret', turn, now: () => time, signal: { idleMs: 60_000 }, ...config });
   // injectWS uses in-memory streams without addresses. Give the route independent client IPs
   // through a test-only request property; no proxy trust or production limits are changed.
   if (addressed) app.addHook('onRequest', async req => {

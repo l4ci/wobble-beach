@@ -13,7 +13,7 @@ async function make(over: { store?: VisitStore; cloudReady?: () => boolean; requ
   clock = T0;
   const store = over.store ?? memoryVisitStore();
   const app = await buildApp({
-    store: memoryStore(), hashSecret: s => s, newSecret: () => 's', signal: { now: () => clock },
+    store: memoryStore(), hashSecret: s => s, newSecret: () => 's', now: () => clock,
     visits: { store, flushEveryMs: 60_000, rollUpEveryMs: 1_000_000_000, waitMs: 50, ...(over.queueLimit ? { queueLimit: over.queueLimit } : {}) },
     ...(over.cloudReady ? { cloudReady: over.cloudReady } : {}), ...(over.requestLog ? { requestLog: over.requestLog } : {}),
   });

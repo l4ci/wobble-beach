@@ -61,7 +61,7 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  let primary=true;
  const makeApp=async(db=pool,hooks:DeletionHooks={})=>{
   const initial=primary&&db===pool;primary=false;
-  const deps:AppDeps={store:initial?store:pgStore(db),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...hooks},auth:{store:initial?auth:pgAuthStore(db),now:()=>now,policy:loadAuthPolicy({AUTH_REQUESTS_PER_IP:'100',AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_SESSION_PER_IP:'1000',AUTH_SESSION_PER_SESSION:'1000'}),mailer:{async sendLogin(_email,link){mails.push(link);}}}};
+  const deps:AppDeps={store:initial?store:pgStore(db),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...hooks},now:()=>now,auth:{store:initial?auth:pgAuthStore(db),policy:loadAuthPolicy({AUTH_REQUESTS_PER_IP:'100',AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_SESSION_PER_IP:'1000',AUTH_SESSION_PER_SESSION:'1000'}),mailer:{async sendLogin(_email,link){mails.push(link);}}}};
   const app=await buildApp(deps);apps.push(app);return app;
  };
  const app=await makeApp(pool,options.hooks);

@@ -12,7 +12,7 @@ const ACCOUNT_ID=/^[A-Za-z0-9_-]{1,64}$/;
 const SHARE_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function replaysRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>,limits:Limits):void {
-  const now=deps.auth?.now??Date.now;
+  const now=app.now;
   // Devices are free, so the per-device hourly count alone does not bound what one address can store.
   const shareBytes=createByteBudget(now,limits.shareBytesPerDayPerIp);
   const prune=setInterval(()=>shareBytes.prune(),60*60*1000);prune.unref();

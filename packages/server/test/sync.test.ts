@@ -59,7 +59,7 @@ describe('sync sanity limits', () => {
   const NOW = 1_000_000_000_000, DAY = 86_400_000;
   async function client() {
     let n = 0, t = NOW;
-    const a = await buildApp({ store: memoryStore(() => t), hashSecret: s => createHash('sha256').update(s).digest('hex'), newSecret: () => `secret-${++n}`, signal: { now: () => t } });
+    const a = await buildApp({ store: memoryStore(() => t), hashSecret: s => createHash('sha256').update(s).digest('hex'), newSecret: () => `secret-${++n}`, now: () => t });
     const { secret } = (await a.inject({ method: 'POST', url: '/devices' })).json<{ secret: string }>();
     const push = async (docs: unknown[]) => (await a.inject({ method: 'POST', url: '/v3/sync', headers: { authorization: `Bearer ${secret}` }, payload: { docs } })).json<{ accepted: string[]; invalid: string[] }>();
     const pull = async () => (await a.inject({ method: 'GET', url: '/v3/sync?since=0', headers: { authorization: `Bearer ${secret}` } })).json<{ docs: { key: string; body: any; updatedAt: number }[] }>().docs;
