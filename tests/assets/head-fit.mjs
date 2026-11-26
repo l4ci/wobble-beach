@@ -75,6 +75,55 @@ export async function measureHeadFit(page, options = {}) {
   }, options);
 }
 
+/** Horizontal background at the helmet's lower collar, in world pixels. */
+export async function measureHelmetGap(page) {
+  return page.evaluate(async () => {
+    const { PARTS } = await import('/src/render/skins/registry.ts');
+    const { PALETTES } = await import('/src/data/colors.ts');
+    const { blobGeometry, anchorFrames } = await import('/src/render/skins/geometry.ts');
+    const { buildBodyPath } = await import('/src/render/skins/body.ts');
+    const { HEAD_SHAPES } = await import('/src/render/skins/head-shapes.ts');
+    const { SHEET_STATES } = await import('/src/render/skins/sheet.ts');
+    const S = 12, N = 2400, X = 1200, Y = 2200;
+    const canvas = () => {
+      const c = document.createElement('canvas'); c.width = c.height = N;
+      return c.getContext('2d', { willReadFrequently: true });
+    };
+    const body = canvas(), helmet = canvas(), rows = [];
+    const reset = c => {
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, N, N);
+      c.setTransform(S, 0, 0, S, X, Y);
+    };
+    for (const state of SHEET_STATES.slice(0, 3)) for (const idx of [0, 1]) {
+      const g = blobGeometry({ ...state, wobT: 0 }, 0, 0);
+      const f = anchorFrames(g, 0, 0, idx, PALETTES.Orange, idx ? Math.PI : 0)['head-top'];
+      reset(body); body.save(); body.scale(g.sx * g.shr, g.sy * g.shr);
+      buildBodyPath(body, g, HEAD_SHAPES.bumps); body.fill();
+      body.lineWidth = 2.6; body.lineJoin = 'round'; body.stroke(); body.restore();
+      reset(helmet); PARTS.divinghelmet.draw(helmet, f);
+      // This band contains the collar/body joint. The dome may overhang above it.
+      const y0 = Math.floor(Y + (f.y + 16 * g.sy * g.shr) * S);
+      const y1 = Math.ceil(Y + (f.y + 19 * g.sy * g.shr) * S);
+      const b = body.getImageData(0, y0, N, y1 - y0).data;
+      const h = helmet.getImageData(0, y0, N, y1 - y0).data;
+      let left = 0, right = 0, sampledLeft = 0, sampledRight = 0;
+      for (let y = 0; y < y1 - y0; y++) {
+        let bl = N, br = -1, hl = -1, hr = N;
+        for (let x = X - 900; x <= X + 900; x++) {
+          const a = (y * N + x) * 4 + 3;
+          if (b[a] > 40) { bl = Math.min(bl, x); br = Math.max(br, x); }
+          if (h[a] > 40) { if (x < X) hl = Math.max(hl, x); else hr = Math.min(hr, x); }
+        }
+        if (br < 0) continue;
+        if (hl >= 0) { sampledLeft++; left = Math.max(left, bl - hl - 1); }
+        if (hr < N) { sampledRight++; right = Math.max(right, hr - br - 1); }
+      }
+      rows.push({ state: state.label, idx, left: left / S, right: right / S, sampledLeft, sampledRight });
+    }
+    return rows;
+  });
+}
+
 export async function measureHeadPixels(page) {
   return page.evaluate(async () => {
     const { ITEMS } = await import('/src/data/items.ts');
@@ -116,10 +165,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 
   const expected = JSON.parse(readFileSync(new URL('../fixtures/head-item-placement.json', import.meta.url), 'utf8'));
   const actual = await measureHeadPixels(page);
-  // The maintainer chose whole-item placement over the previous cut-out contours.
+  // Pin the approved shifts and the selected helmet B front contour (#1573).
   // Pin those approved pixels; shared slot bounds and quality limits stay unchanged.
-  test('five head items retain the approved main silhouettes and whole-item shifts', () => {
-    assert.deepEqual(actual, expected.pixels, 'main shape + approved shift, with the helmet corner bolt removed');
+  test('five head items retain the approved placements and helmet B contour', () => {
+    assert.deepEqual(actual, expected.pixels, 'approved shifts and selected helmet B, with the corner bolt removed');
+  });
+  test('diving helmet closes both collar gaps in rest, stretch and squash', async () => {
+    const rows = await measureHelmetGap(page);
+    assert.equal(rows.length, 6);
+    for (const row of rows) {
+      assert.ok(row.sampledLeft > 0 && row.sampledRight > 0, JSON.stringify(row));
+      assert.equal(row.left, 0, JSON.stringify(row));
+      assert.equal(row.right, 0, JSON.stringify(row));
+    }
   });
   test('aviatorcap at +3 fits its own envelope and face limit; +4 still fails', async () => {
     const fit = await page.evaluate(async () => {
