@@ -11,7 +11,7 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClose
  if(deps.auth?.store.memoryDeletion)deps.store.deletions.bindAuth?.(deps.auth.store.memoryDeletion);
  const proofOf=async(req:FastifyRequest):Promise<AccountProof>=>{
   const session=await app.accountGuard.requireSession(req);
-  return {accountId:session.accountId,sessionHash:deps.hashSecret(cookieSecret(req)!),now:deps.auth?.now??Date.now};
+  return {accountId:session.accountId,sessionHash:deps.hashSecret(cookieSecret(req)!),now:app.now};
  };
  app.post(ROUTES.accountDeleteLink.path,{config:{rateLimit:false,surface:'deletion' as const}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const proof=await proofOf(req);

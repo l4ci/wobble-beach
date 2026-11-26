@@ -14,7 +14,7 @@ async function fixture(visits?: VisitStore, sessionLimit = '100') {
   let time=Date.UTC(2026,10,3);let ready=true;
   const store=memoryStore(), auth=memoryAuthStore();
   const policy=loadAuthPolicy({AUTH_SESSION_PER_IP:'100',AUTH_SESSION_PER_SESSION:sessionLimit});
-  const app=await buildApp({store,hashSecret:hash,newSecret:()=> 'unused',cloudReady:()=>ready,visits: visits ? { store: visits } : undefined,auth:{store:auth,policy,now:()=>time}});
+  const app=await buildApp({store,hashSecret:hash,newSecret:()=> 'unused',cloudReady:()=>ready,visits: visits ? { store: visits } : undefined,now:()=>time,auth:{store:auth,policy}});
   apps.push(app);
   async function login(email:string,admin=false) {
     const token=email+':link';const secret=email+':session';

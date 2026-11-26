@@ -18,6 +18,11 @@ All compares are exactly zero on a clean build, so every drift line is a real vi
 was not renewed (or a new noise source).
 The frozen `legacy/` source is used by the golden-fixture generator, not by visual comparisons.
 
+The `wobble-hair-a` through `wobble-hair-h` scenarios cover all 15 hairstyles on game
+blobs; the `wobble-hair-cap-*` scenarios also cover hair under a cap.
+`inventory-tablet-hair` captures the wardrobe tiles. Run these checks with
+`pnpm exec playwright test tests/visual/compare.spec.ts --grep "wobble-hair|inventory-tablet-hair"`.
+
 ## Projects
 
 | Project | Browser | Viewport | Scenarios |

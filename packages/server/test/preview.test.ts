@@ -16,7 +16,7 @@ async function start(clock = { t: 0 }, limits?: Partial<Limits>) {
     hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => 'secret',
     limits: { ...DEFAULT_LIMITS, ...limits },
-    signal: { now: () => clock.t, idleMs: 1000 },
+    now: () => clock.t, signal: { idleMs: 1000 },
   });
   await app.ready();
   return app;

@@ -20,12 +20,12 @@ export const mullet: SkinPart = {
     fillStroke(ctx, fill, edge);
     ctx.beginPath(); ctx.moveTo(-22, 12); ctx.quadraticCurveTo(-26, 22, -26, 31); ctx.moveTo(-17, 16); ctx.quadraticCurveTo(-19, 24, -19, 32); ctx.stroke();
     // Kurze Kotelette vorne
-    ctx.beginPath(); ctx.moveTo(23, 6); ctx.lineTo(20, 7); ctx.lineTo(21, 13); ctx.quadraticCurveTo(23, 14, 24, 11); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(18, 7); ctx.lineTo(16, 8); ctx.lineTo(19, 14); ctx.quadraticCurveTo(21, 14, 21, 11); ctx.closePath();
     fillStroke(ctx, fill, edge);
     // Kurze Kappe oben, vorne stoppeliger Pony
     ctx.beginPath(); ctx.moveTo(-22, 12);
-    ctx.bezierCurveTo(-25, -4, -10, -9, 0, -8); ctx.bezierCurveTo(10, -9, 23, -5, 23, 6);
-    ctx.lineTo(19, 3); ctx.lineTo(16, 6); ctx.lineTo(13, 2); ctx.lineTo(10, 5); ctx.lineTo(7, 1); ctx.lineTo(4, 4);
+    ctx.bezierCurveTo(-25, -4, -10, -9, 0, -8); ctx.bezierCurveTo(10, -9, 21, -3, 19, 9);
+    ctx.lineTo(17, 6); ctx.lineTo(15, 8); ctx.lineTo(12, 4); ctx.lineTo(9, 6); ctx.lineTo(6, 3); ctx.lineTo(3, 5);
     ctx.quadraticCurveTo(-10, 2, -22, 12); ctx.closePath();
     fillStroke(ctx, fill, edge);
     ctx.restore();
