@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
-import { openEconomyAtBoot } from '../src/economy-cutover';
+import { economyAtBoot } from '../src/economy-cutover';
 import { economyReply } from '../src/routes/economy';
 import { accountHarness } from './account-saves-contract';
 import { economyCutoverContract, FIXTURE, OPEN_AT, store, type ShadowRow } from './economy-cutover-contract';
@@ -32,6 +32,7 @@ afterAll(async () => {
 let n = 0;
 async function rig() {
   await pool.query('ALTER TABLE economy_openings DROP CONSTRAINT IF EXISTS cutover_broken');
+  await pool.query('ALTER TABLE economy_epochs DROP CONSTRAINT IF EXISTS closing_broken');
   await pool.query(`TRUNCATE accounts, devices, account_login_grants, pending_account_deletions, revoked_device_tokens, ledger_entries, ledger_balances,
     economy_openings, economy_epochs, achievement_progress RESTART IDENTITY CASCADE`);
   const f = await accountHarness(pgStore(pool), pgAuthStore(pool));
@@ -39,7 +40,7 @@ async function rig() {
     f,
     async book(accountId: string, profileId: string, rows: ShadowRow[]) {
       for (const r of rows) {
-        await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,1,1)", [accountId, profileId, r.ticketId ?? `shadow-${++n}`, r.source, r.gold, r.xp]);
+        await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,1,$7)", [accountId, profileId, r.ticketId ?? `shadow-${++n}`, r.source, r.gold, r.xp, r.bookedAt ?? 1]);
         if (r.source !== 'held') await pool.query(
           `INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,$3,$4,0,0,1,1)
            ON CONFLICT (account_id,profile_id) DO UPDATE SET gold=ledger_balances.gold+EXCLUDED.gold, xp=ledger_balances.xp+EXCLUDED.xp`, [accountId, profileId, r.gold, r.xp]);
@@ -47,6 +48,8 @@ async function rig() {
     },
     // Breaks the opening of pa (gold 1234) inside its transaction, after the epoch row was written.
     async breakOpening() { await pool.query('ALTER TABLE economy_openings ADD CONSTRAINT cutover_broken CHECK (gold < 1000)'); },
+    // Breaks the close inside its transaction, after the saves were written back.
+    async breakClosing() { await pool.query('ALTER TABLE economy_epochs ADD CONSTRAINT closing_broken CHECK (closed_at IS NULL)'); },
   };
 }
 
@@ -60,7 +63,7 @@ describe('1518 postgres economy cutover', () => {
     await pool.query('UPDATE economy_epochs SET closed_at=$1', [OPEN_AT + 10]);
     expect(await r.f.store.cutover.open(OPEN_AT + 20)).toEqual({ epoch: 1, opened: 0 });
     expect(await r.f.store.cutover.epoch()).toBeNull();
-    await openEconomyAtBoot(r.f.store.cutover, true, OPEN_AT + 30, line => log.push(line));
+    await economyAtBoot(r.f.store.cutover, true, OPEN_AT + 30, line => log.push(line));
     expect(log).toEqual(['economy stays closed (live: false): epoch 1 is closed, and a second cutover needs a per-epoch achievement baseline (#1347 Q7)']);
     expect((await pool.query('SELECT count(*)::int AS n FROM economy_epochs')).rows[0].n).toBe(1);
   });

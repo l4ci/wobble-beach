@@ -479,7 +479,7 @@ export function memoryMatchStore(
   endings: EndingCounter | null = null,
   progress: ProgressCreditor | null = null,
   brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
-): MatchStore {
+): MatchStore & { issuedAt(id: string): number | null } {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
   /** The tickets of (account, profile) on either seat, for the streak gap of the achievement counters (#1481). */
   const gaps = (accountId: string, profileId: string): TicketGap[] => [...tickets.values()]
@@ -514,6 +514,8 @@ export function memoryMatchStore(
   };
   const guard = async (proof: AccountProof, device: string): Promise<void> => { const pending = wait(); if (pending) await pending; authorize(proof, device); };
   return {
+    // The economy rollback's late check (#1532) reads `issued_at` as the PostgreSQL store joins `match_tickets`.
+    issuedAt: id => tickets.get(id)?.issuedAt ?? null,
     async issue(proof, device, t, maxOpen) {
       await guard(proof, device);
       const { localSeat, bracketId, ...base } = t, collection = collectionOf(proof.accountId);
