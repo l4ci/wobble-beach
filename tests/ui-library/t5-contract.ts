@@ -30,7 +30,7 @@ export const REQUIRED_CHROME_CASES: Readonly<Record<string, readonly string[]>> 
   'level-ring': ['empty', 'partial', 'large'],
   'online-afk-warning': ['self', 'other', 'both', 'paused-owned', 'hidden'],
   'online-end-afk': ['scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'],
-  'canvas-hud-live': ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse'],
+  'canvas-hud-live': ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-in-view', 'ball-left-edge', 'ball-right-edge'],
   'canvas-daytimes': [...DAYTIME_IDS],
   'canvas-seasons': [...SEASON_IDS],
   'canvas-faces': [...FACE_KINDS],

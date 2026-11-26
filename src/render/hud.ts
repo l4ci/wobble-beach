@@ -12,12 +12,15 @@ import type { Streak } from '../config/types';
 import { drawFittedLabel, fittedLabelHeight, inkText, uiK } from './text';
 import { hudMetrics, type HudMetrics, type HudSize } from './hud-layout';
 import type { View } from './view';
+import { drawBall } from './ball';
+import type { BallStyle } from './ball-styles';
 
 export interface HudRules {
   mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number;
 }
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {
+  ballStyle: BallStyle;
   /** Canonical score/result; world coordinates always come from match. */
   resultMatch?: MatchState;
   /** App-local CSS bounds reserved by the shared toolbar, including its shadow. */
@@ -113,6 +116,25 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - 13, ay + 18); ctx.lineTo(ax + 13, ay + 18); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff';
     ctx.fillText(Math.round((view.y0 - ball.y) / 10) / 10 + ' m', ax, ay + 22);
+    // Half-size copy beside the existing caret; include rotating overlays in its bounds.
+    const radius = rules.ballR / 2, extent = radius * Math.max(1, s.ballStyle.overlayExtent ?? 1);
+    const offset = 17 + extent;
+    const px = Math.max(view.x0 + extent + 2, Math.min(view.x1 - extent - 2,
+      ax + offset + extent + 2 <= view.x1 ? ax + offset : ax - offset));
+    let py = Math.max(view.y0 + extent + 2, ay + 9);
+    const toolbar = s.hudObstruction;
+    if (toolbar) {
+      const x = view.ox + px * view.s, y = view.oy + py * view.s, r = extent * view.s;
+      if (x + r > toolbar.x && x - r < toolbar.right && y + r > toolbar.y && y - r < toolbar.bottom) {
+        py = (toolbar.bottom - view.oy) / view.s + extent + 4;
+      }
+    }
+    // A large custom ball or a toolbar on a narrow screen may push the copy into the score.
+    const scoreHalfWidth = 130 * k;
+    const scoreBottom = scoreY + (reasonTimer > 0 ? reasonY(labelH, m) + 20 : m.nameY + labelH + 4) * k;
+    if (px + extent > W / 2 - scoreHalfWidth && px - extent < W / 2 + scoreHalfWidth &&
+      py + extent > scoreY - 4 * k && py - extent < scoreBottom) py = scoreBottom + extent + 4;
+    drawBall(ctx, { ...ball, x: px, y: py }, radius, null, s.ballStyle);
   }
   if (zoomFx) drawZoomText(ctx, s, zoomFx);
   // Statistik & Serie am Spielende, Serie auf dem Startbildschirm

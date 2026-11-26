@@ -86,10 +86,10 @@ const hudBase: LibraryCase[] = [{
 
 // ---------------------------------------------------------------- Live HUD states
 const hudMember = (state: string): StateExpectation => ({ state, selector: `canvas[data-hud="${state}"][data-drawn="true"]` });
-const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse'] as const;
+const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-in-view', 'ball-left-edge', 'ball-right-edge'] as const;
 export const canvasHudLive: LibraryCase = {
-  id: 'canvas-hud-live', title: 'Canvas · HUD announcements, messages, streak line', group: 'Canvas',
-  description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line and the score pulse.',
+  id: 'canvas-hud-live', title: 'Canvas · HUD announcements, messages, ball indicator', group: 'Canvas',
+  description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line, the score pulse and the off-screen ball preview.',
   sources: [
     { file: 'src/render/hud.ts', symbol: 'drawHUD', selector: 'zoomFx / message / reason / streak' }, { file: 'src/game/hud-state.ts', symbol: 'showZoom / showReason / showScoreFx' },
     { file: 'src/render/draw.ts', symbol: 'drawFrame' },
@@ -108,6 +108,11 @@ export const canvasHudLive: LibraryCase = {
       const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#82bfff']], ['Ada', 'Bo']);
       match.phase = 'play'; match.frame = 240; match.score = [8, 6]; match.sets = [1, 0]; match.setScores = [[15, 9]];
       if (state === 'streak-line') match.phase = 'over';   // the end-of-match stats block carries the streak line
+      if (state.startsWith('ball-')) {
+        match.ball.x = state === 'ball-left-edge' ? 0 : state === 'ball-right-edge' ? W : 200;
+        match.ball.y = state === 'ball-in-view' ? 100 : -100;
+        match.ball.ang = state === 'ball-above-rotated' ? 2.4 : 1.2;
+      }
       const hud = hudState.createHud();
       if (state === 'zoom-announcement') hudState.showZoom(hud, 'MATCH POINT', '#ffd21f');
       if (state === 'set-announcement') hud.zoomFx = { text: '', color: '#2f8cff', t: 40, name: 'Bo', setAnnouncement: { name: 'Bo', setNumber: 2 } };
@@ -119,7 +124,7 @@ export const canvasHudLive: LibraryCase = {
         streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), trailIntensity: 0,
         rules: { mode: 'bot', ballR: 28, sets: 3, twoHumans: false, levelName: 'Mittel', level: 1, maxTouches: 3 }, fx: { ...BACKDROP_FX },
         decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
-        ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
+        ballStyle: BALL_STYLES[state.startsWith('ball-') ? 'ball:present' : 'ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
       };
     };
     for (const state of HUD_STATES) {
