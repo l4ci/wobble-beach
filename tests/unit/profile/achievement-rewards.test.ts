@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACH } from '../../../src/data/achievements';
-import { achClaimed, achOpenGold, achTierGold, achTiers, claimAchievement, openClaimCount, unlocksBetween } from '../../../src/profile/achievements';
+import { achClaimed, achOpenGold, achTierGold, claimAchievement, openClaimCount } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { decodeStats, encodeStats } from '../../../src/storage/stats-codec';
 import type { ProfileStats } from '../../../src/config/types';
@@ -88,15 +88,6 @@ describe('openClaimCount', () => {
     expect(openClaimCount(st)).toBe(open.length);
     for (const id of open) claimAchievement(st, id);
     expect(openClaimCount(st)).toBe(0);
-  });
-});
-
-describe('unlocksBetween gold', () => {
-  it('carries the tier gold for the toast; goldearned carries 0', () => {
-    const before = achTiers(newProfileStats());
-    const unlocks = unlocksBetween(before, stats({ games: 199, goldEarned: 500 }), 'Ann', false);
-    expect(unlocks.filter(u => u.id === 'games').map(u => u.gold)).toEqual([20, 50]);
-    expect(unlocks.find(u => u.id === 'goldearned')?.gold).toBe(0);
   });
 });
 

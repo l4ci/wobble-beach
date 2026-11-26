@@ -14,13 +14,13 @@ export interface AchievementUnlock { id: string; tier: number; title: string; ic
 /** Reached tier and tier gold come from the tier table the server shares (#1409). */
 export { achTier, achTierGold };
 
-/** Current tier per achievement id; snapshot it before a stat mutation and diff afterwards with unlocksBetween. */
-export function achTiers(st: ProfileStats, owned: OwnedCounts = NO_OWNED): Record<string, number> {
+/** Current tier per achievement id, also used to seed claimed tiers in catalogue fixtures. Mutations use mutateWithUnlocks. */
+export function achTiers(st: ProfileStats, owned: OwnedCounts): Record<string, number> {
   return Object.fromEntries(ACH.map(a => [a.id, achTier(a, st, owned)]));
 }
 
 /** Tiers reached since the `before` snapshot, in legacy order. No toast, no save, nothing persisted. */
-export function unlocksBetween(before: Record<string, number>, st: ProfileStats, name: string, withName: boolean, owned: OwnedCounts = NO_OWNED): AchievementUnlock[] {
+function unlocksBetween(before: Record<string, number>, st: ProfileStats, name: string, withName: boolean, owned: OwnedCounts): AchievementUnlock[] {
   const out: AchievementUnlock[] = [];
   for (const a of ACH) {
     const reached = achTier(a, st, owned), had = Number(before[a.id]) || 0;
@@ -32,6 +32,33 @@ export function unlocksBetween(before: Record<string, number>, st: ProfileStats,
     }
   }
   return out;
+}
+
+/** Live readers are sampled before and after the mutation; ownership has no implicit zero-count fallback. */
+export interface AchievementMutation {
+  stats(): ProfileStats;
+  owned(): OwnedCounts;
+  name: string;
+  withName: boolean;
+}
+
+interface MutationUnlocks<T> { result: T; unlocks: AchievementUnlock[] }
+
+export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: ProfileStats, owned: OwnedCounts) => Promise<T>): Promise<MutationUnlocks<T>>;
+export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: ProfileStats, owned: OwnedCounts) => T): MutationUnlocks<T>;
+/**
+ * Runs one mutation and returns its result and crossed tiers in catalogue order. The same ownership reader supplies both
+ * snapshots, so a purchase or milestone grant is measured before it changes the inventory. An async mutation is diffed only
+ * after it resolves; the stats reader then sees the current document, including a replacement made while awaiting a claim.
+ * Callers still decide whether to persist and announce (for example, a failed quest save returns zero and announces nothing).
+ */
+export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: ProfileStats, owned: OwnedCounts) => T | Promise<T>): MutationUnlocks<T> | Promise<MutationUnlocks<T>> {
+  const st = context.stats(), owned = context.owned(), before = achTiers(st, owned);
+  const finish = (result: T): MutationUnlocks<T> => ({
+    result, unlocks: unlocksBetween(before, context.stats(), context.name, context.withName, context.owned()),
+  });
+  const result = mutate(st, owned);
+  return result instanceof Promise ? result.then(finish) : finish(result);
 }
 
 /**
