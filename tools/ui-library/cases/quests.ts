@@ -1,3 +1,4 @@
+import { t } from '../../../src/i18n';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import type { FixtureContext, LibraryCase } from '../types';
 import type { QuestEvent } from '../../../src/ui/contracts/quests';
@@ -21,6 +22,15 @@ function board(profile: string): QuestState {
   return { schemaVersion: 1, settlementSequence: 0, zone: 'Pacific/Auckland', daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [instance(profile, 'D02', 'A', 15, 5), instance(profile, 'D13', 'B', 2, 10), instance(profile, 'D10', 'C', 3, 15)] }, weekly: { key: '2026-11-09', kind: 'weekly', catalogueVersion: 1, quests: [weekly(profile, 'W09', 'R'), weekly(profile, 'W03', 'S'), weekly(profile, 'W04', 'T'), weekly(profile, 'W05', 'U'), weekly(profile, 'W07', 'V')] }, archived: [] };
 }
 
+/** Expected fixed fixture durations in the active locale, independent of the production formatter. */
+function countdownLabel(phase: string): string {
+  const hour = t('quests.unit.hour'), minute = t('quests.unit.minute');
+  const time = phase.includes('weekly')
+    ? phase.endsWith('-red') ? `10${hour} 30${minute}` : `6${t('quests.unit.day')} 10${hour} 55${minute}`
+    : phase.endsWith('-red') ? `2${hour} 30${minute}` : `5${hour} 30${minute}`;
+  return t(phase.includes('weekly') ? 'quests.weeklyReset' : 'quests.dailyReset', { time });
+}
+
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
   const [{ mountQuestPanel }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
@@ -28,7 +38,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   if (phase === 'claim-offline') ctx.economy = { shown: () => null, mode: () => 'offline' };
   if (phase.startsWith('countdown-')) {
     // Pinned clock: hours left before the daily or weekly reset, so the normal and red states are fixed.
-    const left = { 'countdown-daily': 5.5, 'countdown-daily-red': 2.5, 'countdown-weekly': 50.5, 'countdown-weekly-red': 10.5 }[phase]!;
+    const left = { 'countdown-daily': 5.5, 'countdown-daily-red': 2.5, 'countdown-weekly': 154 + 55 / 60, 'countdown-weekly-red': 10.5 }[phase]!;
     period = phase.includes('weekly') ? 'weekly' : 'daily';
     const reset = calendarAt(Date.UTC(2026, 10, 14, 12), 'Pacific/Auckland')[period === 'daily' ? 'nextDaily' : 'nextWeekly'];
     (ctx as typeof ctx & { now?: () => number }).now = () => reset - left * 3600000;
@@ -238,7 +248,7 @@ export const questCases: LibraryCase[] = [
             : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-help .helpbtn' }]
               : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
-                : phase.startsWith('countdown-') ? [{ state: phase, selector: `#m-quests-screen [data-quest-reset="${phase.includes('weekly') ? 'weekly' : 'daily'}"]${phase.endsWith('-red') ? '.quest-reset-urgent' : ':not(.quest-reset-urgent)'}`, text: phase.includes('weekly') ? (phase.endsWith('-red') ? 'in 10:30' : 'in 50:30') : (phase.endsWith('-red') ? 'in 02:30' : 'in 05:30') }]
+                : phase.startsWith('countdown-') ? [{ state: phase, selector: `#m-quests-screen [data-quest-reset="${phase.includes('weekly') ? 'weekly' : 'daily'}"]${phase.endsWith('-red') ? '.quest-reset-urgent' : ':not(.quest-reset-urgent)'}`, text: () => countdownLabel(phase) }]
                 : [{ state: phase, selector: `#m-quests-screen [data-quest-state="${phase}"]` }],
     mount: fixture => mount(fixture, 'daily', phase, true),
   })),

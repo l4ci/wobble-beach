@@ -528,3 +528,33 @@ test('claim buttons hand keyboard focus to the next claim, then to the close but
   }
   await expect(frame.locator('#quest-close')).toBeFocused();
 });
+
+for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
+  for (const viewport of ['320x568', '1280x800']) {
+    test(`quest countdown units and panel fit ${locale} ${viewport}`, async ({ page }) => {
+      const frame = await openQuest(page, 'quests-countdown-weekly', `&locale=${locale}&viewport=${viewport}`);
+      await expect(page.locator('#expectations li[data-state="countdown-weekly"]')).toHaveAttribute('data-status', 'pass');
+      await expect(page.locator('#diagnostics')).toHaveText('');
+      const reset = frame.locator('[data-quest-reset]');
+      const metrics = await reset.evaluate(el => {
+        const panel = el.closest('.cv')!.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const range = document.createRange(); range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        return { font: parseFloat(getComputedStyle(el).fontSize), overflow: el.scrollWidth - el.clientWidth,
+          fits: text.left >= panel.left && text.right <= panel.right && box.bottom <= panel.bottom,
+          text: el.textContent };
+      });
+      console.log('QUEST_COUNTDOWN_METRIC', locale, viewport, JSON.stringify(metrics));
+      expect(metrics.font).toBe(13);
+      expect(metrics.overflow).toBe(0);
+      expect(metrics.fits).toBe(true);
+      const units: Record<string, string> = { de: '6T 10Std 55Min', en: '6d 10h 55m', es: '6d 10h 55min', it: '6g 10h 55min', pl: '6d 10godz 55min', fr: '6j 10h 55min', tr: '6g 10sa 55dk', da: '6d 10t 55min' };
+      await expect(reset).toContainText(units[locale]!);
+      await frame.locator('[data-tab="daily"]').click();
+      await expect(reset).toHaveAttribute('data-quest-reset', 'daily');
+      await expect(reset).not.toContainText(':');
+      await expect(reset).toHaveCSS('font-size', '13px');
+    });
+  }
+}

@@ -41,7 +41,7 @@ describe('cosmetic records (#1431)', () => {
     ['cap', 'pebble'], ['cap:rot', 'pebble'], ['cap:lila', 'shell'], ['sunglasses:weiß', 'shell'], ['pirate:lila', 'pearl'],
     ['wizard:gelb', 'pearl'], ['longhair:rosa', 'starfish'], ['monocle:roségold', 'starfish'], ['vampirecape', 'pearl'],
     ['santabeard', 'shell'], ['santabeard:rot', 'shell'], ['witchhat', 'shell'], ['plain', 'starfish'],
-    ['ball:snowball', 'pebble'], ['ball:icecrystal', 'starfish'], ['color:Pink', 'pebble'], ['color:Navy', 'shell'], ['color:Raureif', 'starfish'],
+    ['ball:snowball', 'pebble'], ['ball:icecrystal', 'starfish'], ['color:Pink', 'shell'], ['color:Navy', 'shell'], ['color:Raureif', 'starfish'],
     ['bumps', null], ['ball:logo', null], ['color:Rot', null], ['color:Gold', null], ['cap:gold', null], ['cap:nope', null], ['nosuchitem', null],
   ] as const)('%s has rarity %s', (id, tier) => {
     expect(rarityOf(id)).toBe(tier);

@@ -100,14 +100,60 @@ done
 target="$(env_value BACKUP_TARGET '')"
 ssh_key="$(env_value BACKUP_SSH_KEY '')"
 known_hosts="$(env_value BACKUP_KNOWN_HOSTS '')"
-# rsync starts a remote shell. Restrict the target and SSH file paths to literal safe tokens.
+# Keep target validation strict; the path is relative to the server's SFTP view.
 [[ "$target" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*:/[a-zA-Z0-9_./-]*$ ]] ||
   die 'invalid backup target; local copies retained'
 [[ "$ssh_key" =~ ^/[a-zA-Z0-9_./-]+$ && "$known_hosts" =~ ^/[a-zA-Z0-9_./-]+$ ]] ||
   die 'invalid SSH file paths; local copies retained'
-phase='push'
-rsync --protect-args -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known_hosts -o GlobalKnownHostsFile=/dev/null" \
-  -- "$dump.age" "$journal.age" "$target" >/dev/null 2>&1
+remote_keep_days="$(env_value BACKUP_REMOTE_KEEP_DAYS 0)"
+[[ "$remote_keep_days" =~ ^(0|[1-9][0-9]{0,3})$ ]] ||
+  die 'invalid remote retention settings; local copies retained'
+remote_host="${target%%:*}"
+remote_dir="${target#*:}"
+sftp_batch() {
+  # Local basenames keep arbitrary local directory characters out of the batch language.
+  # Do not inspect parents of remote_dir: the server may expose a chrooted SFTP view.
+  (cd "$backup_dir" && exec sftp -b - -F /dev/null -i "$ssh_key" \
+    -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 \
+    -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+    -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known_hosts" \
+    -o GlobalKnownHostsFile=/dev/null "$remote_host")
+}
+for cipher in "$dump.age" "$journal.age"; do
+  name="${cipher##*/}"
+  phase='push upload'
+  printf 'cd "%s"\nput "%s" "%s.partial"\n' "$remote_dir" "$name" "$name" |
+    sftp_batch >/dev/null 2>&1
+  phase='push rename'
+  printf 'cd "%s"\nrename "%s.partial" "%s"\n' "$remote_dir" "$name" "$name" |
+    sftp_batch >/dev/null 2>&1
+done
+
+if [ "$remote_keep_days" != 0 ]; then
+  phase='remote retention list'
+  listing="$(printf 'cd "%s"\nls -1\n' "$remote_dir" | sftp_batch 2>/dev/null)"
+  phase='remote retention selection'
+  now="$(date -u +%s)"
+  removals=""
+  while IFS= read -r name; do
+    # Ignore prompts, partials, plaintext and all names not owned by this job.
+    [[ "$name" =~ ^backup-([0-9]{8}T[0-9]{6}Z)-[0-9]+(\.dump|-journal\.jsonl)\.age$ ]] || continue
+    stamp="${BASH_REMATCH[1]}"
+    iso="${stamp:0:4}-${stamp:4:2}-${stamp:6:2} ${stamp:9:2}:${stamp:11:2}:${stamp:13:2} UTC"
+    # GNU date on the host, BSD date in local fixtures. Round-trip rejects invalid dates.
+    parsed="$(date -u -d "$iso" '+%s %Y%m%dT%H%M%SZ' 2>/dev/null ||
+      date -j -u -f '%Y%m%dT%H%M%SZ' "$stamp" '+%s %Y%m%dT%H%M%SZ' 2>/dev/null)" || continue
+    [[ "$parsed" =~ ^([0-9]+)\ (.*)$ && "${BASH_REMATCH[2]}" = "$stamp" ]] || continue
+    seconds="${BASH_REMATCH[1]}"
+    if (( now - seconds > 10#$remote_keep_days * 86400 )); then
+      printf -v removals '%srm "%s"\n' "$removals" "$name"
+    fi
+  done <<< "$listing"
+  if [ -n "$removals" ]; then
+    phase='remote retention remove'
+    printf 'cd "%s"\n%s' "$remote_dir" "$removals" | sftp_batch >/dev/null 2>&1
+  fi
+fi
 
 phase='retention'
 # Only our exact finished names are eligible, never cutover/rollback/pre-deploy/env copies.
