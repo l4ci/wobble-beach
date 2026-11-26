@@ -61,10 +61,11 @@ export function calendarAt(now: number, zone: string) {
   };
 }
 
-/** Remaining time as hh:mm, rounded up so the display shows 00:00 only at the reset. Urgent in the last 3 hours of a day, the last day of a week. */
-export function questCountdown(remainingMs: number, period: 'daily' | 'weekly'): { text: string; urgent: boolean } {
+/** Rounded up to minutes, omitting only leading zero units. Labels come from the caller's language; no clock is read here. */
+export function questCountdown(remainingMs: number, period: 'daily' | 'weekly', units: Readonly<{ day: string; hour: string; minute: string }>): { text: string; urgent: boolean } {
   const ms = Math.max(0, remainingMs);
   const minutes = Math.ceil(ms / 60000);
-  const text = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  const days = Math.floor(minutes / 1440), hours = Math.floor(minutes / 60) % 24;
+  const text = [days > 0 ? `${days}${units.day}` : '', days > 0 || hours > 0 ? `${hours}${units.hour}` : '', `${minutes % 60}${units.minute}`].filter(Boolean).join(' ');
   return { text, urgent: ms <= (period === 'daily' ? 3 : 24) * 3600000 };
 }
