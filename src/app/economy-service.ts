@@ -21,6 +21,11 @@ export interface EconomyService {
   shown(profileId: string): EconomyShown | null;
   /** Reads the route and updates the cache. Never rejects. */
   refresh(profileId: string): Promise<void>;
+  /**
+   * A match of this profile settled on the server (#1548): reads the economy again when the server may own its numbers (`guarded`),
+   * so the shown gold and XP follow without a reload. Switch off or a guest: nothing is sent. Never rejects.
+   */
+  settled(profileId: string): void;
   /** No connection: the browser says so, or the last economy request ended in a network error or past the deadline. */
   offline(): boolean;
   /** `local`: the client owns the numbers; `live`: the server does; `offline`: the server does and cannot be reached. */
@@ -156,6 +161,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       writeEconomyCache(deps.kv, cache);
       deps.changed();
     },
+    settled(profileId) { if (service.guarded(profileId)) void service.refresh(profileId); },
     offline,
     mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() ? 'offline' : 'local'),
     busy: profileId => inFlight.has(profileId),

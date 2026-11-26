@@ -80,6 +80,8 @@ export interface LocalTicketsDeps {
   account(): string | null;
   /** A log of a ticket this module took was not taken by the server: queue it for the profile on that side (the wire decides whether the queue takes it). */
   unsent?(e: UnsentLocal): void;
+  /** The server accepted the log of a ticket this module took: called once per profile side, so the shown economy is read again (#1548). */
+  settled?(profileId: string): void;
   log: SeatLog;
   deadlineMs?: number;
   timers?: SeatTimers;
@@ -175,8 +177,11 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       return;
     }
     const v = reply.body;
-    if (v.status === 'accepted') log.info(`match ticket ${end.id}: settled (winner ${v.result.winner}, ${v.result.ticks} ticks)`);
-    else if (v.status === 'rejected') log.warn(`match ticket ${end.id}: rejected (${v.reason})`);
+    if (v.status === 'accepted') {
+      log.info(`match ticket ${end.id}: settled (winner ${v.result.winner}, ${v.result.ticks} ticks)`);
+      // The server booked the match: the numbers a live profile shows are now old (#1548). Like `handOver`, only the account that took it.
+      if (t && t.account !== null && t.account === deps.account()) for (const p of t.profiles) if (p !== null) deps.settled?.(p);
+    } else if (v.status === 'rejected') log.warn(`match ticket ${end.id}: rejected (${v.reason})`);
   }
   async function sendRegistration(c: TicketClient, reg: TournamentRegistration): Promise<void> {
     while (uploads.size > 0) await Promise.all([...uploads]);   // a ticket still uploading is unsettled for the server
