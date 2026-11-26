@@ -286,6 +286,17 @@ describe('claimAchievement on a live profile', () => {
     expect(titles()).toContain(t('screens.ach.claimedTitle', { gold: 70 }));
   });
 
+  it('claims only the server eligible part of higher local progress without a refusal toast', async () => {
+    const x = await live({ stats: { games: 50 } });
+    const baseline = baselineOf([{ key: `stats:${x.p.id}`, body: { games: 10 }, updatedAt: 1 }] as unknown as AccountCollection, x.p.id, 1);
+    await x.r.store.achievements.freezeBaseline(x.a.id, x.p.id, baseline);
+    expect(await x.service.profileActions.claimAchievement('games', 1)).toBe(20);
+    expect(x.st.games).toBe(50);
+    expect(x.st.achClaims?.games).toBe(1);
+    expect(await rows(x, 'achievement')).toHaveLength(1);
+    expect(titles()).toEqual([t('screens.ach.claimedTitle', { gold: 20 })]);
+  });
+
   it('offline: needs a connection and claims nothing', async () => {
     let online = true;
     const x = await live({ stats: { games: 50 }, online: () => online });

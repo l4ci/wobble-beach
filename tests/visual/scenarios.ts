@@ -5,7 +5,7 @@ import { NEWS } from '../../src/data/news';
 import type { SeasonId } from '../../src/data/seasons';
 import { RANKED } from '../../src/config/match-policy';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
-import { PRESETS, kontoDocs } from './presets';
+import { PRESETS, kontoDocs, achievementRewardDocs } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
 
 declare global {
@@ -582,6 +582,32 @@ export const SCENARIOS: Scenario[] = [
       await settleMenuScene(page);
     } },
   ]),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: 'stats-ach-no-gold', preset: 'playerAchievementRewards', viewport, compare: 'ref', cloud: true,
+    routes: async context => {
+      await context.route('**/api/**', route => {
+        const path = new URL(route.request().url()).pathname;
+        if (path === '/api/account') return route.fulfill({ json: KONTO_SESSION });
+        if (path === '/api/v4/account/saves') return route.fulfill({ json: { device: { collection: achievementRewardDocs, revision: 3, linked: true }, account: { collection: achievementRewardDocs, revision: 3 }, economy: 'live' } });
+        if (path === '/api/account/economy/p1') return route.fulfill({ json: { live: true, gold: 100, xp: 900, owned: [], revision: 1 } });
+        // Server facts for the visible counted rows; the rally stays frozen at zero.
+        if (path === '/api/account/achievements/p1') return route.fulfill({ json: { live: true, tiers: { wins: 1 }, payableTiers: { games: 4, wins: 4, points: 4, touches: 4, smashes: 4, smashgame: 4 } } });
+        return route.fulfill({ status: 503, json: {} });
+      });
+    },
+    run: async page => {
+      await openStats(page, 'ach');
+      const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
+      await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(/20 Gold/);
+      await expect(wins.locator('.ach-no-gold')).toHaveText('Kein Gold');
+      await expect(wins.locator('.ach-gold')).toContainText('+100');
+      await expect(rally).not.toHaveClass(/locked/);
+      await expect(rally.locator('.pips .on')).toHaveCount(2);
+      await expect(rally.locator('.ach-no-gold')).toHaveText('Kein Gold');
+      await expect(rally.locator('button')).toHaveCount(0);
+      await expectWholeTitles(page);
+    },
+  })),
   { name: 'stats-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openStats(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: async page => {
