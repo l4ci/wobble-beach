@@ -1,4 +1,4 @@
-import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, W } from '../config/constants';
+import { GROUND, W } from '../config/constants';
 import {
   bellDing, crabClack, dolphinSplash, flagFlap, gullCry, heronCroak, postKnock, sandCrunch, shipHorn, sealSnort, splash, sunDing,
   tweet, whaleBlow, whistle,
@@ -9,7 +9,7 @@ import { pokeCloud, type Cloud } from './clouds';
 import { spawnSplash, whaleBlowParticle } from './particles';
 import { collapseCastle } from './gimmicks';
 import { kiteGeometry, nearestCurvePoint, octopusGeometry } from './gimmick-geometry';
-import { hitTestScene } from './scene';
+import { hitTestBlob, hitTestScene, type SceneEnv } from './scene';
 import { rnd, type FxState } from './state';
 
 const SEA_TOP = 440, SEA_BOTTOM = 472;   // Meeresstreifen zwischen Horizont und Strand
@@ -24,6 +24,7 @@ export interface SceneFxEnv {
   /** Sonnenmitte der Tageszeit (Welt); fehlt = Legacy-Sonne. Nachts liefert der Host `fx.sun` aus. */
   sunPos?: { x: number; y: number };
   postVisible?: boolean;
+  menuBall?: SceneEnv['menuBall'];
   phase: string;
   ball: { x: number; y: number };
   ballR: number;
@@ -38,14 +39,14 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
   const gimmickPadding = (env.pointerType === 'touch' ? 6 : 3) / scale;
   const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
   // Sonne, sichtbarer Netzmast (Erfolg zählt sceneClick), toter Ball / Schildkröte / Fisch: eigene Klickziele – kein Sand-/Wassereffekt darüber
-  const hit = hitTestScene(wx, wy, { sunOn: fx.sun, sunPos: env.sunPos, postVisible: env.postVisible, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
+  const hit = hitTestScene(wx, wy, { sunOn: fx.sun, sunPos: env.sunPos, postVisible: env.postVisible, menuBall: env.menuBall, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
   if (hit) {
     if (hit.target === 'sun') { st.sunFlash = 30; sunDing(); }
     else if (hit.target === 'post') postKnock();
     return;
   }
   // Blobs und Außenpfosten: kein Durchklicken auf Sand/Wasser
-  if (env.blobs.some(b => near(b.x, b.y - BLOB_LOW_Y, BLOB_R_LOW + 4) || near(b.x, b.y - BLOB_UP_Y, BLOB_R_UP + 4))) return;
+  if (env.blobs.some(b => hitTestBlob(wx, wy, b))) return;
   if ((Math.abs(wx) < 8 || Math.abs(wx - W) < 8) && wy > GROUND - 236 && wy < GROUND + 4) return;
   // Wimpel an den Außenpfosten
   for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
