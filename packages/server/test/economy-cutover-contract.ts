@@ -333,18 +333,14 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect((await f.store.achievements.progress(me, 'pa')).progress).toMatchObject({ counters: { games: 1, wins: 1 }, through: { id: 'post' } });
     });
 
-    it('#1530 a seat whose ticket books preopen gains no quest credit; a ticket issued at the opening credits its quests', async () => {
+    it('#1530 a ticket issued exactly at the opening is no preopen ticket: it credits its quests (the preopen case is AC-2 below)', async () => {
       const r = await make(), f = r.f, me = f.proof.accountId, m = f.store.matches, pid = questClient.creditingProfile();
       // The quest fixtures' clock: 1970-01-01, the day their quest period pins. The epoch opens at 150.
       await store(f, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }]);
       await f.store.cutover.open(150);
-      expect(await m.issue(f.proof, f.device, questTicket('qpre', 'bot', pid, 100), limits)).toMatchObject({ kind: 'ok' });
-      expect(await m.commit(f.proof, f.device, 'qpre', questInput(1, questOk('qpre'), 200))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
-      expect((await f.store.ledger.entries(me)).filter(e => e.ticketId === 'qpre').map(e => e.source)).toEqual(['preopen']);
-      expect(finishedOf(await f.store.quests.state(me, pid))).toEqual([]);
-
-      expect(await m.issue(f.proof, f.device, questTicket('qpost', 'bot', pid, 150), limits)).toMatchObject({ kind: 'ok' });
-      expect(await m.commit(f.proof, f.device, 'qpost', questInput(2, questOk('qpost'), 250))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect(await m.issue(f.proof, f.device, questTicket('qat', 'bot', pid, 150), questLimits)).toMatchObject({ kind: 'ok' });
+      expect(await m.commit(f.proof, f.device, 'qat', questInput(1, questOk('qat'), 250))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect((await f.store.ledger.entries(me)).filter(e => e.ticketId === 'qat').map(e => e.source)).toContain('match');
       expect(finishedOf(await f.store.quests.state(me, pid))).not.toEqual([]);
     });
 
