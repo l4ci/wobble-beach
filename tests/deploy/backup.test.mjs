@@ -1,6 +1,6 @@
 // No host access: every external command runs against disposable fixtures.
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -10,31 +10,36 @@ function fixture(t, overrides = {}) {
   const root = mkdtempSync(join(tmpdir(), 'wobble-backup-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = join(root, 'bin'); mkdirSync(bin);
-  const backups = join(root, 'backups'); mkdirSync(backups);
+  const backups = join(root, 'backups'); mkdirSync(backups, { mode: 0o700 });
   const log = join(root, 'calls'); writeFileSync(log, '');
   const fake = (name, body) => { const path = join(bin, name); writeFileSync(path, `#!/usr/bin/env bash\nset -eu\nprintf '%s\\n' '${name}' >> "$CALL_LOG"\n${body}\n`); chmodSync(path, 0o700); };
   // stat is faked only for config ownership: CI runs unprivileged on macOS too.
-  fake('stat', 'printf "%s\\n" "${CONFIG_METADATA:-0 600}"');
+  fake('stat', 'case "$*" in *backup.env*) printf "%s\\n" "${CONFIG_METADATA:-0 600}" ;; *) exec /usr/bin/stat "$@" ;; esac');
   fake('docker', `printf '%s\\n' "$*" >> "$CALL_LOG"
 case "$*" in
-  *'exec -T db pg_dump -Fc'*) printf 'PGDMP-database'; exit "\${FAIL_DUMP:-0}" ;;
+  *'exec -T db pg_dump -Fc'*) printf 'PGDMP-database'; if [ -n "\${INTERRUPT_DUMP:-}" ]; then kill -"$INTERRUPT_DUMP" "$PPID"; exit 137; fi; [ "\${FAIL_DUMP:-0}" = 0 ] || printf 'dump fixture diagnostic\\n' >&2; exit "\${FAIL_DUMP:-0}" ;;
   *'exec -T api cat /var/lib/wobble-deletions/journal.jsonl'*) printf '{"deletion":"fixture"}\\n'; exit "\${FAIL_JOURNAL:-0}" ;;
   *) exit 90 ;;
 esac`);
-  fake('age', `if [ "\${FAIL_AGE:-0}" = 1 ]; then exit 1; fi
+  fake('age', `if [ "\${FAIL_AGE:-0}" != 0 ]; then printf 'age fixture diagnostic\\n' >&2; exit "$FAIL_AGE"; fi
 [ "$1" = -r ]; [ "$3" = -o ]; printf 'encrypted:' > "$4"; cat "$5" >> "$4"`);
   fake('ssh', 'exit 0');
+  fake('flock', '[ "$1" = -n ]; [[ "$2" =~ ^[0-9]+$ ]]; [ -e "/dev/fd/$2" ]; exit "${LOCK_BUSY:-0}"');
+  // Never let a regression chmod the real filesystem root during a RED run.
+  fake('mkdir', 'for path in "$@"; do case "$path" in -*) ;; "$BACKUP_FIXTURE_ROOT/"*) ;; *) exit 88 ;; esac; done; exec /bin/mkdir "$@"');
+  fake('chmod', 'case "$2" in "$BACKUP_FIXTURE_ROOT/"*) exec /bin/chmod "$@" ;; *) exit 88 ;; esac');
   fake('rsync', `printf '%s\\n' "$@" >> "$CALL_LOG"
 for arg in "$@"; do
   case "$arg" in *.age) grep -q '^encrypted:' "$arg" ;; *.dump|*.jsonl) exit 91 ;; esac
 done
+[ "\${FAIL_PUSH:-0}" = 0 ] || printf 'private transfer diagnostic nas.example\\n' >&2
 exit "\${FAIL_PUSH:-0}"`);
   fake('find', 'if [ "${FAIL_RETENTION:-0}" = 1 ]; then exit 1; fi; exec /usr/bin/find "$@"');
   fake('curl', 'cat >/dev/null; exit "${FAIL_PING:-0}"');
   const config = join(root, 'backup.env');
   const values = { BACKUP_DIR: backups, BACKUP_AGE_RECIPIENT: 'age-public-placeholder', BACKUP_TARGET: 'backup@nas.example:/backups/', BACKUP_SSH_KEY: '/etc/backup/key', BACKUP_KNOWN_HOSTS: '/etc/backup/known_hosts', BACKUP_DEADMAN_URL: 'https://ping.example/secret', ...overrides };
   writeFileSync(config, Object.entries(values).map(([key, value]) => `${key}=${value}`).join('\n'), { mode: 0o600 });
-  return { backups, config, log, run(extra = {}) { return spawnSync('bash', [resolve('deploy/backup.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BACKUP_CONFIG_FILE: config, CALL_LOG: log, ...extra } }); }, calls() { return readFileSync(log, 'utf8'); }, files() { return readdirSync(backups).sort(); } };
+  return { backups, config, log, run(extra = {}) { return spawnSync('bash', [resolve(process.env.BACKUP_TEST_SCRIPT ?? 'deploy/backup.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BACKUP_CONFIG_FILE: config, BACKUP_FIXTURE_ROOT: root, CALL_LOG: log, ...extra } }); }, calls() { return readFileSync(log, 'utf8'); }, files() { return readdirSync(backups).filter(n => n !== '.backup.lock').sort(); } };
 }
 
 function privateOutput(result) {
@@ -140,4 +145,111 @@ test('unit templates schedule a persistent daily root job and example holds key 
   const keys = readFileSync('deploy/backup.env.example', 'utf8').trim().split('\n');
   assert.equal(keys.length, 7);
   for (const key of keys) assert.match(key, /^BACKUP_[A-Z_]+=$/);
+});
+
+
+test('startup removes only stale partial files owned by this script', t => {
+  const f = fixture(t);
+  const stale = ['backup-20200101T000000Z-12.dump.partial', 'backup-20200101T000000Z-12.dump.age.partial', 'backup-20200101T000000Z-12-journal.jsonl.partial', 'backup-20200101T000000Z-12-journal.jsonl.age.partial', 'backup-20200101T000000Z-12.retention.partial'];
+  const keep = ['cutover-old.dump.partial', 'rollback-old.dump.partial', 'pre-deploy-old.sql.partial', 'backup-other.partial'];
+  for (const name of [...stale, ...keep]) writeFileSync(join(f.backups, name), 'unfinished');
+  const directory = join(f.backups, 'backup-20200101T000000Z-13.dump.partial'); mkdirSync(directory);
+  assert.equal(f.run().status, 0);
+  for (const name of stale) assert(!existsSync(join(f.backups, name)), `remove stale ${name}`);
+  for (const name of keep) assert(existsSync(join(f.backups, name)), `keep unrelated ${name}`);
+  assert(existsSync(directory), 'do not remove a directory');
+});
+
+test('a hard-killed run leaves partial output that the next run removes without a stale lock', t => {
+  const f = fixture(t); const killed = f.run({ INTERRUPT_DUMP: 'KILL' });
+  assert.equal(killed.signal, 'SIGKILL');
+  const abandoned = f.files().filter(n => n.endsWith('.partial'));
+  assert.equal(abandoned.length, 1);
+  const next = f.run(); assert.equal(next.status, 0, next.stderr);
+  for (const name of abandoned) assert(!existsSync(join(f.backups, name)));
+  assert.match(f.calls(), /flock/);
+  assert.equal(f.files().length, 4);
+});
+
+test('tool failures report the step and original exit code, while transfer diagnostics stay private', t => {
+  for (const [variable, code, phase, diagnostic] of [
+    ['FAIL_DUMP', '23', 'dump', 'dump fixture diagnostic'],
+    ['FAIL_JOURNAL', '24', 'journal copy', ''],
+    ['FAIL_AGE', '17', 'encryption', 'age fixture diagnostic'],
+    ['FAIL_PUSH', '12', 'push', ''],
+    ['FAIL_RETENTION', '1', 'retention', ''],
+    ['FAIL_PING', '22', 'success ping', ''],
+  ]) {
+    const f = fixture(t); const r = f.run({ [variable]: code });
+    assert.equal(r.status, Number(code));
+    assert(r.stderr.includes(`${phase} failed (exit ${code})`), r.stderr);
+    if (diagnostic) assert(r.stderr.includes(diagnostic), r.stderr);
+    assert.doesNotMatch(r.stderr, /private transfer diagnostic/); privateOutput(r);
+  }
+});
+
+test('service and SSH transfer have finite positive time limits', t => {
+  const service = readFileSync('deploy/wobble-backup.service', 'utf8');
+  const timeout = service.match(/^TimeoutStartSec=(\d+)(s|min|h)?$/m);
+  assert(timeout, 'oneshot service needs an explicit finite timeout');
+  const seconds = Number(timeout[1]) * ({ s: 1, min: 60, h: 3600 }[timeout[2] ?? 's']);
+  assert(Number.isFinite(seconds) && seconds > 0);
+  const f = fixture(t); assert.equal(f.run().status, 0);
+  for (const option of ['ConnectTimeout', 'ServerAliveInterval', 'ServerAliveCountMax']) {
+    const value = f.calls().match(new RegExp(`-o ${option}=(\\d+)`));
+    assert(value && Number(value[1]) > 0, `${option} needs a finite positive value`);
+  }
+});
+
+for (const [key, value] of [
+  ['BACKUP_TARGET', '-oProxyCommand=x@nas.example:/backups/'],
+  ['BACKUP_TARGET', 'backup@nas.example:/backups/$(command)'],
+  ['BACKUP_SSH_KEY', '/etc/backup/key with space'],
+  ['BACKUP_KNOWN_HOSTS', '/etc/backup/known_hosts;command'],
+]) {
+  test(`unsafe transfer config is rejected before rsync: ${key}=${value}`, t => {
+    const f = fixture(t, { [key]: value }); const r = f.run();
+    assert.notEqual(r.status, 0); assert.doesNotMatch(f.calls(), /rsync|curl/);
+    assert.equal(f.files().length, 4, 'completed local copies survive validation failure');
+    privateOutput(r);
+  });
+}
+
+test('existing shared backup directory is refused without changing its mode', t => {
+  const f = fixture(t); chmodSync(f.backups, 0o755);
+  const r = f.run(); assert.notEqual(r.status, 0);
+  assert.equal(statSync(f.backups).mode & 0o777, 0o755);
+  assert.doesNotMatch(f.calls(), /chmod|docker|flock/);
+});
+
+test('empty, relative and root backup directory settings are refused before filesystem tools run', t => {
+  for (const value of ['', 'relative-backups', '/', '//', '/./']) {
+    const f = fixture(t, { BACKUP_DIR: value }); const r = f.run();
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /invalid local backup settings/);
+    assert.doesNotMatch(f.calls(), /mkdir|chmod|flock|docker/);
+  }
+});
+
+test('missing backup directory is created privately', t => {
+  const f = fixture(t); rmSync(f.backups, { recursive: true });
+  assert.equal(f.run().status, 0);
+  assert.equal(statSync(f.backups).mode & 0o777, 0o700);
+});
+
+test('TERM removes this run partial and reports its interrupted step', t => {
+  const f = fixture(t); const interrupted = f.run({ INTERRUPT_DUMP: 'TERM' });
+  assert.equal(interrupted.status, 143);
+  assert.match(interrupted.stderr, /dump failed \(exit 143\)/);
+  assert.deepEqual(f.files(), []);
+  assert.doesNotMatch(f.calls(), /age|rsync|curl/);
+});
+
+test('busy lock preserves partials belonging to the active run and reports the lock exit code', t => {
+  const f = fixture(t); const partial = 'backup-20200101T000000Z-12.dump.partial';
+  writeFileSync(join(f.backups, partial), 'active');
+  const r = f.run({ LOCK_BUSY: '75' }); assert.equal(r.status, 75);
+  assert.match(r.stderr, /lock failed \(exit 75\)/);
+  assert.deepEqual(f.files(), [partial]);
+  assert.doesNotMatch(f.calls(), /docker|age|rsync|curl/);
 });

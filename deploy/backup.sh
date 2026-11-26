@@ -7,7 +7,14 @@ umask 077
 cd "$(dirname "$0")/.."
 repo="$(pwd -P)"
 config="${BACKUP_CONFIG_FILE:-/etc/wobble-beach-backup.env}"
-die() { printf 'backup.sh: %s\n' "$1" >&2; exit 1; }
+die() { printf 'backup.sh: %s (exit %s)\n' "$1" "${2:-1}" >&2; exit "${2:-1}"; }
+phase='configuration'
+on_error() {
+  local code="$1"
+  printf 'backup.sh: %s failed (exit %s); completed local files retained\n' "$phase" "$code" >&2
+  exit "$code"
+}
+trap 'on_error "$?"' ERR
 
 # Match deploy.sh's single-key reader, without executing any config contents.
 env_value() {
@@ -26,26 +33,50 @@ case "$config_dir/" in "$repo/"*) die 'config must be outside the checkout' ;; e
 metadata="$(stat -c '%u %a' "$config" 2>/dev/null || stat -f '%u %Lp' "$config" 2>/dev/null)"
 [[ "$metadata" = '0 600' ]] || die 'config must be owned by root with mode 600'
 
-backup_dir="$(env_value BACKUP_DIR /srv/wobble-beach/backups)"
+backup_dir="$(env_value BACKUP_DIR '')"
 keep_days="$(env_value BACKUP_KEEP_DAYS 14)"
-[[ "$backup_dir" = /* && "$keep_days" =~ ^[1-9][0-9]{0,3}$ ]] || die 'invalid local backup settings'
-mkdir -p "$backup_dir"
-chmod 700 "$backup_dir"
-# systemd already serializes its unit; also exclude overlapping manual invocations.
-lock="$backup_dir/.backup-lock"
-mkdir "$lock" 2>/dev/null || die 'another run or a stale backup lock exists'
+[[ "$backup_dir" = /* && "$backup_dir" != / && "$keep_days" =~ ^[1-9][0-9]{0,3}$ ]] ||
+  die 'invalid local backup settings'
+# Existing directories are checked, never chmodded. Only newly created directories get umask 077.
+# Resolve existing aliases first so /./ and symlinks to / are rejected before filesystem writes.
+if [ -d "$backup_dir" ]; then
+  backup_dir="$(cd "$backup_dir" && pwd -P)"
+  [[ "$backup_dir" != / ]] || die 'invalid local backup settings'
+else
+  mkdir -p -- "$backup_dir"
+  backup_dir="$(cd "$backup_dir" && pwd -P)"
+  [[ "$backup_dir" != / ]] || die 'invalid local backup settings'
+fi
+directory_mode="$(stat -c '%a' "$backup_dir" 2>/dev/null || stat -f '%Lp' "$backup_dir" 2>/dev/null)"
+[[ "$directory_mode" = 700 ]] || die 'backup directory must already have mode 700'
+# Kernel releases the lock when the last descriptor closes, including after SIGKILL/reboot.
+# Leave the lock file in place: unlinking it would let another run lock a different inode.
+phase='lock'
+exec 9>"$backup_dir/.backup.lock"
+flock -n 9
 partial=""
-cleanup() { [ -z "$partial" ] || rm -f -- "$partial"; rmdir "$lock"; }
+cleanup() { [ -z "$partial" ] || rm -f -- "$partial"; }
 trap cleanup EXIT
-phase='dump'
-trap 'printf "backup.sh: %s failed; completed local files retained\n" "$phase" >&2' ERR
+trap 'on_error 129' HUP
+trap 'on_error 130' INT
+trap 'on_error 143' TERM
 
+# The lock excludes an active writer. Remove only abandoned files with our exact names.
+phase='stale partial cleanup'
+for stale in "$backup_dir"/backup-*.partial; do
+  name="${stale##*/}"
+  if [[ -f "$stale" && ! -L "$stale" && "$name" =~ ^backup-[0-9]{8}T[0-9]{6}Z-[0-9]+(\.dump(\.age)?|-journal\.jsonl(\.age)?|\.retention)\.partial$ ]]; then
+    rm -f -- "$stale"
+  fi
+done
+
+phase='dump'
 compose=(docker compose -f deploy/docker-compose.yml)
 stem="$backup_dir/backup-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 dump="$stem.dump"
 journal="$stem-journal.jsonl"
 partial="$dump.partial"
-"${compose[@]}" exec -T db pg_dump -Fc -U wobble --no-owner --no-privileges wobble > "$partial" 2>/dev/null
+"${compose[@]}" exec -T db pg_dump -Fc -U wobble --no-owner --no-privileges wobble > "$partial"
 [ -s "$partial" ] || die 'dump was empty'
 mv -- "$partial" "$dump"
 phase='journal copy'
@@ -60,7 +91,7 @@ recipient="$(env_value BACKUP_AGE_RECIPIENT '')"
 phase='encryption'
 for plain in "$dump" "$journal"; do
   partial="$plain.age.partial"
-  age -r "$recipient" -o "$partial" "$plain" >/dev/null 2>&1
+  age -r "$recipient" -o "$partial" "$plain" >/dev/null
   [ -s "$partial" ] || die 'encrypted output was empty'
   mv -- "$partial" "$plain.age"
   partial=""
@@ -75,7 +106,7 @@ known_hosts="$(env_value BACKUP_KNOWN_HOSTS '')"
 [[ "$ssh_key" =~ ^/[a-zA-Z0-9_./-]+$ && "$known_hosts" =~ ^/[a-zA-Z0-9_./-]+$ ]] ||
   die 'invalid SSH file paths; local copies retained'
 phase='push'
-rsync --protect-args -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known_hosts -o GlobalKnownHostsFile=/dev/null" \
+rsync --protect-args -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known_hosts -o GlobalKnownHostsFile=/dev/null" \
   -- "$dump.age" "$journal.age" "$target" >/dev/null 2>&1
 
 phase='retention'

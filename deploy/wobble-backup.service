@@ -7,6 +7,7 @@ After=network-online.target docker.service
 
 [Service]
 Type=oneshot
+TimeoutStartSec=30min
 User=root
 UMask=0077
 ExecStart=/bin/bash /srv/wobble-beach/repo/deploy/backup.sh
