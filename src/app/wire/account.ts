@@ -1,3 +1,5 @@
+import { ROUTES } from '@wobble/shared/protocol';
+import type { UiContext } from '../../ui/context';
 import { getLang, t } from '../../i18n';
 import { createAccountNudge } from '../account-nudge';
 import { createAdminService } from '../admin-service';
@@ -41,6 +43,7 @@ export interface AccountGroup {
   matchTickets: TicketClient | null;
   /** The server's economy of the signed-in account (#1346); null without an account API. */
   economy: EconomyService | null;
+  achievementRewards?: UiContext['achievementRewards'];
   /** Finished matches whose log the server has not taken yet; null without an account API. */
   resultQueue: ResultQueue | null;
 }
@@ -129,6 +132,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     changed: () => { h.menuScreens.mainMenu.render(); h.profileScreens.adminScreen.render(); },
   });
   const matchTickets = http.origin === null ? null : createTicketClient({ api });
+  let achievementRewards: UiContext['achievementRewards'];
   let economy: EconomyService | null = null, resultQueue: ResultQueue | null = null;
   if (http.origin !== null && matchTickets) {
     const session = () => identity.view.session;
@@ -144,6 +148,11 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       origin: http.origin, fetch: http.fetch, timeoutMs: ECONOMY_DEADLINE_MS,
       identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null,
     });
+    achievementRewards = { scope: () => session()?.accountId ?? null, async read(profileId) {
+      const accountId = session()?.accountId;
+      const res = await economyApi.send(ROUTES.achievementRewards, { params: { profileId } });
+      return accountId && session()?.accountId === accountId && res.kind === 'ok' && ROUTES.achievementRewards.res(res.body) && res.body.live ? res.body : null;
+    } };
     const { economy: svc, queue } = createServerEconomy({
       kv: localStorageKv(), api: economyApi, client: matchTickets, session,
       online: () => typeof navigator === 'undefined' || navigator.onLine !== false, newRequestId,
@@ -168,7 +177,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       window.addEventListener('offline', changed);
     }
   }
-  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets, economy, resultQueue };
+  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets, economy, resultQueue, achievementRewards };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */
