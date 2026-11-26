@@ -7,6 +7,8 @@ import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { activate, DAY, NOW, verifyStorage } from './admin-store-contract';
+import { throwawaySchemas } from './throwaway-schema';
+const schemas=throwawaySchemas();
 let pool:pg.Pool;
 beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
 beforeEach(async()=>{await pool.query('TRUNCATE accounts,devices,pending_account_deletions,revoked_device_tokens CASCADE');});
@@ -41,22 +43,20 @@ it('224 postgres matches memory storage aggregates and excludes deletion fences 
 });
 
 it('224 migration preserves old installs and SQL, reruns, and never fabricates historical acquisition',async()=>{
- const schema='admin_migration_test';
- const client=await pool.connect();const dir=await mkdtemp(join(tmpdir(),'wobble-admin-migration-'));
+ // A throwaway schema (throwaway-schema.ts) holding only an isolated pre-admin accounts table.
+ const legacy=await schemas.fresh();const dir=await mkdtemp(join(tmpdir(),'wobble-admin-migration-'));
  try {
-  await client.query(`CREATE SCHEMA ${schema}`);await client.query(`SET search_path TO ${schema}`);
-  await client.query('CREATE TABLE accounts(id serial PRIMARY KEY,email text,activated boolean DEFAULT true); INSERT INTO accounts(email) VALUES(\'old@example.com\')');
+  await legacy.query('CREATE TABLE accounts(id serial PRIMARY KEY,email text,activated boolean DEFAULT true); INSERT INTO accounts(email) VALUES(\'old@example.com\')');
   const sql=await readFile(new URL('../migrations/006_admin_stats.sql',import.meta.url),'utf8');
   await writeFile(join(dir,'006_admin_stats.sql'),sql);
   // Run the normal migration ledger twice against the same isolated pre-admin schema.
-  const dedicated={connect:async()=>({query:client.query.bind(client),release(){}})} as unknown as pg.Pool;
-  expect(await migrate(dedicated,dir+'/')).toEqual(['006_admin_stats.sql']);
-  expect(await migrate(dedicated,dir+'/')).toEqual([]);
-  expect((await client.query('SELECT created_at FROM accounts')).rows[0].created_at).toBeNull();
-  await client.query("INSERT INTO accounts(email) VALUES('new@example.com')");
-  expect((await client.query("SELECT created_at FROM accounts WHERE email='new@example.com'")).rows[0].created_at).toBeInstanceOf(Date);
-  expect((await client.query('SELECT id,email,activated FROM accounts')).rowCount).toBe(2);
- }finally{await client.query('SET search_path TO public');await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);client.release();await rm(dir,{recursive:true,force:true});}
+  expect(await migrate(legacy,dir+'/')).toEqual(['006_admin_stats.sql']);
+  expect(await migrate(legacy,dir+'/')).toEqual([]);
+  expect((await legacy.query('SELECT created_at FROM accounts')).rows[0].created_at).toBeNull();
+  await legacy.query("INSERT INTO accounts(email) VALUES('new@example.com')");
+  expect((await legacy.query("SELECT created_at FROM accounts WHERE email='new@example.com'")).rows[0].created_at).toBeInstanceOf(Date);
+  expect((await legacy.query('SELECT id,email,activated FROM accounts')).rowCount).toBe(2);
+ }finally{await rm(dir,{recursive:true,force:true});}
 });
 
 import { verifyAdminAccounts } from './admin-accounts-contract';
