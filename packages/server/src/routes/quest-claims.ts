@@ -3,7 +3,7 @@ import { QUEST_CLAIM_BODY_LIMIT, ROUTES, isQuestClaimRequest, type QuestClaimRep
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
 import type { QuestClaim } from '../quest-ledger';
-import { AuthBudgets } from './accounts';
+import { AuthBudgets } from '../http/auth-budgets';
 import { DEFAULT_CLAIM_LIMITS, type ClaimLimits } from './achievements';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
