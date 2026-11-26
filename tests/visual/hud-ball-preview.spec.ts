@@ -9,7 +9,7 @@ import { waitForBuildBoot } from './wait-for-state';
 for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobile'], [844, 390, 'mobile']] as const) {
   test(`off-screen ball preview ${width}x${height} @${target}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
-    await page.addInitScript(preset => { Reflect.set(window, '__preset', preset); }, PRESETS.twoPlayers);
+    await page.addInitScript(preset => { Reflect.set(window, '__preset', preset); }, PRESETS.player);
     await page.addInitScript({ path: 'tests/visual/determinism.js' });
     await page.addInitScript(() => {
       const gradient = CanvasRenderingContext2D.prototype.createRadialGradient;
@@ -24,7 +24,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
     });
     await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
     await page.evaluate(async () => { await document.fonts.ready; window.__wbDebug!.pinSeason(null); });
-    await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+    await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     for (const position of ['left', 'center', 'right'] as const) {
       const previews = await page.evaluate(position => {

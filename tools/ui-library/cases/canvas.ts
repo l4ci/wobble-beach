@@ -86,7 +86,7 @@ const hudBase: LibraryCase[] = [{
 
 // ---------------------------------------------------------------- Live HUD states
 const hudMember = (state: string): StateExpectation => ({ state, selector: `canvas[data-hud="${state}"][data-drawn="true"]` });
-const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-in-view', 'ball-left-edge', 'ball-right-edge'] as const;
+const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-in-view', 'ball-left-edge', 'ball-right-edge'] as const;
 export const canvasHudLive: LibraryCase = {
   id: 'canvas-hud-live', title: 'Canvas · HUD announcements, messages, ball indicator', group: 'Canvas',
   description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line, the score pulse and the off-screen ball preview.',
@@ -109,7 +109,7 @@ export const canvasHudLive: LibraryCase = {
       match.phase = 'play'; match.frame = 240; match.score = [8, 6]; match.sets = [1, 0]; match.setScores = [[15, 9]];
       if (state === 'streak-line') match.phase = 'over';   // the end-of-match stats block carries the streak line
       if (state.startsWith('ball-')) {
-        match.ball.x = state === 'ball-left-edge' ? 0 : state === 'ball-right-edge' ? W : 200;
+        match.ball.x = state === 'ball-left-edge' ? 0 : state === 'ball-right-edge' ? W : state === 'ball-above-score' ? W / 2 : 200;
         match.ball.y = state === 'ball-in-view' ? 100 : -100;
         match.ball.ang = state === 'ball-above-rotated' ? 2.4 : 1.2;
       }

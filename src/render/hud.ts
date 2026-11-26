@@ -119,9 +119,20 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     // Half-size copy beside the existing caret; include rotating overlays in its bounds.
     const radius = rules.ballR / 2, extent = radius * Math.max(1, s.ballStyle.overlayExtent ?? 1);
     const offset = 17 + extent;
-    const px = Math.max(view.x0 + extent + 2, Math.min(view.x1 - extent - 2,
+    let px = Math.max(view.x0 + extent + 2, Math.min(view.x1 - extent - 2,
       ax + offset + extent + 2 <= view.x1 ? ax + offset : ax - offset));
     let py = Math.max(view.y0 + extent + 2, ay + 9);
+    if (rules.sets > 1) {
+      const row = setDiamondLayout(rules.sets, view.s * k, view.oy + scoreY * view.s);
+      const half = row.width * k / 2 + 1 / view.s;
+      const top = scoreY + (row.y - row.radius) * k - 1 / view.s;
+      const bottom = scoreY + (row.y + row.radius) * k + 1 / view.s;
+      if (px + extent > W / 2 - half && px - extent < W / 2 + half && py + extent > top && py - extent < bottom) {
+        // Stay beside the caret, on the nearest free side of the marker row.
+        px = Math.max(view.x0 + extent + 2, Math.min(view.x1 - extent - 2,
+          W / 2 + (ax < W / 2 ? -1 : 1) * (half + extent + 4)));
+      }
+    }
     const toolbar = s.hudObstruction;
     if (toolbar) {
       const x = view.ox + px * view.s, y = view.oy + py * view.s, r = extent * view.s;

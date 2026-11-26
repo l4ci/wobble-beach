@@ -95,3 +95,12 @@ it.each([0, 200, 400, 800])('keeps the whole preview inside the view and clear o
   expect(p.x + extent < 700 || p.x - extent > 792 || p.y - extent > 48).toBe(true);
   expect(p.x + extent < 270 || p.x - extent > 530 || p.y + extent < 48).toBe(true);
 });
+
+it('keeps the preview clear of the set diamonds above the score', () => {
+  const { scene, ctx, previews } = fixture();
+  scene.rules.sets = 3; scene.match.ball.x = 360;
+  drawHUD(ctx, scene);
+  const p = previews[0], extent = p.r * 1.1;
+  // At scale 1: three 16px diamonds, 23px apart, centred at (400, 28), plus 1px outline.
+  expect(p.x + extent < 368 || p.x - extent > 432 || p.y + extent < 19 || p.y - extent > 37).toBe(true);
+});
