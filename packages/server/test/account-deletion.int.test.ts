@@ -153,6 +153,9 @@ describe('223 PostgreSQL deletion and replicas',()=>{
 
 // pnpm check:int sets WB_INT_REQUIRE_RESTORE: the restore tests then fail loudly instead of skipping.
 if(process.env.WB_INT_REQUIRE_RESTORE&&!process.env.RESTORE_PG_CONTAINER)throw new Error('WB_INT_REQUIRE_RESTORE is set but RESTORE_PG_CONTAINER is missing');
+// These two keep a throwaway database, not a throwaway schema (throwaway-schema.ts, #1504): pg_dump names every object public.<name>
+// and empties search_path, and neither psql nor pg_restore can map a schema onto another. A schema would need a rewritten dump,
+// and the point of the tests is to restore the actual pg_dump bytes.
 describe('223 real PostgreSQL snapshot restore with external journal',()=>{
  it.runIf(!!process.env.RESTORE_PG_CONTAINER)('revokes both preconfirmation links after actual SQL restore without retaining the deleted email',async()=>{
   await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');
