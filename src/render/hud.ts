@@ -150,19 +150,20 @@ function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const half = Math.max(extent + 5, 22 / view.s, ctx.measureText(height).width / 2 + 2);
   const ax = Math.max(view.x0 + half + 2, Math.min(view.x1 - half - 2, ball.x));
   const tipX = Math.max(view.x0 + 2, Math.min(view.x1 - 2, ball.x));
-  // Include the half-stroke in the top margin, so the outline stays below the safe area too.
-  const tipY = view.y0 + Math.max(12, s.hudSafeTop ?? 0) / view.s + 1.5;
-  const caretHalf = half / 2, caretHeight = caretHalf * 18 / 13;
-  const top = tipY + caretHeight, bottom = top + half * 2, left = ax - half, right = ax + half, corner = 3;
+  // The tip touches the view edge (or its safe-area inset), including on phones.
+  const tipY = view.y0 + Math.max(0, s.hudSafeTop ?? 0) / view.s;
+  const caretHalf = half * 0.35, caretHeight = caretHalf * 18 / 13;
+  // Join the caret at the circle boundary; omit the covered cap for one continuous outline.
+  const joinY = tipY + caretHeight, cy = joinY + Math.sqrt(half * half - caretHalf * caretHalf);
+  const bottom = cy + half, angle = -Math.acos(caretHalf / half);
+  ctx.save(); ctx.beginPath(); ctx.rect(view.x0, tipY, view.x1 - view.x0, view.y1 - tipY); ctx.clip();
   ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(ax + caretHalf, top); ctx.lineTo(right - corner, top);
-  ctx.quadraticCurveTo(right, top, right, top + corner); ctx.lineTo(right, bottom - corner);
-  ctx.quadraticCurveTo(right, bottom, right - corner, bottom); ctx.lineTo(left + corner, bottom);
-  ctx.quadraticCurveTo(left, bottom, left, bottom - corner); ctx.lineTo(left, top + corner);
-  ctx.quadraticCurveTo(left, top, left + corner, top); ctx.lineTo(ax - caretHalf, top);
+  ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(ax + caretHalf, joinY);
+  ctx.arc(ax, cy, half, angle, Math.PI - angle);
   ctx.closePath(); ctx.stroke(); ctx.fill();
   ctx.fillText(height, ax, bottom + 4);
-  drawBall(ctx, { ...ball, x: ax, y: top + half }, radius, null, s.ballStyle);
+  drawBall(ctx, { ...ball, x: ax, y: cy }, radius, null, s.ballStyle);
+  ctx.restore();
 }
 
 function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): void {

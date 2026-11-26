@@ -28,6 +28,7 @@ function fixture() {
   };
   const containers: { x: number; y: number; right: number; bottom: number }[] = [];
   let points: [number, number][] = [];
+  let arcs: number[][] = [];
   const paintOrder: string[] = [], heightFonts: number[] = [];
   const fillText = vi.fn((text: string, _x: number, _y: number) => {
     paintOrder.push(text.endsWith(' m') ? 'height' : 'hud-text');
@@ -36,21 +37,26 @@ function fixture() {
   const moveTo = vi.fn((x: number, y: number) => { points.push([x, y]); });
   const lineTo = vi.fn((x: number, y: number) => { points.push([x, y]); });
   const quadraticCurveTo = vi.fn((cx: number, cy: number, x: number, y: number) => { points.push([cx, cy], [x, y]); });
+  const arc = vi.fn((...args: number[]) => { arcs.push(args); });
+  const clip = vi.fn(), rect = vi.fn();
   const previews: { x: number; y: number; r: number }[] = [];
   let x = 0, y = 0;
   const stack: [number, number][] = [];
   const gradient = { addColorStop() {} };
   const target = {
     font: '', fillStyle: '',
-    beginPath() { points = []; },
+    beginPath() { points = []; arcs = []; },
     stroke() { if (points.length === 4) paintOrder.push('set-mark'); },
     fill() {
-      if (target.fillStyle === '#fff' && points.length >= 10) { paintOrder.push('indicator'); containers.push({
-        x: Math.min(...points.map(p => p[0])) - 1.5, right: Math.max(...points.map(p => p[0])) + 1.5,
-        y: Math.min(...points.map(p => p[1])) - 1.5, bottom: Math.max(...points.map(p => p[1])) + 1.5,
-      }); }
+      if (target.fillStyle === '#fff' && (points.length >= 10 || (points.length === 2 && arcs.length === 1))) {
+        paintOrder.push('indicator');
+        const xs = [...points.map(p => p[0]), ...arcs.flatMap(a => [a[0] - a[2], a[0] + a[2]])];
+        const ys = [...points.map(p => p[1]), ...arcs.flatMap(a => [a[1] - a[2], a[1] + a[2]])];
+        containers.push({ x: Math.min(...xs) - 1.5, right: Math.max(...xs) + 1.5,
+          y: points[0][1], bottom: Math.max(...ys) + 1.5 });
+      }
     },
-    fillText, moveTo, lineTo, quadraticCurveTo, rotate, fillRect, measureText: () => ({ width: 20 }),
+    fillText, moveTo, lineTo, quadraticCurveTo, arc, clip, rect, rotate, fillRect, measureText: () => ({ width: 20 }),
     save() { stack.push([x, y]); }, restore() { [x, y] = stack.pop()!; },
     translate(dx: number, dy: number) { x += dx; y += dy; },
     createLinearGradient: () => gradient,
@@ -61,7 +67,7 @@ function fixture() {
   const ctx = new Proxy(target, {
     get: (target, key) => key in target ? target[key as keyof typeof target] : () => {},
   }) as unknown as CanvasRenderingContext2D;
-  return { scene, ctx, containers, paintOrder, heightFonts, fillText, moveTo, lineTo, quadraticCurveTo, rotate, fillRect, previews };
+  return { scene, ctx, containers, paintOrder, heightFonts, fillText, moveTo, lineTo, quadraticCurveTo, arc, clip, rect, rotate, fillRect, previews };
 }
 
 it('draws the equipped ball with its current angle at half size without changing the match', () => {
@@ -74,7 +80,7 @@ it('draws the equipped ball with its current angle at half size without changing
   expect(fillRect).toHaveBeenCalledWith(-14, -14, 28, 28); // equipped present wrapping
   expect(fillRect).toHaveBeenCalledWith(expect.closeTo(-1.96), -14, expect.closeTo(3.92), 28); // present ribbon
   expect(radius / scene.rules.ballR).toBe(0.5);
-  expect(moveTo).toHaveBeenCalledWith(200, expect.closeTo(13.5));
+  expect(moveTo).toHaveBeenCalledWith(200, expect.closeTo(0));
   expect(fillText).toHaveBeenCalledWith('1 m', 200, expect.any(Number));
   expect(checksumMatch(scene.match)).toBe(before);
   scene.match.ball.ang = 2.4; drawHUD(ctx, scene);
@@ -111,7 +117,7 @@ it.each([1, 2, 3].flatMap(dpr => [[320, 568, dpr], [844, 390, dpr], [1280, 800, 
     scene.rules.sets = 3; scene.hudObstruction = { x: 360 * scale + ox, y: 0, right: width, bottom: 120 };
     drawHUD(ctx, scene);
     const box = containers[0];
-    expect(oy + box.y * scale).toBeCloseTo(12);
+    expect(oy + box.y * scale).toBeCloseTo(0);
     expect((box.right - box.x - 3) * scale).toBeGreaterThanOrEqual(44 - 1e-8);
     expect(previews[0].r * 2 * scale).toBeGreaterThanOrEqual(28 - 1e-8);
     expect(heightFonts[0] * scale).toBeGreaterThanOrEqual(11 - 1e-8);
@@ -137,23 +143,20 @@ it('respects the supplied safe-area inset without reading the DOM', () => {
   expect(containers[0].y).toBeCloseTo(30);
 });
 
-it('joins a rounded white container under the caret, centres the ball and puts height below it', () => {
-  const { scene, ctx, previews, moveTo, lineTo, quadraticCurveTo, fillText } = fixture();
+it('joins a full circle to a 35% caret with the height below the ball', () => {
+  const { scene, ctx, previews, moveTo, lineTo, arc, fillText, clip, rect } = fixture();
   drawHUD(ctx, scene);
-  const p = previews[0], extent = p.r * 1.1;
+  const p = previews[0], bodyRadius = 22, caretHalf = bodyRadius * .35;
+  const joinY = caretHalf * 18 / 13, cy = joinY + Math.sqrt(bodyRadius ** 2 - caretHalf ** 2);
+  const angle = -Math.acos(.35);
   expect(p.x).toBe(scene.match.ball.x);
-  const tip = moveTo.mock.calls.find(([x, y]) => x === 200 && y < 34)!;
-  expect(tip).toBeDefined();
-  expect(lineTo).toHaveBeenCalledWith(expect.closeTo(211), expect.closeTo(28.73076923076923)); // 22-wide caret / 44-wide minimum container = 50%
-  expect(lineTo).toHaveBeenCalledWith(expect.closeTo(189), expect.closeTo(28.73076923076923));
-  expect(tip[1]).toBeCloseTo(13.5);
-  expect(p.y).toBeCloseTo(50.73076923076923);
-  expect(fillText.mock.calls.find(([text]) => text === '1 m')![2]).toBeCloseTo(76.73076923076923);
-  expect(quadraticCurveTo).toHaveBeenCalled();
-  expect(p.y - extent).toBeGreaterThan(28.73076923076923);
-  const height = fillText.mock.calls.find(([text]) => text === '1 m')!;
-  expect(height[1]).toBe(200);
-  expect(height[2]).toBeGreaterThan(p.y + extent);
+  expect(moveTo).toHaveBeenCalledWith(200, 0);
+  expect(lineTo).toHaveBeenCalledWith(expect.closeTo(200 + caretHalf), expect.closeTo(joinY));
+  expect(arc).toHaveBeenCalledWith(200, expect.closeTo(cy), bodyRadius, expect.closeTo(angle), expect.closeTo(Math.PI - angle));
+  expect(p.y).toBeCloseTo(cy);
+  const label = fillText.mock.calls.find(([text]) => text === '1 m')!;
+  expect(label[1]).toBe(200); expect(label[2]).toBeCloseTo(cy + bodyRadius + 4);
+  expect(clip).toHaveBeenCalledTimes(2); expect(rect).toHaveBeenCalledWith(0, 0, 800, 600);
 });
 
 it.each([0, 800])('clamps the joined shape at x=%s and keeps its tip pointing toward the ball', x => {

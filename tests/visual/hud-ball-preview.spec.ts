@@ -19,28 +19,30 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
       const proto = CanvasRenderingContext2D.prototype;
       const text = proto.fillText;
       const cssDpr = (ctx: CanvasRenderingContext2D) => ctx.canvas.width / Math.max(1, ctx.canvas.getBoundingClientRect().width);
-      const begin = proto.beginPath, move = proto.moveTo, line = proto.lineTo, curve = proto.quadraticCurveTo, fill = proto.fill;
-      const paths = new WeakMap<CanvasRenderingContext2D, { points: DOMPoint[]; curves: number }>();
+      const begin = proto.beginPath, move = proto.moveTo, line = proto.lineTo, arc = proto.arc, fill = proto.fill;
+      const paths = new WeakMap<CanvasRenderingContext2D, { points: DOMPoint[]; arcs: number }>();
       const point = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
         const p = ctx.getTransform().transformPoint({ x, y }), dpr = cssDpr(ctx);
         p.x /= dpr; p.y /= dpr; paths.get(ctx)?.points.push(p);
       };
-      proto.beginPath = function() { paths.set(this, { points: [], curves: 0 }); begin.call(this); };
+      proto.beginPath = function() { paths.set(this, { points: [], arcs: 0 }); begin.call(this); };
       proto.moveTo = function(x, y) { point(this, x, y); move.call(this, x, y); };
       proto.lineTo = function(x, y) { point(this, x, y); line.call(this, x, y); };
-      proto.quadraticCurveTo = function(cx, cy, x, y) {
-        const path = paths.get(this); if (path) path.curves++;
-        point(this, cx, cy); point(this, x, y); curve.call(this, cx, cy, x, y);
+      proto.arc = function(x, y, radius, start, end, counterclockwise) {
+        const path = paths.get(this); if (path) path.arcs++;
+        point(this, x - radius, y - radius); point(this, x + radius, y + radius);
+        arc.call(this, x, y, radius, start, end, counterclockwise);
       };
       proto.fill = function(pathOrRule?: Path2D | CanvasFillRule, fillRule?: CanvasFillRule) {
         const path = paths.get(this);
         // A fill(Path2D) paints that separate path, not the context's retained polygon.
-        if (typeof pathOrRule !== 'object' && this.canvas.id === 'c' && path?.curves === 4 && path.points.length >= 12 && this.lineWidth === 3 && this.fillStyle === '#ffffff') {
+        if (typeof pathOrRule !== 'object' && this.canvas.id === 'c' && path?.arcs === 1 && path.points.length === 4 && this.lineWidth === 3 && this.fillStyle === '#ffffff') {
           const padding = 1.5 * this.getTransform().a / cssDpr(this);
+          const center = (path.points[2].x + path.points[3].x) / 2, radius = (path.points[3].x - path.points[2].x) / 2;
           Reflect.get(window, '__hudPaintOrder').push('indicator');
           Reflect.get(window, '__ballContainers').push({
             x: Math.min(...path.points.map(p => p.x)) - padding, right: Math.max(...path.points.map(p => p.x)) + padding,
-            y: Math.min(...path.points.map(p => p.y)) - padding, bottom: Math.max(...path.points.map(p => p.y)) + padding,
+            y: path.points[0].y, caretRatio: (path.points[1].x - center) / radius, bottom: Math.max(...path.points.map(p => p.y)) + padding,
           });
         }
         Reflect.apply(fill, this, pathOrRule === undefined ? [] : typeof pathOrRule === 'string' ? [pathOrRule] : [pathOrRule, fillRule]);
@@ -85,7 +87,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
         api.paintScene();
         return {
           previews: Reflect.get(window, '__ballPreviews') as { x: number; y: number; r: number }[],
-          containers: Reflect.get(window, '__ballContainers') as { x: number; y: number; right: number; bottom: number }[],
+          containers: Reflect.get(window, '__ballContainers') as { x: number; y: number; right: number; bottom: number; caretRatio: number }[],
           labels: Reflect.get(window, '__heightLabels') as { size: number; bottom: number }[],
           order: Reflect.get(window, '__hudPaintOrder') as string[], scale: v.s,
         };
@@ -93,7 +95,8 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
       expect(result.previews).toHaveLength(1); expect(result.containers).toHaveLength(1);
       const box = result.containers[0], p = result.previews[0];
       expect(box.x).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(width);
-      expect(box.y).toBeCloseTo(Math.max(12, safeTop), 3);
+      expect(box.y).toBeCloseTo(safeTop, 3);
+      expect(box.caretRatio).toBeCloseTo(.35, 6);
       expect(box.right - box.x - 3 * result.scale).toBeGreaterThanOrEqual(44 - .0001);
       expect(p.r * 2).toBeGreaterThanOrEqual(28 - .0001);
       expect(result.labels.at(-1)!.size).toBeGreaterThanOrEqual(11 - .0001);
