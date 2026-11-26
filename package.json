@@ -22,6 +22,7 @@
     "test:visual:refs": "pnpm build:test && pnpm build:cloud:test && UPDATE_REFS=1 playwright test",
     "test:accounts": "VITE_API_ORIGIN=/api vite build --config tests/accounts/vite.config.ts && ACCOUNT_TEST_BUILD=tests/visual/__out__/accounts playwright test -c tests/accounts/playwright.config.ts",
     "test:engines": "vite build --config tests/engines/vite.config.ts && playwright test -c tests/engines/playwright.config.ts",
+    "prices:table": "node scripts/price-table.mjs",
     "gen:docs": "node scripts/gen-docs.mjs",
     "gen:not-found": "node scripts/gen-not-found.mjs",
     "gen:legal": "node scripts/gen-legal.mjs",
