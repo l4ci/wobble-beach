@@ -133,8 +133,27 @@ export class AccountRepository implements SaveRepository {
   async adoptIncoming(collection: AccountCollection, revision: number, generation: number): Promise<boolean> {
     return this.transition(() => adoptIncoming(this.d.kv, this.at(), collection, revision, generation), true);
   }
-  async acknowledgePush(collection: AccountCollection, revision: number, _generation: number): Promise<boolean> {
-    return this.transition(() => acknowledgePush(this.d.kv, this.at(), collection, revision), false);
+  /**
+   * `live`: see `acknowledgePush`. The server's protected fields it takes over are no change of another tab: this tab's
+   * baseline takes them too, so its next save of the same document is not parked as a stale result.
+   */
+  async acknowledgePush(collection: AccountCollection, revision: number, _generation: number, live?: { sent: AccountCollection }): Promise<boolean> {
+    return this.transition(() => {
+      const before = live ? this.state()?.collection ?? [] : null;
+      if (!acknowledgePush(this.d.kv, this.at(), collection, revision, live)) return false;
+      const after = this.state();
+      if (before && after && !collectionsEqual(before, after.collection)) this.followOwnChange(before, after.collection, after.generation);
+      return true;
+    }, false);
+  }
+  /** Moves the baseline over documents that changed from `before` to `after` where it still held `before`. */
+  private followOwnChange(before: AccountCollection, after: AccountCollection, generation: number): void {
+    const was = new Map(before.map(doc => [doc.key, JSON.stringify(doc.body)])), now = new Map(after.map(doc => [doc.key, doc]));
+    this.baseline = this.baseline.map(doc => {
+      const next = now.get(doc.key);
+      return next && was.get(doc.key) !== JSON.stringify(next.body) && was.get(doc.key) === JSON.stringify(doc.body) ? clone(next) : doc;
+    });
+    if (collectionsEqual(normalizeCollection(this.baseline)!, after)) this.baselineGeneration = generation;
   }
   private at(): AccountPosition { return { scope: this.scope, epoch: this.epoch }; }
   /** Runs a scope transition of `account-root` under the lock; one that bumped the epoch fences this repository's writes. */

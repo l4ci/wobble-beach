@@ -58,6 +58,31 @@ describe('server economy: switch off, no queue', () => {
   });
 });
 
+describe('1533 server economy: waiting for the first read is not live', () => {
+  it('with the switch off and no economy answer yet, a failed upload is not queued and never sent later; the award guard still holds', async () => {
+    const r = await economyRig({ economyLive: false });
+    const a = await r.account('waiting', 'p1');
+    const { ticket, submission } = await r.ticketAndLog(a, 'p1');
+    let down = true, posts = 0;
+    const base = fetchVia(r.app, a, { fail: (_u, m) => (down && m === 'POST' ? 'before' : null) });
+    const f: typeof fetch = (u, init) => { if (!down && init?.method === 'POST') posts++; return base(u, init); };
+    const { economy, queue } = createServerEconomy({
+      kv: memory(), api: economyApi(f, a), online: () => true, newRequestId: () => 'req', client: r.client(a, f),
+      session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }),
+      now: r.now, schedule: () => undefined, changed: () => undefined, notBooked: () => undefined,
+    });
+    // No economy read has answered: the profile waits (no local pay), but the economy is not confirmed live.
+    expect(economy.live('p1'), 'expected the wait not to count as live').toBe(false);
+    expect(economy.guarded('p1')).toBe(true);
+    queue.enqueue({ accountId: a.id, profileId: 'p1', ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, estimate: { gold: 30, xp: 20 } });
+    await queue.drain();
+    expect(queue.pending('p1'), 'expected nothing queued while waiting').toBe(0);
+    down = false;
+    await queue.drain();
+    expect(posts, 'expected no later send while waiting').toBe(0);
+  });
+});
+
 describe('server economy: the not-booked notice', () => {
   it('switch on, live profile: an expired queued result is told once', async () => {
     const out = await expiredResult(true);
