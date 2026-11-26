@@ -1,4 +1,5 @@
 import type { Host } from './host';
+import type { QuestState } from '../config/quests';
 import { createPersistence, type Persistence } from './persistence';
 import { createQuests, type Quests } from './quests';
 import { createProfileService, type ProfileService } from './profile-service';
@@ -21,10 +22,13 @@ export interface AppCore {
 export interface EconomyHook {
   live: ((profileId: string) => boolean) | null;
   xp: ((profileId: string) => number | null) | null;
+  /** An intentional activation of the profile: the W01 visit and the economy read (#1549). */
   activated: ((profileId: string) => void) | null;
   mode: ((profileId: string) => EconomyMode) | null;
   command: ((cmd: EconomyCommand) => Promise<CommandResult>) | null;
   view: ((profileId: string) => { gold: number; owned: readonly string[] } | null) | null;
+  /** The quests the player sees (#1549): undefined while the client owns them, else the server's state (null: none read). */
+  quests: ((profileId: string) => QuestState | null | undefined) | null;
   /** The profile was deleted: its waiting results go. */
   dropped: ((profileId: string) => void) | null;
 }
@@ -32,9 +36,9 @@ export interface EconomyHook {
 /** Builds the services on a host. Construction only: nothing loads, saves or listens here. */
 export function createCore(host: Host): AppCore {
   const persistence = createPersistence(host);
-  const quests = createQuests({ S: host.S, repo: host.repo, reportSave: persistence.reportSave });
+  const economyHook: EconomyHook = { live: null, xp: null, activated: null, mode: null, command: null, view: null, quests: null, dropped: null };
+  const quests = createQuests({ S: host.S, repo: host.repo, reportSave: persistence.reportSave, visited: id => economyHook.activated?.(id), server: id => economyHook.quests?.(id) });
   const boardHook: AppCore['boardHook'] = { run: null };
-  const economyHook: EconomyHook = { live: null, xp: null, activated: null, mode: null, command: null, view: null, dropped: null };
   const profiles = createProfileService({
     host, persistence, quests, boardChanged: () => boardHook.run?.(),
     economy: { live: id => economyHook.live?.(id) ?? false, xp: id => economyHook.xp?.(id) ?? null, activated: id => economyHook.activated?.(id),

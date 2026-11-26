@@ -94,7 +94,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       await store(f, FIXTURE);
       await r.book(me, 'pa', SHADOW);
       await f.store.cutover.open(OPEN_AT);
-      expect(await read(f)).toEqual({ live: true, gold: 1234, xp: 5678, owned: A_OWNED, revision: 0 });
+      expect(await read(f)).toEqual({ live: true, gold: 1234, xp: 5678, owned: A_OWNED, revision: 0, quests: null });
     });
 
     it('RED-2: with the env set and no open epoch the read answers { live: false } (fail closed)', async () => {
@@ -127,8 +127,8 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await f.store.ledger.balance(me, 'pa')).toEqual({ gold: 1234, xp: 5678, goldEarned: 2000, rewardStreak: 3, rewardLevel: 4 });
       expect(await f.store.ledger.balance(me, 'pc')).toEqual(FRESH);
       expect(await f.store.ledger.balance(me, 'px')).toBeNull();
-      expect(await read(f, 'px')).toEqual({ live: true, gold: 0, xp: 0, owned: [], revision: 0 });
-      expect(await read(f, 'q1', b.proof.accountId)).toEqual({ live: true, gold: 0, xp: 0, owned: STARTER, revision: 0 });
+      expect(await read(f, 'px')).toEqual({ live: true, gold: 0, xp: 0, owned: [], revision: 0, quests: null });
+      expect(await read(f, 'q1', b.proof.accountId)).toEqual({ live: true, gold: 0, xp: 0, owned: STARTER, revision: 0, quests: null });
 
       const baseline = (await f.store.achievements.progress(me, 'pa')).baseline!;
       expect(baseline).toMatchObject({ claims: { games: 1, wins: 1 }, inventory: A_OWNED, at: OPEN_AT, stats: { games: 40, wins: 25 } });
@@ -144,25 +144,25 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       const pre = await settle(f, 'pre', OPEN_AT - 1, OPEN_AT + 100);
       expect(pre.map(e => e.source)).toEqual(['preopen']);
       expect(pre[0]!.gold).toBeGreaterThan(0);
-      expect(await read(f)).toEqual({ live: true, gold: 1234, xp: 5678, owned: A_OWNED, revision: 0 });
+      expect(await read(f)).toEqual({ live: true, gold: 1234, xp: 5678, owned: A_OWNED, revision: 0, quests: null });
       expect(await f.store.ledger.balance(me, 'pa')).toEqual({ gold: 1234, xp: 5678, goldEarned: 2000, rewardStreak: 3, rewardLevel: 4 });
 
       // The shop reads the same balance: 1234 buys a 60-gold cap, and the read follows the purchase.
       expect(await f.store.shop.purchase(f.proof, f.device, { profileId: 'pa', itemId: 'cap:rot', quoteVersion: CATALOGUE_VERSION, requestId: 'buy-1', at: OPEN_AT + 200 }))
         .toMatchObject({ kind: 'ok', purchase: { price: 60 } });
       expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1174 });
-      expect(await read(f)).toEqual({ live: true, gold: 1174, xp: 5678, owned: [...A_OWNED, 'cap:rot'], revision: 1 });
+      expect(await read(f)).toEqual({ live: true, gold: 1174, xp: 5678, owned: [...A_OWNED, 'cap:rot'], revision: 1, quests: null });
 
       // A ticket issued at the opening pays as usual, on top of the snapshot, in the read and the balance alike.
       const post = await settle(f, 'post', OPEN_AT, OPEN_AT + 300);
       expect(post.map(e => e.source)).toContain('match');
       const gold = 1174 + post.reduce((n, e) => n + e.gold, 0), xp = 5678 + post.reduce((n, e) => n + e.xp, 0);
-      expect(await read(f)).toEqual({ live: true, gold, xp, owned: [...A_OWNED, 'cap:rot'], revision: 1 + post.length });
+      expect(await read(f)).toEqual({ live: true, gold, xp, owned: [...A_OWNED, 'cap:rot'], revision: 1 + post.length, quests: null });
       expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold, xp, rewardStreak: 4 });
 
       // A held row never counts.
       await r.book(me, 'pa', [{ source: 'held', gold: 500, xp: 300 }]);
-      expect(await read(f)).toEqual({ live: true, gold, xp, owned: [...A_OWNED, 'cap:rot'], revision: 1 + post.length });
+      expect(await read(f)).toEqual({ live: true, gold, xp, owned: [...A_OWNED, 'cap:rot'], revision: 1 + post.length, quests: null });
     });
 
     it('opens once: a second open, also a concurrent one, opens nothing; a deleted and re-uploaded profile keeps its opening; a later profile reads fresh', async () => {
@@ -186,7 +186,7 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       // A profile first seen after the opening gets the fresh economy.
       await store(f, [...back, { key: 'profile:pb', body: { id: 'pb', name: 'B', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: ['cap:gelb'] }, updatedAt: 1 }]);
       expect(await f.store.cutover.opening(me, 'pb')).toBeNull();
-      expect(await read(f, 'pb')).toEqual({ live: true, gold: 0, xp: 0, owned: [], revision: 0 });
+      expect(await read(f, 'pb')).toEqual({ live: true, gold: 0, xp: 0, owned: [], revision: 0, quests: null });
     });
 
     it('boot: env unset writes nothing; env set opens and logs the count; a second boot opens nothing', async () => {

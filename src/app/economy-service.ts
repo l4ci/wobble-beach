@@ -2,6 +2,9 @@ import { ROUTES, type Res } from '@wobble/shared/protocol';
 import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import { readEconomyCache, readEconomyCommands, writeEconomyCache, writeEconomyCommands, type EconomyEntry, type PendingCommand } from '../storage/account-economy';
 import type { KeyValueStore } from '../storage/kv-repository';
+import { parseQuestState } from '../storage/quest-codec';
+import { calendarAt } from '../profile/quest-calendar';
+import type { QuestState } from '../config/quests';
 import type { AccountRequests } from './account-request';
 
 /** The server's economy of one profile (#1346 T4): what the ledger booked. `owned`: the items bought from the server. */
@@ -22,6 +25,12 @@ export interface EconomyService {
   /** Reads the route and updates the cache. Never rejects. */
   refresh(profileId: string): Promise<void>;
   /**
+   * An intentional activation of the profile (#1549): when the server may own its economy (`guarded`) and a connection is there,
+   * sends the W01 visit event, so the server draws a new period at the moment the client does, then reads the economy (and with it
+   * the server's quests). Otherwise only the read. Never rejects.
+   */
+  visit(profileId: string): Promise<void>;
+  /**
    * A match of this profile settled on the server (#1548): reads the economy again when the server may own its numbers (`guarded`),
    * so the shown gold and XP follow without a reload. Switch off or a guest: nothing is sent. Never rejects.
    */
@@ -30,6 +39,12 @@ export interface EconomyService {
   offline(): boolean;
   /** `local`: the client owns the numbers; `live`: the server does; `offline`: the server does and cannot be reached. */
   mode(profileId: string): EconomyMode;
+  /**
+   * The quests the player sees (#1549). `undefined` while the client owns them (`local`: switch off, a guest) or the server sent
+   * no quests (an older server). Else the server's quest state from the last read, also offline; null before the first read
+   * answers or when the server has drawn none.
+   */
+  quests(profileId: string): QuestState | null | undefined;
   /** A command of this profile is on its way. */
   busy(profileId: string): boolean;
   /** One shop or claim command. Never rejects; sends nothing while offline or busy. */
@@ -57,6 +72,9 @@ export interface EconomyDeps {
   newRequestId(): string;
   /** Runs `fn` once after `ms`: the re-read that ends offline by itself (`OFFLINE_RETRY_MS`). Absent: no timer, only the next read. */
   schedule?(ms: number, fn: () => void): void;
+  /** The clock and zone of the visit's day (#1549); default the browser's. Seams for the tests. */
+  now?(): number;
+  zone?(): string;
   /** The catalogue version of a purchase quote; defaults to this bundle's. A seam for the stale-quote test. */
   quoteVersion?(): number;
   session(): { accountId: string; csrfToken: string } | null;
@@ -69,6 +87,13 @@ export interface EconomyDeps {
 export const ECONOMY_DEADLINE_MS = 10_000;
 /** While offline after a network error, the economy is read again after these delays; the last one repeats until an answer comes. */
 export const OFFLINE_RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
+/**
+ * The W01 visit (#1549): the wait before the next attempt of the same profile and client day, after the 1st, 2nd, … attempt, and
+ * the attempts per profile and client day. At most 6 visits a day, the 2nd at least 30 s after the 1st: the route cannot be
+ * hammered, and a device clock up to about 18 minutes ahead of the server still gets the new day drawn by the scheduled re-visits.
+ */
+export const REVISIT_MS = [30_000, 60_000, 120_000, 300_000, 600_000] as const;
+export const VISIT_ATTEMPTS = 6;
 
 /** `gone`: the server does not hold this profile (not pushed yet, or deleted): only its entry goes. `off`: the switch or the routes are off. */
 type Outcome = { kind: 'live'; entry: EconomyEntry } | { kind: 'gone' } | { kind: 'off' } | { kind: 'keep' };
@@ -126,7 +151,95 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     if (res.status === 404) return (res.body as { error?: unknown } | undefined | null)?.error === 'unknown-profile' ? { kind: 'gone' } : { kind: 'off' };
     if (res.kind !== 'ok' || !ROUTES.accountEconomy.res(res.body)) return { kind: 'keep' };
     const body = res.body;
-    return body.live ? { kind: 'live', entry: { gold: body.gold, xp: body.xp, owned: body.owned, revision: body.revision } } : { kind: 'off' };
+    if (!body.live) return { kind: 'off' };
+    const entry: EconomyEntry = { gold: body.gold, xp: body.xp, owned: body.owned, revision: body.revision };
+    if (body.quests !== undefined) entry.quests = parseQuestState(body.quests);
+    return { kind: 'live', entry };
+  }
+  /** Reads the route once and updates the cache. */
+  async function readInto(profileId: string): Promise<void> {
+    const session = deps.session();
+    if (!session) return;
+    const out = await read(profileId);
+    if (out.kind === 'keep') { if (waiting()) armRetry(); return; }
+    // The session may have changed while the request ran: the answer belongs to the account that asked.
+    const cache = readEconomyCache(deps.kv);
+    // `off` stays cached as an empty account: the answer is known, and not live.
+    if (out.kind === 'off') {
+      const mine = cache.accounts[session.accountId];
+      if (mine && Object.keys(mine).length === 0) return;
+      cache.accounts[session.accountId] = {};
+    } else if (out.kind === 'gone') {
+      const mine = cache.accounts[session.accountId];
+      if (mine && !(profileId in mine)) return;
+      if (mine) delete mine[profileId]; else cache.accounts[session.accountId] = {};
+    } else {
+      const mine = cache.accounts[session.accountId] ?? (cache.accounts[session.accountId] = {});
+      const old = mine[profileId];
+      if (old && JSON.stringify(old) === JSON.stringify(out.entry)) return;
+      mine[profileId] = out.entry;
+    }
+    writeEconomyCache(deps.kv, cache);
+    deps.changed();
+  }
+  const nowOf = (): number => deps.now?.() ?? Date.now();
+  const zoneOf = (): string => deps.zone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  /** The server's quests show a past daily or weekly period: a visit draws the current ones. */
+  const stale = (q: QuestState | null | undefined): boolean => {
+    if (!q) return false;
+    const cal = calendarAt(nowOf(), q.zone);
+    return q.daily.key < cal.day || q.weekly.key < cal.week;
+  };
+  /** One profile's visits on one client day: done once a read after a visit shows the current periods. */
+  interface VisitDay { done: boolean; attempts: number; next: number; timer: boolean }
+  const days = new Map<string, VisitDay>(), visiting = new Map<string, Promise<boolean>>();
+  /** Profiles whose activation's visit could not go out (offline, no answer): the next read sends it. */
+  const owed = new Set<string>();
+  const dayKey = (accountId: string, profileId: string): string =>
+    `${accountId}\u0000${profileId}\u0000${calendarAt(nowOf(), view(profileId)?.quests?.zone ?? zoneOf()).day}`;
+  /**
+   * One visit attempt for one trigger (#1549): the start, the sign-in, a profile switch, a return to the tab, a clock reset, a read
+   * that shows a past period, a scheduled re-visit. Nothing for a guest, a profile the server does not own, offline (then owed), a
+   * day already done, before the day's next allowed attempt, or past `VISIT_ATTEMPTS`. A second caller while one runs joins it.
+   * True when this trigger sent or joined a visit the server answered; its read follows.
+   */
+  function attemptVisit(profileId: string): Promise<boolean> {
+    const session = deps.session();
+    if (!session || !service.guarded(profileId)) return Promise.resolve(false);
+    if (offline()) { owed.add(profileId); return Promise.resolve(false); }
+    const key = dayKey(session.accountId, profileId), day = days.get(key) ?? { done: false, attempts: 0, next: 0, timer: false };
+    const running = visiting.get(key);
+    if (running) return running;
+    if (day.done || day.attempts >= VISIT_ATTEMPTS || nowOf() < day.next) return Promise.resolve(false);
+    day.attempts++;
+    day.next = nowOf() + REVISIT_MS[Math.min(day.attempts - 1, REVISIT_MS.length - 1)]!;
+    days.set(key, day);
+    const sent = (async () => {
+      const res = await deps.api.send(ROUTES.questVisit, { body: { profileId } });
+      if (res.kind === 'signed-out') return false;
+      heard(res.status);
+      if (res.status === 0) { owed.add(profileId); return false; }
+      owed.delete(profileId);
+      return res.status === 204;
+    })().finally(() => visiting.delete(key));
+    visiting.set(key, sent);
+    return sent;
+  }
+  /**
+   * After a visit's read: the day is done when the server's quests show the current periods by this device's clock. While they
+   * still show a past one (the device's clock is ahead of the server's, so the server drew the old day), one re-visit is scheduled
+   * at the day's next allowed attempt; the attempts bound them.
+   */
+  function afterVisit(profileId: string): void {
+    const session = deps.session();
+    if (!session) return;
+    const key = dayKey(session.accountId, profileId), day = days.get(key);
+    if (!day || day.done) return;
+    const q = view(profileId)?.quests;
+    if (q && !stale(q)) { day.done = true; return; }
+    if (!q || day.timer || day.attempts >= VISIT_ATTEMPTS || !deps.schedule) return;
+    day.timer = true;
+    deps.schedule(Math.max(0, day.next - nowOf()), () => { day.timer = false; void service.visit(profileId); });
   }
   const service: EconomyService = {
     view,
@@ -137,33 +250,30 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       return v ? { gold: v.gold, xp: v.xp, pending: deps.pending(profileId) } : null;
     },
     async refresh(profileId) {
-      const session = deps.session();
-      if (!session) return;
-      const out = await read(profileId);
-      if (out.kind === 'keep') { if (waiting()) armRetry(); return; }
-      // The session may have changed while the request ran: the answer belongs to the account that asked.
-      const cache = readEconomyCache(deps.kv);
-      // `off` stays cached as an empty account: the answer is known, and not live.
-      if (out.kind === 'off') {
-        const mine = cache.accounts[session.accountId];
-        if (mine && Object.keys(mine).length === 0) return;
-        cache.accounts[session.accountId] = {};
-      } else if (out.kind === 'gone') {
-        const mine = cache.accounts[session.accountId];
-        if (mine && !(profileId in mine)) return;
-        if (mine) delete mine[profileId]; else cache.accounts[session.accountId] = {};
-      } else {
-        const mine = cache.accounts[session.accountId] ?? (cache.accounts[session.accountId] = {});
-        const old = mine[profileId];
-        if (old && JSON.stringify(old) === JSON.stringify(out.entry)) return;
-        mine[profileId] = out.entry;
+      await readInto(profileId);
+      // A read that shows a past daily or weekly period (a new day began offline or with the tab open, #1549 review), or that
+      // follows an activation whose visit could not go out: one visit attempt, then its read.
+      if (service.live(profileId) && (owed.has(profileId) || stale(view(profileId)?.quests)) && (await attemptVisit(profileId))) {
+        await readInto(profileId);
+        afterVisit(profileId);
       }
-      writeEconomyCache(deps.kv, cache);
-      deps.changed();
     },
     settled(profileId) { if (service.guarded(profileId)) void service.refresh(profileId); },
+    async visit(profileId) {
+      // One attempt for this trigger: before the read when the server already owns the profile, else after the first read shows it.
+      const first = service.guarded(profileId);
+      let sent = first && (await attemptVisit(profileId));
+      await readInto(profileId);
+      if (!first && service.live(profileId)) { sent = await attemptVisit(profileId); if (sent) await readInto(profileId); }
+      if (sent) afterVisit(profileId);
+    },
     offline,
     mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() ? 'offline' : 'local'),
+    quests(profileId) {
+      if (service.mode(profileId) === 'local') return undefined;
+      const v = view(profileId);
+      return v ? v.quests : null;
+    },
     busy: profileId => inFlight.has(profileId),
     async command(cmd) {
       const session = deps.session();

@@ -41,7 +41,7 @@ describe('economy service against the real economy route', () => {
     expect(service.mode('p1')).toBe('offline');
     await service.refresh('p1');
     expect(calls).toEqual([`${ORIGIN}${r.economyUrl('p1')}`]);
-    expect(service.view('p1')).toEqual({ gold: rows.reduce((n, e) => n + e.gold, 0), xp: rows.reduce((n, e) => n + e.xp, 0), owned: [], revision: rows.length });
+    expect(service.view('p1')).toEqual({ gold: rows.reduce((n, e) => n + e.gold, 0), xp: rows.reduce((n, e) => n + e.xp, 0), owned: [], revision: rows.length, quests: null });
     expect(rows.length).toBeGreaterThan(0);
     expect(service.live('p1')).toBe(true);
     expect(service.shown('p1')).toEqual({ gold: service.view('p1')!.gold, xp: service.view('p1')!.xp, pending: 12 });
