@@ -83,6 +83,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     if (d.tickets && isTicketMode(s.mode) && !s.attract && ((d.tickets.offline() && ticketRequest() !== null) || d.live?.())) d.offlineStart?.();
     return base;
   };
+  /** What a waiting start must find unchanged to go ahead: no other match opened and no other phase was entered meanwhile. */
+  const sessionKey = (): string => { const s = app.session; return `${s.mode}|${s.match.phase}|${s.matchIdentity}|${s.attract}`; };
   /** The live start waiting for its ticket, or null. A second start during the wait starts nothing; any other change cancels it. */
   let waiting: object | null = null;
   const endWait = (): void => { if (waiting === null) return; waiting = null; d.startWait?.(false); };
@@ -105,13 +107,16 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     if (tickets && req?.mode === 'tournament' && tickets.wanted('tournament')) tickets.prime(req);   // a tournament take asks for nothing itself
     const pending = wait ? tickets!.pending() : null;
     if (!pending) { run(depsWith(ticket)); return; }
-    const token = {};
+    const token = {}, before = sessionKey();
     waiting = token; d.startWait?.(true);
-    void Promise.race([pending, deadline()]).then(() => {
+    const finish = (): void => {
       if (waiting !== token) return;   // cancelled meanwhile
       endWait();
+      if (sessionKey() !== before) return;   // the session moved on (an online match opened): this start is void
       run(depsWith(takeTicket()));
-    });
+    };
+    // a rejection (none is expected: requests catch their errors) still ends the wait and starts without a ticket
+    void Promise.race([pending, deadline()]).then(finish, finish);
   };
   /** The bracket of this run (`tour.order` is rebuilt by every run) being opened right now, so a second look does not ask again. */
   let opening: unknown = null;
@@ -165,6 +170,10 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     showTournament(): void { endWait(); d.rerollAfterQuit(); game.showTournament(app, d.deps()); primeTournament(); announce(); },
     toMainMenu(): void { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
     leaveTournament(): void { endWait(); game.toMainMenu(app, d.deps()); },
+    /** True while a live start waits for its ticket (#1540): the host ignores menu input that bypasses the wait layer. */
+    starting(): boolean { return waiting !== null; },
+    /** Drops a waiting start: nothing starts when its ticket arrives (browser back, #1540). */
+    cancelStart(): void { endWait(); },
     /** A step outside `game/` (online match opened, link state changed, start screen opened) changed what the URL should say. */
     announce(): void { announce(); },
   };

@@ -28,7 +28,7 @@ function manualTimers(): SeatTimers & { fire(): void } {
   return { set(fn) { due.set(++next, fn); return next; }, clear(h) { due.delete(h as number); }, fire() { const fns = [...due.values()]; due.clear(); for (const fn of fns) fn(); } };
 }
 
-function rig(opts: { live?: boolean; usable?: boolean; issue?: (req: unknown) => Promise<Reply<MatchTicket>>; mode?: 'bot' | 'bots' | '2p' | 'tournament'; withTickets?: boolean; declared?: (side: 0 | 1) => typeof DECLARED; submit?: () => Promise<Reply<never>>; register?: () => Promise<Reply<TournamentRegistrationReply>>; bracket?: (req: TournamentBracketRequest) => Promise<Reply<TournamentBracket>> } = {}) {
+function rig(opts: { live?: boolean; pending?: () => Promise<void> | null; usable?: boolean; issue?: (req: unknown) => Promise<Reply<MatchTicket>>; mode?: 'bot' | 'bots' | '2p' | 'tournament'; withTickets?: boolean; declared?: (side: 0 | 1) => typeof DECLARED; submit?: () => Promise<Reply<never>>; register?: () => Promise<Reply<TournamentRegistrationReply>>; bracket?: (req: TournamentBracketRequest) => Promise<Reply<TournamentBracket>> } = {}) {
   const rng = seededRng(5), app = createAppState({ createFxState, rng }), s = app.session;
   s.mode = opts.mode ?? 'bot'; s.streaks[s.level] = { cur: 0, best: 0 };
   s.devs = ['wasd', 'arrows'];
@@ -57,7 +57,7 @@ function rig(opts: { live?: boolean; usable?: boolean; issue?: (req: unknown) =>
     seatProfile: i => profiles[i] as never, offlineStart, timers,
     // the economy is live for a seated profile (#1540): the wire asks the economy service; a guest seat never is
     live: () => !!opts.live && profiles.some(p => p !== null), startWait: on => { waits.push(on); },
-    ...(opts.withTickets === false ? {} : { tickets }),
+    ...(opts.withTickets === false ? {} : { tickets: opts.pending ? { ...tickets, pending: opts.pending } : tickets }),
   });
   if (s.mode === 'tournament') {
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
@@ -766,4 +766,60 @@ describe('a live start waits for its ticket (#1540)', () => {
     expect(s.s.matchIdentity).toBe(1);
     expect(s.s.tour.cur!.m.ticketId).toBe('t1');
   });
+
+  it('a live 2p start with two signed-in profiles waits for its ticket and plays on it', async () => {
+    const r = rig({ live: true, mode: '2p' }); r.setProfile('p0', 0); r.setProfile('p1', 1);
+    r.facade.startMatch();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.requests[0]).toMatchObject({ mode: '2p', profiles: ['p0', 'p1'] });
+    await tick();
+    expect(r.s.matchIdentity).toBe(1);
+    expect(r.s.ticketLog?.id).toBe('t1');
+    expect(r.waits).toEqual([true, false]);
+  });
+
+  it('a wait whose request promise rejects takes the layer down and starts without a ticket', async () => {
+    const r = rig({ live: true, issue: () => new Promise(() => {}), pending: () => Promise.reject(new Error('lost')) }); r.setProfile('p0');
+    r.facade.startMatch();
+    expect(r.waits).toEqual([true]);
+    await tick();
+    expect(r.waits).toEqual([true, false]);
+    expect(r.facade.starting()).toBe(false);
+    expect(r.s.matchIdentity).toBe(1);
+    expect(r.s.ticketLog).toBeNull();
+    expect(r.offlineStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('pause, resume, the tournament plan, leaving the tournament and cancelStart each cancel the wait', async () => {
+    const cases: [string, 'bot' | 'tournament', (r: ReturnType<typeof rig>) => void][] = [
+      ['pauseGame', 'bot', r => r.facade.pauseGame()],
+      ['resumeGame', 'bot', r => r.facade.resumeGame()],
+      ['showTournament', 'tournament', r => r.facade.showTournament()],
+      ['leaveTournament', 'tournament', r => r.facade.leaveTournament()],
+      ['cancelStart (browser back, #1540 relay 2)', 'bot', r => r.facade.cancelStart()],
+    ];
+    for (const [name, mode, cancel] of cases) {
+      const d = deferred(), r = rig({ live: true, mode, issue: d.issue }); r.setProfile('p0', 0);
+      if (mode === 'tournament') { r.facade.showTournament(); await tick(); r.facade.newGame(); } else r.facade.startMatch();
+      expect(r.facade.starting(), name).toBe(true);
+      const identity = r.s.matchIdentity;
+      cancel(r);
+      expect(r.facade.starting(), name).toBe(false);
+      expect(r.waits, name).toEqual([true, false]);
+      for (const answer of d.answers) answer({ ok: true, status: 201, body: ticketFor(r.app) });
+      await tick(); r.timers.fire(); await tick();
+      expect(r.s.matchIdentity, `${name}: no match starts after the cancel`).toBe(identity);
+    }
+  });
+
+  it('an online match that opens during the wait is not replaced by the waiting bot start', async () => {
+    const d = deferred(), r = rig({ live: true, issue: d.issue }); r.setProfile('p0');
+    r.facade.startMatch();
+    r.s.mode = 'online'; r.s.match.phase = 'play';   // the online handshake found an opponent (game/online-match.ts)
+    d.answers[0]!({ ok: true, status: 201, body: ticketFor(r.app) }); await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.s.mode).toBe('online');
+    expect(r.waits).toEqual([true, false]);
+  });
 });
+

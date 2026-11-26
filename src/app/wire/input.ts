@@ -60,7 +60,8 @@ export function buildInput(h: InputInputs): InputGroup {
     startOrRestart: session.startOrRestart,
     escape: inputActions.escape,
     menuKey: menu.menuKey,
-    menuAction: menu.menuAction,
+    // a gamepad press clicks the focused button directly, past the wait layer: ignored while a live start waits (#1540), as keys are
+    menuAction: action => { if (!session.starting()) menu.menuAction(action); },
     pauseGame: session.pauseGame,
     padPause: () => { menu.noteInput('other'); session.pauseGame(); menu.kbRefocus(); },
     autoPause: inputActions.autoPause,
