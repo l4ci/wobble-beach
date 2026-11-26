@@ -2368,3 +2368,40 @@ describe('SyncingRepository link-join union', () => {
     expect((await repo.loadStats('p1')).games).toBe(5);
   });
 });
+
+describe('SyncingRepository claim reconciliation', () => {
+  const loser = () => ({ ...newProfileStats(), games: 10, gold: 20, goldEarned: 20, achClaims: { games: 1 } });
+  const winner = () => ({ ...newProfileStats(), gold: 3, goldEarned: 100, xp: 7 });
+  for (const path of ['pull', 'rejected push', 'local winner'] as const) {
+    it(`${path}: persists and pushes the reconciled claim exactly once, including after reload`, async () => {
+      const { repo, inner, transport, env, restart } = setup();
+      await inner.saveProfiles([profile('p1')], 'p1');
+      await repo.saveStats('p1', path === 'local winner' ? winner() : loser());
+      transport.put({ key: 'stats:p1', body: path === 'local winner' ? loser() : winner(), updatedAt: path === 'local winner' ? 500 : env.now + 5000 });
+      if (path === 'rejected push') await repo.flush(); else await repo.start();
+      await repo.flush();
+      const expected = { gold: 23, goldEarned: 120, xp: 7, achClaims: { games: 1 } };
+      expect(await repo.loadStats('p1')).toMatchObject(expected);
+      expect(transport.server.get('stats:p1')?.body).toMatchObject(expected);
+      const reloaded = restart();
+      await reloaded.start();
+      expect(await reloaded.loadStats('p1')).toMatchObject(expected);
+    });
+  }
+  it('a refused merged stats write recovers on reload without losing or doubling the payment', async () => {
+    const { repo, inner, transport, env, restart } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', loser());
+    transport.put({ key: 'stats:p1', body: winner(), updatedAt: env.now + 5000 });
+    const save = inner.saveStats.bind(inner);
+    inner.saveStats = async () => ({ ok: false, reason: 'local' });
+    await repo.start();
+    expect(await repo.loadStats('p1')).toMatchObject(loser());
+    inner.saveStats = save;
+    const reloaded = restart();
+    await reloaded.start();
+    await reloaded.flush();
+    expect(await reloaded.loadStats('p1')).toMatchObject({ gold: 23, goldEarned: 120, achClaims: { games: 1 } });
+    expect(transport.server.get('stats:p1')?.body).toMatchObject({ gold: 23, goldEarned: 120 });
+  });
+});

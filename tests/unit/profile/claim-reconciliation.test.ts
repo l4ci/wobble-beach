@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { newProfileStats } from '../../../src/profile/model';
+import type { ProfileStats } from '../../../src/config/types';
+import { reconcileClaimGold } from '../../../src/profile/claim-reconciliation';
+import { ACH } from '../../../src/data/achievements';
+import { mergeStats } from '../../../src/storage/sync-core';
+
+describe('claim gold reconciliation', () => {
+  const stats = (gold: number, achClaims?: Record<string, number>): ProfileStats => ({ ...newProfileStats(), games: 5000, secret: { sun: 10 }, gold, goldEarned: gold, ...(achClaims ? { achClaims } : {}) });
+  const merge = (winner: ProfileStats, loser: ProfileStats): ProfileStats => {
+    const merged = mergeStats(winner, loser) ?? winner;
+    const before = structuredClone([winner, loser, merged]);
+    const out = reconcileClaimGold(winner, merged);
+    expect([winner, loser, merged]).toEqual(before);
+    return out;
+  };
+  it('only the losing device claimed: pays its table gold into gold and lifetime gold', () => {
+    expect(merge(stats(0), stats(20, { games: 1 }))).toMatchObject({ gold: 20, goldEarned: 20, achClaims: { games: 1 } });
+  });
+  it('a higher losing claim pays only the tiers above the winning claim', () => {
+    expect(merge(stats(20, { games: 1 }), stats(170, { games: 3 }))).toMatchObject({ gold: 170, goldEarned: 170, achClaims: { games: 3 } });
+  });
+  it('both devices claimed the same tier: the winning balance stays, in either direction', () => {
+    const a = stats(20, { games: 1 }), b = stats(7, { games: 1 });
+    expect(merge(a, b)).toEqual(a);
+    expect(merge(b, a)).toEqual(b);
+  });
+  it('different achievements keep both claims and both payouts', () => {
+    expect(merge(stats(20, { games: 1 }), stats(50, { sun: 1 }))).toMatchObject({ gold: 70, goldEarned: 70, achClaims: { games: 1, sun: 1 } });
+  });
+  it('a crafted unearned claim pays zero and does not merge', () => {
+    const crafted = { ...newProfileStats(), achClaims: { games: 99, sun: 99, nope: 5 } };
+    expect(merge(stats(0), crafted)).toEqual(stats(0));
+  });
+  it('a losing claim counts only up to its own reached tier', () => {
+    const loser = { ...newProfileStats(), games: 10, achClaims: { games: 99 } };
+    expect(merge(newProfileStats(), loser)).toMatchObject({ gold: 20, goldEarned: 20, achClaims: { games: 1 } });
+  });
+  it('inventory claim: wardrobe tier 2 pays 70 even with empty statistics', () => {
+    const loser = { ...newProfileStats(), gold: 70, goldEarned: 70, achClaims: { wardrobe: 2 } };
+    expect(merge(newProfileStats(), loser)).toMatchObject({ gold: 70, goldEarned: 70, achClaims: { wardrobe: 2 } });
+  });
+  it('inventory claims are still capped at the catalogue tier count', () => {
+    const tiers = ACH.find(a => a.id === 'wardrobe')!.tiers.length;
+    expect(merge(newProfileStats(), { ...newProfileStats(), achClaims: { wardrobe: 99 } })).toMatchObject({ gold: 370, achClaims: { wardrobe: tiers } });
+  });
+  it('a second merge adds nothing', () => {
+    const winner = stats(20, { games: 1 }), loser = stats(50, { sun: 1 });
+    const first = merge(winner, loser);
+    expect(merge(first, winner)).toEqual(first);
+    expect(merge(first, loser)).toEqual(first);
+  });
+});
