@@ -54,11 +54,28 @@ async function play(r: Rig, a: Held): Promise<{ ticket: MatchTicket; verdict: Ex
 }
 
 /** The economy of `a` as the wiring builds it; `session` null: a guest. */
-function economyOf(r: Rig, a: Held, over: { session?: boolean; online?: () => boolean; visits?: string[] } = {}): EconomyService {
+interface EconomyOver {
+  session?: boolean; online?: () => boolean; visits?: string[];
+  /** The device clock's offset from the server's, in ms (positive: ahead). */
+  skew?: number;
+  /** Scheduled runs (the re-visit), kept for the test to fire. */
+  timers?: { ms: number; run: () => void }[];
+  /** The status every visit answers instead of the server's (a rate limit, a busy server). */
+  visitStatus?: number;
+}
+function economyOf(r: Rig, a: Held, over: EconomyOver = {}): EconomyService {
   let n = 0;
-  const f = fetchVia(r.app, a, { fail: (url, method) => { if (method === 'POST' && url.endsWith(ROUTES.questVisit.path)) over.visits?.push(url); return null; } });
+  const isVisit = (url: string, method: string) => method === 'POST' && url.endsWith(ROUTES.questVisit.path);
+  const via = fetchVia(r.app, a, { fail: (url, method) => { if (isVisit(url, method)) over.visits?.push(url); return null; } });
+  const f: typeof fetch = over.visitStatus === undefined ? via : (async (input, init) => {
+    const url = String(input), method = init?.method ?? 'GET';
+    if (!isVisit(url, method)) return via(input, init);
+    over.visits?.push(url);
+    return new Response(JSON.stringify({ error: 'busy' }), { status: over.visitStatus, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
   return createEconomyService({
-    kv: memory(), api: economyApi(f, a), online: over.online ?? (() => true), newRequestId: () => `req${++n}`, now: r.now, zone: () => ZONE,
+    kv: memory(), api: economyApi(f, a), online: over.online ?? (() => true), newRequestId: () => `req${++n}`, now: () => r.now() + (over.skew ?? 0), zone: () => ZONE,
+    ...(over.timers ? { schedule: (ms: number, run: () => void) => { over.timers!.push({ ms, run }); } } : {}),
     session: () => (over.session === false ? null : { accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => undefined, pending: () => 0,
   });
 }
@@ -180,10 +197,11 @@ describe('1549 quest service with server-owned quests', () => {
     expect(events.filter(Boolean)).toEqual([{ kind: 'ready', profileId: PID, gold: s.daily.quests[1]!.gold, instanceIds: [s.daily.quests[1]!.id] }]);
   });
 
-  it('a server state of past periods shows as loading, its archive never', () => {
+  it('a server state of past periods shows as the server holds it, its archive never; only no state shows as loading', () => {
     const old = structuredClone(base);
     old.daily.key = '2026-11-18';
-    expect(service(() => old).view(PID)).toEqual({ state: null, status: 'loading', pendingReceiptIds: [] });
+    expect(service(() => old).view(PID).state?.daily.key).toBe('2026-11-18');
+    expect(service(() => null).view(PID)).toEqual({ state: null, status: 'loading', pendingReceiptIds: [] });
     const withArchive = { ...structuredClone(base), archived: [structuredClone(old.daily)] };
     expect(service(() => withArchive).view(PID).state?.archived).toEqual([]);
   });
@@ -225,7 +243,7 @@ describe('1549 review: the visit and a new day', () => {
     r.advance(DAY);
     online = false;
     await economy.visit(PID);
-    expect(quests.view(PID).status, 'expected yesterday\'s server state to show as loading while offline').toBe('loading');
+    expect(quests.view(PID).state?.daily.key, 'expected the server\'s own (past) period while offline, not loading').toBe('2026-11-19');
     online = true;
     await economy.refresh(PID);   // the `online` listener and the offline retry read this way
     expect(visits).toHaveLength(2);
@@ -252,5 +270,84 @@ describe('1549 review: the visit and a new day', () => {
     await told;
     expect(visits).toHaveLength(2);
     expect(quests.view(PID).state?.daily.key).toBe('2026-11-20');
+  });
+});
+
+describe('1549 re-review: device clock and server clock differ', () => {
+  const MIN = 60_000;
+  /** Berlin 23:59 on 2026-11-19, `before` ms before midnight by the server's clock. */
+  const beforeMidnight = (before: number) => Date.UTC(2026, 10, 19, 23) - before;
+  async function skewed(name: string, skew: number, before: number) {
+    const r = await economyRig({ economyLive: true, startAt: beforeMidnight(before) });
+    const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+    const a = await holder(r, name, fresh);
+    const visits: string[] = [], timers: { ms: number; run: () => void }[] = [];
+    const economy = economyOf(r, a, { visits, timers, skew }), quests = clientOf(r, fresh, economy);
+    return { r, economy, quests, visits, timers };
+  }
+  const daily = (q: ReturnType<typeof clientOf>) => q.view(PID).state?.daily.key ?? 'loading';
+  /** Fires every scheduled re-visit in turn, moving both clocks by its wait, until the device's day is done or none is left. */
+  async function rollTo(x: Awaited<ReturnType<typeof skewed>>, day: string): Promise<string[]> {
+    const seen: string[] = [];
+    while (daily(x.quests) !== day && x.timers.length) {
+      const t = x.timers.shift()!;
+      x.r.advance(t.ms);
+      t.run();
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      await x.economy.refresh(PID);
+      seen.push(daily(x.quests));
+    }
+    return seen;
+  }
+
+  for (const [label, skew] of [['5 s', 5_000], ['5 min', 5 * MIN]] as const) {
+    it(`device clock ${label} ahead: the old period shows (never loading) and bounded re-visits draw the new day`, async () => {
+      const x = await skewed(`ahead${skew}`, skew, skew + 10_000);
+      await x.economy.visit(PID);
+      expect(daily(x.quests)).toBe('2026-11-19');
+      // The device passes midnight first: its clock reset asks for a visit while the server still draws the old day.
+      x.r.advance(11_000);   // device: 1 s past midnight; server: still before it
+      await x.economy.visit(PID);
+      expect(daily(x.quests), 'expected the server\'s old period, not loading').toBe('2026-11-19');
+      const seen = await rollTo(x, '2026-11-20');
+      expect(seen.filter(d => d === 'loading'), 'expected no loading while the server rolls').toEqual([]);
+      expect(seen.length, 'expected the new day drawn by a scheduled re-visit').toBeGreaterThan(0);
+      expect(daily(x.quests)).toBe('2026-11-20');
+      expect(x.visits.length, 'expected at most 6 visits for the new day').toBeLessThanOrEqual(1 + 6);
+      const after = x.visits.length;
+      await x.economy.visit(PID);
+      await x.economy.refresh(PID);
+      expect(x.visits, 'expected the day done: no further visit').toHaveLength(after);
+    });
+  }
+
+  it('device clock 2 min behind: the server\'s period shows until the device\'s own reset sends the visit', async () => {
+    const x = await skewed('behind', -2 * MIN, MIN);
+    await x.economy.visit(PID);
+    x.r.advance(2 * MIN);   // the server is past midnight, the device is not
+    await x.economy.refresh(PID);
+    expect(x.visits, 'expected no visit while the device still says the old day').toHaveLength(1);
+    expect(daily(x.quests)).toBe('2026-11-19');
+    x.r.advance(2 * MIN);   // the device passes midnight: its clock reset sends the visit
+    await x.economy.visit(PID);
+    expect(x.visits).toHaveLength(2);
+    expect(daily(x.quests)).toBe('2026-11-20');
+  });
+
+  it('a visit answered 429 or 503 is tried once per trigger, then not before its wait', async () => {
+    for (const status of [429, 503]) {
+      const r = await economyRig({ economyLive: true, startAt: THURSDAY });
+      const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+      const a = await holder(r, `busy-${status}`, fresh), visits: string[] = [];
+      const economy = economyOf(r, a, { visits, visitStatus: status });
+      await economy.visit(PID);
+      expect(visits, `expected one attempt for the activation (${status})`).toHaveLength(1);
+      await economy.refresh(PID);
+      await economy.visit(PID);
+      expect(visits, `expected no attempt before the wait (${status})`).toHaveLength(1);
+      r.advance(30_000);
+      await economy.visit(PID);
+      expect(visits, `expected one attempt for the next trigger after the wait (${status})`).toHaveLength(2);
+    }
   });
 });
