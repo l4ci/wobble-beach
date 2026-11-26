@@ -3,8 +3,10 @@ import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
 import type { BracketBook } from './tournaments';
 import type { ProgressCreditor, TicketGap } from './achievement-progress';
-import { logRatingSkip, ratingDecision, type RatingBooker } from './rating';
-import { endingOf, heldPair, heldSeats, type EndingCounter } from './ending-counts';
+import { logRatingSkip, type RatingBooker } from './rating';
+import type { EndingCounter } from './ending-counts';
+import type { QuestCreditor } from './quest-ledger';
+import { ticketClosing } from './ticket-closing';
 import { isConnectionFault } from './pg-ledger';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
@@ -474,10 +476,7 @@ export function memoryMatchStore(
   authorize: (proof: AccountProof, device: string) => void,
   wait: () => Promise<void> | undefined = () => undefined,
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
-  ledger: LedgerBooker | null = null,
-  ratings: RatingBooker | null = null,
-  endings: EndingCounter | null = null,
-  progress: ProgressCreditor | null = null,
+  effects: { ledger?: LedgerBooker; ratings?: RatingBooker; endings?: EndingCounter; quests?: QuestCreditor; progress?: ProgressCreditor } = {},
   brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
 ): MatchStore & { issuedAt(id: string): number | null } {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
@@ -494,17 +493,18 @@ export function memoryMatchStore(
    * seat's (#1496).
    */
   const write = (t: StoredTicket, patch: TicketPatch, now: number, lim: EndingLimits, idle: [boolean, boolean] | null = null): void => {
-    const ending = endingOf(t, patch), count = ending && endings ? endings.count(t, ending) : null;
-    const pair = count?.pair ?? null, rating = ratingDecision(t, patch, heldPair(pair, t, patch, lim));
-    if (rating?.kind === 'rate') ratings?.rate(t, rating.result, patch.closedAt ?? now);
-    else if (rating?.kind === 'hold') ratings?.hold(t, patch.closedAt ?? now);
-    count?.commit();
-    applyPatch(t, patch);
-    if (rating && rating.kind !== 'rate') logRatingSkip(t, rating.why);
-    if (patch.status === 'settled' && patch.result) {
-      const held = heldSeats(pair, t, patch, lim);
-      ledger?.book(t, patch.result, patch.closedAt ?? now, idle, held);
-      progress?.credit(t, patch.result, patch.closedAt ?? now, idle, gaps, held);
+    const closing = ticketClosing(t, patch, lim), at = patch.closedAt ?? now;
+    const count = closing.ending ? effects.endings?.count(t, closing.ending) : null;
+    for (const effect of closing.effects(count?.pair ?? null)) {
+      switch (effect.kind) {
+        case 'rate': effects.ratings?.rate(t, effect.result, at); break;
+        case 'hold': effects.ratings?.hold(t, at); break;
+        case 'write-ticket': count?.commit(); applyPatch(t, patch); break;
+        case 'log': logRatingSkip(t, effect.why); break;
+        case 'book': effects.ledger?.book(t, effect.result, at, idle, effect.held); break;
+        case 'quests': effects.quests?.credit(t, effect.result, at, effect.held); break;
+        case 'progress': effects.progress?.credit(t, effect.result, at, idle, gaps, effect.held); break;
+      }
     }
   };
   /** `versionStep` before a request. */
