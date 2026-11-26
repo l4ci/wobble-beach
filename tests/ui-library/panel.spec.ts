@@ -266,3 +266,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     });
   }
 }
+
+test('online lobby preserves the one-line room action with zero insets #1562', async ({ page }) => {
+  const frame = await open(page, 'online-lobby', '1280x800');
+  await frame.locator('#ol-create').evaluate(() => document.fonts.ready);
+  const layout = await frame.locator('#ol-create').evaluate(button => {
+    const range = document.createRange(); range.selectNodeContents(button);
+    const label = range.getBoundingClientRect(), box = button.getBoundingClientRect();
+    return { lines: label.height / parseFloat(getComputedStyle(button).lineHeight), width: box.width, height: box.height,
+      joinBottom: document.getElementById('ol-join-card')!.getBoundingClientRect().bottom, viewport: innerHeight };
+  });
+  await test.info().attach('online-room-layout', { body: JSON.stringify(layout), contentType: 'application/json' });
+  expect(layout.lines, 'room action keeps its original single line').toBeLessThan(1.5);
+  expect(layout.joinBottom, 'code card remains in the viewport').toBeLessThanOrEqual(layout.viewport);
+});
