@@ -16,7 +16,7 @@ import { memoryEconomyCutover } from './economy-cutover';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
-import { AccountSaveError, adoptAccountBases, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
+import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
 import { wins } from '@wobble/shared';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
@@ -143,24 +143,26 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
         if(account===known.account&&revision===known.device&&linked===known.linked)return {unchanged:true as const};
         return clone({account:saved(proof.accountId)??null,device:{collection:deviceCollection(device),revision,linked}});
       },
-      async select(proof,device,selection,limits) {
+      async select(proof,device,selection,limits,fence) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device);
         const account=saved(proof.accountId);
         const revision=account?.revision??0;
         assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
-        const chosen=selection.choice==='local'?selection.local:account?.collection;
-        if(!chosen)throw new AccountSaveError('invalid-choice');checkCollectionQuota(chosen,limits);
+        const picked=selection.choice==='local'?selection.local:account?.collection;
+        if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
         const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};
         const result={collection:clone(chosen),revision:revision+1};
         // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
         collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);rows.get(device)!.clear();memberships.set(device,proof.accountId);
         return clone(result);
       },
-      async write(proof,device,collection,revision,limits) {
+      async write(proof,device,sent,revision,limits,fence) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device,true);const account=saved(proof.accountId);
-        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);checkCollectionQuota(collection,limits);
+        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);const collection=fence?fence(sent):sent;
+        if(fencedNoChange(fence,collection,account.collection))return clone(account);
+        checkCollectionQuota(collection,limits);
         const bases=nextAccountBases(growthBases.get(proof.accountId)??{},collection,proof.now());
         const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);return clone(result);
       },

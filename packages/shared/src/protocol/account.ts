@@ -3,6 +3,20 @@ import type { SyncDoc } from './sync';
 /** Atomic, input-free account save. Client timestamps never decide account conflicts. */
 export type AccountCollection = SyncDoc[];
 export interface AccountSave { collection: AccountCollection; revision: number }
+/**
+ * Who owns the protected fields (#1347 T2): `live`, the server, which stored its own values of them; `shadow`, the client, as
+ * before the cutover. Every write, select and read reply carries it, and every poll reply except `{ unchanged: true }`.
+ */
+export type SaveEconomy = 'live' | 'shadow';
+export interface AccountSaveReply extends AccountSave { economy: SaveEconomy }
+/** Reply of a read and of a poll that found a change: the candidates and the same `economy`. */
+export interface AccountSaveCandidatesReply extends AccountSaveCandidates { economy: SaveEconomy }
+/**
+ * The profile fields the server owns while the economy is live: `inventory` of `profile:<id>`, the rest of `stats:<id>`. A
+ * save write stores the server's values of them, whatever the client sent.
+ */
+export const PROTECTED_PROFILE_FIELDS = ['gold', 'xp', 'inventory', 'goldEarned', 'rewardStreak', 'rewardLevel', 'achClaims'] as const;
+export type ProtectedProfileField = typeof PROTECTED_PROFILE_FIELDS[number];
 export interface AccountSaveCandidates {
   account: AccountSave | null;
   device: AccountSave & { linked: boolean };
@@ -20,9 +34,11 @@ export type AccountSaveErrorCode = 'conflict' | 'account-linked' | 'device-unlin
 
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 /** Structure only: the client normalizes the documents themselves (`normalizeCollection`) when it takes them over. */
-export const isAccountSave = (v: unknown): v is AccountSave => obj(v) && Array.isArray(v.collection) && Number.isSafeInteger(v.revision) && (v.revision as number) >= 0;
+export const isAccountSave = (v: unknown): v is AccountSave => obj(v) && Array.isArray(v.collection) && Number.isSafeInteger(v.revision) && (v.revision as number) >= 0
+  && (v.economy === undefined || v.economy === 'live' || v.economy === 'shadow');
 export const isAccountSaveCandidates = (v: unknown): v is AccountSaveCandidates =>
-  obj(v) && (v.account === null || isAccountSave(v.account)) && isAccountSave(v.device) && typeof (v.device as { linked?: unknown }).linked === 'boolean';
+  obj(v) && (v.account === null || isAccountSave(v.account)) && isAccountSave(v.device) && typeof (v.device as { linked?: unknown }).linked === 'boolean'
+  && (v.economy === undefined || v.economy === 'live' || v.economy === 'shadow');
 export const isAccountSavePoll = (v: unknown): v is AccountSavePoll => (obj(v) && v.unchanged === true) || isAccountSaveCandidates(v);
 /** Query string of a poll: `account` is a revision or `none`, `linked` is 0 or 1. */
 export const knownQuery = (k: AccountSaveKnown): string => `?account=${k.account ?? 'none'}&device=${k.device}&linked=${k.linked ? 1 : 0}`;

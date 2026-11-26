@@ -43,7 +43,7 @@ describe('817 account save poll route',()=>{
   const same=await f.app.inject({url:`${url}?account=none&device=1&linked=0`,headers:f.headers});
   expect(same.statusCode).toBe(200);expect(same.json()).toEqual({unchanged:true});expect(same.headers['cache-control']).toBe('no-store');
   const full=await f.app.inject({url:`${url}?account=none&device=0&linked=0`,headers:f.headers});
-  expect(full.json()).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
+  expect(full.json()).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false},economy:'shadow'});
   for(const query of ['','?account=1&device=1','?account=x&device=1&linked=0','?account=none&device=-1&linked=0','?account=none&device=1&linked=2'])
    expect((await f.app.inject({url:`${url}${query}`,headers:f.headers})).statusCode,query).toBe(400);
   await f.app.close();
@@ -56,8 +56,8 @@ describe('223 account save routes',()=>{
   expect((await f.app.inject({url:'/v3/account/saves',headers:{authorization:'Bearer device'}})).statusCode).toBe(401);
   expect((await f.app.inject({url:'/v3/account/saves',headers:{cookie:f.headers.cookie}})).statusCode).toBe(401);
   await f.store.upsert(f.device,[{...collection(1)[0]!,updatedAt:123}]);
-  const before=await f.app.inject({url:'/v3/account/saves',headers:f.headers});expect(before.json()).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
-  const selected=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});expect(selected.statusCode).toBe(200);expect(selected.json()).toEqual({collection:collection(2),revision:1});
+  const before=await f.app.inject({url:'/v3/account/saves',headers:f.headers});expect(before.json()).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false},economy:'shadow'});
+  const selected=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});expect(selected.statusCode).toBe(200);expect(selected.json()).toEqual({collection:collection(2),revision:1,economy:'shadow'});
   for(const method of ['GET','POST'] as const){const result=await f.app.inject({method,url:'/v3/sync',headers:{authorization:'Bearer device'},...(method==='POST'?{payload:{docs:collection(3)}}:{})});expect(result.statusCode).toBe(409);expect(result.json()).toEqual({error:'account-linked'});}
   await f.app.close();
  });
