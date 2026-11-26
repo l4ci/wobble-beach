@@ -1,14 +1,15 @@
 import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
-import { withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
+import { withAccountTransaction, withAccountsTransaction, withAccountRowsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, isConnectionFault, isLockConflict, issuedBeforeOpening } from './pg-ledger';
 import { creditQuests } from './pg-quest-ledger';
 import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
-import { endingOf, heldPair, heldSeats, type HeldSeats } from './ending-counts';
-import { logRatingSkip, ratingDecision } from './rating';
+import type { HeldSeats } from './ending-counts';
+import { ticketClosing } from './ticket-closing';
+import { logRatingSkip } from './rating';
 import { checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
@@ -121,6 +122,28 @@ async function committed<T>(run: (after: AfterCommit) => Promise<T>): Promise<T>
  * logged after COMMIT (`after`). `idle`: the local two-player sides a commit re-simulated.
  */
 async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p: TicketPatch, now: number, lim: EndingLimits, idle: readonly [boolean, boolean] | null = null): Promise<void> {
+  const closing = ticketClosing(t, p, lim), at = p.closedAt ?? now;
+  const pair = closing.ending ? await countEnding(client, t, closing.ending, at) : null;
+  let uncounted: HeldSeats | null = null;
+  for (const effect of closing.effects(pair)) {
+    switch (effect.kind) {
+      case 'rate': await rateSettled(client, t, effect.result, at); break;
+      case 'hold': await holdSettled(client, t, at); break;
+      case 'write-ticket': await persistPatch(client, t, p, now); break;
+      case 'log': after.push(() => logRatingSkip(t, effect.why)); break;
+      case 'book': await bookSettled(client, t, effect.result, at, idle, effect.held); break;
+      case 'quests':
+        // A preopen ticket credits no seat (#1530), as a held seat credits nothing.
+        uncounted = await issuedBeforeOpening(client, t) ? [true, true] : effect.held;
+        await creditQuests(client, t, effect.result, at, uncounted);
+        break;
+      case 'progress': await creditProgress(client, t, effect.result, at, idle, uncounted); break;
+    }
+  }
+}
+
+/** The adapter's ticket/result write; closing policy lives in `ticketClosing`. */
+async function persistPatch(client: Client, t: StoredTicket, p: TicketPatch, now: number): Promise<void> {
   const sets: string[] = [], values: unknown[] = [t.id];
   const put = (column: string, value: unknown, cast = ''): void => { values.push(value); sets.push(`${column}=$${values.length}${cast}`); };
   const json = (v: unknown): string | null => (v === null ? null : JSON.stringify(v));
@@ -146,20 +169,8 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
       'INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
   }
-  const ending = endingOf(t, p), pair = ending ? await countEnding(client, t, ending, p.closedAt ?? now) : null;
-  const rating = ratingDecision(t, p, heldPair(pair, t, p, lim));
-  if (rating?.kind === 'rate') await rateSettled(client, t, rating.result, p.closedAt ?? now);
-  else if (rating?.kind === 'hold') await holdSettled(client, t, p.closedAt ?? now);
-  if (rating && rating.kind !== 'rate') after.push(() => logRatingSkip(t, rating.why));
-  if (p.result && p.status === 'settled') {
-    const held = heldSeats(pair, t, p, lim);
-    await bookSettled(client, t, p.result, p.closedAt ?? now, idle, held);
-    // A ticket issued before the opening (`preopen`) credits no seat, as a held seat credits nothing (#1530).
-    const uncounted: HeldSeats | null = await issuedBeforeOpening(client, t) ? [true, true] : held;
-    await creditQuests(client, t, p.result, p.closedAt ?? now, uncounted);
-    await creditProgress(client, t, p.result, p.closedAt ?? now, idle, uncounted);
-  }
 }
+
 /** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */
 async function version(client: Client, after: AfterCommit, t: StoredTicket, now: number, serverVersion: string, lim: EndingLimits): Promise<StoredTicket> {
   const patch = versionStep(t, now, serverVersion);
@@ -230,17 +241,13 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
     },
     voidOpen(id, now) {
       // The void line is logged after COMMIT, like every other closing (#1331).
-      return committed(async after => {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
+      return committed(after => withAccountRowsTransaction(pool, async client => {
+        // `load` locks both seat accounts before the ticket, just like a request's write.
         const t = await load(client, id, true);
         const open = !!t && t.status === 'open';
         if (open) await writePatch(client, after, t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now, DEFAULT_ENDINGS);
-        await client.query('COMMIT');
         return open;
-      } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error; } finally { client.release(); }
-      });
+      }));
     },
     ownsProfile(proof, device, profileId) {
       return withAccountTransaction(pool, proof, device, client => holdsProfile(client, proof.accountId, profileId), 'share');

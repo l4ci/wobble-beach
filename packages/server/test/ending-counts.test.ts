@@ -2,49 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
-import { NO_PAIR, SUSPECT_KINDS, countedFor, countedPair, endingOf, heldPair, heldSeats, NO_ENDINGS, suspectAccount, type Ending, type EndingKind, type PairCounts } from '../src/ending-counts';
+import { NO_PAIR, SUSPECT_KINDS, countedFor, countedPair, heldPair, heldSeats, NO_ENDINGS, suspectAccount, type Ending, type EndingKind, type PairCounts } from '../src/ending-counts';
 import { isConnectionFault } from '../src/pg-ledger';
 import { SWEEP_MAX_FAILURES, sweepFailures, type StoredTicket, type TicketPatch } from '../src/match-store';
 import { accountHarness } from './account-saves-contract';
-import { endingCountContract } from './ending-counts-contract';
+import { ticketClosingContract } from './ticket-closing-contract';
 
-endingCountContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
+ticketClosingContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
 
 const ranked = { mode: 'online', accountId: 'a', opponentAccountId: 'b', ranked: true } as StoredTicket;
 const record = { rule: 3, tail: 10, seen: [1, 2], outlasted: null, diverged: null } satisfies TicketPatch['closing'];
 const settled = (winner: 0 | 1, ending?: 'one-receipt' | 'departure' | 'afk', finished: 0 | 1 | null = null): TicketPatch => ({
   seat: 0, status: 'settled', result: { winner, ...(ending ? { ending } : {}) } as TicketPatch['result'], closing: record,
   ...(finished === null ? {} : { ends: [finished === 0 ? { finished: true } : null, finished === 1 ? { finished: true } : null] as TicketPatch['ends'] }),
-});
-
-describe('1339 endingOf', () => {
-  it('AC-1 reads the kind from the closing and counts a suspect result against the seat that did not deliver: no finished log, or left', () => {
-    // One-receipt: against the seat without a finished log, whoever won (relay 3: withholding the log never marks the winner).
-    expect(endingOf(ranked, settled(0, 'one-receipt', 0))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'b' });
-    expect(endingOf(ranked, settled(1, 'one-receipt', 1))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'a' });
-    expect(endingOf(ranked, settled(1, 'one-receipt', 0))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'b' });
-    // The finished log may already be stored on the ticket (a status read or the sweep closes it).
-    expect(endingOf({ ...ranked, ends: [null, { finished: true }] } as StoredTicket, settled(1, 'one-receipt'))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'a' });
-    // Seat 0 stayed and won: the departure counts against seat 1, the seat that left.
-    expect(endingOf(ranked, settled(0, 'departure'))).toEqual({ kind: 'departure', rankedResult: true, against: 'b' });
-    expect(endingOf(ranked, settled(1, 'departure'))).toEqual({ kind: 'departure', rankedResult: true, against: 'a' });
-    expect(endingOf(ranked, settled(0, 'afk'))).toEqual({ kind: 'other', rankedResult: true, against: null });
-    expect(endingOf(ranked, settled(1))).toEqual({ kind: 'other', rankedResult: true, against: null });
-    // The no-blame voids (design rule 15) count for the pair, against nobody, and are no result.
-    for (const reason of ['diverged', 'interrupted', 'unconfirmed'] as const)
-      expect(endingOf(ranked, { seat: 0, status: 'void', reason, closing: record })).toEqual({ kind: reason, rankedResult: false, against: null });
-    // Unranked: counted, but no ranked result and against nobody.
-    expect(endingOf({ ...ranked, ranked: false }, settled(0, 'departure'))).toEqual({ kind: 'departure', rankedResult: false, against: null });
-  });
-  it('AC-1 counts nothing for a step that closes nothing, a closing without record, a result-less void that is not suspect, a local or an unjoined ticket', () => {
-    expect(endingOf(ranked, { seat: 0, closing: record })).toBeNull();
-    expect(endingOf(ranked, { seat: 0, status: 'void', reason: 'interrupted' })).toBeNull();
-    // A pair could make these without playing and dilute its share.
-    for (const reason of ['version', 'unattested', 'untouched', 'simultaneous'] as const)
-      expect(endingOf(ranked, { seat: 0, status: 'void', reason, closing: record })).toBeNull();
-    expect(endingOf({ ...ranked, mode: 'bot' }, settled(0))).toBeNull();
-    expect(endingOf({ ...ranked, opponentAccountId: null }, { seat: 0, status: 'void', reason: 'diverged', closing: record })).toBeNull();
-  });
 });
 
 describe('1339 suspicious-account rule (thresholds in the ending limits)', () => {

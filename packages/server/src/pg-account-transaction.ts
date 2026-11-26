@@ -23,7 +23,9 @@ async function authorizeIn(client:pg.PoolClient,proof:AccountProof,device:string
  return {revision:Number(device_.cloud_revision),linked:!!owner};
 }
 
-async function inTransaction<T>(pool:pg.Pool,run:(client:pg.PoolClient)=>Promise<T>):Promise<T> {
+/** Shared account transaction lifecycle for internal operations without a session. The callback must lock the relevant
+ * account rows before dependent rows, as `lockTicket` does for the ranked queue's void. */
+export async function withAccountRowsTransaction<T>(pool:pg.Pool,run:(client:pg.PoolClient)=>Promise<T>):Promise<T> {
  const client=await pool.connect();
  try {
   await client.query('BEGIN');
@@ -39,7 +41,7 @@ async function inTransaction<T>(pool:pg.Pool,run:(client:pg.PoolClient)=>Promise
  *  account's transaction take `FOR KEY SHARE` on this row (a foreign-key insert, the lock order of a shared ticket in pg-match-store)
  *  without waiting for this request. Deleting the account still takes `FOR UPDATE` and waits for both. */
 export async function withAccountTransaction<T>(pool:pg.Pool,proof:AccountProof,device:string,run:(client:pg.PoolClient,deviceState:DeviceState)=>Promise<T>,lock:'update'|'share'='update'):Promise<T> {
- return inTransaction(pool,async client=>run(client,await authorizeIn(client,proof,device,lock==='share'?'FOR SHARE':'FOR NO KEY UPDATE')));
+ return withAccountRowsTransaction(pool,async client=>run(client,await authorizeIn(client,proof,device,lock==='share'?'FOR SHARE':'FOR NO KEY UPDATE')));
 }
 
 /** Like `withAccountTransaction` for several accounts in one transaction (the ranked ticket binds two). Every account is
@@ -48,5 +50,5 @@ export async function withAccountTransaction<T>(pool:pg.Pool,proof:AccountProof,
  *  settling request's `FOR KEY SHARE` on these rows never waits for them. */
 export async function withAccountsTransaction<T>(pool:pg.Pool,seats:readonly {proof:AccountProof;device:string}[],run:(client:pg.PoolClient)=>Promise<T>):Promise<T> {
  const ordered=[...seats].sort((a,b)=>(a.proof.accountId<b.proof.accountId?-1:a.proof.accountId>b.proof.accountId?1:0));
- return inTransaction(pool,async client=>{for(const s of ordered)await authorizeIn(client,s.proof,s.device,'FOR NO KEY UPDATE');return run(client);});
+ return withAccountRowsTransaction(pool,async client=>{for(const s of ordered)await authorizeIn(client,s.proof,s.device,'FOR NO KEY UPDATE');return run(client);});
 }
