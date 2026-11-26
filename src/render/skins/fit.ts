@@ -25,8 +25,8 @@ const PART_FRAMES: Readonly<Record<string, Box>> = {
   santabeard: { x0: -28, y0: -8, x1: 28, y1: 38 },
   lionmane: { x0: -42, y0: -17, x1: 42, y1: 44 },
   earmuffs: { x0: -48, y0: -42, x1: 48, y1: 30 },
-  // #1591: the requested lower cheek scatter extends below the eyewear envelope.
-  freckles: { x0: -24, y0: -10, x1: 24, y1: 12 },
+  // #1591: approved V3 spans both cheeks below the shared eyewear envelope.
+  freckles: { x0: -31, y0: -10, x1: 31, y1: 17 },
 };
 /** Issue that asked for each own envelope; the contact sheet names it. */
 export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591' };
