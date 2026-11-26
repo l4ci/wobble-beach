@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
+import { dismissFullscreenOffer } from '../support/fullscreen-offer';
+export { dismissFullscreenOffer } from '../support/fullscreen-offer';
+
 /**
  * Opens the play screen from the freshly loaded main menu. The menu can look ready while `#boot-loading` is still attached, and a late
  * language/account render replaces the pressed text node, which makes WebKit drop the click. So wait for the boot to finish first (`#boot-loading` marked done or gone), then
@@ -12,6 +15,7 @@ export async function openPlay(page: Page): Promise<void> {
   // `.done` is set synchronously when the boot ends; the element itself leaves 250 ms later on a timer that specs with frozen timers never run.
   await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await dismissFullscreenOffer(page);
   const play = page.locator('#m-playbig');
   await expect.poll(() => play.evaluate(el => el.closest('.fly')!.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
   await play.click();

@@ -47,9 +47,9 @@ export function authDeps<S>(store: S, now?: () => number) {
   return {
     token: () => token,
     deps: {
-      hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'), limits: { ...DEFAULT_LIMITS, requestsPerMinute: 1_000_000 },
+      ...(now ? { now } : {}), hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'), limits: { ...DEFAULT_LIMITS, requestsPerMinute: 1_000_000 },
       auth: {
-        store, ...(now ? { now } : {}),
+        store,
         policy: loadAuthPolicy({ AUTH_SESSION_PER_SESSION: '10000', AUTH_SESSION_PER_IP: '10000', AUTH_REQUESTS_PER_IP: '1000', AUTH_REQUESTS_PER_ADDRESS: '100', AUTH_CONFIRM_PER_IP: '1000' }),
         mailer: { async sendLogin(_email: string, link: string) { token = link.split('=')[1]!.split('&')[0]!; } },
       },

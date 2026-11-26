@@ -2,6 +2,13 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const frScreens = {
+  "screens.fullscreen.homeHint": "Ajoute cette page à l’écran d’accueil pour jouer sans les barres du navigateur.",
+  "screens.settings.fullscreen": "Plein écran",
+  "screens.fullscreen.title": "Jouer en plein écran ?",
+  "screens.fullscreen.body": "Masque les barres du navigateur et utilise tout l’écran. Tu peux quitter le plein écran dans les Paramètres à tout moment.",
+  "screens.fullscreen.no": "Non merci",
+  "screens.fullscreen.yes": "Passer en plein écran",
+  "screens.fullscreen.failed": "Impossible de changer le plein écran. Réessaie dans les Paramètres.",
   "screens.replayViewer.failed": "Impossible d’ouvrir ce replay.",
   "screens.replayViewer.title": "Replay",
   "screens.replayViewer.play": "Lire",

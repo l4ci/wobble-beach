@@ -6,7 +6,7 @@ import { en } from '../../src/i18n/lang/en';
 import { es } from '../../src/i18n/lang/es';
 import { pickLang } from './settings-lang';
 import { expectBooted } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { dismissFullscreenOffer, openPlay } from './menu-entry';
 
 // Smoke flow on the production build with the real clock (no determinism script).
 // Fails on any uncaught page error or console error.
@@ -42,7 +42,7 @@ async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<
   // onboarding -> profile -> main menu
   await expectBooted(page, '#m-onboard');
   await page.click('#ob-new'); await page.fill('#ob-name', 'Smoke');
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await shown(page, '#m-step1');
   await expect(page.locator('#m-profile1')).toContainText('Smoke');
 
@@ -65,7 +65,7 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.click('#ob-new'); await page.fill('#ob-name', 'Inputs');
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await page.click('#settings-button');
   await page.click('#settings-tab-input');
   const picker = page.locator('#c-devs');
@@ -107,7 +107,7 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.click('#ob-new'); await page.fill('#ob-name', 'Conflict');
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   const preferences = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences);
   await openPlay(page);
   await page.click('.modebtn[data-mode="2p"]');
@@ -156,7 +156,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expect(page.locator('#m-inv1-reason')).toHaveText('Inventar: erst ein Profil anlegen');
   await expect(inventory).toHaveCSS('opacity', '0.5');
   await page.click('#ob-new'); await page.fill('#ob-name', 'Icons');
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await shown(page, '#m-step1');
   await expect(page.locator('#m-admin1')).toHaveCount(0);   // the admin entry moved to Settings
   await expect(page.locator('#m-shop1')).toBeVisible();
@@ -228,7 +228,7 @@ test.describe('language', () => {
     await page.reload();
     await expectBooted(page, '#m-onboard');
     await page.click('#ob-new'); await page.fill('#ob-name', 'Queued language');
-    await page.click('#ob-go');
+    await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await shown(page, '#m-step1');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
@@ -259,7 +259,7 @@ test.describe('language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page).toHaveTitle(/Beach Volleyball in Your Browser/);
     await page.click('#ob-new'); await page.fill('#ob-name', 'Lang');
-    await page.click('#ob-go');
+    await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await shown(page, '#m-step1');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
@@ -285,7 +285,7 @@ test.describe('Spanish browser', () => {
     await expect(page).toHaveTitle(/Vóley playa en tu navegador/);
     await expect(page.locator('#ob-new')).toHaveText(es['screens.onboard.startNew']);   // a visible Spanish label on the first screen
     await page.click('#ob-new'); await page.fill('#ob-name', 'Lang');
-    await page.click('#ob-go');
+    await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await shown(page, '#m-step1');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
@@ -305,7 +305,7 @@ test.describe('language across screens', () => {
     await page.reload();
     await expectBooted(page, '#m-onboard');
     await page.click('#ob-new'); await page.fill('#ob-name', 'Names');
-    await page.click('#ob-go');
+    await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await shown(page, '#m-step1');
     await openPlay(page);
     await page.click('.modebtn[data-mode="2p"]');
@@ -373,7 +373,7 @@ test.describe('language switch reaches hidden screens', () => {
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await page.click('#ob-new'); await page.fill('#ob-name', 'Tip');
-    await page.click('#ob-go');
+    await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await shown(page, '#m-step1');
     await expectIconTooltip(page, 'm-replays1', 'Replays');
     await page.click('#settings-button');
@@ -512,7 +512,7 @@ test.describe('menu motion', () => {
     await page.reload();
     await page.click('#ob-new'); await page.fill('#ob-name', 'Mira');
     await page.locator('#ob-color .chip').nth(1).click();
-    await page.click('#ob-go');
+    await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await shown(page, '#m-step1');
   };
   test('a return to the menu flies in shorter than a first open @desktop', async ({ page }) => {
@@ -569,7 +569,7 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
   await expect(draft.getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(draft.getByRole('button', { name: /Touch/ })).toHaveAttribute('aria-pressed', 'false');
   await page.fill('#ob-name', 'Mobile Inputs');
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await page.click('#settings-button');
   await page.click('#settings-tab-input');
   await expect(page.locator('#c-devs .chip.on')).toHaveCount(1);
@@ -595,7 +595,7 @@ for (const available of [true, false]) {
     };
     await expect(tiltSlider(page)).toHaveCount(0);
     await page.click('#ob-new'); await page.fill('#ob-name', 'Tilt');
-    await page.click('#ob-go');
+    await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await page.click('#settings-button');
     await page.click('#settings-tab-input');
     // Settings shows the tilt row only while tilt is the selected input.
@@ -672,7 +672,7 @@ test('tilt sensitivity changed in pause affects the running match @mobile', asyn
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.click('#ob-new'); await page.fill('#ob-name', 'Tilt');
   await page.locator('#ob-dev .chip', { hasText: 'Neigung' }).click();
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');

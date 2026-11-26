@@ -107,6 +107,7 @@ export class KvRepository implements LockableSaveRepository {
         lastPlayedMode: PLAY_HISTORY_MODES.some(mode => s.playCounts[mode] < prior.playCounts[mode]) ? prior.lastPlayedMode : s.lastPlayedMode,
         newsRead: [...prior.newsRead, ...s.newsRead.filter(id => !prior.newsRead.includes(id))],
         accountNudgeLastShown: Math.max(prior.accountNudgeLastShown, s.accountNudgeLastShown),
+        fullscreenOffered: prior.fullscreenOffered || s.fullscreenOffered || undefined,
       };
       this.kv.set(KEYS.settings, encodeSettings(merged));
       this.kv.set(KEYS.tourPlayers, encodeTourPlayers(tourPlayers));

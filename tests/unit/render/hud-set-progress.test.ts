@@ -1,3 +1,4 @@
+import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { createFxState } from '../../../src/fx/state';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
@@ -21,7 +22,7 @@ it.each(['de', 'en'] as const)('shows exactly five set slots during play and at 
   const ctx = new Proxy({ font: '', fillText, measureText: () => ({ width: 20 }) }, {
     get: (target, key) => key in target ? target[key as keyof typeof target] : () => {},
   }) as unknown as CanvasRenderingContext2D;
-  const scene: HudScene = {
+  const scene: HudScene = { ballStyle: BALL_STYLES['ball:logo'],
     view, match, hud: app.session.hud, names: ['A', 'B'], levels: [null, null], countries: [null, null], showLevel: true, streak: undefined, rng: seededRng(1),
     rules: { mode: '2p', ballR: 28, sets: 5, twoHumans: true, levelName: '', level: 1 },
   };

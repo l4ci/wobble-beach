@@ -1,3 +1,4 @@
+import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { describe, expect, it } from 'vitest';
 import { hudMetrics, hudSize, type HudSize, isCompactDesktop, isPhone, type HudCapabilities } from '../../../src/render/hud-layout';
 import { LABEL_LINE_H, drawFittedLabel } from '../../../src/render/text';
@@ -49,7 +50,7 @@ import { seededRng } from '../../../src/sim/rng';
 function sizes(hudSize: HudSize | undefined, name = 'VOLKER'): { score: number; name: number } {
   const match = newMatchState([['#ef7600', '#fff'], ['#007bca', '#fff']], ['A', 'B']);
   match.phase = 'play'; match.score = [12, 3];
-  const s: HudScene = {
+  const s: HudScene = { ballStyle: BALL_STYLES['ball:logo'],
     match, view: { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: 800, y1: 600, dpr: 1 },
     rules: { mode: '2p', ballR: 14, sets: 1, twoHumans: true, levelName: '', level: 1 },
     hud: createHud(), names: [name, 'B'], levels: [null, null], countries: [null, null], showLevel: false, streak: undefined, rng: seededRng(1), hudSize,

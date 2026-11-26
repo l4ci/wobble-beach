@@ -1,3 +1,4 @@
+import { dismissFullscreenOffer } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
 
@@ -60,7 +61,7 @@ test('New here fades to the home scene; Back brings the match back; the profile 
   await expect.poll(async () => (await state(page)).attract).not.toBeNull();
   await page.click('#ob-new');
   await expect.poll(async () => (await state(page)).attract).toBeNull();
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expectBooted(page);
   expect(await state(page)).toMatchObject({ attract: null, mode: 'bot', phase: 'menu' });
   expect(await page.evaluate(() => window.__wbDebug!.core!.host.S.profile !== null)).toBe(true);

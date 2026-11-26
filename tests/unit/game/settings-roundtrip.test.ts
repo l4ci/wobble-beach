@@ -19,6 +19,7 @@ const CHANGED: Settings = {
   inputPreferences: { version: 1, choices: { guest: ["arrows"] }, recovery: {}, deleted: [] },
   level: 2, setsMode: 3, turbo: true,
   accountNudgeLastShown: 1793880000000,
+  fullscreenOffered: true,
   newsRead: ["hello-world"],
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',

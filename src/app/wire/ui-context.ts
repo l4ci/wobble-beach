@@ -1,10 +1,11 @@
 import { itemSeasons, seasonRemainingMs } from '../seasons';
 import { createSetLanguage } from '../language';
+import { createFullscreen } from '../fullscreen';
 import { matchOverview } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearWeeklyEvent } from '../../game/weekly-event';
 import * as G from '../../game/session';
-import { onlineMatch } from '../../game/online-match';
+import { onlineMatch, onlineView } from '../../game/online-match';
 import { assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
 import { COSMETIC_SETS } from '../../data/cosmetic-sets';
@@ -19,6 +20,7 @@ import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { AppCore } from '../core';
 import type { Bindings } from '../../config/bindings';
+import type { DestinationState } from '../navigation/wire';
 
 export interface UiContextGroup {
   setLanguage: ReturnType<typeof createSetLanguage>;
@@ -28,6 +30,7 @@ export interface UiContextGroup {
 
 interface UiContextInputs {
   core: AppCore;
+  destination: { dest: DestinationState };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
@@ -67,6 +70,16 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   });
   h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
   const uiCtx: UiContext = {
+    fullscreen: createFullscreen({
+      document, settings: S, repository: h.core.host.deviceRepo,
+      offerContext: () => {
+        const online = onlineView(S);
+        return {
+          url: h.destination.dest.pendingDestination?.url ?? location.href,
+          onlineFlow: online.conn.phase !== 'idle' || online.phase !== 'idle',
+        };
+      },
+    }),
     weeklyEvent: weeklyEvent.ports,
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
