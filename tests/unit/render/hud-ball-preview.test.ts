@@ -29,7 +29,7 @@ function fixture() {
   const containers: { x: number; y: number; right: number; bottom: number }[] = [];
   let points: [number, number][] = [];
   const paintOrder: string[] = [], heightFonts: number[] = [];
-  const fillText = vi.fn((text: string) => {
+  const fillText = vi.fn((text: string, _x: number, _y: number) => {
     paintOrder.push(text.endsWith(' m') ? 'height' : 'hud-text');
     if (text.endsWith(' m')) heightFonts.push(Number(target.font.match(/([\d.]+)px/)![1]));
   }), rotate = vi.fn(), fillRect = vi.fn();
