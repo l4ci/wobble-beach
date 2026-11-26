@@ -1,52 +1,19 @@
-import { randomBytes } from 'node:crypto';
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type pg from 'pg';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createPool, migrate, MigrationError } from '../src/db';
+import { afterEach, describe, expect, it } from 'vitest';
+import { migrate, MigrationError } from '../src/db';
 import { LEDGER_SOURCES } from '../src/ledger';
-
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL is required for the integration suite (pnpm test:int)');
+import { throwawaySchemas } from './throwaway-schema';
 
 const REAL = fileURLToPath(new URL('../migrations/', import.meta.url));
-let admin: pg.Pool;
-const pools: pg.Pool[] = [];
-const databases: string[] = [];
-const schemas: string[] = [];
+/** Each test migrates its own empty schema: catalogue queries below filter on current_schema(), never on 'public'. */
+const schemas = throwawaySchemas();
 const dirs: string[] = [];
-beforeAll(() => { admin = createPool(url); });
-afterEach(async () => {
-  await Promise.all(pools.splice(0).map(p => p.end()));
-  for (const d of databases.splice(0)) await admin.query(`DROP DATABASE ${d} WITH (FORCE)`);
-  for (const s of schemas.splice(0)) await admin.query(`DROP SCHEMA ${s} CASCADE`);
-  await Promise.all(dirs.splice(0).map(d => rm(d, { recursive: true, force: true })));
-});
-afterAll(async () => { await admin.end(); });
+afterEach(async () => { await Promise.all(dirs.splice(0).map(d => rm(d, { recursive: true, force: true }))); });
 
-/** A new empty database on the test server, with a pool on it. */
-async function freshDatabase(): Promise<pg.Pool> {
-  const name = 'wobble_migrate_' + randomBytes(6).toString('hex');
-  await admin.query(`CREATE DATABASE ${name}`);
-  databases.push(name);
-  const u = new URL(url!); u.pathname = '/' + name;
-  const pool = createPool(u.toString()); pools.push(pool);
-  return pool;
-}
-/**
- * A new empty schema on the test database, with a pool whose search_path holds only it: a throwaway schema, not a throwaway
- * database, since DROP DATABASE forces a cluster-wide checkpoint (#1493).
- */
-async function freshSchema(): Promise<pg.Pool> {
-  const name = 'wobble_migrate_' + randomBytes(6).toString('hex');
-  await admin.query(`CREATE SCHEMA ${name}`);
-  schemas.push(name);
-  const u = new URL(url!); u.searchParams.set('options', `-c search_path=${name}`);
-  const pool = createPool(u.toString()); pools.push(pool);
-  return pool;
-}
 /** A migrations directory holding copies of the real files with the given names. */
 async function dirWith(names: string[]): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'wobble-migrations-')); dirs.push(dir);
@@ -67,7 +34,7 @@ const one = async (pool: pg.Pool, sql: string, params: unknown[] = []) => (await
 describe('migrate() on a database with data', () => {
   it('keeps rows through every migration after 001 and applies the data changes of 005, 009 and 010', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
 
     await upTo('001_init.sql');
@@ -106,7 +73,7 @@ describe('migrate() on a database with data', () => {
 
   it('drops account_snapshots in 015 and leaves account_collections rows unchanged', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
 
     await upTo('014_visit_daily.sql');
@@ -122,7 +89,7 @@ describe('migrate() on a database with data', () => {
   });
 
   it('has no account_snapshots table after migrating an empty database', async () => {
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool);
     expect(await one(pool, "SELECT to_regclass('account_snapshots') AS t")).toEqual({ t: null });
   });
@@ -130,7 +97,7 @@ describe('migrate() on a database with data', () => {
   it('fills the checksum of rows from before the column existed, then detects an edit', async () => {
     const files = await realFiles();
     const dir = await dirWith(files);
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, dir);
     // The table as the previous release left it: name and time only.
     await pool.query('ALTER TABLE schema_migrations DROP COLUMN checksum');
@@ -146,7 +113,7 @@ describe('migrate() guards', () => {
   it('stops on an edited applied file, names it and applies nothing new', async () => {
     const files = await realFiles();
     const dir = await dirWith(files.slice(0, 3));
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, dir);
     await writeFile(dir + files[1], (await readFile(dir + files[1], 'utf8')) + '\n-- edited later\n');
     await writeFile(dir + '999_next.sql', 'CREATE TABLE should_not_exist (id int);');
@@ -161,7 +128,7 @@ describe('migrate() guards', () => {
   it('rolls a failing file back, names it and keeps the earlier ones', async () => {
     const files = await realFiles();
     const dir = await dirWith(files.slice(0, 2));
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await writeFile(dir + '999_bad.sql', 'CREATE TABLE half_done (id int); SELECT * FROM missing_table;');
     const err = await migrate(pool, dir).catch(e => e);
     expect(err).toBeInstanceOf(MigrationError);
@@ -172,9 +139,8 @@ describe('migrate() guards', () => {
 
   it('applies each file exactly once when two pools migrate at the same time', async () => {
     const files = await realFiles();
-    const a = await freshDatabase();
-    const u = new URL(url!); u.pathname = '/' + databases.at(-1);
-    const b = createPool(u.toString()); pools.push(b);
+    const a = await schemas.fresh();
+    const b = schemas.another(a);
     const [first, second] = await Promise.all([migrate(a), migrate(b)]);
     expect([...first, ...second].sort()).toEqual(files);
     expect(first.length === 0 || second.length === 0).toBe(true); // the one that waited on the lock finds nothing to do
@@ -185,12 +151,12 @@ describe('migrate() guards', () => {
 describe('migration 019 (match tickets and verified results)', () => {
   it('only adds its two tables: rows of the earlier tables stay, and a second run applies nothing', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo('018_account_collection_growth_base.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('m@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO account_replays(id,account_id,created_at,summary,body) VALUES('r',$1,1,'{}','{}')", [acc]);
-    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY table_name")).rows.map(r => r.table_name as string);
     const before = await tables();
     const replaysBefore = (await pool.query('SELECT * FROM account_replays')).rows;
     const accountsBefore = (await pool.query('SELECT * FROM accounts')).rows;
@@ -215,14 +181,14 @@ describe('migration 019 (match tickets and verified results)', () => {
 describe('migration 020 (match endings: checkpoints, ends, mutual state, deadline, join time, presence, markers, divergence, closing, first evidence)', () => {
   it('only adds three nullable columns and an index to match_tickets: released rows stay as they were, and a second run applies nothing', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo('019_match_verification.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('e@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,status,pending) VALUES('t1',$1,'online','{}',1,'v',1,2,'{}','{}','open','{\"winner\":0}')", [acc]);
     await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,status,closed_at) VALUES('t2',$1,'bot','{}',1,'v',1,2,'{}','{}','settled',3)", [acc]);
     await pool.query("INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES('t2','bot','v',0,'{}',10,5,'\\x00',3)");
-    const columns = async () => (await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name='match_tickets' ORDER BY ordinal_position")).rows.map(r => r.column_name as string);
+    const columns = async () => (await pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='match_tickets' ORDER BY ordinal_position")).rows.map(r => r.column_name as string);
     const before = await columns();
     const ticketsBefore = (await pool.query('SELECT * FROM match_tickets ORDER BY id')).rows;
     const resultsBefore = (await pool.query('SELECT * FROM match_results')).rows;
@@ -234,7 +200,7 @@ describe('migration 020 (match endings: checkpoints, ends, mutual state, deadlin
     expect(after.map(r => ({ ...r, ...added }))).toEqual(ticketsBefore.map(r => ({ ...r, ...added })));
     expect(after.map(r => [r.checkpoints, r.ends, r.mutual, r.due_at, r.joined_at, r.seen, r.received, r.diverged, r.closing, r.evidence_at])).toEqual([Array(10).fill(null), Array(10).fill(null)]);
     expect((await pool.query('SELECT * FROM match_results')).rows).toEqual(resultsBefore);
-    expect((await pool.query("SELECT indexname FROM pg_indexes WHERE tablename='match_tickets' AND indexname='match_tickets_due'")).rowCount).toBe(1);
+    expect((await pool.query("SELECT indexname FROM pg_indexes WHERE schemaname=current_schema() AND tablename='match_tickets' AND indexname='match_tickets_due'")).rowCount).toBe(1);
     expect(await upTo('020_match_endings.sql')).toEqual([]);
     expect(await migrate(pool)).toEqual(files.slice(files.indexOf('020_match_endings.sql') + 1));
   });
@@ -243,12 +209,12 @@ describe('migration 020 (match endings: checkpoints, ends, mutual state, deadlin
 describe('migration 021 (ranked tickets)', () => {
   it('adds one boolean column: released rows read as unranked, and a second run applies nothing', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo('020_match_endings.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('e@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('t1',$1,'online','{}',1,'v',1,2,'{}','{}')", [acc]);
-    const columns = async () => (await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name='match_tickets' ORDER BY ordinal_position")).rows.map(r => r.column_name as string);
+    const columns = async () => (await pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='match_tickets' ORDER BY ordinal_position")).rows.map(r => r.column_name as string);
     const before = await columns();
 
     expect(await upTo('021_ranked_tickets.sql')).toEqual(['021_ranked_tickets.sql']);
@@ -262,12 +228,12 @@ describe('migration 021 (ranked tickets)', () => {
 describe('migration 022 (ratings)', () => {
   it('only adds its table: rows of the earlier tables stay, a second run applies nothing, games cannot go negative and the row goes with the account', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo('021_ranked_tickets.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('r@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked) VALUES('t1',$1,'online','{}',1,'v',1,2,'{}','{}',true)", [acc]);
-    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY table_name")).rows.map(r => r.table_name as string);
     const before = await tables(), ticketsBefore = (await pool.query('SELECT * FROM match_tickets')).rows, accountsBefore = (await pool.query('SELECT * FROM accounts')).rows;
 
     expect(await upTo('022_ratings.sql')).toEqual(['022_ratings.sql']);
@@ -289,14 +255,14 @@ describe('migration 022 (ratings)', () => {
 describe('migration 023 (public board entries)', () => {
   it('only adds its table: rows of the earlier tables stay, a second run applies nothing, the checks refuse partial rows and the row goes with the account', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo('020_match_endings.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('b@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO account_replays(id,account_id,created_at,summary,body) VALUES('r',$1,1,'{}','{}')", [acc]);
     // Migrations numbered between 020 and 023 land from other branches (021 ranked tickets); apply them first so only 023 is measured.
     await upTo(files[files.indexOf('023_board_entries.sql') - 1]!);
-    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY table_name")).rows.map(r => r.table_name as string);
     const before = await tables();
     const replaysBefore = (await pool.query('SELECT * FROM account_replays')).rows;
     const accountsBefore = (await pool.query('SELECT * FROM accounts')).rows;
@@ -325,14 +291,14 @@ describe('migration 023 (public board entries)', () => {
 describe('migration 024 (shadow economy ledger)', () => {
   it('only adds its two tables; entries are append-only, unique per ticket, profile and source, and go with their account', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo('020_match_endings.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('l@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,status) VALUES('t1',$1,'bot','{}',1,'v',1,2,'{}','{}','settled')", [acc]);
     // Migrations numbered between 020 and 024 land from other branches; apply them first so only 024 is measured.
     await upTo(files[files.indexOf('024_economy_ledger.sql') - 1]!);
-    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY table_name")).rows.map(r => r.table_name as string);
     const before = await tables(), ticketsBefore = (await pool.query('SELECT * FROM match_tickets')).rows;
 
     expect(await upTo('024_economy_ledger.sql')).toEqual(['024_economy_ledger.sql']);
@@ -357,7 +323,7 @@ describe('migration 024 (shadow economy ledger)', () => {
 describe('migration 025 (shop purchases)', () => {
   it('keeps ticket entries; a purchase names its request and item, no ticket; one per request id and per profile item', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo('024_economy_ledger.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('s@example.com') RETURNING id")).id;
@@ -391,15 +357,15 @@ describe('migration 025 (shop purchases)', () => {
 describe('migration 027 (online endings per account and per pair, #1339)', () => {
   it('only adds its two tables: earlier columns, constraints and rows stay, a second run applies nothing, the checks hold and rows go with either account', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo('026_quest_state.sql');
     const acc = async (email: string) => (await one(pool, 'INSERT INTO accounts(email) VALUES($1) RETURNING id', [email])).id as string;
     const [lo, hi] = [await acc('a@example.com'), await acc('b@example.com')].sort() as [string, string];
     await pool.query("INSERT INTO match_tickets(id,account_id,opponent_account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,closing,opponent_declared_loadout,opponent_declared_quest_period) VALUES('t1',$1,$2,'online','{}',1,'v',1,2,'{}','{}',true,'{\"rule\":6}','{}','{}')", [lo, hi]);
-    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
-    const columns = async () => (await pool.query("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema='public' AND table_name <> ALL($1) ORDER BY 1, 2", [['account_endings', 'pair_endings']])).rows;
-    const constraints = async () => (await pool.query("SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid::regclass::text <> ALL($1) ORDER BY 1, 2", [['account_endings', 'pair_endings']])).rows;
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const columns = async () => (await pool.query("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema=current_schema() AND table_name <> ALL($1) ORDER BY 1, 2", [['account_endings', 'pair_endings']])).rows;
+    const constraints = async () => (await pool.query("SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conrelid::regclass::text <> ALL($1) ORDER BY 1, 2", [['account_endings', 'pair_endings']])).rows;
     const before = { tables: await tables(), columns: await columns(), constraints: await constraints(), tickets: (await pool.query('SELECT * FROM match_tickets')).rows, accounts: (await pool.query('SELECT * FROM accounts ORDER BY id')).rows };
 
     expect(await upTo('027_ending_counts.sql')).toEqual(['027_ending_counts.sql']);
@@ -438,15 +404,15 @@ describe('migration 027 (online endings per account and per pair, #1339)', () =>
 describe('migration 028 (each seat\'s rating step per ranked ticket, #1424)', () => {
   it('only adds its table: earlier columns, constraints and rows stay, a second run applies nothing, the checks hold and rows go with the account', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo('027_ending_counts.sql');
     const acc = async (email: string) => (await one(pool, 'INSERT INTO accounts(email) VALUES($1) RETURNING id', [email])).id as string;
     const [a, b] = [await acc('a@example.com'), await acc('b@example.com')];
     await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1020,1,1),($2,980,1,1)', [a, b]);
-    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
-    const columns = async () => (await pool.query("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema='public' AND table_name <> 'rating_changes' ORDER BY 1, 2")).rows;
-    const constraints = async () => (await pool.query("SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid::regclass::text <> 'rating_changes' ORDER BY 1, 2")).rows;
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const columns = async () => (await pool.query("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema=current_schema() AND table_name <> 'rating_changes' ORDER BY 1, 2")).rows;
+    const constraints = async () => (await pool.query("SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conrelid::regclass::text <> 'rating_changes' ORDER BY 1, 2")).rows;
     const before = { tables: await tables(), columns: await columns(), constraints: await constraints(), ratings: (await pool.query('SELECT * FROM ratings ORDER BY account_id')).rows, accounts: (await pool.query('SELECT * FROM accounts ORDER BY id')).rows };
 
     expect(await upTo('028_rating_changes.sql')).toEqual(['028_rating_changes.sql']);
@@ -475,14 +441,15 @@ describe('migration 028 (each seat\'s rating step per ranked ticket, #1424)', ()
   });
 });
 
-/** Columns, constraints, indexes and triggers of the public schema, ordered by name: equal schemas compare equal whatever order built them. */
+/** Columns, constraints, indexes and triggers of the test's schema, ordered by name: equal schemas compare equal whatever order built them. */
 async function schemaOf(pool: pg.Pool) {
   const rows = async (sql: string) => (await pool.query(sql)).rows;
   return {
-    columns: await rows("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name, column_name"),
-    constraints: await rows("SELECT conrelid::regclass::text AS tab, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY tab, conname"),
-    indexes: await rows("SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY tablename, indexname"),
-    triggers: await rows("SELECT tgrelid::regclass::text AS tab, tgname FROM pg_trigger WHERE NOT tgisinternal ORDER BY tab, tgname"),
+    columns: await rows("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema=current_schema() ORDER BY table_name, column_name"),
+    constraints: await rows("SELECT conrelid::regclass::text AS tab, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace=current_schema()::regnamespace ORDER BY tab, conname"),
+    // indexdef always names the table with its schema; strip it so two throwaway schemas compare equal.
+    indexes: await rows("SELECT tablename, indexname, replace(indexdef, current_schema() || '.', '') AS indexdef FROM pg_indexes WHERE schemaname=current_schema() ORDER BY tablename, indexname"),
+    triggers: await rows("SELECT tgrelid::regclass::text AS tab, tgname FROM pg_trigger JOIN pg_class c ON c.oid=tgrelid WHERE NOT tgisinternal AND c.relnamespace=current_schema()::regnamespace ORDER BY tab, tgname"),
   };
 }
 
@@ -497,7 +464,7 @@ describe('migration order of milestone M02 on production (021 and 022 after 024-
   };
   it.each(Object.entries(held))('applies the missing files onto a database that holds %s and ends with the name-order schema', async (_label, holds) => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const before = files.filter(holds), missing = files.filter(f => !holds(f));
     expect(missing).toEqual(expect.arrayContaining(['021_ranked_tickets.sql', '022_ratings.sql', '027_ending_counts.sql', '028_rating_changes.sql']));
     expect(await migrate(pool, await dirWith(before))).toEqual(before);
@@ -512,7 +479,7 @@ describe('migration order of milestone M02 on production (021 and 022 after 024-
     expect((await pool.query('SELECT * FROM ledger_entries')).rows).toEqual(entries);
     await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1020,1,1)', [acc]);
 
-    const reference = await freshDatabase();
+    const reference = await schemas.fresh();
     expect(await migrate(reference)).toEqual(files);
     expect(await schemaOf(pool)).toEqual(await schemaOf(reference));
     expect((await pool.query('SELECT name FROM schema_migrations ORDER BY name')).rows).toEqual(files.map(name => ({ name })));
@@ -522,13 +489,13 @@ describe('migration order of milestone M02 on production (021 and 022 after 024-
 describe('migration 029 (achievement claims)', () => {
   /** The sources the check allows, read back from the catalogue. */
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
-    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).d as string;
+    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_source_check'")).d as string;
     return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
   };
 
   it('keeps every entry; the check holds the full reserved list (LEDGER_SOURCES); a claim names its receipt and request, positive gold', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo(files[files.indexOf('029_achievement_claims.sql') - 1]!);
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('a@example.com') RETURNING id")).id;
@@ -559,7 +526,7 @@ describe('migration 029 (achievement claims)', () => {
 
   it('gives the same check when a later source migration ran first: 029 after a file that already widened the list', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     // A stand-in for 031 (#1346) applied before 029, as a database that ran a #1346 branch early sees them: the full list.
     const dir = await dirWith(files.filter(f => f < '029_achievement_claims.sql'));
     const sql = (await readFile(REAL + '029_achievement_claims.sql', 'utf8')).split('\n').filter(l => /source_check/.test(l)).join('\n');
@@ -577,12 +544,12 @@ describe('migration 029 (achievement claims)', () => {
 describe('migration 032 (held match gold, #1445)', () => {
   /** The sources the check allows, read back from the catalogue. */
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
-    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).d as string;
+    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_source_check'")).d as string;
     return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
   };
   it('keeps every entry; the check holds the full reserved list with held; a held row names its ticket, no request, no item', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     // Migrations numbered before 032 land from other branches; apply them first so only 032 is measured.
     await upTo(files[files.indexOf('032_held_match_gold.sql') - 1]!);
@@ -595,7 +562,7 @@ describe('migration 032 (held match gold, #1445)', () => {
     await entry('quest:d1', 'quest', null, null, 30);
     const entriesBefore = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
     // 029 already writes the full reserved list with held; 032 adds the shape check of a held row.
-    const heldCheck = async () => (await one(pool, "SELECT count(*)::int AS n FROM pg_constraint WHERE conname='ledger_entries_held'")).n;
+    const heldCheck = async () => (await one(pool, "SELECT count(*)::int AS n FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_held'")).n;
     expect(await heldCheck()).toBe(0);
     expect(await upTo('032_held_match_gold.sql')).toEqual(['032_held_match_gold.sql']);
     expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(entriesBefore);
@@ -615,7 +582,7 @@ describe('migration 032 (held match gold, #1445)', () => {
     // 029 (#1409, on main), 030 and 031 (other branches) each recreate the source check; the last file in name order decides it
     // (037 since #1347 T1, which adds preopen).
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     expect(await migrate(pool, await dirWith(files))).toEqual(files);
     expect(await allowed(pool)).toEqual(['achievement', 'afk', 'departure', 'held', 'level', 'match', 'preopen', 'purchase', 'quest', 'streak', 'tournament']);
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('o@example.com') RETURNING id")).id;
@@ -626,18 +593,18 @@ describe('migration 032 (held match gold, #1445)', () => {
 describe('migration 033 (achievement progress)', () => {
   it('only adds its table and two ticket indexes: earlier rows stay, a second run applies nothing, the checks hold and rows go with the account', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo(files[files.indexOf('033_achievement_progress.sql') - 1]!);
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('p@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('t1',$1,'p1','bot','{}',1,'v',1,2,'{}','{}')", [acc]);
-    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY table_name")).rows.map(r => r.table_name as string);
     const before = await tables(), tickets = (await pool.query('SELECT * FROM match_tickets')).rows;
 
     expect(await upTo('033_achievement_progress.sql')).toEqual(['033_achievement_progress.sql']);
     expect((await tables()).filter(t => !before.includes(t))).toEqual(['achievement_progress']);
     expect((await pool.query('SELECT * FROM match_tickets')).rows).toEqual(tickets);
-    expect((await pool.query("SELECT indexname FROM pg_indexes WHERE tablename='match_tickets' AND indexname LIKE '%profile_issued' ORDER BY 1")).rows.map(r => r.indexname))
+    expect((await pool.query("SELECT indexname FROM pg_indexes WHERE schemaname=current_schema() AND tablename='match_tickets' AND indexname LIKE '%profile_issued' ORDER BY 1")).rows.map(r => r.indexname))
       .toEqual(['match_tickets_opponent_profile_issued', 'match_tickets_profile_issued']);
     expect(await upTo('033_achievement_progress.sql')).toEqual([]);
 
@@ -666,7 +633,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
 
   it('019 refuses a local second profile of the account; 031 allows exactly that and keeps the online rule', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, await dirWith(files.filter(f => f < SEAT)));
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('s1@example.com') RETURNING id")).id;
     const b = (await one(pool, "INSERT INTO accounts(email) VALUES('s2@example.com') RETURNING id")).id;
@@ -689,7 +656,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
 
   it('adds the podium table and shape check: a row per ticket, gone with its ticket and its account; a podium entry has positive gold, a receipt, no request, no item, no XP', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, await dirWith(files));
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('t1@example.com') RETURNING id")).id;
     await ticket(pool, 't1', 'tournament', a, 'p1', null, null);
@@ -717,7 +684,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
   it('production order: every other file first, 031 after 032 and 033, gives the name-order schema and every ledger source writes', async () => {
     const files = await realFiles();
     expect(files.filter(f => f > SEAT)).toEqual(expect.arrayContaining(['032_held_match_gold.sql', '033_achievement_progress.sql']));
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const before = files.filter(f => f !== SEAT && !LATER(f));
     expect(await migrate(pool, await dirWith(before))).toEqual(before);
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('o1@example.com') RETURNING id")).id;
@@ -726,7 +693,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
     expect(await migrate(pool)).toEqual([]);
     await ticket(pool, 'after', '2p', a, 'p1', a, 'p2');
 
-    const reference = await freshDatabase();
+    const reference = await schemas.fresh();
     expect(await migrate(reference)).toEqual(files);
     expect(await schemaOf(pool)).toEqual(await schemaOf(reference));
     const defs = async (p: pg.Pool) => (await p.query("SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid IN ('match_tickets'::regclass,'ledger_entries'::regclass) ORDER BY 1, 2")).rows;
@@ -750,7 +717,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
 
   it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, await dirWith(files.filter(f => !LATER(f))));
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + SEAT, 'utf8'));
@@ -767,7 +734,7 @@ describe('migration 034 (server-issued tournament brackets, #1497)', () => {
 
   it('adds the bracket table and the ticket column: a bracket per account, a tournament ticket names one, both go with it and with the account', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, await dirWith(files.filter(f => f < BRACKETS)));
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('b1@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('old',$1,'p1','tournament','{}',1,'v',1,2,'{}','{}')", [a]);
@@ -810,7 +777,7 @@ describe('migration 034 (server-issued tournament brackets, #1497)', () => {
 
   it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, await dirWith(files));
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + BRACKETS, 'utf8'));
@@ -821,7 +788,7 @@ describe('migration 034 (server-issued tournament brackets, #1497)', () => {
 describe('migration 030 (quest claims, #1408 AC-5)', () => {
   const CLAIMS = '030_quest_claims.sql';
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
-    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).d as string;
+    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_source_check'")).d as string;
     return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
   };
   const quest = (pool: pg.Pool, a: string, ticket: string | null, request: string | null, item: string | null, gold: number, xp = 0) => pool.query(
@@ -829,7 +796,7 @@ describe('migration 030 (quest claims, #1408 AC-5)', () => {
 
   it('keeps settlement quest rows; a claim row names its receipt and request, positive gold, no XP, no item; once per receipt and per request', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, await dirWith(files.filter(f => f < CLAIMS)));
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('q1@example.com') RETURNING id")).id;
     await quest(pool, a, 'quest:p1:daily:2026-11-24:A', null, null, 10);
@@ -854,10 +821,10 @@ describe('migration 030 (quest claims, #1408 AC-5)', () => {
   it('both orders give the name-order schema: 030 between 029 and 031 on a fresh database, and after 031 to 033 on production', async () => {
     const files = await realFiles();
     expect(files.filter(f => f > CLAIMS)).toEqual(expect.arrayContaining(['031_tournament_award.sql', '032_held_match_gold.sql', '033_achievement_progress.sql']));
-    const reference = await freshDatabase();
+    const reference = await schemas.fresh();
     expect(await migrate(reference)).toEqual(files);
     // Production: every other file is applied, then 030 arrives with rows of every reserved source in the ledger.
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const others = files.filter(f => f !== CLAIMS && !LATER(f));
     expect(await migrate(pool, await dirWith(others))).toEqual(others);
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('q2@example.com') RETURNING id")).id;
@@ -877,7 +844,7 @@ describe('migration 030 (quest claims, #1408 AC-5)', () => {
   });
 
   it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, await dirWith((await realFiles()).filter(f => !LATER(f))));
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + CLAIMS, 'utf8'));
@@ -888,7 +855,7 @@ describe('migration 030 (quest claims, #1408 AC-5)', () => {
 describe('migration 037 (economy cutover, #1347 T1)', () => {
   const CUTOVER = '037_economy_cutover.sql';
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
-    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).d as string;
+    const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_source_check'")).d as string;
     return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
   };
   const entry = (pool: pg.Pool, a: string, ticket: string | null, source: string, request: string | null = null, item: string | null = null, gold = 5, xp = 0) => pool.query(
@@ -901,7 +868,7 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
 
   it('adds the epoch and opening tables and preopen: earlier rows stay, the check equals LEDGER_SOURCES, one open epoch, openings go with the account', async () => {
     const files = await realFiles();
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool, await dirWith(files.filter(f => f < CUTOVER)));
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('c1@example.com') RETURNING id")).id;
     await entry(pool, a, 'm1', 'match', null, null, 5, 10);
@@ -943,9 +910,9 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
 
   it('applied last on a database with every other file gives the name-order schema; every file from 035 on writes the full list', async () => {
     const files = await realFiles();
-    const reference = await freshDatabase();
+    const reference = await schemas.fresh();
     expect(await migrate(reference)).toEqual(files);
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     const others = files.filter(f => f !== CUTOVER);
     expect(await migrate(pool, await dirWith(others))).toEqual(others);
     expect(await migrate(pool)).toEqual([CUTOVER]);
@@ -960,7 +927,7 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
   });
 
   it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
-    const pool = await freshDatabase();
+    const pool = await schemas.fresh();
     await migrate(pool);
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + CUTOVER, 'utf8'));
@@ -971,7 +938,7 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
 describe('migration 035 (reconciliation report baselines, #1513)', () => {
   it('only adds its table: earlier rows stay, a second run applies nothing, a row goes with its account', async () => {
     const files = await realFiles(), file = '035_report_baselines.sql';
-    const pool = await freshSchema();
+    const pool = await schemas.fresh();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
     await upTo(files[files.indexOf(file) - 1]!);
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('p@example.com') RETURNING id")).id;

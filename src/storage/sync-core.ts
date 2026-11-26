@@ -2,9 +2,7 @@ import { isRecord, type Outbox, type Proof, type Stamp } from './sync-state-code
 import { projectProfile, validateDoc, wins } from './sync-docs';
 import { parseDocKey } from './doc-keys';
 import { normStats } from './stats-codec';
-import { mergeLinkJoins } from '../profile/stats';
-import { claimCeiling, claimGoldBetween } from '../profile/achievements';
-import { applyAward } from '../profile/economy';
+import { STATS_MERGE_POLICIES, type StatsMergePolicy } from '../profile/stats-merge-policies';
 import type { DocKey, SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
@@ -242,34 +240,34 @@ function notifyOf(flow: SyncFlow, effects: SyncEffect[]): void {
  */
 export type Raw = { body: unknown } | null | 'error' | 'corrupt';
 
-/**
- * Stats documents merge last-write-wins except two fields: `linkJoins`, a set the invite achievement counts (both devices' hashes
- * survive), and `achClaims`, the claimed achievement tiers (the higher tier wins per id, so a claim never pays twice, #1406).
- * A tier only the loser claimed was paid only into the loser's gold, so the winner gets that tier's table gold through
- * `applyAward` (gold and lifetime gold alike); a tier both claimed adds nothing, and a second merge finds nothing new.
- * Returns the winner's body with the merged fields when the loser adds to either, else null (plain LWW; order alone never writes).
- */
-export function unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): ProfileStats | null {
+/** Winner plus merged data: reconciliation runs outside this module, before persistence. */
+export interface StatsUnion { winner: ProfileStats; body: ProfileStats }
+
+/** Apply each declared field policy once. Unknown winner fields and absent optional fields survive unchanged. */
+export function mergeStats(winner: ProfileStats, loser: ProfileStats): ProfileStats | null {
+  const out = { ...winner };
+  let changed = false;
+  function field<K extends keyof ProfileStats>(key: K): void {
+    // The exhaustive mapped table binds each key to its own value type. TS loses
+    // that correlation when indexing a union of callback signatures.
+    const policy = STATS_MERGE_POLICIES[key] as StatsMergePolicy<K>;
+    if (policy === 'lww') return;
+    const value = policy.merge(winner[key], loser[key], loser);
+    if (value === winner[key]) return;
+    out[key] = value;
+    changed = true;
+  }
+  for (const key of Object.keys(STATS_MERGE_POLICIES) as (keyof ProfileStats)[]) field(key);
+  return changed ? out : null;
+}
+
+/** Merge live stats documents only; tombstones, unreadable and corrupt local data retain ordinary LWW handling. */
+export function unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): StatsUnion | null {
   if (parseDocKey(server.key)?.kind !== 'stats' || server.body === null || local === null || local === 'error' || local === 'corrupt') return null;
   const theirs = normStats(server.body), mine = normStats(local.body);
   const [winner, loser] = serverWins ? [theirs, mine] : [mine, theirs];
-  const merged = mergeLinkJoins(loser.linkJoins, winner.linkJoins);
-  const known = new Set(winner.linkJoins);
-  const joinsGrow = merged.some(h => !known.has(h)); // same set in any order, or a subset, adds nothing
-  // A loser's claim counts only up to the tier its own statistics reach, so a crafted claim pays nothing. Wardrobe and sets
-  // are decided by the inventory, which this merge does not have: capping them by the statistics would drop a real claim
-  // and its gold, so they are capped by the tier count only (`claimCeiling`).
-  const claimsGrow = Object.entries(loser.achClaims ?? {}).map(([id, tier]) => [id, Math.min(tier, claimCeiling(id, loser))] as const)
-    .filter(([id, tier]) => tier > (winner.achClaims?.[id] ?? 0));
-  if (!joinsGrow && !claimsGrow.length) return null;
-  const out: ProfileStats = {
-    ...winner,
-    ...(joinsGrow ? { linkJoins: merged } : {}),
-    ...(claimsGrow.length ? { achClaims: { ...winner.achClaims, ...Object.fromEntries(claimsGrow) } } : {}),
-  };
-  const gold = claimsGrow.reduce((n, [id, tier]) => n + claimGoldBetween(id, winner.achClaims?.[id] ?? 0, tier), 0);
-  applyAward(out, { gold, xp: 0 });
-  return out;
+  const body = mergeStats(winner, loser);
+  return body ? { winner, body } : null;
 }
 
 /**
@@ -278,11 +276,11 @@ export function unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): 
  * wins, a mark is pushed as it is. `skip`: both are absent, only the server version is recorded. `adopt`: the server
  * document replaces the local one.
  */
-export type ServerDocDecision = { kind: 'union'; body: ProfileStats } | { kind: 'keepLocal' } | { kind: 'skip' } | { kind: 'adopt' };
+export type ServerDocDecision = ({ kind: 'union' } & StatsUnion) | { kind: 'keepLocal' } | { kind: 'skip' } | { kind: 'adopt' };
 export function decideServerDoc(server: SyncDoc, local: SyncDoc, raw: Raw): ServerDocDecision {
   const serverWins = wins(server, local);
-  const body = unionedStats(server, raw, serverWins);
-  if (body) return { kind: 'union', body };
+  const union = unionedStats(server, raw, serverWins);
+  if (union) return { kind: 'union', ...union };
   if (!serverWins) return { kind: 'keepLocal' };
   if (local.body === null && server.body === null) return { kind: 'skip' };
   return { kind: 'adopt' };

@@ -29,6 +29,8 @@ legacy/                    Originaldatei (eingefroren, Referenz)
 
 `storage/profile-codec.ts` delegiert die Equipment-Normalisierung und die Auswahl alter Profil-Upgrades an `storage/profile-upgrades.ts`: Besitz aus alten Skins, historische Ballauswahl und Farbfreigaben werden dort ohne Schreibzugriffe verarbeitet. Die Repositories behalten ihre Schreib- und Wiederholungslogik; der Sync schreibt Upgrades weiterhin über seinen abgesicherten Outbox-Pfad. Die Gerätezuordnung bleibt separat in `storage/input-migration.ts`.
 
+Die [Stats-Sync-Architektur](stats-sync.md) beschreibt die deklarativen Feldregeln und die getrennte Gold-Abrechnung für zusammengeführte Gast-Erfolgsansprüche. Konten bleiben beim Server-Ledger.
+
 `createAppState` erhält `rng` und `createFxState` als Abhängigkeiten. `src/app/host.ts` übergibt die Factory aus `src/fx/state.ts`; `game/` importiert keine Effektlogik. Die gemeinsamen Zustandsverträge liegen in `src/config/fx-state.ts` und `src/config/gimmick-state.ts`. Bestehende Typimporte aus `fx/` bleiben über Re-Exports gültig.
 
 ## Soak-Test für Räume und Signalling
