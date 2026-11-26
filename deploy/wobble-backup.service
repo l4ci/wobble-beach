@@ -1,0 +1,12 @@
+# Template: copy to /etc/systemd/system/ and adjust the checkout path if needed.
+# Config is read by the script from /etc/wobble-beach-backup.env (root:root, 600).
+[Unit]
+Description=Wobble Beach encrypted off-host backup
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/bin/bash /srv/wobble-beach/repo/deploy/backup.sh
