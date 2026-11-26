@@ -11,8 +11,8 @@ function tail(ctx: CanvasRenderingContext2D, s: number, k: number, dy: number): 
   ctx.quadraticCurveTo(s * 23, 12 + dy, s * 21, 11 + dy); ctx.closePath();
 }
 
-/** Seite, Länge, Hub: hinten hängt der Zopf lang, vorne steht er kürzer und höher ab, damit das Gesicht frei bleibt. */
-const SIDES = [[-1, 1, 0], [1, 0.7, -5]] as const;
+/** Nahe Seite, Länge, Hub; der kleinere ferne Zopf liegt im hinteren Zeichenpass. */
+const SIDES = [[-1, 1, 0]] as const;
 
 /**
  * Zöpfe in Dreiviertelansicht: Haarkappe mit Seitenscheitel und Pony, der nach vorne (+x) in die Stirn fällt; je ein
@@ -22,6 +22,22 @@ const SIDES = [[-1, 1, 0], [1, 0.7, -5]] as const;
 export const pigtails: SkinPart = {
   id: 'pigtails',
   anchor: 'hair',
+  drawBehind(ctx, f) {
+    const fill = f.tint?.fill ?? HAIR_BASE.fill, edge = f.tint?.edge ?? HAIR_BASE.edge;
+    beginHat(ctx, f, true, 1.6);
+    // Smaller far tail: its root lies inside the crown and the head hides its inner edge.
+    // Size is expressed in head coordinates, preserving the shared head-axis transform.
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(18.9, 5);
+    ctx.bezierCurveTo(27.45, 4.15, 30.3, 7.89, 28.4, 13.84);
+    ctx.quadraticCurveTo(27.45, 18.6, 23.65, 20.39);
+    ctx.quadraticCurveTo(24.6, 15.03, 21.75, 10.87);
+    ctx.quadraticCurveTo(19.85, 10.95, 17.95, 10.1); ctx.closePath();
+    fillStroke(ctx, fill, edge);
+    ctx.beginPath(); ctx.moveTo(23.65, 7.55); ctx.quadraticCurveTo(27.45, 10.27, 25.55, 16.22); ctx.stroke();
+    ctx.lineWidth = 3.1; ctx.beginPath(); ctx.moveTo(19.85, 4.15); ctx.lineTo(19.38, 10.1); ctx.stroke();
+    ctx.restore();
+  },
   draw(ctx, f) {
     const fill = f.tint?.fill ?? HAIR_BASE.fill, edge = f.tint?.edge ?? HAIR_BASE.edge;
     beginHat(ctx, f, true, 1.6);
@@ -31,7 +47,7 @@ export const pigtails: SkinPart = {
     }
     // Haarkappe mit Pony nach vorne
     ctx.beginPath(); ctx.moveTo(-22, 14);
-    ctx.bezierCurveTo(-25, -4, -8, -10, 2, -9); ctx.bezierCurveTo(14, -10, 25, -3, 23, 7);
+    ctx.bezierCurveTo(-25, -4, -8, -10, 2, -9); ctx.bezierCurveTo(12, -9, 22, -1, 19, 10);
     ctx.quadraticCurveTo(18, 1, 12, 3); ctx.quadraticCurveTo(6, 0, 0, 3); ctx.quadraticCurveTo(-12, 2, -22, 14); ctx.closePath();
     fillStroke(ctx, fill, edge);
     ctx.beginPath(); ctx.moveTo(-1, -8); ctx.quadraticCurveTo(2, -3, 0, 2); ctx.stroke();   // Scheitel
