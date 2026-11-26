@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buy, buyStatus } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
-import { equip, equipBall, equipSet, equippedIn, unequip, withItem } from '../../../src/profile/inventory';
+import { equip, equipBall, equipSet, equippedIn, unequip, withItem, wornIn } from '../../../src/profile/inventory';
+import { categoryOfSlot, slotsInCategory } from '../../../src/profile/categories';
 
 const p = (skin: { id: string; parts: string[] }, inventory: string[]) => ({ skin, inventory });
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'lei'];
@@ -48,6 +49,35 @@ describe('equippedIn', () => {
     expect(equippedIn(s, 'headShape')).toBe('plain');
     expect(equippedIn(s, 'head-top')).toBe('cap:rot');
     expect(equippedIn(s, 'neck')).toBeNull();
+  });
+});
+
+describe('wornIn', () => {
+  it('counts the head shape as worn without hair', () => {
+    expect(wornIn({ id: 'spiky', parts: ['cap'] }, 'headShape')).toBe('spiky');
+    expect(wornIn({ id: 'bumps', parts: [] }, 'headShape')).toBe('bumps');
+    expect(wornIn({ id: 'spiky', parts: ['cap'] }, 'hair')).toBeNull();
+  });
+  it('counts no head shape as worn while hair is worn; hair and other slots stay worn', () => {
+    const skin = { id: 'bumps', parts: ['shorthair', 'cap'] };
+    expect(wornIn(skin, 'headShape')).toBeNull();
+    expect(wornIn(skin, 'hair')).toBe('shorthair');
+    expect(wornIn(skin, 'head-top')).toBe('cap');
+    expect(wornIn(skin, 'neck')).toBeNull();
+  });
+});
+
+describe('cosmetic categories', () => {
+  it('lists head shapes under hair, every other slot under its own name', () => {
+    expect(categoryOfSlot('headShape')).toBe('hair');
+    expect(categoryOfSlot('hair')).toBe('hair');
+    expect(categoryOfSlot('neck')).toBe('neck');
+  });
+  it('hair lists head shapes first, then hair styles; ball and colour list no slot', () => {
+    expect(slotsInCategory('hair')).toEqual(['headShape', 'hair']);
+    expect(slotsInCategory('eye-line')).toEqual(['eye-line']);
+    expect(slotsInCategory('ball')).toEqual([]);
+    expect(slotsInCategory('color')).toEqual([]);
   });
 });
 
