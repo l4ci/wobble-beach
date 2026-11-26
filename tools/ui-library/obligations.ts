@@ -567,7 +567,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
   kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'),
-  kase('settings-fullscreen', 'supported', 'active', 'unsupported'), kase('fullscreen-offer', 'shown', 'accepted', 'declined', 'unsupported', 'active'),
+  kase('settings-fullscreen', 'supported', 'active', 'unsupported', 'standalone-supported', 'standalone-unsupported'), kase('fullscreen-offer', 'shown', 'accepted', 'declined', 'unsupported', 'active', 'standalone-supported', 'standalone-unsupported'),
   kase('settings-input-bindings', ...BINDING_STATES),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),

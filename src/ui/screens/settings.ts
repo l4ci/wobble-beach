@@ -73,6 +73,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       </div>
       <div class="sect" id="s-display" role="tabpanel" aria-labelledby="settings-tab-display" hidden>
         <div class="row" id="r-fullscreen" hidden><span class="rl" id="l-fullscreen" data-i18n="screens.settings.fullscreen"></span><span class="swhost" id="c-fullscreen"></span></div>
+        <p id="fullscreen-home-hint" class="hint" data-i18n="screens.fullscreen.homeHint" hidden></p>
         <div id="fullscreen-status" class="hint" role="status" hidden></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.extras"></span><span class="chips" id="c-fx"></span></div>
       </div>
@@ -168,6 +169,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     renderBackLabel();
     renderTabs();
     $('r-fullscreen').hidden = !ctx.fullscreen?.supported;
+    $('fullscreen-home-hint').hidden = !ctx.fullscreen || ctx.fullscreen.supported || ctx.fullscreen.standalone;
     $('fullscreen-status').hidden = !fullscreenFailed || !ctx.fullscreen?.supported;
     $('fullscreen-status').textContent = fullscreenFailed ? t('screens.fullscreen.failed') : '';
     if (ctx.fullscreen?.supported) toggleSwitch($('c-fullscreen'), ctx.fullscreen.active, value => {

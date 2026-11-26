@@ -1,5 +1,6 @@
 /** Profil-, Shop-, Einstellungs- und Spielende-Screens samt gemeinsamer Bausteine (Eingabe-Chips, Slots, Toasts). */
 export const deScreens = {
+  "screens.fullscreen.homeHint": "Füge diese Seite zum Home-Bildschirm hinzu, um ohne Browserleisten zu spielen.",
   "screens.settings.fullscreen": "Vollbild",
   "screens.fullscreen.title": "Im Vollbild spielen?",
   "screens.fullscreen.body": "Blende die Browserleisten aus und nutze den ganzen Bildschirm. Du kannst Vollbild jederzeit in den Einstellungen beenden.",

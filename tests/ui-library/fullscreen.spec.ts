@@ -30,22 +30,27 @@ for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, 'settings-fullscreen', state, locale);
     if (state !== 'unsupported') await expect(page.locator('#c-fullscreen [role=switch]')).toBeVisible();
+    if (state === 'unsupported') {
+      await expect(page.locator('#fullscreen-home-hint')).toBeVisible();
+      if (locale === 'en' || locale === 'de') await page.screenshot({ path: test.info().outputPath(`settings-home-hint-${locale}-review.png`) });
+    }
     if (locale === 'en' && state === 'supported') await page.screenshot({ path: test.info().outputPath('settings-fullscreen-review.png') });
   });
   for (const state of ['shown', 'accepted', 'declined', 'unsupported', 'active']) test(`fullscreen offer ${state} verifies in ${locale}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await open(page, 'fullscreen-offer', state, locale);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    if (state === 'unsupported' || state === 'active') {
+    if (state === 'active') {
       await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
       expect(await page.locator('html').getAttribute('data-fullscreen-shown')).toBe('0');
       expect(await page.locator('html').getAttribute('data-fullscreen-requests')).toBe('0');
     }
-    if (state === 'shown') {
+    if (state === 'shown' || state === 'unsupported') {
       const box = (await page.locator('#fullscreen-offer').boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0); expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(320); expect(box.y + box.height).toBeLessThanOrEqual(568);
-      if (locale === 'en') await page.screenshot({ path: test.info().outputPath('fullscreen-offer-review.png') });
+      if (locale === 'en' && state === 'shown') await page.screenshot({ path: test.info().outputPath('fullscreen-offer-review.png') });
+      if ((locale === 'en' || locale === 'de') && state === 'unsupported') await page.screenshot({ path: test.info().outputPath(`fullscreen-home-hint-${locale}-review.png`) });
     }
   });
 }
@@ -80,3 +85,33 @@ test('fullscreen settings restores browser state and explains a denied request',
   await expect(page.locator('#c-fullscreen [role=switch]')).toHaveAttribute('aria-checked', 'false');
   await expect(page.locator('#fullscreen-status')).toHaveText('Could not change fullscreen. Try again in Settings.');
 });
+
+test('unsupported fullscreen shows a home-screen hint in settings and a one-time popup', async ({ page }) => {
+  await open(page, 'settings-fullscreen', 'unsupported', 'en', false);
+  await expect(page.locator('#fullscreen-home-hint')).toHaveText('Add this page to your home screen to play without the browser bars.');
+  await expect(page.locator('#c-fullscreen [role=switch]')).not.toBeVisible();
+  await open(page, 'fullscreen-offer', 'unsupported', 'en', false);
+  await expect(page.locator('#fullscreen-offer')).toBeVisible();
+  await expect(page.locator('#fullscreen-offer-body')).toHaveText('Add this page to your home screen to play without the browser bars.');
+  await expect(page.locator('#fullscreen-accept')).not.toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.evaluate(() => document.dispatchEvent(new Event('fixture-fullscreen-reopen')));
+  await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+  expect(await page.locator('html').getAttribute('data-fullscreen-shown')).toBe('1');
+  expect(await page.locator('html').getAttribute('data-fullscreen-requests')).toBe('0');
+});
+
+for (const id of ['settings-fullscreen', 'fullscreen-offer']) for (const state of ['standalone-supported', 'standalone-unsupported']) {
+  test(`fullscreen ${id} ${state} suppresses home-screen hints`, async ({ page }) => {
+    await open(page, id, state);
+    if (id === 'settings-fullscreen') {
+      await expect(page.locator('#fullscreen-home-hint')).not.toBeVisible();
+      if (state === 'standalone-supported') await expect(page.locator('#c-fullscreen [role=switch]')).toBeVisible();
+      else await expect(page.locator('#r-fullscreen')).not.toBeVisible();
+    } else {
+      await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+      expect(await page.locator('html').getAttribute('data-fullscreen-shown')).toBe('0');
+      expect(await page.locator('html').getAttribute('data-fullscreen-requests')).toBe('0');
+    }
+  });
+}

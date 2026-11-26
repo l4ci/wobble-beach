@@ -36,7 +36,7 @@ Das Zahnrad oben rechts öffnet die Einstellungen aus Hauptmenü, Spielauswahl, 
 
 Im pausierten lokalen Zweispieler- oder Turniermatch lässt sich das Eingabegerät für jeden Teilnehmer einzeln wählen. Bereits exklusiv belegte Geräte sind gesperrt. Die Wahl gilt für die Match-Plätze; gespeicherte Profilpräferenzen bleiben erhalten.
 
-Unter „Anzeige“ schaltet „Vollbild“ das Spiel bildschirmfüllend und wieder zurück. Unterstützt der Browser Vollbild für Webseiten, bietet das Hauptmenü es auf diesem Gerät einmal an. „Nein, danke“ und Escape schließen das Angebot; der Schalter bleibt erreichbar. Ohne Browser-Unterstützung erscheinen weder Angebot noch Schalter. Vollbild startet nur nach einem Klick oder Tipp. Escape oder eine Systemgeste können es wieder beenden; Spielstand und die bestehende Matchpause bleiben dabei erhalten.
+Unter „Anzeige“ schaltet „Vollbild“ das Spiel bildschirmfüllend und wieder zurück. Unterstützt der Browser Vollbild für Webseiten, bietet das Hauptmenü es auf diesem Gerät einmal an. „Nein, danke“ und Escape schließen das Angebot; der Schalter bleibt erreichbar. Ohne Browser-Unterstützung steht an seiner Stelle der Hinweis, die Seite zum Startbildschirm hinzuzufügen, um ohne Browserleisten zu spielen. Das Hauptmenü zeigt diesen Hinweis einmal; Schließen oder Escape merkt sich das Gerät wie beim Vollbildangebot. Läuft die Seite bereits vom Startbildschirm im Standalone- oder Vollbildmodus, entfallen Hinweis und Angebot. Der Vollbildschalter bleibt verfügbar, soweit der Browser ihn unterstützt. Vollbild startet nur nach einem Klick oder Tipp. Escape oder eine Systemgeste können es wieder beenden; Spielstand und die bestehende Matchpause bleiben dabei erhalten.
 
 ## News
 

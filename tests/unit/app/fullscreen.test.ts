@@ -3,17 +3,18 @@ import { createFullscreen } from '../../../src/app/fullscreen';
 import { KvRepository } from '../../../src/storage/kv-repository';
 import { defaultSettings } from '../../../src/storage/settings-codec';
 
-function fixture(prefixed = false) {
+function fixture(prefixed = false, displayMode = 'browser') {
   const events = new EventTarget();
   const root = {} as HTMLElement;
   const doc = Object.assign(events, {
+    defaultView: { matchMedia: (query: string) => ({ matches: query === `(display-mode: ${displayMode})` }), navigator: { standalone: displayMode === 'ios-standalone' } },
     documentElement: root, fullscreenEnabled: !prefixed, fullscreenElement: null as Element | null,
     webkitFullscreenEnabled: prefixed, webkitFullscreenElement: null as Element | null,
     exitFullscreen: vi.fn(async () => { doc.fullscreenElement = null; events.dispatchEvent(new Event('fullscreenchange')); }),
-    webkitExitFullscreen: vi.fn(() => { doc.webkitFullscreenElement = null; events.dispatchEvent(new Event('webkitfullscreenchange')); }),
+    webkitExitFullscreen: vi.fn(() => { setTimeout(() => { doc.webkitFullscreenElement = null; events.dispatchEvent(new Event('webkitfullscreenchange')); }, 0); }),
   });
   const request = vi.fn(async () => { doc.fullscreenElement = root; events.dispatchEvent(new Event('fullscreenchange')); });
-  const webkitRequest = vi.fn(() => { doc.webkitFullscreenElement = root; events.dispatchEvent(new Event('webkitfullscreenchange')); });
+  const webkitRequest = vi.fn(() => { setTimeout(() => { doc.webkitFullscreenElement = root; events.dispatchEvent(new Event('webkitfullscreenchange')); }, 0); });
   Object.assign(root, prefixed ? { webkitRequestFullscreen: webkitRequest } : { requestFullscreen: request });
   const data = new Map<string, string>();
   let queue = Promise.resolve();
@@ -54,12 +55,21 @@ describe('page fullscreen wrapper', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it('hides unsupported or policy-disabled fullscreen without attempting it', async () => {
+  it('leaves unsupported page fullscreen to the one-time hint without attempting the API', async () => {
     const f = fixture(); f.doc.fullscreenEnabled = false;
     expect(f.full.supported).toBe(false);
-    expect(f.full.offerDue).toBe(false);
+    expect(f.full.offerDue).toBe(true);
     expect(await f.full.setActive(true)).toBe(false);
     expect(f.request).not.toHaveBeenCalled();
+  });
+
+  it('remembers an unsupported browser hint with the same device marker', async () => {
+    const f = fixture(); f.doc.fullscreenEnabled = false;
+    f.full.shown();
+    expect(f.full.offerDue).toBe(false);
+    expect(f.settings.fullscreenOffered).toBe(true);
+    await f.repo.withWriteLock(async () => {});
+    expect(await f.repo.loadSettings()).toHaveProperty('fullscreenOffered', true);
   });
 
   it('supports prefixed page fullscreen without mistaking video-only support for page support', async () => {
@@ -72,6 +82,38 @@ describe('page fullscreen wrapper', () => {
     expect(f.doc.webkitExitFullscreen).toHaveBeenCalledOnce();
   });
 
+  it('settles prefixed browser errors and thrown calls without leaving a pending wait', async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture(true);
+      f.webkitRequest.mockImplementationOnce(() => { f.doc.dispatchEvent(new Event('webkitfullscreenerror')); });
+      expect(await f.full.setActive(true)).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+      f.webkitRequest.mockImplementationOnce(() => { throw new Error('blocked'); });
+      expect(await f.full.setActive(true)).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('bounds a missing prefixed browser event and allows a later explicit request', async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture(true);
+      f.webkitRequest.mockImplementationOnce(() => {});
+      let settled = false;
+      const pending = f.full.setActive(true).then(ok => { settled = true; return ok; });
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await pending).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+      const again = f.full.setActive(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await again).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('handles rejected and throwing requests, allowing a later explicit attempt', async () => {
     const f = fixture();
     f.request.mockRejectedValueOnce(new Error('permission denied'));
@@ -79,6 +121,14 @@ describe('page fullscreen wrapper', () => {
     expect(f.full.active).toBe(false);
     f.request.mockImplementationOnce(() => { throw new Error('blocked'); });
     expect(await f.full.setActive(true)).toBe(false);
+    expect(await f.full.setActive(true)).toBe(true);
+  });
+
+  it.each(['standalone', 'fullscreen', 'ios-standalone'])('suppresses the automatic offer in %s while retaining explicit fullscreen control', async displayMode => {
+    const f = fixture(false, displayMode);
+    expect(f.full.supported).toBe(true);
+    expect(f.full.offerDue).toBe(false);
+    expect(f.settings.fullscreenOffered).toBeUndefined(); // hiding the offer must not consume it for a later browser visit
     expect(await f.full.setActive(true)).toBe(true);
   });
 

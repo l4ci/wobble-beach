@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { openPlay } from './menu-entry';
+import { dismissFullscreenOffer, openPlay } from './menu-entry';
 
 async function seed(page: Page, offered: boolean) {
   await page.goto('/dist/index.html?wbdebug=1');
+  await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
   await page.evaluate(({ preset, offered }) => {
     localStorage.clear();
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
@@ -35,6 +36,22 @@ async function emulateFullscreen(page: Page, supported = true, reject = false) {
     };
   }, { supported, reject });
 }
+
+test('fullscreen menu helper waits for the offer decision before continuing @desktop @mobile', async ({ page }) => {
+  // Only the helper's DOM boundary: hold the app-owned decision until a later browser frame.
+  await page.setContent('<div id="m-step1"></div><dialog id="fullscreen-offer" data-offer-state="pending"><button id="fullscreen-decline">No</button></dialog>');
+  let finished = false;
+  const waiting = dismissFullscreenOffer(page).then(() => { finished = true; });
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  expect(finished, 'the helper cannot finish while the offer decision is pending').toBe(false);
+  await page.evaluate(() => {
+    const dialog = document.querySelector<HTMLDialogElement>('#fullscreen-offer')!;
+    document.getElementById('fullscreen-decline')!.addEventListener('click', () => { dialog.close(); dialog.dataset.offerState = 'settled'; });
+    dialog.showModal(); dialog.dataset.offerState = 'open';
+  });
+  await waiting;
+  await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+});
 
 test('fullscreen offer appears once, remembers No across reloads and keeps the settings control @desktop @mobile', async ({ page }) => {
   await emulateFullscreen(page);
@@ -75,14 +92,78 @@ test('fullscreen offer accepts a click and the same settings control exits and f
   await expect(control).toHaveAttribute('aria-checked', 'false');
 });
 
-test('unsupported page fullscreen shows neither offer nor settings control @desktop @mobile', async ({ page }) => {
+test('delayed prefixed fullscreen enters and exits without a false failure message @desktop @mobile', async ({ page }) => {
+  await page.addInitScript(() => {
+    let active: Element | null = null;
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: undefined });
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
+    Object.defineProperty(document, 'webkitFullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document, 'webkitFullscreenElement', { configurable: true, get: () => active });
+    Object.defineProperty(HTMLElement.prototype, 'webkitRequestFullscreen', { configurable: true, value(this: HTMLElement) {
+      setTimeout(() => { active = this; document.dispatchEvent(new Event('webkitfullscreenchange')); }, 0);
+    } });
+    Object.defineProperty(document, 'webkitExitFullscreen', { configurable: true, value() {
+      setTimeout(() => { active = null; document.dispatchEvent(new Event('webkitfullscreenchange')); }, 0);
+    } });
+  });
+  await seed(page, false);
+  await page.locator('#fullscreen-accept').click();
+  await page.locator('#settings-button').click();
+  await page.locator('#settings-tab-display').click();
+  const control = page.locator('#c-fullscreen [role=switch]');
+  await expect(control).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#fullscreen-status')).not.toBeVisible();
+  await expect(page.locator('#toast')).not.toContainText('Could not change fullscreen');
+  await control.click();
+  await expect(control).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#fullscreen-status')).not.toBeVisible();
+});
+
+test('unsupported page fullscreen shows a remembered one-time hint and the settings hint @desktop @mobile', async ({ page }) => {
   await emulateFullscreen(page, false);
   await seed(page, false);
+  await expect(page.locator('#fullscreen-offer')).toBeVisible();
+  await expect(page.locator('#fullscreen-offer-body')).toContainText('home screen');
+  await expect(page.locator('#fullscreen-accept')).toBeHidden();
+  await page.locator('#fullscreen-decline').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).fullscreenOffered)).toBe(true);
+  await page.reload();
+  await expect(page.locator('#fullscreen-offer')).toHaveAttribute('data-offer-state', 'settled');
   await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
   await page.locator('#settings-button').click();
   await page.locator('#settings-tab-display').click();
   await expect(page.locator('#r-fullscreen')).not.toBeVisible();
+  await expect(page.locator('#fullscreen-home-hint')).toBeVisible();
+  await expect(page.locator('#fullscreen-home-hint')).toContainText('home screen');
 });
+
+for (const mode of ['standalone', 'fullscreen', 'ios-standalone']) {
+  for (const supported of [false, true]) test(`fullscreen ${mode} suppresses offer and hint, supported toggle ${supported} @desktop @mobile`, async ({ page }) => {
+    await emulateFullscreen(page, supported);
+    await page.addInitScript(mode => {
+      const native = matchMedia.bind(window);
+      window.matchMedia = query => {
+        const result = native(query);
+        if (query === '(display-mode: standalone)' || query === '(display-mode: fullscreen)') Object.defineProperty(result, 'matches', { value: query === `(display-mode: ${mode})` });
+        return result;
+      };
+      Object.defineProperty(navigator, 'standalone', { configurable: true, value: mode === 'ios-standalone' });
+    }, mode);
+    await seed(page, false);
+    await expect(page.locator('#fullscreen-offer')).toHaveAttribute('data-offer-state', 'settled');
+    await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).fullscreenOffered)).toBeUndefined();
+    await page.locator('#settings-button').click();
+    await page.locator('#settings-tab-display').click();
+    await expect(page.locator('#fullscreen-home-hint')).not.toBeVisible();
+    if (supported) {
+      const control = page.locator('#c-fullscreen [role=switch]');
+      await expect(control).toBeVisible();
+      await control.click();
+      await expect(control).toHaveAttribute('aria-checked', 'true');
+    } else await expect(page.locator('#r-fullscreen')).not.toBeVisible();
+  });
+}
 
 test('a refused fullscreen request keeps the control off and usable @desktop @mobile', async ({ page }) => {
   await emulateFullscreen(page, true, true);

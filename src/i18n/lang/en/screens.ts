@@ -2,6 +2,7 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const enScreens = {
+  "screens.fullscreen.homeHint": "Add this page to your home screen to play without the browser bars.",
   "screens.settings.fullscreen": "Fullscreen",
   "screens.fullscreen.title": "Play in fullscreen?",
   "screens.fullscreen.body": "Hide the browser bars and use the whole screen. You can leave fullscreen in Settings at any time.",

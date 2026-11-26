@@ -2,6 +2,7 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const esScreens = {
+  "screens.fullscreen.homeHint": "Añade esta página a la pantalla de inicio para jugar sin las barras del navegador.",
   "screens.settings.fullscreen": "Pantalla completa",
   "screens.fullscreen.title": "¿Jugar a pantalla completa?",
   "screens.fullscreen.body": "Oculta las barras del navegador y usa toda la pantalla. Puedes salir de la pantalla completa en Ajustes cuando quieras.",

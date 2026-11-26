@@ -14,6 +14,8 @@ interface FullscreenDeps {
   repository: LockableSaveRepository;
 }
 
+const WEBKIT_FULLSCREEN_WAIT_MS = 5_000;
+
 /** One page-fullscreen boundary. The browser owns active state; nothing here changes the game or its input. */
 export function createFullscreen(d: FullscreenDeps): FullscreenUi {
   const doc = d.document as PageDocument, root = doc.documentElement as PageElement;
@@ -21,15 +23,43 @@ export function createFullscreen(d: FullscreenDeps): FullscreenUi {
   const supported = () => standard() ? doc.fullscreenEnabled === true
     : doc.webkitFullscreenEnabled === true && typeof root.webkitRequestFullscreen === 'function' && typeof doc.webkitExitFullscreen === 'function';
   const active = () => !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+  const standalone = (): boolean => {
+    const browser = doc.defaultView;
+    return browser?.matchMedia?.('(display-mode: standalone)').matches === true
+      || browser?.matchMedia?.('(display-mode: fullscreen)').matches === true
+      || (browser?.navigator as (Navigator & { standalone?: boolean }) | undefined)?.standalone === true;
+  };
   let offered = false, pending = false;
   const listeners = new Set<() => void>();
   const changed = (): void => { for (const fn of listeners) fn(); };
+  function changePrefixed(wanted: boolean, request: () => Promise<void> | void): Promise<boolean> {
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = (ok: boolean): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        doc.removeEventListener('webkitfullscreenchange', onChange);
+        doc.removeEventListener('webkitfullscreenerror', onError);
+        resolve(ok);
+      };
+      const onChange = (): void => finish(active() === wanted);
+      const onError = (): void => finish(false);
+      const timer = setTimeout(onError, WEBKIT_FULLSCREEN_WAIT_MS);
+      doc.addEventListener('webkitfullscreenchange', onChange);
+      doc.addEventListener('webkitfullscreenerror', onError);
+      // Old WebKit returns void and publishes the element later. Listen before invoking it, still inside the click.
+      try { void Promise.resolve(request()).catch(onError); }
+      catch { onError(); }
+    });
+  }
   return {
     get supported() { return supported(); },
     get active() { return active(); },
-    get offerDue() { return supported() && !active() && !offered && !d.settings.fullscreenOffered; },
+    get standalone() { return standalone(); },
+    get offerDue() { return !standalone() && !active() && !offered && !d.settings.fullscreenOffered; },
     shown() {
-      if (offered || d.settings.fullscreenOffered || !supported()) return;
+      if (offered || d.settings.fullscreenOffered || standalone()) return;
       offered = true;
       d.settings.fullscreenOffered = true;
       // A menu visit must not save live match-resolved devices, colours or tournament drafts.
@@ -44,12 +74,10 @@ export function createFullscreen(d: FullscreenDeps): FullscreenUi {
       if (wanted === active()) return true;
       pending = true;
       try {
+        if (!standard()) return await changePrefixed(wanted, () => wanted ? root.webkitRequestFullscreen!() : doc.webkitExitFullscreen!());
         // Do not await storage, scheduling or anything else before the browser call: retain the click's activation.
-        if (wanted) {
-          if (standard()) await root.requestFullscreen();
-          else await root.webkitRequestFullscreen!();
-        } else if (standard()) await doc.exitFullscreen();
-        else await doc.webkitExitFullscreen!();
+        if (wanted) await root.requestFullscreen();
+        else await doc.exitFullscreen();
         return active() === wanted;
       } catch { return false; }
       finally { pending = false; changed(); }

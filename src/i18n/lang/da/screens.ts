@@ -2,6 +2,7 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const daScreens = {
+  "screens.fullscreen.homeHint": "Føj denne side til din hjemmeskærm for at spille uden browserens værktøjslinjer.",
   "screens.settings.fullscreen": "Fuld skærm",
   "screens.fullscreen.title": "Spil i fuld skærm?",
   "screens.fullscreen.body": "Skjul browserens værktøjslinjer, og brug hele skærmen. Du kan altid forlade fuld skærm i Indstillinger.",

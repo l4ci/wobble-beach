@@ -2,6 +2,7 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const frScreens = {
+  "screens.fullscreen.homeHint": "Ajoute cette page à l’écran d’accueil pour jouer sans les barres du navigateur.",
   "screens.settings.fullscreen": "Plein écran",
   "screens.fullscreen.title": "Jouer en plein écran ?",
   "screens.fullscreen.body": "Masque les barres du navigateur et utilise tout l’écran. Tu peux quitter le plein écran dans les Paramètres à tout moment.",

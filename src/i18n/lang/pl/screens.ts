@@ -2,6 +2,7 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const plScreens = {
+  "screens.fullscreen.homeHint": "Dodaj tę stronę do ekranu głównego, aby grać bez pasków przeglądarki.",
   "screens.settings.fullscreen": "Pełny ekran",
   "screens.fullscreen.title": "Grać na pełnym ekranie?",
   "screens.fullscreen.body": "Ukryj paski przeglądarki i wykorzystaj cały ekran. Możesz wyłączyć pełny ekran w Ustawieniach w dowolnej chwili.",
