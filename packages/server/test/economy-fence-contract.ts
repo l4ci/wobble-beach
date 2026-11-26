@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi, type MockInstance } from 'vitest';
 import { newProfileStats, type AccountCollection } from '@wobble/shared';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { buildApp, type AppDeps } from '../src/app';
@@ -7,7 +7,7 @@ import type { AuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import type { LedgerBalance, LedgerEntry } from '../src/ledger';
 import type { DocStore } from '../src/store';
-import type { CutoverEpoch } from '../src/economy-cutover-seam';
+import type { CutoverEpoch } from '../src/economy-cutover';
 import { contractSuite } from './contract-guard';
 
 /**
@@ -31,8 +31,11 @@ async function fixture() {
   let token = '';
   const base = { store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'),
     auth: { store: auth, policy: loadAuthPolicy({}), mailer: { async sendLogin(_email: string, link: string) { token = link.split('=')[1]!.split('&')[0]!; } } } } satisfies AppDeps;
-  const appWith = async (live: boolean, epoch: CutoverEpoch | null = OPEN): Promise<App> => {
-    const app = await buildApp({ ...base, matches: { enabled: true, economyLive: live, sweepMs: 0 }, economyCutover: { epoch: async () => epoch } });
+  let stub: MockInstance | undefined;
+  /** `epoch` stubs `store.cutover.epoch` for every app of this fixture; `'real'` reads the epoch T1 opened (`store.cutover.open`). */
+  const appWith = async (live: boolean, epoch: CutoverEpoch | null | 'real' = OPEN): Promise<App> => {
+    stub?.mockRestore(); stub = epoch === 'real' ? undefined : vi.spyOn(store.cutover, 'epoch').mockResolvedValue(epoch);
+    const app = await buildApp({ ...base, matches: { enabled: true, economyLive: live, sweepMs: 0 } });
     apps.push(app); return app;
   };
   const first = await appWith(false);
@@ -122,6 +125,20 @@ contractSuite(`1516 ${name} economy fence while live`, () => {
     expect(read.account.revision).toBe(2);
   });
 
+  it('with the epoch T1 really opened, a write stores the opening the stored save gave, not the gold it sends', async () => {
+    const f = await fixture();
+    const dark = await f.appWith(false);
+    expect((await select(dark, f.headers, docs('A', { gold: 500, goldEarned: 600, xp: 40 }, ['ball:logo', 'ball:white', 'ball:swirl']))).json()).toMatchObject({ revision: 1 });
+    expect(await f.store.cutover.open(100)).toMatchObject({ epoch: 1, opened: 1 });
+    const app = await f.appWith(true, 'real');
+    const res = await write(app, f.headers, docs('A', { gold: 999999, goldEarned: 999999, xp: 9000, games: 3 }), 1);
+    expect(res.statusCode).toBe(200);
+    const reply = res.json() as { collection: AccountCollection; economy: string };
+    expect(reply.economy).toBe('live');
+    expect(doc(reply.collection, 'stats:A')).toMatchObject({ gold: 500, goldEarned: 600, xp: 40, games: 3 });
+    expect(doc(reply.collection, 'profile:A').inventory).toContain('ball:swirl');
+  });
+
   it('plausibility and growth checks see the fenced document: protected values as sent are ignored, other fields are still checked', async () => {
     const f = await fixture(); await f.fundA(); const app = await f.appWith(true);
     // gold above goldEarned and a jump past the daily growth limit, both only in protected fields: fenced, not refused.
@@ -155,7 +172,7 @@ contractSuite(`1516 ${name} not live: saves behave as /v3 does today`, () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  for (const [name, live, epoch] of [['env unset', false, OPEN], ['env set, no epoch', true, null], ['env set, epoch closed', true, { ...OPEN, closedAt: 70 }]] as const) {
+  for (const [name, live, epoch] of [['env unset', false, OPEN], ['env set, no open epoch', true, null]] as const) {
     it(`${name}: /v3 and /v4 store protected fields as sent and reply economy shadow`, async () => {
       const f = await fixture(); await f.fundA(); const app = await f.appWith(live, epoch);
       const sel = await select(app, f.headers, docs('A', { gold: 10, goldEarned: 10 }), 'local', 0, '/v3');

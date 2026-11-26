@@ -18,7 +18,7 @@ beforeAll(async () => {
 afterAll(async () => { await pool?.end(); await admin?.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await admin?.end(); });
 
 economyFenceContract('PostgreSQL', async () => {
-  await pool.query('TRUNCATE accounts, devices, account_login_grants CASCADE');
+  await pool.query('TRUNCATE accounts, devices, account_login_grants, economy_epochs CASCADE');
   return { store: pgStore(pool), auth: pgAuthStore(pool),
     async fund(accountId, profileId, entries, b) {
       for (const e of entries) await pool.query('INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',

@@ -2,7 +2,7 @@ import { ROUTES, normalizeCurrentCollection, parseKnown, previousSavePath, type 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { ACCOUNT_BODY_BYTES, AccountSaveError, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof, type SaveFence } from '../account-save-store';
-import { economyLive } from '../economy-cutover-seam';
+import { economyLive } from '../economy-cutover';
 import { fenceCollection, profileIdsOf, profileViews, viewsOf, type ProfileView } from '../economy-fence';
 import { authenticate } from '../http/auth';
 import { QuotaError } from '../store';
