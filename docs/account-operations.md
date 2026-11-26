@@ -124,19 +124,19 @@ Alle am 2026-11-25 entschieden (Entscheidungskommentare auf #1347 und #1521).
 
 - **Q6** Späte Zeilen nach einer Rücknahme: Nach 24 h schreibt ein Betreiberbefehl ihr Gold und ihre XP in die Spielstände: `economy-report.mjs --write-late` (T6, PR #1543). Ein zweiter Lauf schreibt nichts mehr (R5).
 - **Q7** Zweite Umstellung nach einer Rücknahme: erlaubt, aber erst mit einer Basislinie der Erfolge je Epoche. Die wird erst gebaut, wenn eine Rücknahme wirklich passiert. Jetzt gibt es nur Epoche 1 (R6).
-- **Q9** Berichtsfenster: 1 Tag. Die Basislinie entsteht beim Deployment von T4; der Bericht läuft nach 1 Tag Spiel, danach darf der Schalter folgen. Preis dieser Wahl: wenige Matches in den Daten, ein seltener Buchungsfehler kann unentdeckt bleiben.
+- **Q9** Berichtsfenster: keine feste Wartezeit (ersetzt am 2026-11-26 die frühere Entscheidung „1 Tag“; Entscheidung auf #1347). Die Basislinie entsteht nach dem Deployment von T4; der Schalter darf folgen, sobald die übrigen Schritte erledigt sind. Der Bericht läuft trotzdem einmal auf Produktion, und der Maintainer gibt auf seine `unexplained`-Zeilen das Go (Schritt 9). Preis dieser Wahl: Der Bericht enthält sehr wenige Matches, ein seltener Buchungsfehler kann unentdeckt bleiben.
 - **Q10** Probe-Wiederherstellung: auf Eve in Wegwerf-Containern, mit Kopien von Dump und Journal. Produktionsdaten verlassen Eve dafür nicht; das Produktionsvolume und das echte Journal werden nie eingehängt (Schritt 8).
 - **Q11** Sicherung vor dem Schalter: ein geprüfter Dump und eine Kopie des Löschjournals, beide auch außerhalb von Eve, von Hand nach diesem Runbook (Schritt 3 bis 5). Beide Kopien werden innerhalb von 14 Tagen von Hand gelöscht, wie #1378 es für Dumps mit gelöschten Konten verlangt. Danach ist keine Rücknahme per Restore mehr möglich, die Rücknahme per Zurückschreiben (T6) schon. #771 bleibt geparkt. Die Löschbefehle stehen im Abschnitt „Kopien löschen (Q11)“ unten.
 - **Q12** Profile, die beim Schalter nur auf einem Gerät liegen (nie synchronisiert), beginnen neu, wie angekündigt.
 - **#1529 (b)** Levelbelohnungen über den Schalter: Der Client gewährt den Meilensteingegenstand (Level 5, 10, 15 und 20). Der Zaun des Servers behält einen gesendeten Meilensteingegenstand nur bis zum Level aus den Server-XP. Keine Migration. Hingenommen: Ein veränderter Client bekommt höchstens diese vier Kosmetikteile für Level, die er auf dem Server erreicht hat, auch außerhalb der Saison. Den Zaun liefert #1529, die Clientseite T9 (#1533). Beide müssen vor dem Schalter deployt sein (Prüfung 4).
 
-### Vorlauf: Basislinie mindestens 1 Tag vorher
+### Vorlauf: Basislinie vor dem Umstellungstag
 
 Das Deployment von T4 ist ein eigenes, früheres Deployment, nicht Schritt 6 am Umstellungstag.
 
 - **V1** T4 deployen: `deploy/deploy.sh`. Gut: Exit-Code 0, Release-Prüfung wie in Schritt 6. Stopp: bei jedem anderen Exit-Code.
 - **V2** Basislinie schreiben (T4, PR #1536): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --baseline`. Gut: Exit-Code 0 und `economy-report baseline: <n> profiles stored, <k> kept from an earlier run` mit `n` größer 0 beim ersten Lauf. Ein späterer Lauf behält jede gespeicherte Zeile und ergänzt nur neue Profile; das Vergleichsfenster beginnt beim ersten Lauf. Stopp: bei `economy-report failed: …`; ohne Basislinie gibt es keinen Bericht.
-- **V3** Mindestens 1 Tag Spiel abwarten (Q9). Der Umstellungstag beginnt frühestens 24 h nach V2. Schritt 6 schreibt keine neue Basislinie.
+- **V3** Keine Mindestwartezeit (Q9). Der Umstellungstag darf direkt nach V2 beginnen. Je länger zwischen V2 und Schritt 9 gespielt wird, desto mehr Matches enthält der Bericht. Schritt 6 schreibt keine neue Basislinie.
 
 ### Betreiberprüfungen
 
@@ -157,7 +157,7 @@ Kein PR beweist diese Punkte. Jede Prüfung nennt, wann sie läuft. Jede Prüfun
    Danach: `gh issue view 1529 --json state -q .state` und dasselbe für #1530. Gut: `CLOSED` für beide (Nacharbeiten aus den Reviews von #1524 und #1527).
 5. Vor Schritt 9: die Basislinie des Berichts prüfen (Tabelle aus Migration 035, T4).
    `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc "SELECT count(*), to_timestamp(min(taken_at) / 1000) FROM economy_report_baselines"`
-   Gut: Anzahl größer 0, der Zeitpunkt liegt mindestens 1 Tag zurück (Q9, V2). `taken_at` speichert Millisekunden, daher die Division.
+   Gut: Anzahl größer 0, der Zeitpunkt liegt vor Schritt 6 (V2). `taken_at` speichert Millisekunden, daher die Division.
 6. Vor Schritt 3: prüfen, dass das Löschjournal eine reguläre Datei ist.
    `docker compose -f deploy/docker-compose.yml exec -T api sh -c 'test -f /var/lib/wobble-deletions/journal.jsonl && echo regular'`
    Gut: `regular`. Stopp bei jeder anderen Ausgabe. Das Journal nie neu initialisieren, keine leere Ersatzdatei anlegen.
@@ -179,8 +179,8 @@ Kein PR beweist diese Punkte. Jede Prüfung nennt, wann sie läuft. Jede Prüfun
 
 Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute Ergebnis und wann zu stoppen ist. Nach einem Stopp nicht weitermachen; den Maintainer fragen.
 
-1. **Termin und Ankündigung.** Der Maintainer nennt das Datum. Die Ankündigung „letzter Sync vor der Umstellung“ ist veröffentlicht. V3 ist erfüllt. Betreiberprüfungen 6 bis 8 sind grün.
-   Stopp: ohne Datum, ohne Ankündigung oder wenn V2 weniger als 24 h zurückliegt.
+1. **Termin und Ankündigung.** Der Maintainer nennt das Datum. Die Ankündigung „letzter Sync vor der Umstellung“ ist veröffentlicht. V2 ist erledigt. Betreiberprüfungen 6 bis 8 sind grün.
+   Stopp: ohne Datum, ohne Ankündigung oder ohne Basislinie aus V2.
 
 2. **Zeitstempel und Sicherungsordner festlegen** (in derselben Shell bis Schritt 10):
    `B=/srv/wobble-beach/backups; TS=$(date -u +%Y%m%dT%H%M%SZ); umask 077`
@@ -210,7 +210,7 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
 
 7. **Betreiberprüfungen 1 bis 4, 7, 9 und 10** ausführen. Stopp: bei einem falschen Ergebnis.
 
-8. **Probe-Wiederherstellung auf Eve (Q10).** Mit dem Image aus Schritt 6, nie mit einem Image von Hand bauen (das verliert Rollback-Images, #1392). Die Probe verwendet eine **Kopie** des Journals, nie das Volume `wobble-beach_deletions`: Der Start hängt offene Löschungen an das Journal an. Das Kennwort `rehearsal` ist ein Wegwerfwert. Alle Unterschritte sind nicht auf Eve geprüft.
+8. **Probe-Wiederherstellung auf Eve (Q10).** Mit dem Image aus Schritt 6, nie mit einem Image von Hand bauen (das verliert Rollback-Images, #1392). Die Probe verwendet eine **Kopie** des Journals, nie das Volume `wobble-beach_deletions`: Der Start hängt offene Löschungen an das Journal an. Das Kennwort `rehearsal` ist ein Wegwerfwert. Die Probe lief am 2026-11-26 auf Eve mit dem Image von 2da18b1bf (Entscheidungskommentar auf #1347): Jeder Unterschritt gab das gute Ergebnis, keiner musste geändert werden (`n` = 2 Profile, `m` = 1 Spielstand). Nicht geprobt sind ein gescheitertes Schließen, der Ausweg in R4 und `--write-late` mit echten späten Zeilen.
    1. Internes Netz anlegen: `docker network create --internal wobble-rehearsal`
    2. Wegwerf-Datenbank starten, mit demselben Image wie `db` in `deploy/docker-compose.yml`: `docker run -d --name wobble-rehearsal-db --network wobble-rehearsal -e POSTGRES_USER=wobble -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB=wobble postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139`. Ändert sich der Digest in der Compose-Datei, diesen übernehmen.
    3. Warten, bis sie bereit ist: `docker exec wobble-rehearsal-db pg_isready -U wobble -d wobble`. Gut: `accepting connections`.
@@ -220,7 +220,7 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
    7. Profile im Dump zählen: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -tAc "SELECT count(*) FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' LIKE 'profile:%' AND jsonb_typeof(d->'body') <> 'null'"`. Die Zahl als `n` notieren.
    8. Eine API mit Schalter starten, ohne veröffentlichten Port: `docker run -d --name wobble-rehearsal-api --network wobble-rehearsal -e DATABASE_URL=postgres://wobble:rehearsal@wobble-rehearsal-db:5432/wobble -e DELETION_JOURNAL_PATH=/var/lib/wobble-deletions/journal.jsonl -e MATCH_VERIFY=1 -e ECONOMY_LIVE=1 -v wobble-rehearsal-journal:/var/lib/wobble-deletions wobble-beach-api:latest`
    9. Das Log lesen: `docker logs wobble-rehearsal-api 2>&1 | grep -E 'economy|cloud and accounts locked'`. Gut: `economy opened: epoch 1, <n> profiles` mit `n` aus Unterschritt 7 (T1, PR #1527) und keine Zeile `cloud and accounts locked`. Stopp: bei einer anderen Zahl, bei `economy opening failed: …` oder bei einer Sperre.
-   10. Drei Profile stichprobenartig vergleichen: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -c "SELECT o.profile_id, o.gold, o.xp, d->'body'->>'gold' AS save_gold, d->'body'->>'xp' AS save_xp FROM economy_openings o JOIN account_collections c ON c.account_id = o.account_id CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' = 'stats:' || o.profile_id ORDER BY random() LIMIT 3"`. Gut: `gold` gleich `save_gold`, `xp` gleich `save_xp` (ein fehlender Wert im Spielstand zählt als 0). Tabelle aus Migration 037 (T1); die Lage von Gold und XP im Dokument `stats:<id>` ist aus `packages/server/src/ledger.ts` abgeleitet, nicht an Produktionsdaten geprüft. Stopp: bei einer Abweichung.
+   10. Drei Profile stichprobenartig vergleichen: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -c "SELECT o.profile_id, o.gold, o.xp, d->'body'->>'gold' AS save_gold, d->'body'->>'xp' AS save_xp FROM economy_openings o JOIN account_collections c ON c.account_id = o.account_id CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' = 'stats:' || o.profile_id ORDER BY random() LIMIT 3"`. Gut: `gold` gleich `save_gold`, `xp` gleich `save_xp` (ein fehlender Wert im Spielstand zählt als 0). Tabelle aus Migration 037 (T1); Gold und XP liegen im Dokument `stats:<id>`, so auch in der Probe am 2026-11-26. Ein Profil ohne Dokument `stats:<id>` ergibt keine Zeile in diesem Vergleich; weniger als drei Zeilen sind dann kein Fehler. Stopp: bei einer Abweichung.
    11. Die Probe-API ohne Schalter neu starten: `docker rm -f wobble-rehearsal-api`, dann derselbe Befehl wie in Unterschritt 8 ohne `-e ECONOMY_LIVE=1`.
    12. Das Log lesen: `docker logs wobble-rehearsal-api 2>&1 | grep economy`. Gut: `economy closed: epoch 1, <m> saves written back`. `m` zählt Spielstände (Konten mit mindestens einem Profil), nicht Profile; `m` ist größer 0 und höchstens `n` aus Unterschritt 7. Stopp: bei `economy closing failed: …` oder ohne diese Zeile. Die Probe-API hat keine Neustart-Regel: Sie beendet sich dann mit Exit-Code 1 und bleibt aus (`docker inspect -f '{{.State.ExitCode}}' wobble-rehearsal-api` zeigt `1`). Aufräumen und den Fehler im Issue notieren.
    13. Aufräumen: `docker rm -f -v wobble-rehearsal-api wobble-rehearsal-db && docker volume rm wobble-rehearsal-journal && docker network rm wobble-rehearsal`. Gut: `docker ps -a --filter name=wobble-rehearsal -q` gibt nichts aus.
@@ -229,7 +229,7 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
 9. **Abgleichsbericht auf Produktion** (T4, PR #1536). Erst Betreiberprüfungen 5 und 11.
    `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs`
    Dann dieselben Zeilen als Datei: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --json > "$B/cutover-$TS-report.json"` (Modus 600 durch `umask 077` aus Schritt 2).
-   Gut: Exit-Code 0 und die Zusammenfassung `economy-report: <n> profiles compared since <Zeitpunkt>; <d> differ in <r> rows (labels: …).` Der Zeitpunkt ist der aus Prüfung 5. Die Markierungen erklärt der Abschnitt „Abgleichbericht vor der Umstellung auf die Serverwirtschaft“ oben. `quest-gap` und `achievement-gap` sind erwartet: Vor dem Schalter sendet der Client keine Einlösungen an den Server. `held` ist nur ein Hinweis: Das gehaltene Gold zählt in `server`, allein erzeugt es keine Zeile. Meilensteingegenstände der Level gewährt der Client selbst (#1529 (b)); sie zählen beim Inventar in `server` wie Käufe. Stopp: bei `economy-report: no baseline yet`; zurück zu V2, der Termin verschiebt sich um 1 Tag.
+   Gut: Exit-Code 0 und die Zusammenfassung `economy-report: <n> profiles compared since <Zeitpunkt>; <d> differ in <r> rows (labels: …).` Der Zeitpunkt ist der aus Prüfung 5. Die Markierungen erklärt der Abschnitt „Abgleichbericht vor der Umstellung auf die Serverwirtschaft“ oben. `quest-gap` und `achievement-gap` sind erwartet: Vor dem Schalter sendet der Client keine Einlösungen an den Server. `held` ist nur ein Hinweis: Das gehaltene Gold zählt in `server`, allein erzeugt es keine Zeile. Meilensteingegenstände der Level gewährt der Client selbst (#1529 (b)); sie zählen beim Inventar in `server` wie Käufe. Stopp: bei `economy-report: no baseline yet`; zurück zu V2, dann Schritt 9 wiederholen. Wenige Zeilen sind kein Grund zum Stopp: Der Bericht enthält sehr wenige Matches (Q9).
    Der Maintainer liest die Zeilen mit `unexplained` und sagt Go oder No-Go. Stopp: ohne ausdrückliches Go.
 
 10. **Sicherung von `deploy/.env`.**
