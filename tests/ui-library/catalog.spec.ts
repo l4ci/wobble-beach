@@ -921,3 +921,19 @@ for (const [locale, dict] of Object.entries({ de, en, es, it: itLang, pl, fr, tr
     });
   }
 }
+
+test('start wait: while a live start waits for its ticket the layer takes every click and key (#1540)', async ({ page }) => {
+  for (const state of ['waiting', 'input-blocked']) await openVerifiedFrame(page, 'feedback-start-wait', state);
+  const covered = await page.evaluate(() => {
+    const b = document.querySelector('#fb-wait-start')!.getBoundingClientRect();
+    return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('#start-wait');
+  });
+  expect(covered, 'a click on the start button lands on the layer').toBe(true);
+  const seen = await page.evaluate(() => {
+    let n = 0;
+    addEventListener('keydown', () => { n++; });
+    for (const key of ['Escape', 'Enter', ' ']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    return n;
+  });
+  expect(seen, 'Escape, Enter and Space reach no handler').toBe(0);
+});

@@ -26,3 +26,7 @@
 /* In-Game: abgedunkelte Szene mit dem Spinner; fängt keine Klicks ab, die Zurück-Taste darunter bleibt erreichbar */
 .ws-overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(29,35,64,.45);pointer-events:none}
 .ws-overlay[hidden]{display:none}
+/* Start-Wartezeit (#1540): fängt jeden Klick ab, solange ein Live-Start auf sein Ticket wartet; Abdunkeln und Ball erst nach einem Moment, eine schnelle Antwort zeigt nichts */
+.ws-wait{z-index:9000;pointer-events:auto;cursor:progress;animation:ws-wait-in .2s ease-out .35s both}
+@keyframes ws-wait-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ws-wait{animation-duration:.01s}}

@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { createFxState } from '../../../src/fx/state';
+import { MATCH_LOG_TICKS } from '@wobble/shared/protocol';
+import type { EconomyReply } from '@wobble/shared/protocol';
+import { DECLARED } from '../../../packages/server/test/match-http';
+import { createAppState } from '../../../src/game/state';
+import * as G from '../../../src/game/session';
+import { ruleInputs, tickGame, gameOver, type SessionDeps } from '../../../src/game/session';
+import { createSessionFacade } from '../../../src/app/session-facade';
+import { effectiveBotLevel } from '../../../src/game/weekly-event';
+import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { mathRng, seededRng } from '../../../src/sim/rng';
+import { quantDrag } from '../../../src/sim/input-grid';
+import { createLocalTickets, SPARE_MAX_AGE_MS } from '../../../src/app/local-tickets';
+import { economyRig } from './economy-rig';
+
+// #1540: with the economy live, a signed-in bot match that starts without a ticket pays nothing: the client keeps gold and XP
+// (the award guard, economy-guard.test.ts) and the server books no row. On main the first match after loading and a start after a
+// long menu stay had no ticket (AC-1: server gold 0 -> 0, xp 0 -> 0, no ledger row). These play whole matches through the real
+// session facade and session code against the real server and read what the server booked.
+const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+const noop = () => {};
+
+async function liveRig() {
+  const r = await economyRig({ economyLive: true });
+  const a = await r.account('live', 'p1');
+  const logs: string[] = [];
+  const tickets = createLocalTickets({ client: r.client(a), now: r.now, declared: () => DECLARED, account: () => a.id, log: { info: l => logs.push(l), warn: l => logs.push(l) } });
+  const rng = seededRng(7), state = createAppState({ createFxState, rng }), s = state.session;
+  s.mode = 'bot'; s.level = 1; s.streaks[1] = { cur: 0, best: 0 }; s.devs = ['wasd', 'arrows']; s.match.frame = 4321;
+  const ended: string[] = [];
+  let over = 0;
+  const deps: SessionDeps = {
+    rng, profileOf: () => null, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
+    openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
+    ticketEnded: end => { r.advance(Math.ceil(end.frames.length / 60 * 1000) + 1_000); ended.push(end.id); tickets.ended(end); },
+  };
+  const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
+    blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
+    hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
+    buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
+    onGameOver: winner => { over++; gameOver(state, winner, s.match.stats, deps); }, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
+  const req = () => ({ mode: 'bot' as const, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles: ['p1', null] as [string, null] });
+  const offline: number[] = [];
+  const facade = createSessionFacade({
+    app: state, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
+    tickets, seatProfile: i => (i === 0 ? { id: 'p1' } : null) as never, live: () => true, offlineStart: () => { offline.push(s.matchIdentity); },
+  });
+  /** Starts a match with `begin` (the facade: it may wait for its ticket), plays it to game over; returns the ticket ids whose logs went up. */
+  async function play(begin: () => void): Promise<string[]> {
+    const before = over, from = ended.length, identity = s.matchIdentity;
+    begin();
+    await tickets.pending(); await new Promise(r => setTimeout(r, 0));
+    expect(s.matchIdentity, 'the match started').toBe(identity + 1);
+    for (let ticks = 0; over === before && ticks < MATCH_LOG_TICKS; ticks++) {
+      tickGame(state, { rng: mathRng, controls: () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y < 400 }, idle], updateDecor: noop, sinks });
+    }
+    expect(over, 'the match reached game over').toBe(before + 1);
+    await tickets.flush();
+    return ended.slice(from);
+  }
+  /** What the server holds for p1: the numbers a live profile shows. */
+  const view = async () => (await r.app.inject({ method: 'GET', url: r.economyUrl('p1'), headers: a.headers })).json() as EconomyReply;
+  const matchRows = async () => (await r.ledgerRows(a)).filter(e => e.source === 'match');
+  return { r, tickets, req, play, view, matchRows, s, facade, offline };
+}
+
+describe('#1540: a live, signed-in bot match plays on a server ticket', () => {
+  it('the first match after loading waits for its ticket and the server pays it; so does the rematch', async () => {
+    const t = await liveRig();
+    const start = await t.view() as { live: true; gold: number; xp: number };
+    expect(start).toMatchObject({ live: true, gold: 0, xp: 0 });
+
+    const first = await t.play(() => t.facade.startMatch());
+    expect(first, 'the log of the first match goes up').toHaveLength(1);
+    expect(await t.matchRows()).toHaveLength(1);
+    const afterFirst = await t.view() as { gold: number; xp: number };
+    expect(afterFirst.gold).toBeGreaterThan(start.gold); expect(afterFirst.xp).toBeGreaterThan(start.xp);
+    console.log(`#1540 first match after loading: server gold ${start.gold} -> ${afterFirst.gold}, xp ${start.xp} -> ${afterFirst.xp}, ledger match rows 1`);
+
+    t.s.match.phase = 'over';
+    expect(await t.play(() => t.facade.startOrRestart())).toHaveLength(1);
+    expect(await t.matchRows()).toHaveLength(2);
+    expect(t.offline, 'no no-reward message: every match had its ticket').toEqual([]);
+  }, 120_000);
+
+  it('a start more than SPARE_MAX_AGE_MS after the spare was fetched waits for a fresh ticket and is paid', async () => {
+    const t = await liveRig();
+    expect(await t.play(() => t.facade.startMatch())).toHaveLength(1);
+    await t.tickets.flush();   // the rematch ticket is at hand
+    t.r.advance(SPARE_MAX_AGE_MS);   // a long stay on the game-over screen: the spare is stale
+    t.s.match.phase = 'over';
+    const before = await t.view() as { gold: number; xp: number };
+    expect(await t.play(() => t.facade.startOrRestart())).toHaveLength(1);
+    expect(await t.matchRows()).toHaveLength(2);
+    const after = await t.view() as { gold: number; xp: number };
+    expect(after.gold + after.xp).toBeGreaterThan(before.gold + before.xp);
+    expect(t.offline).toEqual([]);
+  }, 120_000);
+});

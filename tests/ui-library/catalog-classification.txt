@@ -43,6 +43,7 @@ dropdown single-sheet-atom
 feedback-confirm per-state-atom
 feedback-danger-link per-state-atom
 feedback-spinner single-sheet-atom
+feedback-start-wait single-sheet-atom
 feedback-toast per-state-atom
 foundation-buttons per-state-atom
 foundation-fields per-state-atom
