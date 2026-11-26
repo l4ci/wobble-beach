@@ -75,7 +75,7 @@ Je Zeile: `client` ist die Änderung im Spielstand, `server` die Summe der Ledge
 - `achievement-gap`: Erfolgsstufen in `achClaims` seit der Grundlinie ohne Serverbuchung, mit ihrem Gold.
 - `quest-settled`: Quest-Zeilen ohne `request_id`, vor #1501 bei der Abrechnung gebucht. Ihr Gold steckt in `server`.
 - `held`: gehaltenes Gold oder XP (#1445). Es steht nicht im Schattensaldo, zählt aber in `server`, weil der Client gehaltene Matches lokal auszahlt. Allein erzeugt es keine Zeile; auf einer abweichenden Zeile nennt die Markierung nur den Betrag.
-- `late`: Zeilen nach einer Rücknahme der Umstellung. Erst Aufgabe T6 setzt sie; vorher erscheint sie nie.
+- `late`, `late-written`, `late-unopened`: Zeilen nach einer Rücknahme der Umstellung (T6, PR #1543). Sie erscheinen nur mit `--late`, nie im Bericht ohne Flag; vor einer Rücknahme gibt es sie nicht. `late`: noch nicht im Spielstand; `late-written`: von `--write-late` eingetragen; `late-unopened`: Profil ohne Eröffnung, wird nie zurückgeschrieben (#1544). Ablauf im Runbook unten, Rücknahme R5.
 - `unexplained`: der Rest, den keine Markierung erklärt.
 
 Vor der Umstellung schließen sich `quest-gap` und `achievement-gap` nie: Der Client sendet Einlösungen erst, wenn die Serverwirtschaft aktiv ist. Sie sind erwartet und kein Fehler. Zu beurteilen sind die `unexplained`-Zeilen. Levelgold rechnet der Bericht im Levelrahmen des Clients: von `rewardLevel` der Grundlinie bis zum Level aus Grundlinien-XP plus Server-XP. Die `level`-Zeilen des Schattenledgers zählen nicht, weil dessen Saldo bei null begann. Meilensteingegenstände dieser Level gewährt der Client selbst (#1529); sie zählen in `server` beim Inventar wie Käufe.
@@ -129,7 +129,7 @@ Alle am 2026-11-25 entschieden (Entscheidungskommentare auf #1347 und #1521).
 - **Q7** Zweite Umstellung nach einer Rücknahme: erlaubt, aber erst mit einer Basislinie der Erfolge je Epoche. Die wird erst gebaut, wenn eine Rücknahme wirklich passiert. Jetzt gibt es nur Epoche 1 (R6).
 - **Q9** Berichtsfenster: 1 Tag. Die Basislinie entsteht beim Deployment von T4; der Bericht läuft nach 1 Tag Spiel, danach darf der Schalter folgen. Preis dieser Wahl: wenige Matches in den Daten, ein seltener Buchungsfehler kann unentdeckt bleiben.
 - **Q10** Probe-Wiederherstellung: auf Eve in Wegwerf-Containern, mit Kopien von Dump und Journal. Produktionsdaten verlassen Eve dafür nicht; das Produktionsvolume und das echte Journal werden nie eingehängt (Schritt 8).
-- **Q11** Sicherung vor dem Schalter: ein geprüfter Dump und eine Kopie des Löschjournals, beide auch außerhalb von Eve, von Hand nach diesem Runbook (Schritt 3 bis 5). Beide Kopien werden innerhalb von 14 Tagen von Hand gelöscht, wie #1378 es für Dumps mit gelöschten Konten verlangt. Danach ist keine Rücknahme per Restore mehr möglich, die Rücknahme per Zurückschreiben (T6) schon. #771 bleibt geparkt.
+- **Q11** Sicherung vor dem Schalter: ein geprüfter Dump und eine Kopie des Löschjournals, beide auch außerhalb von Eve, von Hand nach diesem Runbook (Schritt 3 bis 5). Beide Kopien werden innerhalb von 14 Tagen von Hand gelöscht, wie #1378 es für Dumps mit gelöschten Konten verlangt. Danach ist keine Rücknahme per Restore mehr möglich, die Rücknahme per Zurückschreiben (T6) schon. #771 bleibt geparkt. Die Löschbefehle stehen im Abschnitt „Kopien löschen (Q11)“ unten.
 - **Q12** Profile, die beim Schalter nur auf einem Gerät liegen (nie synchronisiert), beginnen neu, wie angekündigt.
 - **#1529 (b)** Levelbelohnungen über den Schalter: Der Client gewährt den Meilensteingegenstand (Level 5, 10, 15 und 20). Der Zaun des Servers behält einen gesendeten Meilensteingegenstand nur bis zum Level aus den Server-XP. Keine Migration. Hingenommen: Ein veränderter Client bekommt höchstens diese vier Kosmetikteile für Level, die er auf dem Server erreicht hat, auch außerhalb der Saison. Den Zaun liefert #1529, die Clientseite T9 (#1533). Beide müssen vor dem Schalter deployt sein (Prüfung 4).
 
@@ -167,9 +167,9 @@ Kein PR beweist diese Punkte. Jede Prüfung nennt, wann sie läuft. Jede Prüfun
 7. Vor Schritt 3 und nach Schritt 6: prüfen, dass der letzte Start das Journal ohne Fehler angewendet hat.
    `curl -s https://wobble-beach.gg/api/healthz`
    Gut: `"cloud":true`. Bei `"cloud":false` stoppen und den Abschnitt „Separates Löschjournal und Wiederherstellung“ oben befolgen.
-8. Vor Schritt 3: offene Löschungen zählen.
+8. Vor Schritt 3 und noch einmal direkt vor Schritt 11: offene Löschungen zählen.
    `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc 'SELECT count(*) FROM pending_account_deletions'`
-   Gut: `0`. Sonst stoppen: Die Probe in Schritt 8 würde offene Löschungen an ihre Journal-Kopie anhängen und so von Produktion abweichen.
+   Gut: `0`. Sonst stoppen: Vor Schritt 3 würde die Probe in Schritt 8 offene Löschungen an ihre Journal-Kopie anhängen und so von Produktion abweichen. Vor Schritt 11 würde der Start mit Schalter ein Konto eröffnen, das gerade gelöscht wird; erst warten, bis die Löschung durch ist.
 9. Nach Schritt 6: die Rollback-Images auflisten.
    `docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^wobble-beach-(api|web):rollback-'`
    Gut: je mindestens ein Tag für `api` und `web`.
@@ -225,7 +225,7 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
    9. Das Log lesen: `docker logs wobble-rehearsal-api 2>&1 | grep -E 'economy|cloud and accounts locked'`. Gut: `economy opened: epoch 1, <n> profiles` mit `n` aus Unterschritt 7 (T1, PR #1527) und keine Zeile `cloud and accounts locked`. Stopp: bei einer anderen Zahl, bei `economy opening failed: …` oder bei einer Sperre.
    10. Drei Profile stichprobenartig vergleichen: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -c "SELECT o.profile_id, o.gold, o.xp, d->'body'->>'gold' AS save_gold, d->'body'->>'xp' AS save_xp FROM economy_openings o JOIN account_collections c ON c.account_id = o.account_id CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' = 'stats:' || o.profile_id ORDER BY random() LIMIT 3"`. Gut: `gold` gleich `save_gold`, `xp` gleich `save_xp` (ein fehlender Wert im Spielstand zählt als 0). Tabelle aus Migration 037 (T1); die Lage von Gold und XP im Dokument `stats:<id>` ist aus `packages/server/src/ledger.ts` abgeleitet, nicht an Produktionsdaten geprüft. Stopp: bei einer Abweichung.
    11. Die Probe-API ohne Schalter neu starten: `docker rm -f wobble-rehearsal-api`, dann derselbe Befehl wie in Unterschritt 8 ohne `-e ECONOMY_LIVE=1`.
-   12. Das Log lesen: `docker logs wobble-rehearsal-api 2>&1 | grep economy`. Gut: `economy closed: epoch 1, <m> saves written back`. `m` zählt Spielstände (Konten mit mindestens einem Profil), nicht Profile; `m` ist größer 0 und höchstens `n` aus Unterschritt 7. Stopp: bei `economy closing failed: …` oder ohne diese Zeile. Dann startet der Container immer wieder neu (siehe R4); hier genügt Aufräumen und den Fehler im Issue notieren.
+   12. Das Log lesen: `docker logs wobble-rehearsal-api 2>&1 | grep economy`. Gut: `economy closed: epoch 1, <m> saves written back`. `m` zählt Spielstände (Konten mit mindestens einem Profil), nicht Profile; `m` ist größer 0 und höchstens `n` aus Unterschritt 7. Stopp: bei `economy closing failed: …` oder ohne diese Zeile. Die Probe-API hat keine Neustart-Regel: Sie beendet sich dann mit Exit-Code 1 und bleibt aus (`docker inspect -f '{{.State.ExitCode}}' wobble-rehearsal-api` zeigt `1`). Aufräumen und den Fehler im Issue notieren.
    13. Aufräumen: `docker rm -f -v wobble-rehearsal-api wobble-rehearsal-db && docker volume rm wobble-rehearsal-journal && docker network rm wobble-rehearsal`. Gut: `docker ps -a --filter name=wobble-rehearsal -q` gibt nichts aus.
    Jeden Unterschritt, der vom Text abweicht, im Issue notieren und diesen Abschnitt korrigieren.
 
@@ -236,22 +236,23 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
    Der Maintainer liest die Zeilen mit `unexplained` und sagt Go oder No-Go. Stopp: ohne ausdrückliches Go.
 
 10. **Sicherung von `deploy/.env`.**
-    `cp deploy/.env "$B/env-$TS"`
-    Gut: `ls -l "$B/env-$TS"` zeigt Modus `-rw-------`. Stopp: wenn die Datei fehlt oder anderen Modus hat.
+    `cp deploy/.env "$B/cutover-$TS-env"`
+    Gut: `ls -l "$B/cutover-$TS-env"` zeigt Modus `-rw-------`. Der Name beginnt mit `cutover-`: `deploy/deploy.sh` räumt nur `env-*` in diesem Ordner auf (behält 10), diese Sicherung bleibt also bis zum Löschen nach Q11. Stopp: wenn die Datei fehlt oder anderen Modus hat.
 
-11. **Schalter setzen.** Prüfen, ob die Zeile schon existiert: `grep -c '^ECONOMY_LIVE=' deploy/.env`. Bei `0`: `echo 'ECONOMY_LIVE=1' >> deploy/.env`. Bei `1`: `sed -i 's/^ECONOMY_LIVE=.*/ECONOMY_LIVE=1/' deploy/.env`.
+11. **Schalter setzen.** Nur mit dem ausdrücklichen Go des Maintainers aus Schritt 9 und nach Betreiberprüfung 8 (direkt davor). Stopp: ohne Go diesen Schritt nicht beginnen.
+    Prüfen, ob die Zeile schon existiert: `grep -c '^ECONOMY_LIVE=' deploy/.env`. Bei `0`: `echo 'ECONOMY_LIVE=1' >> deploy/.env`. Bei `1`: `sed -i 's/^ECONOMY_LIVE=.*/ECONOMY_LIVE=1/' deploy/.env`.
     Gut: `grep -x 'ECONOMY_LIVE=1' deploy/.env` gibt genau diese Zeile aus. Stopp: bei keiner oder mehr als einer Zeile; die Sicherung aus Schritt 10 zurückkopieren.
 
 12. **Nur `api` neu erstellen.**
     `docker compose -f deploy/docker-compose.yml up -d --no-deps api`
-    Gut: `curl -s https://wobble-beach.gg/api/healthz` antwortet `200` mit `"cloud":true`. Ein bloßer Neustart übernimmt die Variable nicht. Stopp: bei einem anderen Status oder `"cloud":false`; Rücknahme ab R1.
+    Gut: `curl -s https://wobble-beach.gg/api/healthz` antwortet `200` mit `"cloud":true` und `"economy":"live"`. Das Feld `economy` gibt es nur mit `ECONOMY_LIVE=1` (#1530, `packages/server/src/routes/health.ts`, `docs/deploy.md` „Health-Route“). Ein bloßer Neustart übernimmt die Variable nicht. Stopp: bei einem anderen Status, `"cloud":false`, `"economy":"closed"` oder ohne Feld `economy`; Rücknahme ab R1.
 
-13. **Prüfen, dass live an ist.** Eine gescheiterte Eröffnung zeigt sich nur im Log; die API läuft dann geschlossen weiter. Deshalb dieser Befehl (Logzeilen aus T1, PR #1527):
-    `docker compose -f deploy/docker-compose.yml logs --since 10m api | grep -E 'economy (opened|live|opening failed|stays closed)'`
+13. **Prüfen, dass live an ist.** Eine gescheiterte oder aufgeschobene Eröffnung zeigt `/api/healthz` als `"economy":"closed"`; die API läuft dann geschlossen weiter. Erst `curl -s https://wobble-beach.gg/api/healthz`, gut: `"economy":"live"`. Dann die Ursache im Log (Logzeilen aus T1, PR #1527, und `main.ts`):
+    `docker compose -f deploy/docker-compose.yml logs --since 10m api | grep -E 'economy (opened|live|opening failed|opening deferred|stays closed)'`
     Gut: `economy opened: epoch 1, <n> profiles`. `n` passt zur Zählung aus Schritt 8.7, plus Profile, die seit dem Dump dazukamen.
     Danach im angemeldeten Testgerät in den Entwicklerwerkzeugen die Antwort von `GET /api/account/economy/<Testprofil-ID>` lesen. Gut: `"live":true`, Gold und XP wie vor dem Schalter.
     Dann auf dem Testgerät ein Match gegen Bots starten. Ein Start mit Schalter wartet höchstens 1,5 s auf sein Ticket (#1540, PR #1542); nach kurzer Zeit erscheint dabei ein Spinner, Klicks und Tasten wirken nicht. Gut: das Match beginnt nach höchstens 1,5 s und zahlt am Ende Gold. Ein Match, das ohne Ticket beginnt, zahlt nichts. Stopp: wenn jeder Start ohne Gold endet; dann kommen keine Tickets an. Rücknahme ausführen.
-    Stopp: bei `economy opening failed: …`, `economy stays closed` oder `"live":false`. Die API läuft dann geschlossen (kein Schutz, kein 426). Rücknahme R1 bis R3 und die Ursache suchen.
+    Stopp: bei `"economy":"closed"`, `economy opening failed: …`, `economy opening deferred: …` (Löschjournal nicht abgeglichen), `economy stays closed` oder `"live":false`. Die API läuft dann geschlossen (kein Schutz, kein 426). Rücknahme R1 bis R3 und die Ursache suchen.
 
 14. **Alte Clients prüfen** (T2, PR #1524):
     `curl -s -o /dev/null -w '%{http_code}\n' -X PUT https://wobble-beach.gg/api/v3/account/saves`
@@ -268,14 +269,23 @@ Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute
 
 Nur auf Entscheidung des Maintainers. Spieler behalten, was sie während des Schalters verdient haben (T6, PR #1543): Ein Start ohne `ECONOMY_LIVE` schließt die offene Epoche und schreibt die Sicht des Servers in die Spielstände. Den Start nicht über `deploy/deploy.sh` auslösen, sondern wie in R3.
 
-- **R1** `deploy/.env` sichern: `( umask 077; cp deploy/.env /srv/wobble-beach/backups/env-$(date -u +%Y%m%dT%H%M%SZ) )`
+- **R1** `deploy/.env` sichern: `( umask 077; cp deploy/.env /srv/wobble-beach/backups/rollback-$(date -u +%Y%m%dT%H%M%SZ)-env )`. Nicht `env-*`: Diese Namen räumt `deploy/deploy.sh` auf.
 - **R2** Den Schalter entfernen: `sed -i '/^ECONOMY_LIVE=/d' deploy/.env`. Gut: `grep -c '^ECONOMY_LIVE=' deploy/.env` gibt `0` aus.
 - **R3** Nur `api` neu erstellen: `docker compose -f deploy/docker-compose.yml up -d --no-deps api`
-- **R4** Das Log prüfen: `docker compose -f deploy/docker-compose.yml logs --since 10m api | grep economy`. Gut: `economy closed: epoch 1, <m> saves written back` und `curl -s https://wobble-beach.gg/api/healthz` antwortet `200`. Ein späterer Start schreibt nichts mehr und loggt keine solche Zeile.
-  - Bei `economy closing failed: <Ursache>; the epoch stays open and the API does not start until a boot closes it` beendet sich die API mit Exit-Code 1, und Docker startet sie immer wieder neu (`restart: unless-stopped`). Das sieht der Betreiber: `docker compose -f deploy/docker-compose.yml ps api` zeigt `Restarting`, `/api/healthz` antwortet nicht mit `200`. Das ist gewollt: Mit offener Epoche und ohne Schalter darf die API nicht laufen. Tun: die Ursache aus der Logzeile beheben (zum Beispiel eine nicht erreichbare Datenbank); der nächste Neustart schließt die Epoche dann selbst. Nicht neu deployen und das Journal nicht anfassen. Hält der Fehler an, entscheidet der Maintainer: entweder warten und beheben, oder die Sicherung aus R1 zurückkopieren und `api` wie in R3 neu erstellen. Dann läuft die API wieder mit Schalter, die Epoche bleibt offen.
+- **R4** Das Log prüfen, mit Zeitstempel: `docker compose -f deploy/docker-compose.yml logs -t --since 10m api | grep economy`. Gut: `economy closed: epoch 1, <m> saves written back` und `curl -s https://wobble-beach.gg/api/healthz` antwortet `200`. Ein späterer Start schreibt nichts mehr und loggt keine solche Zeile.
+  - Bei `economy closing failed: <Ursache>; the epoch stays open and the API does not start until a boot closes it` beendet sich die API mit Exit-Code 1, und Docker startet sie immer wieder neu (`restart: unless-stopped`). Das sieht der Betreiber: `docker compose -f deploy/docker-compose.yml ps api` zeigt `Restarting`, `/api/healthz` antwortet nicht mit `200`. Das ist gewollt: Mit offener Epoche und ohne Schalter darf die API nicht laufen. Tun: die Ursache aus der Logzeile beheben (zum Beispiel eine nicht erreichbare Datenbank); der nächste Neustart schließt die Epoche dann selbst. Nicht neu deployen und das Journal nicht anfassen. Hält der Fehler an, entscheidet der Maintainer: entweder warten und beheben, oder (braucht die Bestätigung des Maintainers, aus dem Code abgeleitet) die Sicherung aus R1 zurückkopieren und `api` wie in R3 neu erstellen. Dann läuft die API wieder mit Schalter, die Epoche bleibt offen.
   - Bei `economy closing (if an epoch is open) deferred: the deletion journal is not reconciled; the economy is not live` ist das Löschjournal nicht abgeglichen. Erst den Abschnitt „Separates Löschjournal und Wiederherstellung“ oben befolgen; der nächste Start schließt die Epoche.
-- **R5** Nach 24 h die späten Zeilen auflisten (Tickets aus der Zeit mit Schalter, die der Client noch abschließt): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --late`. Gut: je Profil eine Zeile mit `late`, `late-written` oder `late-unopened`, dann `economy-report --late: <p> profiles with late rows not yet written back (gold <g>, xp <x>); …`. Mit `--json` dieselben Zeilen als JSON.
+- **R5** Frühestens 24 h nach der Zeile `economy closed: …` aus R4 (deren Zeitstempel im Log notieren) die späten Zeilen auflisten. Der Code prüft diese Frist nicht; der Betreiber wacht über sie. Späte Zeilen stammen von Tickets aus der Zeit mit Schalter, die der Client erst danach abschließt. Befehl: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --late`. Gut: je Profil eine Zeile mit `late`, `late-written` oder `late-unopened`, dann `economy-report --late: <p> profiles with late rows not yet written back (gold <g>, xp <x>); …`. Mit `--json` dieselben Zeilen als JSON.
   Dann zurückschreiben (Q6): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --write-late`. Gut: `economy-report --write-late: <p> profiles written back (gold <g>, xp <x>), <s> skipped (no longer in the save)`. Ein zweiter Lauf schreibt nichts mehr. Solange eine Epoche offen ist, verweigert der Befehl: `economy-report failed: epoch <n> is open: late rows exist only after the rollback closed it`; dann ist R4 nicht durchgelaufen.
   `late-unopened`-Zeilen (Profile, die erst während des Schalters synchronisiert wurden) listet `--late` auf, `--write-late` bezahlt sie aber nicht. Ob sie bezahlt werden, ist offen (#1544, Entscheidung des Maintainers).
 - **R6** Eine zweite Umstellung braucht zuerst die Basislinie der Erfolge je Epoche (Q7). Ohne sie bleibt die Wirtschaft beim nächsten Start geschlossen, das Log sagt `economy stays closed (live: false): …` (T1, PR #1527).
 - **R7** Nur bei beschädigten Daten und nur bis 14 Tage nach dem Dump (Q11): den Dump aus Schritt 3 nach dem Abschnitt „Separates Löschjournal und Wiederherstellung“ oben zurückspielen, mit dem **aktuellen** Journal, nie mit der Kopie aus Schritt 4. Danach die Migrationen anwenden wie beim normalen Start. Alle Schreibvorgänge seit dem Dump gehen verloren. Das Journal wird nie neu initialisiert. Nach 14 Tagen bleibt nur die Rücknahme per Zurückschreiben (R1 bis R5).
+
+### Kopien löschen (Q11)
+
+Spätestens am Löschtermin aus Schritt 5 (Datum des Dumps aus Schritt 3 plus 14 Tage, #1378). Danach gibt es keine Rücknahme per Restore (R7) mehr, R1 bis R5 bleiben möglich. `TS` ist der Zeitstempel aus Schritt 2.
+
+- **L1** Auf Eve: `cd /srv/wobble-beach/backups && ls -l cutover-$TS* rollback-*-env 2>/dev/null`. Gut: die Liste zeigt nur Dateien dieser Umstellung: `cutover-$TS.sql.gz` (Dump), `cutover-$TS-journal.jsonl` (Journal-Kopie), `cutover-$TS-report.json` (Bericht mit Konto-IDs), `cutover-$TS-env` (Sicherung von `deploy/.env`) und, nach einer Rücknahme, `rollback-<Zeit>-env` aus R1.
+- **L2** Auf Eve löschen: `rm -f cutover-$TS.sql.gz cutover-$TS-journal.jsonl cutover-$TS-report.json cutover-$TS-env rollback-*-env`. Gut: `ls cutover-$TS* rollback-*-env 2>/dev/null` gibt nichts aus. `pre-deploy-*`-Dumps aus Schritt 6 löscht `migrate.sh` nach 14 Tagen selbst.
+- **L3** Auf dem Entwicklerrechner im Ordner aus Schritt 5: `rm -f cutover-$TS.sql.gz cutover-$TS-journal.jsonl`. Gut: `ls cutover-$TS* 2>/dev/null` gibt nichts aus. Weitere Kopien (Time Machine, Cloud-Ablage) gibt es nicht; liegen doch welche vor, dort ebenfalls löschen.
+- **L4** Im Issue #1347 notieren: Datum der Löschung, auf Eve und außerhalb.
