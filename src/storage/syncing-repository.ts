@@ -1,3 +1,4 @@
+import { reconcileClaimGold } from '../profile/claim-reconciliation';
 import { DIFF } from '../config/difficulty';
 import { guestCloudHeld } from './account-root';
 import { KEYS } from './keys';
@@ -339,7 +340,7 @@ export class SyncingRepository implements LockableSaveRepository {
       const local: SyncDoc = { key: server.key, body, updatedAt: t };
       if (parseDocKey(server.key)?.kind === 'profile') local.body = validateDoc(local)?.body ?? body;
       const decision = decideServerDoc(server, local, raw);
-      if (decision.kind === 'union') return this.saveUnion(server, decision.body);
+      if (decision.kind === 'union') return this.saveUnion(server, decision.body, decision.winner);
       if (decision.kind === 'keepLocal') return true; // the local version stays; if marked, it is pushed
       if (decision.kind === 'skip') { // nothing to delete, keep the version
         if (!this.outbox.record(new Map([[server.key, { t: server.updatedAt, h: DEL }]]), false)) return false;
@@ -588,7 +589,7 @@ export class SyncingRepository implements LockableSaveRepository {
         const current = this.readLocal(server.key);
         if (current.raw === 'error') return false; // unknown local state: retry later
         const union = unionedStats(server, current.raw, true);
-        if (union) return this.saveUnion(server, union); // a newer marked write of the union, not a drop of the mark
+        if (union) return this.saveUnion(server, union.body, union.winner); // a newer marked write of the union, not a drop of the mark
         if (!(await this.adopt(server, current))) return false;
         this.outbox.dropIfUnchanged(server.key, version);
         return true;
@@ -605,11 +606,12 @@ export class SyncingRepository implements LockableSaveRepository {
    * Store a unioned stats body as a new local write: write-ahead stamp strictly newer than the server version, marked, so
    * the push carries the union to every device. Stamp and hash proofs are the ordinary save path's.
    */
-  private async saveUnion(server: SyncDoc, body: ProfileStats): Promise<boolean> {
+  private async saveUnion(server: SyncDoc, merged: ProfileStats, winner: ProfileStats): Promise<boolean> {
     if (this.flow.suspended || guestCloudHeld(this.meta)) return false;
     this.lastT = Math.max(this.lastT, server.updatedAt); // bump() then lands after the version it merges
     const parsed = parseDocKey(server.key);
     if (parsed?.kind !== 'stats') return false;
+    const body = reconcileClaimGold(winner, merged);
     return (await this.guarded([{ key: server.key, h: docHash(server.key, body) }], () => this.inner.saveStats(parsed.id, body))).ok;
   }
 

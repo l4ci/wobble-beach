@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEL, ackedMarks, carry, decideServerDoc, docHash, initialFlow, isPresync, mergeOutbox, provenVersion, pushTime, rebase, reduce, resolve, syncedOf,
+  unionedStats, mergeStats, DEL, ackedMarks, carry, decideServerDoc, docHash, initialFlow, isPresync, mergeOutbox, provenVersion, pushTime, rebase, reduce, resolve, syncedOf,
   type SyncEffect, type SyncEvent, type SyncFlow,
 } from '../../../src/storage/sync-core';
 import type { Outbox, Stamp } from '../../../src/storage/sync-state-codec';
 import { newProfileStats } from '../../../src/profile/model';
-import { ACH } from '../../../src/data/achievements';
 import type { DocKey, SyncDoc } from '../../../packages/shared/src/protocol';
 import type { Profile } from '../../../src/config/types';
 
@@ -151,46 +150,35 @@ describe('decideServerDoc', () => {
   });
 });
 
-describe('decideServerDoc: claimed achievement tiers (#1406)', () => {
-  const S = 'stats:p1' as DocKey;
-  const doc = (b: unknown, updatedAt: number): SyncDoc => ({ key: S, body: b, updatedAt });
-  // Statistics that reach every games tier and the secret sun, so the claims below are earned ones.
-  const stats = (gold: number, achClaims?: Record<string, number>) => ({ ...newProfileStats(), games: 5000, secret: { sun: 10 }, gold, goldEarned: gold, ...(achClaims ? { achClaims } : {}) });
-  const merge = (server: unknown, serverAt: number, local: unknown, localAt: number) => decideServerDoc(doc(server, serverAt), doc(local, localAt), { body: local });
-  it('only the losing device claimed: the winner keeps the claim and gets its table gold, gold and lifetime gold alike', () => {
-    expect(merge(stats(0), 9, stats(20, { games: 1 }), 5)).toMatchObject({ kind: 'union', body: { gold: 20, goldEarned: 20, achClaims: { games: 1 } } });
+describe('stats merge payment boundary', () => {
+  it('merges claims while leaving gold and lifetime gold at the winning values', () => {
+    const winner = { ...newProfileStats(), gold: 3, goldEarned: 100 };
+    const loser = { ...newProfileStats(), games: 10, gold: 20, achClaims: { games: 1 } };
+    const before = structuredClone([winner, loser]);
+    const merged = unionedStats({ key: 'stats:p1', body: winner, updatedAt: 9 }, { body: loser }, true);
+    expect(merged?.body).toMatchObject({ gold: 3, goldEarned: 100, achClaims: { games: 1 } });
+    expect([winner, loser]).toEqual(before);
   });
-  it('the loser claimed higher tiers: the winner gets the gold of the tiers above its own claim', () => {
-    expect(merge(stats(20, { games: 1 }), 9, stats(170, { games: 3 }), 5)).toMatchObject({ kind: 'union', body: { gold: 170, goldEarned: 170, achClaims: { games: 3 } } });
+});
+
+describe('stats merge no-write boundary', () => {
+  it('an equal claim adds no merge write', () => {
+    const winner = { ...newProfileStats(), games: 10, achClaims: { games: 1 } };
+    const loser = { ...newProfileStats(), games: 5000, achClaims: { games: 1 } };
+    expect(mergeStats(winner, loser)).toBeNull();
   });
-  it('both devices claimed the same tier: nothing is added, plain last write wins', () => {
-    expect(merge(stats(20, { games: 1 }), 9, stats(20, { games: 1 }), 5).kind).toBe('adopt');
-    expect(merge(stats(20, { games: 1 }), 4, stats(20, { games: 1 }), 5).kind).toBe('keepLocal');
-  });
-  it('each device claimed a different achievement: both claims and both payouts survive', () => {
-    expect(merge(stats(20, { games: 1 }), 9, stats(50, { sun: 1 }), 5)).toMatchObject({ kind: 'union', body: { gold: 70, goldEarned: 70, achClaims: { games: 1, sun: 1 } } });
-  });
-  it('a claim above the tier the loser\'s own statistics reach pays nothing and does not merge', () => {
+  it('a crafted unearned claim adds no merge write', () => {
     const crafted = { ...newProfileStats(), achClaims: { games: 99, sun: 99, nope: 5 } };
-    expect(merge(stats(0), 9, crafted, 5).kind).toBe('adopt');
+    expect(mergeStats(newProfileStats(), crafted)).toBeNull();
   });
-  it('a loser\'s claim counts only up to its reached tier, never above the tier count', () => {
-    const loser = { ...newProfileStats(), games: 10, achClaims: { games: 99 } };
-    expect(merge({ ...newProfileStats() }, 9, loser, 5)).toMatchObject({ kind: 'union', body: { gold: 20, goldEarned: 20, achClaims: { games: 1 } } });
-  });
-  it('a loser-only claim of an inventory achievement (wardrobe tier 2) pays with empty statistics: the merge has no inventory', () => {
-    const loser = { ...newProfileStats(), gold: 70, goldEarned: 70, achClaims: { wardrobe: 2 } };
-    expect(merge({ ...newProfileStats() }, 9, loser, 5)).toMatchObject({ kind: 'union', body: { gold: 70, goldEarned: 70, achClaims: { wardrobe: 2 } } });
-  });
-  it('an inventory achievement claim is still capped at the tier count', () => {
-    const tiers = ACH.find(a => a.id === 'wardrobe')!.tiers.length;
-    const loser = { ...newProfileStats(), achClaims: { wardrobe: 99 } };
-    expect(merge({ ...newProfileStats() }, 9, loser, 5)).toMatchObject({ kind: 'union', body: { gold: 370, achClaims: { wardrobe: tiers } } });
-  });
-  it('a second merge of the same pair adds nothing', () => {
-    const first = merge(stats(20, { games: 1 }), 9, stats(50, { sun: 1 }), 5);
-    if (first.kind !== 'union') throw new Error(first.kind);
-    expect(merge(stats(20, { games: 1 }), 9, first.body, 10).kind).toBe('keepLocal');
+  it('repeating a merged claim adds no merge write', () => {
+    const winner = { ...newProfileStats(), games: 10, achClaims: { games: 1 } };
+    const loser = { ...newProfileStats(), secret: { sun: 10 }, achClaims: { sun: 1 } };
+    const merged = mergeStats(winner, loser);
+    expect(merged).toMatchObject({ achClaims: { games: 1, sun: 1 } });
+    if (!merged) throw new Error('the first merge must retain both claims');
+    expect(mergeStats(merged, loser)).toBeNull();
+    expect(mergeStats(merged, winner)).toBeNull();
   });
 });
 

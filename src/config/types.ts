@@ -72,6 +72,7 @@ export interface TourPlayerSeed { name: string; color: ColorName; device: Device
 
 export interface Streak { cur: number; best: number }
 
+/** Field merge policies: profile/stats-merge-policies.ts (exhaustive at compile time). */
 export interface ProfileStats {
   games: number; wins: number; losses: number; points: number; pointsAgainst: number;
   touches: number; smashes: number; faults: number; longestRally: number;
