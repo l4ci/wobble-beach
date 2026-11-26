@@ -149,9 +149,15 @@ for (const [width, height] of [[1280, 800], [393, 851]]) {
       const v = window.__wbDebug!.sceneView();
       return { x: 400 * v.s + v.ox, y: 445 * v.s + v.oy };
     });
+    // The placement fallback can clip the prop on a narrow phone. Click its visible paint.
+    const ballPoint = { x: Math.max(1, Math.min(width - 1, ball.x)), y: Math.max(1, Math.min(height - 1, ball.y)) };
+    expect(Math.hypot(ballPoint.x - ball.x, ballPoint.y - ball.y), 'visible click lies inside the painted ball').toBeLessThan(ball.radius);
     const nodes = () => page.evaluate(() => (window as unknown as { __groundSoundNodes: number }).__groundSoundNodes);
-    for (const point of [wobble, ball]) {
-      expect(await page.evaluate(p => !!document.elementFromPoint(p.x, p.y)?.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row'), point), 'object click is clear of menu controls').toBe(false);
+    for (const point of [wobble, ballPoint]) {
+      expect(await page.evaluate(p => {
+        const target = document.elementFromPoint(p.x, p.y);
+        return { present: !!target, control: !!target?.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row') };
+      }, point), 'object click reaches the page clear of menu controls').toEqual({ present: true, control: false });
       const before = await nodes();
       await page.mouse.click(point.x, point.y);
       expect(await nodes(), 'painted home object occludes ground audio').toBe(before);
