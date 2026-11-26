@@ -103,6 +103,16 @@ describe('claimQuest on a live profile', () => {
     expect((await x.r.ledgerRows({ id: x.id } as never)).filter(e => e.source === 'quest')).toHaveLength(1);
   });
 
+  it('1549 AC-3: a refused claim says why in its own text; unfinished does not ask to try again', async () => {
+    const x = await rig(), c = service(x.economy);
+    const open = (await x.r.store.quests.state(x.id, pid))!.daily.quests.find(q => q.progress < q.target)!;
+    expect(await c.svc.claimQuest(pid, open.id)).toBe(0);
+    expect(await c.svc.claimQuest(pid, `${pid}:daily:2026-11-15:A`)).toBe(0);
+    expect(titles()).toEqual([t('quests.refused.unfinished'), t('quests.refused.ended')]);
+    expect(t('quests.refused.unfinished')).not.toMatch(/again/i);
+    expect(c.claim).not.toHaveBeenCalled();
+  });
+
   it('offline: needs a connection, nothing is claimed or stored', async () => {
     let online = true;
     const x = await rig({ online: () => online }), c = service(x.economy);

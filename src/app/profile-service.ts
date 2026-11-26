@@ -349,6 +349,13 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   /**
+   * The text of a refused quest claim (#1549 AC-3): each refusal says why; `unfinished` and an ended period are facts, so neither
+   * asks to try again. An unknown answer reads as `other`, which may.
+   */
+  const questRefusal = (error: string) =>
+    error === 'unfinished' ? 'quests.refused.unfinished' : error === 'unknown-quest' ? 'quests.refused.ended'
+      : error === 'unknown-profile' ? 'quests.refused.profile' : 'quests.refused.other';
+  /**
    * Quest claim button (#1408): the quest service pays and saves through its own queue and toasts the gold; a lifetime-gold
    * tier the payout crosses is announced as after an achievement claim, only when the claim was saved (the service resolves 0 otherwise).
    */
@@ -363,7 +370,7 @@ export function createProfileService(d: ProfileServiceDeps) {
       const res = await command({ kind: 'quest', profileId, questId: instanceId });
       if (res.kind === 'ok') booked = 'gold' in res.reply ? res.reply.gold : 0;
       else if (!(res.kind === 'refused' && res.error === 'claimed')) {
-        if (res.kind === 'offline') needsConnection(); else notBooked('');
+        if (res.kind === 'offline') needsConnection(); else if (res.kind === 'refused') notBooked('', t(questRefusal(res.error))); else notBooked('');
         return 0;
       }
       unpaid = true;
