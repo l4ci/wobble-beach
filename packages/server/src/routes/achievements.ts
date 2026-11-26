@@ -8,7 +8,7 @@ import { ACHIEVEMENT_CLAIM_BODY_LIMIT, ROUTES, isAchievementClaimRequest, type A
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
 import type { Claim } from '../achievement-claims';
-import { AuthBudgets } from './accounts';
+import { AuthBudgets } from '../http/auth-budgets';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
 /** Claims per account: every tier of the catalogue claimed at once fits (one claim per tier), a script does not. Tests lower them. */

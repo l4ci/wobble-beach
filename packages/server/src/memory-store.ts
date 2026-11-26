@@ -39,9 +39,10 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   let sessionIsLive = (_hash:string,_accountId:string,_now:number):boolean => false;
   const clone = <T>(value:T):T => JSON.parse(JSON.stringify(value)) as T;
   const saved = (accountId:string):AccountSave|undefined => {const save=collections.get(accountId);return save?{...save,collection:storedCollection(save.collection)}:undefined;};
+  // The order of test/store-authorization-contract.ts, as the PostgreSQL store checks it (#1509). A revoked device has
+  // no rows and answers `unauthorized`; HTTP answers 410 for it before any store call.
   function authorize(proof:AccountProof, device:string, linked=false):void {
     if(pendingDeletions.has(proof.accountId))throw new CloudUnavailableError();
-    if(revokedDevices.has(device))throw new CloudDeletedError();
     if(!sessionIsLive(proof.sessionHash,proof.accountId,proof.now())) throw new AccountSaveError('unauthorized');
     if(!rows.has(device)) throw new AccountSaveError('unauthorized');
     const owner=memberships.get(device);
