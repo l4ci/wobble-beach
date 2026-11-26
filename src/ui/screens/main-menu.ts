@@ -127,13 +127,14 @@ export interface MainMenuPorts {
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
-  if (ctx.fullscreen) {
-    const offer = mountFullscreenOffer(document.body, ctx.fullscreen);
-    const syncOffer = (): void => {
-      const visible = !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
-      if (!visible || document.querySelector('dialog[open]:not(#fullscreen-offer)')) offer.close();
-      else offer.open();
-    };
+  const offer = ctx.fullscreen ? mountFullscreenOffer(document.body, ctx.fullscreen) : null;
+  const syncOffer = (): void => {
+    if (!offer) return;
+    const visible = !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
+    if (!visible || document.querySelector('dialog[open]:not(#fullscreen-offer)')) offer.close();
+    else offer.open();
+  };
+  if (offer) {
     // Routing and menu visibility can change without a render. Wait behind another modal without consuming the offer.
     const visibility = new MutationObserver(syncOffer);
     visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });
@@ -332,6 +333,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     renderAchClaims();
     renderQuests();
     tooltips.forEach(tip => tip.refresh());
+    syncOffer();
   }
   function openWardrobe(): void {
     if (!ctx.session.profile) { toast(t('menu.main.inventoryLockedToast')); return; }

@@ -37,9 +37,9 @@ export const fullscreenCases: LibraryCase[] = [{
   },
 }, {
   id: 'fullscreen-offer', title: 'Fullscreen · one-time offer', group: 'Feedback', owners: ['fullscreen-offer'],
-  description: 'Canonical modal offer, safe No focus, direct user-gesture request, and remembered dismissal.',
+  description: 'Canonical modal offer, safe No focus, direct user-gesture request, remembered dismissal, and an unconsumed offer deferred during a room-link flow.',
   sources: [{ file: 'src/ui/components/fullscreen-offer.ts', symbol: 'mountFullscreenOffer', selector: '#fullscreen-offer' }],
-  states: ['shown', 'accepted', 'declined', 'unsupported', 'active', 'standalone-supported', 'standalone-unsupported'], capabilities: 'Safe fullscreen fixture records requests and offers. No real browser fullscreen.',
+  states: ['shown', 'accepted', 'declined', 'unsupported', 'active', 'standalone-supported', 'standalone-unsupported', 'deferred-supported', 'deferred-unsupported'], capabilities: 'Safe fullscreen fixture records requests and offers. No real browser fullscreen.',
   expectations: [
     { state: 'shown', selector: '#fullscreen-offer[open] #fullscreen-decline', focused: true, text: () => t('screens.fullscreen.no') },
     { state: 'accepted', selector: '#fullscreen-offer:not([open])', act: () => { document.dispatchEvent(new Event('fixture-fullscreen-reset')); document.getElementById('fullscreen-accept')!.click(); } },
@@ -50,7 +50,7 @@ export const fullscreenCases: LibraryCase[] = [{
     { state: 'unsupported', selector: '#fullscreen-accept[hidden]' },
     { state: 'unsupported', selector: '#fullscreen-decline', text: () => t('screens.common.close'), focused: true },
     { state: 'unsupported', selector: 'html[data-fullscreen-shown="1"][data-fullscreen-requests="0"]' },
-    ...['active', 'standalone-supported', 'standalone-unsupported'].flatMap(state => [
+    ...['active', 'standalone-supported', 'standalone-unsupported', 'deferred-supported', 'deferred-unsupported'].flatMap(state => [
       { state, selector: '#fullscreen-offer:not([open])', act: () => { document.dispatchEvent(new CustomEvent('fixture-fullscreen-reset', { detail: state })); } },
       { state, selector: 'html[data-fullscreen-shown="0"][data-fullscreen-requests="0"]' },
     ]),
@@ -58,7 +58,7 @@ export const fullscreenCases: LibraryCase[] = [{
   async mount(fixture) {
     const { mountFullscreenOffer } = await import('../../../src/ui/components/fullscreen-offer');
     const state = new URLSearchParams(location.search).get('state') ?? 'shown';
-    let due = true, active = state === 'active', supported = !state.includes('unsupported'), standalone = state.startsWith('standalone-'), shown = 0, requests = 0, refused = false, inClick = false;
+    let due = !state.startsWith('deferred-'), active = state === 'active', supported = !state.includes('unsupported'), standalone = state.startsWith('standalone-'), shown = 0, requests = 0, refused = false, inClick = false;
     const paint = (): void => { Object.assign(document.documentElement.dataset, { fullscreenShown: String(shown), fullscreenRequests: String(requests) }); };
     document.addEventListener('click', () => { inClick = true; }, true);
     document.addEventListener('click', () => { inClick = false; });
@@ -69,10 +69,11 @@ export const fullscreenCases: LibraryCase[] = [{
       subscribe() { return () => {}; },
     });
     document.addEventListener('fixture-fullscreen-reopen', offer.open);
+    document.addEventListener('fixture-fullscreen-home', () => { due = true; offer.open(); });
     document.addEventListener('fixture-fullscreen-refuse', () => { refused = true; });
     // Reset only fixture state so each direct state URL and each verifier act starts independently.
     document.addEventListener('fixture-fullscreen-reset', event => {
-      offer.close(); due = true; const state = (event as CustomEvent<string>).detail;
+      offer.close(); const state = (event as CustomEvent<string>).detail; due = !state?.startsWith('deferred-');
       active = state === 'active'; supported = !state?.includes('unsupported'); standalone = !!state?.startsWith('standalone-'); shown = 0; requests = 0; paint(); offer.open();
     });
     paint(); offer.open();

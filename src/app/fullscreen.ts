@@ -12,6 +12,8 @@ interface FullscreenDeps {
   document: Document;
   settings: { fullscreenOffered?: boolean };
   repository: LockableSaveRepository;
+  /** A deferred room destination and its online session must finish before the automatic offer. */
+  offerContext?(): { url: string; onlineFlow: boolean };
 }
 
 const WEBKIT_FULLSCREEN_WAIT_MS = 5_000;
@@ -30,6 +32,11 @@ export function createFullscreen(d: FullscreenDeps): FullscreenUi {
       || (browser?.navigator as (Navigator & { standalone?: boolean }) | undefined)?.standalone === true;
   };
   let offered = false, pending = false;
+  const offerDue = (): boolean => {
+    const context = d.offerContext?.();
+    const roomFlow = context && (new URL(context.url).searchParams.has('room') || context.onlineFlow);
+    return !roomFlow && !standalone() && !active() && !offered && !d.settings.fullscreenOffered;
+  };
   const listeners = new Set<() => void>();
   const changed = (): void => { for (const fn of listeners) fn(); };
   function changePrefixed(wanted: boolean, request: () => Promise<void> | void): Promise<boolean> {
@@ -57,9 +64,9 @@ export function createFullscreen(d: FullscreenDeps): FullscreenUi {
     get supported() { return supported(); },
     get active() { return active(); },
     get standalone() { return standalone(); },
-    get offerDue() { return !standalone() && !active() && !offered && !d.settings.fullscreenOffered; },
+    get offerDue() { return offerDue(); },
     shown() {
-      if (offered || d.settings.fullscreenOffered || standalone()) return;
+      if (!offerDue()) return;
       offered = true;
       d.settings.fullscreenOffered = true;
       // A menu visit must not save live match-resolved devices, colours or tournament drafts.

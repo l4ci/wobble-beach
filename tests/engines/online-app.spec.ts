@@ -141,29 +141,48 @@ test('first-start peer acknowledges the fullscreen decision before using the men
   await shown(page, '#m-sub');
 });
 
-test('first-start invite joins before returning to the main menu', async ({ browser }) => {
+for (const supported of [true, false]) test(`first-start room link defers fullscreen ${supported ? 'offer' : 'install hint'} until the plain main menu`, async ({ browser }) => {
   const host = await openApp(browser, 'Invite Host', 0);
   await openLobby(host.page); await host.page.click('#ol-create');
   await expect(host.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
   const code = (await host.page.locator('#os-code').textContent())!;
   const context = await browser.newContext({ locale: 'de-DE' }); opened.push(context);
   const page = await context.newPage();
+  await page.addInitScript(supported => {
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: supported });
+    Reflect.set(window, '__fullscreenOpenCount', 0);
+    // Count additions even if routing closes the dialog again in the same browser turn.
+    new MutationObserver(records => {
+      for (const record of records) if ((record.target as Element).id === 'fullscreen-offer' && record.attributeName === 'open' && record.oldValue === null) {
+        Reflect.set(window, '__fullscreenOpenCount', Number(Reflect.get(window, '__fullscreenOpenCount')) + 1);
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['open'], attributeOldValue: true });
+  }, supported);
+  const openedOffers = () => page.evaluate(() => Reflect.get(window, '__fullscreenOpenCount') as number);
+  const offered = () => page.evaluate(() => Boolean(JSON.parse(localStorage.getItem('bv.settings') ?? '{}').fullscreenOffered));
   await page.goto(`${appUrl()}&room=${code}`);
   await shown(page, '#m-onboard');
+  expect(await openedOffers()).toBe(0);
   await page.click('#ob-new'); await page.fill('#ob-name', 'Invite Guest'); await page.click('#ob-go');
   await expect(page.locator('#os-title')).toHaveText('Match gefunden');
+  expect(await openedOffers(), 'no transient dialog before or during the join').toBe(0);
+  expect(await offered(), 'holding the offer must not mark it shown').toBe(false);
   await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
-  const joined = await page.evaluate(() => ({
-    offerState: document.getElementById('fullscreen-offer')!.dataset.offerState,
-    offered: Boolean(JSON.parse(localStorage.getItem('bv.settings') ?? '{}').fullscreenOffered),
-  }));
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain('Invite Guest');
-  await page.goto(appUrl());
+  // Leave via the real screen actions, without a document reload.
+  await page.click('#os-back');
+  await shown(page, '#m-online');
+  await page.click('#ol-back');
+  await shown(page, '#m-sub');
+  expect(await openedOffers()).toBe(0);
+  await page.click('#m-sub-back');
   await shown(page, '#m-step1');
-  await expect(page.locator('#fullscreen-offer')).toHaveAttribute('data-offer-state', /^(open|settled)$/);
-  const observation = { joined, home: await page.locator('#fullscreen-offer').getAttribute('data-offer-state') };
-  await test.info().attach('first-start-invite-offer', { body: JSON.stringify(observation), contentType: 'application/json' });
-  console.log('FIRST_START_INVITE_OFFER', JSON.stringify(observation));
+  await expect(page.locator('#fullscreen-offer')).toBeVisible();
+  expect(await openedOffers()).toBe(1);
+  await expect(page.locator('#fullscreen-accept')).toHaveJSProperty('hidden', !supported);
+  await page.click('#fullscreen-decline');
+  await expect.poll(offered).toBe(true);
+  await openPlay(page); await page.click('#m-sub-back');
+  expect(await openedOffers()).toBe(1);
 });
 
 test.describe('online duel in the app', () => {

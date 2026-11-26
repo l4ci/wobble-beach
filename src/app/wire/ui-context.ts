@@ -20,6 +20,7 @@ import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { AppCore } from '../core';
 import type { Bindings } from '../../config/bindings';
+import type { DestinationState } from '../navigation/wire';
 
 export interface UiContextGroup {
   setLanguage: ReturnType<typeof createSetLanguage>;
@@ -29,6 +30,7 @@ export interface UiContextGroup {
 
 interface UiContextInputs {
   core: AppCore;
+  destination: { dest: DestinationState };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
@@ -68,7 +70,13 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   });
   h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
   const uiCtx: UiContext = {
-    fullscreen: createFullscreen({ document, settings: S, repository: h.core.host.deviceRepo }),
+    fullscreen: createFullscreen({
+      document, settings: S, repository: h.core.host.deviceRepo,
+      offerContext: () => ({
+        url: h.destination.dest.pendingDestination?.url ?? location.href,
+        onlineFlow: S.online.conn.phase !== 'idle' || S.online.phase !== 'idle',
+      }),
+    }),
     weeklyEvent: weeklyEvent.ports,
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,

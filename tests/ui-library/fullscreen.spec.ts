@@ -115,3 +115,15 @@ for (const id of ['settings-fullscreen', 'fullscreen-offer']) for (const state o
     }
   });
 }
+
+for (const state of ['deferred-supported', 'deferred-unsupported']) {
+  test(`fullscreen ${state} waits unconsumed for the main menu`, async ({ page }) => {
+    await open(page, 'fullscreen-offer', state);
+    await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-fullscreen-shown', '0');
+    await page.evaluate(() => document.dispatchEvent(new Event('fixture-fullscreen-home')));
+    await expect(page.locator('#fullscreen-offer')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-fullscreen-shown', '1');
+    await expect(page.locator('#fullscreen-accept')).toHaveJSProperty('hidden', state === 'deferred-unsupported');
+  });
+}

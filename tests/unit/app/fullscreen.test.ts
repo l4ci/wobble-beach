@@ -4,6 +4,7 @@ import { KvRepository } from '../../../src/storage/kv-repository';
 import { defaultSettings } from '../../../src/storage/settings-codec';
 
 function fixture(prefixed = false, displayMode = 'browser') {
+  const offerContext = { url: 'https://beach.test/en/', onlineFlow: false };
   const events = new EventTarget();
   const root = {} as HTMLElement;
   const doc = Object.assign(events, {
@@ -22,11 +23,31 @@ function fixture(prefixed = false, displayMode = 'browser') {
     const result = queue.then(run); queue = result.then(() => {}, () => {}); return result;
   });
   const settings = defaultSettings();
-  const full = createFullscreen({ document: doc as unknown as Document, settings, repository: repo });
-  return { full, doc, root, request, webkitRequest, repo, settings };
+  const full = createFullscreen({ document: doc as unknown as Document, settings, repository: repo, offerContext: () => offerContext });
+  return { full, doc, root, request, webkitRequest, repo, settings, offerContext };
 }
 
 describe('page fullscreen wrapper', () => {
+  it.each([true, false])('defers the offer without consuming it during room URLs and their online flow (supported: %s)', async supported => {
+    const f = fixture(); f.doc.fullscreenEnabled = supported;
+    for (const url of ['https://beach.test/en/?room=ABCD', 'https://beach.test/en/?room=ABCD&invite=friend#/play/online']) {
+      f.offerContext.url = url;
+      expect(f.full.offerDue).toBe(false);
+      f.full.shown(); // Even a stale caller cannot consume a deferred offer.
+      expect(f.settings.fullscreenOffered).toBeUndefined();
+    }
+    f.offerContext.url = 'https://beach.test/en/';
+    f.offerContext.onlineFlow = true;
+    expect(f.full.offerDue).toBe(false);
+    f.offerContext.onlineFlow = false;
+    expect(f.full.offerDue).toBe(true);
+    await f.repo.withWriteLock(async () => {});
+    expect(await f.repo.loadSettings()).toBeNull();
+    f.full.shown();
+    expect(f.full.offerDue).toBe(false);
+    expect(f.settings.fullscreenOffered).toBe(true);
+  });
+
   it('never requests at construction and requests the whole document synchronously from the action', async () => {
     const f = fixture();
     expect(f.full.supported).toBe(true);
