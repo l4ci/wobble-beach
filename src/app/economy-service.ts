@@ -83,10 +83,10 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   function armRetry(): void {
     if (retryArmed || !deps.schedule || lastProfile === null) return;
     retryArmed = true;
-    const profileId = lastProfile;
     deps.schedule(OFFLINE_RETRY_MS[Math.min(retryStep++, OFFLINE_RETRY_MS.length - 1)]!, () => {
       retryArmed = false;
-      if (failedNetwork) void service.refresh(profileId);
+      // The profile read last, not the one this timer started on: the player may have switched meanwhile (#1347 T9).
+      if (failedNetwork && lastProfile !== null) void service.refresh(lastProfile);
     });
   }
   /** A reply with a status is an answer from the server; status 0 is a network error or the deadline. */

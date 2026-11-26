@@ -169,3 +169,24 @@ describe('economy command: offline', () => {
     expect(service.mode('p1')).toBe('local');
   });
 });
+
+describe('1533 the offline retry', () => {
+  it('error on A, switch to B, server back: the timer reads B', async () => {
+    const { r, a } = await rig();
+    let down = true;
+    const reads: string[] = [], timers: (() => void)[] = [];
+    const base = fetchVia(r.app, a, { fail: () => (down ? 'before' : null) });
+    const f: typeof fetch = (u, init) => { reads.push(String(u)); return base(u, init); };
+    const service = createEconomyService({
+      kv: memory(), api: economyApi(f, a), online: () => true, newRequestId: () => 'r', schedule: (_ms, fn) => { timers.push(fn); },
+      session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => {}, pending: () => 0,
+    });
+    await service.refresh('p1');
+    await service.refresh('p2');
+    expect(timers).toHaveLength(1);
+    down = false; reads.length = 0;
+    for (const t of timers.splice(0)) t();
+    await vi.waitFor(() => expect(reads).toHaveLength(1));
+    expect(reads[0], 'expected the timer to read B').toMatch(/\/p2$/);
+  });
+});
