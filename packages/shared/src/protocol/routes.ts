@@ -13,9 +13,19 @@ import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
 
-/** Path prefix of the cloud save routes (guest sync and account saves). The server answers 426 on the older prefixes. */
-export const SAVE_ROUTE_PREFIX = '/v3';
+/**
+ * Path prefix of the cloud save routes (guest sync and account saves). `/v4` (#1347 T2): its replies say whether the server
+ * owns the economy (`economy`), and while it does the server stores its own values of the protected fields. The server also
+ * serves the previous prefix unchanged until the economy is live, then answers it 426 like the older ones.
+ */
+export const SAVE_ROUTE_PREFIX = '/v4';
+export const PREVIOUS_SAVE_ROUTE_PREFIX = '/v3';
 const SAVES = `${SAVE_ROUTE_PREFIX}/account/saves`;
+const PREVIOUS_SAVES = `${PREVIOUS_SAVE_ROUTE_PREFIX}/account/saves`;
+/** The same save route under the previous prefix (`/v3`); the server registers both. */
+export const previousSavePath = (path: string): string => PREVIOUS_SAVE_ROUTE_PREFIX + path.slice(SAVE_ROUTE_PREFIX.length);
+/** A save route of the previous prefix, matched or not (`/v3/sync`, `/v3/account/saves` and below). */
+export const isPreviousSavePath = (path: string): boolean => path === `${PREVIOUS_SAVE_ROUTE_PREFIX}/sync` || path === PREVIOUS_SAVES || path.startsWith(`${PREVIOUS_SAVES}/`);
 
 /**
  * One entry per endpoint: method, path and the guards of the request body (`req`) and reply (`res`; absent where the
@@ -101,8 +111,8 @@ export const routePath = (path: string, params: Record<string, string> = {}): st
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.adminAccounts.path, ROUTES.replayShare.path, ROUTES.leaderboard.path,
 ]);
-/** Paths that fail closed (503) until the cloud is ready: the device, save, account, admin, share and leaderboard routes. */
-export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || path.startsWith('/account/');
+/** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share and leaderboard routes. */
+export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/');
 
 type Guarded<K extends keyof typeof ROUTES, F extends 'req' | 'res'> = (typeof ROUTES)[K] extends { [P in F]: (v: unknown) => v is infer T } ? T : never;
 /** Request body / reply type of a route, as its guard narrows it. */

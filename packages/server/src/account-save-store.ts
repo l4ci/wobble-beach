@@ -13,9 +13,22 @@ export interface AccountSaveStore {
   /** `read`, but answers `{ unchanged: true }` without loading collections when the revisions and link state equal `known`. */
   poll(proof: AccountProof, deviceId: string, known: AccountSaveKnown): Promise<AccountSavePoll>;
   /** Keeps one save in the account at `revision+1`, links the device and deletes its guest docs, in one transaction. Archives nothing. */
-  select(proof: AccountProof, deviceId: string, selection: AccountSelection, limits: AccountSaveLimits): Promise<AccountSave>;
-  write(proof: AccountProof, deviceId: string, collection: AccountCollection, revision: number, limits: AccountSaveLimits): Promise<AccountSave>;
+  select(proof: AccountProof, deviceId: string, selection: AccountSelection, limits: AccountSaveLimits, fence?: SaveFence): Promise<AccountSave>;
+  write(proof: AccountProof, deviceId: string, collection: AccountCollection, revision: number, limits: AccountSaveLimits, fence?: SaveFence): Promise<AccountSave>;
 }
+/**
+ * Applied to the collection a select or write keeps (the chosen one, the stored one included) before the quota and growth
+ * checks and the store: the economy fence (#1347 T2) while the economy is live. Synchronous, so the memory adapter's critical
+ * section never yields.
+ */
+export type SaveFence = (collection: AccountCollection) => AccountCollection;
+/**
+ * A fenced write whose result equals the stored save changes nothing, so it keeps the revision (#1347 T2): a live client whose
+ * own protected fields differ from the server's would otherwise bump the revision on every pass and give other devices a
+ * conflict. Only with a fence; without one every write bumps as before.
+ */
+export const fencedNoChange = (fence: SaveFence | undefined, next: AccountCollection, stored: AccountCollection): boolean =>
+  fence !== undefined && JSON.stringify(next) === JSON.stringify(stored);
 export function checkCollectionQuota(collection: AccountCollection, limits: AccountSaveLimits): void {
   if (collection.length > limits.maxDocs || Buffer.byteLength(JSON.stringify(collection)) > limits.maxBytes) throw new QuotaError('account collection quota exceeded');
 }
