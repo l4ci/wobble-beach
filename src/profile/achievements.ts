@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { achTier, achTierGold } from '../data/achievement-tiers';
 import { applyAward } from './economy';
 
-/** For callers whose action cannot change the inventory: both snapshots then read 0. */
+/** For stats-only catalogue queries with no inventory available. Mutation callers supply ownership explicitly. */
 const NO_OWNED: OwnedCounts = { wardrobe: 0, sets: 0 };
 
 /** `gold`: the claimable gold of the tier (0 for an achievement that pays none). */
@@ -44,18 +44,19 @@ export interface AchievementMutation {
 
 interface MutationUnlocks<T> { result: T; unlocks: AchievementUnlock[] }
 
-export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: ProfileStats, owned: OwnedCounts) => Promise<T>): Promise<MutationUnlocks<T>>;
-export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: ProfileStats, owned: OwnedCounts) => T): MutationUnlocks<T>;
+export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: ProfileStats, owned: OwnedCounts) => Promise<T>, shouldDiff?: (result: T) => boolean): Promise<MutationUnlocks<T>>;
+export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: ProfileStats, owned: OwnedCounts) => T, shouldDiff?: (result: T) => boolean): MutationUnlocks<T>;
 /**
  * Runs one mutation and returns its result and crossed tiers in catalogue order. The same ownership reader supplies both
  * snapshots, so a purchase or milestone grant is measured before it changes the inventory. An async mutation is diffed only
  * after it resolves; the stats reader then sees the current document, including a replacement made while awaiting a claim.
- * Callers still decide whether to persist and announce (for example, a failed quest save returns zero and announces nothing).
+ * `shouldDiff` retains result-dependent boundaries: an unpaid/unsaved claim returning zero need not re-read stats at all.
+ * Callers still decide whether to persist and announce.
  */
-export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: ProfileStats, owned: OwnedCounts) => T | Promise<T>): MutationUnlocks<T> | Promise<MutationUnlocks<T>> {
+export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: ProfileStats, owned: OwnedCounts) => T | Promise<T>, shouldDiff: (result: T) => boolean = () => true): MutationUnlocks<T> | Promise<MutationUnlocks<T>> {
   const st = context.stats(), owned = context.owned(), before = achTiers(st, owned);
   const finish = (result: T): MutationUnlocks<T> => ({
-    result, unlocks: unlocksBetween(before, context.stats(), context.name, context.withName, context.owned()),
+    result, unlocks: shouldDiff(result) ? unlocksBetween(before, context.stats(), context.name, context.withName, context.owned()) : [],
   });
   const result = mutate(st, owned);
   return result instanceof Promise ? result.then(finish) : finish(result);

@@ -88,6 +88,16 @@ describe('mutateWithUnlocks', () => {
     expect(unlocks.map(u => u.id)).toEqual(['goldearned']);
   });
 
+  it('does not re-read a deleted stats document after a claim returns zero', async () => {
+    let st: ReturnType<typeof newProfileStats> | undefined = newProfileStats();
+    const c = context(st, { stats: () => {
+      if (!st) throw new Error('profile deleted');
+      return st;
+    } });
+    const pending = mutateWithUnlocks(c, async () => { st = undefined; return 0; }, gold => gold > 0);
+    await expect(pending).resolves.toEqual({ result: 0, unlocks: [] });
+  });
+
   it('propagates a failed async mutation without diffing it', async () => {
     let reads = 0;
     const c = context(undefined, { owned: () => { reads++; return NONE; } });

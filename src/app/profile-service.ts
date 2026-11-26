@@ -340,7 +340,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (mode === 'live') return d.economy?.command ? claimLive(p, id) : 0;
     const { result: gold, unlocks } = mutateWithUnlocks(
       { stats: () => statsOf(p), owned: () => ownedCounts(p.inventory), name: p.name, withName: false },
-      (st, owned) => payAchievement(st, id, owned),
+      (st, owned) => payAchievement(st, id, owned), (gold: number) => gold > 0,
     );
     if (gold <= 0) return 0;
     saveStatsOf(p.id);
@@ -379,7 +379,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     // Claims retain their starting ownership across the await, as before; unrelated purchases have their own announcements.
     const owned = ownedCounts(p.inventory);
     const { result: gold, unlocks } = await mutateWithUnlocks(
-      { stats: () => statsOf(p), owned: () => owned, get name() { return p.name; }, withName: false }, claim,
+      { stats: () => statsOf(p), owned: () => owned, name: p.name, withName: false }, claim, (gold: number) => gold > 0,
     );
     if (gold > 0) {
       announceUnlocks(p.id, unlocks);
