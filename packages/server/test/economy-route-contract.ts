@@ -49,7 +49,7 @@ export function economyRouteContract(name: string, make: MakeEconomyRig): void {
       const res = await read(r, a);
       expect(res.statusCode).toBe(200);
       expect(res.headers['cache-control']).toBe('no-store');
-      expect(res.json()).toEqual({ live: true, gold: 20, xp: 40, owned: ['cap:rot'], revision: 3 });
+      expect(res.json()).toEqual({ live: true, gold: 20, xp: 40, owned: ['cap:rot'], revision: 3, quests: null });
       expect(ROUTES.accountEconomy.res(res.json())).toBe(true);
     });
 
@@ -59,18 +59,18 @@ export function economyRouteContract(name: string, make: MakeEconomyRig): void {
         { source: 'purchase', gold: -10, xp: 0, itemId: 'hat:b' }, { source: 'purchase', gold: -10, xp: 0, itemId: 'hat:a' },
         { source: 'match', gold: 5, xp: 3 },
       ]);
-      expect((await read(r, a)).json()).toEqual({ live: true, gold: -15, xp: 3, owned: ['hat:b', 'hat:a'], revision: 3 });
+      expect((await read(r, a)).json()).toEqual({ live: true, gold: -15, xp: 3, owned: ['hat:b', 'hat:a'], revision: 3, quests: null });
     });
 
     it('leaves held match gold out: a held row (#1445) is never paid, so it adds no gold, no XP and no revision', async () => {
       const r = await make({ economyLive: true }), a = await r.account('econ-held');
       await r.book(a.id, 'p1', [{ source: 'match', gold: 30, xp: 40 }, { source: 'held', gold: 500, xp: 300 }]);
-      expect((await read(r, a)).json()).toEqual({ live: true, gold: 30, xp: 40, owned: [], revision: 1 });
+      expect((await read(r, a)).json()).toEqual({ live: true, gold: 30, xp: 40, owned: [], revision: 1, quests: null });
     });
 
     it('answers a held profile without bookings with zeros and revision 0', async () => {
       const r = await make({ economyLive: true }), a = await r.account('econ-empty');
-      expect((await read(r, a)).json()).toEqual({ live: true, gold: 0, xp: 0, owned: [], revision: 0 });
+      expect((await read(r, a)).json()).toEqual({ live: true, gold: 0, xp: 0, owned: [], revision: 0, quests: null });
     });
 
     it('answers { live: false } with ECONOMY_LIVE=1 but no open epoch (#1347 T1: fail closed), and with an open epoch but the env unset', async () => {

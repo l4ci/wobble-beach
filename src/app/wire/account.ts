@@ -136,6 +136,8 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     const changed = (): void => {
       h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton();
       for (const screen of [h.profileScreens.shop, h.profileScreens.statsScreen, h.profileScreens.questScreen]) if (!screen.el.hidden) screen.render();
+      // The server's quests came with the read (#1549): the quest views repaint and a quest that turned claimable is told.
+      if (S.profile) h.core.quests.quests.serverChanged(S.profile.id);
     };
     // The economy's own adapter: a hung request counts as no connection after ECONOMY_DEADLINE_MS.
     const economyApi = createAccountRequests({
@@ -154,11 +156,13 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     if (hook) {
       // The award guard holds while the first economy read is awaited too (#1347 T9); queue, notices and ticket wait need confirmed live.
       hook.live = id => svc.guarded(id); hook.xp = id => svc.view(id)?.xp ?? null;
-      hook.activated = id => { void svc.refresh(id); }; hook.dropped = id => queue.dropProfile(id);
+      hook.activated = id => { void svc.visit(id); }; hook.dropped = id => queue.dropProfile(id);
+      hook.quests = id => svc.quests(id);
       hook.mode = id => svc.mode(id); hook.command = cmd => svc.command(cmd); hook.view = id => { const v = svc.view(id); return v ? { gold: v.gold, owned: v.owned } : null; };
     }
-    // A sign-in, a sign-out or an account switch: the queue of the new account drains and its economy is read.
-    identity.subscribe(() => { void queue.drain(); if (S.profile) void svc.refresh(S.profile.id); });
+    // A sign-in, a sign-out or an account switch: the queue of the new account drains and its economy is read. The session
+    // resolves after the start's quest activation, so the visit of that activation is sent here (#1549).
+    identity.subscribe(() => { void queue.drain(); if (S.profile) void svc.visit(S.profile.id); });
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => { void queue.drain(); if (S.profile) void svc.refresh(S.profile.id); changed(); });
       window.addEventListener('offline', changed);

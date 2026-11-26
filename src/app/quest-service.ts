@@ -29,6 +29,17 @@ export interface QuestServiceDeps {
   saveStats(profileId: string, stats: ProfileStats): Promise<SaveResult>;
   schedule(ms: number, run: () => void): () => void;
   reportSave(saved: Promise<SaveResult>): void;
+  /**
+   * Who owns the quests the player sees (#1549). `undefined`: the client (switch off, a guest, an older server): its own state.
+   * Otherwise the server's economy owns them and this is its quest state, the progress that pays: null while none is read (the
+   * first read pends, offline before any read) or the server has drawn none.
+   */
+  server?(profileId: string): QuestState | null | undefined;
+  /**
+   * The clock passed a daily or weekly reset while the active profile stayed open (#1549 review): the server's next period is
+   * drawn and read through it (the visit). Not called at start or on activation, which tell the economy themselves.
+   */
+  periodChanged?(profileId: string): void;
 }
 interface Participant {
   entry: Entry;
@@ -74,6 +85,14 @@ export function createQuestService(deps: QuestServiceDeps) {
       } catch { /* An observer cannot change settlement or persistence. */ }
     }
   };
+  /**
+   * The server's state as shown: its own daily and weekly periods, also when this device's clock already says they ended (the
+   * clocks differ, or the next draw is on its way): until the server rolls them, they are the periods a claim is judged on. Its
+   * archive is never shown.
+   */
+  const serverShown = (s: QuestState | null): QuestState | null => (s ? { ...s, archived: [] } : null);
+  /** The claimable quests of the server state last seen per profile: a quest that turns claimable there is announced once. */
+  const serverClaimable = new Map<string, Set<string>>();
   const valid = (entry: Entry): boolean => !disposed && entry.generation === generation && deps.getStats(entry.id) === entry.stats;
   function entryFor(id: string): Entry | null {
     const stats = deps.getStats(id), previous = entries.get(id);
@@ -220,7 +239,8 @@ export function createQuestService(deps: QuestServiceDeps) {
       gold: quests.reduce((n, q) => n + q.gold, 0),
       instanceIds: quests.map(q => q.id)
     });
-    if (newlyReady.length) announce('ready', newlyReady);
+    // While the server owns the quests, its state announces them (`serverChanged`), not the local count.
+    if (newlyReady.length && deps.server?.(entry.id) === undefined) announce('ready', newlyReady);
     if (newlyCredited.length) announce('credit', newlyCredited);
     if (!newlyReady.length && !newlyCredited.length) emit();
     // Once the credit is durable, a captured prior period can be retired safely.
@@ -229,6 +249,22 @@ export function createQuestService(deps: QuestServiceDeps) {
       return flush(entry);
     }
     return true;
+  }
+  /** The daily and weekly key the clock last saw per active profile, in its quests' zone. */
+  const periods = new Map<string, string>();
+  const periodOf = (id: string): string | null => {
+    const zone = entryFor(id)?.state?.zone;
+    if (!zone) return null;
+    const cal = calendarAt(deps.now(), zone);
+    return `${cal.day}|${cal.week}`;
+  };
+  function tickPeriod(): void {
+    const id = deps.activeProfileId();
+    const now = id ? periodOf(id) : null;
+    if (!id || now === null) return;
+    const before = periods.get(id);
+    periods.set(id, now);
+    if (before !== undefined && before !== now) deps.periodChanged?.(id);
   }
   function armClock(): void {
     clockTimer?.();
@@ -257,8 +293,13 @@ export function createQuestService(deps: QuestServiceDeps) {
         delay = Math.min(delay, Math.max(1, Math.min(next.nextDaily, next.nextWeekly) - deps.now()));
       }
     }
+    if (active && !periods.has(active)) {
+      const now = periodOf(active);
+      if (now !== null) periods.set(active, now);
+    }
     clockTimer = deps.schedule(delay, () => {
       clockTimer = null;
+      tickPeriod();
       void refresh().catch(() => { });
     });
   }
@@ -453,7 +494,25 @@ export function createQuestService(deps: QuestServiceDeps) {
     disposed = true;
     listeners.clear();
   }
+  /**
+   * The server's quest state of `id` may have changed (an economy read): repaints, and announces each quest that turned claimable
+   * there since the last call. The first state seen announces nothing, as a board seen for the first time.
+   */
+  function serverChanged(id: string): void {
+    const s = deps.server?.(id);
+    if (s === undefined) { serverClaimable.delete(id); emit(); return; }
+    const shown = serverShown(s), now = shown ? claimable(shown) : [], before = serverClaimable.get(id);
+    serverClaimable.set(id, new Set(now.map(q => q.id)));
+    const fresh = before ? now.filter(q => !before.has(q.id)) : [];
+    if (fresh.length) emit({ kind: 'ready', profileId: id, gold: fresh.reduce((n, q) => n + q.gold, 0), instanceIds: fresh.map(q => q.id) });
+    else emit();
+  }
   function view(id: string): QuestView {
+    const server = deps.server?.(id);
+    if (server !== undefined) {
+      const state = serverShown(server);
+      return { state, status: state ? 'saved' : 'loading', pendingReceiptIds: [] };
+    }
     const entry = entryFor(id);
     if (!entry) {
       return {
@@ -471,6 +530,7 @@ export function createQuestService(deps: QuestServiceDeps) {
   }
   return {
     view,
+    serverChanged,
     subscribe(listener: (event?: QuestCreditEvent) => void): () => void {
       listeners.add(listener);
       return () => {
