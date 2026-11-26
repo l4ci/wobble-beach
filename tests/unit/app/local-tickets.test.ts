@@ -44,8 +44,8 @@ function rig(opts: { live?: boolean; pending?: () => Promise<void> | null; usabl
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
-  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), offlineStart = vi.fn();
-  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent });
+  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), offlineStart = vi.fn();
+  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent, settled });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
     rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
@@ -63,7 +63,7 @@ function rig(opts: { live?: boolean; pending?: () => Promise<void> | null; usabl
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, requests, submits, registrations, brackets, timers, logs, ended, unsent, offlineStart, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, requests, submits, registrations, brackets, timers, logs, ended, unsent, settled, offlineStart, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -416,6 +416,29 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
   it('an accepted upload hands nothing over', async () => {
     const r = await finished(async () => ({ ok: true, status: 200, body: { status: 'accepted', result: { winner: 0, ticks: 1 } } }) as never);
     expect(r.unsent).not.toHaveBeenCalled();
+  });
+  it('#1548: an accepted upload tells each profile side it settled, once; a failure, a refusal or another account tells none', async () => {
+    const accepted = async () => ({ ok: true, status: 200, body: { status: 'accepted', result: { winner: 0, ticks: 1 } } }) as never;
+    const r = rig({ mode: '2p', submit: accepted }); r.setProfile('p0', 0); r.setProfile('p1', 1);
+    start(r); await tick(); rematch(r);
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    expect(r.settled.mock.calls).toEqual([['p0'], ['p1']]);
+    const guestSide = rig({ mode: '2p', submit: accepted }); guestSide.setProfile('p1', 1);
+    start(guestSide); await tick(); rematch(guestSide);
+    guestSide.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await guestSide.tickets.flush();
+    expect(guestSide.settled.mock.calls, 'a guest side is never read').toEqual([['p1']]);
+    expect((await finished(accepted)).settled, 'the account changed meanwhile').not.toHaveBeenCalled();
+    for (const submit of [
+      async () => ({ ok: true, status: 200, body: { status: 'rejected', reason: 'checksum' } }) as never,
+      async () => ({ ok: true, status: 200, body: { status: 'pending' } }) as never,
+      async () => ({ ok: false, status: 422, error: 'ticket-void', reason: null, retryAfterMs: null }) as never,
+      async () => ({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null }) as never,
+    ]) {
+      const f = rig({ mode: '2p', submit }); f.setProfile('p0', 0);
+      start(f); await tick(); rematch(f);
+      f.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await f.tickets.flush();
+      expect(f.settled).not.toHaveBeenCalled();
+    }
   });
   it('a bot match fails over to unsent for its one profile', async () => {
     const r = rig({ mode: 'bot' }); r.setProfile('p0');
