@@ -35,17 +35,17 @@ metadata="$(stat -c '%u %a' "$config" 2>/dev/null || stat -f '%u %Lp' "$config" 
 
 backup_dir="$(env_value BACKUP_DIR '')"
 keep_days="$(env_value BACKUP_KEEP_DAYS 14)"
-[[ "$backup_dir" = /* && "$backup_dir" != / && "$keep_days" =~ ^[1-9][0-9]{0,3}$ ]] ||
+[[ "$backup_dir" = /* && ! "$backup_dir" =~ ^/+$ && "$keep_days" =~ ^[1-9][0-9]{0,3}$ ]] ||
   die 'invalid local backup settings'
 # Existing directories are checked, never chmodded. Only newly created directories get umask 077.
 # Resolve existing aliases first so /./ and symlinks to / are rejected before filesystem writes.
 if [ -d "$backup_dir" ]; then
   backup_dir="$(cd "$backup_dir" && pwd -P)"
-  [[ "$backup_dir" != / ]] || die 'invalid local backup settings'
+  [[ ! "$backup_dir" =~ ^/+$ ]] || die 'invalid local backup settings'
 else
   mkdir -p -- "$backup_dir"
   backup_dir="$(cd "$backup_dir" && pwd -P)"
-  [[ "$backup_dir" != / ]] || die 'invalid local backup settings'
+  [[ ! "$backup_dir" =~ ^/+$ ]] || die 'invalid local backup settings'
 fi
 directory_mode="$(stat -c '%a' "$backup_dir" 2>/dev/null || stat -f '%Lp' "$backup_dir" 2>/dev/null)"
 [[ "$directory_mode" = 700 ]] || die 'backup directory must already have mode 700'
