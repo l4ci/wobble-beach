@@ -1,5 +1,6 @@
-const LOCKED = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
-const OPEN = 'width=device-width, initial-scale=1';
+// Safe-area opt-in must survive every menu/match transition (#1562).
+const OPEN = 'width=device-width, initial-scale=1, viewport-fit=cover';
+const LOCKED = `${OPEN}, maximum-scale=1, user-scalable=no`;
 
 /**
  * Pinch zoom stays blocked while the match canvas is the active surface and is allowed on every menu and card screen (#831).
