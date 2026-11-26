@@ -28,7 +28,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   if (phase === 'claim-offline') ctx.economy = { shown: () => null, mode: () => 'offline' };
   if (phase.startsWith('countdown-')) {
     // Pinned clock: hours left before the daily or weekly reset, so the normal and red states are fixed.
-    const left = { 'countdown-daily': 5.5, 'countdown-daily-red': 2.5, 'countdown-weekly': 50.5, 'countdown-weekly-red': 10.5 }[phase]!;
+    const left = { 'countdown-daily': 5.5, 'countdown-daily-red': 2.5, 'countdown-weekly': 154 + 55 / 60, 'countdown-weekly-red': 10.5 }[phase]!;
     period = phase.includes('weekly') ? 'weekly' : 'daily';
     const reset = calendarAt(Date.UTC(2026, 10, 14, 12), 'Pacific/Auckland')[period === 'daily' ? 'nextDaily' : 'nextWeekly'];
     (ctx as typeof ctx & { now?: () => number }).now = () => reset - left * 3600000;
@@ -238,7 +238,7 @@ export const questCases: LibraryCase[] = [
             : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-help .helpbtn' }]
               : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
-                : phase.startsWith('countdown-') ? [{ state: phase, selector: `#m-quests-screen [data-quest-reset="${phase.includes('weekly') ? 'weekly' : 'daily'}"]${phase.endsWith('-red') ? '.quest-reset-urgent' : ':not(.quest-reset-urgent)'}`, text: phase.includes('weekly') ? (phase.endsWith('-red') ? 'in 10:30' : 'in 50:30') : (phase.endsWith('-red') ? 'in 02:30' : 'in 05:30') }]
+                : phase.startsWith('countdown-') ? [{ state: phase, selector: `#m-quests-screen [data-quest-reset="${phase.includes('weekly') ? 'weekly' : 'daily'}"]${phase.endsWith('-red') ? '.quest-reset-urgent' : ':not(.quest-reset-urgent)'}`, text: phase.includes('weekly') ? (phase.endsWith('-red') ? 'in 10Std 30Min' : 'in 6T 10Std 55Min') : (phase.endsWith('-red') ? 'in 2Std 30Min' : 'in 5Std 30Min') }]
                 : [{ state: phase, selector: `#m-quests-screen [data-quest-state="${phase}"]` }],
     mount: fixture => mount(fixture, 'daily', phase, true),
   })),

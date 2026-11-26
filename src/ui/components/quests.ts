@@ -30,7 +30,9 @@ const now = (ctx: QuestPorts): number => ctx.now?.() ?? Date.now();
 function tickCountdown(root: HTMLElement, ctx: QuestPorts): void {
   for (const el of root.querySelectorAll<HTMLElement>('[data-quest-reset]')) {
     const period = el.dataset.questReset === 'weekly' ? 'weekly' : 'daily';
-    const { text, urgent } = questCountdown(Number(el.dataset.questNext) - now(ctx), period);
+    const { text, urgent } = questCountdown(Number(el.dataset.questNext) - now(ctx), period, {
+      day: t('quests.unit.day'), hour: t('quests.unit.hour'), minute: t('quests.unit.minute'),
+    });
     const message = t(period === 'daily' ? 'quests.dailyReset' : 'quests.weeklyReset', { time: text });
     if (el.textContent !== message) el.textContent = message;
     el.classList.toggle('quest-reset-urgent', urgent);
