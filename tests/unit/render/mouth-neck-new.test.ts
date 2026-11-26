@@ -14,7 +14,7 @@ describe.each(NEW)('Teil %s', (id, slot, variants) => {
   it('ist registriert, im richtigen Slot und zum Stufen-Preis', () => {
     expect(PARTS[id]?.anchor).toBe(slot);
     expect(itemById(id)?.slot).toBe(slot);
-    expect(itemById(id)!.price).toBe(id === 'fangs' || id === 'goldmedal' ? 110 : 60);
+    expect(itemById(id)!.price).toBe(({ tongue: 20, lollipop: 20, fangs: 90, whistle: 40, bowtie: 40, goldmedal: 110 } as Record<string, number>)[id]);
     const vs = ITEMS.filter(i => i.part === id && i.id !== id);
     expect(vs).toHaveLength(variants);
     for (const v of vs) expect(partForItem(v.id)!.tint).toEqual(v.tint);
