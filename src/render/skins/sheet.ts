@@ -45,8 +45,10 @@ export function tileView(anchor: Anchor, fr: Box = SLOT_FRAMES[anchor]): TileVie
   for (const s of SHEET_STATES) for (const idx of [0, 1] as const) {
     const f = anchorFrames(blobGeometry({ wob: s.wob, wobT: 0, sway: s.sway, shrinkT: s.shrinkT }, 0, 0), 0, 0, idx, palette, 0)[anchor];
     for (const [lx, ly] of [[fr.x0, fr.y0], [fr.x1, fr.y0], [fr.x0, fr.y1], [fr.x1, fr.y1]]) {
-      // neck also hosts scalar goldchain: enclose both drawing paths.
-      for (const frame of [f, { ...f, bodyScale: undefined }]) {
+      // Keep face crops in the scalar frame. Other slots can use both transforms.
+      const scalar = { ...f, bodyScale: undefined };
+      const candidates = anchor === 'eye-line' ? [scalar] : [f, scalar];
+      for (const frame of candidates) {
         const { x: wx, y: wy } = bodyTransformPoint(frame, lx, ly);
         x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); y0 = Math.min(y0, wy); y1 = Math.max(y1, wy);
       }

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as geometry from '../../../src/render/skins/geometry';
 import { PALETTES } from '../../../src/data/colors';
 import { SLOT_FRAMES } from '../../../src/render/skins/fit';
 import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
@@ -27,4 +28,17 @@ describe('Kontaktbogen-Sichtfenster', () => {
       }
     }
   });
+});
+
+it('keeps the scalar eye-line crop when optional body axes are exposed', () => {
+  const actual = tileView('eye-line');
+  const anchorFrames = geometry.anchorFrames;
+  const spy = vi.spyOn(geometry, 'anchorFrames').mockImplementation((...args) => {
+    const frames = anchorFrames(...args);
+    return { ...frames, 'eye-line': { ...frames['eye-line'], bodyScale: undefined } };
+  });
+  try {
+    // Body axes support cheek spacing; existing eyewear retains its scalar crop.
+    expect(actual).toEqual(tileView('eye-line'));
+  } finally { spy.mockRestore(); }
 });
