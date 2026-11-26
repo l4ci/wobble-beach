@@ -73,7 +73,7 @@ describe('inventoryView', () => {
     const p = profile(); p.colorRandom = true;
     const result = view({ profile: p, category: 'color', preview: 'color:Pink' });
     expect(result.tiles[0]).toMatchObject({ part: 'random', worn: true });
-    expect(result.tiles.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: 60 });
+    expect(result.tiles.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: 120 });
     expect(view({ category: 'color' }).tiles.filter(x => x.worn).map(x => x.part)).toEqual(['Blau']);
   });
 
@@ -125,7 +125,7 @@ it('uses sample seasonal metadata without mutating the shipped catalog and clear
 it('retains winter metadata for the Snowman colour preview and clears the label once owned', () => {
   const input = { category: 'color' as const, picked: 'Schneemann', preview: 'color:Schneemann' };
   expect(view({ ...input, seasons: ['winter'] }).buyBar).toMatchObject({
-    season: 'winter', price: 200, bare: false, disabled: false, status: { kind: 'buyable' },
+    season: 'winter', price: 230, bare: false, disabled: false, status: { kind: 'buyable' },
   });
   expect(view({ ...input, seasons: [] }).buyBar).toMatchObject({
     season: 'winter', disabled: true, status: { kind: 'season', season: 'winter' },

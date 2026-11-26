@@ -577,26 +577,26 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     await first.locator('[data-chip="ball"]').click();
     await expect(first.locator('#inv-gold')).toHaveText('350');
     await first.locator('.inv-main[data-part="ball:swirl"]').click();
-    await expect(first.locator('#inv-buy-price')).toContainText('60');
+    await expect(first.locator('#inv-buy-price')).toContainText('40');
     const preview = await first.evaluate(() => {
       const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope].collection;
     });
     expect(preview.find((d: { key: string }) => d.key === 'profile:upgrade-p').body.ball).toBe('ball:white');
     await first.locator('#inv-buy').click();
-    await expect(first.locator('#inv-gold')).toHaveText('290');
+    await expect(first.locator('#inv-gold')).toHaveText('310');
     await expect(first.locator('.inv-main[data-part="ball:swirl"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(first.locator('#toast')).toContainText(/bought|purchased/i);
     // Selecting an already equipped ball and cancelling another preview spend nothing.
     await first.locator('.inv-main[data-part="ball:swirl"]').click();
     await first.locator('.inv-main[data-part="ball:beach"]').click();
     await first.locator('#inv-no').click();
-    await expect(first.locator('#inv-gold')).toHaveText('290');
+    await expect(first.locator('#inv-gold')).toHaveText('310');
     await first.locator('#inv-back').click();
     await expect.poll(async () => {
       const reply = await (await a.request.get(origin + '/api/v4/account/saves', { headers })).json();
       const docs = reply.account.collection as { key: string; body: Record<string, unknown> }[];
       return [docs.find(d => d.key === 'profile:upgrade-p')?.body.ball, docs.find(d => d.key === 'stats:upgrade-p')?.body.gold];
-    }).toEqual(['ball:swirl', 290]);
+    }).toEqual(['ball:swirl', 310]);
     const bought = (await (await a.request.get(origin + '/api/v4/account/saves', { headers })).json()).account;
     const oldDevice = await b.request.post(origin + '/api/devices');
     const oldSecret = (await oldDevice.json()).secret as string;
@@ -623,7 +623,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
       const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope].collection;
     });
     expect(retained.find((d: { key: string }) => d.key === 'profile:upgrade-p').body).toMatchObject({ ball: 'ball:swirl', inventory: ['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'ball:white', 'ball:swirl'] });
-    expect(retained.find((d: { key: string }) => d.key === 'stats:upgrade-p').body.gold).toBe(290);
+    expect(retained.find((d: { key: string }) => d.key === 'stats:upgrade-p').body.gold).toBe(310);
   } finally { await a.close(); await b.close(); }
 });
 

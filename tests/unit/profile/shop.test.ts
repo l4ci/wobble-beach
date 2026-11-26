@@ -20,9 +20,13 @@ const bodyItems = () => shopItems().filter((item): item is Item => 'slot' in ite
 const withGold = (gold: number) => ({ ...newProfileStats(), gold, goldEarned: gold });
 
 describe('shopItems', () => {
-  it.each(['vampirecape', 'overalls', 'tutu'])('sells and equips %s with two distinct color variants', part => {
+  it.each([
+    ['vampirecape', [440, 440, 470]],
+    ['overalls', [130, 130, 130]],
+    ['tutu', [240, 260, 270]],
+  ] as const)('sells and equips %s with two distinct color variants', (part, prices) => {
     const clothes = bodyItems().filter(i => i.part === part);
-    expect(clothes.length).toBeGreaterThanOrEqual(3);
+    expect(clothes.map(item => item.price)).toEqual(prices);
     expect(clothes.every(i => i.slot === 'body')).toBe(true);
     expect(new Set(clothes.filter(i => i.tint).map(i => i.tint!.fill)).size).toBeGreaterThanOrEqual(2);
     const p = profile(['bumps', 'lei', 'leatherbelt']), st = withGold(5000);
@@ -32,7 +36,6 @@ describe('shopItems', () => {
       p.skin = equip(p, item.id);
       expect(p.skin.parts).toEqual(['lei', item.id]);
       expect(resolveSkin(p.skin).parts.map(p => p.id)).toEqual(['lei', part]);
-      expect(item.price).toBe(part === 'vampirecape' ? 400 : part === 'tutu' ? 200 : 110);
     }
   });
   it('sells round eyes in four named eye colors', () => {
@@ -50,10 +53,10 @@ describe('shopItems', () => {
     }
   });
   it('buys and equips the five-spike head through the existing catalog', () => {
-    expect(shopItems().find(i => i.id === 'spiky')).toMatchObject({ slot: 'headShape', price: 200 });
+    expect(shopItems().find(i => i.id === 'spiky')).toMatchObject({ slot: 'headShape', price: 240 });
     const p = profile(), st = withGold(250);
     buy(p, st, 'spiky');
-    expect(st.gold).toBe(50);
+    expect(st.gold).toBe(10);
     expect(p.inventory).toContain('spiky');
     p.skin = withItem(p.skin, 'spiky');
     expect(resolveSkin(p.skin).headShape.id).toBe('spiky');
@@ -87,7 +90,7 @@ describe('buy', () => {
   it('buys an eye color while preserving previously owned glasses', () => {
     const p = profile(['bumps', 'sunglasses']), st = withGold(200);
     buy(p, st, 'roundeyes:blau');
-    expect(st.gold).toBe(140);
+    expect(st.gold).toBe(180);
     expect(p.inventory).toEqual(['bumps', 'sunglasses', 'roundeyes:blau']);
   });
   it('kauft Goldkettchen und Metallvarianten, ersetzt Lei und behält den Gürtel', () => {
@@ -95,7 +98,7 @@ describe('buy', () => {
     expect(bodyItems().filter(i => i.part === 'goldchain').map(i => i.id)).toEqual(ids);
     const p = profile(['bumps', 'lei', 'leatherbelt']);
     p.skin.parts = ['lei', 'leatherbelt'];
-    const st = withGold(420);
+    const st = withGold(500);
     for (const id of ids) {
       buy(p, st, id);
       expect(buyStatus(p, st, id)).toEqual({ kind: 'owned' });
@@ -106,13 +109,13 @@ describe('buy', () => {
     expect(st.gold).toBe(0);
     expect(p.inventory).toEqual(['bumps', 'lei', 'leatherbelt', ...ids]);
     expect(itemById('goldchain')!.price).toBe(110);
-    expect(itemById('goldchain:silber')!.price).toBe(110);
-    expect(itemById('goldchain:roségold')!.price).toBe(200);
+    expect(itemById('goldchain:silber')!.price).toBe(130);
+    expect(itemById('goldchain:roségold')!.price).toBe(260);
   });
   it('deducts the price and adds the item to the inventory', () => {
     const p = profile(), st = withGold(250);
     buy(p, st, 'plain');
-    expect(st.gold).toBe(50);
+    expect(st.gold).toBe(10);
     expect(p.inventory).toEqual([...FREE_ITEMS, 'plain']);
   });
   it('throws and changes nothing when gold is short', () => {
@@ -129,17 +132,23 @@ describe('buy', () => {
   it('throws for an unknown item', () => {
     expect(() => buy(profile(), withGold(500), 'nope')).toThrow();
   });
-  it('price comes from the catalog', () => {
+  it('charges 60 gold for the red cap', () => {
     const p = profile(), st = withGold(5000);
     buy(p, st, 'cap:rot');
-    expect(st.gold).toBe(5000 - itemById('cap:rot')!.price);
+    expect(st.gold).toBe(4940);
   });
 });
 
 it('offers all twenty-one paid balls through the shared purchase catalogue', () => {
   const balls = shopItems().filter(i => i.id.startsWith('ball:'));
   expect(balls).toHaveLength(21);
-  expect([...new Set(balls.map(i => i.price))].sort((a, b) => a - b)).toEqual([60, 110, 200]);
+  expect(Object.fromEntries(balls.map(ball => [ball.id, ball.price]))).toEqual({
+    'ball:white': 40, 'ball:swirl': 40, 'ball:beach': 40, 'ball:panels': 40, 'ball:leather': 40,
+    'ball:football': 40, 'ball:basketball': 40, 'ball:tennis': 40,
+    'ball:sunset': 110, 'ball:watermelon': 110, 'ball:smiley': 110, 'ball:donut': 110,
+    'ball:coconut': 110, 'ball:eight': 110, 'ball:pizza': 110, 'ball:moon': 110,
+    'ball:rainbow': 220, 'ball:earth': 220, 'ball:pufferfish': 220, 'ball:disco': 220, 'ball:eyeball': 220,
+  });
   expect(balls.some(i => i.id === 'ball:logo')).toBe(false);
 });
 
@@ -148,7 +157,7 @@ it('purchases and equips a ball through reload and current account normalization
   const p = profile(), st = withGold(350);
   buy(p, st, 'ball:white');
   p.ball = equipBall(p, 'ball:white');
-  expect(st.gold).toBe(290);
+  expect(st.gold).toBe(310);
   expect(p.skin).toEqual({ id: 'bumps', parts: [] });
   const snapshot = structuredClone({ p, st });
   expect(() => buy(p, st, 'ball:white')).toThrow();
@@ -159,5 +168,5 @@ it('purchases and equips a ball through reload and current account normalization
   expect(cloud).not.toBeNull();
   const restored = fromDocs(cloud);
   expect(decodeProfiles(restored[KEYS.identities], p.id, () => 'unused').profiles[0]).toEqual(p);
-  expect(JSON.parse(restored[KEYS.stats(p.id)]).gold).toBe(290);
+  expect(JSON.parse(restored[KEYS.stats(p.id)]).gold).toBe(310);
 });

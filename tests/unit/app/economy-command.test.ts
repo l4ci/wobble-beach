@@ -86,7 +86,7 @@ describe('economy command: shop', () => {
 
   it.each([
     ['stale-quote', { quoteVersion: () => CATALOGUE_VERSION + 1 }, shop(), { kind: 'refused', error: 'stale-quote', version: CATALOGUE_VERSION }],
-    ['short', {}, shop('spacesuit'), { kind: 'refused', error: 'short', missing: 300 }],
+    ['short', {}, shop('spacesuit'), { kind: 'refused', error: 'short', missing: 340 }],
     ['out-of-season', {}, shop(WITCH), { kind: 'refused', error: 'out-of-season' }],
   ] as const)('refusal %s', async (_n, over, cmd, expected) => {
     const { r, a } = await rig();
@@ -95,6 +95,24 @@ describe('economy command: shop', () => {
     expect(await service.command(cmd)).toEqual(expected);
     expect(readEconomyCommands(kv).entries, 'expected a refused command not kept').toEqual([]);
     expect(await purchases(r, a)).toHaveLength(0);
+  });
+
+  it('a reloaded client uses the new catalogue after a stale v2 refusal and books once', async () => {
+    const { r, a } = await rig();
+    const kv = memory();
+    const old = serviceOf(r, a, { kv, quoteVersion: () => 2, ids: ['old-quote'] });
+    await old.service.refresh('p1');
+    expect(await old.service.command(shop('roundeyes:blau'))).toEqual({ kind: 'refused', error: 'stale-quote', version: 3 });
+    expect(await purchases(r, a)).toHaveLength(0);
+    expect(old.service.view('p1')).toMatchObject({ gold: 100, owned: [] });
+    // A reload constructs the service from the updated bundle, retaining the account's cache.
+    const fresh = serviceOf(r, a, { kv, ids: ['new-quote', 'repeat'] });
+    await fresh.service.refresh('p1');
+    expect(await fresh.service.command(shop('roundeyes:blau'))).toMatchObject({ kind: 'ok', reply: { price: 20 } });
+    expect(fresh.service.view('p1')).toMatchObject({ gold: 80, owned: ['roundeyes:blau'] });
+    expect(await fresh.service.command(shop('roundeyes:blau'))).toEqual({ kind: 'refused', error: 'owned' });
+    expect(await purchases(r, a)).toHaveLength(1);
+    expect(fresh.service.view('p1')).toMatchObject({ gold: 80, owned: ['roundeyes:blau'] });
   });
 
   it('refusal owned: a second purchase of the item', async () => {

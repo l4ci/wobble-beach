@@ -9,11 +9,12 @@ import type { Rarity } from './rarity';
  * `rarity.ts` and `releases.ts` derive their tables from this list; `tools/ui-library/obligations.ts` imports it in Node,
  * so this module keeps type-only imports. Draw code, palettes and translations live elsewhere.
  *
- * `rarity`: shop tier, which sets the price; without one the item is never sold (free, reward or the Gold exception).
+ * `rarity`: shop tier, which sets the price band; without one the item is never sold (free, reward or the Gold exception).
  * `season`: sold only in that calendar season. `release`: the version it first shipped in, for the shop's Featured view;
  * colours and balls count from their first appearance. New items take the next release.
+ * `price`: optional fixed gold price for a sold special item, still inside its rarity band.
  */
-export interface CosmeticSale { rarity?: Rarity; season?: SeasonId; release?: string }
+export interface CosmeticSale { price?: number; rarity?: Rarity; season?: SeasonId; release?: string }
 
 /** Tint tables of `items.ts` for variants outside the player palettes; a part without one tints from the palettes. */
 export type TintTable = 'hair' | 'lip' | 'metal' | 'leather' | 'suit' | 'pipe' | 'shamrock';
@@ -37,7 +38,7 @@ export type CosmeticRecord = PartRecord | VariantRecord | BallRecord | ColorReco
  * price, season or sale status (a new or changed record below), and to a cosmetic set's parts or the set discount (#1433);
  * `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
  */
-export const CATALOGUE_VERSION = 2;
+export const CATALOGUE_VERSION = 3;
 
 /** Hair colours shared by hairstyles and moustaches; the tints are `HAIR_TINTS` in `colors.ts`. */
 const HAIR = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
@@ -65,7 +66,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'sidepart', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'pebble', release: '0.3.0' },
   { kind: 'part', id: 'curls', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'shell', release: '0.3.0' },
   { kind: 'part', id: 'mohawk', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'shell', release: '0.3.0' },
-  { kind: 'part', id: 'longhair', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'shell', release: '0.3.0', variantRarity: { rosa: 'starfish' } },
+  { kind: 'part', id: 'longhair', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'shell', release: '0.3.0', variantRarity: { rosa: 'starfish', schwarz: 'starfish' } },
   { kind: 'part', id: 'bun', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'pebble', release: '0.3.0' },
   { kind: 'part', id: 'pompadour', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'shell', release: '0.11.0' },
   { kind: 'part', id: 'walrus', slot: 'mouth', variants: HAIR, tints: 'hair', rarity: 'pebble', release: '0.3.0' },
@@ -262,11 +263,11 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'color', id: 'color:Hellblau', rarity: 'pebble', release: '0.2.0' },
   { kind: 'color', id: 'color:Blau', release: '0.2.0' },
   { kind: 'color', id: 'color:Navy', rarity: 'shell', release: '0.2.0' },
-  { kind: 'color', id: 'color:Lavendel', rarity: 'pebble', release: '0.12.0' },
-  { kind: 'color', id: 'color:Lila', rarity: 'pebble', release: '0.2.0' },
-  { kind: 'color', id: 'color:Beere', rarity: 'shell', release: '0.2.0' },
-  { kind: 'color', id: 'color:Magenta', rarity: 'shell', release: '0.12.0' },
-  { kind: 'color', id: 'color:Pink', rarity: 'pebble', release: '0.2.0' },
+  { kind: 'color', id: 'color:Lavendel', rarity: 'pearl', release: '0.12.0' },
+  { kind: 'color', id: 'color:Lila', rarity: 'pearl', price: 700, release: '0.2.0' },
+  { kind: 'color', id: 'color:Beere', rarity: 'pearl', release: '0.2.0' },
+  { kind: 'color', id: 'color:Magenta', rarity: 'pearl', release: '0.12.0' },
+  { kind: 'color', id: 'color:Pink', rarity: 'shell', release: '0.2.0' },
   { kind: 'color', id: 'color:Rosa', rarity: 'pebble', release: '0.2.0' },
   { kind: 'color', id: 'color:Weiß', rarity: 'starfish', release: '0.2.0' },
   { kind: 'color', id: 'color:Schneemann', rarity: 'starfish', season: 'winter', release: '0.15.0' },

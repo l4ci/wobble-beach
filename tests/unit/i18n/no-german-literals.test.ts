@@ -16,7 +16,8 @@ const ALLOW = [/throw new Error/, /console\.(error|warn|log)/, /^\s*(?:\w+\s*:\s
 
 // data/news.ts: redaktioneller Inhalt (de/en-Beitraege), kein UI-Text.
 // Stabile Speicher-IDs (Farb- und Variantennamen) und Entwickler-Prüfungen der Skin-Teile; Anzeigetexte laufen über colorLabel/variantName.
-const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'data/cosmetic-records.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts', 'data/news.ts']);
+// data/rarity.ts: COLOR_TIER keys are the same stable colour/variant IDs, not display labels.
+const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'data/cosmetic-records.ts', 'data/rarity.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts', 'data/news.ts']);
 
 const germanLines = (rel: string): string[] => {
   const lines = stripComments(readFileSync(join(SRC, rel), 'utf8')).split('\n').filter(l => !ALLOW.some(a => a.test(l)));
