@@ -177,15 +177,16 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   }
   const nowOf = (): number => deps.now?.() ?? Date.now();
   const zoneOf = (): string => deps.zone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  /** The server's quests show a past daily or weekly period, or none: a visit can draw the current ones. */
+  /** The server's quests show a past daily or weekly period: a visit draws the current ones. */
   const stale = (q: QuestState | null | undefined): boolean => {
-    if (q === undefined) return false;
-    if (q === null) return true;
+    if (!q) return false;
     const cal = calendarAt(nowOf(), q.zone);
     return q.daily.key < cal.day || q.weekly.key < cal.week;
   };
   /** Days with a visit the server took, per account and profile; and the visit on its way per that key. */
   const visited = new Set<string>(), visiting = new Map<string, Promise<boolean>>();
+  /** Profiles whose activation's visit could not go out (offline, no answer): the next read sends it. */
+  const owed = new Set<string>();
   /**
    * The W01 visit (#1549): at most one per account, profile and day (the server's zone once known), whatever asks for it (the
    * start, the sign-in, a profile switch, a return to the tab, a stale read). A second caller while one runs joins it. Sends
@@ -193,7 +194,8 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
    */
   function visitOnce(profileId: string): Promise<boolean> {
     const session = deps.session();
-    if (!session || !service.guarded(profileId) || offline()) return Promise.resolve(false);
+    if (!session || !service.guarded(profileId)) return Promise.resolve(false);
+    if (offline()) { owed.add(profileId); return Promise.resolve(false); }
     const key = `${session.accountId}\u0000${profileId}\u0000${calendarAt(nowOf(), view(profileId)?.quests?.zone ?? zoneOf()).day}`;
     if (visited.has(key)) return Promise.resolve(false);
     const running = visiting.get(key);
@@ -202,6 +204,8 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       const res = await deps.api.send(ROUTES.questVisit, { body: { profileId } });
       if (res.kind === 'signed-out') return false;
       heard(res.status);
+      if (res.status === 0) { owed.add(profileId); return false; }
+      owed.delete(profileId);
       if (res.status !== 204) return false;
       visited.add(key);
       return true;
@@ -219,14 +223,17 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     },
     async refresh(profileId) {
       await readInto(profileId);
-      // A read that shows a past daily or weekly period (a new day began offline or with the tab open, #1549 review): the visit
-      // draws the current ones, then they are read. Once per day, so a read never loops.
-      if (service.live(profileId) && stale(view(profileId)?.quests) && (await visitOnce(profileId))) await readInto(profileId);
+      // A read that shows a past daily or weekly period (a new day began offline or with the tab open, #1549 review), or that
+      // follows an activation whose visit could not go out: the visit draws the current periods, then they are read. Once per
+      // day, so a read never loops.
+      if (service.live(profileId) && (owed.has(profileId) || stale(view(profileId)?.quests)) && (await visitOnce(profileId))) await readInto(profileId);
     },
     settled(profileId) { if (service.guarded(profileId)) void service.refresh(profileId); },
     async visit(profileId) {
       await visitOnce(profileId);
       await service.refresh(profileId);
+      // A profile read for the first time (a switch to it): only that read shows the server owns it, so its visit follows.
+      if (service.live(profileId) && (await visitOnce(profileId))) await readInto(profileId);
     },
     offline,
     mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() ? 'offline' : 'local'),
