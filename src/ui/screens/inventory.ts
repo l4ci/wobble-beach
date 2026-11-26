@@ -9,7 +9,8 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
 import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
-import type { InventoryCategory, InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
+import type { CosmeticCategory } from '../../profile/categories';
+import type { InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
 import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import { inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
@@ -44,9 +45,9 @@ export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', prim
 export const SLOTS = CATEGORY_TABS;
 
 /** Narrow a `data-` string back to its category or slot, without a cast; undefined when it names neither. */
-const categoryOf = (v: string | undefined): InventoryCategory | undefined => SLOTS.find(c => c.slot === v)?.slot;
+const categoryOf = (v: string | undefined): CosmeticCategory | undefined => SLOTS.find(c => c.slot === v)?.slot;
 /** A chip of the category row: an item category, or the Sets tab (#1282) when the sets port is passed. */
-type InventoryTab = InventoryCategory | typeof SETS_TAB;
+type InventoryTab = CosmeticCategory | typeof SETS_TAB;
 const tabOf = (v: string | undefined): InventoryTab | undefined => v === SETS_TAB ? SETS_TAB : categoryOf(v);
 const itemSlotOf = (v: string | undefined): ItemSlot | undefined => ITEMS.find(i => i.slot === v)?.slot;
 
@@ -64,7 +65,7 @@ function fitCells(count: number, width: number, height: number, minimum: number,
 }
 
 /** Tabs der Kategorie-Zeile; leere Slots fehlen. */
-const visibleCategories = (): InventoryCategory[] =>
+const visibleCategories = (): CosmeticCategory[] =>
   SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => c.slot);
 
 /** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
@@ -78,14 +79,14 @@ function partLabel(part: string): string {
 /** Part id of the Random tile in the ball and colour grids. */
 const RANDOM_PART = 'random';
 
-export type { BuyBar, InventoryCategory, Swatch, TapTarget, Tile } from '../contracts/inventory';
+export type { BuyBar, Swatch, TapTarget, Tile } from '../contracts/inventory';
 export { buyBarFor, tapFor, tapTarget, variantBarFor } from './inventory-model';
 
 const inventoryLabels = (): InventoryLabels => ({
   random: t('screens.common.random'), item: itemLabel, part: partLabel, color: colorLabel,
   gold: n => t('screens.common.gold', { n }),
 });
-export const tilesFor = (slot: InventoryCategory, p: InventoryTileInput): Tile[] => modelTilesFor(slot, p, inventoryLabels());
+export const tilesFor = (slot: CosmeticCategory, p: InventoryTileInput): Tile[] => modelTilesFor(slot, p, inventoryLabels());
 
 export interface InventoryHandle extends ScreenHandle { show(): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
 
