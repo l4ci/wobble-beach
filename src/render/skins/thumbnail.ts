@@ -14,12 +14,13 @@ const WINDOW = 78, HEAD_Y = -72, NECK_Y = -50, BODY_Y = -28;
 
 /**
  * Vorschau eines Items auf einem neutralen Blob: derselbe Zeichencode wie am Spiel-Blob (Körperpfad, Ankerframes,
- * `SkinPart.draw`), nur mit Standard-Geometrie. Kopfform-Items zeigen ihre Kontur, Teile sitzen auf der Standard-Kopfform.
+ * `SkinPart.draw`), nur mit Standard-Geometrie. Kopfform-Items zeigen ihre Kontur; Teile sitzen auf dem Standardkopf oder ihrer Render-Unterlage.
  */
 export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemId: string, palette: Palette): void {
   const item = itemById(itemId); if (!item) return;
-  const headShape = item.slot === 'headShape' ? HEAD_SHAPES[item.id] ?? HEAD_SHAPES.bumps : HEAD_SHAPES.bumps;
-  const frames = anchorFrames(NEUTRAL, 0, 0, 0, palette, 0), part = partForItem(itemId);
+  const part = partForItem(itemId);
+  const headShape = part?.headShape ?? (item.slot === 'headShape' ? HEAD_SHAPES[item.id] ?? HEAD_SHAPES.bumps : HEAD_SHAPES.bumps);
+  const frames = anchorFrames(NEUTRAL, 0, 0, 0, palette, 0);
   // Default crops stay pixel-identical; explicitly larger parts include their full
   // neutral fit envelope with padding (the Santa beard hangs below the head crop).
   let windowSize = item.slot === 'body' ? 100 : WINDOW, cx = 0;

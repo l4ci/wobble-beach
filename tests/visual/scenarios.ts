@@ -459,6 +459,11 @@ const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
   { name: 'wobble-hair-a', skins: pair(['shorthair'], ['sidepart:blond']) },
   { name: 'wobble-hair-b', skins: pair(['curls:rot'], ['mohawk:schwarz']) },
   { name: 'wobble-hair-c', skins: pair(['longhair:grau'], ['bun:blond']) },
+  { name: 'wobble-hair-d', skins: pair(['pigtails'], ['mullet:blond']) },
+  { name: 'wobble-hair-e', skins: pair(['combover:grau'], ['combover']) },
+  { name: 'wobble-hair-f', skins: pair(['pompadour'], ['afro']) },
+  { name: 'wobble-hair-g', skins: pair(['dreadlocks:rot'], ['ponytail:schwarz']) },
+  { name: 'wobble-hair-h', skins: pair(['lionmane'], ['spikyhair:blau']) },
   { name: 'wobble-hair-cap-a', skins: pair(['shorthair', 'cap'], ['sidepart:blond', 'cap:rot']) },
   { name: 'wobble-hair-cap-b', skins: pair(['curls:rot', 'cap'], ['mohawk:schwarz', 'cap:gelb']) },
   { name: 'wobble-hair-cap-c', skins: pair(['longhair:grau', 'cap'], ['bun:blond', 'cap:lila']) },
@@ -1250,7 +1255,7 @@ export const SCENARIOS: Scenario[] = [
     await click(page, '[data-chip="ball"]');
     await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
   } },
-  ...(['head-top', 'color'] as const).map((category): Scenario => ({
+  ...(['head-top', 'color', 'hair'] as const).map((category): Scenario => ({
     name: `inventory-tablet-${category}`, preset: 'playerHats', viewport: 'desktop', compare: 'ref',
     run: async page => {
       await page.setViewportSize({ width: 768, height: 1024 });
