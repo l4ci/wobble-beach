@@ -10,6 +10,8 @@ import { economyAtBoot } from '../src/economy-cutover';
 import type { LedgerEntry } from '../src/ledger';
 import type { Outcome } from '../src/match-store';
 import { SANTA, SANTA_PARTS, WINTER, setPriceOf } from './shop-contract';
+import { finishedOf, profileBody, questClient, statsBody, ZONE } from './quest-fixtures';
+import { input as questInput, ok as questOk, ticket as questTicket } from './quest-ledger-contract';
 
 // The economy cutover (#1347 plan T1, #1518): the switch opens each synced profile once with its save values, and the read is
 // live only with an open epoch AND the env set. Runs on memory (economy-cutover.test.ts) and PostgreSQL in a throwaway schema
@@ -324,6 +326,21 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect((await f.store.achievements.progress(me, 'pa')).progress).toBeNull();
       await settle(f, 'post', OPEN_AT, OPEN_AT + 200);
       expect((await f.store.achievements.progress(me, 'pa')).progress).toMatchObject({ counters: { games: 1, wins: 1 }, through: { id: 'post' } });
+    });
+
+    it('#1530 a seat whose ticket books preopen gains no quest credit; a ticket issued at the opening credits its quests', async () => {
+      const r = await make(), f = r.f, me = f.proof.accountId, m = f.store.matches, pid = questClient.creditingProfile();
+      // The quest fixtures' clock: 1970-01-01, the day their quest period pins. The epoch opens at 150.
+      await store(f, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }]);
+      await f.store.cutover.open(150);
+      expect(await m.issue(f.proof, f.device, questTicket('qpre', 'bot', pid, 100), limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.commit(f.proof, f.device, 'qpre', questInput(1, questOk('qpre'), 200))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect((await f.store.ledger.entries(me)).filter(e => e.ticketId === 'qpre').map(e => e.source)).toEqual(['preopen']);
+      expect(finishedOf(await f.store.quests.state(me, pid))).toEqual([]);
+
+      expect(await m.issue(f.proof, f.device, questTicket('qpost', 'bot', pid, 150), limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.commit(f.proof, f.device, 'qpost', questInput(2, questOk('qpost'), 250))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect(finishedOf(await f.store.quests.state(me, pid))).not.toEqual([]);
     });
 
     it('#1530 the shop refuses an item the opening holds as owned and books nothing; an item it does not hold sells', async () => {
