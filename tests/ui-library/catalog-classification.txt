@@ -57,6 +57,7 @@ foundation-range-number per-state-atom
 foundation-selection per-state-atom
 foundation-tabs per-state-atom
 foundation-text per-state-atom
+fullscreen-offer composition
 game-over-awards composition
 game-over-buttons composition
 help-tip per-state-atom
@@ -216,6 +217,7 @@ save-conflict-economy-live per-state-atom
 settings-admin composition
 settings-default composition
 settings-eight-languages composition
+settings-fullscreen composition
 settings-input-bindings per-state-atom
 settings-locale-review composition
 settings-paused-participants composition

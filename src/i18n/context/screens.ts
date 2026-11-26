@@ -17,6 +17,12 @@ const CONFLICT = 'Inline error under the input pickers of the local two-player s
 const REACTION = 'One-line help text in settings explaining how to send a quick emote (reaction) during an online match with the current input device. Imperative sentence, max ~90 characters.';
 
 export const ctxScreens = {
+  'screens.settings.fullscreen': 'Label and accessible name of the on/off fullscreen switch on the Settings Display tab. Short noun phrase, max ~24 characters.',
+  'screens.fullscreen.title': 'Heading of a one-time modal offering browser fullscreen from the main menu. Brief question addressed to the player, max ~32 characters.',
+  'screens.fullscreen.body': 'Explanation under the fullscreen offer heading: hides browser bars and uses the whole screen; the player can leave fullscreen in Settings. Two short sentences, max ~180 characters.',
+  'screens.fullscreen.no': 'Safe initially focused button declining the fullscreen offer. Polite short refusal, max ~24 characters.',
+  'screens.fullscreen.yes': 'Button accepting the fullscreen offer and immediately requesting fullscreen. Short action phrase, max ~24 characters.',
+  'screens.fullscreen.failed': 'Inline Settings status or toast when entering or leaving browser fullscreen fails. Explain failure and suggest retrying in Settings. Two short sentences, max ~120 characters.',
   // ----- replay viewer, navigation -----
   'screens.replayViewer.failed': 'Error message in the replay viewer when a replay cannot be opened (corrupt or from an incompatible version). One sentence, max ~60 characters.',
   'screens.replayViewer.title': 'Heading of the replay viewer screen. One word, max ~16 characters.',

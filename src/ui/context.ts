@@ -1,3 +1,4 @@
+import type { FullscreenUi } from './contracts/fullscreen';
 import type { WeeklyEventPorts } from './contracts/weekly-event';
 import type { InputSelection } from '../profile/input-selection';
 import type { ScreenRouter } from './router';
@@ -226,6 +227,7 @@ export interface BindingPadPort {
 }
 
 export interface UiContext {
+  fullscreen?: FullscreenUi;
   /** Without it the shop and the wardrobe have no Sets tab. */
   sets?: CosmeticSetUi;
   quests?: QuestUi;

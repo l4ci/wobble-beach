@@ -2,6 +2,12 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const daScreens = {
+  "screens.settings.fullscreen": "Fuld skærm",
+  "screens.fullscreen.title": "Spil i fuld skærm?",
+  "screens.fullscreen.body": "Skjul browserens værktøjslinjer, og brug hele skærmen. Du kan altid forlade fuld skærm i Indstillinger.",
+  "screens.fullscreen.no": "Nej tak",
+  "screens.fullscreen.yes": "Start fuld skærm",
+  "screens.fullscreen.failed": "Kunne ikke ændre fuld skærm. Prøv igen i Indstillinger.",
   'screens.replayViewer.failed': "Replayet kunne ikke åbnes.",
   'screens.replayViewer.title': "Replay",
   'screens.replayViewer.play': "Afspil",

@@ -13,6 +13,7 @@ import type { SessionQuery, SessionView, UiActions, UiContext } from '../context
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { toast } from '../components/toast';
+import { mountFullscreenOffer } from '../components/fullscreen-offer';
 import { describeLock } from '../components/lock-reason';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
@@ -118,6 +119,7 @@ export interface MainMenuPorts {
   quests?: UiContext['quests'];
   account?: AccountUi;
   accountNudge?: UiContext['accountNudge'];
+  fullscreen?: UiContext['fullscreen'];
   weeklyEvent?: UiContext['weeklyEvent'];
   deviceEnv: UiContext['deviceEnv'];
 }
@@ -125,6 +127,19 @@ export interface MainMenuPorts {
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
+  if (ctx.fullscreen) {
+    const offer = mountFullscreenOffer(document.body, ctx.fullscreen);
+    const syncOffer = (): void => {
+      const visible = !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
+      if (!visible || document.querySelector('dialog[open]:not(#fullscreen-offer)')) offer.close();
+      else offer.open();
+    };
+    // Routing and menu visibility can change without a render. Wait behind another modal without consuming the offer.
+    const visibility = new MutationObserver(syncOffer);
+    visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    visibility.observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
+    new MutationObserver(syncOffer).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  }
   // Compare source markup with source markup: the browser serializes SVG paths differently in innerHTML.
   const quickHtml: string[] = [];
   let questTriggerHtml = '';

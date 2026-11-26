@@ -2,6 +2,12 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const trScreens = {
+  "screens.settings.fullscreen": "Tam ekran",
+  "screens.fullscreen.title": "Tam ekranda oyna?",
+  "screens.fullscreen.body": "Tarayıcı çubuklarını gizle ve tüm ekranı kullan. İstediğin zaman Ayarlar’dan tam ekrandan çıkabilirsin.",
+  "screens.fullscreen.no": "Hayır, teşekkürler",
+  "screens.fullscreen.yes": "Tam ekrana geç",
+  "screens.fullscreen.failed": "Tam ekran değiştirilemedi. Ayarlar’dan tekrar dene.",
   "screens.replayViewer.failed": "Replay açılamadı.",
   "screens.replayViewer.title": "Replay",
   "screens.replayViewer.play": "Oynat",

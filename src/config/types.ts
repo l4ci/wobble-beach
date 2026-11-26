@@ -50,6 +50,8 @@ export interface Settings {
   purist: boolean;
   /** Last main-menu account reminder, milliseconds since epoch; 0 = never shown. */
   accountNudgeLastShown: number;
+  /** The one-time page-fullscreen offer was shown on this device; absent until then, never synced. */
+  fullscreenOffered?: true;
   /** News entry ids opened on this device (#509); never synced. */
   newsRead: string[];
   /** Rebound controls (#838): device-local like the input preferences, never synced to a profile or account. */

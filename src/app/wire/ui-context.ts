@@ -1,5 +1,6 @@
 import { itemSeasons, seasonRemainingMs } from '../seasons';
 import { createSetLanguage } from '../language';
+import { createFullscreen } from '../fullscreen';
 import { matchOverview } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearWeeklyEvent } from '../../game/weekly-event';
@@ -67,6 +68,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   });
   h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
   const uiCtx: UiContext = {
+    fullscreen: createFullscreen({ document, settings: S, repository: h.core.host.deviceRepo }),
     weeklyEvent: weeklyEvent.ports,
     router: h.routing.router, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
     replayViewer: replayViewerContext(h.core, replayState),

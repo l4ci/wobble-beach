@@ -2,6 +2,12 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const enScreens = {
+  "screens.settings.fullscreen": "Fullscreen",
+  "screens.fullscreen.title": "Play in fullscreen?",
+  "screens.fullscreen.body": "Hide the browser bars and use the whole screen. You can leave fullscreen in Settings at any time.",
+  "screens.fullscreen.no": "No thanks",
+  "screens.fullscreen.yes": "Go fullscreen",
+  "screens.fullscreen.failed": "Could not change fullscreen. Try again in Settings.",
   'screens.replayViewer.failed': 'Could not open this replay.',
   'screens.replayViewer.title': 'Replay',
   'screens.replayViewer.play': 'Play',
