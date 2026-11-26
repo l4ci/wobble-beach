@@ -1,4 +1,5 @@
 import { PROTECTED_PROFILE_FIELDS, type AccountCollection, type ProtectedProfileField } from '@wobble/shared';
+import { levelFor, milestoneItemsUpTo } from '@wobble/shared/match';
 import { claimOf } from './achievement-claims';
 import { AccountSaveError } from './account-save-store';
 import { EMPTY_BALANCE } from './ledger';
@@ -27,8 +28,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 export const profileIdOf = (key: unknown): string | null => typeof key === 'string' ? DOC_KEY.exec(key)?.[2] ?? null : null;
 
 /**
- * The collection with the server's view in every protected field: `inventory` of each `profile:<id>`, the rest of each
- * `stats:<id>`. Every other document and field stays as sent. A field the client codec leaves absent stays absent while its
+ * The collection with the server's view in every protected field: `inventory` of each `profile:<id>` (with the milestone items
+ * of reached levels, `fencedInventory`), the rest of each `stats:<id>`. Every other document and field stays as sent. A field the client codec leaves absent stays absent while its
  * view is the value absence stands for, so an untouched profile keeps its bytes. Runs on the request body before it is
  * normalised, so the plausibility checks see the fenced document: a document that is no record passes through for them to refuse.
  */
@@ -38,7 +39,7 @@ export function fenceCollection(incoming: AccountCollection, viewOf: (profileId:
     const id = profileIdOf(d.key);
     if (id === null) return d;
     const view = viewOf(id), sent = d.body;
-    if (d.key.startsWith('profile:')) return { ...d, body: { ...sent, inventory: [...view.inventory] } };
+    if (d.key.startsWith('profile:')) return { ...d, body: { ...sent, inventory: fencedInventory(sent.inventory, view) } };
     const body: Record<string, unknown> = { ...sent };
     for (const k of STATS_FIELDS) {
       if (!(k in sent) && ABSENT_MEANS[k]?.(view[k])) continue;
@@ -46,6 +47,16 @@ export function fenceCollection(incoming: AccountCollection, viewOf: (profileId:
     }
     return { ...d, body };
   });
+}
+
+/**
+ * The server's owned items plus the milestone cosmetics the client sent for levels the server's XP reached: the client grants
+ * those itself (`settle.ts`) and the ledger books none (#1529, option b). Every other sent item the server does not know is dropped.
+ */
+function fencedInventory(sent: unknown, view: ProfileView): string[] {
+  const earned = milestoneItemsUpTo(levelFor(view.xp));
+  const granted = Array.isArray(sent) ? sent.filter((id): id is string => typeof id === 'string' && earned.includes(id)) : [];
+  return [...new Set([...view.inventory, ...granted])];
 }
 
 /** Profile ids of a request body or stored collection, for `profileViews`; anything that is no document is skipped. */

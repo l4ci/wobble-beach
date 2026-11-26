@@ -139,6 +139,32 @@ contractSuite(`1516 ${name} economy fence while live`, () => {
     expect(doc(reply.collection, 'profile:A').inventory).toContain('ball:swirl');
   });
 
+  // #1529 option (b): the client grants the milestone cosmetics itself; the fence keeps a sent one whose level the server XP reached.
+  it('a sent milestone item for a level the server XP reached is kept; one above it and a non-milestone item are dropped', async () => {
+    const f = await fixture(); await f.fundA(); const app = await f.appWith(true);
+    // Server XP 5678 is level 8: headband:gold (level 5) reached, cap:gold (level 10) not; ball:swirl is booked, ball:disco is not.
+    const sent = docs('A', { games: 4 }, ['ball:logo', 'ball:white', 'headband:gold', 'cap:gold', 'ball:disco']);
+    const res = await write(app, f.headers, sent, (await select(app, f.headers, docs('A', {}))).json().revision as number);
+    expect(res.statusCode).toBe(200);
+    const inventory = doc((res.json() as { collection: AccountCollection }).collection, 'profile:A').inventory;
+    expect(inventory).toContain('headband:gold');
+    expect(inventory).toContain('ball:swirl');
+    expect(inventory).not.toContain('cap:gold');
+    expect(inventory).not.toContain('ball:disco');
+  });
+
+  it('a worn milestone item granted after the opening stays owned and equipped after a live write', async () => {
+    const f = await fixture(); await f.fundA(); const app = await f.appWith(true);
+    const revision = (await select(app, f.headers, docs('A', {}))).json().revision as number;
+    const [profile, stats] = docs('A', { games: 5 }, ['ball:logo', 'ball:white', 'headband:gold']);
+    const worn = { ...profile!, body: { ...(profile!.body as object), skin: { id: 'bumps', parts: ['headband:gold'] } } };
+    const res = await write(app, f.headers, [worn, stats!], revision);
+    expect(res.statusCode).toBe(200);
+    const stored = doc((res.json() as { collection: AccountCollection }).collection, 'profile:A');
+    expect(stored.inventory).toContain('headband:gold');
+    expect(stored.skin).toMatchObject({ parts: ['headband:gold'] });
+  });
+
   it('plausibility and growth checks see the fenced document: protected values as sent are ignored, other fields are still checked', async () => {
     const f = await fixture(); await f.fundA(); const app = await f.appWith(true);
     // gold above goldEarned and a jump past the daily growth limit, both only in protected fields: fenced, not refused.
