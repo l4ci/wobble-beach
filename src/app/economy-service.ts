@@ -87,6 +87,13 @@ export interface EconomyDeps {
 export const ECONOMY_DEADLINE_MS = 10_000;
 /** While offline after a network error, the economy is read again after these delays; the last one repeats until an answer comes. */
 export const OFFLINE_RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
+/**
+ * The W01 visit (#1549): the wait before the next attempt of the same profile and client day, after the 1st, 2nd, … attempt, and
+ * the attempts per profile and client day. At most 6 visits a day, the 2nd at least 30 s after the 1st: the route cannot be
+ * hammered, and a device clock up to about 18 minutes ahead of the server still gets the new day drawn by the scheduled re-visits.
+ */
+export const REVISIT_MS = [30_000, 60_000, 120_000, 300_000, 600_000] as const;
+export const VISIT_ATTEMPTS = 6;
 
 /** `gone`: the server does not hold this profile (not pushed yet, or deleted): only its entry goes. `off`: the switch or the routes are off. */
 type Outcome = { kind: 'live'; entry: EconomyEntry } | { kind: 'gone' } | { kind: 'off' } | { kind: 'keep' };
@@ -183,35 +190,56 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     const cal = calendarAt(nowOf(), q.zone);
     return q.daily.key < cal.day || q.weekly.key < cal.week;
   };
-  /** Days with a visit the server took, per account and profile; and the visit on its way per that key. */
-  const visited = new Set<string>(), visiting = new Map<string, Promise<boolean>>();
+  /** One profile's visits on one client day: done once a read after a visit shows the current periods. */
+  interface VisitDay { done: boolean; attempts: number; next: number; timer: boolean }
+  const days = new Map<string, VisitDay>(), visiting = new Map<string, Promise<boolean>>();
   /** Profiles whose activation's visit could not go out (offline, no answer): the next read sends it. */
   const owed = new Set<string>();
+  const dayKey = (accountId: string, profileId: string): string =>
+    `${accountId}\u0000${profileId}\u0000${calendarAt(nowOf(), view(profileId)?.quests?.zone ?? zoneOf()).day}`;
   /**
-   * The W01 visit (#1549): at most one per account, profile and day (the server's zone once known), whatever asks for it (the
-   * start, the sign-in, a profile switch, a return to the tab, a stale read). A second caller while one runs joins it. Sends
-   * nothing for a guest, a profile the server does not own, or offline. True only for the caller whose visit the server took.
+   * One visit attempt for one trigger (#1549): the start, the sign-in, a profile switch, a return to the tab, a clock reset, a read
+   * that shows a past period, a scheduled re-visit. Nothing for a guest, a profile the server does not own, offline (then owed), a
+   * day already done, before the day's next allowed attempt, or past `VISIT_ATTEMPTS`. A second caller while one runs joins it.
+   * True when this trigger sent or joined a visit the server answered; its read follows.
    */
-  function visitOnce(profileId: string): Promise<boolean> {
+  function attemptVisit(profileId: string): Promise<boolean> {
     const session = deps.session();
     if (!session || !service.guarded(profileId)) return Promise.resolve(false);
     if (offline()) { owed.add(profileId); return Promise.resolve(false); }
-    const key = `${session.accountId}\u0000${profileId}\u0000${calendarAt(nowOf(), view(profileId)?.quests?.zone ?? zoneOf()).day}`;
-    if (visited.has(key)) return Promise.resolve(false);
+    const key = dayKey(session.accountId, profileId), day = days.get(key) ?? { done: false, attempts: 0, next: 0, timer: false };
     const running = visiting.get(key);
-    if (running) return running.then(() => false);
+    if (running) return running;
+    if (day.done || day.attempts >= VISIT_ATTEMPTS || nowOf() < day.next) return Promise.resolve(false);
+    day.attempts++;
+    day.next = nowOf() + REVISIT_MS[Math.min(day.attempts - 1, REVISIT_MS.length - 1)]!;
+    days.set(key, day);
     const sent = (async () => {
       const res = await deps.api.send(ROUTES.questVisit, { body: { profileId } });
       if (res.kind === 'signed-out') return false;
       heard(res.status);
       if (res.status === 0) { owed.add(profileId); return false; }
       owed.delete(profileId);
-      if (res.status !== 204) return false;
-      visited.add(key);
-      return true;
+      return res.status === 204;
     })().finally(() => visiting.delete(key));
     visiting.set(key, sent);
     return sent;
+  }
+  /**
+   * After a visit's read: the day is done when the server's quests show the current periods by this device's clock. While they
+   * still show a past one (the device's clock is ahead of the server's, so the server drew the old day), one re-visit is scheduled
+   * at the day's next allowed attempt; the attempts bound them.
+   */
+  function afterVisit(profileId: string): void {
+    const session = deps.session();
+    if (!session) return;
+    const key = dayKey(session.accountId, profileId), day = days.get(key);
+    if (!day || day.done) return;
+    const q = view(profileId)?.quests;
+    if (q && !stale(q)) { day.done = true; return; }
+    if (!q || day.timer || day.attempts >= VISIT_ATTEMPTS || !deps.schedule) return;
+    day.timer = true;
+    deps.schedule(Math.max(0, day.next - nowOf()), () => { day.timer = false; void service.visit(profileId); });
   }
   const service: EconomyService = {
     view,
@@ -224,16 +252,20 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     async refresh(profileId) {
       await readInto(profileId);
       // A read that shows a past daily or weekly period (a new day began offline or with the tab open, #1549 review), or that
-      // follows an activation whose visit could not go out: the visit draws the current periods, then they are read. Once per
-      // day, so a read never loops.
-      if (service.live(profileId) && (owed.has(profileId) || stale(view(profileId)?.quests)) && (await visitOnce(profileId))) await readInto(profileId);
+      // follows an activation whose visit could not go out: one visit attempt, then its read.
+      if (service.live(profileId) && (owed.has(profileId) || stale(view(profileId)?.quests)) && (await attemptVisit(profileId))) {
+        await readInto(profileId);
+        afterVisit(profileId);
+      }
     },
     settled(profileId) { if (service.guarded(profileId)) void service.refresh(profileId); },
     async visit(profileId) {
-      await visitOnce(profileId);
-      await service.refresh(profileId);
-      // A profile read for the first time (a switch to it): only that read shows the server owns it, so its visit follows.
-      if (service.live(profileId) && (await visitOnce(profileId))) await readInto(profileId);
+      // One attempt for this trigger: before the read when the server already owns the profile, else after the first read shows it.
+      const first = service.guarded(profileId);
+      let sent = first && (await attemptVisit(profileId));
+      await readInto(profileId);
+      if (!first && service.live(profileId)) { sent = await attemptVisit(profileId); if (sent) await readInto(profileId); }
+      if (sent) afterVisit(profileId);
     },
     offline,
     mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() ? 'offline' : 'local'),

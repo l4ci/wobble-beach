@@ -85,12 +85,12 @@ export function createQuestService(deps: QuestServiceDeps) {
       } catch { /* An observer cannot change settlement or persistence. */ }
     }
   };
-  /** The server's state as shown: only when it holds the current daily and weekly periods; its archive is never shown. */
-  const serverShown = (s: QuestState | null): QuestState | null => {
-    if (!s) return null;
-    const cal = calendarAt(deps.now(), s.zone);
-    return s.daily.key === cal.day && s.weekly.key === cal.week ? { ...s, archived: [] } : null;
-  };
+  /**
+   * The server's state as shown: its own daily and weekly periods, also when this device's clock already says they ended (the
+   * clocks differ, or the next draw is on its way): until the server rolls them, they are the periods a claim is judged on. Its
+   * archive is never shown.
+   */
+  const serverShown = (s: QuestState | null): QuestState | null => (s ? { ...s, archived: [] } : null);
   /** The claimable quests of the server state last seen per profile: a quest that turns claimable there is announced once. */
   const serverClaimable = new Map<string, Set<string>>();
   const valid = (entry: Entry): boolean => !disposed && entry.generation === generation && deps.getStats(entry.id) === entry.stats;
