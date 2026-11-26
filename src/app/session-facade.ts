@@ -4,10 +4,11 @@ import type { SessionDeps } from '../game/session';
 import type { GameMode } from '../config/rules';
 import { ruleInputs } from '../game/match-rules';
 import { effectiveBotLevel } from '../game/weekly-event';
-import { isTicketMode } from '../game/session';
+import { isTicketMode, type MatchTicketGrant } from '../game/session';
 import type { Profile } from '../config/types';
 import type { Side } from '../sim/types';
-import type { LocalTickets, LocalTicketRequest } from './local-tickets';
+import { LOCAL_TICKET_DEADLINE_MS, type LocalTickets, type LocalTicketRequest } from './local-tickets';
+import type { SeatTimers } from './online/match-ticket';
 
 /** The slice of url-navigation that session changes need. */
 export interface NavigationSink { changed(replace?: boolean): void }
@@ -36,8 +37,17 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * names the last match before the next one starts); absent: `deps().profileOf`.
    */
   seatProfile?(side: Side): Profile | null;
-  /** A fresh match in a ticket mode started without a ticket while the last attempt to get one failed for being offline. */
+  /**
+   * A fresh match in a ticket mode started without a ticket while the last attempt to get one failed for being offline, or while
+   * the economy is live for a seated profile (`live`): the match pays nothing.
+   */
   offlineStart?(): void;
+  /** The server's economy is live for a profile seated in the match that would start now (#1540). Absent: never. */
+  live?(): boolean;
+  /** A live start waits for its ticket (true) or stopped waiting (false); the host blocks input meanwhile (#1540). */
+  startWait?(waiting: boolean): void;
+  /** The deadline timer of that wait; absent: `setTimeout`. */
+  timers?: Pick<SeatTimers, 'set'>;
 }) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
@@ -61,17 +71,47 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     const bracketId = s.tour.bracketId;
     return bracketId === undefined ? null : { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, bracketId };
   };
+  /** The ticket at hand for the match the session would start now (`LocalTickets.take`, which also asks for the next one), or null. */
+  const takeTicket = (): MatchTicketGrant | null => {
+    const req = d.tickets ? ticketRequest() : null;
+    return d.tickets && req && d.tickets.wanted(req.mode) ? d.tickets.take(req) : null;
+  };
+  /** The start's deps with `ticket`. A ticket-mode start without one says it pays nothing when offline or live (`offlineStart`). */
+  const depsWith = (ticket: MatchTicketGrant | null): SessionDeps => {
+    const base = d.deps(), s = app.session;
+    if (ticket) return { ...base, ticket };
+    if (d.tickets && isTicketMode(s.mode) && !s.attract && ((d.tickets.offline() && ticketRequest() !== null) || d.live?.())) d.offlineStart?.();
+    return base;
+  };
+  /** The live start waiting for its ticket, or null. A second start during the wait starts nothing; any other change cancels it. */
+  let waiting: object | null = null;
+  const endWait = (): void => { if (waiting === null) return; waiting = null; d.startWait?.(false); };
+  const deadline = (): Promise<void> => new Promise(resolve => {
+    if (d.timers) d.timers.set(resolve, LOCAL_TICKET_DEADLINE_MS); else setTimeout(resolve, LOCAL_TICKET_DEADLINE_MS);
+  });
   /**
    * A signed-in match start in a ticket mode takes the server ticket an earlier request fetched, if one fits, and a bot or 2p
-   * start asks for the next one in the background (`LocalTickets.take`). It never waits: without a ticket the start is the same,
-   * on `deps.rng`. A start that gets none while the last attempt failed for being offline says so (`offlineStart`).
+   * start asks for the next one in the background (`LocalTickets.take`). Without a fitting ticket the start is the same, on
+   * `deps.rng`, and does not wait, except while the economy is live for a seated profile (#1540): then it waits for the ticket
+   * request in flight (a tournament asks now), never longer than `LOCAL_TICKET_DEADLINE_MS`, and takes what arrived. A reply
+   * after the deadline is dropped by `LocalTickets` and never used for this match.
    */
-  const startDeps = (): SessionDeps => {
-    const base = d.deps(), req = d.tickets ? ticketRequest() : null;
-    if (!d.tickets || !req) return base;
-    const ticket = d.tickets.wanted(req.mode) ? d.tickets.take(req) : null;
-    if (!ticket && d.tickets.offline()) d.offlineStart?.();
-    return ticket ? { ...base, ticket } : base;
+  const start = (run: (deps: SessionDeps) => void): void => {
+    if (waiting !== null) return;
+    const ticket = takeTicket(), s = app.session, tickets = d.tickets;
+    // only a live start in a ticket mode waits; a request in flight for another start (the rematch's) never holds up a bots or online one
+    const wait = !ticket && !!tickets && isTicketMode(s.mode) && !s.attract && !!d.live?.();
+    const req = wait ? ticketRequest() : null;
+    if (tickets && req?.mode === 'tournament' && tickets.wanted('tournament')) tickets.prime(req);   // a tournament take asks for nothing itself
+    const pending = wait ? tickets!.pending() : null;
+    if (!pending) { run(depsWith(ticket)); return; }
+    const token = {};
+    waiting = token; d.startWait?.(true);
+    void Promise.race([pending, deadline()]).then(() => {
+      if (waiting !== token) return;   // cancelled meanwhile
+      endWait();
+      run(depsWith(takeTicket()));
+    });
   };
   /** The bracket of this run (`tour.order` is rebuilt by every run) being opened right now, so a second look does not ask again. */
   let opening: unknown = null;
@@ -99,22 +139,32 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     if (req) d.tickets.prime(req);
   };
   return {
-    newGame(): boolean { if (d.beforeNewMatch?.() === false) return false; const started = tracked(() => game.newGame(app, startDeps())); announce(); return started; },
-    pauseGame(reason?: Parameters<SessionOps['pauseGame']>[2]): void { game.pauseGame(app, d.deps(), reason); announce(); },
-    resumeGame(): void { game.resumeGame(app, d.deps()); announce(); },
+    /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */
+    newGame(): boolean {
+      if (waiting !== null || d.beforeNewMatch?.() === false) return false;
+      let started = false;
+      start(deps => { started = tracked(() => game.newGame(app, deps)); announce(); });
+      return started;
+    },
+    pauseGame(reason?: Parameters<SessionOps['pauseGame']>[2]): void { endWait(); game.pauseGame(app, d.deps(), reason); announce(); },
+    resumeGame(): void { endWait(); game.resumeGame(app, d.deps()); announce(); },
     startOrRestart(): void {
+      if (waiting !== null) return;
       const over = app.session.match.phase === 'over';
       if (over && d.beforeNewMatch?.() === false) return;
-      tracked(() => game.startOrRestart(app, over && app.session.mode !== 'tournament' ? startDeps() : d.deps())); announce();
+      if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps)); announce(); });
+      else { tracked(() => game.startOrRestart(app, d.deps())); announce(); }
     },
     startMatch(): void {
+      if (waiting !== null) return;
       const fresh = app.session.match.phase !== 'paused';
       if (fresh && d.beforeNewMatch?.() === false) return;
-      tracked(() => game.startMatch(app, fresh ? startDeps() : d.deps())); announce(false);
+      if (fresh) start(deps => { tracked(() => game.startMatch(app, deps)); announce(false); });
+      else { tracked(() => game.startMatch(app, d.deps())); announce(false); }
     },
-    showTournament(): void { d.rerollAfterQuit(); game.showTournament(app, d.deps()); primeTournament(); announce(); },
-    toMainMenu(): void { d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
-    leaveTournament(): void { game.toMainMenu(app, d.deps()); },
+    showTournament(): void { endWait(); d.rerollAfterQuit(); game.showTournament(app, d.deps()); primeTournament(); announce(); },
+    toMainMenu(): void { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
+    leaveTournament(): void { endWait(); game.toMainMenu(app, d.deps()); },
     /** A step outside `game/` (online match opened, link state changed, start screen opened) changed what the URL should say. */
     announce(): void { announce(); },
   };

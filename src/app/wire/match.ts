@@ -8,6 +8,7 @@ import { createLocalTickets } from '../local-tickets';
 import { podiumClaim } from '../tournament-podium';
 import { nextMatch as upcomingMatch } from '../../tournament/bracket';
 import { toast } from '../../ui/components/toast';
+import { mountStartWait, type StartWait } from '../../ui/components/start-wait';
 import { t } from '../../i18n';
 import { declaredOf } from '../online/declared';
 import { createUrlNavigation } from '../navigation/url-navigation';
@@ -101,10 +102,15 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     unsent: e => { const award = S.lastAwards[e.side]; h.account.resultQueue?.enqueue({ accountId: e.accountId, ticketId: e.ticketId, profileId: e.profileId, submission: e.submission, expiresAt: e.expiresAt, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } }); },
     log: { info: line => console.info(line), warn: line => console.warn(line) },
   });
+  /** The server's economy is live for a profile seated in the match that would start now (#1346, #1540). */
+  const liveSeat = (): boolean => [0, 1].some(i => { const p = seatProfile(i as Side); return !!p && !!h.account.economy?.live(p.id); });
+  let startWait: StartWait | null = null;
   const session = createSessionFacade({
-    tickets, seatProfile,
+    tickets, seatProfile, live: liveSeat,
     // D6: a match that starts offline earns nothing once the server owns the economy; said only for a profile whose economy is live.
-    offlineStart: () => { if ([0, 1].some(i => { const p = seatProfile(i as Side); return !!p && h.account.economy?.live(p.id); })) toast(t('screens.menu.offlineNoReward')); },
+    offlineStart: () => { if (liveSeat()) toast(t('screens.menu.offlineNoReward')); },
+    // #1540: the layer that takes every click and key while a live start waits for its ticket; mounted on first use.
+    startWait: on => { startWait ??= mountStartWait(document.body); if (on) startWait.show(); else startWait.hide(); },
     app, deps: () => deps, navigation: () => navigation, game: G,
     rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
     matchStarted: mode => { recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },

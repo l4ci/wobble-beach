@@ -261,7 +261,7 @@ export const obligations: readonly Obligation[] = [
     ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open'],
     ['reaction-hint', 'settings-default', 'default'], ['slot', 'setup-local-two', 'slots'],
     ['range-number', 'foundation-range-number', 'volume'],
-    ['spinner', 'feedback-spinner', 'boot-screen'], ['tab-row', 'tab-row', 'first-active'], ['chip-row', 'chip-row', 'first-active'],
+    ['spinner', 'feedback-spinner', 'boot-screen'], ['start-wait', 'feedback-start-wait', 'waiting'], ['tab-row', 'tab-row', 'first-active'], ['chip-row', 'chip-row', 'first-active'],
     ['tilt-sensitivity', 'settings-tilt-permission', 'tilt-permission'], ['toast', 'feedback-toast', 'text-toast'],
     ['toggle-switch', 'toggle-switch', 'off'],
   ] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
@@ -581,6 +581,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('foundation-selection', 'selected', 'unselected', 'locked-group'), kase('foundation-layout', 'row', 'actions-bar', 'wrapping-row'),
   kase('foundation-motion', 'animated', 'reduced-motion'), kase('feedback-toast', 'text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'three-stacked', 'queue-draining', 'dismissed'),
   kase('feedback-spinner', 'boot-screen', 'in-game-overlay', 'announced-line', 'ball-hidden'),
+  kase('feedback-start-wait', 'waiting', 'input-blocked'),
   kase('feedback-confirm', 'idle', 'armed-countdown', 'confirm-ready'),
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home

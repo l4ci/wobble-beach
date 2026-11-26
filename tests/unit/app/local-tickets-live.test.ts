@@ -4,7 +4,9 @@ import { MATCH_LOG_TICKS } from '@wobble/shared/protocol';
 import type { EconomyReply } from '@wobble/shared/protocol';
 import { DECLARED } from '../../../packages/server/test/match-http';
 import { createAppState } from '../../../src/game/state';
-import { newGame, ruleInputs, tickGame, gameOver, type SessionDeps, type MatchTicketGrant } from '../../../src/game/session';
+import * as G from '../../../src/game/session';
+import { ruleInputs, tickGame, gameOver, type SessionDeps } from '../../../src/game/session';
+import { createSessionFacade } from '../../../src/app/session-facade';
 import { effectiveBotLevel } from '../../../src/game/weekly-event';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { mathRng, seededRng } from '../../../src/sim/rng';
@@ -12,9 +14,10 @@ import { quantDrag } from '../../../src/sim/input-grid';
 import { createLocalTickets, SPARE_MAX_AGE_MS } from '../../../src/app/local-tickets';
 import { economyRig } from './economy-rig';
 
-// #1540 AC-1: with the economy live, what does a signed-in bot match that starts without a ticket pay? The client side is
-// fixed by the award guard (economy-guard.test.ts: a live profile's settlement keeps gold and XP as they were). This file
-// plays the match through the real session code against the real server and reads what the server booked.
+// #1540: with the economy live, a signed-in bot match that starts without a ticket pays nothing: the client keeps gold and XP
+// (the award guard, economy-guard.test.ts) and the server books no row. On main the first match after loading and a start after a
+// long menu stay had no ticket (AC-1: server gold 0 -> 0, xp 0 -> 0, no ledger row). These play whole matches through the real
+// session facade and session code against the real server and read what the server booked.
 const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const noop = () => {};
 
@@ -38,10 +41,17 @@ async function liveRig() {
     buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
     onGameOver: winner => { over++; gameOver(state, winner, s.match.stats, deps); }, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
   const req = () => ({ mode: 'bot' as const, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles: ['p1', null] as [string, null] });
-  /** Plays one whole match on `ticket` (null: no ticket) to game over; returns the ticket ids whose logs went up. */
-  async function play(ticket: MatchTicketGrant | null): Promise<string[]> {
-    const before = over, from = ended.length;
-    newGame(state, ticket ? { ...deps, ticket } : deps);
+  const offline: number[] = [];
+  const facade = createSessionFacade({
+    app: state, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
+    tickets, seatProfile: i => (i === 0 ? { id: 'p1' } : null) as never, live: () => true, offlineStart: () => { offline.push(s.matchIdentity); },
+  });
+  /** Starts a match with `begin` (the facade: it may wait for its ticket), plays it to game over; returns the ticket ids whose logs went up. */
+  async function play(begin: () => void): Promise<string[]> {
+    const before = over, from = ended.length, identity = s.matchIdentity;
+    begin();
+    await tickets.pending(); await new Promise(r => setTimeout(r, 0));
+    expect(s.matchIdentity, 'the match started').toBe(identity + 1);
     for (let ticks = 0; over === before && ticks < MATCH_LOG_TICKS; ticks++) {
       tickGame(state, { rng: mathRng, controls: () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y < 400 }, idle], updateDecor: noop, sinks });
     }
@@ -52,42 +62,39 @@ async function liveRig() {
   /** What the server holds for p1: the numbers a live profile shows. */
   const view = async () => (await r.app.inject({ method: 'GET', url: r.economyUrl('p1'), headers: a.headers })).json() as EconomyReply;
   const matchRows = async () => (await r.ledgerRows(a)).filter(e => e.source === 'match');
-  return { r, tickets, req, play, view, matchRows, s };
+  return { r, tickets, req, play, view, matchRows, s, facade, offline };
 }
 
-describe('#1540 AC-1: a live, signed-in bot match without a ticket', () => {
-  it('the first match after loading has no ticket: the server books nothing, gold and XP stay; the rematch on the spare pays', async () => {
+describe('#1540: a live, signed-in bot match plays on a server ticket', () => {
+  it('the first match after loading waits for its ticket and the server pays it; so does the rematch', async () => {
     const t = await liveRig();
-    const start = await t.view();
-    expect(start).toMatchObject({ live: true });
+    const start = await t.view() as { live: true; gold: number; xp: number };
+    expect(start).toMatchObject({ live: true, gold: 0, xp: 0 });
 
-    // First start after loading: no spare yet. take() asks for the rematch's ticket in the background and returns null.
-    expect(t.tickets.take(t.req())).toBeNull();
-    expect(await t.play(null), 'no log goes up without a ticket').toEqual([]);
-    expect(await t.matchRows(), 'no ledger row for the ticketless match').toHaveLength(0);
-    const afterFirst = await t.view();
-    expect(afterFirst).toEqual(start);
-    console.log(`#1540 first match (no ticket): server gold ${(start as { gold: number }).gold} -> ${(afterFirst as { gold: number }).gold}, xp ${(start as { xp: number }).xp} -> ${(afterFirst as { xp: number }).xp}, ledger match rows 0`);
-
-    // The rematch takes the spare the first start fetched: same pipeline, and the server pays.
-    const grant = t.tickets.take(t.req());
-    expect(grant).not.toBeNull();
-    expect(await t.play(grant)).toEqual([grant!.id]);
+    const first = await t.play(() => t.facade.startMatch());
+    expect(first, 'the log of the first match goes up').toHaveLength(1);
     expect(await t.matchRows()).toHaveLength(1);
-    const afterSecond = await t.view() as { gold: number; xp: number };
-    expect(afterSecond.gold + afterSecond.xp).toBeGreaterThan((start as { gold: number; xp: number }).gold + (start as { gold: number; xp: number }).xp);
-    console.log(`#1540 rematch (spare ticket): server gold ${(afterFirst as { gold: number }).gold} -> ${afterSecond.gold}, xp ${(afterFirst as { xp: number }).xp} -> ${afterSecond.xp}, ledger match rows 1`);
+    const afterFirst = await t.view() as { gold: number; xp: number };
+    expect(afterFirst.gold).toBeGreaterThan(start.gold); expect(afterFirst.xp).toBeGreaterThan(start.xp);
+    console.log(`#1540 first match after loading: server gold ${start.gold} -> ${afterFirst.gold}, xp ${start.xp} -> ${afterFirst.xp}, ledger match rows 1`);
+
+    t.s.match.phase = 'over';
+    expect(await t.play(() => t.facade.startOrRestart())).toHaveLength(1);
+    expect(await t.matchRows()).toHaveLength(2);
+    expect(t.offline, 'no no-reward message: every match had its ticket').toEqual([]);
   }, 120_000);
 
-  it('a start more than SPARE_MAX_AGE_MS after the spare was fetched has no ticket and books nothing', async () => {
+  it('a start more than SPARE_MAX_AGE_MS after the spare was fetched waits for a fresh ticket and is paid', async () => {
     const t = await liveRig();
-    expect(t.tickets.take(t.req())).toBeNull();
-    await t.tickets.flush();   // the spare is at hand now
-    const start = await t.view();
-    t.r.advance(SPARE_MAX_AGE_MS);   // a long stay on the menu
-    expect(t.tickets.take(t.req()), 'the stale spare is not used').toBeNull();
-    expect(await t.play(null)).toEqual([]);
-    expect(await t.matchRows()).toHaveLength(0);
-    expect(await t.view()).toEqual(start);
+    expect(await t.play(() => t.facade.startMatch())).toHaveLength(1);
+    await t.tickets.flush();   // the rematch ticket is at hand
+    t.r.advance(SPARE_MAX_AGE_MS);   // a long stay on the game-over screen: the spare is stale
+    t.s.match.phase = 'over';
+    const before = await t.view() as { gold: number; xp: number };
+    expect(await t.play(() => t.facade.startOrRestart())).toHaveLength(1);
+    expect(await t.matchRows()).toHaveLength(2);
+    const after = await t.view() as { gold: number; xp: number };
+    expect(after.gold + after.xp).toBeGreaterThan(before.gold + before.xp);
+    expect(t.offline).toEqual([]);
   }, 120_000);
 });
