@@ -1,4 +1,3 @@
-import { rarityMetadata } from '../../../src/data/rarity';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { selectWeeklyEvent, clearWeeklyEvent } from '../../../src/game/weekly-event';
 import { createFxState } from '../../../src/fx/state';
@@ -641,7 +640,7 @@ describe('profile write protocol (save count and order via the service interface
 
   it('buying a colour spends its price once, owns it and equips it; unowned colours are refused', async () => {
     const p = mk('Fay', 'Blau'); S.mode = 'bot';
-    S.stats[p.id].gold = rarityMetadata('color:Pink').price + 40; S.stats[p.id].goldEarned = S.stats[p.id].gold;
+    S.stats[p.id].gold = 160; S.stats[p.id].goldEarned = S.stats[p.id].gold;
     equipItem('color:Gold');
     expect(S.profile!.color).toBe('Blau');
     expect(buyItem('color:Pink')).toBe(true);
@@ -838,17 +837,17 @@ describe('273 ball equipment authority', () => {
     expect(p.ball).toBe('ball:logo');
     profileActions.equip('ball:white');
     const bought = structuredClone(p);
-    expect(S.stats[p.id].gold).toBe(350 - rarityMetadata('ball:white').price);
+    expect(S.stats[p.id].gold).toBe(310);
     expect(buyItem('ball:white')).toBe(false);
     expect(p).toEqual(bought);
     S.stats[p.id].gold = 99;
     expect(buyItem('ball:donut')).toBe(false);
     expect(p).toEqual(bought);
     expect(S.stats[p.id].gold).toBe(99);
-    expect((await repo.loadStats(p.id)).gold).toBe(350 - rarityMetadata('ball:white').price);
+    expect((await repo.loadStats(p.id)).gold).toBe(310);
     await reload();
     expect(S.profile).toEqual(bought);
-    expect((await repo.loadStats(p.id)).gold).toBe(350 - rarityMetadata('ball:white').price);
+    expect((await repo.loadStats(p.id)).gold).toBe(310);
   });
 
   it('shows purchase and failure feedback from inventory when Shop is hidden', () => {
