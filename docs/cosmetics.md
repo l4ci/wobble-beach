@@ -4,7 +4,7 @@
 
 ## Ball-Skins
 
-Die Umkleide enthält die Kategorie **Bälle**. Der Wobble-Beach-Logo-Ball ist kostenlos und bei neuen Profilen ausgerüstet. Alle anderen vorhandenen Bälle kosten je nach Stufe 60, 110 oder 200 Gold (Kiesel, Muschel, Seestern), auch der weiße Ball. Es gibt keine Levelanforderung. Eine gesperrte Kachel öffnet die Kaufleiste; erst ein erfolgreicher Kauf erlaubt das Ausrüsten. Die markierte Kachel zeigt die gespeicherte Auswahl. Die Vorschau verändert weder Besitz noch Ausrüstung.
+Die Umkleide enthält die Kategorie **Bälle**. Der Wobble-Beach-Logo-Ball ist kostenlos und bei neuen Profilen ausgerüstet. Alle anderen vorhandenen Bälle haben einen eigenen Preis innerhalb ihres Seltenheitsbands, auch der weiße Ball. Es gibt keine Levelanforderung. Eine gesperrte Kachel öffnet die Kaufleiste; erst ein erfolgreicher Kauf erlaubt das Ausrüsten. Die markierte Kachel zeigt die gespeicherte Auswahl. Die Vorschau verändert weder Besitz noch Ausrüstung.
 
 Im Hauptmenü liegt der ausgerüstete Ball auf dem Sand. In der Umkleide liegt er links neben der Figur; alle Kategorien zeigen dieselbe vollständige Szene. Auch noch nicht gekaufte Bälle lassen sich dort ansehen. „Nein“, ein Kategoriewechsel oder Zurück verwirft die Vorschau. Kaufen und Nein stehen am unteren Bildschirmrand, Zurück oben links.
 
@@ -55,3 +55,9 @@ Alle Motive folgen dem Schalter für Gimmicks. Im Puristen-Modus sind alle Gimmi
 ## Kontaktbogen und Qualitätsprüfung
 
 `pnpm asset:sheet <teil-id> --out docs/asset-sheets/<teil-id>.png` zeigt Verformungen, Gegenrichtung, Kopfformen und Farbvarianten im PR-Streifen. Darunter stehen Rahmen-, Spiegel-, Farb- und Gesichtsmesswerte. Rahmenverletzungen, Spiegelabweichung ab 3 %, Farbänderung bis 30 % und Ruhe-Gesichtsüberdeckung über 2 % enden nach dem PNG-Schreiben mit Exit 1. Extrem-Gesichtsüberdeckung und Körperkontakt sind Warnungen. Details und Ausnahmen stehen im [Cosmetic-Skill](../.claude/skills/new-cosmetic/SKILL.md).
+
+## Preisbänder und Farbleiter
+
+Verkaufte Items kosten in Schritten von 10 Gold: Kiesel 20–80, Muschel 90–180, Seestern 200–380, Perle 400–700. Körperfarbe Gold bleibt die Ausnahme mit 1000 Gold. Lila kostet 700; Lavendel, Magenta und Beere liegen ebenfalls im Perlen-Band darunter. Schwarz und Weiß folgen vor dunklen und kräftigen Farben sowie Mustern; Grund- und Pastellfarben liegen unten. Fünf freie Körperfarben und Level-Belohnungen bleiben unverkauft.
+
+Die [vollständige Farbleiter](mechanics/economy.md#shop-preise) nennt jede Körperfarbe und jeden Variantennamen mit seiner Stufe. Shop, Umkleide und Kaufleiste zeigen den Preis der ausgewählten Variante. `pnpm prices:table` vergleicht alle verkauften IDs mit den Preisen von Katalogversion 2 und nennt beide Gesamtsummen. Der Server verwendet Katalogversion 3; alte Kaufanfragen werden abgelehnt und das Spiel fordert zum Neuladen auf. Besitz und bereits gebuchte Goldbeträge ändern sich nicht. Beim Rollout kommt die API vor dem Webclient.

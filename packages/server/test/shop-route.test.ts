@@ -60,7 +60,7 @@ describe('shop purchase route', () => {
       [{ quoteVersion: CATALOGUE_VERSION + 1, requestId: 'q1' }, 409, { error: 'stale-quote', version: CATALOGUE_VERSION }],
       [{ itemId: 'bumps', requestId: 'q2' }, 400, { error: 'not-for-sale' }],
       [{ profileId: 'ghost', requestId: 'q3' }, 400, { error: 'unknown-profile' }],
-      [{ itemId: 'spacesuit', requestId: 'q4' }, 409, { error: 'short', missing: 400 - (100 - CAP_PRICE) }],
+      [{ itemId: 'spacesuit', requestId: 'q4' }, 409, { error: 'short', missing: 440 - (100 - CAP_PRICE) }],
       [{ itemId: WITCH, requestId: 'q5' }, 409, { error: 'out-of-season' }],
       [{ requestId: 'q6' }, 409, { error: 'owned' }],
       [{ itemId: 'headband:rot' }, 409, { error: 'request-reused' }],

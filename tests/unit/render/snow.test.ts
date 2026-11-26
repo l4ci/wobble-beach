@@ -27,10 +27,10 @@ function body(colorEffects = true, name: ColorName = 'Schneemann') {
   return r.calls;
 }
 
-it('registers a distinct saved snow colour for 200 gold in winter only', () => {
+it('registers a distinct saved snow colour at its own price in winter only', () => {
   expect(COLOR_NAMES).toContain('Schneemann');
   const item = cosmeticById('color:Schneemann');
-  expect(item).toMatchObject({ kind: 'color', color: 'Schneemann', price: 200, season: 'winter' });
+  expect(item).toMatchObject({ kind: 'color', color: 'Schneemann', price: 230, season: 'winter' });
   expect(itemInSeason(item, ['winter'])).toBe(true);
   expect(itemInSeason(item, ['christmas'])).toBe(false);
   expect(itemInSeason(item, [])).toBe(false);

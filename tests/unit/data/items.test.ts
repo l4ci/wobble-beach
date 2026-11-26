@@ -30,8 +30,8 @@ describe('ITEMS', () => {
   it('bumps bleibt frei; Kopfformen und einfache Teile folgen ihren Stufen', () => {
     expect(FREE_ITEMS).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange']);
     expect(itemById('bumps')!.price).toBe(0);
-    expect(itemById('plain')!.price).toBe(200);
-    for (const id of ['sunglasses', 'cap', 'headband', 'lei']) expect(itemById(id)!.price).toBe(60);
+    expect(itemById('plain')!.price).toBe(240);
+    for (const id of ['sunglasses', 'cap', 'headband', 'lei']) expect(itemById(id)!.price).toBe(({ sunglasses: 20, cap: 60, headband: 60, lei: 40 } as Record<string, number>)[id]);
     expect(itemById('cap:rot')!.price).toBe(60);
   });
   it('Variante trägt Farbe aus den Paletten', () => {

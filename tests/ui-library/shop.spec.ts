@@ -31,6 +31,24 @@ test('the category chips are one scrolling row that the arrow keys, Home and End
   await expect(frame.locator('#shop-cats [data-chip][tabindex="0"]')).toHaveCount(1);
 });
 
+// #1579: the production catalogue is rendered in the library before exercising the game.
+test('shop and wardrobe buy footers show each variant price inside a rarity band', async ({ page }) => {
+  let frame = await open(page, 'shop-cat-eyes');
+  const eyes = frame.locator('#shop-grid [data-part="roundeyes"]');
+  await expect(eyes.locator('.shop-price')).toHaveText('20 Gold');
+  await eyes.click();
+  await expect(frame.locator('#shop-foot .shop-price')).toHaveText('20 Gold');
+  await frame.locator('#shop-foot [data-id="roundeyes:lila"]').click();
+  await expect(eyes.locator('.shop-price')).toHaveText('120 Gold');
+  await expect(frame.locator('#shop-foot .shop-price')).toHaveText('120 Gold');
+  frame = await open(page, 'wardrobe-variant-bar');
+  await frame.locator('#inv-cats [data-chip="head-top"]').click();
+  await frame.locator('#inv-grid [data-part="cap"]').click();
+  await frame.locator('#inv-vbar [data-id="cap:lila"]').click();
+  await expect(frame.locator('#inv-buy-price')).toHaveText('160 Gold');
+  await expect(frame.locator('#inv-buy')).toBeEnabled();
+});
+
 test('a tile selects, the footer shows item, price and Kaufen, and the tile has no buy button', async ({ page }) => {
   const frame = await open(page, 'shop-cat-head-top');
   await expect(frame.locator('#shop-foot')).toBeHidden();
@@ -92,12 +110,12 @@ test('rarity borders stay when selected and the header help names all four tiers
 test('colour choices change the displayed tier in the shop and the owned wardrobe', async ({ page }) => {
   let frame = await open(page, 'shop-cat-head-top');
   await frame.locator('#shop-grid .shopitem[data-part="cap"]').click();
-  await expect(frame.locator('#shop-foot [data-id="cap:lila"]')).toHaveAccessibleName(/Muschel, 110 Gold/);
+  await expect(frame.locator('#shop-foot [data-id="cap:lila"]')).toHaveAccessibleName(/Muschel, 160 Gold/);
   await frame.locator('#shop-foot [data-id="cap:lila"]').click();
   await expect(frame.locator('#shop-grid [data-part="cap"]')).toHaveAttribute('data-rarity', 'shell');
-  await expect(frame.locator('#shop-foot .shop-price')).toContainText('110 Gold');
+  await expect(frame.locator('#shop-foot .shop-price')).toContainText('160 Gold');
   await expect(frame.locator('#shop-foot .rarity-pill')).toHaveAccessibleName('Muschel');
-  await expect(frame.locator('#shop-status')).toContainText('Muschel, 110 Gold');
+  await expect(frame.locator('#shop-status')).toContainText('Muschel, 160 Gold');
   frame = await open(page, 'wardrobe-owned');
   await expect(frame.locator('.inv-tile:has([data-part="cap"])')).toHaveAttribute('data-rarity', 'pebble');
   await frame.locator('#inv-grid [data-part="cap"]').click();
@@ -173,8 +191,8 @@ test.describe('shop-sets (#1282)', () => {
     // Each entry is quoted as a whole: the ": " after a part name would otherwise read as a YAML mapping.
     await expect(frame.locator('#shop-grid')).toMatchAriaSnapshot(`
       - tabpanel "Sets":
-        - 'button "Weihnachtsmann, Weihnachtsmütze: Nicht im Besitz, Weißer Weihnachtsbart: Im Besitz, Weihnachtsmannanzug: Nicht im Besitz, 408 Gold statt 510 Gold"'
-        - 'button "Weihnachtself, Elfenmütze: Nicht im Besitz, Elfenanzug: Nicht im Besitz, 408 Gold statt 510 Gold"'
+        - 'button "Weihnachtsmann, Weihnachtsmütze: Nicht im Besitz, Weißer Weihnachtsbart: Im Besitz, Weihnachtsmannanzug: Nicht im Besitz, 456 Gold statt 570 Gold"'
+        - 'button "Weihnachtself, Elfenmütze: Nicht im Besitz, Elfenanzug: Nicht im Besitz, 456 Gold statt 570 Gold"'
     `);
   });
 

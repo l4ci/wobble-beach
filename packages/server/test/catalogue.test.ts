@@ -20,6 +20,12 @@ describe('server sale catalogue', () => {
     }
   });
 
+  it('quotes the entry eye at version 3 and refuses the version-2 price', () => {
+    expect(CATALOGUE_VERSION).toBe(3);
+    expect(quote('roundeyes:blau', 3)).toEqual({ kind: 'ok', price: 20, season: undefined });
+    expect(quote('roundeyes:blau', 2)).toEqual({ kind: 'stale', version: 3 });
+  });
+
   it('quotes nothing the shop does not sell: free items, level rewards, unknown ids', () => {
     const everything = [...ITEMS, ...BALL_ITEMS, ...COLOR_ITEMS].map(i => i.id);
     const unsold = everything.filter(id => !sold.has(id));

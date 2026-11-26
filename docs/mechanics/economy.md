@@ -44,15 +44,27 @@ Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das g
 
 ## Shop-Preise
 
-Ein Standard-Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt 30 Gold vor Siegesserie. Die vier Seltenheiten haben je einen Preis, unabhängig davon, ob es ein Basisteil, eine Farbvariante, eine Körperfarbe oder ein Ball ist. Farbvarianten desselben Teils können verschiedene Stufen haben.
+Ein Standard-Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt 30 Gold vor Siegesserie. Die vier Seltenheiten haben Preisbänder in Schritten von 10 Gold. Jedes Teil, jede Farbvariante, Körperfarbe und jeder Ball hat einen eigenen Preis innerhalb seiner Stufe. Farbvarianten desselben Teils können verschiedene Stufen haben.
 
-| Stufe | Preis | Standard-Siege |
+| Stufe | Preisband | Standard-Siege |
 | --- | --- | --- |
-| Kiesel | 60 | 2.0 |
-| Muschel | 110 | 3.7 |
-| Seestern | 200 | 6.7 |
-| Perle | 400 | 13.3 |
+| Kiesel | 20–80 | 0.7–2.7 |
+| Muschel | 90–180 | 3.0–6.0 |
+| Seestern | 200–380 | 6.7–12.7 |
+| Perle | 400–700 | 13.3–23.3 |
 | Körperfarbe Gold (ohne Stufe) | 1000 | 33.3 |
+
+Augen, Mund und Augenlinie liegen niedrig im Preisband, Haare und Halsteile in der Mitte, Kopf- und Körperteile höher. Körperfarben und Bälle haben einen eigenen Grundschritt. Höhere Farbstufen erhöhen den Preis; eine Premiumfarbe kann durch ihre Katalog-Stufe in ein höheres Band fallen. Lila kostet fest 700 Gold, die übrigen violetten Körperfarben liegen im Perlen-Band darunter.
+
+| Farbstufe (1 = teuerste) | Alle Farbnamen und Varianten |
+| --- | --- |
+| 1 | Gold, gold, roségold |
+| 2 | Lila, Lavendel, Magenta, Beere, lila |
+| 3 | Schwarz, Weiß, schwarz, weiß, silber |
+| 4 | Bordeaux, Senf, Oliv, Limette, Dunkelgrün, Petrol, Navy, Pink, Schneemann, Sonnenuntergang, Tarnfarbe, Zebra, Leopard, Pastellregenbogen, Giraffe, Kuh, Tiger, Dalmatiner, Frosch, Konfetti, Herzen, Kleeblatt, Ostereier, Skelett, Zombie, Lebkuchen, Raureif |
+| 5 | Rot, Koralle, Pfirsich, Orange, Braun, Sand, Gelb, Grün, Mint, Türkis, Hellblau, Blau, Rosa, Grau, base, blau, blond, braun, gelb, grau, grün, rosa, rot |
+
+`base` bezeichnet Teile ohne benannte Farbvariante und Bälle. `gold` ist eine unverkaufte Level-Farbe; freie Farben und Level-Belohnungen werden durch die Leiter nicht verkäuflich.
 
 Die metallische Körperfarbe Gold ist die Ausnahme von den vier Stufen; sie kostet mehr als jede andere Körperfarbe. Im Puristen-Modus bleiben die Grundfarben erhalten, Farbglanz und Metallreflexe werden ausgeblendet.
 
