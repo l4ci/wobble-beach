@@ -87,20 +87,22 @@ export function snapshotClaims(collection: AccountCollection, profileId: string)
 }
 
 /**
- * The opening's close of the quests the snapshot already paid (#1531): every instance of `state` that is finished and has no
- * receipt on the server, and that `claimed` names, gets the receipt `opening`. Its claim then answers `claimed` and books
- * nothing (`decideQuestClaim`). A finished quest the snapshot shows as unclaimed stays claimable; one the server credited below
- * its target is left alone, as the client codec holds no receipt below the target. `closed` counts the instances it closed.
+ * The opening's close of the quests the snapshot already paid (#1531, #1539): the profile's state activated at the opening's
+ * server time `at` (assigned from `docs` when the server holds none yet), in which every instance without a receipt that
+ * `claimed` names gets the receipt `opening`, whatever its server progress: the client paid it, and the server's progress can
+ * lag (held seats, unverified matches, play the server never saw). Its claim then answers `claimed` and books nothing
+ * (`decideQuestClaim`), and a settlement no longer counts it. A finished quest the snapshot shows as unclaimed stays claimable.
+ * `closed` counts the instances it closed; with none, `state` is `previous` unchanged.
  */
-export function closeAtOpening(state: QuestState, claimed: readonly string[]): { state: QuestState; closed: number } {
-  const next = JSON.parse(JSON.stringify(state)) as QuestState;
+export function closeAtOpening(previous: QuestState | null, profileId: string, docs: QuestDocs, claimed: readonly string[], at: number): { state: QuestState | null; closed: number } {
+  const next = claimed.length ? activate(previous, profileId, docs, at, false) : null;
   let closed = 0;
-  for (const q of periodsOf(next).flatMap(p => p.quests)) {
-    if (q.receipt || q.progress < q.target || !claimed.includes(q.id)) continue;
+  for (const q of next ? periodsOf(next).flatMap(p => p.quests) : []) {
+    if (q.receipt || !claimed.includes(q.id)) continue;
     q.receipt = OPENING_RECEIPT;
     closed++;
   }
-  return { state: next, closed };
+  return closed ? { state: next, closed } : { state: previous, closed };
 }
 
 /** The client's quest result of a verified ending: a finished log (`one-receipt` included) is a normal end; AFK and departure count for no quest. */
@@ -230,8 +232,8 @@ export function memoryQuestStore(
   onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`),
 ): QuestStore & QuestCreditor & {
   deleteAllForAccount(accountId: string): Promise<void>;
-  /** The opening's close (`closeAtOpening`) of the profile's server state; the opening's write, so it waits for nothing. */
-  closeAtOpening(accountId: string, profileId: string, claimed: readonly string[]): number;
+  /** The opening's close (`closeAtOpening`) of the profile's server state at `at`; the opening's write, so it waits for nothing. */
+  closeAtOpening(accountId: string, profileId: string, claimed: readonly string[], at: number): number;
 } {
   const states = new Map<string, QuestState>();
   const key = (a: string, p: string): string => `${a}\u0000${p}`;
@@ -278,11 +280,9 @@ export function memoryQuestStore(
         return { result, entries: [questClaimEntry(me, result.claim, economyVersion)], balance: { ...b, gold: b.gold + gold, goldEarned: b.goldEarned + gold } };
       });
     },
-    closeAtOpening(accountId, profileId, claimed) {
-      const previous = states.get(key(accountId, profileId));
-      if (!previous || !claimed.length) return 0;
-      const { state, closed } = closeAtOpening(previous, claimed);
-      if (closed) states.set(key(accountId, profileId), state);
+    closeAtOpening(accountId, profileId, claimed, at) {
+      const { state, closed } = closeAtOpening(states.get(key(accountId, profileId)) ?? null, profileId, questDocsOf(collectionOf(accountId), profileId), claimed, at);
+      if (closed) states.set(key(accountId, profileId), state!);
       return closed;
     },
     async deleteAllForAccount(accountId) { for (const k of states.keys()) if (k.startsWith(`${accountId}\u0000`)) states.delete(k); },
