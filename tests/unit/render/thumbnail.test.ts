@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as fit from '../../../src/render/skins/fit';
 import { drawItemThumb } from '../../../src/render/skins/thumbnail';
 import { partForItem } from '../../../src/render/skins/registry';
 import { PALETTES } from '../../../src/data/colors';
@@ -23,4 +24,15 @@ describe('drawItemThumb', () => {
     expect(partForItem('cap:rot')?.id).toBe('cap');
     expect(partForItem('plain')).toBeUndefined();
   });
+});
+
+it('preserves the chosen head crop for body-clipped cheek ink with a wider fit envelope', () => {
+  const envelope = vi.spyOn(fit, 'fitFrameFor').mockReturnValue({ x0: -31, y0: -10, x1: 31, y1: 17 });
+  try {
+    const { ctx, calls } = recordingCanvas();
+    drawItemThumb(ctx, 64, 'freckles', PALETTES.Orange);
+    expect(calls.find(c => c[0] === 'scale')).toEqual(['scale', 0.820513, 0.820513]);
+    expect(calls[3][1]).toBeCloseTo(0);
+    expect(calls[3][2]).toBe(72);
+  } finally { envelope.mockRestore(); }
 });

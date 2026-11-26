@@ -59,6 +59,22 @@ test('the grid height does not change with the category', async ({ page }) => {
   expect([...heights]).toHaveLength(1);
 });
 
+test('freckles use the canonical thumbnail in the wardrobe sheet', async ({ page }, info) => {
+  await open(page, 390, 844);
+  await page.locator('#inv-cats [data-chip="eye-line"]').click();
+  const thumb = page.locator('canvas[data-thumb="freckles"]');
+  await expect(thumb).toBeVisible();
+  expect(await thumb.evaluate(async element => {
+    const canvas = element as HTMLCanvasElement;
+    const thumbModule = '/src/render/skins/thumbnail.ts', colorsModule = '/src/data/colors.ts';
+    const [{ drawItemThumb }, { PALETTES }] = await Promise.all([import(thumbModule), import(colorsModule)]);
+    const expected = document.createElement('canvas'); expected.width = canvas.width; expected.height = canvas.height;
+    drawItemThumb(expected.getContext('2d'), expected.width, 'freckles', PALETTES.Orange);
+    return canvas.toDataURL() === expected.toDataURL();
+  })).toBe(true);
+  await thumb.screenshot({ path: info.outputPath('freckles-wardrobe.png') });
+});
+
 test('320px wide: nothing overflows sideways and the gold does not meet the ribbon', async ({ page }) => {
   await open(page, 320, 568);
   const card = await page.locator('#m-inventory').evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth }));

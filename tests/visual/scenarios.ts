@@ -1112,6 +1112,19 @@ export const SCENARIOS: Scenario[] = [
         },
       },
       {
+        ...base, name: `wobble-freckles${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['freckles'] }, { id: 'plain', parts: ['freckles'] }]);
+            window.__wbDebug!.setFaces(['neutral', 'neutral']);
+          });
+          await tick(page, 1);
+        },
+      },
+      {
         ...base, name: `wobble-skins${sfx}`,
         run: async (page) => {
           await startMatch(page, '2p');

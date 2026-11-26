@@ -1,20 +1,26 @@
 import type { SkinPart } from '../types';
 
 /**
- * Sommersprossen am Augenlinien-Anker: kräftige dunkle Punkte, unregelmäßig gestreut unter beiden Augen und auf den
- * äußeren Wangen, symmetrisch; groß genug für kleine Kacheln, die Augen bleiben frei.
+ * Approved V3: three widely spaced dots on each cheek, below the eye line.
+ * Coordinates and radii are world pixels before body deformation.
  */
 const DOTS: readonly (readonly [number, number, number])[] = [
-  [0, 6.2, 1.2], [3.3, 7.3, 1.5], [7.4, 6.7, 1.75], [10.8, 7.6, 1.25], [12.6, 5.5, 1.3], [15.6, 7.1, 1.5], [17.4, 3.4, 1.5], [19.4, 6.4, 1.1],
+  [4.5, 8.5, 0.96], [13.5, 6.5, 1.2], [20, 15, 1.4],
 ];
 
 export const freckles: SkinPart = {
   id: 'freckles',
   anchor: 'eye-line',
+  clipToBody: true,
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
+    // Keep the accepted radii and lower offset. Only centres compress under
+    // narrowing and tilt, so the body clip never cuts a dot in the tested poses.
+    const ratio = (f.bodyScale?.x ?? f.scale) / f.scale;
+    const spread = Math.min(1, ratio * ratio) * (1 - Math.min(0.25, Math.abs(f.rot) * 1.2));
+    ctx.translate(-9 * f.facing * Math.min(1, ratio), 2.4); ctx.scale(0.8, 0.8);
     ctx.fillStyle = f.tint?.fill ?? '#6a2408';
-    for (const s of [-1, 1]) for (const [x, y, r] of DOTS) { ctx.beginPath(); ctx.arc(s * x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    for (const s of [-1, 1]) for (const [x, y, r] of DOTS) { ctx.beginPath(); ctx.arc(s * x / 0.8 * spread, (y - 2.4) / 0.8, r / 0.8, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   },
 };

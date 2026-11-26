@@ -41,6 +41,15 @@ describe('anchorFrames', () => {
     expect(f['head-top'].rot).toBeGreaterThan(0);
   });
 
+  it('eye-line exposes the body width so cheek ink can follow squash without resizing dots', () => {
+    for (const wob of [-0.28, 0, 0.3]) for (const shrinkT of [0, 55]) {
+      const g = blobGeometry({ ...neutral, wob, shrinkT }, 0, 0);
+      const f = anchorFrames(g, 100, 400, 0, pal, 0)['eye-line'];
+      expect(f.bodyScale).toEqual({ x: g.sx * g.shr, y: g.sy * g.shr });
+      expect(f.scale).toBe(Math.sqrt(g.sx * g.sy) * g.shr);
+    }
+  });
+
   it('eye-line spiegelt sich je Spieler und reicht Palette/Gaze durch', () => {
     const g0 = blobGeometry(neutral, 0, 0);
     const a = anchorFrames(g0, 0, 0, 0, pal, 0.2)['eye-line'], c = anchorFrames(g0, 0, 0, 1, pal, 0.2)['eye-line'];

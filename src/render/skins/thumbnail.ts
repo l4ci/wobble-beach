@@ -27,7 +27,10 @@ export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemI
   let cy = item.slot === 'body' ? BODY_Y : item.slot === 'neck' ? NECK_Y : HEAD_Y;
   if (part) {
     const envelope = fitFrameFor(part.id, part.anchor);
-    if (envelope !== SLOT_FRAMES[part.anchor]) {
+    // Cheek ink is wholly inside the head. Its facing-union fit envelope must
+    // not enlarge the approved head crop merely because the eye anchor moves.
+    const clippedCheeks = part.clipToBody && part.anchor === 'eye-line';
+    if (envelope !== SLOT_FRAMES[part.anchor] && !clippedCheeks) {
       const f = frames[part.anchor], pad = 4;
       const x0 = Math.min(-windowSize / 2, f.x + envelope.x0 - pad), x1 = Math.max(windowSize / 2, f.x + envelope.x1 + pad);
       const y0 = Math.min(cy - windowSize / 2, f.y + envelope.y0 - pad), y1 = Math.max(cy + windowSize / 2, f.y + envelope.y1 + pad);

@@ -15,3 +15,9 @@ test('body-bound parts stay inside the body fill, control parts keep their pixel
   });
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`.slice(-4000));
 });
+
+test('freckles stay inside the body in thumbnails and deformed match frames', () => {
+  // Reuse this file's port after the preceding synchronous probe has closed it.
+  const r = spawnSync(process.execPath, ['--test', 'tests/assets/freckles.mjs'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`.slice(-4000));
+});
