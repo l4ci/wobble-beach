@@ -14,7 +14,7 @@ import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, VerifierBusyError, Verifier
 import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
 import { storedVerdict, ticketOf, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
 import { createRanked, type Ranked } from '../ranked';
-import { AuthBudgets } from './accounts';
+import { AuthBudgets } from '../http/auth-budgets';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
 const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;

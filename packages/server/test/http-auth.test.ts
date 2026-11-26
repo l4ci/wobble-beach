@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { buildApp, type AppDeps } from '../src/app';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import type { AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { AuthError, authenticate, bearer, deviceLookup } from '../src/http/auth';
+import { registerAccountGuard } from '../src/http/account-guard';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const req = (headers: Record<string, string | undefined>) => ({ headers, ip: '1.2.3.4', method: 'GET', routeOptions: { url: '/v3/account/saves' } }) as unknown as FastifyRequest;
@@ -19,11 +20,13 @@ describe('bearer', () => {
   });
 });
 
+// The guard alone, without the accounts route or any other route: authenticate needs nothing else.
 describe('authenticate', () => {
   async function fixture() {
     const store = memoryStore(), auth = memoryAuthStore(), now = Date.UTC(2026, 10, 3);
     const deps: AppDeps = { store, hashSecret: hash, newSecret: () => 'unused', auth: { store: auth, policy: loadAuthPolicy({}), now: () => now } };
-    const app = await buildApp(deps);
+    const app = Fastify();
+    registerAccountGuard(app, deps);
     apps.push(app);
     const deviceId = await store.createDevice(hash('dev'));
     await auth.issue({ hash: 'tok', email: 'a@b.de', accountId: null, expiresAt: now + 10000,requestHash:'r' }, now);
