@@ -11,7 +11,13 @@ export interface EconomyShown { gold: number; xp: number; pending: number }
 export interface EconomyService {
   /** The cached live view of the signed-in account's profile; null when signed out or nothing cached (the switch is off). */
   view(profileId: string): EconomyView | null;
+  /** Confirmed live: a read of the signed-in account answered `live: true` for this profile. Queue, notices and the ticket wait read this. */
   live(profileId: string): boolean;
+  /**
+   * The award guard (#1347 T9): confirmed live, or signed in with no economy answer of the account yet. The settlement then pays
+   * nothing locally until a read answers. Never true for a guest.
+   */
+  guarded(profileId: string): boolean;
   shown(profileId: string): EconomyShown | null;
   /** Reads the route and updates the cache. Never rejects. */
   refresh(profileId: string): Promise<void>;
@@ -119,7 +125,8 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   }
   const service: EconomyService = {
     view,
-    live: profileId => view(profileId) !== null || waiting(),
+    live: profileId => view(profileId) !== null,
+    guarded: profileId => view(profileId) !== null || waiting(),
     shown(profileId) {
       const v = view(profileId);
       return v ? { gold: v.gold, xp: v.xp, pending: deps.pending(profileId) } : null;
