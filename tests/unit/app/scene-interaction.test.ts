@@ -5,19 +5,57 @@ import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 import { NET_X, NET_TOP } from '../../../src/config/constants';
 import type { Daytime } from '../../../src/data/daytime';
+import { postKnock } from '../../../src/audio/sfx';
 
-const mk = (over: { profile?: object | null; menuOpen?: boolean; phase?: string } = {}) => {
+vi.mock('../../../src/audio/sfx', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../src/audio/sfx')>(),
+  postKnock: vi.fn(),
+}));
+
+const mk = (over: { profile?: object | null; menuOpen?: boolean; phase?: string; postVisible?: boolean } = {}) => {
   const secret = vi.fn();
   const s = createSceneInteraction({
     view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: false } as never, fxState: createFxState(), rng: seededRng(1),
     session: { profile: (over.profile === undefined ? {} : over.profile) as never, ballR: 20, daytime: 'noon', purist: false },
     match: { phase: over.phase ?? 'rally', ball: { x: 100, y: 100 } }, blobs: [], gimmicks: [], clouds: [],
     menuOpen: () => over.menuOpen ?? false, secret,
+    postVisible: () => over.postVisible ?? true,
   });
   return { s, secret };
 };
 
 describe('sceneClick', () => {
+  it('does not play the hidden home pole sound or count its secret (#1557 AC-1)', () => {
+    vi.mocked(postKnock).mockClear();
+    const { s, secret } = mk({ phase: 'menu', menuOpen: true, postVisible: false });
+    s.sceneFxAt(NET_X, NET_TOP + 20, true);
+    s.sceneClick(NET_X, NET_TOP + 20);
+    expect(postKnock).not.toHaveBeenCalled();
+    expect(secret).not.toHaveBeenCalled();
+  });
+  it('reads pole visibility live for both sound and secret when the view changes (#1557 AC-2)', () => {
+    vi.mocked(postKnock).mockClear();
+    const view = { postVisible: false };
+    const { s, secret } = mk(view);
+    s.sceneFxAt(NET_X, NET_TOP + 20, true);
+    s.sceneClick(NET_X, NET_TOP + 20);
+    expect(postKnock).not.toHaveBeenCalled();
+    expect(secret).not.toHaveBeenCalled();
+
+    view.postVisible = true;
+    s.sceneFxAt(NET_X, NET_TOP + 20, true);
+    s.sceneClick(NET_X, NET_TOP + 20);
+    expect(postKnock).toHaveBeenCalledExactlyOnceWith();
+    expect(secret).toHaveBeenCalledExactlyOnceWith('post');
+  });
+  it('still plays a visible pole sound behind an open menu without counting a secret (#1557 AC-2)', () => {
+    vi.mocked(postKnock).mockClear();
+    const { s, secret } = mk({ phase: 'menu', menuOpen: true });
+    s.sceneFxAt(NET_X, NET_TOP + 20, true);
+    s.sceneClick(NET_X, NET_TOP + 20);
+    expect(postKnock).toHaveBeenCalledExactlyOnceWith();
+    expect(secret).not.toHaveBeenCalled();
+  });
   it('tracks the visible noon sun live for secrets and effects over dusk and night', () => {
     const fxState = createFxState(), secret = vi.fn();
     const session = { profile: {} as never, ballR: 20, daytime: 'dusk' as Daytime, purist: true };
