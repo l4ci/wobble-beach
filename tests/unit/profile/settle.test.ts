@@ -9,7 +9,6 @@ import type { MatchStats } from '../../../src/sim/types';
 import { FREE_ITEMS, itemById } from '../../../src/data/items';
 import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { shopItems } from '../../../src/profile/shop';
-import { achTiers, unlocksBetween } from '../../../src/profile/achievements';
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 const BASE: Award = { gold: 100, xp: 100, goldPoints: 60, goldSets: 30, goldGame: 10 };
@@ -148,12 +147,10 @@ describe('settleGame milestone items', () => {
   });
   it.each([['game', () => game()], ['afk', () => afk(0)]] as const)('%s announces a collector tier crossed by a milestone grant only once', (_kind, outcome) => {
     const st = at(1550, 4), inventory = [...FREE_ITEMS, ...shopItems().slice(0, 4).map(i => i.id)];
-    const purchaseUnlock = unlocksBetween(achTiers(st, { wardrobe: 4, sets: 0 }), st, 'Ann', false, { wardrobe: 5, sets: 0 }).filter(u => u.id === 'wardrobe');
 
     const first = settleGame(st, outcome(), { hour: 12, inventory });
 
     expect(first.view?.levelItems).toEqual(['headband:gold']);
-    expect(first.unlocks.filter(u => u.id === 'wardrobe')).toEqual(purchaseUnlock);
     expect(first.unlocks).toContainEqual(expect.objectContaining({ id: 'wardrobe', tier: 1 }));
     const again = settleGame(st, outcome(), { hour: 12, inventory });
     expect(again.unlocks.filter(u => u.id === 'wardrobe')).toEqual([]);

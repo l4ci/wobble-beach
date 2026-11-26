@@ -10,7 +10,7 @@ import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
-import { achTier, achTierGold, achTiers, claimAchievement as payAchievement, unlocksBetween, type AchievementUnlock } from '../profile/achievements';
+import { achTier, achTierGold, claimAchievement as payAchievement, mutateWithUnlocks, type AchievementUnlock } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { settleGame } from '../profile/settle';
@@ -286,10 +286,11 @@ export function createProfileService(d: ProfileServiceDeps) {
   function statsOf(p: Profile): ProfileStats { return S.stats[p.id] || (S.stats[p.id] = newProfileStats()); }
   /** Mutates the profile's stats, persists only that stats document and toasts tiers crossed by the mutation. */
   function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) => void): void {
-    const st = statsOf(p), before = achTiers(st);
-    mutate(st);
-    saveStatsOf(p.id);
-    announceUnlocks(p.id, unlocksBetween(before, st, p.name, withName));
+    const { unlocks } = mutateWithUnlocks({ stats: () => statsOf(p), owned: () => ownedCounts(p.inventory), name: p.name, withName }, st => {
+      mutate(st);
+      saveStatsOf(p.id);
+    });
+    announceUnlocks(p.id, unlocks);
   }
   /** Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`). */
   /** Tiers reached this page session, for the pause-menu achievements order; memory only. */
@@ -337,13 +338,15 @@ export function createProfileService(d: ProfileServiceDeps) {
     const mode = modeOf(p);
     if (mode === 'offline') { needsConnection(); return 0; }
     if (mode === 'live') return d.economy?.command ? claimLive(p, id) : 0;
-    const st = statsOf(p), owned = ownedCounts(p.inventory), before = achTiers(st, owned);
-    const gold = payAchievement(st, id, owned);
+    const { result: gold, unlocks } = mutateWithUnlocks(
+      { stats: () => statsOf(p), owned: () => ownedCounts(p.inventory), name: p.name, withName: false },
+      (st, owned) => payAchievement(st, id, owned), (gold: number) => gold > 0,
+    );
     if (gold <= 0) return 0;
     saveStatsOf(p.id);
     const ac = ACH.find(a => a.id === id);
     toast({ ic: ac?.ic ?? 'mark:info', title: t('screens.ach.claimedTitle', { gold }), sub: ac?.name ?? '', show: () => visibleFeatures(S).achievements });
-    announceUnlocks(p.id, unlocksBetween(before, st, p.name, false, owned));
+    announceUnlocks(p.id, unlocks);
     refreshProfileButton();
     return gold;
   }
@@ -375,12 +378,18 @@ export function createProfileService(d: ProfileServiceDeps) {
       }
       unpaid = true;
     }
-    const owned = p ? ownedCounts(p.inventory) : undefined, before = p && owned ? achTiers(statsOf(p), owned) : undefined;
-    let gold: number;
-    if (unpaid) { await d.quests.quests.claim(profileId, instanceId, { unpaid: true }); gold = booked; }
-    else gold = await d.quests.quests.claim(profileId, instanceId);
-    if (gold > 0 && p && owned && before) {
-      announceUnlocks(p.id, unlocksBetween(before, statsOf(p), p.name, false, owned));
+    const claim = async (): Promise<number> => {
+      if (unpaid) { await d.quests.quests.claim(profileId, instanceId, { unpaid: true }); return booked; }
+      return d.quests.quests.claim(profileId, instanceId);
+    };
+    if (!p) return claim();
+    // Claims retain their starting ownership across the await, as before; unrelated purchases have their own announcements.
+    const owned = ownedCounts(p.inventory);
+    const { result: gold, unlocks } = await mutateWithUnlocks(
+      { stats: () => statsOf(p), owned: () => owned, name: p.name, withName: false }, claim, (gold: number) => gold > 0,
+    );
+    if (gold > 0) {
+      announceUnlocks(p.id, unlocks);
       refreshProfileButton();
     }
     return gold;
@@ -393,10 +402,11 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
   /** Runs one purchase on the active profile: saves profile AND stats once and announces the tiers it crossed. The snapshot is taken before `purchase`, else a completed set or wardrobe step is never toasted. */
   function purchase(p: Profile, run: () => void): void {
-    const tiersBefore = achTiers(statsOf(p), ownedCounts(p.inventory));
-    run();
-    saveProfile(); saveStatsOf(p.id);
-    announceUnlocks(p.id, unlocksBetween(tiersBefore, statsOf(p), p.name, false, ownedCounts(p.inventory)));
+    const { unlocks } = mutateWithUnlocks({ stats: () => statsOf(p), owned: () => ownedCounts(p.inventory), name: p.name, withName: false }, () => {
+      run();
+      saveProfile(); saveStatsOf(p.id);
+    });
+    announceUnlocks(p.id, unlocks);
   }
   const boughtToast = (sub: string) => toast({ ic: 'mark:shopping', title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory });
 
