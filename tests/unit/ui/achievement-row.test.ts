@@ -62,3 +62,63 @@ describe('1406 achievement row: claim button and tier gold', () => {
     expect(unlockToastNote(0)).toBeUndefined();
   });
 });
+
+describe('1485 server reward eligibility', () => {
+  it('previews the next paid server tier without making it claimable yet', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20, achClaims: { wins: 2 } }), owned, { ...ON, rewardTier: 2, ...{ payableTier: 4 } });
+    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+100</span>');
+    expect(html).not.toContain('ach-no-gold');
+    expect(html).not.toContain('data-claim=');
+  });
+  it('labels the next frozen tier as no gold while keeping the paid reached tier', () => {
+    const html = achievementRow(ach('rally'), stats({ longestRally: 20, achClaims: { rally: 2 } }), owned, { ...ON, rewardTier: 2, ...{ payableTier: 2 } });
+    expect(html).toContain('ach-no-gold');
+    expect(html).not.toContain('ach-gold');
+    expect(html).not.toContain('achr locked');
+    expect(html).not.toContain('data-claim=');
+  });
+  it('keeps a known paid preview offline, with only reached claims disabled', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: 2, offline: true, ...{ payableTier: 4 } });
+    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+100</span>');
+    expect(html).toContain(' disabled title=');
+    expect(html).toContain('<span aria-hidden="true">70</span></button>');
+    expect(html).not.toContain('ach-no-gold');
+  });
+  it('keeps a locally reached tier and its progress but replaces an ineligible claim with no gold', () => {
+    setLang('en');
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: 0 });
+    expect(html).not.toContain('data-claim=');
+    expect(html).toContain('No gold');
+    expect(html).not.toContain('achr locked');
+    expect(html).toContain('class="on"');
+    expect(html).toContain('20 / 100');
+    expect(html).not.toContain('ach-gold');
+  });
+  it('offers only eligible tiers when local progress is higher', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: 1 });
+    expect(html).toContain('<span aria-hidden="true">20</span></button>');
+    expect(html).toContain('Kein Gold');
+  });
+  it('does not label an unknown server answer as no gold or offer a claim', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: null });
+    expect(html).not.toContain('data-claim=');
+    expect(html).not.toContain('ach-no-gold');
+  });
+  for (const locale of ['de', 'en'] as const) for (const offline of [false, true]) {
+    it(`explains an unknown server reward (${locale}, ${offline ? 'offline' : 'live'})`, () => {
+      setLang(locale);
+      const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: null, payableTier: null, offline });
+      const note = t(offline ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold');
+      expect(html).toContain(`<span class="ach-reward-pending">${note}</span>`);
+      expect(html).not.toContain('data-claim=');
+      expect(html).not.toContain('ach-no-gold');
+      expect(html).not.toContain('ach-gold');
+      expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
+    });
+  }
+  it('explicitly labels an unpaid reached achievement', () => {
+    const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
+    expect(html).toContain('Kein Gold');
+    expect(html).not.toContain('data-claim=');
+  });
+});

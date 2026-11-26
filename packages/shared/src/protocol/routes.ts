@@ -7,7 +7,7 @@ import { isLeaderboardReply } from './leaderboard';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest, isShopSetPurchaseReply, isShopSetPurchaseRequest } from './shop';
-import { isEconomyReply } from './economy';
+import { isAchievementRewardsReply, isEconomyReply } from './economy';
 import { isTournamentBracket, isTournamentBracketRequest, isTournamentRegistration, isTournamentRegistrationReply } from './tournament';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
@@ -82,6 +82,8 @@ export const ROUTES = {
   shopPurchase: { method: 'POST', path: '/account/shop/purchases', req: isShopPurchaseRequest, res: isShopPurchaseReply },
   /** A set purchase (#1511): every missing part of a set at the set price, booked once per request id; registered with the item purchase. */
   shopSetPurchase: { method: 'POST', path: '/account/shop/set-purchases', req: isShopSetPurchaseRequest, res: isShopSetPurchaseReply },
+  /** Server reached tiers for the claim view (#1485); authenticated and live-gated like the economy read. */
+  achievementRewards: { method: 'GET', path: '/account/achievements/:profileId', res: isAchievementRewardsReply },
   /** One profile's server economy (#1346): `{ live: false }` alone until the server env `ECONOMY_LIVE=1`; registered with the match routes (`MATCH_VERIFY=1`). */
   accountEconomy: { method: 'GET', path: '/account/economy/:profileId', res: isEconomyReply },
   /** An achievement tier claim booked in the shadow ledger (#1409); registered only with `MATCH_VERIFY=1`, like the purchase. */

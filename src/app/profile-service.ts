@@ -311,10 +311,10 @@ export function createProfileService(d: ProfileServiceDeps) {
    * Claim on a live profile (#1346 slice 4): one command per open tier, in order. The server pays; the client only records the
    * tier as claimed (`achClaims`), never gold or XP. Stops at the first tier the server did not book and says why.
    */
-  async function claimLive(p: Profile, id: string): Promise<number> {
+  async function claimLive(p: Profile, id: string, rewardTier?: number): Promise<number> {
     const ac = ACH.find(a => a.id === id), command = d.economy?.command;
     if (!ac || !command) return 0;
-    const st = statsOf(p), reached = achTier(ac, st, ownedCounts(p.inventory));
+    const st = statsOf(p), reached = Math.min(achTier(ac, st, ownedCounts(p.inventory)), rewardTier ?? ac.tiers.length);
     let paid = 0;
     for (let tier = (st.achClaims?.[id] ?? 0) + 1; tier <= reached; tier++) {
       if (achTierGold(ac, tier) <= 0) continue;
@@ -333,11 +333,11 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   /** Claim button (#1406): pays every open tier of `id` through the profile layer, saves the stats once and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */
-  function claimAchievement(id: string): number | Promise<number> {
+  function claimAchievement(id: string, rewardTier?: number): number | Promise<number> {
     const p = S.profile; if (!p) return 0;
     const mode = modeOf(p);
     if (mode === 'offline') { needsConnection(); return 0; }
-    if (mode === 'live') return d.economy?.command ? claimLive(p, id) : 0;
+    if (mode === 'live') return d.economy?.command ? claimLive(p, id, rewardTier) : 0;
     const { result: gold, unlocks } = mutateWithUnlocks(
       { stats: () => statsOf(p), owned: () => ownedCounts(p.inventory), name: p.name, withName: false },
       (st, owned) => payAchievement(st, id, owned), (gold: number) => gold > 0,
