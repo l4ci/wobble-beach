@@ -45,6 +45,16 @@ describe('quest codec', () => {
     q.progress = 0;
     expect(parseQuestState(s)).toBeNull();
   });
+  it('accepts the economy opening\'s receipt `opening` at any progress, as the server writes it (#1539)', () => {
+    const s = board(), q = s.daily.quests[0]!;
+    q.receipt = 'opening';
+    // The opening closes a quest the snapshot shows as claimed whatever the server's progress: also below the target.
+    expect(parseQuestState(s)).toEqual(s);
+    q.progress = q.target;
+    expect(parseQuestState(s)).toEqual(s);
+    q.receipt = 'openingx';
+    expect(parseQuestState(s)).toBeNull();
+  });
   it('rejects unsafe, unsupported and inconsistent persisted state', () => {
     const mutations: ((s: QuestState) => void)[] = [
       s => {

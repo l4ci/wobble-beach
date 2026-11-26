@@ -74,7 +74,9 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: Qu
     // W02's already counted colours survive repair, while new W04 matches add numeric progress.
     if (raw.distinct.length > raw.progress) return false;
   } else if (raw.distinct.length) return false;
-  // A finished quest is paid (its receipt) or waits for its claim (none, #1408); below the target it has no receipt.
+  // The economy opening's receipt (#1539) closes a quest the client paid before the switch, at any server progress.
+  if (raw.receipt === 'opening') return true;
+  // A finished quest is paid (its receipt) or waits for its claim (none, #1408); below the target it has no other receipt.
   return raw.progress === raw.target ? raw.receipt === undefined || raw.receipt === `quest:${raw.id}` : raw.receipt === undefined;
 }
 /** Frame of a period: kind, catalogue version, a quest list and a valid key (a Monday for a weekly one). */
