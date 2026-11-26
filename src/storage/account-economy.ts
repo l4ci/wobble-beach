@@ -1,8 +1,14 @@
 import type { MatchSubmission } from '@wobble/shared/protocol';
 import type { KeyValueStore } from './kv-repository';
+import type { QuestState } from '../config/quests';
 import { KEYS } from './keys';
+import { parseQuestState } from './quest-codec';
 
-export interface EconomyEntry { gold: number; xp: number; owned: string[]; revision: number }
+/**
+ * `quests` (#1549): the server's quest state of the profile, the progress that pays; null when the server has drawn none yet or
+ * sent one this codec cannot read. Absent when the server sent no key (an older server): the client then shows its own.
+ */
+export interface EconomyEntry { gold: number; xp: number; owned: string[]; revision: number; quests?: QuestState | null }
 export interface EconomyCache { version: 1; accounts: Record<string, Record<string, EconomyEntry>> }
 export interface QueuedResult {
   accountId: string; profileId: string; ticketId: string; submission: MatchSubmission; expiresAt: number;
@@ -39,7 +45,9 @@ export function readEconomyCache(kv: KeyValueStore): EconomyCache {
   for (const [accountId, profiles] of Object.entries(root.accounts)) {
     if (!isObj(profiles)) continue;
     const kept: Record<string, EconomyEntry> = {};
-    for (const [profileId, e] of Object.entries(profiles)) if (isEntry(e)) kept[profileId] = { gold: e.gold, xp: e.xp, owned: [...e.owned], revision: e.revision };
+    for (const [profileId, e] of Object.entries(profiles)) {
+      if (isEntry(e)) kept[profileId] = { gold: e.gold, xp: e.xp, owned: [...e.owned], revision: e.revision, ...(e.quests === undefined ? {} : { quests: parseQuestState(e.quests) }) };
+    }
     out.accounts[accountId] = kept;
   }
   return out;

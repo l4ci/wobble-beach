@@ -27,8 +27,13 @@ export function economyRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   });
 }
 
-/** The reply of the economy read for a profile the account holds: `{ live: false }` unless live (env set AND an open epoch). */
+/**
+ * The reply of the economy read for a profile the account holds: `{ live: false }` unless live (env set AND an open epoch). Live,
+ * it also carries the profile's server quest state as stored (#1549): the client shows it, so the progress the player sees is the
+ * progress a claim is judged on. The read draws nothing: a period the server has not drawn yet stays as stored.
+ */
 export async function economyReply(deps: Pick<AppDeps, 'store' | 'matches'>, accountId: string, profileId: string): Promise<EconomyReply> {
   if (!(await economyLive(deps))) return { live: false };
-  return { live: true, ...(await deps.store.ledger.profileEconomy(accountId, profileId)) };
+  const [economy, quests] = await Promise.all([deps.store.ledger.profileEconomy(accountId, profileId), deps.store.quests.state(accountId, profileId)]);
+  return { live: true, ...economy, quests: quests as unknown as Record<string, unknown> | null };
 }
