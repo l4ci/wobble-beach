@@ -65,10 +65,19 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
     },
     sceneFxAt(canvasX, canvasY, ground, pointerType = 'mouse') {
       const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
-      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, postVisible: d.postVisible?.(), viewY0: d.view.y0, viewScale: d.view.s, pointerType,
+      const placement = d.menuBallAt?.(), transform = placement?.transform ?? d.view;
+      // The home prop has its own stationary transform, including its smaller scale (#1126).
+      const menuBall = placement ? {
+        x: (transform.ox + placement.ball.x * transform.s - d.view.ox) / d.view.s,
+        y: (transform.oy + placement.ball.y * transform.s - d.view.oy) / d.view.s,
+        radius: BALL_R0, scale: transform.s / d.view.s,
+      } : undefined;
+      // Home draws only blob 0, centred; other menus and matches keep their existing targets.
+      const blobs = placement ? d.blobs.slice(0, 1).map(b => ({ ...b, x: HOME_BLOB_X })) : d.blobs;
+      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, postVisible: d.postVisible?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
         visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
           ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,
-        phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs: d.blobs, clouds: d.clouds }, wx, wy, ground);
+        phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs, clouds: d.clouds }, wx, wy, ground);
     },
   };
 }

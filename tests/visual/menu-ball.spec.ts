@@ -4,14 +4,20 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 
-async function boot(page: Page) {
-  await page.addInitScript(preset => {
+async function boot(page: Page, groundEffects = false) {
+  await page.addInitScript(({ preset, groundEffects }) => {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    if (groundEffects) {
+      const settings = JSON.parse(localStorage.getItem('bv.settings')!);
+      settings.muted = false;
+      settings.fx = { ...settings.fx, sea: true, particles: true, gimmicks: false, sun: false, clouds: false };
+      localStorage.setItem('bv.settings', JSON.stringify(settings));
+    }
     const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
     profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
     profiles[0].ball = 11; // earth, deliberately different from the last server's default
     localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-  }, PRESETS.playerGold);
+  }, { preset: PRESETS.playerGold, groundEffects });
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, BOOT_TIMEOUT_MS);
@@ -120,5 +126,52 @@ for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [844, 390
       await page.evaluate(() => window.__tick(1));
       return (await ballPixels(page, await homeBounds(page))).hash;
     }, { message: 'saved equipment survives reload in a painted frame' }).toBe(frames[0]);
+  });
+}
+
+
+for (const [width, height] of [[1280, 800], [393, 851]]) {
+  test(`home object clicks have no ground sound ${width}x${height} @desktop`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => {
+      Object.assign(window, { __groundSoundNodes: 0 });
+      for (const name of ['createOscillator', 'createBufferSource'] as const) {
+        const original = AudioContext.prototype[name] as () => AudioNode;
+        (AudioContext.prototype as unknown as Record<string, () => AudioNode>)[name] = function (this: AudioContext) {
+          (window as unknown as { __groundSoundNodes: number }).__groundSoundNodes++;
+          return original.call(this);
+        };
+      }
+    });
+    await boot(page, true);
+    const ball = await homeBounds(page);
+    const wobble = await page.evaluate(() => {
+      const v = window.__wbDebug!.sceneView();
+      return { x: 400 * v.s + v.ox, y: 445 * v.s + v.oy };
+    });
+    const nodes = () => page.evaluate(() => (window as unknown as { __groundSoundNodes: number }).__groundSoundNodes);
+    for (const point of [wobble, ball]) {
+      expect(await page.evaluate(p => !!document.elementFromPoint(p.x, p.y)?.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row'), point), 'object click is clear of menu controls').toBe(false);
+      const before = await nodes();
+      await page.mouse.click(point.x, point.y);
+      expect(await nodes(), 'painted home object occludes ground audio').toBe(before);
+    }
+    await page.evaluate(() => window.__tick(1));
+    await page.screenshot({ path: info.outputPath('home-object-clicks.png') });
+    // Positive control on a free patch, away from the two painted objects and menu controls.
+    const sand = await page.evaluate(({ ball, wobble }) => {
+      const v = window.__wbDebug!.sceneView();
+      for (let y = Math.max(0, 480 * v.s + v.oy); y < innerHeight; y += 8) {
+        for (let x = 16; x < innerWidth - 16; x += 8) {
+          if (Math.abs(x - wobble.x) < 60 * v.s || Math.hypot(x - ball.x, y - ball.y) < ball.radius + 16) continue;
+          const target = document.elementFromPoint(x, y);
+          if (target && !target.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) return { x, y };
+        }
+      }
+      throw new Error('no free sand patch found');
+    }, { ball, wobble });
+    const before = await nodes();
+    await page.mouse.click(sand.x, sand.y);
+    expect(await nodes(), 'free sand still plays sound').toBeGreaterThan(before);
   });
 }
