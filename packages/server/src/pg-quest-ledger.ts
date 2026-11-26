@@ -95,14 +95,14 @@ export async function creditQuests(client: Client, t: StoredTicket, result: Veri
 /**
  * The opening's close (`closeAtOpening`, #1531) of the profile's quest state, in the opening's transaction. That transaction
  * holds `ledger_balances` IN EXCLUSIVE MODE, which every quest writer takes before its `quest_state` row (lock order step 6
- * before 7), so no claim or settlement of the profile runs in between. Writes only when it closes a quest; the count.
+ * before 7), so no claim or settlement of the profile runs in between. Writes only when it closes a quest, and then creates the
+ * row when the profile has none yet (#1539); the count.
  */
 export async function closeQuestsAtOpening(client: Client, accountId: string, profileId: string, claimed: readonly string[], at: number): Promise<number> {
   if (!claimed.length) return 0;
   const previous = await readQuestState(client, accountId, profileId, true);
-  if (!previous) return 0;
-  const { state, closed } = closeAtOpening(previous, claimed);
-  if (closed) await writeQuestState(client, accountId, profileId, state, at);
+  const { state, closed } = closeAtOpening(previous, profileId, await questDocs(client, accountId, profileId), claimed, at);
+  if (closed) await writeQuestState(client, accountId, profileId, state!, at);
   return closed;
 }
 

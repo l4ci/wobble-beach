@@ -445,6 +445,54 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect((await questRows(f)).map(e => [e.ticketId, e.requestId ?? null])).toEqual([[`quest:${q.id}`, null]]);
     });
 
+    /**
+     * #1539: the client finished and claimed `paid` from play the server did not see (its own reducers, the default won bot
+     * match). The save carries that claim; the server holds `row` (a visit: every quest at 0) or nothing. After the opening a
+     * ticket issued at 260 finishes the same instance on the server; its claim must book nothing.
+     */
+    const paidByClient = async (row: boolean) => {
+      const { f } = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      const client = questClient.settle(pid, { issuedAt: 100, settledAt: 200, mode: 'bot', level: 1, declared: questTicket('x', 'bot', pid).declared!, result: (questOk('x') as { result: VerifiedResult }).result });
+      const paid = finishedOf(client.state)[0]!;
+      await store(f, save(pid, client.state, [paid.id]));
+      if (row) {
+        expect(await f.store.quests.visit(f.proof, f.device, pid, 100)).toBe('ok');
+        const s = (await f.store.quests.state(me, pid))!, q = [s.daily, s.weekly].flatMap(p => p.quests).find(x => x.id === paid.id)!;
+        expect(q.progress, 'server progress below the target at the opening').toBeLessThan(q.target);
+      } else expect(await f.store.quests.state(me, pid)).toBeNull();
+      await f.store.cutover.open(250);
+      expect(await f.store.matches.issue(f.proof, f.device, questTicket('c2', 'bot', pid, 260), questLimits)).toMatchObject({ kind: 'ok' });
+      await f.store.matches.commit(f.proof, f.device, 'c2', questInput(1, questOk('c2'), 280));
+      const balance = await f.store.ledger.balance(me, pid);
+      const answer = await claim(f, pid, paid.id, 'r-late');
+      expect((await questRows(f)).filter(e => e.ticketId === `quest:${paid.id}`).map(e => e.gold), 'quest gold booked for a quest the client paid').toEqual([]);
+      expect(answer).toEqual({ kind: 'claimed' });
+      expect(await f.store.ledger.balance(me, pid)).toEqual(balance);
+      const closed = await f.store.quests.state(me, pid);
+      expect(closed && [closed.daily, closed.weekly].flatMap(p => p.quests).find(q => q.id === paid.id)?.receipt).toBe('opening');
+    };
+
+    it('RED #1539: a snapshot-claimed quest the server holds below its target is closed at the opening; later tickets finish it, its claim books 0', async () => {
+      await paidByClient(true);
+    });
+
+    it('RED #1539: a snapshot-claimed quest of a profile without a server quest state is closed at the opening (row created); its claim books 0', async () => {
+      await paidByClient(false);
+    });
+
+    it('#1530 AC-2 a preopen ticket gives no quest credit: issued before the opening, settled after, the server quest state stays as it was', async () => {
+      const { f } = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+      await store(f, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }]);
+      expect(await f.store.quests.visit(f.proof, f.device, pid, 100)).toBe('ok');
+      const before = await f.store.quests.state(me, pid);
+      await f.store.cutover.open(250);
+      expect(await f.store.matches.issue(f.proof, f.device, questTicket('pre', 'bot', pid, 240), questLimits)).toMatchObject({ kind: 'ok' });
+      await f.store.matches.commit(f.proof, f.device, 'pre', questInput(1, questOk('pre'), 260));
+      expect((await f.store.ledger.entries(me)).filter(e => e.ticketId === 'pre').map(e => e.source)).toEqual(['preopen']);
+      expect(await f.store.quests.state(me, pid)).toEqual(before);
+      expect(finishedOf(await f.store.quests.state(me, pid))).toEqual([]);
+    });
+
     it('the opening of a profile without a server quest state or without claimed quests writes no quest state', async () => {
       const { f } = await make(), me = f.proof.accountId;
       await store(f, FIXTURE);

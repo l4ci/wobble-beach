@@ -213,7 +213,7 @@ export interface MemoryCutoverIo {
  */
 export function memoryEconomyCutover(
   book: MemoryCutoverBook, saves: () => (readonly [string, AccountCollection])[], freeze: (accountId: string, profileId: string, baseline: AchievementBaseline) => boolean,
-  closeQuests: (accountId: string, profileId: string, claimed: readonly string[]) => number, io: MemoryCutoverIo,
+  closeQuests: (accountId: string, profileId: string, claimed: readonly string[], at: number) => number, io: MemoryCutoverIo,
 ): EconomyCutoverStore {
   const lateOf = (): (LateRow & { maxId: number })[] => {
     const e = book.last();
@@ -233,7 +233,7 @@ export function memoryEconomyCutover(
       const list = saves().flatMap(([accountId, collection]) =>
         liveProfiles(collection).map(profileId => ({ accountId, profileId, ...openingOf(collection, profileId, at), claimed: snapshotClaims(collection, profileId) })));
       const epoch = book.open(at, list);
-      for (const o of list) { freeze(o.accountId, o.profileId, o.baseline); closeQuests(o.accountId, o.profileId, o.claimed); }
+      for (const o of list) { freeze(o.accountId, o.profileId, o.baseline); closeQuests(o.accountId, o.profileId, o.claimed, at); }
       return { epoch, opened: list.length };
     },
     async close(at) {
