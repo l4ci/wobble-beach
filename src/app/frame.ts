@@ -74,6 +74,8 @@ export interface FrameDeps {
   renderOnlineOverlays(): void;
   /** Visible toolbar bounds in app-local CSS pixels, cached by the UI adapter. */
   hudObstruction?(): Scene['hudObstruction'];
+  /** Browser safe-area top inset; render receives a number, never reads the DOM. */
+  hudSafeTop?(): number;
   /** Desktop mit Maus: kompaktes HUD (#280). Fehlt der Hook, bleibt die volle Größe. */
   hudSize?(): HudSize;
   ctx: CanvasRenderingContext2D;
@@ -181,7 +183,7 @@ export function createFrame(d: FrameDeps) {
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
-        hud: player.hud, hudSize: d.hudSize?.() ?? 'full',
+        hud: player.hud, hudSafeTop: d.hudSafeTop?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
         // Aufzeichnungen tragen kein Level; das Land steht ab #1095 im Dokument, ältere zeigen die neutrale Flagge (#283).
         names: doc.names, levels: [null, null], countries: doc.countries ?? [null, null], showLevel: false, replay: true, streak: { cur: 0, best: 0 },
         decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, shells: fxState.shells, clouds, glitter, sandTex },
@@ -200,7 +202,7 @@ export function createFrame(d: FrameDeps) {
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
-      hud, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
+      hud, hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, shells: fxState.shells, clouds, glitter, sandTex },
     };

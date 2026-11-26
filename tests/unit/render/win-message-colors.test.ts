@@ -1,3 +1,4 @@
+import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { expect, it } from 'vitest';
 import { drawHUD, type HudScene } from '../../../src/render/hud';
 import { newMatchState } from '../../../src/sim/match';
@@ -14,7 +15,7 @@ function paint(zoomFx: ZoomFx): Map<string, string> {
   const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']);
   match.phase = 'setend';
   const hud = createHud(); hud.zoomFx = zoomFx;
-  drawHUD(ctx, { match, hud, view: { s: 0.4, dpr: 1, ox: 0, oy: 0, x0: 0, x1: 800, y0: -400, y1: 1000 },
+  drawHUD(ctx, { ballStyle: BALL_STYLES['ball:logo'], match, hud, view: { s: 0.4, dpr: 1, ox: 0, oy: 0, x0: 0, x1: 800, y0: -400, y1: 1000 },
     rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1 }, names: ['A', 'B'], levels: [null, null], countries: [null, null], showLevel: true, streak: undefined, rng: { next: () => 0.5 } } satisfies HudScene);
   return fills;
 }
