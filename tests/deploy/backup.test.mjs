@@ -28,37 +28,88 @@ esac`);
   // Never let a regression chmod the real filesystem root during a RED run.
   fake('mkdir', 'for path in "$@"; do case "$path" in -*) ;; "$BACKUP_FIXTURE_ROOT/"*) ;; *) exit 88 ;; esac; done; exec /bin/mkdir "$@"');
   fake('chmod', 'case "$2" in "$BACKUP_FIXTURE_ROOT/"*) exec /bin/chmod "$@" ;; *) exit 88 ;; esac');
-  fake('rsync', `printf '%s\\n' "$@" >> "$CALL_LOG"
-for arg in "$@"; do
-  case "$arg" in *.age) grep -q '^encrypted:' "$arg" ;; *.dump|*.jsonl) exit 91 ;; esac
-done
-[ "\${FAIL_PUSH:-0}" = 0 ] || printf 'private transfer diagnostic nas.example\\n' >&2
-exit "\${FAIL_PUSH:-0}"`);
+  fake('rsync', 'exit 99'); // Guard the old transport during regression runs; never connect.
+  fake('sftp', 'exec node "$BACKUP_FIXTURE_ROOT/sftp.mjs" "$@"');
+  const remote = join(root, 'remote'); mkdirSync(remote);
+  writeFileSync(join(root, 'sftp.mjs'), String.raw`
+import { appendFileSync, copyFileSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import assert from 'node:assert/strict';
+const args = process.argv.slice(2);
+appendFileSync(process.env.CALL_LOG, args.join(' ') + '\n');
+assert.deepEqual(args.slice(0, 2), ['-b', '-']);
+assert.equal(args.at(-1), 'backup@nas.example');
+const remote = join(process.env.BACKUP_FIXTURE_ROOT, 'remote');
+const lines = readFileSync(0, 'utf8').trim().split('\n');
+assert.equal(lines.shift(), 'cd "/backups/"'); // Chroot: no parent stat or shell command.
+for (const line of lines) {
+  appendFileSync(process.env.CALL_LOG, line + '\n');
+  console.log('sftp> ' + line);
+  const fail = code => { console.error('private transfer diagnostic nas.example'); process.exit(Number(code)); };
+  if (line.startsWith('put ')) {
+    const [, source, target] = line.match(/^put "([^"]+)" "([^"]+)"$/) ?? [];
+    assert(source && target && !source.includes('/'));
+    assert.match(readFileSync(source, 'utf8'), /^encrypted:/);
+    assert.equal(target, source + '.partial');
+    if (process.env.FAIL_UPLOAD) {
+      writeFileSync(join(remote, target), 'incomplete cipher');
+      fail(process.env.FAIL_UPLOAD);
+    }
+    copyFileSync(source, join(remote, target));
+  } else if (line.startsWith('rename ')) {
+    const [, source, target] = line.match(/^rename "([^"]+)" "([^"]+)"$/) ?? [];
+    assert.equal(source, target + '.partial');
+    if (process.env.FAIL_RENAME) fail(process.env.FAIL_RENAME);
+    renameSync(join(remote, source), join(remote, target));
+  } else if (line === 'ls -1') {
+    if (process.env.FAIL_REMOTE_LIST) fail(process.env.FAIL_REMOTE_LIST);
+    for (const name of readdirSync(remote)) console.log(name);
+  } else if (line.startsWith('rm ')) {
+    const [, name] = line.match(/^rm "(backup-[0-9]{8}T[0-9]{6}Z-[0-9]+(?:\.dump|-journal\.jsonl)\.age)"$/) ?? [];
+    assert(name, 'no wildcard or foreign removal');
+    if (process.env.FAIL_REMOTE_REMOVE) fail(process.env.FAIL_REMOTE_REMOVE);
+    unlinkSync(join(remote, name));
+  } else {
+    assert.fail('unexpected SFTP command');
+  }
+}
+`);
   fake('find', 'if [ "${FAIL_RETENTION:-0}" = 1 ]; then exit 1; fi; exec /usr/bin/find "$@"');
   fake('curl', 'cat >/dev/null; exit "${FAIL_PING:-0}"');
   const config = join(root, 'backup.env');
   const values = { BACKUP_DIR: backups, BACKUP_AGE_RECIPIENT: 'age-public-placeholder', BACKUP_TARGET: 'backup@nas.example:/backups/', BACKUP_SSH_KEY: '/etc/backup/key', BACKUP_KNOWN_HOSTS: '/etc/backup/known_hosts', BACKUP_DEADMAN_URL: 'https://ping.example/secret', ...overrides };
   writeFileSync(config, Object.entries(values).map(([key, value]) => `${key}=${value}`).join('\n'), { mode: 0o600 });
-  return { backups, config, log, run(extra = {}) { return spawnSync('bash', [resolve(process.env.BACKUP_TEST_SCRIPT ?? 'deploy/backup.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BACKUP_CONFIG_FILE: config, BACKUP_FIXTURE_ROOT: root, CALL_LOG: log, ...extra } }); }, calls() { return readFileSync(log, 'utf8'); }, files() { return readdirSync(backups).filter(n => n !== '.backup.lock').sort(); } };
+  return { backups, remote, config, log, run(extra = {}) { return spawnSync('bash', [resolve(process.env.BACKUP_TEST_SCRIPT ?? 'deploy/backup.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BACKUP_CONFIG_FILE: config, BACKUP_FIXTURE_ROOT: root, CALL_LOG: log, ...extra } }); }, calls() { return readFileSync(log, 'utf8'); }, files() { return readdirSync(backups).filter(n => n !== '.backup.lock').sort(); } };
 }
 
 function privateOutput(result) {
   assert.doesNotMatch(result.stdout + result.stderr, /nas\.example|age-public-placeholder|ping\.example|\/etc\/backup/);
 }
 
-test('good run: one atomic dump and separate journal, two encrypted uploads, success ping', t => {
+test('good run: two SFTP partial uploads and two renames, separate journal and success ping', t => {
   const f = fixture(t); const r = f.run();
+  const uploads = (f.calls().match(/^put /gm) ?? []).length;
+  const renames = (f.calls().match(/^rename /gm) ?? []).length;
+  t.diagnostic(`AC-6: ${uploads} SFTP uploads, ${renames} SFTP renames`);
+  assert.equal(uploads, 2); assert.equal(renames, 2);
   assert.equal(r.status, 0, r.stderr);
+  assert.equal(readdirSync(f.remote).length, 2);
+  assert(readdirSync(f.remote).every(n => n.endsWith('.age')));
   const files = f.files();
   assert.equal(files.length, 4);
   assert.equal(files.filter(n => /^backup-\d{8}T\d{6}Z-\d+\.dump$/.test(n)).length, 1);
   assert.equal(files.filter(n => n.endsWith('-journal.jsonl')).length, 1);
   assert.equal(files.filter(n => n.endsWith('.age')).length, 2);
-  t.diagnostic('AC-1/2: 1 dump, 1 journal, 2 encrypted files, 0 partial files');
+  t.diagnostic('local behavior: 1 dump, 1 journal, 2 encrypted files, 0 partial files');
   assert.match(readFileSync(join(f.backups, files.find(n => n.endsWith('.dump'))), 'utf8'), /^PGDMP/);
   assert.match(f.calls(), /StrictHostKeyChecking=yes/);
-  assert.match(f.calls(), /UserKnownHostsFile=/);
+  assert.match(f.calls(), /UserKnownHostsFile=\/etc\/backup\/known_hosts/);
   assert.match(f.calls(), /BatchMode=yes/);
+  assert.match(f.calls(), /IdentitiesOnly=yes/);
+  assert.match(f.calls(), /-F \/dev\/null/);
+  assert.match(f.calls(), /-i \/etc\/backup\/key/);
+  assert.match(f.calls(), /GlobalKnownHostsFile=\/dev\/null/);
+  assert.doesNotMatch(f.calls(), /rsync|^ssh$/m);
   assert.match(f.calls(), /curl/);
   assert.doesNotMatch(f.calls(), /compose.*config|journal-init/);
   privateOutput(r);
@@ -67,30 +118,78 @@ test('good run: one atomic dump and separate journal, two encrypted uploads, suc
 test('failed dump removes partial output and never uploads or pings', t => {
   const f = fixture(t); const r = f.run({ FAIL_DUMP: '1' });
   assert.notEqual(r.status, 0); assert.deepEqual(f.files(), []);
-  assert.doesNotMatch(f.calls(), /age|rsync|curl/); privateOutput(r);
+  assert.doesNotMatch(f.calls(), /age|sftp|curl/); privateOutput(r);
 });
 
 test('failed journal copy keeps the completed dump, removes partial and never uploads', t => {
   const f = fixture(t); assert.notEqual(f.run({ FAIL_JOURNAL: '1' }).status, 0);
   assert.equal(f.files().length, 1); assert.match(f.files()[0], /\.dump$/);
-  assert.doesNotMatch(f.calls(), /age|rsync|curl/);
+  assert.doesNotMatch(f.calls(), /age|sftp|curl/);
 });
 
-test('failed push retains all local copies and never pings', t => {
-  const f = fixture(t); const r = f.run({ FAIL_PUSH: '1' });
-  assert.notEqual(r.status, 0); assert.equal(f.files().length, 4);
-  assert.match(f.calls(), /rsync/); assert.doesNotMatch(f.calls(), /curl/); privateOutput(r);
+for (const [variable, phase] of [['FAIL_UPLOAD', 'push upload'], ['FAIL_RENAME', 'push rename']]) {
+  test(`${phase} failure keeps local copies, exposes no final half file and never pings`, t => {
+    const f = fixture(t); const r = f.run({ [variable]: '12' });
+    assert.equal(r.status, 12); assert.equal(f.files().length, 4);
+    assert.match(r.stderr, new RegExp(`${phase} failed`));
+    assert.equal(readdirSync(f.remote).filter(n => n.endsWith('.age')).length, 0);
+    assert.equal(readdirSync(f.remote).filter(n => n.endsWith('.partial')).length, 1);
+    assert.match(f.calls(), /sftp/); assert.doesNotMatch(f.calls(), /curl/); privateOutput(r);
+  });
+}
+
+const stamp = ageDays => new Date(Date.now() - ageDays * 86400_000).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+test('remote retention uses UTC names only and keeps recent, foreign and partial files', t => {
+  const f = fixture(t, { BACKUP_REMOTE_KEEP_DAYS: '14' });
+  const old = [`backup-${stamp(15)}-12.dump.age`, `backup-${stamp(15)}-12-journal.jsonl.age`];
+  const keep = [`backup-${stamp(13)}-12.dump.age`, 'foreign.age', 'backup-20200101T000000Z-12.dump',
+    'backup-20200101T000000Z-12.dump.age.partial', 'backup-20200101T000000Z-12.dump.age.extra',
+    'backup-20201399T000000Z-12.dump.age', 'prefix-backup-20200101T000000Z-12.dump.age'];
+  for (const name of [...old, ...keep]) {
+    const path = join(f.remote, name); writeFileSync(path, 'ciphertext');
+    utimesSync(path, new Date(0), new Date(0)); // Remote mtime must be irrelevant.
+  }
+  const r = f.run(); assert.equal(r.status, 0, r.stderr);
+  for (const name of old) assert(!existsSync(join(f.remote, name)), `remove ${name}`);
+  for (const name of keep) assert(existsSync(join(f.remote, name)), `keep ${name}`);
+  assert.equal(readdirSync(f.remote).length, keep.length + 2);
+  t.diagnostic('AC-3: 14-day remote retention; 2 expired own files removed, 1 recent own file and 6 foreign/unfinished/invalid names kept');
+  assert.equal((f.calls().match(/^ls -1$/gm) ?? []).length, 1);
+  assert.equal((f.calls().match(/^rm /gm) ?? []).length, 2);
+  assert.match(f.calls(), /curl/); privateOutput(r);
 });
+
+for (const value of ['', '0']) {
+  test(`remote retention off (${JSON.stringify(value)}) never lists or removes`, t => {
+    const f = fixture(t, { BACKUP_REMOTE_KEEP_DAYS: value });
+    const name = 'backup-20200101T000000Z-12.dump.age'; writeFileSync(join(f.remote, name), 'old');
+    const r = f.run(); assert.equal(r.status, 0, r.stderr);
+    assert(existsSync(join(f.remote, name))); assert.doesNotMatch(f.calls(), /^ls |^rm /m);
+  });
+}
+
+for (const variable of ['FAIL_REMOTE_LIST', 'FAIL_REMOTE_REMOVE']) {
+  test(`${variable} keeps completed uploads, fails the run and never pings`, t => {
+    const f = fixture(t, { BACKUP_REMOTE_KEEP_DAYS: '14' });
+    writeFileSync(join(f.remote, 'backup-20200101T000000Z-12.dump.age'), 'old');
+    const r = f.run({ [variable]: '31' }); assert.equal(r.status, 31);
+    assert.match(r.stderr, /remote retention (list|remove) failed/);
+    assert.equal(f.files().length, 4);
+    assert.equal(readdirSync(f.remote).filter(n => !n.includes('20200101')).length, 2);
+    assert.doesNotMatch(f.calls(), /curl/); privateOutput(r);
+  });
+}
 
 test('missing recipient refuses push but keeps plaintext local copies', t => {
   const f = fixture(t, { BACKUP_AGE_RECIPIENT: '' }); const r = f.run();
   assert.notEqual(r.status, 0); assert.equal(f.files().length, 2);
-  assert.doesNotMatch(f.calls(), /age|rsync|curl/); privateOutput(r);
+  assert.doesNotMatch(f.calls(), /age|sftp|curl/); privateOutput(r);
 });
 
 test('failed encryption leaves plaintext, no partial cipher or push', t => {
   const f = fixture(t); assert.notEqual(f.run({ FAIL_AGE: '1' }).status, 0);
-  assert.equal(f.files().length, 2); assert.doesNotMatch(f.calls(), /rsync|curl/);
+  assert.equal(f.files().length, 2); assert.doesNotMatch(f.calls(), /sftp|curl/);
 });
 
 test('retention defaults to 14 days, only removes owned old names and preserves protected files', t => {
@@ -142,8 +241,9 @@ test('unit templates schedule a persistent daily root job and example holds key 
   const service = readFileSync('deploy/wobble-backup.service', 'utf8');
   assert.match(service, /^User=root$/m); assert.match(service, /^UMask=0077$/m);
   assert.match(service, /^ExecStart=.*deploy\/backup\.sh$/m);
-  const keys = readFileSync('deploy/backup.env.example', 'utf8').trim().split('\n');
-  assert.equal(keys.length, 7);
+  const keys = readFileSync('deploy/backup.env.example', 'utf8').trim().split('\n').filter(line => !line.startsWith('#'));
+  assert.equal(keys.length, 8);
+  assert(keys.includes('BACKUP_REMOTE_KEEP_DAYS='));
   for (const key of keys) assert.match(key, /^BACKUP_[A-Z_]+=$/);
 });
 
@@ -176,7 +276,8 @@ test('tool failures report the step and original exit code, while transfer diagn
     ['FAIL_DUMP', '23', 'dump', 'dump fixture diagnostic'],
     ['FAIL_JOURNAL', '24', 'journal copy', ''],
     ['FAIL_AGE', '17', 'encryption', 'age fixture diagnostic'],
-    ['FAIL_PUSH', '12', 'push', ''],
+    ['FAIL_UPLOAD', '12', 'push upload', ''],
+    ['FAIL_RENAME', '13', 'push rename', ''],
     ['FAIL_RETENTION', '1', 'retention', ''],
     ['FAIL_PING', '22', 'success ping', ''],
   ]) {
@@ -206,10 +307,12 @@ for (const [key, value] of [
   ['BACKUP_TARGET', 'backup@nas.example:/backups/$(command)'],
   ['BACKUP_SSH_KEY', '/etc/backup/key with space'],
   ['BACKUP_KNOWN_HOSTS', '/etc/backup/known_hosts;command'],
+  ['BACKUP_REMOTE_KEEP_DAYS', '-1'],
+  ['BACKUP_REMOTE_KEEP_DAYS', '1;command'],
 ]) {
-  test(`unsafe transfer config is rejected before rsync: ${key}=${value}`, t => {
+  test(`unsafe transfer config is rejected before sftp: ${key}=${value}`, t => {
     const f = fixture(t, { [key]: value }); const r = f.run();
-    assert.notEqual(r.status, 0); assert.doesNotMatch(f.calls(), /rsync|curl/);
+    assert.notEqual(r.status, 0); assert.doesNotMatch(f.calls(), /sftp|curl/);
     assert.equal(f.files().length, 4, 'completed local copies survive validation failure');
     privateOutput(r);
   });
@@ -242,7 +345,7 @@ test('TERM removes this run partial and reports its interrupted step', t => {
   assert.equal(interrupted.status, 143);
   assert.match(interrupted.stderr, /dump failed \(exit 143\)/);
   assert.deepEqual(f.files(), []);
-  assert.doesNotMatch(f.calls(), /age|rsync|curl/);
+  assert.doesNotMatch(f.calls(), /age|sftp|curl/);
 });
 
 test('busy lock preserves partials belonging to the active run and reports the lock exit code', t => {
@@ -251,5 +354,5 @@ test('busy lock preserves partials belonging to the active run and reports the l
   const r = f.run({ LOCK_BUSY: '75' }); assert.equal(r.status, 75);
   assert.match(r.stderr, /lock failed \(exit 75\)/);
   assert.deepEqual(f.files(), [partial]);
-  assert.doesNotMatch(f.calls(), /docker|age|rsync|curl/);
+  assert.doesNotMatch(f.calls(), /docker|age|sftp|curl/);
 });
