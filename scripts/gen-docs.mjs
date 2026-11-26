@@ -109,11 +109,14 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, t }) {
     '## Bot-Faktoren',
     table(['Stufe', 'Faktor auf Gold und XP'], lv),
     '## Shop-Preise',
-    `Ein Standard-Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt ${boWin} Gold vor Siegesserie. Die vier Seltenheiten haben je einen Preis, unabhängig davon, ob es ein Basisteil, eine Farbvariante, eine Körperfarbe oder ein Ball ist. Farbvarianten desselben Teils können verschiedene Stufen haben.`,
-    table(['Stufe', 'Preis', 'Standard-Siege'], [
-      ...Object.entries(Y.RARITIES).map(([id, { price }]) => [t(`rarity.${id}`), price, (price / boWin).toFixed(1)]),
+    `Ein Standard-Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt ${boWin} Gold vor Siegesserie. Die vier Seltenheiten haben Preisbänder in Schritten von 10 Gold. Jedes Teil, jede Farbvariante, Körperfarbe und jeder Ball hat einen eigenen Preis innerhalb seiner Stufe. Farbvarianten desselben Teils können verschiedene Stufen haben.`,
+    table(['Stufe', 'Preisband', 'Standard-Siege'], [
+      ...Object.entries(Y.RARITIES).map(([id, { min, max }]) => [t(`rarity.${id}`), `${min}–${max}`, `${(min / boWin).toFixed(1)}–${(max / boWin).toFixed(1)}`]),
       ['Körperfarbe Gold (ohne Stufe)', I.cosmeticById('color:Gold').price, (I.cosmeticById('color:Gold').price / boWin).toFixed(1)],
     ]),
+    'Augen, Mund und Augenlinie liegen niedrig im Preisband, Haare und Halsteile in der Mitte, Kopf- und Körperteile höher. Körperfarben und Bälle haben einen eigenen Grundschritt. Höhere Farbstufen erhöhen den Preis; eine Premiumfarbe kann durch ihre Katalog-Stufe in ein höheres Band fallen. Lila kostet fest 700 Gold, die übrigen violetten Körperfarben liegen im Perlen-Band darunter.',
+    table(['Farbstufe (1 = teuerste)', 'Alle Farbnamen und Varianten'], [1, 2, 3, 4, 5].map(tier => [tier, Object.entries(Y.COLOR_TIER).filter(([, value]) => value === tier).map(([name]) => name).join(', ')])),
+    '`base` bezeichnet Teile ohne benannte Farbvariante und Bälle. `gold` ist eine unverkaufte Level-Farbe; freie Farben und Level-Belohnungen werden durch die Leiter nicht verkäuflich.',
     'Die metallische Körperfarbe Gold ist die Ausnahme von den vier Stufen; sie kostet mehr als jede andere Körperfarbe. Im Puristen-Modus bleiben die Grundfarben erhalten, Farbglanz und Metallreflexe werden ausgeblendet.',
     'Bereits gekaufte Items bleiben besessen; Preisänderungen erstatten oder buchen nichts zurück. Einzelpreise stehen im Katalog unter Items.',
     'Saisonale Items werden nur während ihrer Saison im Shop angeboten und verkauft. Der Hinweis (z. B. „Nur im Winter“) steht am Angebot; Winter läuft von Dezember bis Februar. Besitz und Ausrüstung bleiben ganzjährig erhalten. Saisonale Meilenstein-Items werden außerhalb ihrer Saison zurückgehalten und beim nächsten Spiel in der Saison nachgereicht; Level-Gold wird sofort ausgezahlt. Die Zufallsauswahl der Umkleide zieht nur besessene Bälle und Farben. Für Erwerb und Belohnungen zählt der lokale Kalender, unabhängig von Online-Kulisse oder Debug-Saison.',

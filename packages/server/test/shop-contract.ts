@@ -14,8 +14,8 @@ export type Fund = (accountId: string, profileId: string, gold: number) => Promi
 
 /** 2026-07-01 12:00 UTC: no season anywhere on Earth. */
 export const SUMMER = Date.UTC(2026, 6, 1, 12);
-// A permanent pebble cap (60 gold) and a Halloween hat (shell, 110 gold, 25–31 October).
-export const CAP = 'cap:rot', CAP_PRICE = 60, WITCH = 'witchhat', WITCH_PRICE = 110;
+// A permanent pebble cap (60 gold) and a Halloween hat (shell, 130 gold, 25–31 October).
+export const CAP = 'cap:rot', CAP_PRICE = 60, WITCH = 'witchhat', WITCH_PRICE = 130;
 /** 2026-12-15 12:00 UTC: winter everywhere, the season of every set's parts. */
 export const WINTER = Date.UTC(2026, 11, 15, 12);
 /** The santa set and its parts in set order. */
@@ -72,7 +72,7 @@ export function shopContract(name: string, make: () => Promise<{ f: Harness; fun
       expect(await s.purchase(f.proof, f.device, buy({ quoteVersion: CATALOGUE_VERSION + 1 }))).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
       for (const itemId of ['nosuchitem', 'bumps', 'crown:gold', 'color:Orange']) expect(await s.purchase(f.proof, f.device, buy({ itemId }))).toEqual({ kind: 'not-for-sale' });
       expect(await s.purchase(f.proof, f.device, buy({ profileId: 'ghost' }))).toEqual({ kind: 'unknown-profile' });
-      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'spacesuit' }))).toEqual({ kind: 'short', missing: 400 - 100 });
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'spacesuit' }))).toEqual({ kind: 'short', missing: catalogueItem('spacesuit')!.price - 100 });
       expect(await s.purchase(f.proof, f.device, buy({ itemId: WITCH }))).toEqual({ kind: 'out-of-season' });
       expect(await l.balance(me, 'p1')).toEqual(before);
       expect(await l.entries(me)).toHaveLength(entries);

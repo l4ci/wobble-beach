@@ -66,7 +66,7 @@ describe('colour tiles (#1122)', () => {
     expect(list.map(x => x.part)).toEqual(['random', ...COLOR_NAMES]);
     expect(list.filter(x => x.worn).map(x => x.part)).toEqual(['Blau']);
     expect(list.find(x => x.part === 'Rot')).toMatchObject({ owned: true, worn: false });
-    expect(list.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: 60 });
+    expect(list.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: 120 });
   });
   it('an owned, not worn colour becomes owned after buying it', () => {
     expect(ct('Blau', ['bumps', 'color:Pink']).find(x => x.part === 'Pink')!.owned).toBe(true);
@@ -79,7 +79,7 @@ describe('colour tiles (#1122)', () => {
   });
   it('a locked colour tries on, an owned one previews (#1237)', () => {
     const list = ct('Blau', ['bumps']);
-    expect(tapTarget(list.find(x => x.part === 'Pink')!)).toMatchObject({ kind: 'locked', price: 60 });
+    expect(tapTarget(list.find(x => x.part === 'Pink')!)).toMatchObject({ kind: 'locked', price: 120 });
     expect(tapTarget(list.find(x => x.part === 'Rot')!)).toEqual({ kind: 'preview', id: 'color:Rot' });
   });
 });
@@ -98,7 +98,7 @@ describe('tilesFor', () => {
     const cat = eyes.find(t => t.part === 'cateyes')!;
     expect(cat).toMatchObject({ owned: true, worn: true, name: 'Katzenaugen' });
     expect(tapTarget(cat)).toEqual({ kind: 'unequip', slot: 'eyes' });
-    expect(tapTarget(cat, cat.swatches.find(s => s.id === 'cateyes:lila'))).toEqual({ kind: 'locked', id: 'cateyes:lila', price: 110 });
+    expect(tapTarget(cat, cat.swatches.find(s => s.id === 'cateyes:lila'))).toEqual({ kind: 'locked', id: 'cateyes:lila', price: 120 });
     expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([
       ['sunglasses', true],
       ['nerdglasses', false],
@@ -144,12 +144,12 @@ describe('tilesFor', () => {
   });
   it('nicht besessene Kachel: locked mit Basispreis', () => {
     const p = prof(bare, ['bumps']);
-    expect(tapTarget(tile('hair', p, 'plain'))).toEqual({ kind: 'locked', id: 'plain', price: 200 });
+    expect(tapTarget(tile('hair', p, 'plain'))).toEqual({ kind: 'locked', id: 'plain', price: 240 });
     expect(tapTarget(tile('head-top', p, 'cap'))).toEqual({ kind: 'locked', id: 'cap', price: 60 });
   });
   it('nicht besessener Punkt: locked mit Variantenpreis', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap']), 'cap');
-    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:lila'))).toEqual({ kind: 'locked', id: 'cap:lila', price: 110 });
+    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:lila'))).toEqual({ kind: 'locked', id: 'cap:lila', price: 160 });
   });
   it('Punktreihenfolge = ITEMS-Reihenfolge, Teile ohne Varianten haben keine Punkte', () => {
     expect(tile('head-top', prof(bare, []), 'cap').swatches.map(s => s.id)).toEqual(['cap', 'cap:rot', 'cap:gelb', 'cap:lila', 'cap:gold']);
@@ -212,7 +212,7 @@ for (const [lang, name] of [['de', 'Stachelig'], ['en', 'Spiky']] as const) {
     try {
       const t = tile('hair', prof({ id: 'spiky', parts: [] }, ['bumps', 'spiky']), 'spiky');
       expect(t.name).toBe(name);
-      expect(t).toMatchObject({ owned: true, worn: true, price: 200 });
+      expect(t).toMatchObject({ owned: true, worn: true, price: 240 });
       expect(tapTarget(t)).toEqual({ kind: 'equip', id: 'spiky' });
     } finally { setLang('de'); }
   });
@@ -226,7 +226,7 @@ describe('ball inventory', () => {
     const balls = tilesFor('ball', p);
     expect(balls).toHaveLength(23);   // seasonal balls are hidden until owned (#1236)
     const white = balls.find(t => t.id === 'ball:white')!;
-    expect(white).toMatchObject({ owned: true, worn: true, price: 60 });
+    expect(white).toMatchObject({ owned: true, worn: true, price: 40 });
     expect(tapTarget(white)).toEqual({ kind: 'equip', id: 'ball:white' });
     expect(tapTarget(balls.find(t => t.id === 'ball:donut')!)).toEqual({ kind: 'locked', id: 'ball:donut', price: 110 });
     expect(balls.find(t => t.id === 'ball:present')).toBeUndefined();   // seasonal: hidden until owned (#1236)
@@ -279,7 +279,7 @@ describe('colour', () => {
     expect(tiles).toHaveLength(COLOR_NAMES.length + 1);
     expect(tiles.filter(t => !t.owned).map(t => t.part)).toEqual(COLOR_NAMES.filter(n => !FREE.includes(n) && n !== 'Gold'));
     expect(tiles.filter(t => t.worn).map(t => t.part)).toEqual(['Gold']);
-    expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 60 });
+    expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 120 });
   });
 
 
