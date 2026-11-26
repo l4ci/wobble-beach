@@ -1,7 +1,7 @@
 import type { AccountCollection } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { catalogueItem, quote, quoteSet, seasonsAt, setOfItem, setParts, splitSetPrice } from './catalogue';
-import type { LedgerBalance, LedgerEntry, LedgerPost } from './ledger';
+import type { LedgerBalance, LedgerEntry, LedgerPost, MemoryCutoverBook } from './ledger';
 import { holdsProfile } from './match-store';
 
 /**
@@ -133,12 +133,12 @@ export function setPurchaseOf(booked: readonly Pick<LedgerEntry, 'source' | 'req
   return { requestId: first.requestId!, profileId: first.profileId, setId, items: booked.map(e => e.itemId!), price: -booked.reduce((n, e) => n + e.gold, 0), bookedAt: first.bookedAt };
 }
 
-/** In-memory twin of `pgShopStore`: one synchronous step over the ledger, so two purchases cannot interleave. */
+/** In-memory twin of `pgShopStore`: one synchronous step over the ledger, so two purchases cannot interleave. An item of the profile's opening in the open epoch counts as owned. */
 export function memoryShopStore(
   authorize: (proof: AccountProof, device: string) => void,
   wait: () => Promise<void> | undefined,
   collectionOf: (accountId: string) => AccountCollection | undefined,
-  ledger: { post: LedgerPost },
+  ledger: { post: LedgerPost; cutover: Pick<MemoryCutoverBook, 'opening'> },
   economyVersion: number,
 ): ShopStore {
   return {
@@ -150,7 +150,9 @@ export function memoryShopStore(
       return ledger.post(me, input.profileId, (entries, balance) => {
         const prior = entries.find(e => e.requestId === input.requestId);
         const setRows = entries.some(e => e.requestId !== undefined && isSetPartKey(input.requestId, e.requestId));
-        const owned = entries.some(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId === input.itemId);
+        // Bought on the server, or held by the profile's opening (#1530): either way it is owned.
+        const owned = entries.some(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId === input.itemId)
+          || (ledger.cutover.opening(me, input.profileId)?.owned.includes(input.itemId) ?? false);
         const result = decide(input, { prior: prior ? (prior.source === 'purchase' && !setRows ? purchaseOf(prior) : 'taken') : null, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
         if (result.kind !== 'ok' || prior) return { result };
         return { result, entries: [purchaseEntry(me, result.purchase, economyVersion)], balance: { ...balance!, gold: balance!.gold - result.purchase.price } };
@@ -164,7 +166,9 @@ export function memoryShopStore(
       return ledger.post(me, input.profileId, (entries, balance) => {
         const anchor = entries.find(e => e.requestId === input.requestId);
         const prior = anchor ? setPurchaseOf([anchor, ...entries.filter(e => e.requestId !== undefined && isSetPartKey(input.requestId, e.requestId))]) : null;
-        const owned = entries.flatMap(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId ? [e.itemId] : []);
+        // Bought on the server, or held by the profile's opening (#1530).
+        const owned = [...entries.flatMap(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId ? [e.itemId] : []),
+          ...(ledger.cutover.opening(me, input.profileId)?.owned ?? [])];
         const result = decideSet(input, { prior, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
         if (result.kind !== 'ok' || prior) return { result };
         return { result, entries: setPurchaseEntries(me, result.purchase, economyVersion), balance: { ...balance!, gold: balance!.gold - result.purchase.price } };

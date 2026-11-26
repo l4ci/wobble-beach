@@ -2,12 +2,12 @@ import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { bookSettled, isConnectionFault, isLockConflict } from './pg-ledger';
+import { bookSettled, isConnectionFault, isLockConflict, issuedBeforeOpening } from './pg-ledger';
 import { creditQuests } from './pg-quest-ledger';
 import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
-import { endingOf, heldPair, heldSeats } from './ending-counts';
+import { endingOf, heldPair, heldSeats, type HeldSeats } from './ending-counts';
 import { logRatingSkip, ratingDecision } from './rating';
 import { checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
@@ -154,8 +154,10 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
   if (p.result && p.status === 'settled') {
     const held = heldSeats(pair, t, p, lim);
     await bookSettled(client, t, p.result, p.closedAt ?? now, idle, held);
-    await creditQuests(client, t, p.result, p.closedAt ?? now, held);
-    await creditProgress(client, t, p.result, p.closedAt ?? now, idle, held);
+    // A ticket issued before the opening (`preopen`) credits no seat, as a held seat credits nothing (#1530).
+    const uncounted: HeldSeats | null = await issuedBeforeOpening(client, t) ? [true, true] : held;
+    await creditQuests(client, t, p.result, p.closedAt ?? now, uncounted);
+    await creditProgress(client, t, p.result, p.closedAt ?? now, idle, uncounted);
   }
 }
 /** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */

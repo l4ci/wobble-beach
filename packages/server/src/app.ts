@@ -31,6 +31,7 @@ import type { matchDigest } from './match-digest';
 import type { EndingLimits } from './match-endings';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes, HEALTH_PATH } from './routes/health';
+import { economyLive } from './economy-cutover';
 import { createRoomMetrics } from './room-metrics';
 import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-store';
 import { createVisitRecorder } from './visit-recorder';
@@ -65,7 +66,7 @@ export interface AppDeps {
     /** Purchase budgets of the shop route (#1344), registered with the match routes; tests lower them. */ shop?: Partial<ShopLimits>;
     /** Budgets of the achievement (#1409) and quest (#1408) claim routes, likewise; each route counts its own claims. */ claims?: Partial<ClaimLimits>;
     /** Budgets of the tournament podium route (#1346), likewise. */ tournaments?: Partial<TournamentLimits>;
-    /** `ECONOMY_LIVE=1` (#1346): the economy read serves the ledger's numbers. Unset: it answers `{ live: false }` only. */ economyLive?: boolean };
+    /** `ECONOMY_LIVE=1` (#1346). Live is this AND an open cutover epoch (`economyLive(deps)` in economy-cutover.ts, #1347 T1): only then does the economy read serve numbers; otherwise it answers `{ live: false }` only. */ economyLive?: boolean };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
@@ -121,7 +122,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version });
+  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.matches?.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
   iceRoutes(app);
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,

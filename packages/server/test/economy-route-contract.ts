@@ -13,8 +13,11 @@ export interface EconomyRig {
   /** A signed-in account whose collection holds the live profiles `ids` (default `p1`). */
   account(name: string, ...ids: string[]): Promise<Account & { id: string }>;
   book(accountId: string, profileId: string, rows: Booked[]): Promise<void>;
+  /** Opens the economy (#1347 T1) as the boot does: epoch 1, one opening per live profile of every stored save. */
+  open(): Promise<void>;
 }
-export type MakeEconomyRig = (opts: { economyLive: boolean }) => Promise<EconomyRig>;
+/** `epoch` (default: `economyLive`): open the economy when the rig is made, before any account exists (every profile reads fresh). */
+export type MakeEconomyRig = (opts: { economyLive: boolean; epoch?: boolean }) => Promise<EconomyRig>;
 
 export const economyUrl = (profileId: string): string => routePath(ROUTES.accountEconomy.path, { profileId });
 const read = (r: EconomyRig, a: Account, profileId = 'p1') => r.app.inject({ method: 'GET', url: economyUrl(profileId), headers: a.headers });
@@ -68,6 +71,27 @@ export function economyRouteContract(name: string, make: MakeEconomyRig): void {
     it('answers a held profile without bookings with zeros and revision 0', async () => {
       const r = await make({ economyLive: true }), a = await r.account('econ-empty');
       expect((await read(r, a)).json()).toEqual({ live: true, gold: 0, xp: 0, owned: [], revision: 0 });
+    });
+
+    it('answers { live: false } with ECONOMY_LIVE=1 but no open epoch (#1347 T1: fail closed), and with an open epoch but the env unset', async () => {
+      for (const [economyLive, epoch] of [[true, false], [false, true]] as const) {
+        const r = await make({ economyLive, epoch }), a = await r.account(`econ-closed-${economyLive}`);
+        await r.book(a.id, 'p1', ROWS);
+        expect((await read(r, a)).json()).toEqual({ live: false });
+      }
+    });
+
+    it('answers the opening and only the rows booked after it once the economy opens (#1347 T1)', async () => {
+      const r = await make({ economyLive: true, epoch: false }), a = await r.account('econ-open');
+      await r.book(a.id, 'p1', ROWS);
+      expect((await read(r, a)).json()).toEqual({ live: false });
+      await r.open();
+      // The save holds no stats: the opening is gold 0, XP 0 and the starter items the client's decoding gives every profile.
+      const opened = (await read(r, a)).json() as { owned: string[] };
+      expect(opened).toMatchObject({ live: true, gold: 0, xp: 0, revision: 0 });
+      expect(opened.owned).not.toContain('cap:rot');
+      await r.book(a.id, 'p1', [{ source: 'match', gold: 7, xp: 9 }]);
+      expect((await read(r, a)).json()).toEqual({ ...opened, gold: 7, xp: 9, revision: 1 });
     });
 
     for (const economyLive of [false, true]) {
