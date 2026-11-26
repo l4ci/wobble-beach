@@ -29,7 +29,7 @@ export interface UiContextGroup {
 
 interface UiContextInputs {
   core: AppCore;
-  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy'>;
+  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
   routing: Pick<RoutingGroup, 'router' | 'screenNav' | 'wardrobe' | 'setPurist'>;
@@ -70,6 +70,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const uiCtx: UiContext = {
     fullscreen: createFullscreen({ document, settings: S, repository: h.core.host.deviceRepo }),
     weeklyEvent: weeklyEvent.ports,
+    achievementRewards: h.account.achievementRewards,
     router: h.routing.router, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
     replayViewer: replayViewerContext(h.core, replayState),
     get hasFine() { return hasFine(); },

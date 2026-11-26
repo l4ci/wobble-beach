@@ -248,6 +248,8 @@ export const ctxScreens = {
   'screens.ach.progress': 'Aria label (not visible) of the progress bar on an achievement row, toward the next tier. {pct} is a whole number from 0 to 99; the word "percent" is spelled out, no % sign. Max ~40 characters.',
   'screens.ach.markDone': 'Aria label (not visible) of the check icon at the end of an achievement row that is reached. One word, lower case, max ~16 characters.',
   'screens.ach.markLocked': 'Aria label (not visible) of the lock icon at the end of an achievement row that is not reached yet. One word, lower case, max ~16 characters.',
+  'screens.ach.awaitingGold': 'Reward eligibility is not known: wait for a server read before offering a claim. Inline note.',
+  'screens.ach.noGold': 'Reached achievement tier that pays no gold, including local progress above the server tier. Short inline reward label.',
   'screens.ach.claimAria': "Aria label (not visible) of the claim button on an achievement row. {gold} is the gold amount, {name} the achievement name.",
   'screens.ach.claimedTitle': "Toast title after claiming an achievement reward. {gold} is the gold paid. Max ~14 characters.",
   'screens.ach.rewardReady': "Own line below the achievement unlock toast text: the tier pays gold that the player can claim on the achievements screen. {gold} is a whole number. Max ~28 characters.",

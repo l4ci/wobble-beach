@@ -39,6 +39,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'profile-board': ['board-visible', 'board-picker'], 'profile-board-hidden': ['board-hidden'], 'profile-board-loading': ['board-loading'], 'profile-board-error': ['board-error'], 'profile-board-signed-out': ['board-signed-out'],
   'profile-purist': ['no-level-head', 'no-stats-button'],
   'profile-delete-confirm': ['idle', 'armed', 'ready', 'cancelled'],
+  'stats-achievement-no-gold': ['no-gold', 'mixed-gold', 'unpaid-gold', 'next-tier-paid', 'next-tier-unpaid', 'reward-offline', 'reward-pending', 'reward-pending-offline'],
   'stats-stats': ['stats', 'tabs-visible'],
   'stats-icons': ['icon-net', 'icon-ball', 'icon-shield', 'icon-glass', 'icon-games', 'icon-wins', 'icon-losses', 'icon-rate', 'icon-streak', 'icon-points', 'icon-touches', 'icon-smash', 'icon-fault', 'icon-rally', 'icon-bot', 'icon-bracket', 'icon-clock', 'icon-coin',
     'stat-games', 'stat-wins', 'stat-losses', 'stat-streak', 'stat-winRate', 'stat-points', 'stat-touches', 'stat-smashes', 'stat-faults', 'stat-rally', 'stat-botWins', 'stat-tournaments', 'stat-time', 'stat-gold',
