@@ -11,6 +11,7 @@ import { pgShopStore } from './pg-shop';
 import { pgAchievementClaimStore } from './pg-achievement-claims';
 import { pgTournamentStore } from './pg-tournaments';
 import { pgAdminStore } from './pg-admin-store';
+import { pgEconomyCutover } from './pg-economy-cutover';
 import { wins } from '@wobble/shared';
 import type pg from 'pg';
 import { pgAccountSaves, type AccountTransactionOptions } from './pg-account-saves';
@@ -47,6 +48,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     shop: pgShopStore(pool),
     achievements: pgAchievementClaimStore(pool),
     tournaments: pgTournamentStore(pool),
+    cutover: pgEconomyCutover(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices) {

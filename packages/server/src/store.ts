@@ -12,6 +12,7 @@ import type { TournamentStore } from './tournaments';
 import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
 import type { AccountSaveStore } from './account-save-store';
+import type { EconomyCutoverStore } from './economy-cutover';
 import type { DocKey, GrowthBase, StoreResult, SyncDoc } from '@wobble/shared';
 
 export type { DocKey, GrowthBase, StoreResult, SyncDoc };
@@ -54,6 +55,8 @@ export interface DocStore {
   achievements: AchievementClaimStore;
   /** The tournament podium (#1346 T6), booked in the shadow ledger. */
   tournaments: TournamentStore;
+  /** The economy cutover (#1347 plan T1): epochs and the opening of each synced profile. */
+  cutover: EconomyCutoverStore;
   accounts: AccountSaveStore;
   deletions: AccountDeletionStore;
   /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */

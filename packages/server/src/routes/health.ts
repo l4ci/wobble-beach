@@ -11,6 +11,11 @@ export interface HealthDeps {
   cloudReady?: () => boolean;
   /** Release version (from the image build argument). Absent: the body omits it. */
   version?: string;
+  /**
+   * Set only while `ECONOMY_LIVE=1` (#1530): resolves whether the economy is live (an epoch is open). The body then says
+   * `economy: 'live'` or `'closed'`, so a failed or deferred opening shows without the log. Absent: the body omits it.
+   */
+  economyLive?: () => Promise<boolean>;
 }
 
 /**
@@ -23,10 +28,14 @@ export function healthRoutes(app: FastifyInstance, deps: HealthDeps): void {
     reply.header('Cache-Control', 'no-store');
     const cloud = deps.cloudReady?.() !== false;
     const version = deps.version ? { version: deps.version } : {};
-    try { await deps.ping?.(); } catch (e) {
+    let economy = {};
+    try {
+      await deps.ping?.();
+      if (deps.economyLive) economy = { economy: (await deps.economyLive()) ? 'live' : 'closed' };
+    } catch (e) {
       console.error(`health check failed: database ${describeError(e)}`);
       return reply.code(503).send({ status: 'unavailable', database: false, cloud, ...version });
     }
-    return { status: 'ok', database: true, cloud, ...version };
+    return { status: 'ok', database: true, cloud, ...economy, ...version };
   });
 }

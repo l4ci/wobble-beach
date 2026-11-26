@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type { VerifiedResult } from '@wobble/shared';
-import { bookingsOf, type LedgerBalance, type LedgerEntry, type LedgerSource, type LedgerStore } from './ledger';
+import { bookingsOf, onOpening, type LedgerBalance, type LedgerEntry, type LedgerSource, type LedgerStore } from './ledger';
 import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
 
@@ -47,7 +47,20 @@ export const isConnectionFault = (e: unknown): boolean => {
  * still settles (shadow: the ledger must never block a verified result). A lock conflict (a statement timeout during the wait for a balance row included) is not swallowed: it fails the whole
  * transaction, so the ticket stays open and the next status read or sweep settles and books it together. `held` (#1445, #1480): each
  * held seat books one `held` row and its balance row stays as it is; the other seat books as usual (`bookingsOf`).
+ * `preopen` (#1347 T1): a ticket issued before the open epoch's `opened_at` books `preopen` rows and moves no balance. The epoch is
+ * read after the balance rows are locked: an opening holds `ledger_balances` exclusively until it commits, so a settlement that
+ * waited for it sees its epoch.
  */
+/**
+ * True when an epoch is open and `t` was issued before its opening (#1347 T1): the client settled it before the switch, so its
+ * gold books `preopen` and it credits no quest and no achievement progress (#1530). Read under a balance row lock, which an
+ * opening's exclusive lock on ledger_balances waits for: the answer holds until the transaction ends.
+ */
+export async function issuedBeforeOpening(client: Client, t: StoredTicket): Promise<boolean> {
+  const opened = (await client.query<{ opened_at: string }>('SELECT opened_at FROM economy_epochs WHERE closed_at IS NULL')).rows[0];
+  return opened !== undefined && t.issuedAt < Number(opened.opened_at);
+}
+
 export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held: HeldSeats | null = null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
   const seats = ([[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const)
     .filter((s): s is readonly [string, string] => s[0] !== null && s[1] !== null);
@@ -65,8 +78,9 @@ export async function bookSettled(client: Client, t: StoredTicket, result: Verif
     }
     const booked = new Set((await client.query<{ account_id: string; profile_id: string }>('SELECT DISTINCT account_id, profile_id FROM ledger_entries WHERE ticket_id=$1', [t.id]))
       .rows.map(r => pairKey(r.account_id, r.profile_id)));
+    const preopen = await issuedBeforeOpening(client, t);
     // A balance row this booking created reads as none: the settlement starts from the fresh profile, as the memory twin does.
-    const sides = bookingsOf(t, result, (a, p) => (fresh.has(pairKey(a, p)) ? null : balances.get(pairKey(a, p)) ?? null), at, idle, held)
+    const sides = bookingsOf(t, result, (a, p) => (fresh.has(pairKey(a, p)) ? null : balances.get(pairKey(a, p)) ?? null), at, idle, held, preopen)
       .filter(b => !booked.has(pairKey(b.accountId, b.profileId)));
     for (const b of sides) {
       for (const e of b.entries) {
@@ -106,17 +120,23 @@ export function pgLedgerStore(pool: pg.Pool): LedgerStore {
     async entries(accountId) {
       return (await pool.query<EntryRow>('SELECT * FROM ledger_entries WHERE account_id=$1 ORDER BY id', [accountId])).rows.map(entryOf);
     },
-    // One statement, so the sums, the items and the count come from the same snapshot; the index (account_id, profile_id, id)
-    // bounds it to the profile's rows. Bought items in the order of their first purchase, as `profileEconomyOf`; a `held` row
-    // (#1445) was never paid and counts nowhere.
+    // One statement, so the epoch, the opening, the sums, the items and the count come from the same snapshot; the index
+    // (account_id, profile_id, id) bounds it to the profile's rows after the open epoch's boundary (all its rows without one).
+    // Bought items in the order of their first purchase, after the opening's items, as `profileEconomyOf`; `held` (#1445) and
+    // `preopen` (#1347 T1) rows were never paid by the server and count nowhere.
     async profileEconomy(accountId, profileId) {
-      const r = await pool.query<{ gold: string; xp: string; revision: string; owned: string[] }>(
-        `WITH e AS (SELECT id, gold, xp, source, item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source <> 'held')
+      const r = await pool.query<{ gold: string; xp: string; revision: string; owned: string[]; o_gold: string | null; o_xp: string | null; o_owned: string[] | null }>(
+        `WITH ep AS (SELECT epoch, boundary_id FROM economy_epochs WHERE closed_at IS NULL),
+              o AS (SELECT gold, xp, owned FROM economy_openings WHERE account_id=$1 AND profile_id=$2 AND epoch=(SELECT epoch FROM ep)),
+              e AS (SELECT id, gold, xp, source, item_id FROM ledger_entries
+                     WHERE account_id=$1 AND profile_id=$2 AND source NOT IN ('held','preopen') AND id > COALESCE((SELECT boundary_id FROM ep), 0))
          SELECT (SELECT COALESCE(SUM(gold),0) FROM e) AS gold, (SELECT COALESCE(SUM(xp),0) FROM e) AS xp, (SELECT COUNT(*) FROM e) AS revision,
-                (SELECT COALESCE(ARRAY_AGG(item_id ORDER BY first), '{}') FROM (SELECT item_id, MIN(id) AS first FROM e WHERE source='purchase' AND item_id IS NOT NULL GROUP BY item_id) o) AS owned`,
+                (SELECT COALESCE(ARRAY_AGG(item_id ORDER BY first), '{}') FROM (SELECT item_id, MIN(id) AS first FROM e WHERE source='purchase' AND item_id IS NOT NULL GROUP BY item_id) p) AS owned,
+                (SELECT gold FROM o) AS o_gold, (SELECT xp FROM o) AS o_xp, (SELECT owned FROM o) AS o_owned`,
         [accountId, profileId]);
       const row = r.rows[0]!;
-      return { gold: Number(row.gold), xp: Number(row.xp), revision: Number(row.revision), owned: row.owned };
+      const rows = { gold: Number(row.gold), xp: Number(row.xp), revision: Number(row.revision), owned: row.owned };
+      return onOpening(rows, row.o_owned === null ? null : { gold: Number(row.o_gold), xp: Number(row.o_xp), owned: row.o_owned });
     },
     deleteAllForAccount(accountId) { return deleteAccountLedger(pool, accountId); },
   };

@@ -1,7 +1,7 @@
 import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { memoryBoardEntryStore } from './board-entry-store';
-import { memoryMatchStore } from './match-store';
+import { memoryMatchStore, type StoredTicket } from './match-store';
 import { memoryLedgerStore } from './ledger';
 import { memoryRatingStore } from './rating';
 import { memoryEndingCounts } from './ending-counts';
@@ -9,8 +9,10 @@ import { memoryLeaderboardStore } from './leaderboard';
 import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
-import { memoryAchievementProgress } from './achievement-progress';
+import { memoryAchievementProgress, type ProgressCreditor } from './achievement-progress';
+import type { HeldSeats } from './ending-counts';
 import { memoryBracketBook, memoryTournamentStore } from './tournaments';
+import { memoryEconomyCutover } from './economy-cutover';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
@@ -55,15 +57,20 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   const endings=memoryEndingCounts();
   const leaderboard=memoryLeaderboardStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced:id=>pendingDeletions.has(id)});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  // A ticket issued before the open epoch's opening books `preopen` and counts nothing: no quest credit, no progress (#1530).
+  const uncounted=(t:StoredTicket,held:HeldSeats|null):HeldSeats|null=>{const e=ledger.cutover.epoch();return e&&t.issuedAt<e.openedAt?[true,true]:held;};
   // A settled ticket books its awards, then credits its quests (#1345), in the same write.
-  const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2],a[4]);}};
+  const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2],uncounted(a[0],a[4]??null));}};
   // ... and counts its seats' achievement progress (#1481).
   const progress=memoryAchievementProgress();
+  const creditor:ProgressCreditor={credit:(t,result,at,idle,gaps,held)=>progress.credit(t,result,at,idle,gaps,uncounted(t,held))};
   const brackets=memoryBracketBook();
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings,progress,brackets);
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker,ratings,endings,creditor,brackets);
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
+  // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.
+  const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b));
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await boardEntries.deleteAllForAccount(intent.accountId);
@@ -92,6 +99,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     shop,
     achievements,
     tournaments,
+    cutover,
     admin: {
       async stats(at){
         const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));

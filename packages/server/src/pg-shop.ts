@@ -28,7 +28,13 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
         const holds = prior ? true : await holdsProfile(client, me, input.profileId);
         // Locked before ownership is read: a booking of the same profile settles first or after, never between.
         const balance = (await client.query<BalanceRow>('SELECT gold FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, input.profileId])).rows[0];
-        const owned = (await client.query("SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND item_id=$3 AND source='purchase'", [me, input.profileId, input.itemId])).rowCount !== 0;
+        // Bought on the server, or held by the profile's opening in the open epoch (#1530). The opening writes under an exclusive
+        // lock on ledger_balances, so the balance lock above orders this read after it.
+        const owned = (await client.query(
+          `SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND item_id=$3 AND source='purchase'
+           UNION ALL SELECT 1 FROM economy_openings o JOIN economy_epochs ep ON ep.epoch=o.epoch AND ep.closed_at IS NULL
+             WHERE o.account_id=$1 AND o.profile_id=$2 AND o.owned @> jsonb_build_array($3::text)`,
+          [me, input.profileId, input.itemId])).rowCount !== 0;
         const result = decide(input, {
           prior: !prior ? null : prior.source !== 'purchase' || setRows ? 'taken' : { requestId: input.requestId, profileId: prior.profile_id, itemId: prior.item_id, price: -Number(prior.gold), bookedAt: Number(prior.booked_at) },
           holdsProfile: holds, owned,
@@ -56,7 +62,11 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
           : null;
         const holds = prior ? true : await holdsProfile(client, me, input.profileId);
         const balance = (await client.query<BalanceRow>('SELECT gold FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, input.profileId])).rows[0];
-        const owned = (await client.query<{ item_id: string }>("SELECT item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='purchase'", [me, input.profileId])).rows.map(r => r.item_id);
+        // Bought on the server, or held by the profile's opening in the open epoch (#1530), read under the balance lock as in `purchase`.
+        const owned = (await client.query<{ item_id: string }>(
+          `SELECT item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='purchase'
+           UNION ALL SELECT jsonb_array_elements_text(o.owned) FROM economy_openings o JOIN economy_epochs ep ON ep.epoch=o.epoch AND ep.closed_at IS NULL
+             WHERE o.account_id=$1 AND o.profile_id=$2`, [me, input.profileId])).rows.map(r => r.item_id);
         const result = decideSet(input, { prior, holdsProfile: holds, owned, balance: balance ? { gold: Number(balance.gold), xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } : null });
         if (result.kind !== 'ok' || prior) return result;
         for (const e of setPurchaseEntries(me, result.purchase, ECONOMY_VERSION)) {
