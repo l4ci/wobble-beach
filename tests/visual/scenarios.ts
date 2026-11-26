@@ -221,7 +221,7 @@ const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
   await context.route('**/api/**', (route) => {
     const request = route.request(), path = new URL(request.url()).pathname;
     if (path === '/api/account') return route.fulfill({ json: KONTO_SESSION });
-    if (path === '/api/v3/account/saves' && request.method() === 'GET') {
+    if (path === '/api/v4/account/saves' && request.method() === 'GET') {
       if (state === 'error') return route.fulfill({ status: 503, json: {} });
       // The account moved on to revision 4 while this device kept playing from revision 3.
       if (state === 'conflict') return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 85, 41, 900), revision: 4 } } });
@@ -231,7 +231,7 @@ const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
     }
     if (path === '/api/account/delete-link' && state === 'delete-unavailable') return route.fulfill({ status: 503, json: {} });
     if (path === '/api/account/delete-link' && state === 'delete-sent') return route.fulfill({ status: 202, json: { status: 'sent' } });
-    if (path === '/api/v3/account/saves/select') return route.fulfill({ json: { collection: kontoDocs('Volker', 80, 41, 900), revision: 4 } });
+    if (path === '/api/v4/account/saves/select') return route.fulfill({ json: { collection: kontoDocs('Volker', 80, 41, 900), revision: 4 } });
     return route.fulfill({ status: 401, json: {} });
   });
 };

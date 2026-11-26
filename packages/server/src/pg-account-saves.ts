@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { withAccountTransaction } from './pg-account-transaction';
 import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSaveKnown, type AccountSavePoll } from '@wobble/shared';
-import { AccountSaveError, adoptAccountBases, nextAccountBases, assertRevision, checkCollectionQuota, type AccountBases, type AccountProof, type AccountSaveStore } from './account-save-store';
+import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, assertRevision, checkCollectionQuota, type AccountBases, type AccountProof, type AccountSaveStore } from './account-save-store';
 
 export interface AccountTransactionOptions { beforeAccountCommit?: (operation:string,accountId:string,deviceId:string)=>Promise<void> }
 interface Locked { deviceRevision:number; linked:boolean; account:AccountSave|null; bases:AccountBases }
@@ -37,18 +37,20 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
    const row=current.rows[0];
    return {account:row?{collection:decode(row.body),revision:Number(row.revision)}:null,device:{collection:await deviceCollection(client,device),revision:state.revision,linked:state.linked}};
   },'share');},
-  select(proof,device,selection,limits){return transaction(proof,device,'select',false,async(client,state)=>{
+  select(proof,device,selection,limits,fence){return transaction(proof,device,'select',false,async(client,state)=>{
    const revision=state.account?.revision??0;assertRevision(revision,selection.accountRevision);assertRevision(state.deviceRevision,selection.deviceRevision);
-   const chosen=selection.choice==='local'?selection.local:state.account?.collection;
-   if(!chosen)throw new AccountSaveError('invalid-choice');checkCollectionQuota(chosen,limits);
+   const picked=selection.choice==='local'?selection.local:state.account?.collection;
+   if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
    const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):state.bases;
    const result=await put(client,proof.accountId,chosen,revision+1,bases);
    // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
    await client.query('DELETE FROM docs WHERE device_id=$1',[device]);
    await client.query('UPDATE devices SET account_id=$2 WHERE id=$1',[device,proof.accountId]);return result;
   });},
-  write(proof,device,collection,revision,limits){return transaction(proof,device,'write',true,async(client,state)=>{
-   if(!state.account)throw new AccountSaveError('conflict');assertRevision(state.account.revision,revision);checkCollectionQuota(collection,limits);const bases=nextAccountBases(state.bases,collection,proof.now());return put(client,proof.accountId,collection,revision+1,bases);
+  write(proof,device,sent,revision,limits,fence){return transaction(proof,device,'write',true,async(client,state)=>{
+   if(!state.account)throw new AccountSaveError('conflict');assertRevision(state.account.revision,revision);const collection=fence?fence(sent):sent;
+   if(fencedNoChange(fence,collection,state.account.collection))return state.account;
+   checkCollectionQuota(collection,limits);const bases=nextAccountBases(state.bases,collection,proof.now());return put(client,proof.accountId,collection,revision+1,bases);
   });},
  };
 }

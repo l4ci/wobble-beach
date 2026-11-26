@@ -25,7 +25,7 @@ export function server() {
     if (offline) throw new Error('offline');
     const path = String(url).replace('/api', ''); const body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>;
     log.push({ path, init, body });
-    if (path === '/account' || path.startsWith('/account/') && !path.startsWith('/v3')) {
+    if (path === '/account' || path.startsWith('/account/') && !path.startsWith('/v4')) {
       const account410 = web.deleted && init.method !== 'POST';
       if (path === '/account') return account410 ? json({}, 410) : web.session ? json(web.session) : json({}, 401);
       if (path === '/account/login' || path === '/account/delete-link') return json({ status: 'sent' }, 202);

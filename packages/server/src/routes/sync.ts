@@ -1,4 +1,4 @@
-import { ROUTES, SYNC_FUTURE_SKEW_MS, gateLevelItems, UNKNOWN_DEVICE, decodeStats, growthStep, validateCurrentDoc, type PushResult } from '@wobble/shared';
+import { ROUTES, SYNC_FUTURE_SKEW_MS, previousSavePath, gateLevelItems, UNKNOWN_DEVICE, decodeStats, growthStep, validateCurrentDoc, type PushResult } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import type { Limits } from '../config';
@@ -11,7 +11,8 @@ const CURSOR = /^(0|[1-9][0-9]*)$/;
 export function syncRoutes(app: FastifyInstance, { store, signal, auth }: AppDeps, limits: Limits, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   const now = signal?.now ?? auth?.now ?? Date.now;
   // `surface: 'device'` names the status table of the linked-guest denial (409 account-linked). No route-level rateLimit config: both routes use the plugin's shared per-device budget (see app.ts).
-  app.post(ROUTES.syncPush.path, { config: { surface: 'device' as const } }, async (req, reply) => {
+  // Served under the current and the previous prefix alike; app.ts answers the previous one 426 while the economy is live.
+  for (const path of [ROUTES.syncPush.path, previousSavePath(ROUTES.syncPush.path)]) app.post(path, { config: { surface: 'device' as const } }, async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) throw new AuthError(401, req.headers.authorization ? UNKNOWN_DEVICE : 'unauthorized');
     if (!ROUTES.syncPush.req(req.body)) return reply.code(400).send({ error: 'docs required' });
@@ -54,7 +55,7 @@ export function syncRoutes(app: FastifyInstance, { store, signal, auth }: AppDep
     return gateLevelItems(docs, known);
   }
 
-  app.get(ROUTES.syncPull.path, { config: { surface: 'device' as const } }, async (req, reply) => {
+  for (const path of [ROUTES.syncPull.path, previousSavePath(ROUTES.syncPull.path)]) app.get(path, { config: { surface: 'device' as const } }, async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) throw new AuthError(401, req.headers.authorization ? UNKNOWN_DEVICE : 'unauthorized');
     const raw = (req.query as { since?: string }).since;
