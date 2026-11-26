@@ -4,7 +4,7 @@ import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
-import { AuthBudgets } from '../src/routes/accounts';
+import { AuthBudgets } from '../src/http/auth-budgets';
 const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(overrides: Record<string,string> = {}, newCode?: () => string) {

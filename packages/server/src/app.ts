@@ -10,6 +10,7 @@ import { previewRoutes } from './routes/preview';
 import { signalRoutes } from './routes/signal';
 import { syncRoutes } from './routes/sync';
 import { deviceLookup } from './http/auth';
+import { registerAccountGuard } from './http/account-guard';
 import { errorHandler } from './http/errors';
 import type { DocStore } from './store';
 import { accountsRoutes, type AuthDeps } from './routes/accounts';
@@ -95,6 +96,8 @@ export async function buildApp(appDeps: AppDeps): Promise<FastifyInstance> {
   const cloudReady=():boolean=>runtimeReady&&deps.cloudReady?.()!==false;
   const deviceOf = deviceLookup(deps);
   app.setErrorHandler(errorHandler(deps));
+  // Before any route: authentication reads `app.accountGuard` and does not depend on which routes are registered.
+  registerAccountGuard(app, deps);
   app.addHook('onRequest', async (req,reply) => {
     // Classify by the matched route pattern: the router already decided, so the gate cannot disagree with it. Only a
     // request with no route (legacy save paths, 404) falls back to the decoded path.

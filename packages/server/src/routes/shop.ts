@@ -3,7 +3,7 @@ import { ROUTES, SHOP_PURCHASE_BODY_LIMIT, isShopPurchaseRequest, isShopSetPurch
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
 import type { Purchase, PurchaseResult, SetPurchase } from '../shop';
-import { AuthBudgets } from './accounts';
+import { AuthBudgets } from '../http/auth-budgets';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
 /** Purchases per account: a shopping spree fits, a script does not. Tests lower them. */

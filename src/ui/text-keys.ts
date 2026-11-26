@@ -14,11 +14,11 @@ import type { FxFlags } from '../config/types';
 import type { QuestParams, QuestTypeId } from '../config/quests';
 import { QUEST_CATALOGUE, QUEST_MODIFIERS, questDefinition } from '../profile/quest-catalogue';
 import { CATEGORY_TABS } from './cosmetic-tiles';
-import type { InventoryCategory } from './contracts/inventory';
+import type { CosmeticCategory } from '../profile/categories';
 
 export const rarityKey = (r: Rarity): TextKey => `rarity.${r}`;
 export const seasonKey = (s: SeasonId): TextKey => `screens.shop.season.${s}`;
-export const inventoryCategoryKey = (c: InventoryCategory): TextKey => `screens.inv.cat.${c}`;
+export const inventoryCategoryKey = (c: CosmeticCategory): TextKey => `screens.inv.cat.${c}`;
 /** Wardrobe tile name of a head shape. */
 export const headShapeKey = (p: 'bumps' | 'plain'): TextKey => `screens.part.${p}`;
 /** Open: part and variant ids come from saves too; callers fall back to the id when `t` returns the key. */
