@@ -4,9 +4,9 @@ import type { ColorName } from '../../data/colors';
 import type { Item, ItemSlot, Tint } from '../../data/items';
 import type { Profile, ProfileStats, SkinRef } from '../../config/types';
 import type { BuyStatus } from '../../profile/shop';
+import type { CosmeticCategory } from '../../profile/categories';
 import type { FootAction } from '../item-foot-model';
 
-export type InventoryCategory = Exclude<ItemSlot, 'headShape'> | 'ball' | 'color';
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number; level?: number }
 /** Eine Kachel = ein Teil (nicht ein Item); `id` ist das Basis-Item, `swatches` die Farbpunkte (Basis zuerst, leer ohne Varianten). */
 export interface Tile { part: string; slot: ItemSlot | 'ball' | 'color'; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
@@ -32,7 +32,7 @@ export interface InventoryFacts {
   seasons?: readonly SeasonId[];
   profile: Profile;
   stats: ProfileStats | undefined;
-  category: InventoryCategory;
+  category: CosmeticCategory;
   picked: string | null;
   preview: string | null;
 }

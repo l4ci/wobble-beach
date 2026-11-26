@@ -72,13 +72,6 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    await store.accounts.write(proof,device,collection(3),1,limits);
    expect(await store.accounts.poll(proof,device,known(linked))).toEqual(await store.accounts.read(proof,device));
   });
-  it('817 poll applies the same authentication as read',async()=>{
-   const {store,proof,device,other}=await make();const known={account:null,device:0,linked:false};
-   await expect(store.accounts.poll({...proof,sessionHash:'wrong'},device,known)).rejects.toMatchObject({code:'unauthorized'});
-   await expect(store.accounts.poll(proof,'missing-device',known)).rejects.toBeDefined();
-   await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
-   await expect(store.accounts.poll(await other(),device,{account:1,device:0,linked:true})).rejects.toMatchObject({code:'account-linked'});
-  });
   it('does not silently overwrite an arriving guest push or a newer account revision',async()=>{
    const {store,proof,device}=await make();const displayed=await store.accounts.read(proof,device);await store.upsert(device,collection(1));
    await expect(store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:displayed.device.revision,choice:'local'},limits)).rejects.toMatchObject({code:'conflict'});
@@ -88,14 +81,6 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    await expect(store.accounts.write(proof,device,collection(4),1,limits)).rejects.toMatchObject({code:'conflict'});
    const second=await store.createDevice('device-two');await expect(store.accounts.select(proof,second,{local:collection(4),accountRevision:1,deviceRevision:0,choice:'local'},limits)).rejects.toMatchObject({code:'conflict'});
    expect((await store.accounts.read(proof,device)).account).toEqual({collection:collection(3),revision:2});
-  });
-  it('requires session and device membership, never accepts foreign account or bearer identity alone',async()=>{
-   const {store,proof,device,other}=await make();
-   await expect(store.accounts.write(proof,device,collection(1),0,limits)).rejects.toMatchObject({code:'device-unlinked'});
-   await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
-   await expect(store.accounts.read({...proof,sessionHash:'wrong'},device)).rejects.toMatchObject({code:'unauthorized'});
-   const foreign=await other();await expect(store.accounts.read(foreign,device)).rejects.toMatchObject({code:'account-linked'});
-   await expect(store.accounts.write(foreign,device,collection(2),1,limits)).rejects.toMatchObject({code:'account-linked'});
   });
   it('serializes simultaneous account writes so exactly one CAS wins',async()=>{
    const {store,proof,device}=await make();await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);

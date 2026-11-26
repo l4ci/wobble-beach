@@ -14,6 +14,12 @@ export function equippedIn(skin: SkinRef, slot: ItemSlot): string | null {
   return skin.parts.find((id) => slotOf(id) === slot) ?? null;
 }
 
+/** Item the profile counts as worn in the slot: `equippedIn` with the hair/head exclusion of `withItem` applied. Hair sits on the default head, so no head shape counts as worn while hair is worn. */
+export function wornIn(skin: SkinRef, slot: ItemSlot): string | null {
+  if (slot === 'headShape' && equippedIn(skin, 'hair') !== null) return null;
+  return equippedIn(skin, slot);
+}
+
 /** Neuer Skin mit dem Item; ersetzt, was im selben Slot saß. Haar und Kopfform schließen sich aus: Haar setzt den Standardkopf, eine Kopfform entfernt das Haar. Prüft keinen Besitz (Vorschau); wirft bei unbekanntem Item. */
 export function withItem(skin: SkinRef, itemId: string): SkinRef {
   const item = itemById(itemId);
