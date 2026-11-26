@@ -42,7 +42,7 @@
   .lvring.lg{width:56px;height:56px}.lvring.lg b{width:40px;height:40px;font-size:17px}
   .pfpill:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
   .pfpill i{width:18px;height:18px;border-radius:50%;background:var(--p);border:2px solid var(--ink);flex:none}
-  .back{position:absolute;left:16px;top:16px;z-index:2}
+  .back{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));z-index:2}
 
   .news-badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
   .news-badge[hidden]{display:none}
@@ -74,7 +74,7 @@
   #m-account-nudge::after{content:"";position:absolute;left:22px;top:-10px;width:14px;height:14px;background:#fff;border-left:3px solid var(--ink);border-top:3px solid var(--ink);transform:rotate(45deg)}
 
   /* Quick-play row above the bar: the weekly event banner between the history chips; a narrow portrait puts the banner on its own row. */
-  .home-quick{position:absolute;left:12px;right:12px;bottom:calc(var(--nav-h) + max(0px,env(safe-area-inset-bottom)) + 26px);display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;align-items:center;justify-items:stretch}
+  .home-quick{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(var(--nav-h) + max(0px,env(safe-area-inset-bottom)) + 26px);display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;align-items:center;justify-items:stretch}
   .home-quick button{box-sizing:border-box;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 15px/1.1 Fredoka,sans-serif;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
   .home-quick button.locked{filter:grayscale(.8) opacity(.6)}
   .home-quick button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
@@ -90,7 +90,7 @@
   .event-chip-text small{font:600 12.5px/1.1 Fredoka,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* Bottom bar: entries left and right of a raised Spielen. A hidden entry leaves no gap: the rest moves up to Spielen, which stays centred. */
-  .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));box-sizing:border-box;padding:0 4px env(safe-area-inset-bottom);display:grid;grid-template-columns:1fr var(--go-w) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
+  .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));box-sizing:border-box;padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr var(--go-w) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));border-top:4px solid var(--ink)}
   .home-nav-side{display:flex;align-items:center;min-width:0}
   .home-nav-side:first-child{grid-column:1;justify-content:flex-end}
@@ -119,8 +119,8 @@
   }
   @media (min-width:901px) and (min-height:501px){
     #m-step1{--nav-h:80px;--go-w:152px;--go-h:94px}
-    .home-nav{left:50%;right:auto;width:min(800px,calc(100% - 32px));transform:translateX(-50%);bottom:24px;border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink),0 22px 30px rgba(0,0,0,.3)}
-    .home-quick{bottom:calc(var(--nav-h) + 24px + 36px)}
+    .home-nav{left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);right:auto;width:min(800px,calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));transform:translateX(-50%);bottom:max(24px,env(safe-area-inset-bottom));border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink),0 22px 30px rgba(0,0,0,.3)}
+    .home-quick{bottom:calc(var(--nav-h) + max(24px,env(safe-area-inset-bottom)) + env(safe-area-inset-bottom) + 36px)}
     .home-nav-side>button{font-size:14px;flex-basis:96px}
     .home-nav-side>button .dock-icon{width:30px;height:30px}
     .home-nav .home-go{font-size:28px;border-radius:44px}
