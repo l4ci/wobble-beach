@@ -21,6 +21,8 @@ export interface HudRules {
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {
   ballStyle: BallStyle;
+  /** Safe-area top inset in app-local CSS pixels, supplied by the app boundary. */
+  hudSafeTop?: number;
   /** Canonical score/result; world coordinates always come from match. */
   resultMatch?: MatchState;
   /** App-local CSS bounds reserved by the shared toolbar, including its shadow. */
@@ -48,7 +50,7 @@ export function reasonY(labelH: number, m: HudMetrics = hudMetrics('full')): num
 export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { view, match, rules, hud, names, rng } = s;
   const result = s.resultMatch ?? match, m = hudMetrics(s.hudSize);
-  const { ball, blobs } = match;
+  const { blobs } = match;
   const { stats } = result;
   const { scoreFx, zoomFx, reasonTimer, reason, msgTimer, message } = hud;
   if (match.phase === 'menu' || match.phase === 'tourney') return;
@@ -109,48 +111,6 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     inkText(ctx, reason.toUpperCase(), 0, reasonY(labelH, m), '#fff'); ctx.globalAlpha = 1;
   }
   ctx.restore();
-  // Pfeil, wenn der Ball oben aus dem Bild ist
-  if (match.phase === 'play' && ball.y < view.y0 - rules.ballR) {
-    const radius = rules.ballR / 2, extent = radius * Math.max(1, s.ballStyle.overlayExtent ?? 1);
-    const height = Math.round((view.y0 - ball.y) / 10) / 10 + ' m';
-    ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    const half = Math.max(extent + 5, ctx.measureText(height).width / 2 + 2);
-    const ax = Math.max(view.x0 + half + 2, Math.min(view.x1 - half - 2, ball.x));
-    const tipX = Math.max(view.x0 + 2, Math.min(view.x1 - 2, ball.x));
-    let ay = view.y0 + 16 + Math.sin(match.frame * 0.2) * 3;
-    // Move the joined shape down intact; its ball remains at the return x, never beside the caret.
-    const occupied = [{
-      x: W / 2 - 130 * k, right: W / 2 + 130 * k, y: scoreY - 4 * k,
-      bottom: scoreY + (reasonTimer > 0 ? reasonY(labelH, m) + 20 : m.nameY + labelH + 4) * k,
-    }];
-    if (rules.sets > 1) {
-      const row = setDiamondLayout(rules.sets, view.s * k, view.oy + scoreY * view.s);
-      const rowHalf = row.width * k / 2 + 1 / view.s;
-      occupied.push({ x: W / 2 - rowHalf, right: W / 2 + rowHalf,
-        y: scoreY + (row.y - row.radius) * k - 1 / view.s,
-        bottom: scoreY + (row.y + row.radius) * k + 1 / view.s });
-    }
-    const toolbar = s.hudObstruction;
-    if (toolbar) occupied.push({
-      x: (toolbar.x - view.ox) / view.s, right: (toolbar.right - view.ox) / view.s,
-      y: (toolbar.y - view.oy) / view.s, bottom: (toolbar.bottom - view.oy) / view.s,
-    });
-    for (const box of occupied.sort((a, b) => a.bottom - b.bottom)) {
-      if (ax + half + 1.5 > box.x && ax - half - 1.5 < box.right &&
-        ay + 18 + half * 2 + 18 > box.y && ay - 1.5 < box.bottom) ay = box.bottom + 4;
-    }
-    const top = ay + 18, bottom = top + half * 2, left = ax - half, right = ax + half, corner = 3;
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
-    // One outline joins the old caret to a rounded white container, without an internal seam.
-    ctx.beginPath(); ctx.moveTo(tipX, ay); ctx.lineTo(ax + 13, top); ctx.lineTo(right - corner, top);
-    ctx.quadraticCurveTo(right, top, right, top + corner); ctx.lineTo(right, bottom - corner);
-    ctx.quadraticCurveTo(right, bottom, right - corner, bottom); ctx.lineTo(left + corner, bottom);
-    ctx.quadraticCurveTo(left, bottom, left, bottom - corner); ctx.lineTo(left, top + corner);
-    ctx.quadraticCurveTo(left, top, left + corner, top); ctx.lineTo(ax - 13, top);
-    ctx.closePath(); ctx.stroke(); ctx.fill();
-    ctx.fillText(height, ax, bottom + 4);
-    drawBall(ctx, { ...ball, x: ax, y: top + half }, radius, null, s.ballStyle);
-  }
   if (zoomFx) drawZoomText(ctx, s, zoomFx);
   // Statistik & Serie am Spielende, Serie auf dem Startbildschirm
   if (result.phase === 'over') {
@@ -174,7 +134,37 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     inkText(ctx, txt, W / 2, 188, '#fff');
   }
+  // Paint last within the canvas HUD; DOM controls retain their own layer above it.
+  drawBallIndicator(ctx, s);
 }
+/** Top-edge preview: CSS minimums remain readable when the court is scaled down. */
+function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene): void {
+  const { match, view, rules } = s, { ball } = match;
+  if (match.phase !== 'play' || ball.y >= view.y0 - rules.ballR) return;
+  // view.s is CSS pixels per world unit; drawFrame applies DPR separately to the canvas transform.
+  const radius = Math.max(rules.ballR / 2, 14 / view.s);
+  const extent = radius * Math.max(1, s.ballStyle.overlayExtent ?? 1);
+  const height = Math.round((view.y0 - ball.y) / 10) / 10 + ' m';
+  ctx.font = `bold ${Math.max(12, 11 / view.s)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const half = Math.max(extent + 5, 22 / view.s, ctx.measureText(height).width / 2 + 2);
+  const ax = Math.max(view.x0 + half + 2, Math.min(view.x1 - half - 2, ball.x));
+  const tipX = Math.max(view.x0 + 2, Math.min(view.x1 - 2, ball.x));
+  // Include the half-stroke in the top margin, so the outline stays below the safe area too.
+  const tipY = view.y0 + Math.max(12, s.hudSafeTop ?? 0) / view.s + 1.5;
+  const caretHalf = half / 2, caretHeight = caretHalf * 18 / 13;
+  const top = tipY + caretHeight, bottom = top + half * 2, left = ax - half, right = ax + half, corner = 3;
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(ax + caretHalf, top); ctx.lineTo(right - corner, top);
+  ctx.quadraticCurveTo(right, top, right, top + corner); ctx.lineTo(right, bottom - corner);
+  ctx.quadraticCurveTo(right, bottom, right - corner, bottom); ctx.lineTo(left + corner, bottom);
+  ctx.quadraticCurveTo(left, bottom, left, bottom - corner); ctx.lineTo(left, top + corner);
+  ctx.quadraticCurveTo(left, top, left + corner, top); ctx.lineTo(ax - caretHalf, top);
+  ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.fillText(height, ax, bottom + 4);
+  drawBall(ctx, { ...ball, x: ax, y: top + half }, radius, null, s.ballStyle);
+}
+
 function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): void {
   const { view } = s;
   // 0-6: klatscht von groß auf Zielgröße · 6-30: wabbelt aus (gedämpfte Schwingung) · 30-84: steht · 84-102: verschwindet spiegelbildlich zum Erscheinen

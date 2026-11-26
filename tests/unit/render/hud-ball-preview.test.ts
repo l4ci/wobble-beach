@@ -28,7 +28,11 @@ function fixture() {
   };
   const containers: { x: number; y: number; right: number; bottom: number }[] = [];
   let points: [number, number][] = [];
-  const fillText = vi.fn(), rotate = vi.fn(), fillRect = vi.fn();
+  const paintOrder: string[] = [], heightFonts: number[] = [];
+  const fillText = vi.fn((text: string) => {
+    paintOrder.push(text.endsWith(' m') ? 'height' : 'hud-text');
+    if (text.endsWith(' m')) heightFonts.push(Number(target.font.match(/([\d.]+)px/)![1]));
+  }), rotate = vi.fn(), fillRect = vi.fn();
   const moveTo = vi.fn((x: number, y: number) => { points.push([x, y]); });
   const lineTo = vi.fn((x: number, y: number) => { points.push([x, y]); });
   const quadraticCurveTo = vi.fn((cx: number, cy: number, x: number, y: number) => { points.push([cx, cy], [x, y]); });
@@ -39,11 +43,12 @@ function fixture() {
   const target = {
     font: '', fillStyle: '',
     beginPath() { points = []; },
+    stroke() { if (points.length === 4) paintOrder.push('set-mark'); },
     fill() {
-      if (target.fillStyle === '#fff' && points.length >= 10) containers.push({
+      if (target.fillStyle === '#fff' && points.length >= 10) { paintOrder.push('indicator'); containers.push({
         x: Math.min(...points.map(p => p[0])) - 1.5, right: Math.max(...points.map(p => p[0])) + 1.5,
         y: Math.min(...points.map(p => p[1])) - 1.5, bottom: Math.max(...points.map(p => p[1])) + 1.5,
-      });
+      }); }
     },
     fillText, moveTo, lineTo, quadraticCurveTo, rotate, fillRect, measureText: () => ({ width: 20 }),
     save() { stack.push([x, y]); }, restore() { [x, y] = stack.pop()!; },
@@ -56,7 +61,7 @@ function fixture() {
   const ctx = new Proxy(target, {
     get: (target, key) => key in target ? target[key as keyof typeof target] : () => {},
   }) as unknown as CanvasRenderingContext2D;
-  return { scene, ctx, containers, fillText, moveTo, lineTo, quadraticCurveTo, rotate, fillRect, previews };
+  return { scene, ctx, containers, paintOrder, heightFonts, fillText, moveTo, lineTo, quadraticCurveTo, rotate, fillRect, previews };
 }
 
 it('draws the equipped ball with its current angle at half size without changing the match', () => {
@@ -69,7 +74,7 @@ it('draws the equipped ball with its current angle at half size without changing
   expect(fillRect).toHaveBeenCalledWith(-14, -14, 28, 28); // equipped present wrapping
   expect(fillRect).toHaveBeenCalledWith(expect.closeTo(-1.96), -14, expect.closeTo(3.92), 28); // present ribbon
   expect(radius / scene.rules.ballR).toBe(0.5);
-  expect(moveTo).toHaveBeenCalledWith(200, 16);
+  expect(moveTo).toHaveBeenCalledWith(200, expect.closeTo(13.5));
   expect(fillText).toHaveBeenCalledWith('1 m', 200, expect.any(Number));
   expect(checksumMatch(scene.match)).toBe(before);
   scene.match.ball.ang = 2.4; drawHUD(ctx, scene);
@@ -85,7 +90,7 @@ it('removes preview, caret and height together at the first visible frame', () =
     drawHUD(ctx, scene);
     const visible = y < -28;
     expect(previews.length).toBe(Number(visible));
-    expect(moveTo.mock.calls.some(call => call[0] === 200 && call[1] === 16)).toBe(visible);
+    expect(moveTo.mock.calls.some(call => call[0] === 200 && call[1] < 34)).toBe(visible);
     expect(fillText.mock.calls.some(call => String(call[0]).endsWith(' m'))).toBe(visible);
   }
   scene.match.ball.x = -100; scene.match.ball.y = 100; drawHUD(ctx, scene);
@@ -97,28 +102,39 @@ it.each(['menu', 'serve', 'paused', 'point', 'over'] as const)('does not add an 
   expect(previews).toHaveLength(0);
 });
 
-it.each([0, 200, 400, 800])('keeps the whole preview inside the view and clear of score/top controls at x=%s', x => {
-  const { scene, ctx, previews, containers } = fixture(); scene.match.ball.x = x;
-  scene.hudObstruction = { x: 700, y: 8, right: 792, bottom: 48 };
+it.each([1, 2, 3].flatMap(dpr => [[320, 568, dpr], [844, 390, dpr], [1280, 800, dpr]]))(
+  'pins the top and CSS minimums at %sx%s with DPR %s', (width, height, dpr) => {
+    const { scene, ctx, containers, previews, heightFonts } = fixture();
+    const scale = Math.min(width / 800, height / 600), ox = (width - 800 * scale) / 2, oy = (height - 600 * scale) / 2;
+    scene.view = { s: scale, ox, oy, dpr, x0: -ox / scale, x1: (width - ox) / scale, y0: -oy / scale, y1: (height - oy) / scale };
+    scene.match.ball.x = 400; scene.match.ball.y = scene.view.y0 - 100;
+    scene.rules.sets = 3; scene.hudObstruction = { x: 360 * scale + ox, y: 0, right: width, bottom: 120 };
+    drawHUD(ctx, scene);
+    const box = containers[0];
+    expect(oy + box.y * scale).toBeCloseTo(12);
+    expect((box.right - box.x - 3) * scale).toBeGreaterThanOrEqual(44 - 1e-8);
+    expect(previews[0].r * 2 * scale).toBeGreaterThanOrEqual(28 - 1e-8);
+    expect(heightFonts[0] * scale).toBeGreaterThanOrEqual(11 - 1e-8);
+    if (width === 1280) {
+      expect((box.right - box.x - 3) * scale).toBeCloseTo(54.4);
+      expect(previews[0].r * 2 * scale).toBeCloseTo(37.33333333333333);
+    }
+  },
+);
+
+it('paints the indicator after score, set marks, names and announcements', () => {
+  const { scene, ctx, paintOrder } = fixture(); scene.match.ball.x = 400; scene.rules.sets = 3;
+  scene.hud.msgTimer = 1; scene.hud.message = 'overlay-probe';
   drawHUD(ctx, scene);
-  expect(previews).toHaveLength(1);
-  const p = previews[0], extent = p.r * 1.1;
-  expect(p.x - extent).toBeGreaterThanOrEqual(0); expect(p.x + extent).toBeLessThanOrEqual(800);
-  expect(p.y - extent).toBeGreaterThanOrEqual(0);
-  const box = containers[0];
-  expect(box.right < 700 || box.x > 792 || box.y > 48).toBe(true);
-  // Full score/name bounds: x=270..530, y=44..123. The joined shape may sit below it.
-  expect(box.right < 270 || box.x > 530 || box.bottom < 44 || box.y > 123).toBe(true);
+  expect(paintOrder.lastIndexOf('set-mark')).toBeGreaterThanOrEqual(0);
+  expect(paintOrder.indexOf('indicator')).toBeGreaterThan(paintOrder.lastIndexOf('set-mark'));
+  expect(paintOrder.indexOf('indicator')).toBeGreaterThan(paintOrder.lastIndexOf('hud-text'));
 });
 
-it('keeps the preview clear of the set diamonds above the score', () => {
-  const { scene, ctx, previews } = fixture();
-  scene.rules.sets = 3; scene.match.ball.x = 360;
+it('respects the supplied safe-area inset without reading the DOM', () => {
+  const { scene, ctx, containers } = fixture(); scene.hudSafeTop = 30;
   drawHUD(ctx, scene);
-  const p = previews[0], extent = p.r * 1.1;
-  // At scale 1: three 16px diamonds, 23px apart, centred at (400, 28), plus 1px outline.
-  expect(p.x + extent < 368 || p.x - extent > 432 || p.y + extent < 19 || p.y - extent > 37).toBe(true);
-  expect(p.x).toBe(360); // the ball stays directly under its caret, even at the score
+  expect(containers[0].y).toBeCloseTo(30);
 });
 
 it('joins a rounded white container under the caret, centres the ball and puts height below it', () => {
@@ -126,11 +142,15 @@ it('joins a rounded white container under the caret, centres the ball and puts h
   drawHUD(ctx, scene);
   const p = previews[0], extent = p.r * 1.1;
   expect(p.x).toBe(scene.match.ball.x);
-  const tip = moveTo.mock.calls.find(([x, y]) => x === 200 && y === 16)!;
+  const tip = moveTo.mock.calls.find(([x, y]) => x === 200 && y < 34)!;
   expect(tip).toBeDefined();
-  expect(lineTo).toHaveBeenCalledWith(213, 34); // caret joins the container's top
+  expect(lineTo).toHaveBeenCalledWith(expect.closeTo(211), expect.closeTo(28.73076923076923)); // 22-wide caret / 44-wide minimum container = 50%
+  expect(lineTo).toHaveBeenCalledWith(expect.closeTo(189), expect.closeTo(28.73076923076923));
+  expect(tip[1]).toBeCloseTo(13.5);
+  expect(p.y).toBeCloseTo(50.73076923076923);
+  expect(fillText.mock.calls.find(([text]) => text === '1 m')![2]).toBeCloseTo(76.73076923076923);
   expect(quadraticCurveTo).toHaveBeenCalled();
-  expect(p.y - extent).toBeGreaterThan(34);
+  expect(p.y - extent).toBeGreaterThan(28.73076923076923);
   const height = fillText.mock.calls.find(([text]) => text === '1 m')!;
   expect(height[1]).toBe(200);
   expect(height[2]).toBeGreaterThan(p.y + extent);
@@ -139,10 +159,10 @@ it('joins a rounded white container under the caret, centres the ball and puts h
 it.each([0, 800])('clamps the joined shape at x=%s and keeps its tip pointing toward the ball', x => {
   const { scene, ctx, containers, previews, moveTo } = fixture(); scene.match.ball.x = x;
   drawHUD(ctx, scene);
-  const p = previews[0], tip = moveTo.mock.calls.find(([, y]) => y === 16)!;
+  const p = previews[0], tip = moveTo.mock.calls.find(([, y]) => y < 34)!;
   expect(tip).toBeDefined();
   expect(Math.abs(tip[0] - x)).toBeLessThanOrEqual(2);
-  expect(Math.abs(p.x - x)).toBeLessThan(24);
+  expect(Math.abs(p.x - x)).toBeLessThanOrEqual(24);
   expect(containers).toHaveLength(1);
   expect(containers[0].x).toBeGreaterThanOrEqual(0);
   expect(containers[0].right).toBeLessThanOrEqual(800);

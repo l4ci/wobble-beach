@@ -15,11 +15,15 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
       const gradient = CanvasRenderingContext2D.prototype.createRadialGradient;
       Reflect.set(window, '__ballPreviews', []);
       Reflect.set(window, '__ballContainers', []);
+      Reflect.set(window, '__heightLabels', []); Reflect.set(window, '__hudPaintOrder', []);
       const proto = CanvasRenderingContext2D.prototype;
+      const text = proto.fillText;
+      const cssDpr = (ctx: CanvasRenderingContext2D) => ctx.canvas.width / Math.max(1, ctx.canvas.getBoundingClientRect().width);
       const begin = proto.beginPath, move = proto.moveTo, line = proto.lineTo, curve = proto.quadraticCurveTo, fill = proto.fill;
       const paths = new WeakMap<CanvasRenderingContext2D, { points: DOMPoint[]; curves: number }>();
       const point = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
-        paths.get(ctx)?.points.push(ctx.getTransform().transformPoint({ x, y }));
+        const p = ctx.getTransform().transformPoint({ x, y }), dpr = cssDpr(ctx);
+        p.x /= dpr; p.y /= dpr; paths.get(ctx)?.points.push(p);
       };
       proto.beginPath = function() { paths.set(this, { points: [], curves: 0 }); begin.call(this); };
       proto.moveTo = function(x, y) { point(this, x, y); move.call(this, x, y); };
@@ -32,7 +36,8 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
         const path = paths.get(this);
         // A fill(Path2D) paints that separate path, not the context's retained polygon.
         if (typeof pathOrRule !== 'object' && this.canvas.id === 'c' && path?.curves === 4 && path.points.length >= 12 && this.lineWidth === 3 && this.fillStyle === '#ffffff') {
-          const padding = 1.5 * this.getTransform().a;
+          const padding = 1.5 * this.getTransform().a / cssDpr(this);
+          Reflect.get(window, '__hudPaintOrder').push('indicator');
           Reflect.get(window, '__ballContainers').push({
             x: Math.min(...path.points.map(p => p.x)) - padding, right: Math.max(...path.points.map(p => p.x)) + padding,
             y: Math.min(...path.points.map(p => p.y)) - padding, bottom: Math.max(...path.points.map(p => p.y)) + padding,
@@ -40,10 +45,26 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
         }
         Reflect.apply(fill, this, pathOrRule === undefined ? [] : typeof pathOrRule === 'string' ? [pathOrRule] : [pathOrRule, fillRule]);
       };
-      CanvasRenderingContext2D.prototype.createRadialGradient = function(x0, y0, r0, x1, y1, r1) {
-        if (this.canvas.id === 'c' && r1 === 14) {
-          const tr = this.getTransform(), p = tr.transformPoint({ x: x1, y: y1 });
-          Reflect.get(window, '__ballPreviews').push({ x: p.x, y: p.y, r: 1.1 * r1 * tr.a });
+      proto.fillText = function(value, x, y, maxWidth) {
+        if (this.canvas.id === 'c') {
+          const height = String(value).endsWith(' m');
+          Reflect.get(window, '__hudPaintOrder').push(height ? 'height' : 'hud-text');
+          if (height) {
+            const tr = this.getTransform(), dpr = cssDpr(this), p = tr.transformPoint({ x, y });
+            const size = Number(this.font.match(/([\d.]+)px/)![1]) * tr.a / dpr;
+            Reflect.get(window, '__heightLabels').push({ size, bottom: p.y / dpr + size * 1.4 });
+          }
+        }
+        if (maxWidth === undefined) text.call(this, value, x, y); else text.call(this, value, x, y, maxWidth);
+      };
+      proto.createRadialGradient = function(x0, y0, r0, x1, y1, r1) {
+        if (this.canvas.id === 'c') {
+          const tr = this.getTransform(), dpr = cssDpr(this), p = tr.transformPoint({ x: x1, y: y1 });
+          p.x /= dpr; p.y /= dpr;
+          const boxes = Reflect.get(window, '__ballContainers') as { x: number; y: number; right: number; bottom: number }[];
+          if (boxes.some(b => p.x >= b.x && p.x <= b.right && p.y >= b.y && p.y <= b.bottom)) {
+            Reflect.get(window, '__ballPreviews').push({ x: p.x, y: p.y, r: r1 * tr.a / dpr });
+          }
         }
         return gradient.call(this, x0, y0, r0, x1, y1, r1);
       };
@@ -52,30 +73,39 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
     await page.evaluate(async () => { await document.fonts.ready; window.__wbDebug!.pinSeason(null); });
     await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
-    for (const position of ['left', 'center', 'right'] as const) {
-      const { previews, containers } = await page.evaluate(position => {
+    for (const safeTop of [0, 30]) for (const position of ['left', 'center', 'right'] as const) {
+      const result = await page.evaluate(({ position, safeTop }) => {
+        document.documentElement.style.setProperty('--safe-area-top', safeTop + 'px');
         const api = window.__wbDebug!, S = api.core!.host.S, v = api.sceneView();
         S.match.phase = 'play'; S.match.ball.y = v.y0 - S.ballR - 100;
         S.match.ball.x = position === 'left' ? v.x0 : position === 'right' ? v.x1 : 400;
         S.ballBySide = ['ball:present', 'ball:present']; S.hud.zoomFx = null;
-        Reflect.set(window, '__ballPreviews', []); Reflect.set(window, '__ballContainers', []); api.paintScene();
+        S.hud.msgTimer = 1; S.hud.message = 'overlay-probe';
+        for (const key of ['__ballPreviews', '__ballContainers', '__heightLabels', '__hudPaintOrder']) Reflect.set(window, key, []);
+        api.paintScene();
         return {
           previews: Reflect.get(window, '__ballPreviews') as { x: number; y: number; r: number }[],
           containers: Reflect.get(window, '__ballContainers') as { x: number; y: number; right: number; bottom: number }[],
+          labels: Reflect.get(window, '__heightLabels') as { size: number; bottom: number }[],
+          order: Reflect.get(window, '__hudPaintOrder') as string[], scale: v.s,
         };
-      }, position);
-      expect(previews).toHaveLength(1); expect(containers).toHaveLength(1);
-      const box = containers[0];
+      }, { position, safeTop });
+      expect(result.previews).toHaveLength(1); expect(result.containers).toHaveLength(1);
+      const box = result.containers[0], p = result.previews[0];
       expect(box.x).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(width);
-      expect(box.y).toBeGreaterThanOrEqual(0); expect(box.bottom).toBeLessThanOrEqual(height);
-      const p = previews[0];
-      expect(p.x - p.r).toBeGreaterThanOrEqual(0); expect(p.x + p.r).toBeLessThanOrEqual(width);
-      expect(p.y - p.r).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeCloseTo(Math.max(12, safeTop), 3);
+      expect(box.right - box.x - 3 * result.scale).toBeGreaterThanOrEqual(44 - .0001);
+      expect(p.r * 2).toBeGreaterThanOrEqual(28 - .0001);
+      expect(result.labels.at(-1)!.size).toBeGreaterThanOrEqual(11 - .0001);
+      expect(result.order.indexOf('indicator')).toBeGreaterThan(result.order.lastIndexOf('hud-text'));
+      // DOM controls retain their own draw order above the canvas, even when the indicator meets them.
       for (const id of ['menubtn', 'settings-button']) {
         const control = await page.locator(`#${id}`).boundingBox();
-        if (control) expect(box.right < control.x || box.x > control.x + control.width || box.y > control.y + control.height).toBe(true);
+        if (control) expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.id,
+          { x: control.x + control.width / 2, y: control.y + control.height / 2 })).toBe(id);
       }
     }
+    await page.evaluate(() => document.documentElement.style.removeProperty('--safe-area-top'));
     let cropHeight = 0;
     for (const state of ['above', 'in-view'] as const) {
       const view = await page.evaluate(state => {
@@ -84,16 +114,17 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
         S.match.ball.x = 200; S.match.ball.y = state === 'above' ? view.y0 - S.ballR - 100 : view.y0 + 110;
         S.match.ball.ang = 1.2; S.ballBySide = ['ball:present', 'ball:present'];
         S.hud.zoomFx = null; S.hud.scoreFx = null; S.hud.msgTimer = 0;
-        Reflect.set(window, '__ballPreviews', []); Reflect.set(window, '__ballContainers', []); api.paintScene();
+        for (const key of ['__ballPreviews', '__ballContainers', '__heightLabels', '__hudPaintOrder']) Reflect.set(window, key, []); api.paintScene();
         const containers = Reflect.get(window, '__ballContainers') as { bottom: number }[];
-        return { ...view, indicatorBottom: containers.at(-1)?.bottom ?? 0 };
+        const labels = Reflect.get(window, '__heightLabels') as { bottom: number }[];
+        return { ...view, indicatorBottom: Math.max(containers.at(-1)?.bottom ?? 0, labels.at(-1)?.bottom ?? 0) };
       }, state);
       expect(await page.evaluate(() => Reflect.get(window, '__ballPreviews').length)).toBe(state === 'above' ? 1 : 0);
       if (state === 'above') await page.screenshot({ path: info.outputPath('hud-ball-above.png') });
       // A crop makes this small indicator large enough for meaningful pixel comparison.
       const center = view.ox + 200 * view.s;
-      // Portrait HUD clearance can place the joined shape below the old top-only crop.
-      cropHeight = Math.max(cropHeight, Math.ceil(150 * view.s), Math.ceil(view.indicatorBottom + 18 * view.s));
+      // Include the CSS-sized phone indicator and its height label in the crop.
+      cropHeight = Math.max(cropHeight, Math.ceil(150 * view.s), Math.ceil(view.indicatorBottom + 4));
       const clip = { x: Math.max(0, center - 45), y: 0, width: 100, height: Math.min(height, cropHeight) };
       const shot = await page.screenshot({ clip });
       const ref = join(import.meta.dirname, '__refs__', `hud-ball-${state}-${width}x${height}-${info.project.name}.png`);

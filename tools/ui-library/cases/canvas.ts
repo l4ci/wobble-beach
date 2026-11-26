@@ -88,10 +88,10 @@ const hudBase: LibraryCase[] = [{
 
 // ---------------------------------------------------------------- Live HUD states
 const hudMember = (state: string): StateExpectation => ({ state, selector: `canvas[data-hud="${state}"][data-drawn="true"]` });
-const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-in-view', 'ball-left-edge', 'ball-right-edge'] as const;
+const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge'] as const;
 export const canvasHudLive: LibraryCase = {
   id: 'canvas-hud-live', title: 'Canvas · HUD announcements, messages, ball indicator', group: 'Canvas',
-  description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line, the score pulse and the off-screen ball preview inside its joined white caret/container, with height below.',
+  description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line, the score pulse and the off-screen ball preview inside its joined white caret/container, with a smaller caret, readable phone minimums, height below and a safe-area example. The indicator overlays the score at the top edge.',
   sources: [
     { file: 'src/render/hud.ts', symbol: 'drawHUD', selector: 'zoomFx / message / reason / streak' }, { file: 'src/game/hud-state.ts', symbol: 'showZoom / showReason / showScoreFx' },
     { file: 'src/render/draw.ts', symbol: 'drawFrame' },
@@ -126,6 +126,7 @@ export const canvasHudLive: LibraryCase = {
         streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), trailIntensity: 0,
         rules: { mode: 'bot', ballR: 28, sets: 3, twoHumans: false, levelName: 'Mittel', level: 1, maxTouches: 3 }, fx: { ...BACKDROP_FX },
         decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
+        hudSafeTop: state === 'ball-safe-area' ? 30 : 0,
         ballStyle: BALL_STYLES[state.startsWith('ball-') ? 'ball:present' : 'ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
       };
     };
