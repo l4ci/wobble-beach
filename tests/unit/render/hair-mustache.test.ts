@@ -140,7 +140,7 @@ describe('Fantasiefarben', () => {
 });
 
 describe('Haar unter Hüten', () => {
-  it('Irokese hat Nacken-/Seitenhaar außerhalb der Kappenkrone (x ≤ −17 bei y ≥ 8)', () => {
+  it('Irokese hat keine Nacken-/Seitenflecken außerhalb der Kappenkrone', () => {
     const pts: Array<[number, number]> = [];
     const ctx = new Proxy({}, { get: (_t, op: string) => (...a: unknown[]) => {
       if (op === 'moveTo' || op === 'lineTo') pts.push([a[0] as number, a[1] as number]);
@@ -148,6 +148,6 @@ describe('Haar unter Hüten', () => {
       if (op === 'bezierCurveTo') pts.push([a[4] as number, a[5] as number]);
     }, set: () => true }) as unknown as CanvasRenderingContext2D;
     PARTS.mohawk.draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing: 1 });
-    expect(pts.some(([x, y]) => Math.abs(x) >= 17 && y >= 8)).toBe(true);
+    expect(pts.some(([x, y]) => Math.abs(x) >= 17 && y >= 8)).toBe(false);
   });
 });

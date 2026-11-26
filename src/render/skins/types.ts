@@ -24,7 +24,9 @@ export interface SkinPart {
   /** Variantenfarbe; wird beim Zeichnen als `PartFrame.tint` weitergereicht. */
   tint?: Tint;
   anchor: Anchor;
-  /** Optional cloth behind the body fill, after the shadow. */
+  /** Render underlay for sparse hair; the stored head selection is unchanged. */
+  headShape?: HeadShape;
+  /** Optional artwork behind the body fill, after the shadow. */
   drawBehind?(ctx: CanvasRenderingContext2D, f: PartFrame): void;
   /** Surface-fitted clothing or facial hair; clip at the actual deformed silhouette. */
   clipToBody?: boolean;
