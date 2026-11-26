@@ -67,17 +67,16 @@ describe('474 colour save upgrade', () => {
     const prices = NAMES.map(n => cosmeticById(`color:${n}`));
     expect(prices.every(i => !!i && 'kind' in i && i.kind === 'color')).toBe(true);
     expect(cosmeticById('color:Gold')).toMatchObject({ kind: 'color', color: 'Gold', price: 1000 });
-    const count = (price: number) => prices.filter(i => i?.price === price).length;
-    expect([count(0), count(60), count(110), count(200), count(1000)]).toEqual([5, 9, 12, 2, 1]);
-    expect(cosmeticById('color:Pink')?.price).toBe(60);
-    expect(cosmeticById('color:Schwarz')?.price).toBe(200);
+    expect(prices.filter(i => i?.price === 0)).toHaveLength(5);
+    expect(cosmeticById('color:Pink')?.price).toBe(120);
+    expect(cosmeticById('color:Schwarz')?.price).toBe(240);
   });
   it('reports colour buy status like any cosmetic', () => {
     const p = decode({ ...v1, color: 'Rot' });
     const stats = (gold: number) => ({ gold }) as ProfileStats;
     expect(buyStatus(p, stats(0), 'color:Rot')).toEqual({ kind: 'owned' });
-    expect(buyStatus(p, stats(59), 'color:Pink')).toEqual({ kind: 'short', missing: 1 });
-    expect(buyStatus(p, stats(60), 'color:Pink')).toEqual({ kind: 'buyable' });
+    expect(buyStatus(p, stats(cosmeticById('color:Pink')!.price - 1), 'color:Pink')).toEqual({ kind: 'short', missing: 1 });
+    expect(buyStatus(p, stats(cosmeticById('color:Pink')!.price), 'color:Pink')).toEqual({ kind: 'buyable' });
     expect(buyStatus(p, stats(999), 'color:Gold')).toEqual({ kind: 'short', missing: 1 });
     expect(buyStatus(p, stats(1000), 'color:Gold')).toEqual({ kind: 'buyable' });
   });

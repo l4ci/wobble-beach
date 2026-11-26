@@ -8,7 +8,7 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
       await page.addInitScript(preset => {
         for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
         const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-        profiles[0].stats.gold = 420; profiles[0].stats.goldEarned = 420; // 110 + 110 + 200: exactly enough for the three gold chains.
+        profiles[0].stats.gold = 500; profiles[0].stats.goldEarned = 500; // 110 + 130 + 260: exactly enough for the three gold chains.
         profiles[0].inventory = ['bumps', 'lei', 'leatherbelt', 'piratebelt'];
         profiles[0].skin = { id: 'bumps', parts: [] };
         localStorage.setItem('bv.profiles', JSON.stringify(profiles));
