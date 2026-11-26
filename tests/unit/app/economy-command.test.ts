@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { readEconomyCommands } from '../../../src/storage/account-economy';
+import { KEYS } from '../../../src/storage/keys';
 import { createEconomyService } from '../../../src/app/economy-service';
 import { economyApi, economyRig, fetchVia, type Held } from './economy-rig';
 
@@ -57,7 +58,9 @@ describe('economy command: shop', () => {
     const kv = memory(), posts: string[] = [];
     const base = fetchVia(r.app, a);
     const f: typeof fetch = (u, init) => { if (init?.method === 'POST') posts.push(String(u)); return base(u, init); };
-    const { service } = serviceOf(r, a, { fetch: f, kv: { ...kv, set: () => { throw new Error('full'); } } });
+    // Only the command store is full: the economy read before it is cached, so the profile is live and no longer waits for it.
+    const { service } = serviceOf(r, a, { fetch: f, kv: { ...kv, set: (k, v) => { if (k === KEYS.economyCommands) throw new Error('full'); kv.set(k, v); } } });
+    await service.refresh('p1');
     expect(await service.command(shop())).toEqual({ kind: 'failed' });
     expect(posts).toEqual([]);
   });

@@ -37,7 +37,8 @@ describe('economy service against the real economy route', () => {
     const rows = await r.ledgerRows(a);
     const { service, changes, calls } = serviceOf(r, a, { pending: 12 });
     expect(service.view('p1')).toBeNull();
-    expect(service.live('p1')).toBe(false);
+    // No answer yet: the profile waits for this first read (#1347 T9).
+    expect(service.mode('p1')).toBe('offline');
     await service.refresh('p1');
     expect(calls).toEqual([`${ORIGIN}${r.economyUrl('p1')}`]);
     expect(service.view('p1')).toEqual({ gold: rows.reduce((n, e) => n + e.gold, 0), xp: rows.reduce((n, e) => n + e.xp, 0), owned: [], revision: rows.length });
@@ -68,7 +69,8 @@ describe('economy service against the real economy route', () => {
     expect(dark.service.live('p1')).toBe(true);
     await dark.service.refresh('p1');
     expect(dark.service.view('p1')).toBeNull();
-    expect(JSON.parse(kv.get('bv.economy.v1')!).accounts[off.a.id]).toBeUndefined();
+    // The answer stays cached as an empty account: known, and not live (#1347 T9).
+    expect(JSON.parse(kv.get('bv.economy.v1')!).accounts[off.a.id]).toEqual({});
     expect(dark.changes.n).toBe(1);
     expect(changes.n).toBe(1);
   });
@@ -149,6 +151,48 @@ describe('economy service against the real economy route', () => {
     await s.refresh('p1');
     expect(calls).toEqual([]);
     expect(r).toBeTruthy();
+  });
+
+  describe('1533 a signed-in client waits for its first economy read (maintainer decision on #1347, 2026-11-25)', () => {
+    it('before any answer the profile pays nothing locally and sends no command; a live: false answer is cached and gives local, also offline', async () => {
+      const { r, a } = await booked(false, { matches: false });
+      const { service, kv, changes } = serviceOf(r, a);
+      expect(service.live('p1'), 'expected the award guard while no answer came').toBe(true);
+      expect(service.mode('p1')).toBe('offline');
+      expect(await service.command({ kind: 'shop', profileId: 'p1', itemId: 'cap:rot' })).toEqual({ kind: 'offline' });
+      await service.refresh('p1');
+      expect(service.live('p1')).toBe(false);
+      expect(service.mode('p1')).toBe('local');
+      expect(changes.n, 'expected the answer to re-render').toBe(1);
+      const offline = serviceOf(r, a, { kv, fetch: (async () => { throw new TypeError('network'); }) as typeof fetch });
+      await offline.service.refresh('p1');
+      expect(offline.service.live('p1')).toBe(false);
+      expect(offline.service.mode('p1')).toBe('local');
+    });
+    it('a failed first read keeps the wait: a network error, a 5xx and an invalid reply', async () => {
+      const { r, a } = await booked(false, { matches: false });
+      for (const f of [async () => { throw new TypeError('network'); }, async () => new Response('{}', { status: 503 }), async () => new Response('<html>', { status: 200 })]) {
+        const { service } = serviceOf(r, a, { fetch: f as typeof fetch });
+        await service.refresh('p1');
+        expect(service.live('p1')).toBe(true);
+        expect(service.mode('p1')).toBe('offline');
+      }
+    });
+    it('an unknown-profile answer ends the wait for that profile only', async () => {
+      const { r, a } = await booked(true, { matches: false });
+      const { service } = serviceOf(r, a);
+      await service.refresh('never');
+      expect(service.live('never')).toBe(false);
+      expect(service.mode('never')).toBe('local');
+    });
+    it('a guest and a signed-in device without a secret never wait', async () => {
+      const { r, a } = await booked(true, { matches: false });
+      expect(serviceOf(r, null).service.live('p1')).toBe(false);
+      const s = createEconomyService({ kv: memory(), api: economyApi((async () => { throw new Error('x'); }) as unknown as typeof fetch, a, { device: null }), online: () => true, newRequestId: () => 'req', session: () => ({ accountId: a.id, csrfToken: 'x' }), changed: () => undefined, pending: () => 0 });
+      await s.refresh('p1');
+      expect(s.live('p1')).toBe(false);
+      expect(s.mode('p1')).toBe('local');
+    });
   });
 
   it('EconomyReply is a union: live: false has no balance', () => {

@@ -76,7 +76,17 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     return e ? { ...e, owned: [...e.owned] } : null;
   };
   let failedNetwork = false;
+  /** A read could not be sent at all: this device holds no secret for the signed-in account, so no answer can come. */
+  let unreadable = false;
   const inFlight = new Set<string>();
+  /**
+   * Signed in and no economy answer of this account cached yet (#1347 T9, maintainer decision of 2026-11-25 "Wait for first
+   * read"): the economy may be live, so the profile pays nothing locally and sends no command until a read answers.
+   */
+  const waiting = (): boolean => {
+    const session = deps.session();
+    return session !== null && !unreadable && !(session.accountId in readEconomyCache(deps.kv).accounts);
+  };
   const offline = (): boolean => !deps.online() || failedNetwork;
   // The re-read after a network error (#1515 review): offline ends by itself once the server answers, with no player action.
   let lastProfile: string | null = null, retryArmed = false, retryStep = 0;
@@ -86,7 +96,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     deps.schedule(OFFLINE_RETRY_MS[Math.min(retryStep++, OFFLINE_RETRY_MS.length - 1)]!, () => {
       retryArmed = false;
       // The profile read last, not the one this timer started on: the player may have switched meanwhile (#1347 T9).
-      if (failedNetwork && lastProfile !== null) void service.refresh(lastProfile);
+      if ((failedNetwork || waiting()) && lastProfile !== null) void service.refresh(lastProfile);
     });
   }
   /** A reply with a status is an answer from the server; status 0 is a network error or the deadline. */
@@ -99,6 +109,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   async function read(profileId: string): Promise<Outcome> {
     lastProfile = profileId;
     const res = await deps.api.send(ROUTES.accountEconomy, { params: { profileId }, errorBody: true });
+    unreadable = res.kind === 'signed-out';
     if (res.kind === 'signed-out') return { kind: 'keep' };
     heard(res.status);
     if (res.status === 404) return (res.body as { error?: unknown } | undefined | null)?.error === 'unknown-profile' ? { kind: 'gone' } : { kind: 'off' };
@@ -108,7 +119,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   }
   const service: EconomyService = {
     view,
-    live: profileId => view(profileId) !== null,
+    live: profileId => view(profileId) !== null || waiting(),
     shown(profileId) {
       const v = view(profileId);
       return v ? { gold: v.gold, xp: v.xp, pending: deps.pending(profileId) } : null;
@@ -117,16 +128,18 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       const session = deps.session();
       if (!session) return;
       const out = await read(profileId);
-      if (out.kind === 'keep') return;
+      if (out.kind === 'keep') { if (waiting()) armRetry(); return; }
       // The session may have changed while the request ran: the answer belongs to the account that asked.
       const cache = readEconomyCache(deps.kv);
+      // `off` stays cached as an empty account: the answer is known, and not live.
       if (out.kind === 'off') {
-        if (!(session.accountId in cache.accounts)) return;
-        delete cache.accounts[session.accountId];
+        const mine = cache.accounts[session.accountId];
+        if (mine && Object.keys(mine).length === 0) return;
+        cache.accounts[session.accountId] = {};
       } else if (out.kind === 'gone') {
         const mine = cache.accounts[session.accountId];
-        if (!mine || !(profileId in mine)) return;
-        delete mine[profileId];
+        if (mine && !(profileId in mine)) return;
+        if (mine) delete mine[profileId]; else cache.accounts[session.accountId] = {};
       } else {
         const mine = cache.accounts[session.accountId] ?? (cache.accounts[session.accountId] = {});
         const old = mine[profileId];
@@ -137,13 +150,13 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       deps.changed();
     },
     offline,
-    mode: profileId => (view(profileId) === null ? 'local' : offline() ? 'offline' : 'live'),
+    mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() ? 'offline' : 'local'),
     busy: profileId => inFlight.has(profileId),
     async command(cmd) {
       const session = deps.session();
       if (!session) return { kind: 'failed' };
       if (inFlight.has(cmd.profileId)) return { kind: 'busy' };
-      if (offline()) return { kind: 'offline' };
+      if (offline() || (waiting() && view(cmd.profileId) === null)) return { kind: 'offline' };
       lastProfile = cmd.profileId;
       const target = cmd.kind === 'shop' ? cmd.itemId : cmd.kind === 'set' ? cmd.setId : cmd.kind === 'quest' ? cmd.questId : `${cmd.id}:${cmd.tier}`;
       const same = (e: PendingCommand): boolean => e.accountId === session.accountId && e.kind === cmd.kind && e.profileId === cmd.profileId && e.target === target;
