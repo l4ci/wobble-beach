@@ -7,6 +7,7 @@ import { expect, type Browser, type BrowserContext, type BrowserContextOptions, 
 import { checksumMatch } from '../../src/sim/checksum';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
+import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { signalingUrl, test } from './signaling';
 import {
   advancePeers as advanceBoth, drivePeersUntil as driveUntil, freezePeers as freezeBoth,
@@ -65,6 +66,7 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
   await page.locator('#ob-color .chip').nth(nth).click();   // onboarding offers the five free colours only: nth 0..4
   await page.click('#ob-go');
   await shown(page, '#m-step1');
+  await dismissFullscreenOffer(page);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]').length)).toBeGreaterThan(0);
   return { page, errors };
 }
@@ -130,6 +132,54 @@ const turboBo3 = async (page: Page) => {
 // #1218: the gate deletes its scratch folder, so a rare load failure left no error text. Keep the trace of a failed run
 // (the manually opened contexts are traced too).
 test.use({ trace: 'retain-on-failure' });
+
+test('first-start peer acknowledges the fullscreen decision before using the menu', async ({ browser }) => {
+  const { page } = await openApp(browser, 'First Start', 0);
+  await expect(page.locator('#fullscreen-offer')).toHaveAttribute('data-offer-state', /^(open|settled)$/);
+  await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+  await openPlay(page);
+  await shown(page, '#m-sub');
+});
+
+for (const supported of [true, false]) test(`first-start room link defers fullscreen ${supported ? 'offer' : 'install hint'} until the plain main menu`, async ({ browser }) => {
+  const host = await openApp(browser, 'Invite Host', 0);
+  await openLobby(host.page); await host.page.click('#ol-create');
+  await expect(host.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+  const code = (await host.page.locator('#os-code').textContent())!;
+  const context = await browser.newContext({ locale: 'de-DE' }); opened.push(context);
+  const page = await context.newPage();
+  await page.addInitScript(supported => {
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: supported });
+    Reflect.set(window, '__fullscreenOpenCount', 0);
+    // Count additions even if routing closes the dialog again in the same browser turn.
+    new MutationObserver(records => {
+      for (const record of records) if ((record.target as Element).id === 'fullscreen-offer' && record.attributeName === 'open' && record.oldValue === null) {
+        Reflect.set(window, '__fullscreenOpenCount', Number(Reflect.get(window, '__fullscreenOpenCount')) + 1);
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['open'], attributeOldValue: true });
+  }, supported);
+  const openedOffers = () => page.evaluate(() => Reflect.get(window, '__fullscreenOpenCount') as number);
+  const offered = () => page.evaluate(() => Boolean(JSON.parse(localStorage.getItem('bv.settings') ?? '{}').fullscreenOffered));
+  await page.goto(`${appUrl()}&room=${code}`);
+  await shown(page, '#m-onboard');
+  expect(await openedOffers()).toBe(0);
+  await page.click('#ob-new'); await page.fill('#ob-name', 'Invite Guest'); await page.click('#ob-go');
+  await expect(page.locator('#os-title')).toHaveText('Match gefunden');
+  expect(await openedOffers(), 'no transient dialog before or during the join').toBe(0);
+  expect(await offered(), 'holding the offer must not mark it shown').toBe(false);
+  await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+  // Direct-entry Back returns to the main-menu entry created by onboarding, without a reload.
+  await page.click('#os-back');
+  await shown(page, '#m-step1');
+  expect(new URL(page.url()).searchParams.has('room')).toBe(false);
+  await expect(page.locator('#fullscreen-offer')).toBeVisible();
+  expect(await openedOffers()).toBe(1);
+  await expect(page.locator('#fullscreen-accept')).toHaveJSProperty('hidden', !supported);
+  await page.click('#fullscreen-decline');
+  await expect.poll(offered).toBe(true);
+  await openPlay(page); await page.click('#m-sub-back');
+  expect(await openedOffers()).toBe(1);
+});
 
 test.describe('online duel in the app', () => {
   test.setTimeout(120_000);

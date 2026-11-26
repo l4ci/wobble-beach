@@ -263,7 +263,7 @@ export const obligations: readonly Obligation[] = [
     ['range-number', 'foundation-range-number', 'volume'],
     ['spinner', 'feedback-spinner', 'boot-screen'], ['start-wait', 'feedback-start-wait', 'waiting'], ['tab-row', 'tab-row', 'first-active'], ['chip-row', 'chip-row', 'first-active'],
     ['tilt-sensitivity', 'settings-tilt-permission', 'tilt-permission'], ['toast', 'feedback-toast', 'text-toast'],
-    ['toggle-switch', 'toggle-switch', 'off'],
+    ['toggle-switch', 'toggle-switch', 'off'], ['fullscreen-offer', 'fullscreen-offer', 'shown'],
   ] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
   at(`${C}participant-mark.ts`, 'ui-module', 'component module', ['found-host', 'bot'], ['online-status-views', 'setup-bot']),
@@ -392,6 +392,8 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/contracts/board.ts', 'state:BoardView.status.error', 'leaderboard status', ['board-error'], ['profile-board-error']),
 
   // --- Settings ---
+  at(`${C}fullscreen-offer.ts`, 'control:button#fullscreen-decline', 'decline fullscreen offer', ['shown', 'declined'], ['fullscreen-offer']),
+  at(`${C}fullscreen-offer.ts`, 'control:button#fullscreen-accept', 'accept fullscreen offer', ['shown', 'accepted'], ['fullscreen-offer']),
   at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages', 'locale-review'], ['settings-default', 'settings-eight-languages', 'settings-locale-review']),
   at(`${U}settings.ts`, 'control:button#settings-admin', 'button', ['admin'], ['settings-admin']),
   at(`${U}settings.ts`, 'control:button#settings-credits', 'button, opens the credits (#1233)', ['default'], ['settings-default']),
@@ -576,6 +578,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
   kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'),
+  kase('settings-fullscreen', 'supported', 'active', 'unsupported', 'standalone-supported', 'standalone-unsupported'), kase('fullscreen-offer', 'shown', 'accepted', 'declined', 'unsupported', 'active', 'standalone-supported', 'standalone-unsupported', 'deferred-supported', 'deferred-unsupported'),
   kase('settings-input-bindings', ...BINDING_STATES),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),

@@ -4,7 +4,7 @@ import { openReplayFixture } from './replay-viewer-helpers';
 import { replayFixture } from '../support/replay-fixture';
 import { finishAnimations, SCENARIOS } from './scenarios';
 import { pickLang } from './settings-lang';
-import { openPlay } from './menu-entry';
+import { dismissFullscreenOffer, openPlay } from './menu-entry';
 
 async function boot(page: Page, hash = '', lang = 'de') {
   await page.addInitScript(preset => {
@@ -203,7 +203,7 @@ test('URL navigation retains a setup destination through onboarding @desktop', a
   await page.goto('/dist/en/#/play/local');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
   await page.click('#ob-new'); await page.fill('#ob-name', 'Route Player');
-  await page.click('#ob-go');
+  await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
   await expect(page).toHaveURL(/#\/play\/local$/);
 });

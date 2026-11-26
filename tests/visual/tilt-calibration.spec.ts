@@ -1,3 +1,4 @@
+import { dismissFullscreenOffer } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 
 const BUILD = '/dist/index.html';
@@ -17,7 +18,7 @@ async function boot(page: Page, permission: 'granted' | 'needed' | 'denied' | 'a
   }, permission);
   await page.goto(BUILD + '?wbdebug=1');
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
-  await page.click('#ob-new'); await page.fill('#ob-name', 'Calibration'); await page.click('#ob-go');
+  await page.click('#ob-new'); await page.fill('#ob-name', 'Calibration'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await page.click('#settings-button');
   await page.click('#settings-tab-input');
   if (selectTilt) await tiltChip(page).tap();

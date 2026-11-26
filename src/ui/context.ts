@@ -1,3 +1,4 @@
+import type { FullscreenUi } from './contracts/fullscreen';
 import type { WeeklyEventPorts } from './contracts/weekly-event';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { InputSelection } from '../profile/input-selection';
@@ -227,6 +228,7 @@ export interface BindingPadPort {
 }
 
 export interface UiContext {
+  fullscreen?: FullscreenUi;
   /** Read-only server tiers for the claim view; null is unknown, and read never rejects. */
   achievementRewards?: { scope?(): string | null; read(profileId: string): Promise<AchievementRewardTiers | null> };
 

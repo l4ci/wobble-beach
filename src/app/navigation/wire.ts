@@ -69,7 +69,9 @@ export function buildNavigation(h: NavigationInputs): NavigationGroup {
   const syncRoomAddress = () => {
     const { dest } = h;
     const pendingCode = dest.pendingDestination ? roomFromSearch(new URL(dest.pendingDestination.url).search) : dest.offeredRoom;
-    updateRoomAddress(location, history, roomCodeForAddress(onlineView(S).conn) ?? pendingCode);
+    const changed = updateRoomAddress(location, history, roomCodeForAddress(onlineView(S).conn) ?? pendingCode);
+    // A return home can render before the online leave callback clears the room query.
+    if (changed && h.router.visible() === 'm-step1') h.mainMenu.render();
   };
   const group: NavigationGroup = { routes, confirmLeave, syncRoomAddress, closePlayer: () => closePlayer(context) };
   const context = { ...h, ...group };
