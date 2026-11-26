@@ -36,12 +36,12 @@ export const fullscreenCases: LibraryCase[] = [{
     document.getElementById('settings-tab-display')!.click();
   },
 }, {
-  id: 'fullscreen-offer', title: 'Fullscreen · one-time offer', group: 'Feedback', owners: ['fullscreen-offer'],
+  id: 'fullscreen-offer', presentation: 'atom', cellHeight: 480, title: 'Fullscreen · one-time offer', group: 'Feedback', owners: ['fullscreen-offer'],
   description: 'Canonical modal offer, safe No focus, direct user-gesture request, remembered dismissal, and an unconsumed offer deferred during a room-link flow.',
   sources: [{ file: 'src/ui/components/fullscreen-offer.ts', symbol: 'mountFullscreenOffer', selector: '#fullscreen-offer' }],
   states: ['shown', 'accepted', 'declined', 'unsupported', 'active', 'standalone-supported', 'standalone-unsupported', 'deferred-supported', 'deferred-unsupported'], capabilities: 'Safe fullscreen fixture records requests and offers. No real browser fullscreen.',
   expectations: [
-    { state: 'shown', selector: '#fullscreen-offer[open] #fullscreen-decline', focused: true, text: () => t('screens.fullscreen.no') },
+    { state: 'shown', selector: '#fullscreen-offer[open] #fullscreen-decline', also: '#fullscreen-offer', focused: true, text: () => t('screens.fullscreen.no') },
     { state: 'accepted', selector: '#fullscreen-offer:not([open])', act: () => { document.dispatchEvent(new Event('fixture-fullscreen-reset')); document.getElementById('fullscreen-accept')!.click(); } },
     { state: 'accepted', selector: 'html[data-fullscreen-requests="1"]' },
     { state: 'declined', selector: '#fullscreen-offer:not([open])', act: () => { document.dispatchEvent(new Event('fixture-fullscreen-reset')); document.getElementById('fullscreen-decline')!.click(); } },
