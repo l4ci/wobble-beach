@@ -3,7 +3,7 @@ import type { Msg } from '../../types';
 
 export const frScreens = {
   "screens.settings.fullscreen": "Plein écran",
-  "screens.fullscreen.title": "Jouer en plein écran ?",
+  "screens.fullscreen.title": "Jouer en plein écran ?",
   "screens.fullscreen.body": "Masque les barres du navigateur et utilise tout l’écran. Tu peux quitter le plein écran dans les Paramètres à tout moment.",
   "screens.fullscreen.no": "Non merci",
   "screens.fullscreen.yes": "Passer en plein écran",
