@@ -6,6 +6,8 @@ import { ACCOUNT_STORE_KEY } from '../../../src/storage/account-root';
 import { newProfileStats } from '../../../src/profile/model';
 import { settleGame } from '../../../src/profile/settle';
 import type { Award } from '../../../src/profile/economy';
+import type { ProfileStats } from '../../../src/profile/model';
+import type { ProfileView } from '../../../packages/server/src/economy-fence';
 
 const identity = { accountId: 'a', csrfToken: 'csrf' };
 /** A new account takes the save of this device without a question (one empty side). */
@@ -954,5 +956,75 @@ describe('guest import note from save replies (#1347)', () => {
     expect(c.cloud.guestImportNote()).toBe(false);
     economy = 'live'; await write('Live write');
     expect(c.cloud.guestImportNote()).toBe(true);
+  });
+});
+
+describe('1533 fence: the client takes the server\'s protected fields from each write reply (#1347 T9)', () => {
+  type Server = ReturnType<typeof server>;
+  type Client = Awaited<ReturnType<typeof client>>;
+  /** The server's view of profile `p`: the stored items and XP, other gold, as the ledger books it. */
+  const viewOf = (s: Server, patch: Partial<ProfileView> = {}) => {
+    const docs = new Map(s.account!.collection.map(d => [d.key, d.body as Record<string, unknown>]));
+    const view: ProfileView = { gold: 120, xp: docs.get('stats:p')!.xp as number, inventory: docs.get('profile:p')!.inventory as string[], goldEarned: 120, rewardStreak: 0, rewardLevel: 1, achClaims: {}, ...patch };
+    return () => view;
+  };
+  /** The player finishes a game: the stats change, with the client's own gold. `st`: the stats the app holds in memory. */
+  async function play(c: Client, st?: ProfileStats): Promise<ProfileStats> {
+    const stats = st ?? await c.cloud.repo.loadStats('p');
+    stats.games++; stats.gold += 50; stats.goldEarned = (stats.goldEarned ?? 0) + 50;
+    expect((await c.cloud.repo.saveStats('p', stats)).ok).toBe(true);
+    return stats;
+  }
+  const writes = (s: Server, from: number) => s.log.slice(from).filter(l => l.init.method === 'PUT').length;
+  /** A second device on the same account, holding the account save. */
+  async function second(s: Server) { const b = await client(s, 'Second device', 'other'); await b.cloud.connect(identity); await b.cloud.resolve('other'); b.reboot(); await b.cloud.connect(identity); return b; }
+
+  it('fence: two passes after a fenced write send one write and leave one revision', async () => {
+    const s = server(); const c = await linked(s); s.live(viewOf(s));
+    await play(c);
+    const revision = s.account!.revision, from = s.log.length;
+    await c.cloud.refresh(); await c.cloud.refresh();
+    const sent = writes(s, from);
+    expect(sent, `expected 1 write, received ${sent}`).toBe(1);
+    expect(s.account!.revision).toBe(revision + 1);
+    expect(c.cloud.repo.state()?.dirty).toBe(false);
+    expect(c.cloud.view.status).toBe('ready');
+    expect(await c.cloud.repo.loadStats('p')).toMatchObject({ gold: 120, goldEarned: 120, games: 2 });
+  });
+  it('fence: a second device that polls after the first device\'s pass adopts the save instead of a conflict', async () => {
+    const s = server(); const a = await linked(s); const b = await second(s);
+    s.live(viewOf(s));
+    await play(b); await b.cloud.refresh();
+    await a.cloud.refresh(); expect(a.cloud.view.status).toBe('ready');
+    await play(a); await a.cloud.refresh();
+    b.onCollectionChanged.mockClear();
+    await b.cloud.refresh();
+    expect(b.cloud.view.conflict, 'expected adopt-account, received a conflict').toBeNull();
+    expect(b.cloud.view.status).toBe('ready');
+    expect(b.onCollectionChanged).toHaveBeenCalledWith('incoming');
+    expect(b.cloud.repo.state()?.collection).toEqual(s.account!.collection);
+    const from = s.log.length; await a.cloud.refresh(); await b.cloud.refresh();
+    expect(writes(s, from)).toBe(0);
+  });
+  it('fence: a game saved from the stats in memory after the fenced pass is no stale result of another tab', async () => {
+    const s = server(); const c = await linked(s); s.live(viewOf(s));
+    const memory = await play(c); await c.cloud.refresh();
+    await play(c, memory);
+    expect(c.cloud.repo.state()?.conflicts, 'expected no parked tab result').toEqual([]);
+    await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.view.conflict).toBeNull();
+    expect(c.cloud.repo.state()?.dirty).toBe(false);
+    expect(await c.cloud.repo.loadStats('p')).toMatchObject({ gold: 120, games: 3 });
+  });
+  it('fence: a reply without `economy: live` is not taken over', async () => {
+    const s = server(); const c = await linked(s); s.live(viewOf(s));
+    const inner = s.fetch.getMockImplementation()!;
+    s.fetch.mockImplementation(async (url, init) => {
+      const res = await inner(url, init); if (res.status !== 200) return res;
+      const { economy: _drop, ...rest } = await res.json() as Record<string, unknown>; return json(rest);
+    });
+    const own = (await play(c)).gold; await c.cloud.refresh();
+    expect(c.cloud.repo.state()?.dirty).toBe(true);
+    expect(await c.cloud.repo.loadStats('p')).toMatchObject({ gold: own, games: 2 });
   });
 });
