@@ -48,6 +48,7 @@ export function createQuests({ S, repo, reportSave, visited, server }: QuestsDep
     },
     reportSave,
     server,
+    periodChanged: id => visited?.(id),
   });
   let initialized = false;
   // Persistence failures resolve as an error view and are reported by the service.

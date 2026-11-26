@@ -3,6 +3,7 @@ import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import { readEconomyCache, readEconomyCommands, writeEconomyCache, writeEconomyCommands, type EconomyEntry, type PendingCommand } from '../storage/account-economy';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { parseQuestState } from '../storage/quest-codec';
+import { calendarAt } from '../profile/quest-calendar';
 import type { QuestState } from '../config/quests';
 import type { AccountRequests } from './account-request';
 
@@ -71,6 +72,9 @@ export interface EconomyDeps {
   newRequestId(): string;
   /** Runs `fn` once after `ms`: the re-read that ends offline by itself (`OFFLINE_RETRY_MS`). Absent: no timer, only the next read. */
   schedule?(ms: number, fn: () => void): void;
+  /** The clock and zone of the visit's day (#1549); default the browser's. Seams for the tests. */
+  now?(): number;
+  zone?(): string;
   /** The catalogue version of a purchase quote; defaults to this bundle's. A seam for the stale-quote test. */
   quoteVersion?(): number;
   session(): { accountId: string; csrfToken: string } | null;
@@ -145,6 +149,66 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     if (body.quests !== undefined) entry.quests = parseQuestState(body.quests);
     return { kind: 'live', entry };
   }
+  /** Reads the route once and updates the cache. */
+  async function readInto(profileId: string): Promise<void> {
+    const session = deps.session();
+    if (!session) return;
+    const out = await read(profileId);
+    if (out.kind === 'keep') { if (waiting()) armRetry(); return; }
+    // The session may have changed while the request ran: the answer belongs to the account that asked.
+    const cache = readEconomyCache(deps.kv);
+    // `off` stays cached as an empty account: the answer is known, and not live.
+    if (out.kind === 'off') {
+      const mine = cache.accounts[session.accountId];
+      if (mine && Object.keys(mine).length === 0) return;
+      cache.accounts[session.accountId] = {};
+    } else if (out.kind === 'gone') {
+      const mine = cache.accounts[session.accountId];
+      if (mine && !(profileId in mine)) return;
+      if (mine) delete mine[profileId]; else cache.accounts[session.accountId] = {};
+    } else {
+      const mine = cache.accounts[session.accountId] ?? (cache.accounts[session.accountId] = {});
+      const old = mine[profileId];
+      if (old && JSON.stringify(old) === JSON.stringify(out.entry)) return;
+      mine[profileId] = out.entry;
+    }
+    writeEconomyCache(deps.kv, cache);
+    deps.changed();
+  }
+  const nowOf = (): number => deps.now?.() ?? Date.now();
+  const zoneOf = (): string => deps.zone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  /** The server's quests show a past daily or weekly period, or none: a visit can draw the current ones. */
+  const stale = (q: QuestState | null | undefined): boolean => {
+    if (q === undefined) return false;
+    if (q === null) return true;
+    const cal = calendarAt(nowOf(), q.zone);
+    return q.daily.key < cal.day || q.weekly.key < cal.week;
+  };
+  /** Days with a visit the server took, per account and profile; and the visit on its way per that key. */
+  const visited = new Set<string>(), visiting = new Map<string, Promise<boolean>>();
+  /**
+   * The W01 visit (#1549): at most one per account, profile and day (the server's zone once known), whatever asks for it (the
+   * start, the sign-in, a profile switch, a return to the tab, a stale read). A second caller while one runs joins it. Sends
+   * nothing for a guest, a profile the server does not own, or offline. True only for the caller whose visit the server took.
+   */
+  function visitOnce(profileId: string): Promise<boolean> {
+    const session = deps.session();
+    if (!session || !service.guarded(profileId) || offline()) return Promise.resolve(false);
+    const key = `${session.accountId}\u0000${profileId}\u0000${calendarAt(nowOf(), view(profileId)?.quests?.zone ?? zoneOf()).day}`;
+    if (visited.has(key)) return Promise.resolve(false);
+    const running = visiting.get(key);
+    if (running) return running.then(() => false);
+    const sent = (async () => {
+      const res = await deps.api.send(ROUTES.questVisit, { body: { profileId } });
+      if (res.kind === 'signed-out') return false;
+      heard(res.status);
+      if (res.status !== 204) return false;
+      visited.add(key);
+      return true;
+    })().finally(() => visiting.delete(key));
+    visiting.set(key, sent);
+    return sent;
+  }
   const service: EconomyService = {
     view,
     live: profileId => view(profileId) !== null,
@@ -154,36 +218,14 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       return v ? { gold: v.gold, xp: v.xp, pending: deps.pending(profileId) } : null;
     },
     async refresh(profileId) {
-      const session = deps.session();
-      if (!session) return;
-      const out = await read(profileId);
-      if (out.kind === 'keep') { if (waiting()) armRetry(); return; }
-      // The session may have changed while the request ran: the answer belongs to the account that asked.
-      const cache = readEconomyCache(deps.kv);
-      // `off` stays cached as an empty account: the answer is known, and not live.
-      if (out.kind === 'off') {
-        const mine = cache.accounts[session.accountId];
-        if (mine && Object.keys(mine).length === 0) return;
-        cache.accounts[session.accountId] = {};
-      } else if (out.kind === 'gone') {
-        const mine = cache.accounts[session.accountId];
-        if (mine && !(profileId in mine)) return;
-        if (mine) delete mine[profileId]; else cache.accounts[session.accountId] = {};
-      } else {
-        const mine = cache.accounts[session.accountId] ?? (cache.accounts[session.accountId] = {});
-        const old = mine[profileId];
-        if (old && JSON.stringify(old) === JSON.stringify(out.entry)) return;
-        mine[profileId] = out.entry;
-      }
-      writeEconomyCache(deps.kv, cache);
-      deps.changed();
+      await readInto(profileId);
+      // A read that shows a past daily or weekly period (a new day began offline or with the tab open, #1549 review): the visit
+      // draws the current ones, then they are read. Once per day, so a read never loops.
+      if (service.live(profileId) && stale(view(profileId)?.quests) && (await visitOnce(profileId))) await readInto(profileId);
     },
     settled(profileId) { if (service.guarded(profileId)) void service.refresh(profileId); },
     async visit(profileId) {
-      if (deps.session() && service.guarded(profileId) && !offline()) {
-        const res = await deps.api.send(ROUTES.questVisit, { body: { profileId } });
-        if (res.kind !== 'signed-out') heard(res.status);
-      }
+      await visitOnce(profileId);
       await service.refresh(profileId);
     },
     offline,

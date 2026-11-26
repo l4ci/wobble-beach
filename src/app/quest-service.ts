@@ -35,6 +35,11 @@ export interface QuestServiceDeps {
    * first read pends, offline before any read) or the server has drawn none.
    */
   server?(profileId: string): QuestState | null | undefined;
+  /**
+   * The clock passed a daily or weekly reset while the active profile stayed open (#1549 review): the server's next period is
+   * drawn and read through it (the visit). Not called at start or on activation, which tell the economy themselves.
+   */
+  periodChanged?(profileId: string): void;
 }
 interface Participant {
   entry: Entry;
@@ -245,6 +250,22 @@ export function createQuestService(deps: QuestServiceDeps) {
     }
     return true;
   }
+  /** The daily and weekly key the clock last saw per active profile, in its quests' zone. */
+  const periods = new Map<string, string>();
+  const periodOf = (id: string): string | null => {
+    const zone = entryFor(id)?.state?.zone;
+    if (!zone) return null;
+    const cal = calendarAt(deps.now(), zone);
+    return `${cal.day}|${cal.week}`;
+  };
+  function tickPeriod(): void {
+    const id = deps.activeProfileId();
+    const now = id ? periodOf(id) : null;
+    if (!id || now === null) return;
+    const before = periods.get(id);
+    periods.set(id, now);
+    if (before !== undefined && before !== now) deps.periodChanged?.(id);
+  }
   function armClock(): void {
     clockTimer?.();
     clockTimer = null;
@@ -272,8 +293,13 @@ export function createQuestService(deps: QuestServiceDeps) {
         delay = Math.min(delay, Math.max(1, Math.min(next.nextDaily, next.nextWeekly) - deps.now()));
       }
     }
+    if (active && !periods.has(active)) {
+      const now = periodOf(active);
+      if (now !== null) periods.set(active, now);
+    }
     clockTimer = deps.schedule(delay, () => {
       clockTimer = null;
+      tickPeriod();
       void refresh().catch(() => { });
     });
   }
