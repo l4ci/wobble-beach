@@ -412,6 +412,7 @@ const shopCategories: LibraryCase[] = (['in-season', 'out-of-season'] as const).
     { state: `tab-${cat}`, selector: `#shop-cats [data-chip="${cat}"].on[aria-selected="true"]`, absent: '#shop-cats [data-chip="featured"].on' },
     { state: `offer-${cat}`, selector: '#shop-grid .shopitem' },
     ...(cat === 'color' ? [{ state: `offer-${cat}`, selector: '#shop-grid [data-part="color:Magenta"]' }] : []),
+    ...(cat === 'eyes' ? [{ state: `offer-${cat}`, selector: '#shop-grid [data-part="roundeyes"] .shop-price', text: () => t('screens.common.gold', { n: 20 }) }] : []),
     ...(cat === 'ball' ? [{ state: `offer-${cat}`, selector: '#shop-grid [data-part="ball:disco"]' }] : []),
     ...(cat === 'eye-line' ? shopOwnership : []),
   ],
