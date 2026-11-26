@@ -20,7 +20,7 @@ async function home(page: Page): Promise<void> {
 test('menu screens: zoom allowed, main landmark, h1 title, dialog card, hidden page behind (#831 #833 #839 #841) @desktop', async ({ page }) => {
   const errors = collectErrors(page);
   await home(page);
-  await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', 'width=device-width, initial-scale=1');
+  await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
   await expect(page.locator('main#menu')).toHaveCount(1);
   for (const id of ['wrap', 'version']) await expect(page.locator('#' + id)).not.toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('#m-inv1')).not.toHaveAttribute('aria-describedby', /.+/);
@@ -52,8 +52,10 @@ test('the match canvas is an image with a name and zoom is locked while it is th
   await expect(page.locator('canvas#c')).toHaveAttribute('aria-label', 'Beach volleyball match');
   await page.evaluate(() => document.getElementById('menu')!.classList.add('hidden'));
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /user-scalable=no/);
+  await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /viewport-fit=cover/);
   await page.evaluate(() => document.getElementById('menu')!.classList.remove('hidden'));
   await expect(page.locator('meta[name=viewport]')).not.toHaveAttribute('content', /user-scalable/);
+  await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /viewport-fit=cover/);
 });
 
 test('keyboard focus ring on a card control reaches 3:1 against the card (#835) @desktop', async ({ page }) => {
