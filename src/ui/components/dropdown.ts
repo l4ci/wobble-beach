@@ -1,3 +1,4 @@
+import { readSafeAreaInsets } from '../dom';
 import { runAfterPick, type ChipOption } from './chips';
 import { icon } from './icon';
 
@@ -93,13 +94,13 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   };
   /** Fixes the list to the viewport under (or, when short of room, over) the button; it scrolls inside the free space. */
   const place = (): void => {
-    const r = b.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
+    const r = b.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth, safe = readSafeAreaInsets();
     anchor.top = r.top; anchor.left = r.left;
-    const below = vh - r.bottom - MARGIN, above = r.top - MARGIN;
+    const below = vh - safe.bottom - r.bottom - MARGIN, above = r.top - safe.top - MARGIN;
     const up = below < Math.min(list.scrollHeight, 220) && above > below;
     const room = Math.max(96, up ? above : below);
-    const width = Math.min(Math.max(r.width, 160), vw - 2 * MARGIN);
-    const left = Math.max(MARGIN, Math.min(r.left, vw - MARGIN - width));
+    const width = Math.min(Math.max(r.width, 160), vw - safe.left - safe.right - 2 * MARGIN);
+    const left = Math.max(safe.left + MARGIN, Math.min(r.left, vw - safe.right - MARGIN - width));
     Object.assign(list.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${room}px`, top: '0px' });
     const top = up ? r.top - 4 - list.offsetHeight : r.bottom + 4;
     list.style.top = `${top}px`;

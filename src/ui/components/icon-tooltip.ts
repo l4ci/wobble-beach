@@ -1,3 +1,5 @@
+import { readSafeAreaInsets } from '../dom';
+
 /** A label tooltip: it never consumes activation or makes touch focus sticky. */
 let sequence = 0;
 let closeActive: (() => void) | undefined;
@@ -15,9 +17,9 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
   function place(): void {
     if (!panel || panel.hidden) return;
     const margin = 8, gap = 12;
-    const viewport = window.visualViewport;
-    const left = viewport?.offsetLeft ?? 0, top = viewport?.offsetTop ?? 0;
-    const width = viewport?.width ?? window.innerWidth, height = viewport?.height ?? window.innerHeight;
+    const viewport = window.visualViewport, safe = readSafeAreaInsets();
+    const left = (viewport?.offsetLeft ?? 0) + safe.left, top = (viewport?.offsetTop ?? 0) + safe.top;
+    const width = (viewport?.width ?? window.innerWidth) - safe.left - safe.right, height = (viewport?.height ?? window.innerHeight) - safe.top - safe.bottom;
     panel.style.maxWidth = `${Math.min(280, width - margin * 2)}px`;
     const button = trigger.getBoundingClientRect(), tip = panel.getBoundingClientRect();
     delete panel.dataset.placement;

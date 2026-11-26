@@ -22,3 +22,10 @@ export function replay(el: HTMLElement, returning = false): void {
 
 /** Drops the short return animation set by `replay(el, true)`; the next plain show starts the normal one. */
 export function clearQuickReturn(id: string): void { document.getElementById(id)?.classList.remove('fly-quick'); }
+
+/** Read the same browser insets used by the CSS anchors, for popups placed with client coordinates. */
+export function readSafeAreaInsets(): { top: number; right: number; bottom: number; left: number } {
+  const style = getComputedStyle(document.documentElement);
+  const inset = (edge: string): number => Math.max(0, parseFloat(style.getPropertyValue(`--safe-area-${edge}`)) || 0);
+  return { top: inset('top'), right: inset('right'), bottom: inset('bottom'), left: inset('left') };
+}
