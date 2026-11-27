@@ -126,15 +126,19 @@
     .home-nav .home-go{font-size:28px;border-radius:44px}
     .home-nav .home-go .dock-icon{width:26px;height:26px}
   }
-  /* Short landscape (844x390, 740x360): a thinner bar, a smaller logo, the wobble between logo and quick row. */
-  @media (max-height:500px){
+  /* Compact bottom bar on short landscape screens, including the Duo browser's measured 871x553 (#1560).
+     Keep its native bottom inset; only the content band shrinks, just as on a landscape phone. */
+  @media (max-height:500px), (max-width:900px) and (max-height:600px) and (orientation:landscape){
     #m-step1{--nav-h:56px;--go-w:104px;--go-h:62px}
     .home-quick{bottom:calc(var(--nav-h) + max(0px,env(safe-area-inset-bottom)) + 18px)}
-    .home-quick button{min-height:36px}
     .home-nav-side>button{height:42px;gap:3px}
     .home-nav-side>button .dock-icon{width:21px;height:21px}
     .home-nav .home-go{font-size:20px;margin-bottom:10px;border-radius:32px}
     .home-nav .home-go .dock-icon{width:18px;height:18px}
+  }
+  /* Short phones also need a smaller logo and quick-play pills. */
+  @media (max-height:500px){
+    .home-quick button{min-height:36px}
     .menu-brand{top:6px;font-size:26px;padding:0}
     .menu-brand .menu-subtitle{margin-top:6px;font-size:12px;min-height:0;max-width:none;white-space:nowrap}
   }

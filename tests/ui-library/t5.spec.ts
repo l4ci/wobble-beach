@@ -1,5 +1,6 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { REQUIRED_CHROME_CASES } from './t5-contract';
+import { openVerifiedFrame } from './verified-frame';
 
 const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
@@ -241,4 +242,28 @@ test('beach sheet verifies still finds and every hermit, clam and starfish state
   expect(prints.size).toBe(17);
   await page.screenshot({ path: test.info().outputPath('beach-sheet.png'), fullPage: true });
   await expect(page.locator('#diagnostics')).toHaveText('');
+});
+
+// #1578: the game over footer buttons are standard board buttons. The board sits outside #menu, so a missing font
+// scope or an extra size class shows up only here; the pause footer is the reference (secondary danger + primary).
+// One state per verified frame (openVerifiedFrame): the state's act has run and its expectations passed before the
+// read. Layout height (`offsetHeight`), not the bounding box: the pause panel's open transform scales the box while it settles.
+async function buttonBoxes(page: Page, id: string, state: string, selectors: readonly string[]) {
+  await openVerifiedFrame(page, id, state);
+  return Promise.all(selectors.map(async selector => {
+    const button = page.locator(selector);
+    await expect(button).toBeVisible();
+    return button.evaluate((el: HTMLElement) => {
+      const s = getComputedStyle(el);
+      return { fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, lineHeight: s.lineHeight, minHeight: s.minHeight, padding: s.padding, height: el.offsetHeight };
+    });
+  }));
+}
+test('game over: Exit and the primary button match the pause footer buttons in font, size and padding', async ({ page }) => {
+  const [secondary, primary] = await buttonBoxes(page, 'pause-actions', 'resume', ['#p-main', '#p-resume']);
+  expect(primary).toEqual(secondary);
+  for (const [mode, ids] of [['bot', ['#go-exit', '#go-new']], ['2p', ['#go-exit', '#go-new']], ['tournament', ['#go-plan']]] as const) {
+    const boxes = await buttonBoxes(page, 'game-over-buttons', mode, ids);
+    ids.forEach((id, i) => expect(boxes[i], `${mode} ${id}`).toEqual(id === '#go-exit' ? secondary : primary));
+  }
 });

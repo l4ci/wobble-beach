@@ -41,7 +41,7 @@ it('in the over phase offers new round and exit, each wired to its action', () =
   const m = mount('over', 'bot');
   expect(m.screen.el.hidden).toBe(false);
   expect(m.built.map(b => b.id)).toEqual(['go-new', 'go-exit']);
-  expect(m.built.map(b => b.className)).toEqual(['primary big', '']);
+  expect(m.built.map(b => b.className)).toEqual(['primary', '']);
   expect(m.title.textContent).toBe('Lena gewinnt!');
   expect(m.score.innerHTML).toContain('2 : 1');
   m.built[0]!.click();
