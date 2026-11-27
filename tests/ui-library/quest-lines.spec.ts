@@ -70,6 +70,20 @@ test('desktop: the quest screen scales its rows with the viewport up to 1920px',
   for (const viewport of Object.keys(at)) expect(at[viewport]!.tab, `tabs at ${viewport}`).toBe(BASE.tab);
   expect(at['1920x1080']!.width, 'the card grows with the rows').toBeGreaterThan(at['1280x800']!.width);
 });
+// AC-3: the refusal of a claim grows with the lines: the save-failed text and the disabled offline claim button.
+test('desktop: the refusal of a claim scales with the lines', async ({ page }) => {
+  await page.setViewportSize({ width: 2100, height: 1300 });
+  for (const [viewport, unit] of [['900x600', 1], ['1280x800', 1.3], ['1920x1080', 1.6]] as const) {
+    const error = await open(page, 'quests-error-retry', viewport);
+    await expect(page.locator('#viewport')).toHaveValue(viewport);
+    expect(await error.locator('#m-quests-screen .quest-error p').evaluate(el => parseFloat(getComputedStyle(el).fontSize)), `error text at ${viewport}`).toBeCloseTo(16 * unit, 1);
+    const offline = await open(page, 'quests-claim-offline', viewport);
+    await expect(page.locator('#viewport')).toHaveValue(viewport);
+    const claim = offline.locator('#m-quests-screen button.ach-claim:disabled').first();
+    expect(await claim.evaluate(el => el.getBoundingClientRect().height), `offline claim at ${viewport}`).toBeCloseTo(32 * unit, 1);
+    expect(await claim.evaluate(el => parseFloat(getComputedStyle(el).fontSize)), `offline claim text at ${viewport}`).toBeCloseTo(15 * unit, 1);
+  }
+});
 test('small desktop 900x600 keeps today\'s sizes', async ({ page }) => {
   const at = await scaleOf(await open(page, 'quests-daily-in-progress-mobile', '900x600'));
   for (const key of ['name', 'count', 'bar', 'gold', 'help', 'tab', 'reset'] as const) expect(at[key], key).toBeCloseTo(BASE[key], 1);
@@ -82,6 +96,7 @@ for (const viewport of ['1280x800', '1920x1080']) {
     for (const locale of LANGS) {
       for (const id of ['quests-normal-names', 'quests-custom-long']) {
         const frame = await open(page, id, viewport, locale);
+        await expect(page.locator('#viewport'), 'the catalog took the viewport').toHaveValue(viewport);
         for (const f of await measure(frame)) {
           expect(f.outside, `${locale} ${id}: ${f.text}`).toBe(false);
           expect(f.spread, `${locale} ${id}: ${f.text} stays on its line`).toBeLessThanOrEqual(1);

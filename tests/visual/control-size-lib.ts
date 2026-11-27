@@ -123,7 +123,8 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
     };
     const expectedHeight = (el: Element): number => {
       const own = ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight;
-      return own === 'ctl-h' ? ctlHeight(el) : own;
+      // A scaled control may grow, never drop below the shared 32px.
+      return own === 'ctl-h' ? Math.max(controlHeight, ctlHeight(el)) : own;
     };
     const skipped: string[] = [];
     const boxes: Box[] = [];
