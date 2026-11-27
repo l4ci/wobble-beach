@@ -30,6 +30,7 @@ import * as G from '../../../src/game/session';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService } from '../../../src/app/profile-service';
+import { economyPortOf } from './support/economy-port';
 
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -50,10 +51,12 @@ const repo = new MemoryRepository(() => 'id' + Math.random().toString(36).slice(
 const applyColors = vi.fn((reroll: boolean) => G.applyColors(app, reroll, hostRng));
 const { collectSettings, saveSettings, reportSave, saveProfile, saveStatsOf } = createPersistence({ app, repo, deviceRepo: repo });
 const activateQuestProfile = vi.fn(), settleQuestMatch = vi.fn<(winner: 0 | 1, stats: MatchStats) => void>();
+const claimQuest = vi.fn(async () => 0);
 const profileService = createProfileService({
   host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
   persistence: { reportSave, saveProfile, saveStatsOf },
-  quests: { activateQuestProfile, settleQuestMatch, quests: { claim: vi.fn(async () => 0) } },
+  quests: { activateQuestProfile, settleQuestMatch, quests: { claim: claimQuest } },
+  economy: economyPortOf({ S: app.session, persistence: { saveProfile, saveStatsOf }, claimQuest }),
 });
 const { profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = profileService;
 

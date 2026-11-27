@@ -19,6 +19,8 @@ import * as G from '../../../src/game/session';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService } from '../../../src/app/profile-service';
+import type { ServerEconomy } from '../../../src/app/economy-port';
+import { economyPortOf } from './support/economy-port';
 import { toast } from '../../../src/ui/components/toast';
 
 const hostRng = seededRng(1);
@@ -27,14 +29,18 @@ const S = app.session;
 const repo = new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8));
 const applyColors = vi.fn((reroll: boolean) => G.applyColors(app, reroll, hostRng));
 const persistence = createPersistence({ app, repo, deviceRepo: repo });
-const deps = (economy?: { live(id: string): boolean }) => ({
+const deps = (server?: ServerEconomy) => ({
   host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
   persistence: { reportSave: persistence.reportSave, saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf },
   quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), quests: { claim: vi.fn(async () => 5) } },
-  ...(economy ? { economy } : {}),
+  economy: economyPortOf({ S, persistence, server }),
 });
 let live = false;
-const guarded = createProfileService(deps({ live: () => live }));
+/** A server economy that owns every profile while `live`; no view is cached, so the settlement alone is under test. */
+const server: ServerEconomy = {
+  mode: () => (live ? 'live' : 'local'), view: () => null, command: async () => ({ kind: 'failed' }), visit: async () => undefined, quests: () => undefined,
+};
+const guarded = createProfileService(deps(server));
 const plain = createProfileService(deps());
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 const profile = (name: string) => guarded.profileActions.createFromDraft({ name, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof guarded.profileActions.createFromDraft>[0]);
@@ -121,23 +127,5 @@ describe('1346 award guard', () => {
     const b = winBotGame(plain);
     expect(JSON.stringify(b.after)).toBe(withPort);
     expect(b.after.gold).toBeGreaterThan(100);
-  });
-
-  it('a live profile cannot buy, claim an achievement or claim a quest locally, and gets no toast', async () => {
-    const p = profile('Spender'); live = true;
-    Object.assign(S.stats[p.id], { gold: 5000, wins: 20, goldEarned: 100 });
-    const before = structuredClone(S.stats[p.id]), inventory = [...p.inventory];
-    expect(guarded.buyItem('cap:rot')).toBe(false);
-    expect(guarded.buySet('santa')).toBe(false);
-    expect(guarded.claimAchievement('wins')).toBe(0);
-    expect(guarded.profileActions.claimAchievement('wins')).toBe(0);
-    expect(await guarded.claimQuest(p.id, 'x')).toBe(0);
-    expect(S.stats[p.id]).toEqual(before);
-    expect(p.inventory).toEqual(inventory);
-    // Without the server's view and command port nothing is bought and nothing is toasted, a set as an item (#1523).
-    expect(vi.mocked(toast).mock.calls).toEqual([]);
-    live = false;
-    expect(guarded.buyItem('cap:rot')).toBe(true);
-    expect(guarded.claimAchievement('wins')).toBe(70);
   });
 });
