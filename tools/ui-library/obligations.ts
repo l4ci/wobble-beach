@@ -224,8 +224,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}quests.ts`, 'state:QuestsFrom.pause', 'quest pause origin', ['open', 'closed'], ['quests-pause']),
   at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
   at(`${C}toast.ts`, 'control:create:button@mountQueue', 'dismiss a notification', ['text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'three-stacked', 'queue-draining', 'dismissed'], ['feedback-toast']),
+  ...['ui-module', 'control:button#weekly-event-toggle', 'control:button#weekly-event-close', 'control:button#weekly-event-bot', 'control:button#weekly-event-quick', 'control:button#weekly-event-host', 'control:button#weekly-event-retry'].map(id => at(`${C}weekly-event-entry.ts`, id, 'weekly event admission', ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'], ['weekly-event-supported', 'weekly-event-unsupported', 'weekly-event-probing', 'weekly-event-error', 'weekly-event-compound', 'weekly-event-boundary', 'weekly-event-no-profile', 'weekly-event-purist', 'weekly-event-mismatch'])),
 
-  ...['ui-module', 'control:button#weekly-event-toggle', 'control:button#weekly-event-close', 'control:input', 'control:input@2', 'control:input@3', 'control:button#weekly-event-bot', 'control:button#weekly-event-quick', 'control:button#weekly-event-host', 'control:button#weekly-event-retry'].map(id => at(`${C}weekly-event-entry.ts`, id, 'weekly event admission', ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'], ['weekly-event-supported', 'weekly-event-unsupported', 'weekly-event-probing', 'weekly-event-error', 'weekly-event-compound', 'weekly-event-boundary', 'weekly-event-no-profile', 'weekly-event-purist', 'weekly-event-mismatch'])),
   at(`${U}online-status.ts`, 'ui-module', 'online status module', ['idle', 'event-search', 'event-no-opponent', 'event-found'], ['online-status-phases', 'online-event-status']),
   at(`${U}online-quick-bar.ts`, 'ui-module', 'background search module', ['searching', 'event-background', 'event-accept'], ['online-quick-bar', 'online-event-bar']),
   at(`${U}online-end.ts`, 'ui-module', 'online end module', ['rematch-available', 'event-rematch', 'event-new-week'], ['online-end', 'online-event-end', 'online-event-end-expired']),
@@ -280,7 +280,7 @@ export const obligations: readonly Obligation[] = [
   ...same(`${C}mode-icons.ts`, 'ModeIconId', MODE_ICON_NAMES, 'mode icon', 'foundation-mode-icons'),
   ...members(`${C}mode-icons.ts`, ['registry:MODE_ICON_PATHS.*'], MODE_ICON_NAMES, 'mode icon path', 'foundation-mode-icons'),
   at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
-  at(chip, 'control:create:button@mkChip', 'button chip', ['normal'], ['chips-basic']),
+  at(chip, 'control:create:button@mkChip', 'button chip', ['normal', 'difficulty-0', 'difficulty-1', 'difficulty-2'], ['chips-basic', 'weekly-event-supported']),
   at(`${C}toggle-switch.ts`, 'control:create:button@toggleSwitch', 'toggle switch', ['off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'], ['toggle-switch']),
   at(`${C}dropdown.ts`, 'control:create:button@dropdown', 'dropdown', ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'], ['dropdown']),
   // Menu and pad actions act on the open list: the open state shows the list they drive.
@@ -572,7 +572,7 @@ export const caseDecls: readonly CaseDecl[] = [
   { id: 'online-event-bar', states: ['event-background', 'event-accept'] },
   { id: 'online-event-end', states: ['event-rematch'] },
   { id: 'online-event-end-expired', states: ['event-new-week'] },
-  ...['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({ id: `weekly-event-${state}`, states: [state] })),
+  ...['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({ id: `weekly-event-${state}`, states: state === 'supported' ? [state, 'difficulty-0', 'difficulty-1', 'difficulty-2'] : [state] })),
   // foundations, controls and Settings
   kase('chips-basic', 'normal', 'selected', 'native-disabled', 'keyboard'), kase('chips-locked', 'locked', 'selected'),
   kase('chips-colors', 'color', 'random', 'native-disabled'),

@@ -116,9 +116,10 @@
   .event-body h3{margin:0 0 var(--space-2);font:400 24px/1.05 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
   .event-body p{margin:0 0 var(--space-2);font-weight:600;font-size:14.5px;line-height:1.4}
   .event-body .event-reset{margin-bottom:var(--space-3);color:var(--text-hint);font-size:13px}
-  .event-body fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);border:0;padding:0;margin:0 0 var(--space-3)}
-  .event-body legend{float:left;margin-right:var(--space-3);padding:0;font-weight:700}
-  .event-body label{display:flex;align-items:center;box-sizing:border-box;min-height:var(--ctl-h);padding:0 10px;gap:6px;border:var(--edge-w) solid var(--edge);border-radius:99px;background:var(--surface-fill);cursor:pointer}
+  .event-body fieldset{min-width:0;border:0;padding:0;margin:0 0 var(--space-3)}
+  .event-body legend{padding:0;margin-bottom:var(--space-2);font-weight:700}
+  @media (max-width:360px){.event-body .chips{margin-inline:calc(-1 * var(--space-3))}}
+  #menu .event-body .chip:focus-visible,#menu.kb .event-body .chip:focus{outline:3px solid var(--ink);outline-offset:3px}
   .event-status{margin:0;padding:var(--space-2) var(--space-6) 0;font-size:13px;font-weight:600;line-height:1.35;color:var(--text-hint)}
   .event-foot{display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:flex-end;padding:var(--space-3) var(--space-6) var(--space-5);border-top:2px dashed var(--panel-line);margin-top:var(--space-2)}
   .event-foot button{box-sizing:border-box;min-height:var(--ctl-h);padding:0 var(--space-4);border:var(--edge-w) solid var(--edge);border-radius:99px;background:var(--surface-fill);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
