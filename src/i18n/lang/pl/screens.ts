@@ -112,7 +112,7 @@ export const plScreens = {
   'screens.settings.device': "Sterowanie",
   'screens.settings.display': "Obraz",
   'screens.settings.general': "Ogólne",
-  'screens.settings.extras': "Dodatki",
+  'screens.settings.graphics': "Grafika",
   'screens.settings.about': "O grze",
   'screens.settings.version': "Wersja",
   'screens.settings.language': "Język",

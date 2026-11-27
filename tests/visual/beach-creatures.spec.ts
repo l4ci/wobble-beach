@@ -38,7 +38,7 @@ for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'tou
   expect(settled.angle).toBeCloseTo(Math.PI / 2);
   expect(await page.evaluate(() => localStorage.getItem('bv.profiles'))).toEqual(before);
   await page.click('#menubtn'); await page.click('#p-settings'); await page.click('#settings-tab-display');
-  await page.locator('#c-fx button').first().click();
+  await page.locator('#c-gimmicks button[role=switch]').click();
   await page.click('#m-settings-back');
   await page.click('#p-resume');
   await page.evaluate(() => window.__tick(1));
@@ -126,7 +126,7 @@ for (const touch of [false, true]) test(`hermit crab hides from native ${touch ?
   expect(resumed).toMatchObject({ hiding: 0 }); expect(resumed.x).toBeGreaterThan(470);
   expect(await progress()).toEqual(before);
   await page.click('#menubtn'); await page.click('#p-settings'); await page.click('#settings-tab-display');
-  await page.locator('#c-fx button').first().click(); await page.click('#m-settings-back'); await page.click('#p-resume');
+  await page.locator('#c-gimmicks button[role=switch]').click(); await page.click('#m-settings-back'); await page.click('#p-resume');
   await page.evaluate(() => window.__tick(1));
   expect(await page.evaluate(() => window.__wbDebug!.gimmicks())).toEqual([]);
 });

@@ -75,7 +75,9 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-fullscreen" hidden><span class="rl" id="l-fullscreen" data-i18n="screens.settings.fullscreen"></span><span class="swhost" id="c-fullscreen"></span></div>
         <p id="fullscreen-home-hint" class="hint" data-i18n="screens.fullscreen.homeHint" hidden></p>
         <div id="fullscreen-status" class="hint" role="status" hidden></div>
-        <div class="row"><span class="rl" data-i18n="screens.settings.extras"></span><span class="chips" id="c-fx"></span></div>
+        <div class="row"><span class="rl" id="l-graphics" data-i18n="screens.settings.graphics"></span><span class="chips" id="c-fx" role="group" aria-labelledby="l-graphics"></span></div>
+        <div class="row"><span class="rl" id="l-gimmicks" data-i18n="screens.settings.fx.gimmicks"></span><span class="swhost" id="c-gimmicks"></span></div>
+        <div class="row"><span class="rl" id="l-fps" data-i18n="screens.settings.fx.fps"></span><span class="swhost" id="c-fps"></span></div>
       </div>
       <div class="sect" id="s-sound" role="tabpanel" aria-labelledby="settings-tab-sound" hidden>
         <div class="row"><span class="rl" id="l-sound" data-i18n="screens.settings.sound"></span><span class="swhost" id="c-sound"></span></div>
@@ -225,7 +227,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     $('r-admin').hidden = !ctx.admin?.view.allowed;
     renderLegalLinks($('settings-legal'));   // also over a match: the pages open in a new tab (#1378)
     $('r-credits').hidden = settingsFrom?.kind !== 'screen';   // over a match or tournament, leaving for the credits would abandon it
-    toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the gimmick chip follows Purist
+    toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the Gimmicks switch follows Purist
     toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
     volume.render(audio.volume, t('screens.settings.volume'));
     dropdown<PointSoundStyle>($('c-point-sound'), [
@@ -244,13 +246,20 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;
     for (const k of FX_FLAG_ORDER) {
+      if (k === 'gimmicks' || k === 'fps') continue;
       const label = t(fxFlagKey(k));
-      // Purist turns the gimmicks off: the chip shows off and cannot be changed; the stored choice returns with the mode.
-      const locked = k === 'gimmicks' && !ctx.query.features.gimmicks, on = fx[k] && !locked;
+      const on = fx[k];
       const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = (on ? '✓ ' : '') + label;
-      if (locked) { b.disabled = true; b.classList.add('fx-locked'); b.setAttribute('aria-disabled', 'true'); }
       b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettingsKeepingPlace(); }); fxEl.appendChild(b);
     }
+    // Purist masks the stored choice; unlocking restores it without rewriting settings.
+    const gimmicksLocked = !ctx.query.features.gimmicks;
+    toggleSwitch($('c-gimmicks'), fx.gimmicks && !gimmicksLocked, value => {
+      fx.gimmicks = value; a.saveSettings(); renderSettingsKeepingPlace();
+    }, { labelledBy: 'l-gimmicks', disabled: gimmicksLocked });
+    toggleSwitch($('c-fps'), fx.fps, value => {
+      fx.fps = value; a.saveSettings(); renderSettingsKeepingPlace();
+    }, { labelledBy: 'l-fps' });
   }
   function show(from: SettingsReturnTarget): void {
     settingsFrom = from;

@@ -104,7 +104,7 @@ export const frScreens = {
   "screens.settings.device": "Commandes",
   "screens.settings.display": "Affichage",
   "screens.settings.general": "Général",
-  "screens.settings.extras": "Extras",
+  "screens.settings.graphics": "Graphismes",
   "screens.settings.about": "À propos",
   "screens.settings.version": "Version",
   "screens.settings.language": "Langue",

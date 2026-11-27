@@ -103,7 +103,7 @@ export const itScreens = {
   'screens.settings.device': 'Comandi',
   'screens.settings.display': 'Schermo',
   'screens.settings.general': 'Generali',
-  'screens.settings.extras': 'Extra',
+  'screens.settings.graphics': 'Grafica',
   'screens.settings.about': 'Info',
   'screens.settings.version': 'Versione',
   'screens.settings.language': 'Lingua',

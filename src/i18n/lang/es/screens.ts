@@ -104,7 +104,7 @@ export const esScreens = {
   'screens.settings.device': 'Controles',
   'screens.settings.display': 'Pantalla',
   'screens.settings.general': 'General',
-  'screens.settings.extras': 'Extras',
+  'screens.settings.graphics': 'Gráficos',
   'screens.settings.about': 'Información',
   'screens.settings.version': 'Versión',
   'screens.settings.language': 'Idioma',

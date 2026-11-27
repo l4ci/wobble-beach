@@ -128,7 +128,7 @@ export const ctxScreens = {
   'screens.settings.device': 'Label of the Input tab in settings and of its device picker row. One word, max ~16 characters.',
   'screens.settings.display': 'Label of the Display tab in settings. One word, max ~16 characters.',
   'screens.settings.general': 'Tab label of the first settings tab, which holds language and the purist switch. One word, max ~14 characters.',
-  'screens.settings.extras': 'Heading of the settings group for visual effects and extras. One word, max ~16 characters.',
+  'screens.settings.graphics': 'Label of the Display row with Clouds, Sun, Sea, Shadows and Particles chips. Graphics quality options. One word, max ~16 characters.',
   'screens.settings.about': 'Heading of the settings group with the app version and the admin entry. One word, max ~16 characters.',
   'screens.settings.version': 'Label of the row that shows the app version number in settings. One word.',
   'screens.settings.language': 'Label of the language picker in settings. Max ~16 characters.',
