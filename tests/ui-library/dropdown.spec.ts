@@ -178,8 +178,6 @@ for (const viewport of ['1280x800', '390x844', '844x390']) {
       const dimensions = await frame.locator('html').evaluate(el => [innerWidth, innerHeight, el.scrollWidth - el.clientWidth]);
       expect(dimensions).toEqual([...viewport.split('x').map(Number), 0]);
       const controls = frame.locator('#m-game .cu [role=combobox]');
-      const count = await controls.count();
-      console.log(`SETUP-MEASURE ${viewport} ${theme}: custom comboboxes=${count}, horizontal overflow=${dimensions[2]}`);
       await expect(controls).toHaveCount(6);
       await page.screenshot({ path: testInfo.outputPath('custom-closed.png') });
       for (const button of await controls.all()) {
