@@ -4,14 +4,18 @@ import { isTicketMode, type MatchTicketEnd, type MatchTicketGrant, type TicketMo
 import type { SeatLog, SeatTimers, TicketClient } from './online/match-ticket';
 import { createTicketIssuer, LOCAL_BACKOFF, type TicketFailure } from './ticket-issuer';
 import { matchSubmission, registrationOutcome, uploadOutcome } from './match-upload';
+import type { Session } from '../game/state';
+import { ruleInputs } from '../game/match-rules';
+import { effectiveBotLevel } from '../game/weekly-event';
 
 /**
  * Server tickets for local matches against a bot, between two players and in a tournament (#1346 slices 1 and 3, shadow). A
  * signed-in player's match plays on a server ticket when one is at hand. A `bot` or `2p` start asks, in the background, for the
  * ticket of the rematch (`take`); a `tournament` start does not, because the next match has other players: `prime` asks once the
- * next match is known and shown. A start takes the ticket an earlier request fetched (the spare) if it fits. No start ever waits
- * for the server (AC-6): the first match after loading, and any start without a fitting ticket, runs exactly as without an
- * account. At game over the log is uploaded; the server re-simulates and books a shadow ledger row. Nothing the player sees
+ * next match is known and shown. A start takes the ticket an earlier request fetched (the spare) if it fits. Outside a live
+ * economy no start waits for the server (AC-6): any start without a fitting ticket runs exactly as without an account. A live
+ * start waits for its ticket, bounded by one deadline (#1540, `start`). At game over the log is uploaded; the server re-simulates
+ * and books a shadow ledger row. Nothing the player sees
  * depends on it: the client economy stays authoritative until the cutover.
  *
  * A tournament's tickets belong to a server bracket (#1497): `openBracket` asks for it when the run starts, and a tournament
@@ -32,6 +36,40 @@ export type SideProfiles = [string | null, string | null];
 export interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; bracketId?: string }
 /** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, once per profile side. */
 export interface UnsentLocal { accountId: string; ticketId: string; profileId: string; side: 0 | 1; submission: MatchSubmission; expiresAt: number }
+/** The profile id on a side of the match a ticket is for; null: a guest or a bot. */
+export type SeatOf = (side: 0 | 1) => string | null;
+/** A match start as far as its ticket goes, read once from the session (`startSnapshot`). */
+export interface StartSnapshot {
+  /** A ticket mode and not the attract match: only such a start takes a ticket, waits for one or pays nothing. */
+  ticketing: boolean;
+  /** This start's request, or null when it wants none: guests only, the same profile on both sides, a tournament without its bracket. */
+  req: LocalTicketRequest | null;
+  /** The server's economy is live for a seated profile (#1540). */
+  live: boolean;
+}
+/** A start that goes ahead now: on `ticket` (null: without one); `unpaid`: without one while offline or live, so the match pays nothing. */
+export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean }
+/** What a match start does about its ticket: go ahead now, or wait until `until` resolves (never rejects), then go ahead (`startAfterWait`). */
+export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void> };
+
+/** The ticket request of the match the session would start now, or null when it wants none (see `StartSnapshot.req`). */
+function startRequest(s: Session, seat: SeatOf): LocalTicketRequest | null {
+  const mode = s.mode;
+  if (!isTicketMode(mode) || s.attract) return null;
+  const profiles: SideProfiles = mode === 'bot' ? [seat(0), null] : [seat(0), seat(1)];
+  // a local match needs a profile on a side, and the server takes no profile twice
+  if (mode !== 'bot' && ((profiles[0] === null && profiles[1] === null) || profiles[0] === profiles[1])) return null;
+  if (mode !== 'tournament') return { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles };
+  // a tournament match belongs to the server bracket of its run (#1497); without one it asks for nothing
+  const bracketId = s.tour.bracketId;
+  return bracketId === undefined ? null : { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, bracketId };
+}
+/** The ticket side of the match the session would start now. `live` is read only for a ticket mode outside the attract match. */
+export function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): StartSnapshot {
+  const ticketing = isTicketMode(s.mode) && !s.attract;
+  return ticketing ? { ticketing, req: startRequest(s, seat), live: live() } : { ticketing, req: null, live: false };
+}
+
 /** Waits before the retries of a tournament registration that the server could not take yet (unsettled ticket, network, busy). */
 export const REGISTER_RETRY_MS: readonly number[] = [30_000, 2 * 60_000, 10 * 60_000];
 
@@ -53,6 +91,20 @@ export interface LocalTickets {
   openBracket(format: TournamentFormat, players: number): Promise<string | null>;
   /** Fetches a ticket now for a start that follows later (the next tournament match), unless a fitting one waits or a request runs. */
   prime(req: LocalTicketRequest): void;
+  /**
+   * A match start (#1540): takes the ticket at hand when one fits, as `take` does. Without one, a live start waits for the ticket
+   * or bracket request in flight (a tournament asks now); the wait ends when none is in flight or at the one deadline of this
+   * start, `LOCAL_TICKET_DEADLINE_MS`, whichever comes first. Any other start goes ahead now.
+   */
+  start(snap: StartSnapshot): StartAnswer;
+  /** The start whose wait ended: takes the ticket that arrived if it fits, else goes ahead without one. Never waits. */
+  startAfterWait(snap: StartSnapshot): StartNow;
+  /**
+   * The tournament plan shows the next match: fetch its ticket now, so the start takes it without waiting. A run without a server
+   * bracket opens one first (#1497, never waited for) and keeps it on the run only if that run is still the running one when the
+   * reply arrives; then the first ticket is primed. Without the bracket the run plays unverified, as without an account.
+   */
+  primeTournament(s: Session, seat: SeatOf): void;
   /** True when the last attempt to get a ticket failed for being offline (no answer in time, a network error); a successful issue clears it. */
   offline(): boolean;
   /**
@@ -179,31 +231,79 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       await wait(REGISTER_RETRY_MS[attempt]);
     }
   }
+  function take(req: LocalTicketRequest): MatchTicketGrant | null {
+    const s = spare; spare = null;
+    const fit = !!s && fits(s, req);
+    if (req.mode !== 'tournament') fetchNext(req);
+    if (!fit) return null;
+    taken.clear(); taken.set(s.grant.id, { account: s.account, profiles: req.profiles, expiresAt: s.expiresAt });
+    return s.grant;
+  }
+  function prime(req: LocalTicketRequest): void {
+    if (fetching || (spare && fits(spare, req))) return;
+    fetchNext(req);
+  }
+  function openBracket(format: TournamentFormat, players: number): Promise<string | null> {
+    if (!client || !wanted('tournament')) return Promise.resolve(null);
+    const run = openOne(format, players);
+    track(run.then(() => undefined), requests);
+    return run;
+  }
+  function pending(): Promise<void> | null {
+    if (requests.size === 0) return null;
+    return (async () => { while (requests.size > 0) await Promise.all([...requests]); })();
+  }
+  /** The ticket at hand when it fits (a bot or 2p take asks for the next one), else none; a ticket-mode start without one while offline or live pays nothing. */
+  function startNow(snap: StartSnapshot): StartNow {
+    if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
+    const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req) : null;
+    return { kind: 'now', ticket, unpaid: !ticket && ((wasOffline && snap.req !== null) || snap.live) };
+  }
+  /** The one deadline of a waiting start: it ends on whichever comes first, the requests in flight or the deadline. Never rejects. */
+  function bounded(idle: Promise<void>): Promise<void> {
+    return new Promise(resolve => {
+      const h = timers.set(resolve, deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS);
+      const done = (): void => { timers.clear(h); resolve(); };
+      void idle.then(done, done);
+    });
+  }
+  /** The bracket of this run (`tour.order` is rebuilt by every run) being opened right now, so a second look does not ask again. */
+  let opening: unknown = null;
+  function primeTournament(s: Session, seat: SeatOf): void {
+    if (s.mode !== 'tournament' || !wanted('tournament')) return;
+    const tour = s.tour;
+    if (tour.bracketId === undefined) {
+      if (tour.stage !== 'running' || opening === tour.order) return;
+      const run = tour.order;
+      opening = run;
+      void openBracket(tour.format, tour.players.length).then(id => {
+        if (opening === run) opening = null;
+        if (id === null || s.tour !== tour || tour.order !== run || tour.bracketId !== undefined) return;
+        tour.bracketId = id;
+        primeTournament(s, seat);
+      });
+      return;
+    }
+    const req = startRequest(s, seat);
+    if (req) prime(req);
+  }
   return {
     wanted,
-    take(req) {
-      const s = spare; spare = null;
-      const fit = !!s && fits(s, req);
-      if (req.mode !== 'tournament') fetchNext(req);
-      if (!fit) return null;
-      taken.clear(); taken.set(s.grant.id, { account: s.account, profiles: req.profiles, expiresAt: s.expiresAt });
-      return s.grant;
+    take,
+    prime,
+    openBracket,
+    pending,
+    start(snap) {
+      const now = startNow(snap);
+      if (now.ticket || !snap.ticketing || !snap.live) return now;
+      // only a live start waits; a tournament take asks for nothing itself, so its start asks now
+      if (snap.req?.mode === 'tournament' && wanted('tournament')) prime(snap.req);
+      const idle = pending();
+      return idle ? { kind: 'wait', until: bounded(idle) } : now;
     },
-    prime(req) {
-      if (fetching || (spare && fits(spare, req))) return;
-      fetchNext(req);
-    },
-    openBracket(format, players) {
-      if (!client || !wanted('tournament')) return Promise.resolve(null);
-      const run = openOne(format, players);
-      track(run.then(() => undefined), requests);
-      return run;
-    },
+    startAfterWait: startNow,
+    primeTournament,
     offline: () => wasOffline,
-    pending() {
-      if (requests.size === 0) return null;
-      return (async () => { while (requests.size > 0) await Promise.all([...requests]); })();
-    },
     ended(end) {
       const t = taken.get(end.id); taken.delete(end.id);
       const run = upload(end, t).catch((e: unknown) => { log.warn(`match ticket ${end.id}: ${String(e)}`); });

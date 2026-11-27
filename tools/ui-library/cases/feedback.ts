@@ -93,7 +93,7 @@ export const feedback: LibraryCase[] = [
     sources: [{ file: 'src/ui/components/start-wait.ts', symbol: 'mountStartWait', selector: '#start-wait' }, { file: 'src/styles/spinner.css', symbol: 'production stylesheet', selector: '.ws-wait' }],
     owners: ['global'], states: ['waiting', 'input-blocked'],
     capabilities: 'Production layer and spinner; mounted in a positioned scene, as the game mounts it on the page. The start button under it only emits a fixture event.',
-    obligations: ['The wait itself (no answer: start without a ticket and the no-reward toast) is the session facade; its unit tests in tests/unit/app/local-tickets.test.ts cover it.'],
+    obligations: ['The wait itself (no answer: start without a ticket and the no-reward toast) is LocalTickets.start, tested in tests/unit/app/local-tickets-start.test.ts; the session facade blocks input meanwhile (tests/unit/app/local-tickets.test.ts).'],
     expectations: [
       { state: 'waiting', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden]) .ws-msg span' },
       { state: 'input-blocked', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden])', also: '#fb-wait-start' },
