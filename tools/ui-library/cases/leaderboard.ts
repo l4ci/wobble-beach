@@ -4,6 +4,7 @@ import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '.
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
 import { screenModel } from '../screen-fixture';
+import { click } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
@@ -90,6 +91,8 @@ export const leaderboardCases: LibraryCase[] = [
       { state: 'hidden', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meHidden', { rating: 1234 }), absent: '.lb-row.you' },
       { state: 'hidden', selector: SWITCH, attribute: ['aria-checked', 'true'] },
       { state: 'hidden', selector: '#lb-body .lb-me', absent: '.lb-me .lb-prov' },
+      { state: 'hidden', selector: '#lb-hidden-help .helpbtn', attribute: ['aria-expanded', 'false'] },
+      { state: 'hide-help', selector: '#lb-hidden-help .helppanel:not([hidden])', text: key('screens.profile.boardHiddenHint'), act: () => click('#lb-hidden-help .helpbtn') },
     ],
     mount: fixture => mount(fixture, true, { status: 'ready', reply: reply({ state: 'hidden', rating: 1234, games: 20, provisional: false }) }),
   },
