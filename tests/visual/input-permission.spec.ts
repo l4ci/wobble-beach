@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
-import { dismissFullscreenOffer, openPlay, readSetupInputChoice } from './menu-entry';
+import { dismissFullscreenOffer, openPlay, readSetupInputChoice, pickSetupInput } from './menu-entry';
 
 const BUILD = '/dist/index.html';
 type PermissionState = { calls: number; activated: boolean; resolve?: (value: 'granted' | 'denied') => void };
@@ -163,20 +163,13 @@ test.describe('tournament permission', () => {
     }
     return stage === 'pairing' ? page.locator('#t-dev-0') : page.locator('#t-slot-device-0');
   }
-  async function chooseDevice(picker: Locator, name: RegExp) {
-    const combo = picker.getByRole('combobox');
-    if (await combo.count()) {
-      await combo.evaluate(async el => { await Promise.all((el.closest('.cardwrap')?.getAnimations() ?? []).map(a => a.finished.catch(() => {}))); });
-      await combo.click(); await picker.getByRole('option', { name }).click();
-    } else await picker.getByRole('button', { name }).click();
-  }
   const selectedDevice = (picker: Locator, name: RegExp) => expect.poll(() => readSetupInputChoice(picker, name)).toMatchObject({ selected: true });
   const tourDevices = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.tourPlayers') ?? '[]').map((p: { device: string }) => p.device));
 
   for (const stage of ['setup', 'pairing', 'paused'] as const) {
     test(`${stage} retains Touch until grant and redraws a successful retry @mobile`, async ({ page }) => {
       const picker = await openTournament(page, stage);
-      const chooseTilt = () => chooseDevice(picker, /Neigung/);
+      const chooseTilt = () => pickSetupInput(picker, /Neigung/, { waitForSelection: false });
       const activeTouch = () => selectedDevice(picker, /Touch/);
       await chooseTilt();
       expect(await page.evaluate(() => window.inputPermission.activated)).toBe(true);
@@ -203,8 +196,8 @@ test.describe('tournament permission', () => {
 
     test(`${stage} ignores a grant after a newer choice @mobile`, async ({ page }) => {
       const picker = await openTournament(page, stage);
-      await chooseDevice(picker, /Neigung/);
-      await chooseDevice(picker, /Touch/);
+      await pickSetupInput(picker, /Neigung/, { waitForSelection: false });
+      await pickSetupInput(picker, /Touch/);
       await answer(page, 'granted');
       await selectedDevice(picker, /Touch/);
       await expect.poll(() => tourDevices(page)).not.toContain('tilt');
@@ -212,7 +205,7 @@ test.describe('tournament permission', () => {
 
     test(`${stage} ignores a grant after leaving its screen @mobile`, async ({ page }) => {
       const picker = await openTournament(page, stage);
-      await chooseDevice(picker, /Neigung/);
+      await pickSetupInput(picker, /Neigung/, { waitForSelection: false });
       await page.click(stage === 'setup' ? '#t-start' : stage === 'paused' ? '#m-settings-back' : '#t-go');
       if (stage === 'paused') await page.click('#p-resume');
       await answer(page, 'granted');

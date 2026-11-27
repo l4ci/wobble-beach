@@ -82,6 +82,7 @@ export const esScreens = {
   'screens.slot.detachTip': 'Jugar sin perfil: no se guardan estadísticas',
   'screens.slot.attach': 'Vincular perfil',
   'screens.slot.remove': '✕ Quitar',
+  'screens.slot.removePlayer': 'Quitar',
   'screens.onboard.welcome': '¡Hola! ¿Cómo te llamas?',
   'screens.onboard.namePlaceholder': 'Tu nombre',
   'screens.onboard.note': 'Tu perfil siempre es el jugador 1. Las estadísticas y logros son suyos. Puedes jugar en este dispositivo o vincular una cuenta de correo si quieres; se conservan las copias locales.',

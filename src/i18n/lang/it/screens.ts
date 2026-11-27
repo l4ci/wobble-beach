@@ -81,6 +81,7 @@ export const itScreens = {
   'screens.slot.detachTip': 'Gioca senza profilo – niente statistiche',
   'screens.slot.attach': 'Collega profilo',
   'screens.slot.remove': '✕ Rimuovi',
+  'screens.slot.removePlayer': 'Rimuovi',
   'screens.onboard.welcome': 'Ciao! Come ti chiami?',
   'screens.onboard.namePlaceholder': 'Il tuo nome',
   'screens.onboard.note': 'Il tuo profilo è sempre il giocatore 1: statistiche e obiettivi contano per lui. Puoi giocare in locale o collegare un account email facoltativo; le copie locali restano.',

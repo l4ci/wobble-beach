@@ -134,7 +134,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
       });
       const remove = slot.querySelector<HTMLElement>('.rm');
       if (remove) {
-        remove.textContent = t('screens.slot.remove').replace(/^✕\s*/, '');
+        remove.textContent = t('screens.slot.removePlayer');
         slot.querySelector('.sh')!.appendChild(remove);
       }
       box.appendChild(slot);
