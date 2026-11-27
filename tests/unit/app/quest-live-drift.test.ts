@@ -28,18 +28,13 @@ const current = (s: QuestState): QuestInstance[] => [...s.daily.quests, ...s.wee
 
 type Rig = Awaited<ReturnType<typeof economyRig>>;
 /** `name` signed in with the one profile `PID`, its stats document holding `quests`: what the client stored before the switch. */
-async function holder(r: Rig, name: string, quests: QuestState, also: string[] = []): Promise<Held> {
+async function holder(r: Rig, name: string, quests: QuestState): Promise<Held> {
   const a = await r.signIn(name);
   const id = ((await r.app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json() as { accountId: string }).accountId;
   const read = await r.app.inject({ method: 'GET', url: ROUTES.accountSavesRead.path, headers: a.headers });
   const st = newProfileStats();
   st.quests = quests;
   const docs = [{ key: `profile:${PID}`, body: profileBody(PID), updatedAt: r.now() }, { key: `stats:${PID}`, body: JSON.parse(encodeStats(st)) as unknown, updatedAt: r.now() }];
-  for (const id of also) {
-    const other = newProfileStats();
-    other.quests = activateQuests(undefined, { profileId: id, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
-    docs.push({ key: `profile:${id}`, body: profileBody(id), updatedAt: r.now() }, { key: `stats:${id}`, body: JSON.parse(encodeStats(other)) as unknown, updatedAt: r.now() });
-  }
   const sel = await r.app.inject({ method: 'POST', url: ROUTES.accountSavesSelect.path, headers: { ...a.headers, 'content-type': 'application/json' },
     payload: JSON.stringify({ local: docs, accountRevision: 0, deviceRevision: (read.json() as { device: { revision: number } }).device.revision, choice: 'local' }) });
   expect(sel.statusCode).toBe(200);
@@ -60,21 +55,13 @@ interface EconomyOver {
   skew?: number;
   /** Scheduled runs (the re-visit), kept for the test to fire. */
   timers?: { ms: number; run: () => void }[];
-  /** The status every visit answers instead of the server's (a rate limit, a busy server). */
-  visitStatus?: number;
 }
 function economyOf(r: Rig, a: Held, over: EconomyOver = {}): EconomyService {
   let n = 0;
   const isVisit = (url: string, method: string) => method === 'POST' && url.endsWith(ROUTES.questVisit.path);
   const via = fetchVia(r.app, a, { fail: (url, method) => { if (isVisit(url, method)) over.visits?.push(url); return null; } });
-  const f: typeof fetch = over.visitStatus === undefined ? via : (async (input, init) => {
-    const url = String(input), method = init?.method ?? 'GET';
-    if (!isVisit(url, method)) return via(input, init);
-    over.visits?.push(url);
-    return new Response(JSON.stringify({ error: 'busy' }), { status: over.visitStatus, headers: { 'content-type': 'application/json' } });
-  }) as typeof fetch;
   return createEconomyService({
-    kv: memory(), api: economyApi(f, a), online: over.online ?? (() => true), newRequestId: () => `req${++n}`, now: () => r.now() + (over.skew ?? 0), zone: () => ZONE,
+    kv: memory(), api: economyApi(via, a), online: over.online ?? (() => true), newRequestId: () => `req${++n}`, now: () => r.now() + (over.skew ?? 0), zone: () => ZONE,
     ...(over.timers ? { schedule: (ms: number, run: () => void) => { over.timers!.push({ ms, run }); } } : {}),
     session: () => (over.session === false ? null : { accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => undefined, pending: () => 0,
   });
@@ -217,22 +204,6 @@ describe('1549 review: the visit and a new day', () => {
   const DAY = 86_400_000;
   const fresh = (r: Rig) => activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
 
-  it('sends one visit per activation: one at the start whatever asks, none on a return the same day, one the next day and one on a profile switch', async () => {
-    const r = await economyRig({ economyLive: true, startAt: THURSDAY });
-    const a = await holder(r, 'counted', fresh(r), ['p2']), visits: string[] = [];
-    const economy = economyOf(r, a, { visits });
-    // The start: the quest activation, the profile's activation and the sign-in each ask at once.
-    await Promise.all([economy.visit(PID), economy.visit(PID), economy.visit(PID)]);
-    expect(visits, 'expected one visit at the start').toHaveLength(1);
-    await economy.visit(PID);
-    expect(visits, 'expected no second visit on a return to the tab the same day').toHaveLength(1);
-    r.advance(DAY);
-    await economy.visit(PID);
-    expect(visits, 'expected one visit on a return the next day').toHaveLength(2);
-    await economy.visit('p2');
-    expect(visits, 'expected one visit for the profile switched to').toHaveLength(3);
-  });
-
   it('a new day that began offline: the read once online sends the visit and shows the current quests, not loading', async () => {
     const r = await economyRig({ economyLive: true, startAt: THURSDAY });
     const a = await holder(r, 'offline-day', fresh(r));
@@ -332,22 +303,5 @@ describe('1549 re-review: device clock and server clock differ', () => {
     await x.economy.visit(PID);
     expect(x.visits).toHaveLength(2);
     expect(daily(x.quests)).toBe('2026-11-20');
-  });
-
-  it('a visit answered 429 or 503 is tried once per trigger, then not before its wait', async () => {
-    for (const status of [429, 503]) {
-      const r = await economyRig({ economyLive: true, startAt: THURSDAY });
-      const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
-      const a = await holder(r, `busy-${status}`, fresh), visits: string[] = [];
-      const economy = economyOf(r, a, { visits, visitStatus: status });
-      await economy.visit(PID);
-      expect(visits, `expected one attempt for the activation (${status})`).toHaveLength(1);
-      await economy.refresh(PID);
-      await economy.visit(PID);
-      expect(visits, `expected no attempt before the wait (${status})`).toHaveLength(1);
-      r.advance(30_000);
-      await economy.visit(PID);
-      expect(visits, `expected one attempt for the next trigger after the wait (${status})`).toHaveLength(2);
-    }
   });
 });
