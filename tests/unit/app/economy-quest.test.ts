@@ -22,6 +22,7 @@ import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { toast } from '../../../src/ui/components/toast';
 import { t } from '../../../src/i18n';
 import { economyApi, economyRig, fetchVia } from './economy-rig';
+import { economyPortOf } from './support/economy-port';
 
 const DAY = 86_400_000;
 /** Monday 2026-11-16 10:00 UTC: a full week ahead, so the W01 visit quest can be drawn with any target. */
@@ -82,7 +83,7 @@ describe('claimQuest on a live profile', () => {
       host: { app, repo, applyColors: vi.fn(), twoHumans: () => G.twoHumans(app) },
       persistence: { reportSave: persistence.reportSave, saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf },
       quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), quests: { claim } },
-      ...(economy ? { economy: { live: (id: string) => economy.live(id), mode: (id: string) => economy.mode(id), command: economy.command, view: () => null } } : {}),
+      economy: economyPortOf({ S: app.session, persistence, claimQuest: claim, server: economy }),
     });
     const p = svc.createProfile({ name: 'Q', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof svc.createProfile>[0]);
     // The server knows the profile by `pid`: give the client profile that id.

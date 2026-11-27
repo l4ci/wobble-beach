@@ -159,14 +159,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       notBooked: () => toast(t('screens.menu.resultNotBooked')),
     });
     economy = svc; resultQueue = queue;
-    const hook = h.core.economyHook;
-    if (hook) {
-      // The award guard holds while the first economy read is awaited too (#1347 T9); queue, notices and ticket wait need confirmed live.
-      hook.live = id => svc.guarded(id); hook.xp = id => svc.view(id)?.xp ?? null;
-      hook.activated = id => { void svc.visit(id); }; hook.dropped = id => queue.dropProfile(id);
-      hook.quests = id => svc.quests(id);
-      hook.mode = id => svc.mode(id); hook.command = cmd => svc.command(cmd); hook.view = id => { const v = svc.view(id); return v ? { gold: v.gold, owned: v.owned } : null; };
-    }
+    h.core.connectServer({ economy: svc, queue });
     // A sign-in, a sign-out or an account switch: the queue of the new account drains and its economy is read. The session
     // resolves after the start's quest activation, so the visit of that activation is sent here (#1549).
     identity.subscribe(() => { void queue.drain(); if (S.profile) void svc.visit(S.profile.id); });
