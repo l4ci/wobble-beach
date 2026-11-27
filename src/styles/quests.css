@@ -45,3 +45,25 @@
 .quest-footer .quest-reset-urgent{color:#b3261e;font-weight:600}
 
 .quest-footer .quest-reset{font-size:13px;font-variant-numeric:tabular-nums}
+/* Desktop (#1575): from 1280px the quest screen grows with the viewport. --qu is one pixel of the size above: 1.3px at 1280px, growing linearly to 1.6px at 1920px, then fixed.
+   Card width, the quest lines and their controls (help and claim via --ctl-h/--ctl-font) and the footer are multiples of it; 701-1279px and phones keep the sizes above.
+   The tabs and the retry button keep the shared control size, so they still match the achievement popup. */
+@media(min-width:1280px){
+#menu:has(#m-quests-screen:not([hidden])) .cardwrap{--qu:clamp(1.3px,calc(.7px + .046875vw),1.6px);width:min(calc(640 * var(--qu)),100%)}
+#m-quests-screen .quest-list{--ctl-font:calc(15 * var(--qu));--ctl-h:calc(32 * var(--qu))}
+#m-quests-screen .quest-main{height:auto;min-height:calc(36 * var(--qu));gap:calc(8 * var(--qu))}
+#m-quests-screen .quest-ico{width:calc(24 * var(--qu));height:calc(24 * var(--qu))}
+#m-quests-screen .quest-ico svg{width:calc(22 * var(--qu));height:calc(22 * var(--qu))}
+/* The larger name may wrap to a second line, then shrink and cut as on phones (#1377); two lines of 1.2 fill the scaled 36px, but below the first row the 2px dashed rule adds 2px (48.8 against 46.8px at 1280px). */
+#m-quests-screen .quest-line .quest-name{font-size:calc(15 * var(--qu));display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow-wrap:break-word}
+#m-quests-screen .quest-prog{width:calc(78 * var(--qu));gap:calc(3 * var(--qu));font-size:calc(12.5 * var(--qu))}
+#m-quests-screen .quest-prog .quest-progress{height:calc(6 * var(--qu));border-width:calc(1.5 * var(--qu))}
+#m-quests-screen .quest-check,#m-quests-screen .quest-saving{top:calc(-3 * var(--qu));width:calc(16 * var(--qu));height:calc(16 * var(--qu))}
+#m-quests-screen .quest-line .quest-gold{min-width:calc(46 * var(--qu));gap:calc(3 * var(--qu));font-size:calc(13 * var(--qu))}
+#m-quests-screen .quest-coin{width:calc(14 * var(--qu));height:calc(14 * var(--qu))}
+#m-quests-screen .ach-claim .gold-icon{width:calc(20 * var(--qu));height:calc(20 * var(--qu))}
+#m-quests-screen .quest-footer{margin-top:calc(12 * var(--qu));font-size:calc(11 * var(--qu))}
+#m-quests-screen .quest-footer .quest-reset{font-size:calc(13 * var(--qu))}
+#m-quests-screen .quest-updated{font-size:calc(12 * var(--qu))}
+#m-quests-screen .quest-error p{font-size:calc(16 * var(--qu))}
+}
