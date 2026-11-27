@@ -151,12 +151,11 @@ test('the tournament overlay receives pad focus and activation @desktop', async 
   await expect(page.locator('#tour')).toHaveClass(/\bhidden\b/);
 });
 
-test('tournament-setup X, Escape and pad B use the registered back button; a dropdown takes Back first @desktop', async ({ page }) => {
+for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / pad B: ${way} reaches the registered back button; dropdown takes Back first @desktop`, async ({ page }) => {
   await page.addInitScript(() => document.addEventListener('click', event => {
     if ((event.target as Element).closest?.('#t-back')) document.documentElement.dataset.tourBack = String(Number(document.documentElement.dataset.tourBack ?? 0) + 1);
   }, true));
   await boot(page); await openPlay(page);
-  for (const way of ['X', 'Escape', 'pad B']) {
     await page.click('.modebtn[data-mode="tournament"]');
     await expect(page.locator('#t-back.pclose')).toBeVisible();
     await page.evaluate(() => {
@@ -176,5 +175,4 @@ test('tournament-setup X, Escape and pad B use the registered back button; a dro
     else await tap(page, 1);
     await expect(page.locator('#m-sub')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-tour-back', '1');
-  }
 });
