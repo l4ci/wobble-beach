@@ -30,6 +30,17 @@ function timers(): SeatTimers & { delays: number[]; run(): Promise<void>; pendin
   };
 }
 
+/**
+ * The chain's digests resolve on Node's thread pool, not as microtasks: a busy machine answers them after the next timer turn.
+ * Slowing each digest past that turn makes the load case run every time.
+ */
+function slowDigests(): void {
+  const subtle = globalThis.crypto.subtle, digest = subtle.digest.bind(subtle);
+  const slow = vi.spyOn(subtle, 'digest').mockImplementation((...a: Parameters<SubtleCrypto['digest']>) =>
+    new Promise<ArrayBuffer>(resolve => { setTimeout(resolve, 5); }).then(() => digest(...a)));
+  onTestFinished(() => { slow.mockRestore(); });
+}
+
 function rig(over: Partial<TicketClient> = {}) {
   const client = {
     usable: vi.fn(() => true), issue: vi.fn(), join: vi.fn(),
@@ -44,8 +55,11 @@ function rig(over: Partial<TicketClient> = {}) {
   const settle = () => new Promise<void>(resolve => { setTimeout(resolve, 0); });
   /** Runs every due timer and lets the seat's requests answer. */
   const step = async (n = 1) => { for (let i = 0; i < n; i++) { await settle(); await t.run(); } await settle(); };
-  /** Plays `n` ticks in real-time order: each stride's requests answer before the next stride (2 s of play apart). */
-  const play = async (n: number) => { for (let i = 0; i < n; i++) { seat.confirmed(i, frames(1)[0]!); if ((i + 1) % 30 === 0) await settle(); } await settle(); };
+  /**
+   * Plays `n` ticks in real-time order: each stride's requests answer before the next stride (2 s of play apart). It waits on
+   * the seat's queue, not on a timer turn: a link's digest can answer after any number of turns on a busy machine (#1638).
+   */
+  const play = async (n: number) => { for (let i = 0; i < n; i++) { seat.confirmed(i, frames(1)[0]!); if ((i + 1) % 30 === 0) await seat.flush(); } await seat.flush(); };
   return { client, t, log, seat, step, play, onRating, onUnsent };
 }
 
@@ -80,12 +94,7 @@ describe('presence while the match stands', () => {
 
 describe('the log at the end', () => {
   it('sends the last whole stride, uploads once, then reads until the ticket closes and logs the verdict once', async () => {
-    // The chain's digests resolve on Node's thread pool, not as microtasks: a busy machine answers them after the next
-    // timer turn. Slowing each digest past that turn makes the load case run every time.
-    const subtle = globalThis.crypto.subtle, digest = subtle.digest.bind(subtle);
-    const slow = vi.spyOn(subtle, 'digest').mockImplementation((...a: Parameters<SubtleCrypto['digest']>) =>
-      new Promise<ArrayBuffer>(resolve => { setTimeout(resolve, 5); }).then(() => digest(...a)));
-    onTestFinished(() => { slow.mockRestore(); });
+    slowDigests();
     const r = rig({ status: vi.fn().mockResolvedValueOnce(ok(OPEN)).mockResolvedValue(ok(SETTLED)) });
     await r.play(100);
     r.seat.ended({ frames: frames(100), checksum: 5, leaving: false });
@@ -197,6 +206,7 @@ describe('refusals', () => {
   });
 
   it('a refused checkpoint is logged and not retried; the next link supersedes it', async () => {
+    slowDigests();
     const r = rig({ checkpoint: vi.fn().mockResolvedValueOnce(refused(409, 'checkpoint-conflict')).mockResolvedValue(ok(null, 204)) });
     await r.play(240);
     expect(r.client.checkpoint).toHaveBeenCalledTimes(2);
