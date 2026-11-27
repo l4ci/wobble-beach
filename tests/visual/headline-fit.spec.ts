@@ -29,6 +29,10 @@ for (const s of screens) {
       if (s.mode) await page.click(s.mode === 'status' ? '#oc-quick' : s.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${s.mode}"]`);
       await finishAnimations(page);
       await page.evaluate(() => document.fonts.ready);
+      if (s.mode === 'tournament') {
+        // Font/resize observers fit the shared ribbon on a native frame after the viewport changes.
+        await expect.poll(() => page.locator('#m-title').evaluate(el => { window.__tick(1); return el.scrollWidth <= el.clientWidth + 1; })).toBe(true);
+      }
       const r = await page.locator(s.root).evaluate((root, sc) => {
         const t = root.querySelector(sc.title)!, c = root.querySelector<HTMLElement>(sc.content)!;
         const tb = t.getBoundingClientRect(), cb = c.getBoundingClientRect();

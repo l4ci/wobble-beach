@@ -41,7 +41,7 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
       const combo = picker.getByRole('combobox');
       await combo.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
       await fits(combo); await combo.click();
-      await expect(picker.getByRole('option')).toHaveText([lang === 'de' ? '1 Satz' : '1 set', 'Best of 3', 'Best of 5']);
+      await expect(picker.getByRole('option').locator('.dd-txt')).toHaveText([lang === 'de' ? '1 Satz' : '1 set', 'Best of 3', 'Best of 5']);
       for (const option of await picker.getByRole('option').all()) await fits(option);
       await picker.getByRole('option', { name: 'Best of 5', exact: true }).click();
       await expect(combo).toContainText('Best of 5');
