@@ -163,7 +163,7 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
     });
     const combo = page.locator('#t-sets [role=combobox]');
     await combo.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
-    await combo.click();
+    await combo.focus(); await combo.press('Enter');
     await expect(combo).toHaveAttribute('aria-expanded', 'true');
     await expect(combo).toBeFocused();
     if (way === 'pad B') await tap(page, 1); else await page.keyboard.press('Escape');
