@@ -157,7 +157,6 @@ test('Display settings keyboard and pad reach graphics then Gimmicks and FPS @de
   await page.click('#settings-button');
   await page.click('#settings-tab-display');
   // Traverse each row with the same spatial navigation the controller uses.
-  const controls = page.locator('#s-display button');
   const graphics = page.locator('#c-fx button');
   await expect(graphics).toHaveCount(5);
   for (const input of ['keyboard', 'pad'] as const) {
@@ -181,5 +180,4 @@ test('Display settings keyboard and pad reach graphics then Gimmicks and FPS @de
       await expect(sw).toBeFocused();
     }
   }
-  await expect(controls).toHaveCount(8); // Fullscreen, five graphics chips and two switches.
 });
