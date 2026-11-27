@@ -33,16 +33,72 @@ const measure = (frame: ReturnType<Page['frameLocator']>): Promise<Facts[]> => f
 }));
 
 for (const id of ['quests-daily-in-progress-mobile', 'quests-daily-claimable-mobile', 'quests-weekly-credited-mobile', 'quests-custom-long']) {
-  test(`desktop: every quest is one 36px line: ${id}`, async ({ page }) => {
+  test(`desktop: every quest is one line: ${id}`, async ({ page }) => {
     const facts = await measure(await open(page, id, '1280x800'));
     expect(facts.length).toBeGreaterThan(0);
     for (const f of facts) {
-      expect(f.line, f.text).toBe(36);
+      // #1575: the 36px line of #1128, scaled by 1.3 at 1280px.
+      expect(f.line, f.text).toBeCloseTo(36 * 1.3, 0);
       // Sub-pixel layout can move a centre by up to 1px; more means a part has left the line.
       expect(f.spread).toBeLessThanOrEqual(1);
       expect(f.under, 'progress stays on the line').toBe(false);
       expect(f.outside).toBe(false);
       expect(f.hidden).toBe('true');
+    }
+  });
+}
+
+// #1575: from 1280px the quest screen grows its lines with the viewport: 1.3 times the phone size at 1280px, up to 1.6 times at 1920px and wider.
+type Scale = { name: number; count: number; bar: number; gold: number; help: number; tab: number; reset: number; width: number };
+const scaleOf = (frame: ReturnType<Page['frameLocator']>): Promise<Scale> => frame.locator('#m-quests-screen').evaluate(card => {
+  const font = (s: string) => parseFloat(getComputedStyle(card.querySelector(s)!).fontSize), height = (s: string) => card.querySelector(s)!.getBoundingClientRect().height;
+  return { name: font('.quest-name'), count: font('.quest-count'), bar: height('.quest-progress'), gold: font('.quest-gold'), help: height('.quest-help .helpbtn'), tab: font('[data-quest-tabs] [role=tab]'), reset: font('.quest-reset'), width: card.closest('.cardwrap')!.getBoundingClientRect().width };
+});
+// Today's sizes (the phone and small desktop size): name 15px, numbers 12.5px, bar 6px, gold 13px, help button 32px, tabs 15px, reset line 13px.
+const BASE: Scale = { name: 15, count: 12.5, bar: 6, gold: 13, help: 32, tab: 15, reset: 13, width: 720 };
+test('desktop: the quest screen scales its rows with the viewport up to 1920px', async ({ page }) => {
+  await page.setViewportSize({ width: 2700, height: 1600 });
+  const at: Record<string, Scale> = {};
+  for (const viewport of ['1280x800', '1920x1080', '2560x1440']) at[viewport] = await scaleOf(await open(page, 'quests-daily-in-progress-mobile', viewport));
+  for (const key of ['name', 'count', 'bar', 'gold', 'help', 'reset'] as const) {
+    expect(at['1280x800']![key], `${key} at 1280px is clearly larger than today`).toBeGreaterThanOrEqual(BASE[key] * 1.25);
+    expect(at['1920x1080']![key], `${key} grows from 1280px to 1920px`).toBeGreaterThan(at['1280x800']![key]);
+    expect(at['2560x1440']![key], `${key} stops growing at 1920px`).toBeCloseTo(at['1920x1080']![key], 1);
+  }
+  expect(at['1920x1080']!.name, 'name at the limit').toBeCloseTo(24, 1);
+  // The tabs keep the shared control size of the achievement popup (quests.spec.ts compares the two).
+  for (const viewport of Object.keys(at)) expect(at[viewport]!.tab, `tabs at ${viewport}`).toBe(BASE.tab);
+  expect(at['1920x1080']!.width, 'the card grows with the rows').toBeGreaterThan(at['1280x800']!.width);
+});
+test('small desktop 900x600 keeps today\'s sizes', async ({ page }) => {
+  const at = await scaleOf(await open(page, 'quests-daily-in-progress-mobile', '900x600'));
+  for (const key of ['name', 'count', 'bar', 'gold', 'help', 'tab', 'reset'] as const) expect(at[key], key).toBeCloseTo(BASE[key], 1);
+});
+
+// #1575 AC-4: at the smallest and the largest desktop size the tabs and the longest regular and Custom-rules names fit in every language.
+for (const viewport of ['1280x800', '1920x1080']) {
+  test(`desktop ${viewport}: tabs and long names fit in all 8 languages`, async ({ page }) => {
+    await page.setViewportSize({ width: 2100, height: 1300 });
+    for (const locale of LANGS) {
+      for (const id of ['quests-normal-names', 'quests-custom-long']) {
+        const frame = await open(page, id, viewport, locale);
+        for (const f of await measure(frame)) {
+          expect(f.outside, `${locale} ${id}: ${f.text}`).toBe(false);
+          expect(f.spread, `${locale} ${id}: ${f.text} stays on its line`).toBeLessThanOrEqual(1);
+          expect(f.under, `${locale} ${id}: progress stays on the line`).toBe(false);
+          // As on phones (#1377): a long name wraps to two lines, then shrinks to 12px, and only then ends in the ellipsis.
+          expect(f.lines, `${locale} ${id}: ${f.text}`).toBeLessThanOrEqual(2);
+          if (id === 'quests-normal-names') expect(f.clipped, `${locale}: ${f.text} is cut at ${f.font}px`).toBe(false);
+          else if (f.clipped) expect(f.font, `${locale} ${id}: ${f.text} cut before it shrank`).toBe(12);
+        }
+        const tabs = await frame.locator('#m-quests-screen [data-quest-tabs] [role=tab]').evaluateAll(els => els.map(el => {
+          const range = document.createRange(); range.selectNodeContents(el);
+          const row = el.closest('.tabrow')!.getBoundingClientRect(), card = el.closest('.cv')!.getBoundingClientRect(), box = el.getBoundingClientRect();
+          return { text: el.textContent, fits: el.scrollWidth <= el.clientWidth && range.getBoundingClientRect().width <= box.width + 0.25, inside: box.left >= row.left - 0.5 && box.right <= row.right + 0.5 && row.left >= card.left && row.right <= card.right };
+        }));
+        expect(tabs, `${locale} ${id}`).toHaveLength(2);
+        for (const tab of tabs) expect(tab, `${locale} ${id}`).toMatchObject({ fits: true, inside: true });
+      }
     }
   });
 }
