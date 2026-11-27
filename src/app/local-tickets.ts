@@ -1,9 +1,9 @@
 import type { MatchDeclared, MatchSubmission, TournamentFormat, TournamentRegistration } from '@wobble/shared/protocol';
-import { encodeInputBody } from '../storage/input-body';
 import { samePlayRules, type GameMode, type RuleInputs } from '../config/rules';
 import { isTicketMode, type MatchTicketEnd, type MatchTicketGrant, type TicketMode } from '../game/session';
 import type { SeatLog, SeatTimers, TicketClient } from './online/match-ticket';
 import { createTicketIssuer, LOCAL_BACKOFF, type TicketFailure } from './ticket-issuer';
+import { matchSubmission, registrationOutcome, uploadOutcome } from './match-upload';
 
 /**
  * Server tickets for local matches against a bot, between two players and in a tournament (#1346 slices 1 and 3, shadow). A
@@ -154,11 +154,12 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   }
   async function upload(end: MatchTicketEnd, t: Taken | undefined): Promise<void> {
     if (!client || end.frames.length === 0) return;
-    const submission: MatchSubmission = { length: end.frames.length, body: encodeInputBody(end.frames), checksum: end.checksum >>> 0 };
+    const submission = matchSubmission(end);
     const reply = await client.submit(end.id, submission);
     if (!reply.ok) {
+      // A stored log (`ticket-used`) and a final refusal are only logged: this module never reads a verdict later.
       log.warn(`match ticket ${end.id}: log upload failed (${reply.error ?? reply.status})`);
-      if (reply.status === 0 || reply.status === 429 || reply.status >= 500) handOver(end, submission, t);
+      if (uploadOutcome(reply) === 'transient') handOver(end, submission, t);
       return;
     }
     const v = reply.body;
@@ -173,7 +174,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     for (let attempt = 0; ; attempt++) {
       const reply = await c.register(reg);
       if (reply.ok) { log.info(`tournament registration: ${reply.body.status}`); return; }
-      if (!(reply.status === 0 || reply.status === 409 || reply.status === 429 || reply.status >= 500)) { log.warn(`tournament registration: refused (${reply.error ?? reply.status})`); return; }
+      if (registrationOutcome(reply) === 'final') { log.warn(`tournament registration: refused (${reply.error ?? reply.status})`); return; }
       if (attempt >= REGISTER_RETRY_MS.length) { log.warn(`tournament registration: given up (${reply.error ?? reply.status})`); return; }
       await wait(REGISTER_RETRY_MS[attempt]);
     }

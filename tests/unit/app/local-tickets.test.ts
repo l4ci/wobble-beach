@@ -395,8 +395,9 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     await r.tickets.flush();
     return r;
   }
-  it.each([[0, 'network'], [503, 'busy'], [500, null], [429, 'too-many']])('status %s hands the log to unsent once per profile side, with the account of the take', async (status, error) => {
-    const r = await finished(async () => ({ ok: false, status, error, reason: null, retryAfterMs: null }));
+  // Which replies are transient is tested at the classifier (match-upload.test.ts); this is the wiring of one.
+  it('a transient failure hands the log to unsent once per profile side, with the account of the take', async () => {
+    const r = await finished(async () => ({ ok: false, status: 503, error: 'busy', reason: null, retryAfterMs: null }));
     expect(r.unsent).toHaveBeenCalledTimes(2);
     expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'acc-a', ticketId: 't1', profileId: 'p0', side: 0, expiresAt: 1, submission: expect.objectContaining({ length: 1, checksum: 7 }) }));
     expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'p1', side: 1 }));
@@ -503,18 +504,15 @@ describe('tournament registration (#1346 AC-7)', () => {
     await done;
     expect(r.registrations).toHaveLength(4);
   });
-  it('a refusal (422) or a bad request (400) is final; network, 5xx and 429 retry', async () => {
-    for (const status of [422, 400]) {
-      const r = rig({ register: async () => ({ ok: false as const, status, error: 'refused', reason: null, retryAfterMs: null }) });
-      await r.tickets.register(reg);
-      expect(r.registrations, String(status)).toHaveLength(1);
-    }
-    for (const status of [0, 503, 429]) {
-      let n = 0;
-      const r = rig({ register: async () => n++ === 0 ? { ok: false as const, status, error: 'x', reason: null, retryAfterMs: null } : { ok: true as const, status: 200, body: { status: 'already' as const } } });
-      const done = r.tickets.register(reg); await tick(); r.timers.fire(); await done;
-      expect(r.registrations, String(status)).toHaveLength(2);
-    }
+  // Which replies retry is tested at the classifier (match-upload.test.ts); this is the wiring of a final and a transient one.
+  it('a refusal is final; a transient failure retries', async () => {
+    const refused = rig({ register: async () => ({ ok: false as const, status: 422, error: 'refused', reason: null, retryAfterMs: null }) });
+    await refused.tickets.register(reg);
+    expect(refused.registrations).toHaveLength(1);
+    let n = 0;
+    const busy = rig({ register: async () => n++ === 0 ? { ok: false as const, status: 503, error: 'x', reason: null, retryAfterMs: null } : { ok: true as const, status: 200, body: { status: 'already' as const } } });
+    const done = busy.tickets.register(reg); await tick(); busy.timers.fire(); await done;
+    expect(busy.registrations).toHaveLength(2);
   });
   it('waits for the uploads in flight before it sends', async () => {
     let release: () => void = () => {};
