@@ -1,6 +1,6 @@
 import { ACH, ownedCounts } from '../data/achievements';
 import type { CosmeticSet } from '../data/cosmetic-sets';
-import { achTier, achTierGold, claimAchievement as payAchievement, mutateWithUnlocks, type AchievementUnlock } from '../profile/achievements';
+import { achTier, achTierGold, claimAchievement as payAchievement, claimGoldBetween, mutateWithUnlocks, type AchievementUnlock } from '../profile/achievements';
 import { buy, buySet as buySetParts, buyStatus, setBuyStatus, type BuyStatus } from '../profile/shop';
 import type { Profile, ProfileStats } from '../config/types';
 import type { QuestState } from '../config/quests';
@@ -153,17 +153,24 @@ function serverAdapter(svc: ServerEconomy, d: EconomyPortDeps): Adapter {
       return shop(p, setBuyStatus(server.p, server.st, set, itemSeasons()), () => svc.command({ kind: 'set', profileId: p.id, setId: set.id }),
         res => ('items' in res.reply ? res.reply.items : []), set.items);   // refused `owned`: the server owns every part
     },
-    /** One command per open tier, in order; stops at the first tier the server did not book. */
+    /**
+     * One command per open paid tier, in order; stops at the first tier the server did not book. A gold-free tier sends
+     * nothing (the server books it as `unpaid`, which would stop the claim) and is recorded like a paid one, as a local claim
+     * records it (#1617). With no open tier paying gold nothing is asked or recorded, as locally.
+     */
     async claimTier(p, id, rewardTier) {
       const ac = ACH.find(a => a.id === id);
       if (!ac) return NONE;
-      const st = d.stats(p), reached = Math.min(achTier(ac, st, ownedCounts(p.inventory)), rewardTier ?? ac.tiers.length);
+      const st = d.stats(p), from = st.achClaims?.[id] ?? 0;
+      const reached = Math.min(achTier(ac, st, ownedCounts(p.inventory)), rewardTier ?? ac.tiers.length);
+      if (claimGoldBetween(id, from, reached) <= 0) return NONE;
       let gold = 0, stopped: NotBooked | undefined;
-      for (let tier = (st.achClaims?.[id] ?? 0) + 1; tier <= reached; tier++) {
-        if (achTierGold(ac, tier) <= 0) continue;
-        const res = await svc.command({ kind: 'achievement', profileId: p.id, id, tier });
-        if (res.kind === 'ok') gold += 'gold' in res.reply ? res.reply.gold : 0;
-        else if (!refusedClaimed(res)) { stopped = res; break; }
+      for (let tier = from + 1; tier <= reached; tier++) {
+        if (achTierGold(ac, tier) > 0) {
+          const res = await svc.command({ kind: 'achievement', profileId: p.id, id, tier });
+          if (res.kind === 'ok') gold += 'gold' in res.reply ? res.reply.gold : 0;
+          else if (!refusedClaimed(res)) { stopped = res; break; }
+        }
         st.achClaims = { ...st.achClaims, [id]: tier };
         d.saveStats(p.id);
       }
