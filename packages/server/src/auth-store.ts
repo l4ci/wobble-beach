@@ -1,7 +1,7 @@
 import type { AdminStats } from '@wobble/shared';
 import { adminAccountPage, compareAdminAccounts, type AdminAccountCursor } from './admin-accounts';
 import type { AdminAccounts } from '@wobble/shared';
-import { inWindow } from './admin-store';
+import { inWindow, seriesStart, utcDay } from './admin-store';
 import { randomUUID } from 'node:crypto';
 import type { AccountProof } from './account-save-store';
 import { AccountSaveError } from './account-save-store';
@@ -34,6 +34,10 @@ export interface Activity { lastOnline:number; previousVisit:number|null }
 export interface AuthStore {
  accountsPage(cursor:AdminAccountCursor|null):Promise<Omit<AdminAccounts,'asOf'>>;
  stats(now:number):Promise<AdminStats['accounts']>;
+ /** Activations per UTC day of the admin series up to `now`; days without one and unknown creation dates are absent. */
+ accountsPerDay(now:number):Promise<Array<{day:string;accounts:number}>>;
+ /** Memory adapter only: where the account list takes its device counts from. */
+ bindDeviceCounts?(count:(accountId:string)=>number):void;
  isSessionLive?(hash:string,accountId:string,now:number):boolean;
  memoryDeletion?:MemoryDeletionAuth;
  issue(grant:LoginGrant,now:number):Promise<void>;
@@ -57,6 +61,7 @@ export function memoryAuthStore():AuthStore {
  const deletionGrants=new Map<string,{accountId:string;sessionHash:string;epoch:number;expiresAt:number}>();
  const redeemed=new Map<string,{requestHash:string;accountId:string;sessionHash:string;until:number}>();
  const lastOnline=new Map<string,number>();const previousVisit=new Map<string,number>();const fenced=new Set<string>();let pending:Promise<void>|undefined;
+ let deviceCount=(_accountId:string):number=>0;
  const accountOf=(id:string)=>[...accounts.values()].find(a=>a.accountId===id&&activated.has(id));
  const live=(hash:string,id:string,now:number)=>{const s=sessions.get(hash);return !!s&&s.accountId===id&&s.idleAt>now&&s.absoluteAt>now&&!!accountOf(id)&&!fenced.has(id);};
  function cleanup(now:number):void {
@@ -87,14 +92,21 @@ export function memoryAuthStore():AuthStore {
  };
  return {
   memoryDeletion,isSessionLive:live,
+  bindDeviceCounts(count){deviceCount=count;},
   async accountsPage(cursor){
    if(pending)await pending;
    const rows=[...activated].filter(id=>!fenced.has(id)).map(accountId=>({accountId,lastOnlineAt:lastOnline.has(accountId)?new Date(lastOnline.get(accountId)!).toISOString():null}));
-   return adminAccountPage(rows.filter(row=>!cursor||compareAdminAccounts(row,cursor)>0).sort(compareAdminAccounts));
+   const page=adminAccountPage(rows.filter(row=>!cursor||compareAdminAccounts(row,cursor)>0).sort(compareAdminAccounts));
+   return {...page,accounts:page.accounts.map(a=>({...a,deviceCount:deviceCount(a.accountId)}))};
   },
   async stats(now){
    const dates=[...activated].filter(id=>!fenced.has(id)).map(id=>createdAt.get(id));
    return {total:dates.length,new7Days:dates.filter(at=>at!==undefined&&inWindow(at,now,7)).length,new30Days:dates.filter(at=>at!==undefined&&inWindow(at,now,30)).length,unknownCreatedAt:dates.filter(at=>at===undefined).length};
+  },
+  async accountsPerDay(now){
+   const days=new Map<string,number>();
+   for(const id of activated){const at=createdAt.get(id);if(fenced.has(id)||at===undefined||at<seriesStart(now)||at>now)continue;days.set(utcDay(at),(days.get(utcDay(at))??0)+1);}
+   return [...days].map(([day,accounts])=>({day,accounts}));
   },
   async accountByEmail(email){const a=accounts.get(email);return a&&activated.has(a.accountId)?{...a}:null;},
   async issue(g,now){

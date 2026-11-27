@@ -70,3 +70,29 @@ it('995 postgres pages known and unknown timestamps consistently and skips delet
   const page = await auth.accountsPage(null);
   expect(page.accounts.map(a => a.accountId)).not.toContain(rows[0]!.accountId);
 });
+
+it('1631 postgres counts new accounts and devices per UTC day and linked devices per account', async () => {
+  const store = pgStore(pool), auth = pgAuthStore(pool);
+  const midnight = Date.UTC(2026, 10, 3), first = midnight - 29 * DAY;
+  const owner = await activate(auth, 'today', midnight);
+  await activate(auth, 'yesterday', midnight - 1);
+  await activate(auth, 'before', first - 1);
+  await pool.query("INSERT INTO accounts(email,created_at) VALUES('historical@example.com',NULL)");
+  const device = async (hash: string, at: number, accountId: string | null) => {
+    const id = await store.createDevice(hash);
+    await pool.query('UPDATE devices SET created_at=$2,account_id=$3 WHERE id=$1', [id, new Date(at), accountId]);
+  };
+  await device('linked', midnight, owner.accountId);
+  await device('revoked', midnight, owner.accountId);
+  await device('guest', midnight - 1, null);
+  await device('old', first - 1, null);
+  await pool.query("INSERT INTO revoked_device_tokens VALUES('revoked')");
+  expect((await auth.accountsPerDay(NOW)).sort((a, b) => a.day.localeCompare(b.day))).toEqual([{ day: '2026-11-02', accounts: 1 }, { day: '2026-11-03', accounts: 1 }]);
+  expect((await store.admin.devicesPerDay(NOW)).sort((a, b) => a.day.localeCompare(b.day))).toEqual([{ day: '2026-11-02', devices: 1, guestDevices: 1 }, { day: '2026-11-03', devices: 1, guestDevices: 0 }]);
+  const counts = (await auth.accountsPage(null)).accounts.map(a => a.deviceCount);
+  expect(counts.reduce((n, c) => n + c!, 0)).toBe(1);
+  expect((await auth.accountsPage(null)).accounts.find(a => a.accountId === owner.accountId)!.deviceCount).toBe(1);
+  await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])', [owner.accountId]);
+  expect(await auth.accountsPerDay(NOW)).toEqual([{ day: '2026-11-02', accounts: 1 }]);
+  expect((await store.admin.devicesPerDay(NOW)).map(d => d.day)).toEqual(['2026-11-02']);
+});
