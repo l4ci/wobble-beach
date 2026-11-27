@@ -88,7 +88,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     const n = tour.players.length;
     if (!el.hidden) $('m-title').textContent = t('menu.tsetup.title');
     $('t-head').textContent = t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' });
-    dropdown($('t-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }].map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => s.setsMode = v, { labelledBy: 't-sets-label' });
+    dropdown($('t-sets'), ([{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }] as const).map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => s.setsMode = v, { labelledBy: 't-sets-label' });
     chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v);
     chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => tour.format = v);
     const box = $('t-players'); box.innerHTML = '';
