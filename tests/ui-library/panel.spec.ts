@@ -383,10 +383,12 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
         columns: Math.abs(create.top - join.top) < 1 ? 2 : 1,
         setsDropdowns: root.querySelectorAll('#ol-sets [role=combobox]').length,
         setsChips: root.querySelectorAll('#ol-sets .chip').length,
+        defaultScroll: root.scrollHeight - root.clientHeight,
         overflow: document.body.scrollWidth > innerWidth };
     });
     console.log(`LOBBY-MEASURE ${viewport} ${daytime} ${JSON.stringify(facts)}`);
     expect(facts.viewport).toEqual([width, height]);
+    expect(facts.defaultScroll, 'default room cards fit without scrolling').toBe(0);
     expect(facts.codeHeight).toBe(32);
     expect(facts.columns).toBe(width >= 640 ? 2 : 1);
     expect(facts.setsDropdowns).toBe(1);
