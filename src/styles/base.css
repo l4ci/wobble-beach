@@ -12,7 +12,7 @@
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
   :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:32px;--ctl-gap:8px;--ctl-font:15px}
   /* Panel tokens (#1112): the beach board every card screen sits on, from docs/design/2026-11-15-overlay-game-feel.html. */
-  :root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615;--motion-panel:200ms}
+  :root{--card-max-height:760px;--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615;--motion-panel:200ms}
   #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden;overflow:clip}
   /* A match started from the match-setup card leaves that card shown in the router; the hidden menu must still beat the card rule below (#1441). */
   #menu.hidden,#menu.hidden:has(.cv:not([hidden])){display:none}
@@ -30,6 +30,11 @@
   .cardwrap{display:none}
   .cardwrap,.board{position:relative;flex-direction:column;box-sizing:border-box;width:min(720px,100%);max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - var(--panel-top,36px) - 12px - env(safe-area-inset-bottom)));color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);padding:30px 0 0;font-size:16px;box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32)}
   .cardwrap.wide{width:min(980px,100%)}
+  /* Desktop upper bound (#1626): on a tall desktop window a menu card stops at --card-max-height and its body scrolls. Phones and tablets
+     (narrow, portrait or coarse pointer) keep the window-relative limit; the game boards (.board) keep theirs. */
+  @media (min-width:900px) and (orientation:landscape) and (pointer:fine){
+    .cardwrap{max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - var(--panel-top,36px) - 12px - env(safe-area-inset-bottom)),var(--card-max-height))}
+  }
   /* One open and close transition for panels (#1116, docs/design/2026-11-15-overlay-game-feel.html): fade plus a 14px lift and 4% scale in 200ms.
      Opening runs when the panel is displayed; between two card screens it stays displayed and does not replay. Closing plays on the real panel (ui/panel-close.ts), so the screen behind takes input at once. The wardrobe side panel keeps its own layout and skips both. */
   .cardwrap,.board{animation:panel-fade var(--motion-panel) ease backwards,panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
