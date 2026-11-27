@@ -18,13 +18,15 @@ import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { createPersistence } from '../../../src/app/persistence';
-import { createProfileService, type ProfileServiceDeps } from '../../../src/app/profile-service';
+import { createProfileService } from '../../../src/app/profile-service';
 import { createEconomyService } from '../../../src/app/economy-service';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { writeEconomyCache, readEconomyCache, readEconomyCommands } from '../../../src/storage/account-economy';
 import { toast } from '../../../src/ui/components/toast';
 import { t } from '../../../src/i18n';
 import { economyApi, economyRig, fetchVia, type Held } from './economy-rig';
+import { economyPortOf } from './support/economy-port';
+import type { ServerEconomy } from '../../../src/app/economy-port';
 
 const CAP = 'cap:rot', CAP_PRICE = 60, WITCH = 'witchhat';
 const hostRng = seededRng(1);
@@ -36,11 +38,12 @@ const memory = (): KeyValueStore => {
   const map = new Map<string, string>();
   return { get: k => map.get(k) ?? null, set: (k, v) => { map.set(k, v); }, remove: k => { map.delete(k); } };
 };
-const serviceWith = (economy?: ProfileServiceDeps['economy']) => createProfileService({
+/** The profile service; `server`: the server's economy as the account wiring connects it, absent for a guest. */
+const serviceWith = (server?: ServerEconomy) => createProfileService({
   host: { app, repo, applyColors: vi.fn(), twoHumans: () => G.twoHumans(app) },
   persistence: { reportSave: persistence.reportSave, saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf },
   quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), quests: { claim: vi.fn(async () => 0) } },
-  ...(economy ? { economy } : {}),
+  economy: economyPortOf({ S, persistence, server }),
 });
 const draft = { name: 'Shopper', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<ReturnType<typeof serviceWith>['createProfile']>[0];
 const titles = () => vi.mocked(toast).mock.calls.map(([c]) => (typeof c === 'string' ? c : c.title));
@@ -69,10 +72,7 @@ async function live(over: { economyLive?: boolean; serverGold?: number; quoteVer
     session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => undefined, pending: () => 0,
   });
   await economy.refresh(p.id);
-  const service = serviceWith({
-    live: id => economy.live(id), mode: id => economy.mode(id), command: cmd => economy.command(cmd),
-    view: id => { const v = economy.view(id); return v ? { gold: v.gold, owned: v.owned } : null; },
-  });
+  const service = serviceWith(economy);
   S.profile = p;
   vi.mocked(toast).mockClear();
   return { r, a, p, st, economy, service, kv };
@@ -258,7 +258,7 @@ describe('local mode stays synchronous', () => {
           session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => undefined, pending: () => 0,
         });
         await economy.refresh(p.id);
-        service = serviceWith({ live: id => economy.live(id), mode: id => economy.mode(id), command: cmd => economy.command(cmd), view: () => null });
+        service = serviceWith(economy);
       }
       const bought = service.buyItem(CAP);
       expect(bought, 'expected a plain boolean').toBe(true);
