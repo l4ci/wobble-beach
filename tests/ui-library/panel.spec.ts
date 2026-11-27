@@ -282,66 +282,85 @@ test('online lobby preserves the one-line room action with zero insets #1562', a
   expect(layout.joinBottom, 'code card remains in the viewport').toBeLessThanOrEqual(layout.viewport);
 });
 
-// #1560: measured browser-tab viewport, with bars visible; the inset is a native env() override.
-test('home #1560: Duo browser landscape bar fits its buttons and normal spacing', async ({ page, context }, info) => {
-  await page.setViewportSize({ width: 871, height: 553 });
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 34, left: 0 } });
-  await page.addInitScript(() => {
-    const actions: string[] = [];
-    Reflect.set(window, '__homeActions', actions);
-    window.addEventListener('message', event => {
-      if (event.data?.channel === 'wb-ui-library' && event.data.type === 'event') actions.push(event.data.event.name);
+test.describe('home bottom bar touch geometry', () => {
+  test.use({ hasTouch: true });
+
+  // #1560 / #1611: measured Duo viewports use native env() overrides; other sizes pin the existing bar geometry.
+  for (const { name, width, height, inset, state, barHeight, sideHeight, goHeight } of [
+    { name: 'Duo browser landscape', width: 871, height: 553, inset: 34, state: 'duo-browser-landscape', barHeight: 90, sideHeight: 48, goHeight: 62 },
+    { name: 'Duo home landscape', width: 867, height: 669, inset: 34, state: 'duo-home-landscape', barHeight: 90, sideHeight: 48, goHeight: 62 },
+    { name: 'phone portrait', width: 390, height: 844, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 78 },
+    { name: 'phone landscape', width: 844, height: 390, inset: 0, state: 'profile-active', barHeight: 56, sideHeight: 48, goHeight: 62 },
+    { name: 'tablet portrait', width: 768, height: 1024, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 78 },
+    { name: 'desktop', width: 1280, height: 800, inset: 0, state: 'profile-active', barHeight: 80, sideHeight: 66, goHeight: 94 },
+  ]) {
+    test(`home #1611: ${name} bar fits its buttons and normal spacing`, async ({ page, context }, info) => {
+      await page.setViewportSize({ width, height });
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: inset, left: 0 } });
+      await page.addInitScript(() => {
+        const actions: string[] = [];
+        Reflect.set(window, '__homeActions', actions);
+        window.addEventListener('message', event => {
+          if (event.data?.channel === 'wb-ui-library' && event.data.type === 'event') actions.push(event.data.event.name);
+        });
+      });
+      await openVerifiedFrame(page, 'home-profile', state);
+      await page.evaluate(async () => {
+        await Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished));
+      });
+      const facts = await page.locator('.home-nav').evaluate(nav => {
+        const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, left: r.left, right: r.right, width: r.width }; };
+        const buttons = [...nav.querySelectorAll('button')].map(el => ({ id: el.id, ...box(el),
+          hit: el.contains(document.elementFromPoint(el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2, el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2)),
+          label: box(el.querySelector('.nav-label') ?? el.querySelector('span:last-child')!),
+          labelFits: [...el.querySelectorAll<HTMLElement>('.nav-label')].every(label => label.scrollWidth <= label.clientWidth),
+        }));
+        const css = getComputedStyle(nav);
+        return { viewport: [innerWidth, innerHeight], bar: box(nav), bottomInset: parseFloat(css.paddingBottom), buttons,
+          sideHeight: Math.max(...buttons.filter(b => b.id !== 'm-playbig').map(b => b.height)) };
+      });
+      console.log('HOME #1611', name, JSON.stringify(facts));
+      await info.attach('duo-bar-metrics', { body: JSON.stringify(facts, null, 2), contentType: 'application/json' });
+      await info.attach('home-preview', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+      expect(facts.viewport).toEqual([width, height]);
+      expect(facts.bottomInset).toBe(inset);
+      expect(facts.bar.bottom).toBe(height - (width > 900 ? 24 : 0));
+      expect(facts.buttons).toHaveLength(5);
+      for (const b of facts.buttons) {
+        expect(b.height, `${b.id} tap height`).toBeGreaterThanOrEqual(44);
+        expect(b.width, `${b.id} tap width`).toBeGreaterThanOrEqual(44);
+        expect(b.hit, `${b.id} receives a tap`).toBe(true);
+        expect(b.labelFits, `${b.id} label is not truncated`).toBe(true);
+        expect(b.top).toBeGreaterThanOrEqual(0);
+        expect(b.bottom, `${b.id} clears bottom inset`).toBeLessThanOrEqual(height - facts.bottomInset);
+        expect(b.label.top, `${b.id} label top`).toBeGreaterThanOrEqual(b.top);
+        expect(b.label.bottom, `${b.id} label bottom`).toBeLessThanOrEqual(b.bottom);
+        expect(b.label.left).toBeGreaterThanOrEqual(b.left);
+        expect(b.label.right).toBeLessThanOrEqual(b.right);
+      }
+      for (const id of ['m-inv1', 'm-shop1', 'm-quests', 'm-ach1', 'm-playbig']) await page.locator(`#${id}`).tap();
+      await expect.poll(() => page.evaluate(() => Reflect.get(window, '__homeActions'))).toEqual(expect.arrayContaining([
+        'inventory.open', 'shop.open', 'quests.show', 'stats.show', 'screens.modeSelect.render',
+      ]));
+      // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset.
+      expect(facts.bar.height, 'bar including the measured safe area').toBe(barHeight);
+      expect(facts.sideHeight).toBe(sideHeight);
+      expect(facts.buttons.find(b => b.id === 'm-playbig')!.height).toBe(goHeight);
+      if (inset) expect(facts.bar.height, 'compact content plus normal spacing and inset').toBeLessThanOrEqual(48 + 8 + inset);
     });
-  });
-  await openVerifiedFrame(page, 'home-profile', 'duo-browser-landscape');
-  await page.evaluate(async () => {
-    await Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished));
-  });
-  const facts = await page.locator('.home-nav').evaluate(nav => {
-    const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, left: r.left, right: r.right, width: r.width }; };
-    const buttons = [...nav.querySelectorAll('button')].map(el => ({ id: el.id, ...box(el),
-      hit: el.contains(document.elementFromPoint(el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2, el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2)),
-      label: box(el.querySelector('.nav-label') ?? el.querySelector('span:last-child')!),
-      labelFits: [...el.querySelectorAll<HTMLElement>('.nav-label')].every(label => label.scrollWidth <= label.clientWidth),
-    }));
-    const css = getComputedStyle(nav);
-    return { viewport: [innerWidth, innerHeight], bar: box(nav), bottomInset: parseFloat(css.paddingBottom), buttons,
-      sideHeight: Math.max(...buttons.filter(b => b.id !== 'm-playbig').map(b => b.height)) };
-  });
-  console.log('HOME #1560', JSON.stringify(facts));
-  await info.attach('duo-bar-metrics', { body: JSON.stringify(facts, null, 2), contentType: 'application/json' });
-  expect(facts.viewport).toEqual([871, 553]);
-  expect(facts.bottomInset).toBe(34);
-  expect(facts.bar.bottom).toBe(553);
-  // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset.
-  expect(facts.bar.height, 'compact bar including the measured safe area').toBeLessThanOrEqual(48 + 8 + facts.bottomInset);
-  expect(facts.buttons).toHaveLength(5);
-  for (const b of facts.buttons) {
-    expect(b.height, `${b.id} tap height`).toBeGreaterThanOrEqual(44);
-    expect(b.width, `${b.id} tap width`).toBeGreaterThanOrEqual(44);
-    expect(b.hit, `${b.id} receives a tap`).toBe(true);
-    expect(b.labelFits, `${b.id} label is not truncated`).toBe(true);
-    expect(b.top).toBeGreaterThanOrEqual(0);
-    expect(b.bottom, `${b.id} clears bottom inset`).toBeLessThanOrEqual(553 - facts.bottomInset);
-    expect(b.label.top, `${b.id} label top`).toBeGreaterThanOrEqual(b.top);
-    expect(b.label.bottom, `${b.id} label bottom`).toBeLessThanOrEqual(b.bottom);
-    expect(b.label.left).toBeGreaterThanOrEqual(b.left);
-    expect(b.label.right).toBeLessThanOrEqual(b.right);
   }
-  for (const id of ['m-inv1', 'm-shop1', 'm-quests', 'm-ach1', 'm-playbig']) await page.locator(`#${id}`).click();
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, '__homeActions'))).toEqual(expect.arrayContaining([
-    'inventory.open', 'shop.open', 'quests.show', 'stats.show', 'screens.modeSelect.render',
-  ]));
-});
 
 
-test('home #1560: the measured browser viewport is selectable in the catalog', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=home-profile&viewport=871x553');
-  await expect(page.locator('#viewport')).toHaveValue('871x553');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-  await expect(page.locator('#states')).toContainText('duo-browser-landscape');
-  const frame = page.frameLocator('iframe[title="Production UI preview"]');
-  expect(await frame.locator('body').evaluate(() => [innerWidth, innerHeight])).toEqual([871, 553]);
+  for (const [viewport, state] of [['871x553', 'duo-browser-landscape'], ['867x669', 'duo-home-landscape']]) {
+    test(`home #1611: the measured ${viewport} viewport is selectable in the catalog`, async ({ page }) => {
+      await page.goto(`/tools/ui-library/index.html?case=home-profile&viewport=${viewport}`);
+      await expect(page.locator('#viewport')).toHaveValue(viewport);
+      await expect(page.locator('#preview-state')).toHaveText('Rendered');
+      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+      await expect(page.locator('#states')).toContainText(state);
+      const frame = page.frameLocator('iframe[title="Production UI preview"]');
+      expect(await frame.locator('body').evaluate(() => [innerWidth, innerHeight])).toEqual(viewport.split('x').map(Number));
+    });
+  }
 });
