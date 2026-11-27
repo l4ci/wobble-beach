@@ -21,6 +21,16 @@ export const CUSTOM_DEFAULT: CustomRules = { on: false, speed: 1, sets: 1, point
 export function customDiffers(r: CustomRules): boolean {
   return (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).some(k => k !== 'on' && r[k] !== CUSTOM_DEFAULT[k]);
 }
+/** The rule fields a match plays by, as rule inputs and the server's ticket rules both carry them. */
+export type PlayRules = Pick<RuleInputs, 'custom' | 'turbo' | 'setsMode'>;
+/**
+ * True when `a` and `b` play by the same rules: turbo, sets mode and every custom field (`Object.is`, so -0 and NaN count as
+ * values). The one rule comparison of tickets and the handshake (#1599): a new rule field is compared here or nowhere.
+ */
+export function samePlayRules(a: PlayRules, b: PlayRules): boolean {
+  return a.turbo === b.turbo && a.setsMode === b.setsMode
+    && (Object.keys(a.custom) as (keyof CustomRules)[]).every(k => Object.is(a.custom[k], b.custom[k]));
+}
 /** Quick match: normal speed, one set, no custom mode. */
 export const QUICK_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
 

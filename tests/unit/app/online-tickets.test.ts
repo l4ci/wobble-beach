@@ -120,6 +120,19 @@ describe('host: the ticket comes before hello', () => {
     expect(tickets.issue).toHaveBeenCalledTimes(2);
   });
 
+  it('#1599 AC-1: an issue that does not answer is aborted at its deadline; hello goes out without a ticket', async () => {
+    const signals: AbortSignal[] = [];
+    const tickets = fakeTickets({ issue: vi.fn((_req: unknown, o?: { signal?: AbortSignal }) => { if (o?.signal) signals.push(o.signal); return new Promise<Reply<MatchTicket>>(() => {}); }) }), t = setup(tickets);
+    const link = await hostLinked(t);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]!.aborted).toBe(false);
+    expect(helloOf(link)).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(signals[0]!.aborted).toBe(true);
+    expect(helloOf(link)).toBeDefined();
+    expect(helloOf(link)).not.toHaveProperty('ticket');
+  });
+
   it('a signed-out host never asks: hello as before', async () => {
     const tickets = fakeTickets({ usable: vi.fn(() => false) }), t = setup(tickets);
     const hello = helloOf(await hostLinked(t));
@@ -162,7 +175,7 @@ describe('guest: joins before welcome', () => {
     let answer!: (r: Reply<MatchTicket>) => void;
     const tickets = fakeTickets({ join: vi.fn(() => new Promise<Reply<MatchTicket>>(resolve => { answer = resolve; })) }), t = setup(tickets);
     const link = await guestHello(t, { ticket: 'T1' });
-    expect(tickets.join).toHaveBeenCalledWith('T1', expect.objectContaining({ declared: expect.any(Object) }));
+    expect(tickets.join).toHaveBeenCalledWith('T1', expect.objectContaining({ declared: expect.any(Object) }), { signal: expect.any(AbortSignal) });
     expect(link.channel.sent.some(m => m.t === 'welcome')).toBe(false);
     answer(ok(ticket(1)));
     await flush();
@@ -214,11 +227,14 @@ describe('guest: joins before welcome', () => {
     expect(t.log.warn).toHaveBeenCalled();
   });
 
-  it('a join that never answers lets welcome go out after its deadline', async () => {
-    const tickets = fakeTickets({ join: vi.fn(() => new Promise<Reply<MatchTicket>>(() => {})) }), t = setup(tickets);
+  it('a join that never answers is aborted and lets welcome go out after its deadline', async () => {
+    const signals: AbortSignal[] = [];
+    const tickets = fakeTickets({ join: vi.fn((_id: string, _req: unknown, o?: { signal?: AbortSignal }) => { if (o?.signal) signals.push(o.signal); return new Promise<Reply<MatchTicket>>(() => {}); }) }), t = setup(tickets);
     const link = await guestHello(t, { ticket: 'T1' });
     expect(link.channel.sent.some(m => m.t === 'welcome')).toBe(false);
+    expect(signals).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(3_000);
+    expect(signals[0]!.aborted).toBe(true);
     expect(link.channel.sent.some(m => m.t === 'welcome')).toBe(true);
   });
 

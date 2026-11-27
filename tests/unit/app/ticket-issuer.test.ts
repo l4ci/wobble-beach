@@ -1,0 +1,177 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { MatchTicket } from '@wobble/shared/protocol';
+import { CUSTOM_DEFAULT, samePlayRules, type CustomRules, type RuleInputs } from '../../../src/config/rules';
+import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
+import { failure } from './ticket-reply';
+import { createTicketIssuer, joinFits, LOCAL_BACKOFF, ONLINE_BACKOFF, ticketFits, ticketRequest, type BackoffRule, type TicketAsk } from '../../../src/app/ticket-issuer';
+import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
+
+// #1599: the one issuer of online and local tickets. Deadline, backoff, request body and reply check are tested here, with a
+// fake clock and the in-memory `TicketClient`; the services keep only their wiring tests.
+
+const DECLARED = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-27', weekly: '2026-11-23' } };
+const DECLARED_1 = { ...DECLARED, loadout: { ...DECLARED.loadout, color: 'Blau' } };
+const RULES: RuleInputs = { mode: 'bot', turbo: false, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
+const ONLINE: TicketAsk = { mode: 'online', rules: { ...RULES, mode: 'online', setsMode: 1 }, declared: DECLARED };
+const BOT: TicketAsk = { mode: 'bot', rules: RULES, level: 2, initialFrame: 77, declared: DECLARED, profiles: ['p0', null], declared1: null };
+
+const ticketOf = (ask: TicketAsk, over: Partial<MatchTicket> = {}): MatchTicket => ({
+  id: 't1', side: 0, mode: ask.mode, seed: 42, initialFrame: ask.mode === 'online' ? 0 : ask.initialFrame, version: CANONICAL_VERSION, expiresAt: 1, declared: DECLARED,
+  rules: { mode: ask.mode, turbo: ask.rules.turbo, setsMode: ask.rules.setsMode, level: ask.mode === 'online' ? 1 : ask.level, custom: { ...ask.rules.custom } }, ...over,
+});
+
+/** Timers the test runs by hand, with the clock they advance. */
+function fakeClock(): SeatTimers & { now(): number; advance(ms: number): void } {
+  let now = 1000, next = 0;
+  const due = new Map<number, { at: number; fn: () => void }>();
+  return {
+    now: () => now,
+    set(fn, ms) { due.set(++next, { at: now + ms, fn }); return next; },
+    clear(h) { due.delete(h as number); },
+    advance(ms) { now += ms; for (const [h, t] of [...due]) if (t.at <= now) { due.delete(h); t.fn(); } },
+  };
+}
+
+function rig(opts: { backsOff?: BackoffRule; reply?: () => Promise<Reply<MatchTicket>>; usable?: boolean } = {}) {
+  const clock = fakeClock(), signals: AbortSignal[] = [];
+  const answer = (signal?: AbortSignal) => { if (signal) signals.push(signal); return opts.reply?.() ?? Promise.resolve<Reply<MatchTicket>>({ ok: true, status: 201, body: ticketOf(BOT) }); };
+  const client: TicketClient = {
+    usable: () => opts.usable ?? true,
+    issue: vi.fn((_req, o) => answer(o?.signal)),
+    join: vi.fn((_id, _req, o) => answer(o?.signal)),
+    bracket: vi.fn((req, o) => { if (o?.signal) signals.push(o.signal); return opts.reply ? opts.reply() as never : Promise.resolve({ ok: true as const, status: 201, body: { bracketId: 'br-1', ...req } }); }),
+    rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), register: vi.fn(),
+  };
+  const issuer = createTicketIssuer({ client, now: clock.now, timers: clock, deadlineMs: 1500, backsOff: opts.backsOff ?? LOCAL_BACKOFF });
+  return { clock, client, issuer, signals };
+}
+const never = () => new Promise<Reply<MatchTicket>>(() => {});
+
+describe('one deadline that aborts the request (AC-1)', () => {
+  it('a ticket request past its deadline is aborted and counts as no answer, offline, in online and local mode', async () => {
+    for (const ask of [ONLINE, BOT]) {
+      const r = rig({ reply: never });
+      const got = r.issuer.issue(ask);
+      r.clock.advance(1499);
+      expect(r.signals[0]!.aborted, ask.mode).toBe(false);
+      r.clock.advance(1);
+      expect(r.signals[0]!.aborted, ask.mode).toBe(true);
+      expect(await got).toEqual({ kind: 'failed', failure: { why: 'no answer in time', status: 0, offline: true } });
+    }
+  });
+
+  it('the join and the bracket request are aborted the same way', async () => {
+    const r = rig({ reply: never });
+    const joined = r.issuer.join({ version: CANONICAL_VERSION, declared: DECLARED }, { id: 't1', seed: 42, rules: ONLINE.rules });
+    const bracket = r.issuer.bracket({ format: 'single', players: 4 });
+    r.clock.advance(1500);
+    expect(r.signals.map(s => s.aborted)).toEqual([true, true]);
+    expect(await joined).toMatchObject({ kind: 'failed', failure: { why: 'no answer in time' } });
+    expect(await bracket).toMatchObject({ ok: false, failure: { why: 'no answer in time' } });
+  });
+
+  it('an answer in time clears the deadline: nothing is aborted later', async () => {
+    const r = rig();
+    expect(await r.issuer.issue(BOT)).toMatchObject({ kind: 'issued', ticket: { id: 't1' } });
+    r.clock.advance(5000);
+    expect(r.signals[0]!.aborted).toBe(false);
+  });
+
+  it('a rejected or throwing request is a failure, never a rejection', async () => {
+    const r = rig({ reply: () => Promise.reject(new Error('offline')) });
+    expect(await r.issuer.issue(BOT)).toEqual({ kind: 'failed', failure: { why: 'offline', status: 0, offline: true } });
+    const t = rig({ reply: () => { throw new Error('boom'); } });
+    expect(await t.issuer.issue(BOT)).toMatchObject({ kind: 'failed', failure: { why: 'boom', offline: true } });
+  });
+
+  it('only no answer, a network error and a throw count as offline; a refusal or a signed-out seat does not', async () => {
+    for (const [status, error, offline] of [[0, 'network', true], [0, 'signed-out', false], [500, 'internal', false], [429, 'too-many-tickets', false], [400, 'unknown-profile', false], [404, 'not-found', false]] as const) {
+      const r = rig({ reply: async () => failure(status, error) });
+      expect(await r.issuer.issue(BOT), `${status} ${error}`).toEqual({ kind: 'failed', failure: { why: error, status, offline } });
+    }
+  });
+});
+
+describe('the backoff rule of each mode (AC-2)', () => {
+  const FAILURES: [string, () => Promise<Reply<MatchTicket>>][] = [
+    ['404', async () => failure(404, 'not-found')], ['500', async () => failure(500, 'internal')], ['429', async () => failure(429, 'too-many-tickets')],
+    ['400', async () => failure(400, 'unknown-profile')], ['network', async () => failure(0, 'network')], ['throw', () => Promise.reject(new Error('x'))], ['timeout', never],
+  ];
+  const backedOff = async (backsOff: BackoffRule, reply: () => Promise<Reply<MatchTicket>>): Promise<boolean> => {
+    const r = rig({ backsOff, reply });
+    const got = r.issuer.issue(BOT); r.clock.advance(1500); await got;
+    const off = !r.issuer.wanted();
+    r.clock.advance(TICKETS_OFF_MS);
+    expect(r.issuer.wanted()).toBe(true);
+    return off;
+  };
+
+  it('online backs off only when the routes are off (404); local backs off on every failure', async () => {
+    for (const [name, reply] of FAILURES) {
+      expect(await backedOff(ONLINE_BACKOFF, reply), `online ${name}`).toBe(name === '404');
+      expect(await backedOff(LOCAL_BACKOFF, reply), `local ${name}`).toBe(true);
+    }
+  });
+
+  it('a ticket that differs from the request and a failed join never back off; a failed bracket does', async () => {
+    const differs = rig({ reply: async () => ({ ok: true, status: 201, body: ticketOf(BOT, { side: 1 }) }) });
+    expect((await differs.issuer.issue(BOT)).kind).toBe('differs');
+    expect(differs.issuer.wanted()).toBe(true);
+    const join = rig({ reply: async () => failure(404, 'not-found') });
+    await join.issuer.join({ version: CANONICAL_VERSION, declared: DECLARED }, { id: 't1', seed: 42, rules: ONLINE.rules });
+    expect(join.issuer.wanted()).toBe(true);
+    await join.issuer.bracket({ format: 'single', players: 4 });
+    expect(join.issuer.wanted()).toBe(false);
+  });
+
+  it('a failure on the way to a request counts by the same rule; a seat that cannot call is never wanted', () => {
+    const r = rig(), online = rig({ backsOff: ONLINE_BACKOFF });
+    r.issuer.failed({ why: 'no profile', status: 0, offline: true }); online.issuer.failed({ why: 'no profile', status: 0, offline: true });
+    expect(r.issuer.wanted()).toBe(false);
+    expect(online.issuer.wanted()).toBe(true);
+    expect(rig({ usable: false }).issuer.wanted()).toBe(false);
+  });
+});
+
+describe('the request and its reply check', () => {
+  it('builds the body of each mode: online without level and frame, a bot with its profile, 2p and tournament with both sides', () => {
+    expect(ticketRequest(ONLINE)).toEqual({ version: CANONICAL_VERSION, declared: DECLARED, mode: 'online', rules: { mode: 'online', turbo: false, setsMode: 1, custom: CUSTOM_DEFAULT } });
+    const local = { version: CANONICAL_VERSION, declared: DECLARED, level: 2, initialFrame: 77 };
+    expect(ticketRequest(BOT)).toEqual({ ...local, mode: 'bot', rules: { mode: 'bot', turbo: false, setsMode: 3, custom: CUSTOM_DEFAULT }, profileId: 'p0' });
+    expect(ticketRequest({ ...BOT, profiles: [null, null] })).not.toHaveProperty('profileId');
+    const two: TicketAsk = { ...BOT, mode: '2p', profiles: ['p0', 'p1'], declared1: DECLARED_1, bracketId: 'br-9' };
+    expect(ticketRequest(two)).toEqual({ ...local, mode: '2p', rules: { mode: '2p', turbo: false, setsMode: 3, custom: CUSTOM_DEFAULT }, profiles: ['p0', 'p1'], declared1: DECLARED_1 });
+    expect(ticketRequest({ ...two, mode: 'tournament', profiles: ['p0', null], declared1: null })).toMatchObject({ mode: 'tournament', profiles: ['p0', null], bracketId: 'br-9' });
+    expect(ticketRequest({ ...two, mode: 'tournament', profiles: ['p0', null], declared1: null })).not.toHaveProperty('declared1');
+  });
+
+  it('a reply fits its request only on side 0 with its mode, frame, rules and (local) level', () => {
+    for (const ask of [ONLINE, BOT]) expect(ticketFits(ticketOf(ask), ask), ask.mode).toBe(true);
+    expect(ticketFits(ticketOf(ONLINE, { initialFrame: 5 }), ONLINE)).toBe(false);
+    expect(ticketFits(ticketOf(ONLINE, { rules: { ...ticketOf(ONLINE).rules, level: 9 } }), ONLINE)).toBe(true);   // online names no level
+    for (const over of [{ side: 1 as const }, { mode: '2p' as const }, { initialFrame: 78 }, { rules: { ...ticketOf(BOT).rules, level: 3 } }, { rules: { ...ticketOf(BOT).rules, turbo: true } }]) {
+      expect(ticketFits(ticketOf(BOT, over), BOT), JSON.stringify(over)).toBe(false);
+    }
+  });
+
+  it('a joined ticket fits only the host\'s hello: side 1, online, frame 0, its id, seed and rules', () => {
+    const e = { id: 't1', seed: 42, rules: ONLINE.rules }, joined = ticketOf(ONLINE, { side: 1 });
+    expect(joinFits(joined, e)).toBe(true);
+    for (const t of [{ ...joined, id: 't2' }, { ...joined, side: 0 as const }, { ...joined, seed: 43 }, { ...joined, initialFrame: 1 }, { ...joined, rules: { ...joined.rules, setsMode: 3 as const } }]) expect(joinFits(t, e)).toBe(false);
+  });
+});
+
+describe('one rule equality for tickets and the handshake (AC-3)', () => {
+  it('every custom field, turbo and the sets mode count; -0 and NaN compare as values', () => {
+    const base = { turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } };
+    expect(samePlayRules(base, { ...base, custom: { ...CUSTOM_DEFAULT } })).toBe(true);
+    for (const k of Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]) {
+      const v = CUSTOM_DEFAULT[k];
+      expect(samePlayRules(base, { ...base, custom: { ...CUSTOM_DEFAULT, [k]: typeof v === 'boolean' ? !v : v + 1 } }), k).toBe(false);
+    }
+    expect(samePlayRules(base, { ...base, turbo: true })).toBe(false);
+    expect(samePlayRules(base, { ...base, setsMode: 3 })).toBe(false);
+    expect(samePlayRules({ ...base, custom: { ...CUSTOM_DEFAULT, speed: 0 } }, { ...base, custom: { ...CUSTOM_DEFAULT, speed: -0 } })).toBe(false);
+    expect(samePlayRules({ ...base, custom: { ...CUSTOM_DEFAULT, speed: NaN } }, { ...base, custom: { ...CUSTOM_DEFAULT, speed: NaN } })).toBe(true);
+  });
+});
