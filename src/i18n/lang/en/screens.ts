@@ -86,6 +86,7 @@ export const enScreens = {
   'screens.slot.detachTip': 'Play without a profile – no stats',
   'screens.slot.attach': 'Link profile',
   'screens.slot.remove': '✕ Remove',
+  'screens.slot.removePlayer': 'Remove',
 
   // ----- onboarding -----
   'screens.onboard.welcome': 'Welcome! What should we call you?',

@@ -82,6 +82,7 @@ export const trScreens = {
   "screens.slot.detachTip": "Profilsiz oyna – istatistik yok",
   "screens.slot.attach": "Profil bağla",
   "screens.slot.remove": "✕ Kaldır",
+  'screens.slot.removePlayer': 'Kaldır',
   "screens.onboard.welcome": "Hoş geldin! Sana ne diyelim?",
   "screens.onboard.namePlaceholder": "Adın",
   "screens.onboard.note": "Profilin her zaman Oyuncu 1. İstatistikler ve başarılar ona yazılır. Yerelde oynayabilir ya da isteğe bağlı bir e-posta hesabı bağlayabilirsin; yerel kopyalar korunur.",

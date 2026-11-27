@@ -82,6 +82,7 @@ export const frScreens = {
   "screens.slot.detachTip": "Jouer sans profil : aucune statistique",
   "screens.slot.attach": "Lier un profil",
   "screens.slot.remove": "✕ Retirer",
+  'screens.slot.removePlayer': 'Retirer',
   "screens.onboard.welcome": "Bienvenue ! Comment on t’appelle ?",
   "screens.onboard.namePlaceholder": "Ton nom",
   "screens.onboard.note": "Ton profil est toujours le joueur 1. Statistiques et succès lui sont associés. Joue en local ou lie un compte e-mail si tu veux ; les copies locales sont conservées.",

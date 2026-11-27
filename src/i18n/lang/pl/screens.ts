@@ -86,6 +86,7 @@ export const plScreens = {
   'screens.slot.detachTip': "Graj bez profilu – bez statystyk",
   'screens.slot.attach': "Przypisz profil",
   'screens.slot.remove': "✕ Usuń",
+  'screens.slot.removePlayer': 'Usuń',
 
   // ----- onboarding -----
   'screens.onboard.welcome': "Witaj! Jak mamy cię nazywać?",
