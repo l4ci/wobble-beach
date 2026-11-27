@@ -1,10 +1,50 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
 
 async function open(page: Page, state = 'supported', locale = 'en', size = '1280x800') {
   await page.goto(`/tools/ui-library/index.html?case=weekly-event-${state}&locale=${locale}&viewport=${size}&verify=off`);
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   return page.frameLocator('iframe[title="Production UI preview"]');
 }
+
+test('weekly event difficulty chips expose the chosen level and keep keyboard focus and selection on reopen', async ({ page }) => {
+  const frame = await open(page);
+  const group = frame.getByRole('group', { name: 'Bot difficulty' });
+  const choices = group.getByRole('button');
+  await expect(choices).toHaveCount(3);
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await choices.nth(0).focus();
+  await page.keyboard.press('Space');
+  await expect(choices.nth(0)).toBeFocused();
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Tab');
+  await expect(choices.nth(1)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(choices.nth(2)).toBeFocused();
+  await expect(choices.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await frame.locator('#weekly-event-toggle').click();
+  await expect(choices.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(group.locator('.chip.on')).toHaveCount(1);
+});
+
+test('weekly event keeps a pressed chip label stable across a foreground refresh', async ({ page }) => {
+  const frame = await open(page);
+  const chip = frame.locator('.event-body .chip[value="0"]');
+  await chip.hover();
+  await page.mouse.down();
+  // WebKit can cancel a tap if its pressed text node is replaced before release.
+  const labelKept = await chip.evaluate(el => {
+    const label = el.firstChild;
+    window.__weeklyEventFixture!.refresh();
+    return el.firstChild === label;
+  });
+  await page.mouse.up();
+  expect(labelKept, 'unchanged text survives the pending press').toBe(true);
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+});
 
 test('weekly event canonical cases render and verify all declared admission states', async ({ page }) => {
   for (const state of ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch']) {
@@ -15,16 +55,26 @@ test('weekly event canonical cases render and verify all declared admission stat
   }
 });
 
+test('weekly event library opens each chosen difficulty directly', async ({ page }) => {
+  for (const level of [0, 1, 2]) {
+    await openVerifiedFrame(page, 'weekly-event-supported', `difficulty-${level}`);
+    await expect(page.locator(`.event-body .chip[value="${level}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.event-body .chip.on')).toHaveCount(1);
+  }
+});
+
 test('weekly event emits all bot levels and exact online snapshot without saving settings', async ({ page }) => {
   const frame = await open(page);
   await expect(frame.locator('#weekly-event-quick')).toBeEnabled();
   const reopen = async () => { if (await frame.locator('#weekly-event-details').isHidden()) await frame.locator('#weekly-event-toggle').click(); await expect(frame.locator('#weekly-event-quick')).toBeEnabled(); };   // a start button closes the popup
   for (const level of ['0', '1', '2']) {
     await reopen();
-    await frame.locator(`input[value="${level}"]`).check();
+    await frame.locator(`.event-body .chip[value="${level}"]`).click();
     await frame.locator('#weekly-event-bot').click();
     await expect(page.locator('#events')).toContainText('event.bot');
     await expect(page.locator('#events')).toContainText(`"level":${level}`);
+    await reopen();
+    await expect(frame.locator(`.event-body .chip[value="${level}"]`)).toHaveAttribute('aria-pressed', 'true');
   }
   await reopen();
   await frame.locator('#weekly-event-quick').click();
@@ -75,6 +125,16 @@ test('weekly event popup fits desktop, portrait and landscape in DE/EN and keeps
     });
     expect(facts.inside, `${locale} ${size}`).toBe(true);
     expect(facts.controls.every(height => height >= 32)).toBe(true);
+    const chipTops = await frame.locator('.event-body .chip').evaluateAll(chips => chips.map(chip => chip.getBoundingClientRect().top));
+    expect(chipTops.every(top => Math.abs(top - chipTops[0]) < 1), `${locale} ${size}: all difficulty chips fit one row`).toBe(true);
+    for (const control of await frame.locator('.event-body .chip, .event-close, .event-foot button:visible').all()) {
+      await control.scrollIntoViewIfNeeded();
+      await expect(control).toBeInViewport({ ratio: 1 });
+      expect(await control.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), `${locale} ${size}: control hit target`).toBe(true);
+    }
     // Escape closes and gives the focus back to the banner; Enter and Space open it again.
     await page.keyboard.press('Escape');
     await expect(pop).toBeHidden();

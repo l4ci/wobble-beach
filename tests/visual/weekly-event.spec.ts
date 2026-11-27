@@ -24,7 +24,8 @@ for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses
   await page.click('#weekly-event-toggle');
   await expect(page.locator('[data-event-status]')).toContainText('server update required');
   await expect(page.locator('#weekly-event-quick')).toBeDisabled();
-  await page.locator(`input[name="event-level"][value="${level}"]`).check();
+  await page.locator(`.event-body .chip[value="${level}"]`).click();
+  expect(await page.evaluate(() => localStorage.getItem('bv.settings'))).toBe(settings);
   await page.click('#weekly-event-bot');
   await expect(page).toHaveURL(/#\/match\/bot$/);
   await expect.poll(() => page.evaluate(() => window.__wbDebug?.online.world().phase)).toMatch(/countdown|serve|play/);

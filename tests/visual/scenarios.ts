@@ -475,6 +475,22 @@ const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
 export const SCENARIOS: Scenario[] = [
   ...headerScenarios,
   ...pauseCustomScenarios,
+  ...(['desktop', 'portrait', 'landscape'] as const).map((size, level): Scenario => ({
+    name: `event-popup-${size}`, preset: 'player', viewport: size === 'desktop' ? 'desktop' : 'mobile', compare: 'ref',
+    async run(page) {
+      await page.routeWebSocket('**/api/signal', socket => {
+        socket.onMessage(() => socket.send(JSON.stringify({ t: 'error', code: 'bad-request' })));
+      });
+      if (size !== 'desktop') await setViewport(page, size === 'portrait' ? { width: 320, height: 568 } : { width: 844, height: 390 });
+      await openModes(page);
+      await click(page, '#weekly-event-toggle');
+      await expect(page.locator('[data-event-status]')).toHaveText('Online nicht verfügbar oder Server-Update nötig. Bot bleibt verfügbar.');
+      await click(page, `.event-body .chip[value="${level}"]`);
+      await expect(page.locator(`.event-body .chip[value="${level}"]`)).toHaveAttribute('aria-pressed', 'true');
+      await page.mouse.move(0, 0);
+      await page.addStyleTag({ content: '#m-sub :is(.modebtn, .online-card) { opacity: 1; transform: none; }' });
+    },
+  })),
   ...(['desktop', 'mobile'] as const).flatMap(viewport => ([false, true].map((confirm): Scenario => ({
     name: `replay-list${confirm ? '-confirm' : ''}-${viewport}`, preset: 'player', viewport, compare: 'ref',
     async run(page) {
