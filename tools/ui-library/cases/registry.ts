@@ -1,3 +1,5 @@
+import { decl } from './registry.decl';
+export { order } from './registry.decl';
 import type { LibraryCase, StateExpectation } from '../types';
 import { specimen } from '../scaffold';
 import { ACHIEVEMENTS, BALLS, COLORS, COUNTRIES, DEVICES, HAIR_TINTS, ITEMS } from '../obligations';
@@ -24,9 +26,9 @@ function caption(element: Element | undefined, id: string): void {
 
 export const registry: LibraryCase[] = [
   {
-    ...meta, id: 'registry-colors', title: 'Registry · colours', description: `Every colour in COLORS as the production swatch chip used by setup, profile and tournament. ${NOTE}`,
+    ...meta, ...decl('registry-colors'), title: 'Registry · colours', description: `Every colour in COLORS as the production swatch chip used by setup, profile and tournament. ${NOTE}`,
     sources: [{ file: 'src/data/colors.ts', symbol: 'COLORS / PALETTES / ColorName' }, { file: 'src/ui/components/color-options.ts', symbol: 'colorOptions' }],
-    states: [...COLORS], obligations: ['Random and taken colour states are shown by chips-colors; per-context colour constraints belong to the setup cases.'],
+     obligations: ['Random and taken colour states are shown by chips-colors; per-context colour constraints belong to the setup cases.'],
     capabilities: 'Production chips() with the swatch colours from the registry.', expectations: COLORS.map(member),
     async mount({ card }) {
       const [{ chips }, { COLOR_NAMES, COLORS: LIVE, colorLabel }] = await Promise.all([import('../../../src/ui/components/chips'), import('../../../src/data/colors')]);
@@ -37,9 +39,9 @@ export const registry: LibraryCase[] = [
     },
   },
   {
-    ...meta, id: 'registry-balls', title: 'Registry · balls', description: `Every ball id with its production thumbnail, including the present's round wrapped body and bow. ${NOTE}`,
+    ...meta, ...decl('registry-balls'), title: 'Registry · balls', description: `Every ball id with its production thumbnail, including the present's round wrapped body and bow. ${NOTE}`,
     sources: [{ file: 'src/config/balls.ts', symbol: 'BALL_IDS' }, { file: 'src/data/balls.ts', symbol: 'BALL_ITEMS' }, { file: 'src/render/ball-styles.ts', symbol: 'ballThumb' }],
-    states: [...BALLS], obligations: ['The ball in play and the menu ball are canvas compositions and not part of this frame.'], capabilities: 'Production ball thumbnail renderer.', expectations: BALLS.map(member),
+     obligations: ['The ball in play and the menu ball are canvas compositions and not part of this frame.'], capabilities: 'Production ball thumbnail renderer.', expectations: BALLS.map(member),
     async mount({ card }) {
       const [{ BALL_ITEMS }, { BALL_STYLES, ballThumb }, { itemLabel }] = await Promise.all([
         import('../../../src/data/balls'), import('../../../src/render/ball-styles'), import('../../../src/ui/screens/shop'),
@@ -54,10 +56,10 @@ export const registry: LibraryCase[] = [
     },
   },
   {
-    ...meta, id: 'registry-items', title: 'Registry · wardrobe items and hair tints', group: 'Controls', owners: ['registry'],
+    ...meta, ...decl('registry-items'), title: 'Registry · wardrobe items and hair tints', group: 'Controls', owners: ['registry'],
     description: `Every ITEMS id (literal heads plus the flatMap/spread producers) and the hair tint variants. ${NOTE} Producers are listed as computed-producers because the AST cannot enumerate them.`,
     sources: [{ file: 'src/data/items.ts', symbol: 'ITEMS / FREE_ITEMS' }, { file: 'src/data/colors.ts', symbol: 'HAIR_TINTS / HAIR_BASE' }, { file: 'src/ui/screens/shop.ts', symbol: 'itemLabel' }],
-    states: [...ITEMS, 'computed-producers', 'hair-tint:base', ...HAIR_TINTS.map(tint => `hair-tint:${tint}`)],
+
     obligations: ['Item thumbnails use the skin renderer inside the wardrobe case; here each item is a labelled tile with its tint.'],
     capabilities: 'Live ITEMS registry and production labels.',
     expectations: [
@@ -85,9 +87,9 @@ export const registry: LibraryCase[] = [
     },
   },
   {
-    ...meta, id: 'registry-countries', title: 'Registry · countries', description: `The production country select with every flag option. ${NOTE}`,
+    ...meta, ...decl('registry-countries'), title: 'Registry · countries', description: `The production country select with every flag option. ${NOTE}`,
     sources: [{ file: 'src/data/countries.ts', symbol: 'COUNTRY_CODES' }, { file: 'src/ui/screens/profile.ts', symbol: 'renderCountrySelect' }],
-    states: [...COUNTRIES], obligations: ['Country shown beside names in HUD and online lobby is a composition shown by the online and canvas cases.'], capabilities: 'Native select with plain country names; the drawn flag of the selected country previews beside it.', expectations: COUNTRIES.map(member),
+     obligations: ['Country shown beside names in HUD and online lobby is a composition shown by the online and canvas cases.'], capabilities: 'Native select with plain country names; the drawn flag of the selected country previews beside it.', expectations: COUNTRIES.map(member),
     async mount({ card }) {
       const [{ renderCountrySelect, showFlagPreview }, { COUNTRY_CODES }] = await Promise.all([import('../../../src/ui/screens/profile'), import('../../../src/data/countries')]);
       const root = specimen(card, 'COUNTRY_CODES');
@@ -100,9 +102,9 @@ export const registry: LibraryCase[] = [
     },
   },
   {
-    ...meta, id: 'registry-achievements', title: 'Registry · achievements', description: `All 37 achievement glyphs, including hidden achievements. The six new drawings come first, beside the existing ball and medal for comparison. ${NOTE}`,
+    ...meta, ...decl('registry-achievements'), title: 'Registry · achievements', description: `All 37 achievement glyphs, including hidden achievements. The six new drawings come first, beside the existing ball and medal for comparison. ${NOTE}`,
     sources: [{ file: 'src/data/achievements.ts', symbol: 'ACH' }, { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph', selector: '.ach-glyph' }],
-    states: [...ACHIEVEMENTS], obligations: ['Tiers, locked, hidden and progress states render in profile-achievements from stats.'], capabilities: 'Live ACH registry.', expectations: ACHIEVEMENTS.map(member),
+     obligations: ['Tiers, locked, hidden and progress states render in profile-achievements from stats.'], capabilities: 'Live ACH registry.', expectations: ACHIEVEMENTS.map(member),
     async mount({ card }) {
       const [{ ACH }, { achievementGlyph }] = await Promise.all([import('../../../src/data/achievements'), import('../../../src/ui/components/achievement-icons')]);
       const root = specimen(card, 'ACH');
@@ -119,9 +121,9 @@ export const registry: LibraryCase[] = [
     },
   },
   {
-    ...meta, id: 'registry-devices', title: 'Registry · input devices', description: `Every input device in INPUT_ORDER as the production chip label. ${NOTE}`,
+    ...meta, ...decl('registry-devices'), title: 'Registry · input devices', description: `Every input device in INPUT_ORDER as the production chip label. ${NOTE}`,
     sources: [{ file: 'src/profile/input-selection.ts', symbol: 'INPUT_ORDER' }, { file: 'src/ui/labels.ts', symbol: 'DEV_LABEL' }, { file: 'src/ui/components/device-icons.ts', symbol: 'deviceIcon' }],
-    states: [...DEVICES], obligations: ['Availability per device (fine/coarse/tilt/gamepad) is shown by the setup, onboarding and settings cases.'], capabilities: 'Production chips() and labels.', expectations: DEVICES.map(member),
+     obligations: ['Availability per device (fine/coarse/tilt/gamepad) is shown by the setup, onboarding and settings cases.'], capabilities: 'Production chips() and labels.', expectations: DEVICES.map(member),
     async mount({ card }) {
       const [{ chips }, { INPUT_ORDER }, { DEV_LABEL }, { deviceIcon }] = await Promise.all([import('../../../src/ui/components/chips'), import('../../../src/profile/input-selection'), import('../../../src/ui/labels'), import('../../../src/ui/components/device-icons')]);
       const root = specimen(card, 'INPUT_ORDER');
@@ -131,3 +133,6 @@ export const registry: LibraryCase[] = [
     },
   },
 ];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = registry;

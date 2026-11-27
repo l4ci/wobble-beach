@@ -1,27 +1,12 @@
-import { fullscreenCases } from './cases/fullscreen';
-import { iconSet } from './cases/icon-set';
-import { iconInkComparison } from './cases/icon-ink-comparison';
-import { questCases } from './cases/quests';
-import { weeklyEvents } from './cases/weekly-event';
-import { iconTooltip } from './cases/icon-tooltip';
-import { controls } from './cases/controls';
-import { menu } from './cases/menu';
-import { canvas } from './cases/canvas';
-import { foundations } from './cases/foundations';
-import { feedback } from './cases/feedback';
-import { screens } from './cases/screens';
-import { profileCases } from './cases/profile';
-import { stats } from './cases/stats';
-import { registry } from './cases/registry';
-import { accountAdmin } from './cases/account';
-import { leaderboardCases } from './cases/leaderboard';
-import { replays } from './cases/replays';
-import { online } from './cases/online';
-import { chrome } from './cases/chrome';
-import { legal } from './cases/legal';
+import type { LibraryCase } from './types';
 
 /** A declared case is an executable example, never a completeness badge for its source owner. */
-export const cases = [...fullscreenCases, ...questCases, ...weeklyEvents, ...foundations, ...controls, iconTooltip, ...registry, iconSet, iconInkComparison, ...feedback, ...screens, ...profileCases, ...stats, ...accountAdmin, ...leaderboardCases, ...replays, ...online, ...chrome, ...menu, ...canvas, ...legal];
+const groups = Object.entries(import.meta.glob<{ order: number; catalogCases: readonly LibraryCase[] }>(['./cases/*.ts', '!./cases/*.decl.ts'], { eager: true }));
+for (const [path, group] of groups) {
+  if (!Number.isFinite(group.order) || !Array.isArray(group.catalogCases)) throw new Error(`UI-library case group ${path} needs numeric order and catalogCases exports`);
+}
+if (new Set(groups.map(([, group]) => group.order)).size !== groups.length) throw new Error('Two UI-library case groups share an order');
+export const cases = groups.map(([, group]) => group).sort((a, b) => a.order - b.order).flatMap(group => group.catalogCases);
 export const findCase = (id: string | null) => cases.find(item => item.id === id);
 
 /** This protects only the original tracer set, not exhaustive production source coverage. */

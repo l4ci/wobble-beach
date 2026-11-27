@@ -1,3 +1,5 @@
+import { decl } from './menu.decl';
+export { order } from './menu.decl';
 import type { LibraryCase, StateExpectation } from '../types';
 import { COMPLETE_LANGS, LANGUAGES, languageLabel } from '../../../src/i18n/registry';
 import { t } from '../../../src/i18n';
@@ -11,7 +13,7 @@ import { specimen } from '../scaffold';
 const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
 
 const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin', 'eight-languages', 'locale-review', 'purist'] as const).map(variant => ({
-  id: `settings-${variant}`, title: `Settings · ${variant}`, group: 'Screens',
+  ...decl(`settings-${variant}`), title: `Settings · ${variant}`, group: 'Screens',
   description: (variant === 'eight-languages' ? 'Eight registered language names in the real Settings dropdown; this is now the real public set; the fixture selection stays in the frame and does not switch the page language. ' : variant === 'locale-review' ? 'Review any complete catalogue: select a language in the catalog toolbar and compare desktop and phone sizes. The Settings dropdown uses fixture-only options. ' : '') + 'Production view + fixture ports. Real Settings template, handlers and router; changes stay in this frame. Inspect the existing title, row labels, action button, inputs, keyboard icons and settings cog in their owning composition.',
   sources: [
     { file: 'src/ui/screens/settings.ts', symbol: 'mountSettings / SETTINGS_DEF', selector: '.ptitle / .rl / .actions / #c-devs' },
@@ -21,12 +23,12 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     { file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '#settings-legal' },
     { file: 'src/ui/screens/settings-bindings.ts', symbol: 'mountSettingsBindings', selector: '#settings-bindings' },
   ],
-  owners: ['m-settings'], states: variant === 'default' ? [variant, ...TAB_STATES.map(([state]) => state), 'purist-help', 'tab-input-bindings'] : [variant],
+  owners: ['m-settings'],
   expectations: variant === 'default' ? [
     { state: variant, selector: '#m-settings #settings-tab-general[aria-selected=true]', role: 'tab' },
     { state: variant, selector: '#m-settings #s-general:not([hidden]) #c-purist button', absent: '#s-input:not([hidden])' },
     { state: variant, selector: '#m-settings #s-general #settings-version:not(:empty)' }, { state: variant, selector: '#m-settings #s-general #r-admin[hidden]' },
-    { state: variant, selector: '#m-settings #s-general #settings-legal a[target="_blank"]', role: 'link' },   // imprint and privacy (#1378)
+    { state: variant, selector: '#m-settings #s-general #settings-legal a[target="_blank"]', role: 'link' }, // imprint and privacy (#1378)
     ...TAB_STATES.map(([state, tab]): StateExpectation => ({ state, selector: `#m-settings #settings-tab-${tab}[aria-selected=true]`, role: 'tab', act: () => (document.getElementById(`settings-tab-${tab}`) as HTMLButtonElement).click() })),
     ...TAB_STATES.map(([state, tab, probe]): StateExpectation => ({ state, selector: `#m-settings #s-${tab}:not([hidden]) ${probe}`, absent: '#s-general:not([hidden])' })),
     // The Purist help floats over the card (#1234): open on the General tab, not clipped by the scrolling card.
@@ -106,7 +108,7 @@ const BINDING_STATES = [
 ] as const;
 
 const settingsInputBindings: LibraryCase = {
-  id: 'settings-input-bindings', group: 'Controls', presentation: 'atom', owners: ['m-settings'], cellHeight: 420,
+  ...decl('settings-input-bindings'), group: 'Controls', presentation: 'atom', owners: ['m-settings'], cellHeight: 420,
   title: 'Settings · input bindings · every state',
   description: 'Real mountBindingEditor() from the production factory and controls.css, one frame per state; the game shows it in Settings → Input (case settings-default, state tab-input-bindings) with the real owner. The fixture holds the model and answers the editor actions: a row starts capture, Cancel, Swap and Reset change the fixture model and redraw. States: '
     + BINDING_STATES.map(([state, note]) => `${state} (${note})`).join('; ') + '.',
@@ -115,7 +117,7 @@ const settingsInputBindings: LibraryCase = {
     { file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.bind-editor .tabrow' },
     { file: 'src/config/binding-labels.ts', symbol: 'keyLabel / buttonLabel', selector: '.keycap' },
   ],
-  states: BINDING_STATES.map(([state]) => state),
+
   capabilities: 'Native button keyboard and pointer. The fixture supplies the view model and safe action ports; real key and gamepad capture run in the Settings case (settings-default).',
   expectations: [
     ...BINDING_STATES.map(([state]): StateExpectation => ({
@@ -199,3 +201,6 @@ function focusRow(state: string, action: string): void {
 }
 
 export const menu: LibraryCase[] = [...settingsVariants, settingsInputBindings];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = menu;

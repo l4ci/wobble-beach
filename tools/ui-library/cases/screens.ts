@@ -1,3 +1,5 @@
+import { decl } from './screens.decl';
+export { order } from './screens.decl';
 import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
@@ -35,10 +37,10 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   if (brand) (await import('../../../src/ui/components/menu-brand')).createMenuBrand(document.getElementById('m-brand')!, menuRoot()).show('m-step1');
   return model.ctx.router;
 }
-const home = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], newsClock = false, brand = false): LibraryCase => ({
-  id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
+const home = (id: string, title: string, description: string, options: ScreenOptions, expectations: StateExpectation[], newsClock = false, brand = false): LibraryCase => ({
+  ...decl(id), title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
   sources: [src('main-menu.ts', 'mountMainMenu / render()', '#m-step1 .home-nav / .home-quick / .pfpill'), { file: 'src/profile/features.ts', symbol: 'visibleFeatures' }],
-  owners: ['m-step1'], states, expectations,
+  owners: ['m-step1'], expectations,
   obligations: ['The idle-scene backdrop behind the home screen is not part of this frame; the logo is shown by menu-brand.', 'The Konto tab the profile pill leads to is shown by the account-* cases.'],
   capabilities: 'Real main-menu factory and router. Taglines are random in production; the scene backdrop is the frozen noon fixture.',
   mount: async fixture => { await mountHome(fixture, options, newsClock, brand); },
@@ -47,24 +49,24 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
 const homeCases: LibraryCase[] = [
   // #1406: the achievements entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
   home('home-ach-claims', 'Home · achievement rewards to claim', 'The Achievements entry carries a badge with the number of achievements whose reward is not claimed yet; its accessible name says the count.',
-    { profile: true, openClaims: true }, ['claims-open'], [{ state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' }]),
+    { profile: true, openClaims: true }, [{ state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' }]),
   // #1346: the server's economy is live and a finished match waits to be booked (the device was offline).
   home('home-gold-pending', 'Home · gold waiting to be booked', 'The gold chip shows the server balance, followed by a small note with the gold of finished matches the server has not booked yet. Hidden when nothing waits or the economy is not live.',
-    { profile: true, economy: { gold: 300, pending: 12 } }, ['gold-pending'], [
+    { profile: true, economy: { gold: 300, pending: 12 } }, [
       { state: 'gold-pending', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '300' },
       { state: 'gold-pending', selector: 'button#m-gold:not([hidden]) #m-gold-pending:not([hidden])', text: () => t('screens.menu.goldPending', { n: 12 }) },
     ]),
   home('home-ach-claims-none', 'Home · no achievement rewards to claim', 'Every reached tier claimed: the Achievements entry shows no badge and only its visible label names it.',
-    { profile: true }, ['claims-none'], [{ state: 'claims-none', selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' }]),
+    { profile: true }, [{ state: 'claims-none', selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' }]),
   home('home-locale-review', 'Home · locale review', 'Select any language in the catalog toolbar to review the home screen translation at desktop and phone sizes.',
-    { profile: true }, ['locale-review', 'label-fit'], [{ state: 'locale-review', selector: '#m-playbig .nav-label', text: () => t('menu.main.play') },
+    { profile: true }, [{ state: 'locale-review', selector: '#m-playbig .nav-label', text: () => t('menu.main.play') },
       // #1338: a bottom-bar label too long for its button shrinks its own font (text-fit); review it in Danish or Polish at 390×844.
       { state: 'label-fit', selector: '#m-ach1 .nav-label[data-fit]', text: () => t('menu.main.achievements') }]),
   {
-    id: 'home-pad-navigation', title: 'Home · gamepad focus', group: 'Screens',
+    ...decl('home-pad-navigation'), title: 'Home · gamepad focus', group: 'Screens',
     description: 'The existing focus ring and spatial navigation on the production home screen.',
     sources: [src('main-menu.ts', 'mountMainMenu'), { file: 'src/ui/keyboard-nav.ts', symbol: 'createMenuKeyboard' }],
-    owners: ['m-step1'], states: ['pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most'],
+    owners: ['m-step1'],
     capabilities: 'Production menu actions; the fixture supplies directions without a physical controller.',
     expectations: [
       { state: 'pad-focus', selector: '#menu.kb #m-playbig', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-down')); } },
@@ -89,29 +91,29 @@ const homeCases: LibraryCase[] = [
     },
   },
   home('home-history-empty', 'Home · empty play history', 'Old device settings retain Bot, event, Online.',
-    { profile: true, weeklyEvent: true }, ['history-empty'], [
+    { profile: true, weeklyEvent: true }, [
       { state: 'history-empty', selector: '.home-quick [data-quick="bot"]' },
       { state: 'history-empty', selector: '.home-quick [data-quick="online"]' },
       { state: 'history-empty', selector: '#m-event:not([hidden])' },
     ]),
   home('home-history-full', 'Home · full play history', 'Last played Tournament and most played 2 Players flank the current event.',
-    { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 3, online: 4, '2p': 12, tournament: 5, bots: 2, event: 8 } } }, ['history-full'], [
+    { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 3, online: 4, '2p': 12, tournament: 5, bots: 2, event: 8 } } }, [
       { state: 'history-full', selector: '.home-quick [data-quick="tournament"]' },
       { state: 'history-full', selector: '.home-quick [data-quick="2p"]' },
       { state: 'history-full', selector: '#m-event:not([hidden])' },
     ]),
   home('home-history-locked', 'Home · locked history mode', '2 Players remains visible in history on a phone and explains its lock.',
-    { profile: true, weeklyEvent: true, phone: true, playHistory: { lastPlayedMode: '2p', playCounts: { bot: 0, online: 2, '2p': 3, tournament: 0, bots: 0, event: 0 } } }, ['history-locked'], [
+    { profile: true, weeklyEvent: true, phone: true, playHistory: { lastPlayedMode: '2p', playCounts: { bot: 0, online: 2, '2p': 3, tournament: 0, bots: 0, event: 0 } } }, [
       { state: 'history-locked', selector: '.home-quick [data-quick="2p"].locked[aria-disabled="true"][title]:not([title=""])' },
     ]),
   home('home-guest', 'Home · guest', 'No active profile: wardrobe entry locked, shop entry and gold chip hidden, no account state on the profile pill. The bottom bar closes around Spielen.', {},
-    ['profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'], [
+     [
       { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
       { state: 'shop-hidden', selector: '#m-shop1[hidden]' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
     ]),
   home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance (a button that opens the shop, #1232), version above the logo, wardrobe entry unlocked, shop entry shown (#1061). Quick play shows Gegen Bot and Online beside the event chip (#1126). The duo-browser-landscape state is the measured iPhone Duo browser viewport: 871×553 CSS px, bottom safe area 34px (orchestrator relay round 28, 2026-11-27). Select that viewport; native safe-area values come from the browser, and the spec forces the measured inset through CDP.', { profile: true },
-    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape'], [
+     [
       { state: 'duo-browser-landscape', selector: '#m-step1 .home-nav', also: '#m-playbig' },
       { state: 'purist-label-hidden', selector: '#m-purist[hidden]' },
       ...['bot', 'online'].map(mode => ({ state: 'quick-icons', selector: `.home-quick [data-quick="${mode}"] > svg.mode-icon[aria-hidden="true"] :is(path, rect, circle)` })),
@@ -119,33 +121,33 @@ const homeCases: LibraryCase[] = [
       { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
     ], false, true),
   home('home-purist', 'Home · Purist', 'Purist hides the shop, wardrobe, replays, achievements and gold entries, suppresses the signed-out account nudge and shows the Purist Edition label under the logo, which opens Settings.',
-    { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, ['purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label'], [
+    { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, [
       { state: 'gold-hidden', selector: '#m-gold[hidden]' }, { state: 'purist-label', selector: '#m-purist:not([hidden])', text: () => t('menu.main.puristEdition') },
       { state: 'purist-dock-reduced', selector: '#m-shop1[hidden]' }, { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
     ], false, true),
   home('home-event', 'Home · weekly event chip', 'The event chip between Gegen Bot and Online shows the name and the time left of this week\'s event; it opens the play screen with the event details. The clock is pinned (fixture port).',
-    { profile: true, weeklyEvent: true }, ['event-chip'], [
+    { profile: true, weeklyEvent: true }, [
       { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-name:not(:empty)' }, { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-time:not(:empty)' },
     ]),
   home('home-news', 'Home · unread news icon', 'The round news icon at the top right with its unread badge. The clock is pinned to the day after the newest post.', {},
-    ['news-icon-badge'], [
+     [
       { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: HOME_NEWS_UNREAD },
     ], true),
   home('home-news-loading', 'Home · news awaiting identity', 'The news badge stays hidden while the initial account lookup is unresolved.', { account: 'loading' },
-    ['news-loading'], [
+     [
       { state: 'news-loading', selector: '#m-news-badge[hidden]' },
     ], true),
   home('home-news-account', 'Home · account news count', 'Only the newest post is on or after the previous visit day. The badge shows the account count.',
-    { account: 'signed-in', previousVisit: `${NEWS[NEWS.length - 1].date}T23:59:59Z` }, ['news-account-count'], [
+    { account: 'signed-in', previousVisit: `${NEWS[NEWS.length - 1].date}T23:59:59Z` }, [
       { state: 'news-account-count', selector: '#m-news-badge:not([hidden])', text: '1' },
     ], true),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
-    { account: 'signed-out', nudgeDue: true }, ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'], [
+    { account: 'signed-out', nudgeDue: true }, [
       { state: 'account-signed-out', selector: '#m-profile1.account-signed-out' }, { state: 'account-nudge-shown', selector: '#m-account-nudge:not([hidden])' },
       { state: 'account-nudge-dismissed', selector: '#m-account-nudge[hidden]', act: () => key(document.body, 'x') },
     ]),
   home('home-account-signed-in', 'Home · account signed in', 'Signed-in profile pill: no nudge.', { account: 'signed-in', nudgeDue: true },
-    ['account-signed-in'], [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }]),
+     [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }]),
 ];
 
 // ---------------------------------------------------------------- Mode select
@@ -169,8 +171,8 @@ const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { fil
 const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
 const modeCases: LibraryCase[] = [
   {
-    id: 'mode-select', title: 'Mode select · event banner, tiles and Online card', group: 'Screens', description: `The play screen: weekly event banner, four icon tiles and the Online card, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'],
+    ...decl('mode-select'), title: 'Mode select · event banner, tiles and Online card', group: 'Screens', description: `The play screen: weekly event banner, four icon tiles and the Online card, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'],
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
     expectations: [
@@ -182,8 +184,8 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, {}, true),
   },
   {
-    id: 'online-card', title: 'Online card · signed in', group: 'Screens', description: `The Online card under the mode tiles, signed in: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Bestenliste opens the leaderboard (emits leaderboard.open). ${FIXTURE_NOTE}`,
-    sources: onlineCardSources, owners: ['m-sub'], states: ['default'], obligations: [],
+    ...decl('online-card'), title: 'Online card · signed in', group: 'Screens', description: `The Online card under the mode tiles, signed in: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Bestenliste opens the leaderboard (emits leaderboard.open). ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
     expectations: [
       { state: 'default', selector: '.online-card[aria-labelledby="oc-title"] #oc-title', text: () => t('menu.online.title') },
@@ -195,8 +197,8 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'signed-in' }),
   },
   {
-    id: 'online-card-signed-out', title: 'Online card · signed out', group: 'Screens', description: `Accounts on, nobody signed in: Ranked reads "Für Ranked anmelden" and opens sign-in (emits account.open), never the ranked search. Quick-Match stays open to guests. ${FIXTURE_NOTE}`,
-    sources: onlineCardSources, owners: ['m-sub'], states: ['signed-out'], obligations: [],
+    ...decl('online-card-signed-out'), title: 'Online card · signed out', group: 'Screens', description: `Accounts on, nobody signed in: Ranked reads "Für Ranked anmelden" and opens sign-in (emits account.open), never the ranked search. Quick-Match stays open to guests. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view and signed-out account.',
     expectations: [
       { state: 'signed-out', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.rankedSignIn') },
@@ -206,8 +208,8 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'signed-out' }),
   },
   {
-    id: 'online-card-lookup', title: 'Online card · account lookup pending', group: 'Screens', description: `Accounts on, the first account lookup has not answered: Ranked reads Ranked but stays disabled until it is known whether to search or to ask for sign-in (rankedStart: wait). Quick-Match stays open. ${FIXTURE_NOTE}`,
-    sources: onlineCardSources, owners: ['m-sub'], states: ['lookup-pending'], obligations: [],
+    ...decl('online-card-lookup'), title: 'Online card · account lookup pending', group: 'Screens', description: `Accounts on, the first account lookup has not answered: Ranked reads Ranked but stays disabled until it is known whether to search or to ask for sign-in (rankedStart: wait). Quick-Match stays open. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view and an account lookup that has not settled.',
     expectations: [
       { state: 'lookup-pending', selector: '.online-card #oc-ranked:disabled', role: 'button', text: () => t('menu.online.ranked') },
@@ -216,8 +218,8 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'loading' }),
   },
   {
-    id: 'online-card-accounts-off', title: 'Online card · accounts off', group: 'Screens', description: `Without the account service there is no Ranked and no leaderboard link; Quick-Match and Freund einladen stay. ${FIXTURE_NOTE}`,
-    sources: onlineCardSources, owners: ['m-sub'], states: ['accounts-off'], obligations: [],
+    ...decl('online-card-accounts-off'), title: 'Online card · accounts off', group: 'Screens', description: `Without the account service there is no Ranked and no leaderboard link; Quick-Match and Freund einladen stay. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture account view with accounts disabled.',
     expectations: [
       { state: 'accounts-off', selector: '.online-card #oc-quick:enabled', role: 'button', absent: '.online-card #oc-ranked:not([hidden]), .online-card #oc-leaderboard:not([hidden])' },
@@ -225,8 +227,8 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { accountView: { enabled: false } }),
   },
   {
-    id: 'online-card-unreachable', title: 'Online card · server unreachable', group: 'Screens', description: `The last online attempt could not reach the signalling server: Quick-Match, Ranked and Freund einladen are disabled, "Server nicht erreichbar" and "Erneut versuchen" show; the leaderboard link stays. Retry (emits online.retryReach) clears the flag, opens the buttons and focuses Quick-Match. ${FIXTURE_NOTE}`,
-    sources: onlineCardSources, owners: ['m-sub'], states: ['unreachable', 'retried'], obligations: [],
+    ...decl('online-card-unreachable'), title: 'Online card · server unreachable', group: 'Screens', description: `The last online attempt could not reach the signalling server: Quick-Match, Ranked and Freund einladen are disabled, "Server nicht erreichbar" and "Erneut versuchen" show; the leaderboard link stays. Retry (emits online.retryReach) clears the flag, opens the buttons and focuses Quick-Match. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view with reach unreachable; Retry sets it back to ok.',
     expectations: [
       { state: 'unreachable', selector: '.online-card #oc-quick:disabled', role: 'button' },
@@ -240,8 +242,8 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'unreachable' } }),
   },
   {
-    id: 'online-card-offline', title: 'Online card · browser offline', group: 'Screens', description: `The browser reports no network: the three buttons are disabled, "Keine Internetverbindung" and "Erneut versuchen" show. ${FIXTURE_NOTE}`,
-    sources: onlineCardSources, owners: ['m-sub'], states: ['offline'], obligations: [],
+    ...decl('online-card-offline'), title: 'Online card · browser offline', group: 'Screens', description: `The browser reports no network: the three buttons are disabled, "Keine Internetverbindung" and "Erneut versuchen" show. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view with reach offline.',
     expectations: [
       { state: 'offline', selector: '.online-card #oc-quick:disabled', role: 'button' },
@@ -251,8 +253,8 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'offline' } }),
   },
   {
-    id: 'online-card-search-running', title: 'Online card · search running', group: 'Screens', description: `A search is under way (the card renders behind the search screen): Quick-Match, Ranked and Freund einladen are disabled so no second search starts. No status line. ${FIXTURE_NOTE}`,
-    sources: onlineCardSources, owners: ['m-sub'], states: ['search-running'], obligations: [],
+    ...decl('online-card-search-running'), title: 'Online card · search running', group: 'Screens', description: `A search is under way (the card renders behind the search screen): Quick-Match, Ranked and Freund einladen are disabled so no second search starts. No status line. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view with a waiting quick search.',
     expectations: [
       { state: 'search-running', selector: '.online-card #oc-quick:disabled', role: 'button', absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },
@@ -262,8 +264,8 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }),
   },
   {
-    id: 'mode-select-two-player-locked', title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], states: ['2p-locked', 'no-event'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad. No weekly event port: the banner is hidden and the tiles fill the space.',
+    ...decl('mode-select-two-player-locked'), title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad. No weekly event port: the banner is hidden and the tiles fill the space.',
     expectations: [{ state: '2p-locked', selector: 'button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'no-event', selector: '#m-sub .tiles', absent: '.weekly-event' }],
     mount: fixture => mountModes(fixture, { phone: true }),
   },
@@ -290,34 +292,34 @@ declare global { interface Window { __wbSetup?: SetupApi } }
 const setupApi = (): SetupApi => window.__wbSetup!;
 const setupSources = [src('match-setup.ts', 'mountMatchSetup / renderStep2', '#m-step2'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips' }];
 const mutableQuery = (api: SetupApi) => api.ctx.query as { -readonly [K in keyof typeof api.ctx.query]: (typeof api.ctx.query)[K] };
-const setup = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
-  id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`, sources: setupSources, owners: ['m-step2'], states, expectations,
+const setup = (id: string, title: string, description: string, options: ScreenOptions, expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
+  ...decl(id), title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`, sources: setupSources, owners: ['m-step2'], expectations,
   obligations, capabilities: 'Real match-setup factory, chips and dropdowns; session mutations stay in the fixture session.',
   mount: fixture => mountSetup(fixture, options),
 });
 const setupCases: LibraryCase[] = [
   setup('setup-bot', 'Setup · vs bot', 'Single player: profile slot first, then the same screen with a guest name field.', { mode: 'bot', profile: true },
-    ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'], [
+     [
       { state: 'bot', selector: '#m-vs.bot-vs' }, { state: 'bot', selector: '#m-vs [data-icon="achievement:robot"] > svg' }, { state: 'profile-slot', selector: '#r-prof1:not([hidden])' }, { state: 'profile-slot', selector: '#pf-chip1 .flag-icon img[alt]:not([alt=""])' },
       { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
       { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary.big' },
       { state: 'close-x', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.back') },
     ]),
-  setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, ['bots'], [{ state: 'bots', selector: '#m-vs.bot-vs' }]),
+  setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, [{ state: 'bots', selector: '#m-vs.bot-vs' }]),
   setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },
-    ['local-two', 'slots', 'input-free', 'input-dropdown', 'input-open'], [
+     [
       { state: 'input-dropdown', selector: '#m-slots .dd-btn[role=combobox]' },
       { state: 'input-open', selector: '#m-slots .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.querySelector<HTMLButtonElement>('#m-slots .dd-btn')!.click(); } },
       { state: 'local-two', selector: '#m-slots:not([hidden])' }, { state: 'slots', selector: '#m-slots input' }, { state: 'input-free', selector: '#m-input-conflict[hidden]' },
     ]),
   setup('setup-local-two-conflict', 'Setup · local two, input conflict', 'Both players on WASD: the explanation appears and Play is disabled.', { mode: '2p', devs: ['wasd', 'wasd'] },
-    ['input-conflict', 'play-disabled'], [
+     [
       { state: 'input-conflict', selector: '#m-input-conflict:not([hidden])', also: '#m-input-conflict .ic svg' }, { state: 'play-disabled', selector: '#m-play:disabled' },
     ]),
-  setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows.', { mode: 'tournament' }, ['tournament-match'],
+  setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows.', { mode: 'tournament' },
     [{ state: 'tournament-match', selector: '#m-vs' }], ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two-option rules stay chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
-    ['custom-rules', 'points-open', 'gravity-open', 'locked-controls'], [
+     [
       { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]' },
       { state: 'points-open', selector: '#cu-points .dd.open [role=listbox]:not([hidden])', act: () => { setupApi().render(); document.querySelector<HTMLButtonElement>('#cu-points .dd-btn')!.click(); } },
       { state: 'gravity-open', selector: '#cu-grav .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.querySelector<HTMLButtonElement>('#cu-grav .dd-btn')!.click(); } },
@@ -325,7 +327,7 @@ const setupCases: LibraryCase[] = [
     ]),
   // VS bar on a phone (#1441): the frame width is the phone width, so open frame.html?case=…&verify=off at 320, 375 or 390 to see it there.
   { ...setup('setup-vs-bot-names', 'Setup · VS bar, long bot name', 'Each plate keeps the mark and the name on one line, a long name ends in an ellipsis, and the level or difficulty sits on its own line below.', { mode: 'bot', profile: true },
-    ['vs-name-line', 'vs-detail-line'], [
+     [
       { state: 'vs-name-line', selector: '#m-vs .pl:last-child .pname > .inline-icon[data-icon="achievement:robot"] + b', text: 'Asynchroner Prakti' },
       { state: 'vs-detail-line', selector: '#m-vs .pl:last-child .pn > .pname + small', text: () => t('menu.diff.1') },
     ]), mount: fixture => mountSetup(fixture, { mode: 'bot', profile: true }, api => {
@@ -333,10 +335,10 @@ const setupCases: LibraryCase[] = [
       mutableQuery(api).botName = () => 'Asynchroner Prakti'; api.render();
     }) },
   { ...setup('setup-vs-two-names', 'Setup · VS bar, two long names', 'Two players with long names: each stays on one line inside its plate and ends in an ellipsis instead of wrapping.', { mode: '2p', devs: ['wasd', 'arrows'] },
-    ['vs-two-names'], [{ state: 'vs-two-names', selector: '#m-vs .pl:last-child .pname b', text: 'Asynchroner Praktikant' }]),
+     [{ state: 'vs-two-names', selector: '#m-vs .pl:last-child .pname b', text: 'Asynchroner Praktikant' }]),
     mount: fixture => mountSetup(fixture, { mode: '2p', devs: ['wasd', 'arrows'] }, api => { api.ctx.session.playerNames[0] = 'BeachVolleyPlayerX'; api.ctx.session.playerNames[1] = 'Asynchroner Praktikant'; api.render(); }) },
   setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule chips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
-    ['paused-resume', 'locked-hint', 'close-to-pause', 'custom-locked'], [{ state: 'paused-resume', selector: '#c-sets.locked' },
+     [{ state: 'paused-resume', selector: '#c-sets.locked' },
       { state: 'custom-locked', selector: '#cu-points [role=combobox]:disabled', also: '#l-cu-points .lockmark svg', act: () => { const api = setupApi(); api.ctx.session.custom.on = true; api.render(); } },
       { state: 'close-to-pause', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.setup.backToPause') }, { state: 'locked-hint', selector: '#m-locked-hint:not([hidden])', also: '#l-sets .lockmark svg' }]),
 ];
@@ -353,10 +355,10 @@ const tourSetup = async (fixture: FixtureContext): Promise<void> => {
   window.__wbSetup = { ctx: model.ctx, render: () => handle.render() };
 };
 const tournamentCases: LibraryCase[] = [{
-  id: 'tournament-setup', title: 'Tournament setup · default, populated, long names', group: 'Screens',
+  ...decl('tournament-setup'), title: 'Tournament setup · default, populated, long names', group: 'Screens',
   description: `Four players, then eight players (profile slot first), then eight 18-character names; scroll and wrap are the production layout. ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / renderTourSetup', '#m-tour .setup-flow'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }],
-  owners: ['m-tour'], states: ['default', 'populated', 'long-names', 'setup-flow', 'turbo'],
+  owners: ['m-tour'],
   obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
   expectations: [
     { state: 'default', selector: '#t-start' },
@@ -388,10 +390,10 @@ function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
   if (view === 'login') click('ob-login');
 }
 const onboardingCase: LibraryCase = {
-  id: 'onboarding', title: 'Onboarding · start, login, draft, random name, tilt permission', group: 'Screens',
+  ...decl('onboarding'), title: 'Onboarding · start, login, draft, random name, tilt permission', group: 'Screens',
   description: `First-run card on a tilt-capable touch device: the start screen with both logos, a game explanation, language choice and two actions, the email login with its check-your-mail state, and the profile draft. Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
   sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), src('main-menu.ts', 'mountMainMenu', '#m-brand'), { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }, { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }, { file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '#ob-legal' }],
-  owners: ['m-onboard'], states: ['start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
+  owners: ['m-onboard'],
   obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
   capabilities: 'Fixture: coarse pointer + tilt. The permission result is a controlled promise, not a sensor.',
   expectations: [
@@ -443,9 +445,9 @@ const onboardingCase: LibraryCase = {
 
 // ---------------------------------------------------------------- Credits
 const creditsCase: LibraryCase = {
-  id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title, external anchors and branded background (navigation is denied by the frame). ${FIXTURE_NOTE}`,
+  ...decl('credits'), title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title, external anchors and branded background (navigation is denied by the frame). ${FIXTURE_NOTE}`,
   sources: [src('credits.ts', 'mountCredits', '#m-credits'), { file: 'src/ui/components/link-icon.ts', symbol: 'linkIcon' }, src('main-menu.ts', 'mountMainMenu', '#m-brand'),
-    { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }], owners: ['m-credits'], states: ['default'], obligations: ['This case opens Credits from home; pause and direct-entry brand behavior is covered by the menu-brand unit tests.'],
+    { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }], owners: ['m-credits'], obligations: ['This case opens Credits from home; pause and direct-entry brand behavior is covered by the menu-brand unit tests.'],
   capabilities: 'Real credits and main-menu factories with the production brand controller.',
   expectations: [
     { state: 'default', selector: '#m-credits a[href]', role: 'link' },
@@ -474,8 +476,8 @@ const creditsCase: LibraryCase = {
 
 // ---------------------------------------------------------------- 404
 const notFoundCase: LibraryCase = {
-  id: 'not-found', title: '404 · page not found', group: 'Screens', description: `The real in-game 404 screen: the logo ball as the 0 and the way back home. ${FIXTURE_NOTE}`,
-  sources: [src('not-found.ts', 'mountNotFound', '#m-notfound')], owners: ['m-notfound'], states: ['default'], obligations: [],
+  ...decl('not-found'), title: '404 · page not found', group: 'Screens', description: `The real in-game 404 screen: the logo ball as the 0 and the way back home. ${FIXTURE_NOTE}`,
+  sources: [src('not-found.ts', 'mountNotFound', '#m-notfound')], owners: ['m-notfound'], obligations: [],
   capabilities: 'Real not-found factory.', expectations: [{ state: 'default', selector: '#m-notfound-back', text: () => t('screens.notFound.back') }],
   async mount(fixture) {
     const [{ mountNotFound }, model] = await Promise.all([import('../../../src/ui/screens/not-found'), screenModel(fixture, {})]);
@@ -488,10 +490,11 @@ const notFoundCase: LibraryCase = {
 
 // ---------------------------------------------------------------- News
 /** One News overlay on a chosen post. The board has one height for every post, so the cases differ only in the post and in which footer button is disabled. */
-function newsPostCase(id: string, title: string, description: string, post: () => NewsEntry, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase {
+function newsPostCase(id: string, title: string, description: string, post: () => NewsEntry, expectations: StateExpectation[], obligations: string[] = []): LibraryCase {
+  const { states } = decl(id);
   return {
-    id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
-    sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states, obligations,
+    ...decl(id), title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
+    sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], obligations,
     capabilities: 'Real news factory.',
     expectations: [
       { state: states[0], selector: '#m-news-back.pclose', role: 'button' },
@@ -518,30 +521,30 @@ const synthetic = (id: string, body: string): NewsEntry => {
 };
 
 const newsCase = newsPostCase('news', 'News · oldest post', 'The real News overlay on the oldest post: Older is disabled, Newer is enabled, there is no Close button in the footer.',
-  () => OLDEST_NEWS, ['default', 'oldest-post', 'prev-disabled'], [
+  () => OLDEST_NEWS, [
     { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
     { state: 'oldest-post', selector: '#m-news-headline', text: () => newsText(OLDEST_NEWS, getLang()).headline },
     { state: 'oldest-post', selector: `#m-news-date[datetime="${OLDEST_NEWS.date}"]` },
     { state: 'prev-disabled', selector: '#m-news-prev:disabled .news-label', text: () => t('menu.news.prev') },
   ], ['Stepping is covered by the data helper tests and by tests/visual/news.spec.ts, not shown here.']);
 const newsNewestCase = newsPostCase('news-newest', 'News · newest post', 'The real News overlay on the newest post: Newer is disabled, Older is enabled.',
-  () => NEWEST_NEWS, ['newest-post', 'next-disabled'], [
+  () => NEWEST_NEWS, [
     { state: 'newest-post', selector: '#m-news-headline', text: () => newsText(NEWEST_NEWS, getLang()).headline },
     { state: 'next-disabled', selector: '#m-news-next:disabled .news-label', text: () => t('menu.news.next') },
     { state: 'next-disabled', selector: '#m-news-prev:not(:disabled) .news-label', text: () => t('menu.news.prev') },
   ]);
 // A middle post: both steps enabled, at desktop and phone width through the viewport control.
 const newsStepsCase = newsPostCase('news-steps', 'News · both steps', 'The real News overlay on a middle post: Older and Newer are both enabled.',
-  () => MIDDLE_NEWS, ['default'], [
+  () => MIDDLE_NEWS, [
     { state: 'default', selector: '#m-news-prev:not(:disabled)', role: 'button' },
     { state: 'default', selector: '#m-news-next:not(:disabled)', role: 'button' },
   ]);
 const newsLongCase = newsPostCase('news-long', 'News · long post', 'A post longer than the board: the board keeps its height, the post scrolls inside it and the fade shows where it continues.',
-  () => synthetic('library-long', Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} of a long post.`).join('\n\n')), ['long-post'], [
+  () => synthetic('library-long', Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} of a long post.`).join('\n\n')), [
     { state: 'long-post', selector: '.cardwrap > .cv[data-fade~="b"]' },
   ]);
 const newsShortCase = newsPostCase('news-short', 'News · short post', 'A one-line post: the board still has the same height as for a long post.',
-  () => synthetic('library-short', 'One line.'), ['short-post'], [
+  () => synthetic('library-short', 'One line.'), [
     { state: 'short-post', selector: '#m-news-body', text: 'One line.' },
   ]);
 
@@ -549,19 +552,19 @@ const newsShortCase = newsPostCase('news-short', 'News · short post', 'A one-li
 // The shared card panel with a short body, a long body and no title. Each case mounts a real production screen; only the expectations differ.
 const panelNote = 'The panel is the shared card frame: sand board, ribbon title on the top edge, close X at the corner, body scrolling inside. Pick the short landscape viewport (844×400) to see the long body scroll.';
 const panelShortCase: LibraryCase = {
-  ...notFoundCase, id: 'panel-short', title: 'Panel · short body', description: `The 404 card: a short body makes the panel as high as its content. ${panelNote}`,
-  states: ['short-body'], obligations: [],
+  ...notFoundCase, ...decl('panel-short'), title: 'Panel · short body', description: `The 404 card: a short body makes the panel as high as its content. ${panelNote}`,
+   obligations: [],
   expectations: [{ state: 'short-body', selector: '#cardwrap > .ptitle #m-title', text: '404' }, { state: 'short-body', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
 };
 const panelLongCase: LibraryCase = {
-  ...creditsCase, id: 'panel-long', title: 'Panel · long body', description: `The Credits card: its body scrolls inside the panel while ribbon and X stay put at short viewports. ${panelNote}`,
-  states: ['long-body'], obligations: [],
+  ...creditsCase, ...decl('panel-long'), title: 'Panel · long body', description: `The Credits card: its body scrolls inside the panel while ribbon and X stay put at short viewports. ${panelNote}`,
+   obligations: [],
   expectations: [{ state: 'long-body', selector: '#cardwrap > .ptitle #m-title', text: () => t('screens.title.credits') }, { state: 'long-body', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
 };
 const panelNoTitleCase: LibraryCase = {
-  ...newsCase, id: 'panel-no-title', title: 'Panel · no title', description: `A card with an empty title (the News card, title cleared) shows no ribbon. ${panelNote}`,
+  ...newsCase, ...decl('panel-no-title'), title: 'Panel · no title', description: `A card with an empty title (the News card, title cleared) shows no ribbon. ${panelNote}`,
   async mount(fixture) { await newsCase.mount(fixture); document.getElementById('m-title')!.textContent = ''; },
-  states: ['no-title'], obligations: [],
+   obligations: [],
   expectations: [{ state: 'no-title', selector: '#m-title:empty' }, { state: 'no-title', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
 };
 
@@ -571,9 +574,9 @@ const panelNoTitleCase: LibraryCase = {
 // `closing` clicks the X and reads the closing panel, `dim-in` and `dim-out` reopen and close again and read the dim animation, `reduced-motion` only labels the browser mode like foundation-motion; the behaviour is proved by the emulated-media test in tests/ui-library/panel-transition.spec.ts.
 const closeX = '.cv:not([hidden]) > .pclose';
 const panelTransitionCase: LibraryCase = {
-  ...notFoundCase, id: 'panel-transition', title: 'Panel · open and close transition',
+  ...notFoundCase, ...decl('panel-transition'), title: 'Panel · open and close transition',
   description: `The panel fades in with a 14 px lift and 4% scale in 200 ms (--motion-panel). The frame loads with the panel settled. The corner X closes it with the same transition on the real panel and "Open again" replays the opening; the screen behind takes input at once. With prefers-reduced-motion: reduce the panel only cross-fades (switch it in the browser's rendering settings; the frame records the active mode). ${FIXTURE_NOTE}`,
-  states: ['open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion'], obligations: ['The opening, closing and reduced-motion states are reached by acts in one frame (close, reopen, close); read them in the catalog list rather than as separate frames.'],
+   obligations: ['The opening, closing and reduced-motion states are reached by acts in one frame (close, reopen, close); read them in the catalog list rather than as separate frames.'],
   expectations: [
     { state: 'open', selector: '#cardwrap > .ptitle #m-title', text: '404' },
     { state: 'open', selector: closeX, role: 'button' },
@@ -615,8 +618,8 @@ const scrollCv = (where: 'top' | 'mid' | 'end') => async () => {
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));   // the scroll event is async
 };
 const panelFadeCase: LibraryCase = {
-  ...creditsCase, id: 'panel-fade', title: 'Panel · scroll fade', description: `The Credits body in a panel capped at 320px: at the top it fades only at the bottom, in the middle at both edges, at the end only at the top (22px fade, 0.15s). A body that fits shows no fade (panel-short). ${panelNote}`,
-  states: ['fade-top', 'fade-mid', 'fade-end'], obligations: [],
+  ...creditsCase, ...decl('panel-fade'), title: 'Panel · scroll fade', description: `The Credits body in a panel capped at 320px: at the top it fades only at the bottom, in the middle at both edges, at the end only at the top (22px fade, 0.15s). A body that fits shows no fade (panel-short). ${panelNote}`,
+   obligations: [],
   expectations: [
     { state: 'fade-top', selector: '.cardwrap > .cv[data-fade="b"]' },
     { state: 'fade-mid', selector: '.cardwrap > .cv[data-fade="t b"]', act: scrollCv('mid') },
@@ -629,8 +632,8 @@ const panelFadeCase: LibraryCase = {
 };
 
 const panelOutsideTapCase: LibraryCase = {
-  ...creditsCase, id: 'panel-outside-tap', title: 'Panel · outside tap', description: `A tap on the dim overlay outside the board closes the panel like its X; a drag that starts inside the board does not (#1142). The production binding sends the same Back click as the X. ${panelNote}`,
-  states: ['open', 'drag-from-board', 'outside-tap'], obligations: [],
+  ...creditsCase, ...decl('panel-outside-tap'), title: 'Panel · outside tap', description: `A tap on the dim overlay outside the board closes the panel like its X; a drag that starts inside the board does not (#1142). The production binding sends the same Back click as the X. ${panelNote}`,
+   obligations: [],
   expectations: [
     { state: 'open', selector: '#m-credits:not([hidden])' },
     { state: 'drag-from-board', selector: '#m-credits:not([hidden])', act: () => tapOverlay('#cardwrap') },
@@ -649,3 +652,6 @@ function tapOverlay(from: string): void {
 }
 
 export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsNewestCase, newsStepsCase, newsLongCase, newsShortCase, panelShortCase, panelLongCase, panelNoTitleCase, panelFadeCase, panelOutsideTapCase, panelTransitionCase];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = screens;

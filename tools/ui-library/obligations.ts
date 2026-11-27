@@ -2,7 +2,7 @@ import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups.ts';
 export { ICON_GLYPH_GROUPS };
 import { COSMETICS, recordItemIds, type CosmeticRecord } from '../../src/data/cosmetic-records.ts';
 import { MILESTONE_ITEMS } from '../../src/data/level-rewards.ts';
-import type { CaseDecl, Obligation } from './types';
+import type { Obligation } from './types';
 
 /**
  * Lists of the live registries the catalog enumerates (colours, balls, items, item slots, countries, achievements,
@@ -47,10 +47,10 @@ export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad',
 
 
 /** Mirrors QUEST_ICONS in src/ui/components/quest-icons.ts; the case `quests-icons` declares one state per name. */
-const QUEST_ICON_NAMES = ['matches', 'points', 'touches', 'wins', 'sets', 'smashes', 'dates', 'colors', 'levels', 'fallback'] as const;
-const STAT_ICON_NAMES = ['net', 'ball', 'shield', 'glass', 'games', 'wins', 'losses', 'rate', 'streak', 'points', 'touches', 'smash', 'fault', 'rally', 'bot', 'bracket', 'clock', 'coin'] as const;
-const STAT_NAMES = ['games', 'wins', 'losses', 'streak', 'winRate', 'points', 'touches', 'smashes', 'faults', 'rally', 'botWins', 'tournaments', 'time', 'gold'] as const;
-const STAT_GROUP_NAMES = ['match', 'play', 'foe', 'time'] as const;
+export const QUEST_ICON_NAMES = ['matches', 'points', 'touches', 'wins', 'sets', 'smashes', 'dates', 'colors', 'levels', 'fallback'] as const;
+export const STAT_ICON_NAMES = ['net', 'ball', 'shield', 'glass', 'games', 'wins', 'losses', 'rate', 'streak', 'points', 'touches', 'smash', 'fault', 'rally', 'bot', 'bracket', 'clock', 'coin'] as const;
+export const STAT_NAMES = ['games', 'wins', 'losses', 'streak', 'winRate', 'points', 'touches', 'smashes', 'faults', 'rally', 'botWins', 'tournaments', 'time', 'gold'] as const;
+export const STAT_GROUP_NAMES = ['match', 'play', 'foe', 'time'] as const;
 const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'] as const;
 export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
 export const ICON_SHEET_STATES = ['night-panel', 'night-text', 'night-chip', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
@@ -58,9 +58,8 @@ const U = 'src/ui/screens/', C = 'src/ui/components/';
 const RECORDS = 'src/data/cosmetic-records.ts';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
 /** Mirrors QUEST_HELP_KINDS in quest-contract.ts (Node scripts cannot import it); the case ids are `quests-help-<kind>`. */
-const QUEST_HELP_KINDS = ['standard', 'bot', 'custom', 'completed'] as const;
-/** The states of `settings-input-bindings` (the binding editor, #838); the case in cases/menu.ts must declare exactly these. */
-const BINDING_STATES = ['default', 'arrows', 'pad-connected', 'pad-disconnected', 'pad-nonstandard', 'capture-key', 'capture-pad', 'conflict', 'conflict-multi', 'reserved', 'reset-confirm', 'not-saved', 'keyboard-focus', 'pad-focus'] as const;
+export const QUEST_HELP_KINDS = ['standard', 'bot', 'custom', 'completed'] as const;
+export const BINDING_STATES = ['default', 'arrows', 'pad-connected', 'pad-disconnected', 'pad-nonstandard', 'capture-key', 'capture-pad', 'conflict', 'conflict-multi', 'reserved', 'reset-confirm', 'not-saved', 'keyboard-focus', 'pad-focus'] as const;
 const QUEST_HELP_CASES = QUEST_HELP_KINDS.map(kind => `quests-help-${kind}`);
 /** One reviewed occurrence: candidate id (relative to its file) -> family -> required states -> cases that show them. */
 const at = (file: string, id: string, family: string, states: readonly string[], cases: readonly string[]): Obligation =>
@@ -549,182 +548,4 @@ export const obligations: readonly Obligation[] = [
     .map(name => exclusion(`src/ui/text-keys.ts#registry:TEXT_KEY_FAMILIES.${name}`, 'Test-only list of runtime-built text key families read by tests/unit/i18n/dynamic-keys.test.ts; it renders nothing, and each key is shown by the case of the screen that calls its builder.')),
   // Wardrobe Sets tab (#1282): the chip, the set card and its Wear set button.
   at(`${U}inventory.ts`, 'control:button[data-part=set: ]', 'wear set button (#1282)', ['set-worn'], ['wardrobe-sets']),
-];
-
-const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
-/**
- * Node-readable mirror of the browser manifest's cases (case modules import browser-only code).
- * tests/unit/ui-library/case-mirror.test.ts fails `pnpm test` on any drift from the manifest;
- * the catalog also shows drift as a gap at load.
- */
-export const caseDecls: readonly CaseDecl[] = [
-  kase('icon-set', ...ICON_SHEET_STATES),
-  kase('icon-ink-comparison', 'selected-chip-a', 'selected-chip-b', 'selected-chip-c', 'control-hint-a', 'control-hint-b', 'control-hint-c', 'night-panel-a', 'night-panel-b', 'night-panel-c'),
-  kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most'),
-  ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
-  ...['badge', 'claims', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
-  kase('quests-icons', ...QUEST_ICON_NAMES), kase('quests-saving-marks', 'clock', 'hourglass', 'dots'),
-  kase('quests-home', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
-  ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'claimable', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
-  ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names', 'countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red', 'claim-offline'].map(state => kase(`quests-${state}`, state)),
-
-  { id: 'online-event-status', states: ['event-search', 'event-no-opponent', 'event-found'] },
-  { id: 'online-event-bar', states: ['event-background', 'event-accept'] },
-  { id: 'online-event-end', states: ['event-rematch'] },
-  { id: 'online-event-end-expired', states: ['event-new-week'] },
-  ...['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({ id: `weekly-event-${state}`, states: state === 'supported' ? [state, 'difficulty-0', 'difficulty-1', 'difficulty-2'] : [state] })),
-  // foundations, controls and Settings
-  kase('chips-basic', 'normal', 'selected', 'native-disabled', 'keyboard'), kase('chips-locked', 'locked', 'selected'),
-  kase('chips-colors', 'color', 'random', 'native-disabled'),
-  kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
-  kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
-  kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'),
-  kase('settings-fullscreen', 'supported', 'active', 'unsupported', 'standalone-supported', 'standalone-unsupported'), kase('fullscreen-offer', 'shown', 'accepted', 'declined', 'unsupported', 'active', 'standalone-supported', 'standalone-unsupported', 'deferred-supported', 'deferred-unsupported'),
-  kase('settings-input-bindings', ...BINDING_STATES),
-  kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
-  kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
-  kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside'),
-  kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
-  kase('legal-page', 'imprint-de', 'privacy-de', 'imprint-en', 'privacy-en', 'phone-320'), kase('legal-links', 'de', 'en', 'es'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help', 'tab-input-bindings'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-locale-review', 'locale-review'), kase('settings-purist', 'purist'),
-  kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
-  kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
-  kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),
-  kase('foundation-buttons', 'primary', 'chip', 'native-disabled', 'aria-disabled'), kase('foundation-tabs', 'tab-on', 'tab-off'),
-  kase('foundation-icons', 'settings-cog', 'inherited-ink-dark', 'named-mark'), kase('foundation-mode-icons', 'bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'), kase('foundation-fields', 'text-field', 'range-field', 'disabled-field'),
-  kase('foundation-range-number', 'volume', 'tilt', 'locale-en'),
-  kase('foundation-selection', 'selected', 'unselected', 'locked-group'), kase('foundation-layout', 'row', 'actions-bar', 'wrapping-row'),
-  kase('foundation-motion', 'animated', 'reduced-motion'), kase('feedback-toast', 'text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'three-stacked', 'queue-draining', 'dismissed'),
-  kase('feedback-spinner', 'boot-screen', 'in-game-overlay', 'announced-line', 'ball-hidden'),
-  kase('feedback-start-wait', 'waiting', 'input-blocked'),
-  kase('feedback-confirm', 'idle', 'armed-countdown', 'confirm-ready'),
-  kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
-  // home
-  kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'),
-  kase('home-locale-review', 'locale-review', 'label-fit'),
-  kase('home-gold-pending', 'gold-pending'), kase('home-ach-claims', 'claims-open'), kase('home-ach-claims-none', 'claims-none'),
-  kase('home-history-empty', 'history-empty'),
-  kase('home-history-full', 'history-full'),
-  kase('home-history-locked', 'history-locked'),
-  kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape'),
-  kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label'),
-  kase('home-event', 'event-chip'),
-  kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
-  kase('home-account-signed-in', 'account-signed-in'),
-  // mode select and setup
-  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('online-card-lookup', 'lookup-pending'), kase('online-card-signed-out', 'signed-out'), kase('online-card-accounts-off', 'accounts-off'), kase('online-card-unreachable', 'unreachable', 'retried'), kase('online-card-offline', 'offline'), kase('online-card-search-running', 'search-running'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
-  kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'), kase('setup-bots', 'bots'),
-  kase('setup-local-two', 'local-two', 'slots', 'input-free', 'input-dropdown', 'input-open'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
-  kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'points-open', 'gravity-open', 'locked-controls'),
-  kase('setup-paused', 'paused-resume', 'locked-hint', 'close-to-pause', 'custom-locked'),
-  kase('setup-vs-bot-names', 'vs-name-line', 'vs-detail-line'), kase('setup-vs-two-names', 'vs-two-names'),
-  kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow', 'turbo'),
-  kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
-  // profile, credits, wardrobe, shop
-    kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
-  kase('profile-purist', 'no-level-head', 'no-stats-button'),
-  kase('profile-board', 'board-visible', 'board-picker'), kase('profile-board-hidden', 'board-hidden'), kase('profile-board-loading', 'board-loading'), kase('profile-board-error', 'board-error'), kase('profile-board-signed-out', 'board-signed-out'),
-  kase('profile-rank', 'default', 'focus'),
-  kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-icons', ...STAT_ICON_NAMES.map(n => `icon-${n}`), ...STAT_NAMES.map(n => `stat-${n}`), ...STAT_GROUP_NAMES.map(n => `group-${n}`), 'groups'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done'),
-  kase('stats-achievement-no-gold', 'no-gold', 'mixed-gold', 'unpaid-gold', 'next-tier-paid', 'next-tier-unpaid', 'reward-offline', 'reward-pending', 'reward-pending-offline'),
-  kase('stats-achievement-claim', 'row-claimable', 'tier-gold', 'unpaid', 'claimed', 'claim-focus', 'pause-no-claim'), kase('stats-achievement-claim-offline', 'claim-offline'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
-  kase('stats-seasonal-wardrobe', 'seasonal-excluded'),
-  kase('stats-origin', 'from-menu', 'from-pause'),
-  kase('stats-achievement-filter', 'filter-all', 'filter-done', 'filter-progress', 'filter-locked'), kase('stats-achievement-filter-empty', 'filter-empty'),
-  kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
-  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'oldest-post', 'prev-disabled'), kase('news-newest', 'newest-post', 'next-disabled'), kase('news-steps', 'default'), kase('news-long', 'long-post'), kase('news-short', 'short-post'), kase('panel-short', 'short-body'), kase('panel-outside-tap', 'open', 'drag-from-board', 'outside-tap'), kase('panel-long', 'long-body'), kase('panel-no-title', 'no-title'), kase('panel-fade', 'fade-top', 'fade-mid', 'fade-end'), kase('panel-transition', 'open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion'), kase('home-news', 'news-icon-badge'),
-  kase('home-news-loading', 'news-loading'), kase('home-news-account', 'news-account-count'),
-  kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
-  kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
-  kase('wardrobe-random-ball', 'random-ball'),
-  kase('wardrobe-variant-bar', 'bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'bar-level-lock', 'cancel-label'),
-  kase('wardrobe-needs-connection', 'needs-connection'), kase('wardrobe-buy-pending', 'buy-pending'),
-  kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
-  kase('wardrobe-footer-states', 'footer-equipped', 'footer-owned', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive'),
-  kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS),
-  kase('wardrobe-snowman-owned', 'snow-marker', 'snowman-owned'),
-  kase('wardrobe-snowman-hidden', 'snowman-hidden'),
-  kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
-  kase('wardrobe-tile-states', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'),
-  kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend'), kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
-  kase('wardrobe-in-season', 'seasonal-in-season'), kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
-  ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
-  kase('shop-featured-in-season', 'featured-tab', 'seasonal-chip', 'seasonal-apart', 'new-release', 'variants-bought', 'fully-owned-absent'),
-  kase('shop-seasonal-in-season', 'seasonal-tab', 'seasonal-offer', 'season-label', 'countdown'),
-  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent', 'seasonal-chip-absent', 'variants-bought', 'fully-owned-absent'),
-  kase('shop-rarity-help', 'rarity-help', 'rarity-header', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
-  kase('shop-selected', 'selected-tile', 'footer-buy'), kase('shop-needs-connection', 'needs-connection'), kase('shop-buy-pending', 'buy-pending'), kase('shop-sets-buy-pending', 'set-buy-pending'), kase('shop-too-expensive', 'too-expensive'),
-  kase('shop-variants-bought', 'variants-bought', 'colour-choice'), kase('shop-empty', 'all-bought'),
-  kase('shop-sets', 'sets-chip', 'set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought'), kase('shop-sets-complete', 'set-complete'),
-  kase('shop-sets-too-expensive', 'set-too-expensive'), kase('shop-sets-out-of-season', 'sets-chip-absent'),
-  ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].flatMap(cat => {
-    const own = cat === 'eye-line' ? ['variants-bought', 'fully-owned-absent'] : [];
-    return [kase(`shop-cat-${cat}`, `tab-${cat}`, `offer-${cat}`, ...own), kase(`shop-cat-${cat}-out-of-season`, `tab-${cat}`, `offer-${cat}`, ...own)];
-  }),
-  // account, admin, replays, online
-  kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
-  kase('account-sign-out-refused', 'save-choice-pending'),
-  kase('account-code', 'code-field', 'code-wrong', 'code-locked', 'code-busy'),
-  kase('account-session', 'anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'),
-  kase('account-form', 'send', 'resend', 'hidden'),
-  kase('account-confirmation', 'pending-confirmation'), kase('account-busy', 'busy'),
-  kase('account-deletion', 'request', 'sent', 'final', 'error', 'deleted', 'busy', 'hidden-signed-out'),
-  kase('account-deletion-status', 'idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'),
-  kase('account-save-status', 'disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),
-  kase('save-conflict', 'selection', 'confirm', 'tab'),
-  kase('save-conflict-economy-live', 'selection', 'confirm'),
-  kase('admin-accounts', 'ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'), kase('admin-tracking', 'recorded', 'zero', 'unavailable', 'older-server'), kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'), kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value'),
-  kase('leaderboard', 'off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name'), kase('leaderboard-hidden', 'hidden'),
-  kase('replays-empty', 'empty'), kase('replays-one', 'one'), kase('replays-long', 'long'), kase('replays-list', 'playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'),
-  kase('replays-verdict', 'ok', 'checksum', 'invalid'), kase('replays-share-denied', 'clipboard-denied'),
-  kase('replays-share-too-large', 'too-large'), kase('replays-share-try-later', 'try-later'),
-  kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks'),
-  kase('online-lobby', 'default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'),
-  kase('online-status-phases', 'idle', 'waiting', 'connecting', 'found', 'failed'),
-  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'unreachable', 'signin'),
-  kase('online-status-ranked', 'ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error'),
-  kase('online-status-views', 'quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'),
-  kase('online-match-phases', 'idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'),
-  kase('online-pause-remote', 'menu', 'focus', 'held', 'can-end'),
-  kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'ranked-rated'),
-  kase('rating-change', 'gain', 'loss', 'first', 'provisional', 'pending', 'unrated', 'unknown'),
-  kase('online-quick-bar', 'searching', 'found'),
-  // chrome, online AFK and canvas
-  kase('pause-overview', 'bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'),
-  kase('pause-actions', 'give-up', 'leave', 'end-game', 'resume', 'close', 'settings', 'stats'), kase('pause-online', 'online-leave'),
-  kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start', 'pad-focus'),
-  kase('tournament-conflict', 'input-conflict', 'start-disabled'), kase('tournament-finished', 'finished', 'podium', 'stats-box', 'again', 'to-menu'),
-  kase('tournament-abort-confirm', 'ask', 'countdown', 'back', 'start-hidden'),
-  kase('tournament-double', 'losers-bracket', 'grand-final'),
-  kase('tilt-hud', 'permission-visible', 'hidden', 'granted-hidden'),
-  kase('game-over-buttons', 'bot', '2p', 'tournament', 'loser-wins', 'hidden-bots', 'hidden-online', 'hidden-running'),
-  kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'progression-off', 'no-awards'),
-  kase('menu-button', 'menu', 'in-match', 'close', 'hidden'), kase('touch-sticks', 'sticks', 'jump-button'), kase('reaction-picker-touch', 'closed', 'open', 'locked'),
-  kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'off'),
-  kase('navigation-leave', 'open', 'stay', 'leave', 'closed'), kase('menu-brand', 'home', 'behind-card', 'hidden'),
-  kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'), kase('board-hosts', 'narrow', 'default', 'wide', 'title-text'),
-  kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
-  kase('online-turn-unavailable', 'relay-unavailable'),
-  kase('online-end-ranked', 'ranked-again'),
-  kase('online-end-departure', 'departure-win', 'departure-loss'),
-  kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'),
-  kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge'),
-  kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),
-  kase('canvas-beach', 'urchin', 'sand-dollar', 'hermit-walking', 'hermit-retracting', 'hermit-hidden', 'hermit-peeking', 'hermit-resumed', 'shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off'),
-  kase('canvas-octopus', 'rising', 'waving', 'sinking', 'tapped'),
-  kase('canvas-jellyfish', 'day', 'night'),
-  kase('canvas-crabs', 'red', 'blue', 'purple', 'olive', 'gold', 'scared', 'party'),
-  kase('canvas-seasons', 'newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'),
-  kase('canvas-monocle', ...['default', 'roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops'].flatMap(eyes => [0, 1].map(idx => `${eyes}-${idx}`))),
-  kase('canvas-beards', 'beard-thumbnail', 'beard-court', 'beard-large'),
-  kase('canvas-santa-beard', 'beard-thumbnail', 'beard-court', 'beard-large'),
-  kase('canvas-winter', 'santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white'),
-  kase('canvas-patterns', 'reference', ...PATTERN_IDS),
-  kase('canvas-gold', ...['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['tongue', 'fangs', 'whistle', 'sunglasses', 'buttoneyes', 'sleepyeyes'].flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])].flatMap(state => [state, `${state}-small`])),
-  kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
-  kase('canvas-present-ball', ...['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`))),
-  // registry selectors: one state per live member
-  kase('registry-colors', ...COLORS), kase('registry-balls', ...BALLS), kase('registry-items', ...ITEMS, 'computed-producers', 'hair-tint:base', ...HAIR_TINTS.map(t => `hair-tint:${t}`)),
-  kase('registry-countries', ...COUNTRIES), kase('registry-achievements', ...ACHIEVEMENTS), kase('registry-devices', ...DEVICES),
-  kase('wardrobe-sets', 'wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn'), kase('wardrobe-sets-none', 'wardrobe-sets-absent'),
 ];

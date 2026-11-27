@@ -1,3 +1,5 @@
+import { decl } from './legal.decl';
+export { order } from './legal.decl';
 import type { LibraryCase, StateExpectation } from '../types';
 import { specimen } from '../scaffold';
 
@@ -23,12 +25,12 @@ const pageExpect = (state: string): StateExpectation[] => [
 
 export const legal: LibraryCase[] = [
   {
-    id: 'legal-page', group: 'Screens', presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['legal-page'],
+    ...decl('legal-page'), group: 'Screens', presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['legal-page'],
     title: 'Legal pages · imprint / privacy · de / en / 320px',
     description: 'The production legalPageHtml() with src/styles/legal.css, the same markup scripts/gen-legal.mjs writes to public/impressum/, /datenschutz/, /imprint/ and /privacy/. German governs; the English pages carry the translation notice. Open points of the draft show as highlighted marks.',
     sources: [{ file: 'src/ui/legal/pages.ts', symbol: 'legalPageHtml', selector: '.legal-page' }, { file: 'src/ui/legal/render.ts', symbol: 'renderLegal', selector: '.legal' },
       { file: 'src/i18n/legal/de.ts', symbol: 'IMPRESSUM_DE / DATENSCHUTZ_DE' }, { file: 'src/i18n/legal/en.ts', symbol: 'IMPRINT_EN / PRIVACY_EN' }],
-    states: [...PAGES.map(([state]) => state), 'phone-320'],
+
     capabilities: 'Static HTML with real anchors (mailto, tel, site paths); no script. The page scrolls as a normal document.',
     obligations: ['The deployed pages are covered by pnpm test:deploy (status, CSP, no JavaScript); the text itself waits for the maintainer.'],
     expectations: [
@@ -46,11 +48,11 @@ export const legal: LibraryCase[] = [
     },
   },
   {
-    id: 'legal-links', group: 'Controls', presentation: 'atom', atomLayout: 'single-sheet', owners: ['m-settings', 'm-profile'], cellHeight: 220,
+    ...decl('legal-links'), group: 'Controls', presentation: 'atom', atomLayout: 'single-sheet', owners: ['m-settings', 'm-profile'], cellHeight: 220,
     title: 'Legal links · German / English / other language',
     description: 'The production imprint/privacy link row of Settings › About and the account tab. German links to the German pages; every other language links to the English pages and shows the notice that the German text governs.',
     sources: [{ file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '.legal-links' }],
-    states: ['de', 'en', 'es'],
+
     capabilities: 'Real anchors that open the static pages in a new tab.',
     expectations: [
       { state: 'de', selector: '[data-state="de"] a[href="/impressum/"]', role: 'link', attribute: ['target', '_blank'] },
@@ -76,3 +78,6 @@ export const legal: LibraryCase[] = [
     },
   },
 ];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = legal;

@@ -1,3 +1,5 @@
+import { decl } from './controls.decl';
+export { order } from './controls.decl';
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import type { DropdownOption } from '../../../src/ui/components/dropdown';
@@ -14,9 +16,9 @@ const closeDropdowns = (): void => { document.querySelectorAll<HTMLButtonElement
 const openDropdown = (state: string): void => { document.querySelector<HTMLButtonElement>(`[data-state="${state}"] .dd-btn`)?.click(); };
 export const controls: LibraryCase[] = [
   {
-    ...chipMeta, id: 'chips-basic', title: 'Chips · selected / disabled / keyboard',
+    ...chipMeta, ...decl('chips-basic'), title: 'Chips · selected / disabled / keyboard',
     description: 'Real chips() normal, selected and native-disabled options. Enter/Space use the button’s native click. The fixture rerenders the selected value.',
-    states: ['normal', 'selected', 'native-disabled', 'keyboard'],
+
     expectations: [
       // Keyboard operability at mount: a real, enabled, tab-reachable button. Enter/Space is driven by catalog.spec.ts.
       { state: 'keyboard', selector: 'button.chip:not(:disabled):not([tabindex="-1"])', role: 'button' },
@@ -39,7 +41,7 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    ...chipMeta, id: 'chips-locked', title: 'Chips · locked', states: ['locked', 'selected'],
+    ...chipMeta, ...decl('chips-locked'), title: 'Chips · locked',
     expectations: [{ state: 'locked', selector: '.chips.locked' }, { state: 'selected', selector: '.chips.locked .chip.on' }],
     description: 'Current .chips.locked styling blocks pointer events. It does not set native disabled; keyboard behavior is intentionally left visible for later review.',
     async mount({ card, emit }) {
@@ -52,7 +54,7 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    ...chipMeta, id: 'chips-colors', title: 'Chips · colors / random', states: ['color', 'random', 'native-disabled'],
+    ...chipMeta, ...decl('chips-colors'), title: 'Chips · colors / random',
     sources: [...chipsSource, { file: 'src/ui/components/color-options.ts', symbol: 'colorOptions', selector: '.sw .chip.rnd' }],
     expectations: [
       { state: 'color', selector: '.sw .chip:not(.rnd):not(:disabled)' }, { state: 'random', selector: '.sw .chip.rnd.on' }, { state: 'native-disabled', selector: '.sw button:disabled' },
@@ -70,11 +72,11 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    id: 'toggle-switch', group: 'Controls', presentation: 'atom', owners: ['m-settings'], cellHeight: 120,
+    ...decl('toggle-switch'), group: 'Controls', presentation: 'atom', owners: ['m-settings'], cellHeight: 120,
     title: 'Toggle switch · off / on / focus / pressed / disabled / English',
     description: 'Real toggleSwitch() atoms from the production factory and controls.css, one per state. Focus and pressed use the stylesheet’s `.focus` and `.pressed` helper classes; the click toggle runs through the production handler.',
     sources: [{ file: 'src/ui/components/toggle-switch.ts', symbol: 'toggleSwitch', selector: '.swt' }],
-    states: ['off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'],
+
     capabilities: 'Native button keyboard and pointer; role="switch" with aria-checked.',
     expectations: [
       { state: 'off', selector: '[data-state="off"] .swt[aria-checked="false"]', role: 'switch', text: 'Aus' },
@@ -110,11 +112,11 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    id: 'dropdown', group: 'Controls', presentation: 'atom', atomLayout: 'single-sheet', owners: ['m-settings'],
+    ...decl('dropdown'), group: 'Controls', presentation: 'atom', atomLayout: 'single-sheet', owners: ['m-settings'],
     title: 'Dropdown · 32px closed / open / selected / disabled / long list / long label / with icons',
     description: 'Real dropdown() from the production factory and controls.css, one per state. The closed control is 32px high (--ctl-h) and draws the select chevron (--select-chevron). The open states are driven through the production click handler; Enter, Space, arrows, Home, End, typing, Escape and Tab run through the production key handler. With an icon per option (#1204) the closed control shows icon, name and chevron, and every row shows icon and name; the current row carries a check. Text-only options render as before.',
     sources: [{ file: 'src/ui/components/dropdown.ts', symbol: 'dropdown', selector: '.dd-btn' }],
-    states: ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'],
+
     capabilities: 'Native button focus and pointer; select-only combobox (role="combobox", aria-expanded, aria-activedescendant) with a role="listbox" popup that is fixed to the viewport and scrolls in the room left.',
     expectations: [
       { state: 'closed', selector: '[data-state="closed"] .dd-btn[role="combobox"][aria-expanded="false"]', role: 'combobox', act: closeDropdowns },
@@ -151,11 +153,11 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    id: 'controls-compact', group: 'Controls', presentation: 'atom', owners: ['m-settings', 'm-profile'], cellHeight: 360,
+    ...decl('controls-compact'), group: 'Controls', presentation: 'atom', owners: ['m-settings', 'm-profile'], cellHeight: 360,
     title: 'Compact controls · every control 32px, 8px gaps (#1114)',
     description: 'Button, primary, danger, disabled, chip, tab row, switch, help button, range, swatch, ball chip, number input and a long German label, drawn by the production factories and controls.css. Each is 32px high; the painted box is the touch target.',
     sources: [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip' }, { file: 'src/ui/components/toggle-switch.ts', symbol: 'toggleSwitch', selector: '.swt' }, { file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.tabrow' }],
-    states: ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'],
+
     capabilities: 'Native browser keyboard and pointer.',
     expectations: [
       { state: 'buttons', selector: '[data-state="buttons"] .btn.primary' }, { state: 'buttons', selector: '[data-state="buttons"] .btn.danger' }, { state: 'buttons', selector: '[data-state="buttons"] .btn:disabled' },
@@ -202,11 +204,11 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    id: 'tab-row', group: 'Controls', presentation: 'atom', owners: ['m-profile', 'm-stats'], cellHeight: 120,
+    ...decl('tab-row'), group: 'Controls', presentation: 'atom', owners: ['m-profile', 'm-stats'], cellHeight: 120,
     title: 'Tab row · first / second active / focus / English / three tabs',
     description: 'Real tabRow() segment pills from the production factory and controls.css. Clicking or using the arrow keys switches the selection through the production handlers.',
     sources: [{ file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.tabrow [role="tab"]' }],
-    states: ['first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'],
+
     capabilities: 'Native button keyboard and pointer; role="tablist"/"tab", roving tabindex, arrow keys, Home and End.',
     expectations: [
       { state: 'first-active', selector: '[data-state="first-active"] .tabrow [role="tab"][aria-selected="true"]', role: 'tab', text: 'Profil' },
@@ -238,11 +240,11 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    id: 'chip-row', group: 'Controls', presentation: 'atom', owners: ['m-shop'], cellHeight: 120,
+    ...decl('chip-row'), group: 'Controls', presentation: 'atom', owners: ['m-shop'], cellHeight: 120,
     title: 'Chip row · icons / second active / scrolling / keyboard / 320px',
     description: 'Real chipRowHtml() and bindChipRow() with the production .chip and .chip-row CSS: a one-line tablist of icon chips that scrolls sideways. In the shop it carries the categories; the wardrobe reuses it. Click or use the arrow keys, Home and End.',
     sources: [{ file: 'src/ui/components/chip-row.ts', symbol: 'chipRowHtml / bindChipRow', selector: '.chip-row .chip' }],
-    states: ['first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'],
+
     capabilities: 'Native button keyboard and pointer; role="tablist"/"tab", roving tabindex, arrow keys with wrap, Home and End. The edge fade comes from the menu scroll-fade, which an atom frame does not install.',
     expectations: [
       { state: 'first-active', selector: '[data-state="first-active"] .chip-row .chip.on[aria-selected="true"][data-chip="a"]', role: 'tab' },
@@ -274,10 +276,10 @@ export const controls: LibraryCase[] = [
     },
   },
   ...(['help-tip', 'help-tip-upward'] as const).map((id): LibraryCase => ({
-    id, group: 'Controls', presentation: 'atom', cellHeight: id === 'help-tip-upward' ? 300 : undefined, title: id === 'help-tip' ? 'Help tip · closed / hover / sticky / Escape' : 'Help tip · upward',
+    ...decl(id), group: 'Controls', presentation: 'atom', cellHeight: id === 'help-tip-upward' ? 300 : undefined, title: id === 'help-tip' ? 'Help tip · closed / hover / sticky / Escape' : 'Help tip · upward',
     description: 'Real mountHelpTip() in the production .row.tipped context. Use pointer hover, button click or Enter, outside click and Escape. Upward placement follows actual viewport geometry.',
     sources: [{ file: 'src/ui/components/help-tip.ts', symbol: 'mountHelpTip', selector: '.helpbtn / .helppanel' }],
-    owners: ['m-settings'], states: id === 'help-tip' ? ['closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'] : ['upward'],
+    owners: ['m-settings'],
     // Pointer and keyboard states are driven with the same DOM events the browser raises, from a closed tip.
     expectations: id === 'help-tip' ? [
       { state: 'closed', selector: '[role="tooltip"][hidden]', also: '.helpbtn', act: closeTip },
@@ -301,3 +303,6 @@ export const controls: LibraryCase[] = [
     },
   })),
 ];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = controls;

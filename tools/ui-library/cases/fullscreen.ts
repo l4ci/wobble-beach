@@ -1,11 +1,13 @@
+import { decl } from './fullscreen.decl';
+export { order } from './fullscreen.decl';
 import { t } from '../../../src/i18n';
 import type { LibraryCase } from '../types';
 
 export const fullscreenCases: LibraryCase[] = [{
-  id: 'settings-fullscreen', title: 'Settings · fullscreen', group: 'Screens', owners: ['m-settings'],
+  ...decl('settings-fullscreen'), title: 'Settings · fullscreen', group: 'Screens', owners: ['m-settings'],
   description: 'Production Display tab with supported, active, unsupported and standalone fullscreen ports. Browser changes notify the same live subscription as Escape in the app.',
   sources: [{ file: 'src/ui/screens/settings.ts', symbol: 'mountSettings', selector: '#r-fullscreen' }],
-  states: ['supported', 'active', 'unsupported', 'standalone-supported', 'standalone-unsupported'], capabilities: 'Safe fixture fullscreen port; no browser request is made.',
+   capabilities: 'Safe fixture fullscreen port; no browser request is made.',
   expectations: [
     { state: 'supported', act: () => { document.dispatchEvent(new CustomEvent('fixture-fullscreen-state', { detail: 'supported' })); }, selector: '#r-fullscreen:not([hidden]) #c-fullscreen [aria-checked="false"]' },
     { state: 'active', act: () => { document.dispatchEvent(new CustomEvent('fixture-fullscreen-state', { detail: 'active' })); }, selector: '#r-fullscreen:not([hidden]) #c-fullscreen [aria-checked="true"]' },
@@ -36,10 +38,10 @@ export const fullscreenCases: LibraryCase[] = [{
     document.getElementById('settings-tab-display')!.click();
   },
 }, {
-  id: 'fullscreen-offer', presentation: 'atom', cellHeight: 480, title: 'Fullscreen · one-time offer', group: 'Feedback', owners: ['fullscreen-offer'],
+  ...decl('fullscreen-offer'), presentation: 'atom', cellHeight: 480, title: 'Fullscreen · one-time offer', group: 'Feedback', owners: ['fullscreen-offer'],
   description: 'Canonical modal offer, safe No focus, direct user-gesture request, remembered dismissal, and an unconsumed offer deferred during a room-link flow.',
   sources: [{ file: 'src/ui/components/fullscreen-offer.ts', symbol: 'mountFullscreenOffer', selector: '#fullscreen-offer' }],
-  states: ['shown', 'accepted', 'declined', 'unsupported', 'active', 'standalone-supported', 'standalone-unsupported', 'deferred-supported', 'deferred-unsupported'], capabilities: 'Safe fullscreen fixture records requests and offers. No real browser fullscreen.',
+   capabilities: 'Safe fullscreen fixture records requests and offers. No real browser fullscreen.',
   expectations: [
     { state: 'shown', selector: '#fullscreen-offer[open] #fullscreen-decline', also: '#fullscreen-offer, #fullscreen-offer *', focused: true, text: () => t('screens.fullscreen.no') },
     { state: 'accepted', selector: '#fullscreen-offer:not([open])', act: () => { document.dispatchEvent(new Event('fixture-fullscreen-reset')); document.getElementById('fullscreen-accept')!.click(); } },
@@ -79,3 +81,6 @@ export const fullscreenCases: LibraryCase[] = [{
     paint(); offer.open();
   },
 }];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = fullscreenCases;

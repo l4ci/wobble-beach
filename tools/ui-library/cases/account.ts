@@ -1,3 +1,5 @@
+import { decl } from './account.decl';
+export { order } from './account.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { AccountView } from '../../../src/ui/contracts/account';
 import { cur, collection, demoAdminAccounts, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
@@ -21,8 +23,8 @@ async function mountKonto(fixture: FixtureContext, options: ServiceOptions): Pro
 }
 const setView = (patch: Partial<Writable<AccountView>>) => (): void => { Object.assign(cur().accountView, patch); cur().render(); };
 const setSaves = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().saves ?? {}, patch); cur().render(); };
-const account = (id: string, title: string, description: string, options: ServiceOptions, states: string[], expectations: StateExpectation[]): LibraryCase => ({
-  id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: kontoSources, owners: ['m-profile'], states, expectations, obligations: kontoObligations,
+const account = (id: string, title: string, description: string, options: ServiceOptions, expectations: StateExpectation[]): LibraryCase => ({
+  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: kontoSources, owners: ['m-profile'], expectations, obligations: kontoObligations,
   capabilities: 'Real profile + Konto tab factories; email validity is the native input behavior; no network.', mount: fixture => mountKonto(fixture, options),
 });
 
@@ -48,10 +50,10 @@ const conflictPair = {
 /** The conflict popup: one modal in two steps, each in its own frame on white. */
 let popupRender: () => void = () => {};
 const saveConflictCase: LibraryCase = {
-  id: 'save-conflict', presentation: 'atom', title: 'Save conflict · choose the save to keep', group: 'Feedback',
+  ...decl('save-conflict'), presentation: 'atom', title: 'Save conflict · choose the save to keep', group: 'Feedback',
   description: 'The modal shown when the save on this device and the account save differ: two save cards with their summaries and a Keep action each, then a confirm step that names the save that is deleted for good. Nothing is merged. Decide later closes it without a choice.',
   sources: [{ file: 'src/ui/components/save-conflict.ts', symbol: 'mountSaveConflict', selector: '#save-conflict' }, { file: 'src/ui/components/collection-summary.ts', symbol: 'collectionSummary', selector: '#save-conflict .sc-sum' }, { file: 'src/ui/contracts/account.ts', symbol: 'AccountSaveConflict' }],
-  owners: ['save-conflict'], states: ['selection', 'confirm', 'tab'],
+  owners: ['save-conflict'],
   obligations: ['When the popup opens (menu only, once per conflict) is decided by the app host, and the deletion itself by the cloud service; the fixture only emits saves.resolve.'],
   capabilities: 'Real dialog and production styles; resolve and the Decide later hand-off are emitted as events, the view never changes.',
   expectations: [
@@ -73,10 +75,10 @@ async function mountSaveConflictCase(fixture: FixtureContext, guestImportNote: b
 }
 /** The same popup once the server owns the economy (#1347): one more line says guest gold and items are not imported. */
 const saveConflictEconomyLiveCase: LibraryCase = {
-  id: 'save-conflict-economy-live', presentation: 'atom', title: 'Save conflict · economy live: guest gold is not imported', group: 'Feedback',
+  ...decl('save-conflict-economy-live'), presentation: 'atom', title: 'Save conflict · economy live: guest gold is not imported', group: 'Feedback',
   description: 'The save-conflict popup when the save reply says the economy is live (#1347): the selection step adds one line under the text, saying guest gold and items are not carried over into the account. The confirm step, the buttons and the focus order are unchanged.',
   sources: [{ file: 'src/ui/components/save-conflict.ts', symbol: 'mountSaveConflict / SaveConflictOptions.guestImportNote', selector: '#save-conflict .sc-note' }, { file: 'src/app/account-service.ts', symbol: 'guestImportNoteOf' }, { file: 'src/ui/contracts/account.ts', symbol: 'AccountSaveReply' }],
-  owners: ['save-conflict'], states: ['selection', 'confirm'],
+  owners: ['save-conflict'],
   obligations: ['Which save reply says live is decided by the server (plan T2 of #1347) and read by the account cloud; the fixture sets the option to true.'],
   capabilities: 'Real dialog and production styles with the option on; resolve and Decide later are emitted as events, the view never changes.',
   expectations: [
@@ -89,12 +91,12 @@ const saveConflictEconomyLiveCase: LibraryCase = {
 
 const accountCases: LibraryCase[] = [
   account('account-status', 'Konto · every AccountView status', 'Each status line of the signed-out Konto tab, selected by changing the controlled view; idle is the guest line.', { account: 'signed-out' },
-    [...VIEW_STATUSES], VIEW_STATUSES.map((status): StateExpectation => ({
+     VIEW_STATUSES.map((status): StateExpectation => ({
       state: status, selector: '#account-status', text: key(status === 'idle' ? 'account.status.guest' : `account.status.${status}` as TextKey),
       act: setView({ status, busy: false }),
     }))),
   account('account-session', 'Konto · identity and invalid-link retry', 'Guest, player, admin, service disabled and the invalid-link retry form.', { account: 'signed-out' },
-    ['anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'], [
+     [
       { state: 'anonymous', selector: '#account-identity', text: key('account.identity.guest'), act: setView({ session: null, status: 'signed-out', enabled: true }) },
       { state: 'player', selector: '#account-identity', text: key('account.identity.signedIn', { email: EMAIL }), act: setView({ session: PLAYER, status: 'idle', enabled: true }) },
       { state: 'admin', selector: '#account-identity', text: () => t('account.identity.signedIn', { email: EMAIL }) + t('account.identity.adminSuffix'), act: setView({ session: { ...PLAYER, isAdmin: true }, status: 'idle' }) },
@@ -102,24 +104,24 @@ const accountCases: LibraryCase[] = [
       { state: 'invalid-link-form', selector: '#account-form:not([hidden]) #account-send', text: key('account.resend'), act: setView({ session: PLAYER, enabled: true, status: 'invalid-link' }) },
     ]),
   account('account-form', 'Konto · e-mail form modes', 'KontoModel.form: send for a guest, resend after a request, hidden once signed in.', { account: 'signed-out' },
-    ['send', 'resend', 'hidden'], [
+     [
       { state: 'send', selector: '#account-form:not([hidden]) #account-send', text: key('account.send') },
       { state: 'resend', selector: '#account-form:not([hidden]) #account-send', text: key('account.resend'), act: setView({ status: 'sent' }) },
       { state: 'hidden', selector: '#account-form[hidden]', act: setView({ session: PLAYER, status: 'idle' }) },
     ]),
   account('account-confirmation', 'Konto · pending confirmation', 'A link was opened: the status line offers the explicit confirm action; reading the session never consumes the link.',
-    { account: 'signed-out', accountView: { pendingConfirmation: true } }, ['pending-confirmation'], [
+    { account: 'signed-out', accountView: { pendingConfirmation: true } }, [
       { state: 'pending-confirmation', selector: '#account-status [data-action="confirm"]', text: key('account.action.confirm') },
       { state: 'pending-confirmation', selector: '#account-status', text: key('account.status.pending') },
     ]),
   account('account-sign-out-refused', 'Konto · finish the save choice before signing out', 'A refused logout keeps the conflict action and explains how to finish signing out.',
-    { account: 'signed-in', accountView: { status: 'save-choice-pending' }, saves: { status: 'conflict', conflict: conflictPair } }, ['save-choice-pending'], [
+    { account: 'signed-in', accountView: { status: 'save-choice-pending' }, saves: { status: 'conflict', conflict: conflictPair } }, [
       { state: 'save-choice-pending', selector: '#account-status', text: key('account.status.save-choice-pending') },
       { state: 'save-choice-pending', selector: '#account-status small', text: key('account.status.save-choice-pending.hint') },
       { state: 'save-choice-pending', selector: '#account-status [data-action="resolve"]:not(:disabled)', text: key('account.action.resolve'), absent: '#account-status [data-action="refresh"]' },
     ]),
   account('account-code', 'Konto · sign-in code field', 'The code from the mail: the field shows while a mail is on its way and after a wrong code, locks while busy, and is gone once the code is locked or expired (the form then asks for a new mail).', { account: 'signed-out' },
-    ['code-field', 'code-wrong', 'code-locked', 'code-busy'], [
+     [
       { state: 'code-field', selector: '#account-code-form:not([hidden]) #account-code', also: '#account-code-send', act: setView({ status: 'sent', busy: false }) },
       { state: 'code-wrong', selector: '#account-code-form:not([hidden]) #account-code:not(:disabled)', act: setView({ status: 'wrong-code', busy: false }) },
       { state: 'code-wrong', selector: '#account-status', text: key('account.status.wrong-code') },
@@ -128,9 +130,9 @@ const accountCases: LibraryCase[] = [
       { state: 'code-busy', selector: '#account-code:disabled', also: '#account-code-send:disabled', act: setView({ status: 'sent', busy: true }) },
     ]),
   account('account-busy', 'Konto · busy', 'A request is in flight: the form, logout and status actions are disabled.',
-    { account: 'signed-out', accountView: { busy: true } }, ['busy'], [{ state: 'busy', selector: '#account-send:disabled' }, { state: 'busy', selector: '#account-email:disabled' }, { state: 'busy', selector: '#account-logout:disabled' }]),
+    { account: 'signed-out', accountView: { busy: true } }, [{ state: 'busy', selector: '#account-send:disabled' }, { state: 'busy', selector: '#account-email:disabled' }, { state: 'busy', selector: '#account-logout:disabled' }]),
   account('account-deletion', 'Konto · deletion box stages', 'AccountDeleteModel stages: request (red link), sent, final confirmation, error, deleted; busy lock and hidden for a signed-out card.',
-    { account: 'signed-in' }, ['request', 'sent', 'final', 'error', 'deleted', 'busy', 'hidden-signed-out'], [
+    { account: 'signed-in' }, [
       { state: 'request', selector: '#account-del:not([hidden]):not(:disabled)', absent: '#account-del-box:not([hidden])' },
       { state: 'sent', selector: '#account-del-text', text: key('account.delete.sentText'), act: setView({ deletionStatus: 'sent' }) },
       { state: 'sent', selector: '#account-del-cancel', text: key('account.delete.hide'), absent: '#account-del-go:not([hidden])' },
@@ -144,11 +146,11 @@ const accountCases: LibraryCase[] = [
       { state: 'hidden-signed-out', selector: '#account-deletion[hidden]', act: setView({ busy: false, pendingDeletion: false, session: null, deletionStatus: 'idle', status: 'signed-out' }) },
     ]),
   account('account-deletion-status', 'Konto · deletion status', 'Every deletionStatus text inside the deletion box.', { account: 'signed-in' },
-    [...DELETE_STATUSES], DELETE_STATUSES.map((status): StateExpectation => ({
+     DELETE_STATUSES.map((status): StateExpectation => ({
       state: status, selector: '#account-del-text', text: key(DELETE_TEXT[status]), act: setView({ deletionStatus: status }),
     }))),
   account('account-save-status', 'Konto · cloud save status', 'Every AccountSaveView status line; device-bound, disabled and the failure states expose their one action, a conflict offers the choose action.', { account: 'signed-in' },
-    [...SAVE_STATUSES], SAVE_STATUSES.flatMap((status): StateExpectation[] => [
+     SAVE_STATUSES.flatMap((status): StateExpectation[] => [
       { state: status, selector: '#account-status', text: key(SAVE_TEXT[status]), act: setSaves({ status }) },
       ...(status === 'device-bound' ? [{ state: status, selector: '#account-status [data-action="connect"]', text: key('account.action.connect') }] : []),
       ...(status === 'disabled' ? [{ state: status, selector: '#account-status [data-action="reactivate"]', text: key('account.action.reactivate') }] : []),
@@ -170,13 +172,13 @@ async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], op
   setCurrent({ ...svc, render: () => handle.render() });
 }
 const setAdmin = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().adminView, patch); cur().render(); };
-const adminCase = (id: string, title: string, description: string, states: string[], expectations: StateExpectation[]): LibraryCase => ({
-  id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: adminSources, owners: ['m-admin'], states, expectations,
+const adminCase = (id: string, title: string, description: string, expectations: StateExpectation[]): LibraryCase => ({
+  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: adminSources, owners: ['m-admin'], expectations,
   obligations: ['The server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
   capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, {}),
 });
 const adminCases: LibraryCase[] = [
-  adminCase('admin-accounts', 'Admin · last-online per account', 'UUID labels, recorded timestamps, unknown values and cursor paging; no email.', ['ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'], [
+  adminCase('admin-accounts', 'Admin · last-online per account', 'UUID labels, recorded timestamps, unknown values and cursor paging; no email.', [
     { state: 'ready', selector: '#admin-account-list', text: '00000000-0000-4000-8000-000000000001', act: setAdmin({ allowed: true, accountsStatus: 'ready', accounts: demoAdminAccounts() }) },
     { state: 'ready', selector: '#admin-account-list', text: key('admin.accountList.unknown') },
     { state: 'ready', selector: '#admin-accounts-next:not([hidden]):enabled' },
@@ -187,7 +189,7 @@ const adminCases: LibraryCase[] = [
     { state: 'denied', selector: '#admin-account-list:empty', act: setAdmin({ allowed: false, accounts: demoAdminAccounts() }) },
     { state: 'denied', selector: '#admin-accounts-next[hidden]' },
   ]),
-  adminCase('admin-status', 'Admin · every AdminView status', 'idle, loading (busy figures), ready, error and denied (role loss).', ['idle', 'loading', 'ready', 'error', 'denied'], [
+  adminCase('admin-status', 'Admin · every AdminView status', 'idle, loading (busy figures), ready, error and denied (role loss).', [
     { state: 'idle', selector: '#admin-status', text: key('admin.idle'), act: setAdmin({ allowed: true, status: 'idle', stats: null }) },
     { state: 'loading', selector: '#admin-figures[aria-busy="true"]', act: setAdmin({ allowed: true, status: 'loading' }) },
     { state: 'loading', selector: '#admin-refresh:disabled' },
@@ -195,14 +197,14 @@ const adminCases: LibraryCase[] = [
     { state: 'error', selector: '#admin-status', text: key('admin.error'), act: setAdmin({ allowed: true, status: 'error' }) },
     { state: 'denied', selector: '#admin-status', text: key('admin.denied'), act: setAdmin({ allowed: false }) },
   ]),
-  adminCase('admin-figures', 'Admin · aggregates', 'Accounts, devices, storage and rooms sections; an unknown storage value renders as unavailable.', ['accounts', 'devices', 'storage', 'rooms', 'unavailable-value'], [
+  adminCase('admin-figures', 'Admin · aggregates', 'Accounts, devices, storage and rooms sections; an unknown storage value renders as unavailable.', [
     { state: 'accounts', selector: '#admin-figures section:nth-child(2) h3', text: key('admin.accounts') },
     { state: 'devices', selector: '#admin-figures section:nth-child(3) h3', text: key('admin.devices') },
     { state: 'storage', selector: '#admin-figures section:nth-child(4) h3', text: key('admin.storage') },
     { state: 'rooms', selector: '#admin-figures section:nth-child(5) h3', text: key('admin.rooms') },
     { state: 'unavailable-value', selector: '#admin-figures section:nth-child(4) div:first-child dd', text: key('admin.unavailable') },
   ]),
-  adminCase('admin-tracking', 'Admin · visit and match activity', 'Persisted live visits, rolling windows, zero counts and unavailable tracking.', ['recorded', 'zero', 'unavailable', 'older-server'], [
+  adminCase('admin-tracking', 'Admin · visit and match activity', 'Persisted live visits, rolling windows, zero counts and unavailable tracking.', [
     { state: 'recorded', selector: '#admin-tracking [data-live-visitors]', text: '4', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
     { state: 'recorded', selector: '#admin-tracking [data-period="7"] h4', text: () => t('admin.tracking.period', { days: 7 }) },
     { state: 'recorded', selector: '#admin-tracking [data-period="30"] h4', text: () => t('admin.tracking.period', { days: 30 }) },
@@ -223,3 +225,6 @@ const adminCases: LibraryCase[] = [
 ];
 
 export const accountAdmin: LibraryCase[] = [...accountCases, ...adminCases];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = accountAdmin;

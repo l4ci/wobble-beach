@@ -1,3 +1,5 @@
+import { decl } from './leaderboard.decl';
+export { order } from './leaderboard.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
@@ -74,17 +76,17 @@ const expectations: StateExpectation[] = [
 
 export const leaderboardCases: LibraryCase[] = [
   {
-    id: 'leaderboard', title: 'Leaderboard · every state', group: 'Screens', owners: ['m-leaderboard'],
+    ...decl('leaderboard'), title: 'Leaderboard · every state', group: 'Screens', owners: ['m-leaderboard'],
     description: `Sign-in hint (also without an account API), loading, error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry (provisional mark under 10 games), unrated, tied ranks as the server sent them (1, 2, 2, 4) and a long name that wraps to two lines. ${NOTE}`,
     sources, obligations, capabilities: 'Real leaderboard factory, flags, toggle switch and close X; the profile and board entry live in the fixture.',
-    states: ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name'], expectations,
+     expectations,
     mount: fixture => mount(fixture, false, { status: 'ready', reply: reply(mine(2), withMe(mine(2))) }),
   },
   {
-    id: 'leaderboard-hidden', title: 'Leaderboard · hidden', group: 'Screens', owners: ['m-leaderboard'],
+    ...decl('leaderboard-hidden'), title: 'Leaderboard · hidden', group: 'Screens', owners: ['m-leaderboard'],
     description: `"Hide me" is on: the switch is checked and the own line names the rating (20 games, so no provisional mark). ${NOTE}`,
     sources, obligations, capabilities: 'Real leaderboard factory and toggle switch; the board entry port is the fixture one.',
-    states: ['hidden'], expectations: [
+     expectations: [
       { state: 'hidden', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meHidden', { rating: 1234 }), absent: '.lb-row.you' },
       { state: 'hidden', selector: SWITCH, attribute: ['aria-checked', 'true'] },
       { state: 'hidden', selector: '#lb-body .lb-me', absent: '.lb-me .lb-prov' },
@@ -92,3 +94,6 @@ export const leaderboardCases: LibraryCase[] = [
     mount: fixture => mount(fixture, true, { status: 'ready', reply: reply({ state: 'hidden', rating: 1234, games: 20, provisional: false }) }),
   },
 ];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = leaderboardCases;

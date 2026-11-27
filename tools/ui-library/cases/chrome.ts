@@ -1,3 +1,5 @@
+import { decl } from './chrome.decl';
+export { order } from './chrome.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { GameAwardView } from '../../../src/profile/economy';
 import type { UiContext } from '../../../src/ui/context';
@@ -66,9 +68,9 @@ const pauseMeta = { group: 'Screens', owners: ['m-pause'], sources: [src(`${U}pa
 const rule = (nth: 1 | 2) => `#p-overview .pause-rules > div:nth-child(${nth}) dd`;
 
 const pauseOverview: LibraryCase = {
-  ...pauseMeta, id: 'pause-overview', title: 'Pause · match overview',
+  ...pauseMeta, ...decl('pause-overview'), title: 'Pause · match overview',
   description: `The effective match shown while paused: participants (humans, bot difficulty), sets rule (Bo1/Bo3/Bo5/other) and speed (custom or factor). ${NOTE}`,
-  states: ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'],
+
   obligations: ['The overview is the same markup for online matches; only the participant names come from the online lobby rules.'],
   capabilities: 'Real pause factory; the fixture replaces the MatchOverview and re-renders.',
   expectations: [
@@ -85,9 +87,9 @@ const pauseOverview: LibraryCase = {
   mount: fixture => mountPauseCase(fixture, {}),
 };
 const pauseActions: LibraryCase = {
-  ...pauseMeta, id: 'pause-actions', title: 'Pause · resume, settings and leave labels',
+  ...pauseMeta, ...decl('pause-actions'), title: 'Pause · resume, settings and leave labels',
   description: `The pause board (#1204): the X resumes like Escape, the footer holds the red leave button left of Resume, the body lists Settings, Stats and Quests. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
-  states: ['give-up', 'leave', 'end-game', 'resume', 'close', 'settings', 'stats'], obligations: [],
+   obligations: [],
   capabilities: 'Real pause factory; clicks emit match.resume, settings.open, stats.show and match.toMainMenu.',
   expectations: [
     { state: 'give-up', selector: '.actions .left #p-main.danger', text: key('menu.pause.giveUp') },
@@ -101,9 +103,9 @@ const pauseActions: LibraryCase = {
   mount: fixture => mountPauseCase(fixture, {}),
 };
 const pauseOnline: LibraryCase = {
-  ...pauseMeta, id: 'pause-online', title: 'Pause · online match',
+  ...pauseMeta, ...decl('pause-online'), title: 'Pause · online match',
   description: `Giving up an online match first tells the other side (online.leave), then returns to the menu. ${NOTE}`,
-  states: ['online-leave'], obligations: ['The transport that carries the leave message is covered by the net tests.'],
+   obligations: ['The transport that carries the leave message is covered by the net tests.'],
   capabilities: 'Real pause factory with the online action port captured as events.',
   expectations: [{ state: 'online-leave', selector: '#p-main', text: key('menu.pause.giveUp') }],
   mount: fixture => mountPauseCase(fixture, { mode: 'online', sessionMode: 'online' }),
@@ -144,9 +146,9 @@ async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<v
 const tourMeta = { group: 'Screens', owners: ['tour'], sources: [src(`${U}tournament-overlay.ts`, 'mountTournamentOverlay / renderTournament', '#tour')] } as const;
 const FOUR = ['Ada', 'Bo', 'Cy', 'Di'];
 const tourRunning: LibraryCase = {
-  ...tourMeta, id: 'tournament-running', title: 'Tournament overlay · running bracket',
+  ...tourMeta, ...decl('tournament-running'), title: 'Tournament overlay · running bracket',
   description: `A four-player single-elimination bracket after the first semi-final, built by the real bracket and run modules: a finished match with winner and loser, the next match with the device chips, a pending final slot, the last result and the eliminated list. ${NOTE}`,
-  states: ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start', 'pad-focus'],
+
   obligations: ['The play loop that records each real result is covered by the tournament unit tests; the overlay is shown with a recorded bracket.'],
   capabilities: 'Real overlay and tournament modules with a seeded bracket; Start emits match.newGame, Abort emits tournament.leave.',
   expectations: [
@@ -166,9 +168,9 @@ const tourRunning: LibraryCase = {
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 1 }),
 };
 const tourConflict: LibraryCase = {
-  ...tourMeta, id: 'tournament-conflict', title: 'Tournament overlay · input conflict',
+  ...tourMeta, ...decl('tournament-conflict'), title: 'Tournament overlay · input conflict',
   description: `Both sides of the next match use the mouse: the polite status names the conflict and Start stays disabled until a side changes its input. ${NOTE}`,
-  states: ['input-conflict', 'start-disabled'], obligations: [],
+   obligations: [],
   capabilities: 'Real overlay; the conflict comes from the real input-conflict rules over the fixture device capabilities.',
   expectations: [
     { state: 'input-conflict', selector: '#t-input-conflict[role="status"]', text: key('screens.input.conflict.shared') },
@@ -177,9 +179,9 @@ const tourConflict: LibraryCase = {
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 0, shared: true }),
 };
 const tourFinished: LibraryCase = {
-  ...tourMeta, id: 'tournament-finished', title: 'Tournament overlay · finished with podium and stats',
+  ...tourMeta, ...decl('tournament-finished'), title: 'Tournament overlay · finished with podium and stats',
   description: `A completed run: title, podium, the stats table and the rematch / back-to-menu buttons. Rematch rebuilds the bracket through the real run module. ${NOTE}`,
-  states: ['finished', 'podium', 'stats-box', 'again', 'to-menu'], obligations: [],
+   obligations: [],
   capabilities: 'Real overlay with a fully recorded bracket.',
   expectations: [
     { state: 'finished', selector: '#tour .board > .ptitle > h1', text: key('menu.tour.done') },
@@ -191,9 +193,9 @@ const tourFinished: LibraryCase = {
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 99 }),
 };
 const tourAbortConfirm: LibraryCase = {
-  ...tourMeta, id: 'tournament-abort-confirm', title: 'Tournament overlay · abort asks first',
+  ...tourMeta, ...decl('tournament-abort-confirm'), title: 'Tournament overlay · abort asks first',
   description: `Abbrechen in a running tournament asks first (#1203 choice 6): the footer shows the question, Zurück and the red Turnier beenden, which turns active after a 5 s countdown; Spiel starten is gone until the question closes. A finished tournament leaves at once (tournament-finished). ${NOTE}`,
-  states: ['ask', 'countdown', 'back', 'start-hidden'], obligations: ['The countdown timing is covered by tests/unit/ui/tournament-overlay-mount.test.ts with fake timers.'],
+   obligations: ['The countdown timing is covered by tests/unit/ui/tournament-overlay-mount.test.ts with fake timers.'],
   capabilities: 'Real overlay and the real confirm component; Turnier beenden emits tournament.leave after the countdown.',
   expectations: [
     { state: 'ask', selector: '#tour .board-foot-start > #t-abort-box:not([hidden]) > #t-abort-text[role="alert"]', text: key('menu.tour.abortAsk') },
@@ -204,9 +206,9 @@ const tourAbortConfirm: LibraryCase = {
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 1, ask: true }),
 };
 const tourDouble: LibraryCase = {
-  ...tourMeta, id: 'tournament-double', title: 'Tournament overlay · double elimination',
+  ...tourMeta, ...decl('tournament-double'), title: 'Tournament overlay · double elimination',
   description: `The double-elimination layout: winners and losers brackets and the grand final / decider rounds. ${NOTE}`,
-  states: ['losers-bracket', 'grand-final'], obligations: [],
+   obligations: [],
   capabilities: 'Real overlay and bracket for the double format.',
   expectations: [
     { state: 'losers-bracket', selector: '#t-bracket', text: key('menu.tour.losersBracket') },
@@ -217,10 +219,10 @@ const tourDouble: LibraryCase = {
 
 // ---------------------------------------------------------------- Tilt HUD
 const tiltHud: LibraryCase = {
-  id: 'tilt-hud', presentation: 'atom', title: 'Tilt HUD · sensor permission prompt', group: 'Screens',
+  ...decl('tilt-hud'), presentation: 'atom', title: 'Tilt HUD · sensor permission prompt', group: 'Screens',
   description: 'The in-match prompt that asks for the iOS motion-sensor permission. It is shown only while a side is steered by tilt and the permission is still pending. The click emits tilt.request.',
   sources: [src(`${U}tilt-hud.ts`, 'mountTiltHud', '#tilthud / #tiltperm')], owners: ['tilthud'],
-  states: ['permission-visible', 'hidden', 'granted-hidden'], obligations: ['The real sensor permission dialog is a browser feature and is not exercised.'],
+   obligations: ['The real sensor permission dialog is a browser feature and is not exercised.'],
   capabilities: 'Real HUD factory; update(show, needsPermission) is driven directly.',
   expectations: [
     { state: 'permission-visible', selector: '#tilthud:not([hidden]) #tiltperm:not([hidden])', role: 'button', text: key('menu.tilt.enable') },
@@ -272,9 +274,9 @@ async function mountGameOverCase(fixture: FixtureContext, spec: GameOverSpec): P
 }
 const overMeta = { group: 'Screens', owners: ['gameover'], sources: [src(`${U}game-over.ts`, 'mountGameOver / gameOverButtons / gameOverVisible', '#gameover'), src(`${C}award-presenter.ts`, 'createAwardPresenter / cardHtml', '.award')] } as const;
 const gameOverButtons: LibraryCase = {
-  ...overMeta, id: 'game-over-buttons', title: 'Game over · result board and buttons per mode',
+  ...overMeta, ...decl('game-over-buttons'), title: 'Game over · result board and buttons per mode',
   description: `The result board on the game overlay host (#1204): no X, the winner in the ribbon, the set score, and labelled buttons in the footer: Exit left and Neue Runde right for bot and local 2p, only "to the plan" for a tournament. No board for bot-vs-bot, online (online-end owns it) or while the game still runs. ${NOTE}`,
-  states: ['bot', '2p', 'tournament', 'loser-wins', 'hidden-bots', 'hidden-online', 'hidden-running'],
+
   obligations: ['The award cards over these buttons are shown by game-over-awards.'], capabilities: 'Real overlay factory; clicks emit round.new, match.exitToMenu and tournament.show.',
   expectations: [
     { state: 'bot', selector: '#gameover:not([hidden]) #go-new', role: 'button', text: key('screens.go.new'), act: setGameOver({ mode: 'bot' }) },
@@ -294,9 +296,9 @@ const gameOverButtons: LibraryCase = {
   mount: fixture => mountGameOverCase(fixture, {}),
 };
 const gameOverAwards: LibraryCase = {
-  ...overMeta, id: 'game-over-awards', title: 'Game over · award cards',
+  ...overMeta, ...decl('game-over-awards'), title: 'Game over · award cards',
   description: `XP and gold cards from real awardFor()/streakAward() results, each a light card on the result board's sand with the side's name and colour: one or two sides (side by side from 640px), a win streak, a level-up (old and new level), progression hidden (Purist) and no profile. ${NOTE}`,
-  states: ['one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'progression-off', 'no-awards'],
+
   obligations: ['The animated bar fill is a Web Animations timeline; the catalog asserts its end state, not the motion.'], capabilities: 'Real award presenter over the Game over overlay.',
   expectations: [
     { state: 'one-award', selector: '#gameover.hasawards:not(.twoawards) .board .award .xpbar', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true)] })() },
@@ -327,10 +329,10 @@ const gameOverAwards: LibraryCase = {
 
 // ---------------------------------------------------------------- Menu button, touch controls, control hint
 const menuButton: LibraryCase = {
-  id: 'menu-button', presentation: 'atom', title: 'Menu button · text, in-match burger, close, hidden', group: 'Controls',
+  ...decl('menu-button'), presentation: 'atom', title: 'Menu button · text, in-match burger, close, hidden', group: 'Controls',
   description: 'The root #menubtn inside the shared toolbar. CSS keys the button by its id, so it is one real node whose states are switched by the production classes: the "Menu" pill, the in-match burger, the close glyph while the menu is open, and hidden.',
   sources: [{ file: 'index.html', symbol: '#menubtn', selector: '#menubtn' }, src(`${C}app-controls.ts`, 'mountAppControls', '#app-controls')],
-  owners: ['menubtn'], states: ['menu', 'in-match', 'close', 'hidden'],
+  owners: ['menubtn'],
   obligations: ['The class switches are applied by the app menu adapter (ui/menu-nav), which needs the whole game; here the production classes are set directly.'],
   capabilities: 'Real toolbar factory; the button emits fixture.menu-request when clicked.',
   expectations: [
@@ -353,10 +355,10 @@ function buttonClasses(...classes: string[]): void {
 }
 
 const touchSticks: LibraryCase = {
-  id: 'touch-sticks', presentation: 'atom', title: 'Touch controls · sticks and jump button', group: 'Controls',
+  ...decl('touch-sticks'), presentation: 'atom', title: 'Touch controls · sticks and jump button', group: 'Controls',
   description: 'The two floating stick boxes and the jump button as the input layer shows them while idle.',
   sources: [src(`${U}touch-sticks.ts`, 'mountTouchSticks', '#stick / #stick2 / #jumpbtn'), { file: 'src/input/stick.ts', symbol: 'attachStick (idle / active / pressed classes)' }],
-  owners: ['touch-sticks'], states: ['sticks', 'jump-button'], obligations: ['Pointer tracking and knob movement belong to the input layer; only the idle visuals are catalogued.'],
+  owners: ['touch-sticks'], obligations: ['Pointer tracking and knob movement belong to the input layer; only the idle visuals are catalogued.'],
   capabilities: 'Real mount; the idle / pressed classes are the ones src/input/stick.ts toggles.',
   expectations: [
     { state: 'sticks', selector: '#stick.stickbox.idle .knob' }, { state: 'sticks', selector: '#stick2.stickbox.idle .knob' },
@@ -378,10 +380,10 @@ const pickerState = (state: 'closed' | 'open' | 'locked') => (): void => {
   wheel.render({ open: state !== 'closed', slot: state === 'open' ? 1 : null, waitMs: state === 'locked' ? 1500 : 0, x, y, touch: true, grid: true });
 };
 const reactionPickerTouch: LibraryCase = {
-  id: 'reaction-picker-touch', presentation: 'atom', title: 'Touch controls · reaction picker', group: 'Controls',
+  ...decl('reaction-picker-touch'), presentation: 'atom', title: 'Touch controls · reaction picker', group: 'Controls',
   description: 'The touch reaction opener above the jump button and the picker it opens: closed, open with an aimed reaction, and locked by the cooldown. The picker opens at the opener, so one thumb taps or slides to a reaction. Opener and slots show drawings (#1107); each slot is named by its reaction.',
   sources: [src(`${U}touch-sticks.ts`, 'mountTouchSticks', '#react-btn'), src(`${C}reaction-wheel.ts`, 'mountReactionWheel (touch)', '.reaction-wheel.touch')],
-  owners: ['react-btn'], states: ['closed', 'open', 'locked'],
+  owners: ['react-btn'],
   obligations: ['The press, slide and release gesture belongs to src/app/reaction-controller.ts and its unit tests; the catalog shows the resulting views.'],
   capabilities: 'Real opener and real picker, anchored at the opener the way the reaction controller anchors it.',
   expectations: [
@@ -409,10 +411,10 @@ const hintState = (state: { pad?: boolean; tilt?: boolean; stick?: boolean; fixe
   h.el.classList.toggle('off', !!state.off);
 };
 const controlHint: LibraryCase = {
-  id: 'control-hint', title: 'Control hint · start-of-match overlay', group: 'Screens',
+  ...decl('control-hint'), title: 'Control hint · start-of-match overlay', group: 'Screens',
   description: 'The hint shown for three seconds after a match starts: keyboard keys, gamepad, tilt, the stick-up jump variant, the fixed touch layout and the faded-out state. It is one fixed layer, so the states switch the production classes.',
   sources: [src(`${U}control-hint.ts`, 'mountControlHint', '#ctrlhint')], owners: ['ctrlhint'],
-  states: ['keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'off'],
+
   obligations: ['The 3 s auto fade is a timer in flash(); the catalog shows the resulting classes. Touch glyphs need a coarse pointer, which this desktop frame does not have.'],
   capabilities: 'Real hint factory without the flash timer.',
   expectations: [
@@ -433,10 +435,10 @@ const controlHint: LibraryCase = {
 // ---------------------------------------------------------------- Dialogs and boot chrome
 let reopen: () => void = () => {};
 const navigationLeave: LibraryCase = {
-  id: 'navigation-leave', presentation: 'atom', title: 'Navigation leave · confirmation dialog', group: 'Feedback',
+  ...decl('navigation-leave'), presentation: 'atom', title: 'Navigation leave · confirmation dialog', group: 'Feedback',
   description: 'The modal that asks whether to leave the running match when navigating away. Stay keeps the match and returns focus; Leave confirms. Escape counts as Stay.',
   sources: [src(`${C}navigation-leave.ts`, 'mountNavigationLeave', '#navigation-leave')], owners: ['navigation-leave'],
-  states: ['open', 'stay', 'leave', 'closed'], obligations: ['Which navigations ask is decided by the navigation coordinator, not by the dialog.'],
+   obligations: ['Which navigations ask is decided by the navigation coordinator, not by the dialog.'],
   capabilities: 'Real dialog; the decision is emitted as navigation.answer.',
   expectations: [
     { state: 'open', selector: '#navigation-leave[open] #navigation-stay', role: 'button', text: key('screens.navigation.stay'), focused: true },
@@ -455,10 +457,10 @@ const navigationLeave: LibraryCase = {
 };
 
 const bootError: LibraryCase = {
-  id: 'boot-error', presentation: 'atom', title: 'Boot error · visible failure notice', group: 'Feedback',
+  ...decl('boot-error'), presentation: 'atom', title: 'Boot error · visible failure notice', group: 'Feedback',
   description: 'The full-screen alert shown when the app fails to start, so the page never stands without a menu and without a message. The fixture triggers the production reportBootFailure(); the console error is expected.',
   sources: [src('src/app/boot-error.ts', 'reportBootFailure / bootMessage', '#boot-error')], owners: ['boot-error'],
-  states: ['alert'], obligations: ['The English fallback text applies only when the language layer itself throws; it is unit-tested, not shown.'],
+   obligations: ['The English fallback text applies only when the language layer itself throws; it is unit-tested, not shown.'],
   capabilities: 'Real boot-error function in the frame; console.error is silenced for this call.',
   expectations: [{ state: 'alert', selector: '#boot-error[role="alert"]', text: key('boot.error', { detail: 'fixture failure' }) }],
   async mount() {
@@ -469,10 +471,10 @@ const bootError: LibraryCase = {
 };
 
 const levelRing: LibraryCase = {
-  id: 'level-ring', presentation: 'atom', title: 'Level ring · empty, partial and large', group: 'Controls',
+  ...decl('level-ring'), presentation: 'atom', title: 'Level ring · empty, partial and large', group: 'Controls',
   description: 'The SVG ring around the level number: a fresh level (0 XP), partial progress and the large size used on the profile card.',
   sources: [src(`${C}level-ring.ts`, 'levelRing', '.lvring')], owners: ['level-ring'],
-  states: ['empty', 'partial', 'large'], obligations: ['The ring colour follows the --p colour of the owning card.'],
+   obligations: ['The ring colour follows the --p colour of the owning card.'],
   capabilities: 'Production levelRing() over real XP values.',
   expectations: [
     { state: 'empty', selector: '[data-ring="empty"] .lvring b', text: '1' },
@@ -490,10 +492,10 @@ const levelRing: LibraryCase = {
 };
 
 const boardHosts: LibraryCase = {
-  id: 'board-hosts', presentation: 'atom', title: 'Board · game overlay host beside the menu card', group: 'Controls',
+  ...decl('board-hosts'), presentation: 'atom', title: 'Board · game overlay host beside the menu card', group: 'Controls',
   description: 'The beach board of #1204 on the game overlay host, inside a menu card specimen so both hosts stand side by side: same panel, ribbon, X and footer rules (base.css, typography.css, controls.css share them between .cardwrap and .board). Narrow with the X (pause), default without an X (result, online end), wide without an X and without a footer (bracket body).',
   sources: [src(`${C}board.ts`, 'boardHtml', '.board-host > .board')], owners: ['board-hosts'],
-  states: ['narrow', 'default', 'wide', 'title-text'], obligations: ['On screen the host fills the viewport over a dim; the specimen places it in the flow to show all sizes at once.'],
+   obligations: ['On screen the host fills the viewport over a dim; the specimen places it in the flow to show all sizes at once.'],
   capabilities: 'Production boardHtml() and setBoardTitle() with sample body and footer markup.',
   expectations: [
     { state: 'narrow', selector: '[data-board="narrow"] .board.narrow:has(> .board-foot .primary) > .pclose', role: 'button' },
@@ -526,10 +528,10 @@ const boardHosts: LibraryCase = {
 };
 
 const menuBrand: LibraryCase = {
-  id: 'menu-brand', presentation: 'atom', title: 'Menu brand · logo behind the home and its cards', group: 'Screens',
+  ...decl('menu-brand'), presentation: 'atom', title: 'Menu brand · logo behind the home and its cards', group: 'Screens',
   description: 'The persistent logo (LOGO_HTML wordmark with the spinning ball and tagline) outside the routed home screen: visible on home, kept inert behind home-backed cards, hidden on every other screen.',
   sources: [src(`${C}menu-brand.ts`, 'createMenuBrand / brandAfterShow', '#m-brand'), src(`${C}logo.ts`, 'LOGO_HTML / logoWord / bindLogoSpin', '.logo')], owners: ['m-brand'],
-  states: ['home', 'behind-card', 'hidden'], obligations: ['The idle scene behind the logo is a canvas composition (see the canvas cases).'],
+   obligations: ['The idle scene behind the logo is a canvas composition (see the canvas cases).'],
   capabilities: 'Real main-menu factory (which owns #m-brand and the logo) driven through createMenuBrand().',
   expectations: [
     { state: 'home', selector: '#m-brand:not([hidden]):not([inert]) .logo[role="img"]', attribute: ['aria-label', 'Wobble Beach'], act: () => brandCtl!.show('m-step1') },
@@ -554,3 +556,6 @@ export const chrome: LibraryCase[] = [
   pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, gameOverButtons, gameOverAwards,
   menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = chrome;

@@ -1,8 +1,10 @@
+import { loadCaseCatalog } from '../../../tools/ui-library/case-declarations';
+const { caseDecls, obligations } = await loadCaseCatalog();
 import { describe, expect, it } from 'vitest';
 import { discover, SOURCE_ROOTS } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
-import { ACHIEVEMENTS, BALLS, COLORS, COUNTRIES, PATTERN_IDS, DEVICES, FREE_COLOR_NAMES, HAIR_TINTS, ITEMS, SLOTS, caseDecls, obligations } from '../../../tools/ui-library/obligations';
+import { ACHIEVEMENTS, BALLS, COLORS, COUNTRIES, PATTERN_IDS, DEVICES, FREE_COLOR_NAMES, HAIR_TINTS, ITEMS, SLOTS } from '../../../tools/ui-library/obligations';
 import { REGISTRY_CASES, REQUIRED_CASES } from '../../ui-library/t3-contract';
 import { COLOR_NAMES, FREE_COLORS, HAIR_TINTS as LIVE_HAIR_TINTS, PATTERN_IDS as LIVE_PATTERN_IDS } from '../../../src/data/colors';
 import { BALL_IDS } from '../../../src/data/balls';

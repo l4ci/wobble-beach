@@ -2,8 +2,8 @@ import './catalog.css';
 import { cases, findCase, assertTracerCases } from './manifest';
 import candidates from 'virtual:ui-library-candidates';
 import { evaluateCoverage, caseDeclDrift } from './reconcile';
-import { obligations, caseDecls } from './obligations';
-import type { FrameMessage, LibraryCase, StateVerification } from './types';
+import { obligations as sourceObligations } from './obligations';
+import type { CaseDecl, Obligation, FrameMessage, LibraryCase, StateVerification } from './types';
 import { COMPLETE_LANGS, DEFAULT_LANG, isCompleteLang, LANGUAGES } from '../../src/i18n/registry';
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -78,6 +78,9 @@ const addItem = (parent: HTMLElement, text: string, attrs: Record<string, string
   for (const [name, value] of Object.entries(attrs)) item.setAttribute(name, value);
   parent.append(item); return item;
 };
+const declarations = Object.values(import.meta.glob<{ caseDecls: readonly CaseDecl[]; obligations?: readonly Obligation[] }>('./cases/*.decl.ts', { eager: true }));
+const caseDecls = declarations.flatMap(group => group.caseDecls);
+const obligations = [...sourceObligations, ...declarations.flatMap(group => group.obligations ?? [])];
 function coverage(): void {
   const declared = cases.map(item => ({ id: item.id, states: item.states }));
   const drift = caseDeclDrift(caseDecls, declared);
@@ -95,7 +98,7 @@ function coverage(): void {
     const link = document.createElement('a'); link.href = `/${gapItem.key.split('#')[0]}?raw`; link.target = '_blank'; link.rel = 'noopener'; link.textContent = gapItem.key;
     item.prepend(link);
   }
-  for (const line of drift) addItem(list, line, { 'data-kind': 'case-drift', 'data-key': 'obligations.ts' });
+  for (const line of drift) addItem(list, line, { 'data-kind': 'case-drift', 'data-key': 'cases/*.decl.ts' });
 }
 /** Specimen cells are narrow by default; compositions keep the desktop viewport. A cell is resized to its content once it rendered. */
 function frameSize(): [string, string] {

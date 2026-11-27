@@ -1,3 +1,5 @@
+// The setup fixture declares the Window test port used below.
+import type {} from '../../tools/ui-library/cases/screens';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
 // Dropdown (#1092): select-only combobox with a listbox popup. Keyboard, focus return, picks and the open list
