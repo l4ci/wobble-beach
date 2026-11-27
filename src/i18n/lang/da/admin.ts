@@ -2,7 +2,12 @@ import type { deAdmin } from '../de/admin';
 import type { Msg } from '../../types';
 
 export const daAdmin = {
-  'admin.title': "Admin-nøgletal",
+  'admin.tab.home': 'Start',
+  'admin.tab.statistics': 'Statistik',
+  'admin.tab.accounts': 'Konti',
+  'admin.tab.system': 'System',
+  'admin.home.statistics': 'Se statistik',
+  'admin.title': 'Admin',
   'admin.accountList.title': "Senest online pr. konto",
   'admin.accountList.hint': "Konto-UUID'er · nyeste registrerede aktivitet først · ukendte tidspunkter til sidst. Op til 50 konti pr. side. Opdater starter på første side. Tidspunkter kan halte bagud og er ikke bevis for, at nogen er online lige nu.",
   'admin.accountList.unknown': "Ukendt",

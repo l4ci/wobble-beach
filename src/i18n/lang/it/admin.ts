@@ -1,6 +1,11 @@
 import type { deAdmin } from '../de/admin';
 export const itAdmin = {
-  'admin.title': 'Statistiche admin',
+  'admin.tab.home': 'Home',
+  'admin.tab.statistics': 'Statistiche',
+  'admin.tab.accounts': 'Account',
+  'admin.tab.system': 'Sistema',
+  'admin.home.statistics': 'Vedi statistiche',
+  'admin.title': 'Admin',
   'admin.accountList.title': 'Ultima attività per account',
   'admin.accountList.hint': 'UUID degli account · attività più recenti prima · orari sconosciuti in fondo. Fino a 50 account per pagina. Aggiorna riparte dalla prima pagina. Gli orari possono essere in ritardo e non indicano chi è online ora.',
   'admin.accountList.unknown': 'Sconosciuto',

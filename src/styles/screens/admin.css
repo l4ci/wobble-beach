@@ -1,0 +1,41 @@
+/* Admin panels use the shared beach board and tab row. */
+#m-admin{container-type:inline-size;text-align:left}
+#m-admin p{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+#m-admin h3{margin:18px 0 10px}
+#m-admin h4{margin:16px 0 8px}
+#m-admin [hidden]{display:none}
+#m-admin #admin-status:empty{display:none}
+.admin-statusline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-bottom:12px}
+.admin-statusline p{margin:0}
+#m-admin #admin-refresh{font-size:13px;min-height:30px;padding:3px 10px}
+#m-admin .admin-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px;margin:0 0 12px}
+.admin-tile{min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:var(--edge-w) solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
+.admin-tile dt{font-size:13px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.admin-tile dd{margin:5px 0 0;font:30px/1.15 "Luckiest Guy",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.admin-tile dd[data-unavailable]{font:700 18px/1.25 Fredoka,sans-serif}
+#m-admin [data-admin-group=storage] .admin-tiles{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.admin-tile small{display:block;margin-top:4px;font-size:12px;overflow-wrap:anywhere}
+#m-admin .admin-home{max-width:420px;margin:28px auto 22px;text-align:center}
+.admin-home .admin-tile{padding:28px 18px}
+.admin-home .admin-tile dt{font-size:18px}
+.admin-home .admin-tile dd{font-size:clamp(36px,10cqi,64px);margin-top:12px}
+#m-admin #admin-go-statistics{background:var(--sun);display:block;margin:0 auto;max-width:100%}
+.admin-periods{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0}
+#m-admin .admin-periods button{font-size:14px;padding:5px 12px}
+.admin-periods [aria-pressed=true]{background:var(--sun)}
+.admin-referrers{margin:0}
+.admin-referrers>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:8px 0;border-bottom:1px solid var(--ink)}
+.admin-referrers dt{overflow-wrap:anywhere}
+.admin-referrers dd{margin:0;font-variant-numeric:tabular-nums}
+#admin-account-list dl{margin:0}
+#admin-account-list [data-account-row]{padding:10px 0;border-bottom:1px solid var(--ink)}
+#admin-account-list dt{font:13px/1.4 monospace;overflow-wrap:anywhere}
+#admin-account-list dd{margin:4px 0 0;font-size:13px;font-variant-numeric:tabular-nums}
+@container (max-width:420px){
+  #m-admin .tabrow{width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
+  #m-admin .tabrow [role=tab]{flex:1;min-width:0;height:auto;padding:8px 3px;font-size:12px;white-space:normal;overflow-wrap:anywhere;border-radius:12px}
+  #m-admin .admin-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #admin-account-list dt{font-size:clamp(10px,3.7cqi,13px)}
+  .admin-tile{padding:8px}
+  .admin-tile dd{font-size:26px}
+}
