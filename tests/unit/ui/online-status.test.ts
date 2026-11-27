@@ -280,7 +280,8 @@ describe('pauseNote', () => {
     const note = { textContent: '' };
     const button = { hidden: true, disabled: true, textContent: '', addEventListener: (_: string, handler: () => void) => { click = handler; } };
     const afkEl = { hidden: true, textContent: '' };
-    const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : afkEl };
+    const title = { textContent: '', removeAttribute() {} };   // the board ribbon (#1621)
+    const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : selector.endsWith('h1') ? title : afkEl };
     vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     try {
       const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause } } } as unknown as UiContext;
@@ -306,13 +307,15 @@ describe('pauseNote', () => {
     const note = { textContent: '' };
     const button = { hidden: true, disabled: true, textContent: '', addEventListener: () => {} };
     const afkEl = { hidden: true, textContent: '' };
-    const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : afkEl };
+    const title = { textContent: '', removeAttribute() {} };   // the board ribbon (#1621)
+    const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : selector.endsWith('h1') ? title : afkEl };
     vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     try {
       const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause() {} } } } as unknown as UiContext;
       const screen = mountOnlinePause(ctx);
       screen.render();
       expect([element.hidden, note.textContent]).toEqual([false, 'Verbindung unterbrochen – noch 7 s']);
+      expect(title.textContent).toBe('Verbindung unterbrochen');   // the board ribbon names the state (#1621)
       online = { ...online, phase: 'playing' };
       screen.render();
       expect([element.hidden, note.textContent]).toEqual([true, '']);
