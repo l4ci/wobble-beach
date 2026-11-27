@@ -174,11 +174,11 @@ test('home: the Purist Edition label stays away outside Purist and the gold chip
   await expect(frame.locator('#m-purist')).toBeHidden();
   await expect(frame.locator('#m-gold')).toBeVisible();
 });
-test('settings: Purist shows the gimmick chip off and disabled', async ({ page }) => {
+test('settings: Purist shows the Gimmicks switch off and disabled', async ({ page }) => {
   const frame = await openCase(page, 'settings-purist');
-  const chip = frame.locator('#c-fx button.chip').first();
-  await expect(chip).toBeDisabled();
-  await expect(chip).not.toHaveClass(/\bon\b/);
+  const sw = frame.locator('#c-gimmicks button[role=switch]');
+  await expect(sw).toBeDisabled();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
 });
 
 test('home: account nudge shows and dismisses on a keystroke without leaving focus behind', async ({ page }) => {
@@ -737,3 +737,36 @@ for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
     expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.width);
   });
 }
+
+
+test('settings: Display groups graphics and names both switches, with keyboard order', async ({ page }, info) => {
+  await openVerifiedFrame(page, 'settings-default', 'tab-display');
+  await page.screenshot({ path: info.outputPath('display-default.png') });
+  await expect(page.locator('#c-fx button.chip')).toHaveCount(5);
+  await expect(page.locator('#s-display .row > .rl')).toHaveText(['Vollbild', 'Grafik', 'Gimmicks', 'FPS-Anzeige']);
+  await expect(page.locator('[data-i18n="screens.settings.extras"]')).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Gimmicks' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'FPS-Anzeige' })).toBeVisible();
+  await page.locator('#c-fx button').first().focus();
+  for (let index = 0; index < 5; index++) {
+    await expect(page.locator('#c-fx button').nth(index)).toBeFocused();
+    await page.keyboard.press('Tab');
+  }
+  for (const id of ['c-gimmicks', 'c-fps']) {
+    const sw = page.locator(`#${id} button`);
+    await expect(sw).toBeFocused();
+    const before = await sw.getAttribute('aria-checked');
+    await page.keyboard.press('Space');
+    await expect(sw).toBeFocused();
+    await expect(sw).toHaveAttribute('aria-checked', String(before !== 'true'));
+    await page.keyboard.press('Tab');
+  }
+});
+
+
+test('settings: Purist Display state verifies directly for review', async ({ page }, info) => {
+  await openVerifiedFrame(page, 'settings-purist', 'purist');
+  await expect(page.getByRole('switch', { name: 'Gimmicks' })).toBeDisabled();
+  await expect(page.getByRole('switch', { name: 'Gimmicks' })).toHaveAttribute('aria-checked', 'false');
+  await page.screenshot({ path: info.outputPath('display-purist.png') });
+});

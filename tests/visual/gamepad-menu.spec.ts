@@ -151,6 +151,37 @@ test('the tournament overlay receives pad focus and activation @desktop', async 
   await expect(page.locator('#tour')).toHaveClass(/\bhidden\b/);
 });
 
+
+test('Display settings keyboard and pad reach graphics then Gimmicks and FPS @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('#settings-button');
+  await page.click('#settings-tab-display');
+  // Traverse each row with the same spatial navigation the controller uses.
+  const graphics = page.locator('#c-fx button');
+  await expect(graphics).toHaveCount(5);
+  for (const input of ['keyboard', 'pad'] as const) {
+    await graphics.first().focus();
+    for (let index = 0; index < 5; index++) {
+      await expect(graphics.nth(index)).toBeFocused();
+      if (index < 4) {
+        if (input === 'keyboard') await page.keyboard.press('ArrowRight');
+        else await tap(page, 15);
+      }
+    }
+    for (const id of ['c-gimmicks', 'c-fps']) {
+      if (input === 'keyboard') await page.keyboard.press('ArrowDown');
+      else await tap(page, 13);
+      const sw = page.locator(`#${id} button`);
+      await expect(sw).toBeFocused();
+      const before = await sw.getAttribute('aria-checked');
+      if (input === 'keyboard') await page.keyboard.press('Space');
+      else await tap(page, 0);
+      await expect(sw).toHaveAttribute('aria-checked', String(before !== 'true'));
+      await expect(sw).toBeFocused();
+    }
+  }
+});
+
 for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / pad B: ${way} reaches the registered back button; dropdown takes Back first @desktop`, async ({ page }) => {
   await page.addInitScript(() => document.addEventListener('click', event => {
     if ((event.target as Element).closest?.('#t-back')) document.documentElement.dataset.tourBack = String(Number(document.documentElement.dataset.tourBack ?? 0) + 1);

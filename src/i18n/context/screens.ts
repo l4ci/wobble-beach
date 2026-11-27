@@ -9,7 +9,7 @@ const HAIR = 'Name of a hairstyle cosmetic (hair slot) in the wardrobe grid capt
 const MOUTH = 'Name of a mouth/moustache cosmetic (mouth slot) in the wardrobe grid caption and shop card. Noun phrase, max ~22 characters.';
 const SEASON = 'Badge text on a shop card for an item sold only during a seasonal event. Short phrase starting like "Only at ...", max ~24 characters; the event name is the last word.';
 const COLOR = 'Name of a colour variant of a cosmetic, shown under the swatch in the wardrobe and shop. One word, a common colour name, max ~14 characters. The key is a stable save id, never translated.';
-const FX = 'Label of an on/off switch in the settings "Extras" group that toggles one visual effect. One word or short noun, max ~16 characters.';
+const FX = 'Label of a visual-effect control on the Settings Display tab: a Graphics chip or the separate Gimmicks switch. One word or short noun, max ~16 characters.';
 const STAT = 'Label of one value in the profile statistics tab (label left, number right). Short noun phrase, max ~24 characters.';
 const CAT = 'Category tab label in the wardrobe above the item grid. One word, max ~12 characters; the key names the slot, not the wording.';
 const TITLE = 'Heading of a full screen (also the menu button that opens it). One word, max ~16 characters.';
@@ -129,7 +129,7 @@ export const ctxScreens = {
   'screens.settings.device': 'Label of the Input tab in settings and of its device picker row. One word, max ~16 characters.',
   'screens.settings.display': 'Label of the Display tab in settings. One word, max ~16 characters.',
   'screens.settings.general': 'Tab label of the first settings tab, which holds language and the purist switch. One word, max ~14 characters.',
-  'screens.settings.extras': 'Heading of the settings group for visual effects and extras. One word, max ~16 characters.',
+  'screens.settings.graphics': 'Label of the Display row with Clouds, Sun, Sea, Shadows and Particles chips. Graphics quality options. One word, max ~16 characters.',
   'screens.settings.about': 'Heading of the settings group with the app version and the admin entry. One word, max ~16 characters.',
   'screens.settings.version': 'Label of the row that shows the app version number in settings. One word.',
   'screens.settings.language': 'Label of the language picker in settings. Max ~16 characters.',

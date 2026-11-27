@@ -105,7 +105,7 @@ export const trScreens = {
   "screens.settings.device": "Kontrol",
   "screens.settings.display": "Görüntü",
   "screens.settings.general": "Genel",
-  "screens.settings.extras": "Ekstralar",
+  "screens.settings.graphics": "Grafikler",
   "screens.settings.about": "Hakkında",
   "screens.settings.version": "Sürüm",
   "screens.settings.language": "Dil",

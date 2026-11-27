@@ -31,6 +31,10 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     { state: variant, selector: '#m-settings #s-general #settings-legal a[target="_blank"]', role: 'link' }, // imprint and privacy (#1378)
     ...TAB_STATES.map(([state, tab]): StateExpectation => ({ state, selector: `#m-settings #settings-tab-${tab}[aria-selected=true]`, role: 'tab', act: () => (document.getElementById(`settings-tab-${tab}`) as HTMLButtonElement).click() })),
     ...TAB_STATES.map(([state, tab, probe]): StateExpectation => ({ state, selector: `#m-settings #s-${tab}:not([hidden]) ${probe}`, absent: '#s-general:not([hidden])' })),
+    { state: 'tab-display', selector: '#s-display #l-graphics', text: () => t('screens.settings.graphics') },
+    { state: 'tab-display', selector: '#s-display #c-fx button.chip:nth-child(5):last-child' },
+    { state: 'tab-display', selector: '#s-display #c-gimmicks button[role=switch]', role: 'switch' },
+    { state: 'tab-display', selector: '#s-display #c-fps button[role=switch]', role: 'switch' },
     // The Purist help floats over the card (#1234): open on the General tab, not clipped by the scrolling card.
     { state: 'purist-help', selector: '#m-settings #h-purist .helppanel:not([hidden])', role: 'tooltip', act: () => {
       (document.getElementById('settings-tab-general') as HTMLButtonElement).click();
@@ -47,7 +51,7 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     { state: 'tab-input-bindings', selector: '#m-settings #settings-bindings [role=status] [data-focus-id="cancel"]', role: 'button' },
   ] : variant === 'locale-review' ? [{ state: variant, selector: '#s-general:not([hidden]) #l-lang', text: () => t('screens.settings.language') }]
     : variant === 'eight-languages' ? [{ state: variant, selector: '#c-lang [role=combobox]' }]
-    : variant === 'purist' ? [{ state: variant, selector: '#m-settings #s-display:not([hidden]) #c-fx button.chip:disabled:not(.on)', text: () => t('screens.settings.fx.gimmicks') }] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
+    : variant === 'purist' ? [{ state: variant, selector: '#m-settings #s-display:not([hidden]) #c-gimmicks button[role=switch]:disabled[aria-checked=false]', role: 'switch' }, { state: variant, selector: '#l-gimmicks', text: () => t('screens.settings.fx.gimmicks') }] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
     : variant === 'tilt-permission' ? { state: variant, selector: '#s-input:not([hidden]) #settings-tilt-calibrate:disabled' }
     : { state: variant, selector: '#s-input:not([hidden]) #settings-player-inputs' },
   // Tilt plays on the touch button: its hint shows the button's drawing, named like the button (#1107).
@@ -60,7 +64,7 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
       import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/chips'),
     ]);
     const model = settingsFixture(fixture, variant === 'eight-languages' || variant === 'locale-review' || variant === 'purist' ? 'default' : variant);
-    if (variant === 'purist') model.ctx.session.purist = true;   // Purist: the gimmick chip shows off and disabled
+    if (variant === 'purist') model.ctx.session.purist = true;   // Purist: the Gimmicks switch shows off and disabled
     // The settings read the page-level version label (index.html); the library page carries one too.
     if (variant === 'paused-participants') {
       const { mountPause } = await import('../../../src/ui/screens/pause');
