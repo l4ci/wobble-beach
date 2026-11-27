@@ -90,7 +90,7 @@ it('1631 postgres counts new accounts and devices per UTC day and linked devices
   expect((await auth.accountsPerDay(NOW)).sort((a, b) => a.day.localeCompare(b.day))).toEqual([{ day: '2026-11-02', accounts: 1 }, { day: '2026-11-03', accounts: 1 }]);
   expect((await store.admin.devicesPerDay(NOW)).sort((a, b) => a.day.localeCompare(b.day))).toEqual([{ day: '2026-11-02', devices: 1, guestDevices: 1 }, { day: '2026-11-03', devices: 1, guestDevices: 0 }]);
   const counts = (await auth.accountsPage(null)).accounts.map(a => a.deviceCount);
-  expect(counts.reduce((n, c) => n + c!, 0)).toBe(1);
+  expect(counts.reduce<number>((n, c) => n + c!, 0)).toBe(1);
   expect((await auth.accountsPage(null)).accounts.find(a => a.accountId === owner.accountId)!.deviceCount).toBe(1);
   await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])', [owner.accountId]);
   expect(await auth.accountsPerDay(NOW)).toEqual([{ day: '2026-11-02', accounts: 1 }]);
