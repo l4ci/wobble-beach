@@ -20,6 +20,22 @@ describe('case group declarations', () => {
     expect(caseDeclDrift(declarations, cases)).toEqual([]);
     for (const entry of declarations) expect(cases.find(c => c.id === entry.id)?.states, entry.id).toBe(entry.states);
   });
+  it('rejects groups with missing or duplicate order or missing catalogCases', async () => {
+    try {
+      for (const [group, error] of [
+        [{ order: undefined, catalogCases: [] }, /needs numeric order and catalogCases exports/],
+        [{ order: 0, catalogCases: [] }, /share an order/],
+        [{ order: 20, catalogCases: undefined }, /needs numeric order and catalogCases exports/],
+      ] as const) {
+        vi.resetModules();
+        vi.doMock('../../../tools/ui-library/cases/legal.ts', () => group);
+        await expect(import('../../../tools/ui-library/manifest')).rejects.toThrow(error);
+      }
+    } finally {
+      vi.doUnmock('../../../tools/ui-library/cases/legal.ts');
+      vi.resetModules();
+    }
+  });
   it('keeps the Node-readable declarations beside every executable case group', () => {
     const files = readdirSync(directory);
     expect(groups.filter(name => !files.includes(name.replace('.ts', '.decl.ts')))).toEqual([]);
