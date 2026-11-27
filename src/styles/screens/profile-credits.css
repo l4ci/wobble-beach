@@ -8,7 +8,9 @@
   #pf-pane-settings > .row > select{flex:0 1 auto;min-width:0}
   #pf-pane-settings > .row > .rl{align-self:flex-start;line-height:var(--ctl-h)}
   #pf-pane-settings > .row[hidden]{display:none}
-  #pf-board-hint{color:var(--text-hint);font-size:14px;font-weight:600}   /* Bestenliste: Hinweis unter dem Schalter */
+  /* Leave room for the help control and switch when the translated label wraps on a phone. */
+  #lb-hiddenrow{flex-wrap:nowrap}
+  #pf-board-hiddenrow > .rl,#lb-hiddenrow > .rl{flex:0 1 auto;min-width:0}
   .pfhead{display:flex;align-items:center;gap:14px;background:#fff;border:3px solid var(--ink);border-radius:40px;padding:12px 16px;box-shadow:0 4px 0 var(--ink);width:100%;box-sizing:border-box;margin:16px 0 12px;position:sticky;top:0;z-index:1}   /* bleibt beim Scrollen stehen wie vorher der Titel (#55) */
   .pfhead .meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
   .pfhead .name{font-size:19px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
