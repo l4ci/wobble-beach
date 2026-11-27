@@ -1,6 +1,6 @@
 import { isBallId } from '../config/balls';
 import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky';
-import { CUSTOM_CHOICES as CC, speedFactor, type RuleInputs } from '../config/rules';
+import { CUSTOM_CHOICES as CC, samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
 import { eventForWeek, isEventPlaylist, isObj, sameEventPlaylist, type EventPlaylist } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import type { Channel } from './channel';
@@ -188,9 +188,7 @@ export interface GuestOptions {
   admit?(preview: HandshakePreview): Promise<void>;
 }
 
-const sameRules = (a: RuleInputs, b: RuleInputs): boolean =>
-  a.mode === b.mode && a.turbo === b.turbo && a.setsMode === b.setsMode
-  && (Object.keys(a.custom) as (keyof RuleInputs['custom'])[]).every(k => Object.is(a.custom[k], b.custom[k]));
+const sameRules = (a: RuleInputs, b: RuleInputs): boolean => a.mode === b.mode && samePlayRules(a, b);
 
 export interface HandshakeGuest {
   /** Host rules and cosmetics, available before the match starts. Rejects on a version or shape mismatch. */

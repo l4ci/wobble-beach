@@ -348,4 +348,12 @@ describe('tournament bracket client (#1497)', () => {
     expect(await clientFor({ status: 400, body: { error: 'invalid-bracket' } }).client.bracket({ format: 'single', players: 4 })).toMatchObject({ ok: false, status: 400, error: 'invalid-bracket' });
     expect(await clientFor({ status: 201, body: { bracketId: 7 } }).client.bracket({ format: 'single', players: 4 })).toMatchObject({ ok: false, error: 'bad-reply' });
   });
+  it('passes the caller\'s abort of issue, join and bracket to the request (#1599 AC-1)', async () => {
+    const signal = AbortSignal.abort();
+    for (const ask of [(c: TicketClient) => c.issue({} as never, { signal }), (c: TicketClient) => c.join('T1', {} as never, { signal }), (c: TicketClient) => c.bracket({ format: 'single', players: 4 }, { signal })]) {
+      const { client, fetchMock } = clientFor({ status: 201, body: {} });
+      expect(await ask(client)).toMatchObject({ ok: false, status: 0 });
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  });
 });

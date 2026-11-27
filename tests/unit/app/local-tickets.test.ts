@@ -7,6 +7,7 @@ import { createSessionFacade } from '../../../src/app/session-facade';
 import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS } from '../../../src/app/local-tickets';
 import { ruleInputs } from '../../../src/game/match-rules';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
+import { failure } from './ticket-reply';
 import { seededRng } from '../../../src/sim/rng';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { COLOR_NAMES } from '../../../src/data/colors';
@@ -34,11 +35,11 @@ function rig(opts: { live?: boolean; pending?: () => Promise<void> | null; usabl
   s.devs = ['wasd', 'arrows'];
   let now = 1000, account: string | null = 'acc-a';
   const claims: [typeof DECLARED, typeof DECLARED] = [DECLARED, DECLARED];
-  const requests: Record<string, unknown>[] = [];
+  const requests: Record<string, unknown>[] = [], signals: AbortSignal[] = [];
   const submits: unknown[] = [], registrations: unknown[] = [], brackets: TournamentBracketRequest[] = [];
   const client: TicketClient = {
     usable: () => opts.usable ?? true,
-    issue: req => { requests.push(req as unknown as Record<string, unknown>); return (opts.issue ?? (async () => ({ ok: true as const, status: 201, body: ticketFor(app) })))(req); },
+    issue: (req, o) => { requests.push(req as unknown as Record<string, unknown>); if (o?.signal) signals.push(o.signal); return (opts.issue ?? (async () => ({ ok: true as const, status: 201, body: ticketFor(app) })))(req); },
     join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(),
     submit: async (...a) => { submits.push(a); return (opts.submit ?? (async () => ({ ok: false as const, status: 0, error: 'network', reason: null, retryAfterMs: null })))() as never; },
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
@@ -63,7 +64,7 @@ function rig(opts: { live?: boolean; pending?: () => Promise<void> | null; usabl
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, requests, submits, registrations, brackets, timers, logs, ended, unsent, settled, offlineStart, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, offlineStart, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -76,7 +77,6 @@ function sinksOf(r: ReturnType<typeof rig>): G.TickDeps['sinks'] {
 }
 /** Ends the running match and asks for the rematch, as the game-over screen does. */
 function rematch(r: ReturnType<typeof rig>): void { r.s.match.phase = 'over'; r.facade.startOrRestart(); }
-const failure = (status: number, error: string | null): Reply<MatchTicket> => ({ ok: false, status, error, reason: null, retryAfterMs: null });
 
 describe('local bot match tickets (#1346 slice 1)', () => {
   it('a guest or a start without a ticket client stays synchronous and draws the seed exactly as before', () => {
@@ -121,22 +121,21 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     }
   });
 
-  it('review 3: every failed or slow ticket request sets the backoff, and no start waits for it', async () => {
+  // The backoff of each failure kind is tested at the issuer (ticket-issuer.test.ts); this is the wiring of the local one.
+  it('review 3, #1599 AC-1: a slow ticket request is aborted at its deadline and sets the backoff, and no start waits for it', async () => {
     const slow = rig({ issue: () => new Promise(() => {}) });
-    slow.facade.startMatch(); slow.timers.fire(); await tick();
+    slow.facade.startMatch(); expect(slow.s.matchIdentity).toBe(1);
+    expect(slow.signals).toHaveLength(1);
+    expect(slow.signals[0]!.aborted).toBe(false);
+    slow.timers.fire(); await tick();
+    expect(slow.signals[0]!.aborted).toBe(true);
     expect(slow.tickets.wanted('bot')).toBe(false);
     expect(slow.logs.some(l => l.includes('no answer in time'))).toBe(true);
     expect(LOCAL_TICKET_DEADLINE_MS).toBe(1500);
-    for (const [status, error] of [[500, 'internal'], [429, 'too-many-tickets'], [400, 'unknown-profile'], [404, 'not-found'], [0, 'network']] as const) {
-      const r = rig({ issue: async () => failure(status, error) });
-      r.facade.startMatch(); expect(r.s.matchIdentity).toBe(1);
-      await tick();
-      expect(r.tickets.wanted('bot'), `${status}`).toBe(false);
-      rematch(r);
-      expect(r.s.matchIdentity).toBe(2);
-      expect(r.requests, `${status}`).toHaveLength(1);
-      r.advance(TICKETS_OFF_MS); expect(r.tickets.wanted('bot')).toBe(true);
-    }
+    rematch(slow);
+    expect(slow.s.matchIdentity).toBe(2);
+    expect(slow.requests).toHaveLength(1);
+    slow.advance(TICKETS_OFF_MS); expect(slow.tickets.wanted('bot')).toBe(true);
   });
 
   it('the next start plays on the ticket fetched during the previous one: its seed and frame', async () => {
@@ -468,19 +467,12 @@ describe('offline start (#1346 D6)', () => {
     expect(r.s.ticketLog?.id).toBe('t1');
     expect(r.offlineStart).toHaveBeenCalledTimes(2);   // a ticket start says nothing
   });
-  it('no answer in time and a thrown error count as offline; a refusal does not', async () => {
-    const slow = rig({ issue: () => new Promise(() => {}) });
-    slow.facade.startMatch(); slow.timers.fire(); await tick();
-    expect(slow.tickets.offline()).toBe(true);
-    const threw = rig({ issue: () => Promise.reject(new Error('offline')) });
-    threw.facade.startMatch(); await tick();
-    expect(threw.tickets.offline()).toBe(true);
-    for (const [status, error] of [[500, 'internal'], [429, 'too-many-tickets'], [400, 'unknown-profile'], [404, 'not-found']] as const) {
-      const r = rig({ issue: async () => failure(status, error) });
-      r.facade.startMatch(); await tick(); rematch(r);
-      expect(r.tickets.offline(), String(status)).toBe(false);
-      expect(r.offlineStart, String(status)).not.toHaveBeenCalled();
-    }
+  // Which failures count as offline is tested at the issuer (ticket-issuer.test.ts); this is the wiring of a refusal.
+  it('a refusal does not count as offline', async () => {
+    const r = rig({ issue: async () => failure(429, 'too-many-tickets') });
+    r.facade.startMatch(); await tick(); rematch(r);
+    expect(r.tickets.offline()).toBe(false);
+    expect(r.offlineStart).not.toHaveBeenCalled();
   });
   it('applies to 2p starts with a profile, and not to a guests-only start', async () => {
     const r = rig({ mode: '2p', issue: async () => failure(0, 'network') }); r.setProfile('p1', 1);
@@ -588,18 +580,13 @@ describe('the server bracket of a tournament run (#1497)', () => {
   });
 
   it('a failed bracket logs a warning, backs off like a failed ticket and shows nothing', async () => {
-    for (const bracket of [
-      async () => ({ ok: false as const, status: 400, error: 'invalid-bracket', reason: null, retryAfterMs: null }),
-      async () => ({ ok: false as const, status: 0, error: 'network', reason: null, retryAfterMs: null }),
-      async (): Promise<never> => { throw new Error('boom'); },
-    ]) {
-      const r = rig({ mode: 'tournament', bracket });
-      expect(await r.tickets.openBracket('single', 4)).toBeNull();
-      expect(r.logs.some(l => l.includes('bracket'))).toBe(true);
-      expect(r.tickets.wanted('tournament')).toBe(false);
-      r.advance(TICKETS_OFF_MS);
-      expect(r.tickets.wanted('tournament')).toBe(true);
-    }
+    // Each failure kind is tested at the issuer (ticket-issuer.test.ts); this is the wiring of the local bracket.
+    const r = rig({ mode: 'tournament', bracket: async () => ({ ok: false as const, status: 400, error: 'invalid-bracket', reason: null, retryAfterMs: null }) });
+    expect(await r.tickets.openBracket('single', 4)).toBeNull();
+    expect(r.logs.some(l => l.includes('bracket: invalid-bracket'))).toBe(true);
+    expect(r.tickets.wanted('tournament')).toBe(false);
+    r.advance(TICKETS_OFF_MS);
+    expect(r.tickets.wanted('tournament')).toBe(true);
     const slow = rig({ mode: 'tournament', bracket: () => new Promise(() => {}) });
     const done = slow.tickets.openBracket('single', 4);
     slow.timers.fire();
