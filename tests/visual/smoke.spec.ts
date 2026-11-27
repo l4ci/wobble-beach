@@ -6,7 +6,7 @@ import { en } from '../../src/i18n/lang/en';
 import { es } from '../../src/i18n/lang/es';
 import { pickLang } from './settings-lang';
 import { expectBooted } from './wait-for-state';
-import { dismissFullscreenOffer, openPlay } from './menu-entry';
+import { dismissFullscreenOffer, openPlay, pickSetupInput, readSetupInputChoice, setupInputChoice } from './menu-entry';
 
 // Smoke flow on the production build with the real clock (no determinism script).
 // Fails on any uncaught page error or console error.
@@ -113,21 +113,32 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await page.click('.modebtn[data-mode="2p"]');
   const first = page.locator('#m-slots .slot').first();
   const second = page.locator('#m-slots .slot').nth(1);
-  await expect(first.getByRole('button', { name: /WASD/ })).toHaveClass(/on/);
-  await expect(second.getByRole('button', { name: /← ↑ →/ })).toHaveClass(/on/);
-  const occupied = second.getByRole('button', { name: /WASD/ });
+  await expect.poll(() => readSetupInputChoice(first, /WASD/)).toEqual({ selected: true, disabled: false });
+  await expect.poll(() => readSetupInputChoice(second, /← ↑ →/)).toEqual({ selected: true, disabled: false });
+  const occupied = await setupInputChoice(second, /WASD/);
   await expect(occupied).toBeDisabled();
-  await expect(occupied).toHaveClass(/off/);
-  await second.getByRole('button', { name: /← ↑ →/ }).focus();
-  await occupied.evaluate(el => { (el as HTMLButtonElement).focus(); (el as HTMLButtonElement).click(); });
+  // The dropdown's aria-disabled option is dimmed, as the old .off chip was.
+  await expect(occupied).toHaveCSS('opacity', '0.4');
+  const control = second.getByRole('combobox');
+  await control.focus();
+  await expect(control).toBeFocused();
+  await occupied.evaluate(el => { (el as HTMLElement).focus(); (el as HTMLElement).click(); });
   await expect(occupied).not.toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(occupied).not.toHaveClass(/on/);
+  await expect(control).toBeFocused();
+  // Enter opens the list; a second Enter reselects the highlighted arrow input.
+  await control.press('Enter'); await control.press('Enter');
+  await expect.poll(() => readSetupInputChoice(second, /WASD/)).toEqual({ selected: false, disabled: true });
+  await expect.poll(() => readSetupInputChoice(second, /← ↑ →/)).toEqual({ selected: true, disabled: false });
   await expect(page.locator('#m-input-conflict')).toBeHidden();
   await expect(page.locator('#m-play')).toBeEnabled();
-  await expect(first.getByRole('button', { name: /Maus/ })).toBeEnabled();
-  await expect(first.getByRole('button', { name: /← ↑ →/ })).toBeDisabled(); // the second player holds the arrows
-  await expect(first.getByRole('button', { name: /WASD/ })).toHaveClass(/on/);
+  await expect.poll(() => readSetupInputChoice(first, /Maus/)).toEqual({ selected: false, disabled: false });
+  await expect.poll(() => readSetupInputChoice(first, /← ↑ →/)).toEqual({ selected: false, disabled: true }); // the second player holds the arrows
+  await expect.poll(() => readSetupInputChoice(first, /WASD/)).toEqual({ selected: true, disabled: false });
+  // Exercise pointer selection through the same helper as the other setup drivers.
+  await pickSetupInput(first, /Maus/);
+  await expect.poll(() => readSetupInputChoice(first, /Maus/)).toEqual({ selected: true, disabled: false });
+  await pickSetupInput(first, /WASD/);
+  await expect.poll(() => readSetupInputChoice(first, /WASD/)).toEqual({ selected: true, disabled: false });
   await expect(page.locator('#m-play')).toBeEnabled();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences)).toEqual(preferences);
   await page.click('#m-play');

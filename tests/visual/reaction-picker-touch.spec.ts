@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { openPlay } from './menu-entry';
+import { openPlay, pickSetupInput } from './menu-entry';
 
 // #1359: on touch the reaction picker opens at the opener the player touched, so one thumb opens and picks.
 test.use({ locale: 'de-DE' });
@@ -33,7 +33,7 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
   await page.click(`.modebtn[data-mode="${o.mode ?? 'bot'}"]`);
   if (o.mode === '2p') {   // both players on touch: the left half is P1's, the right half P2's
     const slots = page.locator('#m-slots > .slot');
-    for (let i = 0; i < 2; i++) await slots.nth(i).locator(':scope > .chips').last().getByRole('button', { name: /Touch/ }).click();
+    for (let i = 0; i < 2; i++) await pickSetupInput(slots.nth(i).locator(':scope > .chips').last(), /Touch/);
   }
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
