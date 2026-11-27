@@ -119,14 +119,16 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;
   drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, enabled: fx.gimmicks });
-  if (!scene.attract) {
-    // Zoomed out (#1559): score, names and announcements keep the unzoomed fit; the court and its players stay in `view`.
-    const hud = scene.hudView;
-    if (!hud || (hud.s === view.s && hud.ox === view.ox && hud.oy === view.oy)) drawHUD(ctx, scene);
-    else { setViewTransform(ctx, hud); drawHUD(ctx, { ...scene, view: hud, courtView: view }); }
-  }
+  if (!scene.attract) drawHudLayer(ctx, scene);
   if (scene.veil) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `rgba(8,16,32,${Math.min(1, scene.veil)})`; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
+}
+
+/** The HUD over the court. Zoomed out (#1559), score, names and announcements keep the unzoomed fit; the court, its players and the ball preview stay in `view`. Expects the court transform on `ctx`. */
+export function drawHudLayer(ctx: CanvasRenderingContext2D, scene: HudScene & { hudView?: View }): void {
+  const { view } = scene, hud = scene.hudView;
+  if (!hud || (hud.s === view.s && hud.ox === view.ox && hud.oy === view.oy)) { drawHUD(ctx, scene); return; }
+  setViewTransform(ctx, hud); drawHUD(ctx, { ...scene, view: hud, courtView: view });
 }

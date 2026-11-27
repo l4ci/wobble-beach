@@ -39,6 +39,7 @@ chip-row per-state-atom
 chips-basic per-state-atom
 chips-colors per-state-atom
 chips-locked per-state-atom
+control-bar per-state-atom
 control-hint composition
 controls-compact per-state-atom
 credits composition
@@ -226,6 +227,7 @@ settings-locale-review composition
 settings-paused-participants composition
 settings-purist composition
 settings-tilt-permission composition
+settings-zoom composition
 setup-bot composition
 setup-bots composition
 setup-custom-rules composition
@@ -322,3 +324,4 @@ quests-claim-offline composition
 wardrobe-needs-connection composition
 wardrobe-buy-pending composition
 stats-achievement-no-gold composition
+zoom-bar composition
