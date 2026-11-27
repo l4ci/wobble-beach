@@ -31,7 +31,8 @@ import { createEventSession } from './online/event-session';
 import { createMatchSeat, TICKETS_OFF_MS, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
 import type { QueuedResult } from '../storage/account-economy';
-import type { MatchDeclared, MatchStoredRules, MatchTicket } from '@wobble/shared/protocol';
+import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
+import { createTicketIssuer, ONLINE_BACKOFF, ticketRulesAre } from './ticket-issuer';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
 import type { HandshakePreview } from '../net/handshake';
 
@@ -208,41 +209,35 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const tickets = d.tickets ?? null;
   const seatLog: SeatLog = d.log ?? { info: line => console.info(line), warn: line => console.warn(line) };
   const seatTimers: SeatTimers = { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
-  let ticketsOffUntil = -Infinity;
+  // Online backs off only on 404 (`ONLINE_BACKOFF`): a refusal or no answer leaves this match unverified, the next one asks again.
+  const issuer = tickets ? createTicketIssuer({ client: tickets, now: d.now, timers: seatTimers, deadlineMs: TICKET_DEADLINE_MS, backsOff: ONLINE_BACKOFF }) : null;
   /** What this seat claims at match start, stored unverified by the server (slice 4 checks it). */
   const declared = (): MatchDeclared => declaredOf(own(), d.wallNow?.() ?? Date.now());
-  /** Settles within `TICKET_DEADLINE_MS`; null when the request did not answer in time. */
+  /** Ranked: settles within `TICKET_DEADLINE_MS`; null when the waiter or the pass did not answer in time. */
   const bounded = <T>(p: Promise<T>): Promise<T | null> => new Promise(resolve => {
     const timer = setTimeout(() => resolve(null), TICKET_DEADLINE_MS);
     void p.then(v => { clearTimeout(timer); resolve(v); }, () => { clearTimeout(timer); resolve(null); });
   });
-  const sameRules = (t: MatchStoredRules, r: RuleInputs): boolean => t.mode === 'online' && t.turbo === r.turbo && t.setsMode === r.setsMode
-    && (Object.keys(r.custom) as (keyof RuleInputs['custom'])[]).every(k => Object.is(t.custom[k], r.custom[k]));
-  /** The host's ticket for a match under `rules`, or null: signed out, routes off (404), refused or too slow. Never fails the handshake. */
   /** False keeps the handshake synchronous, exactly as without tickets: signed out, no account API, or routes off (404). */
-  const ticketWanted = (): boolean => !!tickets?.usable() && d.now() >= ticketsOffUntil;
+  const ticketWanted = (): boolean => !!issuer?.wanted();
+  /** The host's ticket for a match under `rules`, or null: signed out, routes off (404), refused or too slow. Never fails the handshake. */
   async function issueTicket(rules: RuleInputs): Promise<MatchTicket | null> {
-    if (!tickets || !ticketWanted()) return null;
-    const reply = await bounded(tickets.issue({ version: CANONICAL_VERSION, declared: declared(), mode: 'online', rules: { mode: 'online', custom: { ...rules.custom }, turbo: rules.turbo, setsMode: rules.setsMode } }));
-    if (reply?.ok) {
-      if (reply.body.side === 0 && reply.body.mode === 'online' && reply.body.initialFrame === 0 && sameRules(reply.body.rules, rules)) return reply.body;
-      seatLog.warn(`match ticket ${reply.body.id}: differs from the match, not verified`); return null;
-    }
-    if (reply?.status === 404) { ticketsOffUntil = d.now() + TICKETS_OFF_MS; return null; }
-    seatLog.warn(`match ticket: not issued (${reply ? reply.error ?? reply.status : 'no answer in time'}), the match is not verified`);
+    if (!issuer?.wanted()) return null;
+    const got = await issuer.issue({ mode: 'online', rules, declared: declared() });
+    if (got.kind === 'issued') return got.ticket;
+    if (got.kind === 'differs') { seatLog.warn(`match ticket ${got.ticket.id}: differs from the match, not verified`); return null; }
+    if (got.failure.status !== 404) seatLog.warn(`match ticket: not issued (${got.failure.why}), the match is not verified`);
     return null;
   }
   /** The guest joins the host's ticket before `welcome`, so the join precedes `start` (the server bounds checkpoints from the join). */
   async function admitTicket(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
     g.run(r => { r.ticket = null; });
     const id = preview.ticket;
-    if (id === undefined || !tickets?.usable()) return;
-    const reply = await bounded(tickets.join(id, { version: CANONICAL_VERSION, declared: declared() }));
-    if (!reply?.ok) { seatLog.warn(`match ticket ${id}: not joined (${reply ? reply.error ?? reply.status : 'no answer in time'}), the match is not verified`); return; }
-    const t = reply.body;
-    if (t.id !== id || t.side !== 1 || t.mode !== 'online' || t.seed !== preview.seed || t.initialFrame !== 0 || !sameRules(t.rules, preview.rules)) {
-      seatLog.warn(`match ticket ${id}: differs from the host's hello, the match is not verified`); return;
-    }
+    if (id === undefined || !issuer || !tickets?.usable()) return;
+    const got = await issuer.join({ version: CANONICAL_VERSION, declared: declared() }, { id, seed: preview.seed, rules: preview.rules });
+    if (got.kind === 'failed') { seatLog.warn(`match ticket ${id}: not joined (${got.failure.why}), the match is not verified`); return; }
+    if (got.kind === 'differs') { seatLog.warn(`match ticket ${id}: differs from the host's hello, the match is not verified`); return; }
+    const t = got.ticket;
     g.run(r => { r.ticket = t; });
   }
   /** The seat of this match's ticket, when both sides agreed on it. */
@@ -272,14 +267,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     return bounded(new Promise<MatchTicket>(resolve => { g.run(r => { r.rankedWaiter = resolve; }); }));
   }
   function rankedTicketIs(t: MatchTicket, side: 0 | 1, rules: RuleInputs): boolean {
-    return t.side === side && t.mode === 'online' && t.initialFrame === 0 && sameRules(t.rules, rules);
+    return t.side === side && t.mode === 'online' && t.initialFrame === 0 && ticketRulesAre(t.rules, 'online', rules);
   }
   /** Ranked guest: the ticket is the server's; hello must name exactly it. A mismatch ends the pairing, never an unverified match. */
   async function admitRanked(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
     g.run(r => { r.ticket = null; });
     const t = await awaitRankedTicket(g);
     if (!g.isCurrent()) return;
-    if (!t || !rankedTicketIs(t, 1, preview.rules) || t.id !== preview.ticket || t.seed !== preview.seed || !sameRules(t.rules, QUICK_RULES)) {
+    if (!t || !rankedTicketIs(t, 1, preview.rules) || t.id !== preview.ticket || t.seed !== preview.seed || !ticketRulesAre(t.rules, 'online', QUICK_RULES)) {
       seatLog.warn(`ranked ticket ${t?.id ?? '(none)'}: ${t ? 'differs from the host\'s hello' : 'did not come'}, the pairing is dropped`);
       fail(g, new RankedFailed()); return;
     }

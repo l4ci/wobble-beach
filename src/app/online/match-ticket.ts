@@ -20,8 +20,9 @@ export type Reply<T> = { ok: true; status: number; body: T } | { ok: false; stat
 export interface TicketClient {
   /** A signed-in account with a device secret: only then can a ticket be taken or joined. */
   usable(): boolean;
-  issue(req: MatchTicketRequest): Promise<Reply<MatchTicket>>;
-  join(id: string, req: MatchJoinRequest): Promise<Reply<MatchTicket>>;
+  /** `signal` aborts the request: the reply settles at once as a failure (status 0). Issue, join and bracket take one (#1599). */
+  issue(req: MatchTicketRequest, opts?: TicketCallOptions): Promise<Reply<MatchTicket>>;
+  join(id: string, req: MatchJoinRequest, opts?: TicketCallOptions): Promise<Reply<MatchTicket>>;
   /** A single-use pass for the signal socket's ranked queue (#1330); the server issues the ticket itself once two accounts paired. */
   rankedPass(req: MatchRankedPassRequest): Promise<Reply<MatchRankedPass>>;
   checkpoint(id: string, cp: MatchCheckpoint): Promise<Reply<null>>;
@@ -31,18 +32,19 @@ export interface TicketClient {
   /** The podium of a won local tournament (#1346 AC-7): `200 booked | already`; `409 unsettled` is a try again later, `422 refused` is final. */
   register(reg: TournamentRegistration): Promise<Reply<TournamentRegistrationReply>>;
   /** The server bracket of a local tournament (#1497): its tournament tickets name the id, and the podium books once per bracket. */
-  bracket(req: TournamentBracketRequest): Promise<Reply<TournamentBracket>>;
+  bracket(req: TournamentBracketRequest, opts?: TicketCallOptions): Promise<Reply<TournamentBracket>>;
 }
+export interface TicketCallOptions { signal?: AbortSignal }
 
-/** After a 404 (the server runs without `MATCH_VERIFY`) no ticket is asked for this long (online and local matches alike). */
+/** After a failure that backs off (`ticket-issuer.ts`: online a 404, local any failure) no ticket is asked for this long. */
 export const TICKETS_OFF_MS = 10 * 60_000;
 
 const failed = (status: number, error: string | null, reason: string | null = null, retryAfterMs: number | null = null) => ({ ok: false as const, status, error, reason, retryAfterMs });
 
 /** Sends through the account adapter, which owns the session, the headers and the deadline; this maps its reply to `Reply`. */
 export function createTicketClient(deps: { api: AccountRequests }): TicketClient {
-  async function call<T>(route: { method: string; path: string }, params: Record<string, string>, body: unknown, guard: ((v: unknown) => v is T) | null, verdictStatus = false): Promise<Reply<T>> {
-    const r = await deps.api.send(route, { params, body, errorBody: true });
+  async function call<T>(route: { method: string; path: string }, params: Record<string, string>, body: unknown, guard: ((v: unknown) => v is T) | null, verdictStatus = false, signal?: AbortSignal): Promise<Reply<T>> {
+    const r = await deps.api.send(route, { params, body, errorBody: true, ...(signal ? { signal } : {}) });
     if (r.kind === 'signed-out') return failed(0, 'signed-out');
     if (r.status === 0) return failed(0, 'network');
     if (r.kind === 'ok' || (verdictStatus && r.status === 422)) {
@@ -54,14 +56,14 @@ export function createTicketClient(deps: { api: AccountRequests }): TicketClient
   }
   return {
     usable: () => deps.api.usable(),
-    issue: req => call(ROUTES.matchTicket, {}, req, ROUTES.matchTicket.res),
-    join: (id, req) => call(ROUTES.matchJoin, { id }, req, ROUTES.matchJoin.res),
+    issue: (req, opts) => call(ROUTES.matchTicket, {}, req, ROUTES.matchTicket.res, false, opts?.signal),
+    join: (id, req, opts) => call(ROUTES.matchJoin, { id }, req, ROUTES.matchJoin.res, false, opts?.signal),
     rankedPass: req => call(ROUTES.matchRankedPass, {}, req, ROUTES.matchRankedPass.res),
     checkpoint: (id, cp) => call(ROUTES.matchCheckpoint, { id }, cp, null),
     submit: (id, s) => call(ROUTES.matchResult, { id }, s, ROUTES.matchResult.res, true),
     status: id => call(ROUTES.matchStatus, { id }, undefined, ROUTES.matchStatus.res),
     register: reg => call(ROUTES.tournamentRegistration, {}, reg, ROUTES.tournamentRegistration.res),
-    bracket: req => call(ROUTES.tournamentBracket, {}, req, ROUTES.tournamentBracket.res),
+    bracket: (req, opts) => call(ROUTES.tournamentBracket, {}, req, ROUTES.tournamentBracket.res, false, opts?.signal),
   };
 }
 

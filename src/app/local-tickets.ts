@@ -1,9 +1,9 @@
-import { CANONICAL_VERSION } from '../profile/canonical-match';
-import type { MatchDeclared, MatchRequestRules, MatchStoredRules, MatchSubmission, MatchTicketRequest, TournamentFormat, TournamentRegistration } from '@wobble/shared/protocol';
+import type { MatchDeclared, MatchSubmission, TournamentFormat, TournamentRegistration } from '@wobble/shared/protocol';
 import { encodeInputBody } from '../storage/input-body';
-import type { GameMode, RuleInputs } from '../config/rules';
+import { samePlayRules, type GameMode, type RuleInputs } from '../config/rules';
 import { isTicketMode, type MatchTicketEnd, type MatchTicketGrant, type TicketMode } from '../game/session';
-import { TICKETS_OFF_MS, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
+import type { SeatLog, SeatTimers, TicketClient } from './online/match-ticket';
+import { createTicketIssuer, LOCAL_BACKOFF, type TicketFailure } from './ticket-issuer';
 
 /**
  * Server tickets for local matches against a bot, between two players and in a tournament (#1346 slices 1 and 3, shadow). A
@@ -18,7 +18,7 @@ import { TICKETS_OFF_MS, type SeatLog, type SeatTimers, type TicketClient } from
  * request without its id asks for nothing, so a match of a run without a bracket stays unverified and the podium is not claimed.
  */
 
-/** A ticket request gets this long; past it the request counts as failed. */
+/** A ticket or bracket request gets this long; past it the request is aborted and counts as failed. */
 export const LOCAL_TICKET_DEADLINE_MS = 1_500;
 /**
  * A fetched ticket older than this is not used: the match would start its scene clock this far back (the ticket fixed the frame
@@ -87,11 +87,6 @@ export interface LocalTicketsDeps {
   timers?: SeatTimers;
 }
 
-const sameInputs = (a: RuleInputs, b: RuleInputs): boolean => a.turbo === b.turbo && a.setsMode === b.setsMode
-  && (Object.keys(a.custom) as (keyof RuleInputs['custom'])[]).every(k => Object.is(a.custom[k], b.custom[k]));
-const sameRules = (t: MatchStoredRules, mode: TicketMode, r: RuleInputs, level: number): boolean => t.mode === mode && t.turbo === r.turbo && t.setsMode === r.setsMode && t.level === level
-  && (Object.keys(r.custom) as (keyof RuleInputs['custom'])[]).every(k => Object.is(t.custom[k], r.custom[k]));
-
 interface Spare { grant: MatchTicketGrant; req: LocalTicketRequest; at: number; account: string | null; declared: string; expiresAt: number }
 /** What a taken ticket remembers until its match ends: the account that held it and the profiles that played it. */
 interface Taken { account: string | null; profiles: SideProfiles; expiresAt: number }
@@ -99,56 +94,48 @@ interface Taken { account: string | null; profiles: SideProfiles; expiresAt: num
 export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const { client, log } = deps;
   const timers: SeatTimers = deps.timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
-  const deadlineMs = deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS;
-  let offUntil = -Infinity, spare: Spare | null = null, fetching = false, wasOffline = false;
+  // Any failure backs off (`LOCAL_BACKOFF`): the player loses nothing, the server gets a rest.
+  const issuer = client ? createTicketIssuer({ client, now: deps.now, timers, deadlineMs: deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS, backsOff: LOCAL_BACKOFF }) : null;
+  let spare: Spare | null = null, fetching = false, wasOffline = false;
   const taken = new Map<string, Taken>();
   const inFlight = new Set<Promise<void>>(), uploads = new Set<Promise<void>>(), requests = new Set<Promise<void>>();
   const track = (run: Promise<void>, into?: Set<Promise<void>>): void => {
     for (const set of into ? [inFlight, into] : [inFlight]) { set.add(run); void run.finally(() => set.delete(run)); }
   };
   const wait = (ms: number) => new Promise<void>(resolve => { timers.set(resolve, ms); });
-  /** Settles within the deadline; null when the request did not answer in time. */
-  const bounded = <T>(p: Promise<T>): Promise<T | null> => new Promise((resolve, reject) => {
-    const timer = timers.set(() => resolve(null), deadlineMs);
-    p.then(v => { timers.clear(timer); resolve(v); }, (e: unknown) => { timers.clear(timer); reject(e); });
-  });
   /** The claim of both sides a ticket asked now would carry. Side 1 counts only when it holds a profile. */
   const claimOf = (req: LocalTicketRequest, d0: MatchDeclared, d1: MatchDeclared | null): string => JSON.stringify([d0, req.profiles[1] === null ? null : d1]);
   /** The claim a ticket asked now would carry, or null when it cannot be made (then no fetched ticket fits). */
   const claimNow = (req: LocalTicketRequest): string | null => { try { return claimOf(req, deps.declared(0), req.profiles[1] === null ? null : deps.declared(1)); } catch { return null; } };
-  const wanted = (mode: GameMode): boolean => isTicketMode(mode) && !!client?.usable() && deps.now() >= offUntil;
-  /** Any failure (no answer in time, a refusal, a throw) backs off for `TICKETS_OFF_MS`: the player loses nothing, the server gets a rest. */
-  const fail = (why: string, offline: boolean): void => {
-    offUntil = deps.now() + TICKETS_OFF_MS; wasOffline = offline;
-    log.warn(`match ticket: not issued (${why}), local matches are not verified for now`);
+  const wanted = (mode: GameMode): boolean => isTicketMode(mode) && !!issuer?.wanted();
+  /** The issuer backed off by its rule; this logs and remembers whether the failure was for being offline. */
+  const fail = (f: TicketFailure, what = ''): void => {
+    wasOffline = f.offline;
+    log.warn(`match ticket: not issued (${what}${f.why}), local matches are not verified for now`);
   };
-  async function fetchOne(c: TicketClient, req: LocalTicketRequest): Promise<void> {
+  async function fetchOne(req: LocalTicketRequest): Promise<void> {
+    if (!issuer) return;
     const account = deps.account(), d0 = deps.declared(0), d1 = req.profiles[1] === null ? null : deps.declared(1);
-    const rules: MatchRequestRules = { mode: req.mode, custom: { ...req.rules.custom }, turbo: req.rules.turbo, setsMode: req.rules.setsMode };
-    const base = { version: CANONICAL_VERSION, declared: d0, mode: req.mode, rules, level: req.level, initialFrame: req.initialFrame };
-    const body: MatchTicketRequest = req.mode === 'bot'
-      ? { ...base, ...(req.profiles[0] === null ? {} : { profileId: req.profiles[0] }) }
-      : { ...base, profiles: req.profiles, ...(d1 ? { declared1: d1 } : {}), ...(req.mode === 'tournament' && req.bracketId ? { bracketId: req.bracketId } : {}) };
-    const reply = await bounded(c.issue(body));
-    if (!reply) { fail('no answer in time', true); return; }
-    if (!reply.ok) { fail(String(reply.error ?? reply.status), reply.status === 0 && reply.error !== 'signed-out'); return; }
+    const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, ...(req.bracketId ? { bracketId: req.bracketId } : {}) });
+    if (got.kind === 'failed') { fail(got.failure); return; }
     wasOffline = false;
-    const t = reply.body;
-    if (t.side === 0 && t.mode === req.mode && t.initialFrame === req.initialFrame && sameRules(t.rules, req.mode, req.rules, req.level)) {
+    const t = got.ticket;
+    if (got.kind === 'issued') {
       spare = { grant: { id: t.id, seed: t.seed, initialFrame: t.initialFrame }, req, at: deps.now(), account, declared: claimOf(req, d0, d1), expiresAt: t.expiresAt };
     } else log.warn(`match ticket ${t.id}: differs from the match, not used`);
   }
   function fetchNext(req: LocalTicketRequest): void {
-    if (!client || fetching || !wanted(req.mode) || (req.mode === 'tournament' && !req.bracketId)) return;
+    if (fetching || !wanted(req.mode) || (req.mode === 'tournament' && !req.bracketId)) return;
     fetching = true;
-    // `fetchOne` is async: a throw anywhere in it (even before its first await) becomes a rejection, caught here.
-    track(fetchOne(client, req)
-      .catch((e: unknown) => { fail(e instanceof Error ? e.message : String(e), true); })
+    // `fetchOne` is async: a throw anywhere in it (even before its first await, e.g. reading the claim) becomes a rejection,
+    // caught here, and counts like a failed request.
+    track(fetchOne(req)
+      .catch((e: unknown) => { const f = { why: e instanceof Error ? e.message : String(e), status: 0, offline: true }; issuer?.failed(f); fail(f); })
       .finally(() => { fetching = false; }), requests);
   }
   const sameProfiles = (a: SideProfiles, b: SideProfiles): boolean => a[0] === b[0] && a[1] === b[1];
   const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameProfiles(s.req.profiles, req.profiles)
-    && sameInputs(s.req.rules, req.rules) && deps.now() - s.at < SPARE_MAX_AGE_MS && s.account === deps.account() && s.declared === claimNow(req);
+    && samePlayRules(s.req.rules, req.rules) && deps.now() - s.at < SPARE_MAX_AGE_MS && s.account === deps.account() && s.declared === claimNow(req);
   /** The server did not take the log (no answer, network error, busy): hand it over once per profile side, under the account that took the ticket. */
   function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined): void {
     if (!t || t.account === null) return;
@@ -158,14 +145,12 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     }
   }
   /** The bracket of a run: bounded like a ticket request, and any failure backs off like one. */
-  async function openOne(c: TicketClient, format: TournamentFormat, players: number): Promise<string | null> {
-    try {
-      const reply = await bounded(c.bracket({ format, players }));
-      if (!reply) { fail('bracket: no answer in time', true); return null; }
-      if (!reply.ok) { fail(`bracket: ${String(reply.error ?? reply.status)}`, reply.status === 0 && reply.error !== 'signed-out'); return null; }
-      wasOffline = false;
-      return reply.body.bracketId;
-    } catch (e) { fail(`bracket: ${e instanceof Error ? e.message : String(e)}`, true); return null; }
+  async function openOne(format: TournamentFormat, players: number): Promise<string | null> {
+    if (!issuer) return null;
+    const got = await issuer.bracket({ format, players });
+    if (!got.ok) { fail(got.failure, 'bracket: '); return null; }
+    wasOffline = false;
+    return got.body.bracketId;
   }
   async function upload(end: MatchTicketEnd, t: Taken | undefined): Promise<void> {
     if (!client || end.frames.length === 0) return;
@@ -209,7 +194,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     },
     openBracket(format, players) {
       if (!client || !wanted('tournament')) return Promise.resolve(null);
-      const run = openOne(client, format, players);
+      const run = openOne(format, players);
       track(run.then(() => undefined), requests);
       return run;
     },
