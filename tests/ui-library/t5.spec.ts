@@ -1,5 +1,6 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { REQUIRED_CHROME_CASES } from './t5-contract';
+import { openVerifiedFrame } from './verified-frame';
 
 const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
@@ -245,13 +246,10 @@ test('beach sheet verifies still finds and every hermit, clam and starfish state
 
 // #1578: the game over footer buttons are standard board buttons. The board sits outside #menu, so a missing font
 // scope or an extra size class shows up only here; the pause footer is the reference (secondary danger + primary).
-// One state per frame: the frame runs only that state's act, so the board shows exactly that mode. Layout height
-// (`offsetHeight`), not the bounding box: the pause panel's open transform scales the box while it settles.
-// A standalone frame posts its `rendered` message to itself once the state's act has run; read only after it.
+// One state per verified frame (openVerifiedFrame): the state's act has run and its expectations passed before the
+// read. Layout height (`offsetHeight`), not the bounding box: the pause panel's open transform scales the box while it settles.
 async function buttonBoxes(page: Page, id: string, state: string, selectors: readonly string[]) {
-  await page.addInitScript(() => addEventListener('message', e => { if (e.data?.type === 'rendered') document.documentElement.dataset.rendered = '1'; }));
-  await page.goto(`/tools/ui-library/frame.html?case=${id}&state=${state}`);
-  await expect(page.locator('html[data-rendered="1"]')).toHaveCount(1);
+  await openVerifiedFrame(page, id, state);
   return Promise.all(selectors.map(async selector => {
     const button = page.locator(selector);
     await expect(button).toBeVisible();

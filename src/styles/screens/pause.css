@@ -66,7 +66,6 @@
   /* Result (#1204 T6): a board on the game overlay host (board-overlay.css), mockup section C. No X (no neutral "go back");
      the ribbon names the winner, the set score sits under it, then a light card per side; Exit left and the primary right. */
   #gameover{z-index:8}
-  /* The 40px call-to-action must not stretch Exit beside it: every other control stays 32px. */
   /* The board sits outside #menu, so the footer takes the menu's button font itself (#1578). */
   #gameover .board-foot{align-items:center;font-family:Fredoka,system-ui,sans-serif}
   /* The primary button comes first in the DOM (first Tab stop, as before the board); the Exit group sits left by order. */

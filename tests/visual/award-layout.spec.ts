@@ -4,9 +4,10 @@ import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
-for (const profiles of [1, 2]) for (const lang of ['de', 'en'] as const) {
-  test(`result board holds stats, cards and buttons (${profiles} profiles, ${lang}) @mobile`, async ({ page }, info) => {
-    await page.setViewportSize({ width: 390, height: 664 });
+// Portrait phone, and phone landscape (#1578 AC-4): the low height must keep the footer buttons clear of the cards.
+for (const [W, H] of [[390, 664], [844, 390]] as const) for (const profiles of [1, 2]) for (const lang of ['de', 'en'] as const) {
+  test(`result board holds stats, cards and buttons (${profiles} profiles, ${lang}${W > H ? `, landscape ${W}x${H}` : ''}) @mobile`, async ({ page }, info) => {
+    await page.setViewportSize({ width: W, height: H });
     const scenario = SCENARIOS.find(s => s.name === (profiles === 2 ? 'game-over-mobile-2p' : 'game-over-mobile'))!;
     const preset = { ...PRESETS[scenario.preset] };
     preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang });
@@ -36,17 +37,17 @@ for (const profiles of [1, 2]) for (const lang of ['de', 'en'] as const) {
       return { board: rect(board), bodyScrolls: body.scrollHeight > body.clientHeight + 1, cardBottom: visibleCardBottom, buttons,
         stats: document.querySelector('#gameover .go-stats')?.textContent ?? '' };
     });
-    console.log(`MEASURE ${info.project.name} ${profiles}p ${lang}: board=${box.board.top}..${box.board.bottom}, bodyScrolls=${box.bodyScrolls}`);
+    console.log(`MEASURE ${info.project.name} ${W}x${H} ${profiles}p ${lang}: board=${box.board.top}..${box.board.bottom}, bodyScrolls=${box.bodyScrolls}`);
     expect(box.stats).toContain(lang === 'de' ? 'Längster Ballwechsel' : 'Longest rally');
-    expect(box.board.left).toBeGreaterThanOrEqual(0); expect(box.board.right).toBeLessThanOrEqual(390);
-    expect(box.board.bottom).toBeLessThanOrEqual(664);
+    expect(box.board.left).toBeGreaterThanOrEqual(0); expect(box.board.right).toBeLessThanOrEqual(W);
+    expect(box.board.bottom).toBeLessThanOrEqual(H);
     await expect(page.locator('#gameover .award')).toHaveCount(profiles);
     await expect(page.locator('#gameover .goldparts, #gameover .streakbonus, #gameover .xpline')).toHaveCount(0);
     await expect(page.locator('#gameover .award .lvpill .xpbar')).toHaveCount(profiles);
     expect(box.buttons.length).toBeGreaterThan(0);
     for (const button of box.buttons) {
       expect(button.top - box.cardBottom, `visible card to button gap (body scrolls: ${box.bodyScrolls})`).toBeGreaterThanOrEqual(8);
-      expect(button.bottom).toBeLessThanOrEqual(664); expect(button.reachable).toBe(true);
+      expect(button.bottom).toBeLessThanOrEqual(H); expect(button.reachable).toBe(true);
     }
     const clipped = await page.locator('#gameover .award').evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth));
     expect(clipped, 'reward blocks fit their columns').toBe(false);
