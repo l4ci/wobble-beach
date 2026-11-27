@@ -155,4 +155,29 @@ describe('a match start and its ticket, from a session snapshot (#1540)', () => 
     r.brackets[0]!({ ok: true, status: 201, body: { bracketId: 'br-1', format: 'single', players: 2 } });
     expect(await settled(a.until)).toBe(true);
   });
+
+  it('a live tournament start after the plan primed its ticket waits for that request and sends no second one', async () => {
+    const r = rig();
+    r.tickets.prime(TOUR);   // the tournament plan
+    const a = r.tickets.start(snap({ req: TOUR }));
+    expect(a.kind).toBe('wait');
+    expect(r.asked, 'no second request').toHaveLength(1);
+    await r.answer(TOUR);
+    expect(await settled((a as { until: Promise<void> }).until)).toBe(true);
+    expect(r.tickets.startAfterWait(snap({ req: TOUR }))).toMatchObject({ ticket: { id: 't1' }, unpaid: false });
+    expect(r.asked).toHaveLength(1);
+  });
+
+  it('a stale primed tournament ticket makes the live start ask exactly once more and wait for it', async () => {
+    const r = rig();
+    r.tickets.prime(TOUR); await r.answer(TOUR, 'old');
+    r.advance(SPARE_MAX_AGE_MS);   // a long look at the bracket
+    const a = r.tickets.start(snap({ req: TOUR }));
+    expect(a.kind).toBe('wait');
+    expect(r.asked, 'one new request').toHaveLength(2);
+    await r.answer(TOUR, 'fresh');
+    expect(r.tickets.startAfterWait(snap({ req: TOUR }))).toMatchObject({ ticket: { id: 'fresh' } });
+    expect(r.asked).toHaveLength(2);
+  });
+
 });

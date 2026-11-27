@@ -93,8 +93,8 @@ export interface LocalTickets {
   prime(req: LocalTicketRequest): void;
   /**
    * A match start (#1540): takes the ticket at hand when one fits, as `take` does. Without one, a live start waits for the ticket
-   * or bracket request in flight (a tournament asks now), and the wait ends at the one deadline of this start,
-   * `LOCAL_TICKET_DEADLINE_MS`, whatever the requests do meanwhile. Any other start goes ahead now.
+   * or bracket request in flight (a tournament asks now); the wait ends when none is in flight or at the one deadline of this
+   * start, `LOCAL_TICKET_DEADLINE_MS`, whichever comes first. Any other start goes ahead now.
    */
   start(snap: StartSnapshot): StartAnswer;
   /** The start whose wait ended: takes the ticket that arrived if it fits, else goes ahead without one. Never waits. */
@@ -260,11 +260,11 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     return { kind: 'now', ticket, unpaid: !ticket && ((wasOffline && snap.req !== null) || snap.live) };
   }
   /** The one deadline of a waiting start: it ends on whichever comes first, the requests in flight or the deadline. Never rejects. */
-  function bounded(inFlight: Promise<void>): Promise<void> {
+  function bounded(idle: Promise<void>): Promise<void> {
     return new Promise(resolve => {
       const h = timers.set(resolve, deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS);
       const done = (): void => { timers.clear(h); resolve(); };
-      void inFlight.then(done, done);
+      void idle.then(done, done);
     });
   }
   /** The bracket of this run (`tour.order` is rebuilt by every run) being opened right now, so a second look does not ask again. */
@@ -298,8 +298,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       if (now.ticket || !snap.ticketing || !snap.live) return now;
       // only a live start waits; a tournament take asks for nothing itself, so its start asks now
       if (snap.req?.mode === 'tournament' && wanted('tournament')) prime(snap.req);
-      const inFlight = pending();
-      return inFlight ? { kind: 'wait', until: bounded(inFlight) } : now;
+      const idle = pending();
+      return idle ? { kind: 'wait', until: bounded(idle) } : now;
     },
     startAfterWait: startNow,
     primeTournament,
