@@ -348,24 +348,28 @@ const LONG = '123456789012345678';
 const tourSetup = async (fixture: FixtureContext): Promise<void> => {
   const [{ mountTournamentSetup }, model] = await Promise.all([import('../../../src/ui/screens/tournament-setup'), screenModel(fixture, { mode: 'tournament', profile: true })]);
   model.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di'], model.ctx.session.profile?.id ?? null);
-  const handle = mountTournamentSetup(menuRoot(), model.ctx);
+  const handle = mountTournamentSetup(cardRoot(), model.ctx);
   model.ctx.router.register(handle.def, handle.el);
   model.ctx.router.show('m-tour');
   handle.render();
   window.__wbSetup = { ctx: model.ctx, render: () => handle.render() };
 };
 const tournamentCases: LibraryCase[] = [{
-  ...decl('tournament-setup'), title: 'Tournament setup · default, populated, long names', group: 'Screens',
-  description: `Four players, then eight players (profile slot first), then eight 18-character names; scroll and wrap are the production layout. ${FIXTURE_NOTE}`,
-  sources: [src('tournament-setup.ts', 'mountTournamentSetup / renderTourSetup', '#m-tour .setup-flow'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }],
+  ...decl('tournament-setup'), title: 'Tournament setup · board, players and dropdowns', group: 'Screens',
+  description: `Two, four and eight players, long names and open rule/input dropdowns on the production board. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
+  sources: [src('tournament-setup.ts', 'mountTournamentSetup / renderTourSetup', '#cardwrap > #m-tour'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }],
   owners: ['m-tour'],
   obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
   expectations: [
     { state: 'default', selector: '#t-start' },
+    { state: 'two-players', selector: '#t-start:disabled', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo'], api.ctx.session.profile?.id ?? null); api.render(); } },
     { state: 'populated', selector: '#t-players > :nth-child(8)', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'], api.ctx.session.profile?.id ?? null); api.render(); } },
     { state: 'long-names', selector: '#t-players input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); } },
-    { state: 'setup-flow', selector: '#m-tour .setup-flow #t-start' },
+    { state: 'setup-flow', selector: '#m-tour > .actions #t-start' },
     { state: 'turbo', selector: '#t-speed .on [data-icon="achievement:bolt"] svg', attribute: ['aria-hidden', 'true'], act: () => { const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
+    { state: 'sets-open', selector: '#t-sets [role=listbox]:not([hidden])', act: () => click('#t-sets [role=combobox]') },
+    { state: 'input-open', selector: '#t-slot-device-0 [role=listbox]:not([hidden])', act: async () => { const button = document.querySelector<HTMLElement>('#t-slot-device-0 [role=combobox]')!; button.scrollIntoView({ block: 'center' }); await wait(0); button.click(); } },
+    { state: 'input-conflict', selector: '#t-slot-device-1 [role=option][aria-selected=true]', text: 'WASD', act: () => { const api = setupApi(); api.ctx.session.tour.players.forEach(p => p.device = 'wasd'); api.render(); } },
   ],
   mount: tourSetup,
 }];

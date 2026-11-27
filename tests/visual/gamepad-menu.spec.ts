@@ -150,3 +150,31 @@ test('the tournament overlay receives pad focus and activation @desktop', async 
   await tap(page, 0);
   await expect(page.locator('#tour')).toHaveClass(/\bhidden\b/);
 });
+
+test('tournament-setup X, Escape and pad B use the registered back button; a dropdown takes Back first @desktop', async ({ page }) => {
+  await page.addInitScript(() => document.addEventListener('click', event => {
+    if ((event.target as Element).closest?.('#t-back')) document.documentElement.dataset.tourBack = String(Number(document.documentElement.dataset.tourBack ?? 0) + 1);
+  }, true));
+  await boot(page); await openPlay(page);
+  for (const way of ['X', 'Escape', 'pad B']) {
+    await page.click('.modebtn[data-mode="tournament"]');
+    await expect(page.locator('#t-back.pclose')).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.dataset.tourBack = '0';
+    });
+    const combo = page.locator('#t-sets [role=combobox]');
+    await combo.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
+    await combo.click();
+    await expect(combo).toHaveAttribute('aria-expanded', 'true');
+    await expect(combo).toBeFocused();
+    if (way === 'pad B') await tap(page, 1); else await page.keyboard.press('Escape');
+    await expect(combo).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#m-tour')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-tour-back', '0');
+    if (way === 'X') await page.click('#t-back');
+    else if (way === 'Escape') await page.keyboard.press('Escape');
+    else await tap(page, 1);
+    await expect(page.locator('#m-sub')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-tour-back', '1');
+  }
+});

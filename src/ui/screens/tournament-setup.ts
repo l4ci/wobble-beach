@@ -17,22 +17,23 @@ import { ruleLabel } from '../components/rule-icons';
 import { renderSlot } from '../components/slot';
 import { tourDeviceOptions } from '../tournament-devices';
 import { deviceSelectionChips } from '../components/input-selection';
+import { dropdown } from '../components/dropdown';
+import { closeButton } from '../components/close-button';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
-import { insertScreen, type ScreenHandle } from './types';
+import { insertCard, type ScreenHandle } from './types';
 
-const HTML = `<div id="m-tour" hidden>
-    <button class="back btn" id="t-back" data-i18n="menu.back"></button>
-    <div class="setup-flow">
-    <div class="vs head fly" id="t-head"></div>
-    <div class="setup fly d1">
-      <div class="row"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="t-sets"></span></div>
+const HTML = `<div id="m-tour" class="cv" hidden>
+    <p class="hint" id="t-head"></p>
+    <div class="tour-rules">
+      <div class="row"><span class="rl" id="t-sets-label" data-i18n="menu.setup.sets"></span><span id="t-sets"></span></div>
       <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="t-speed"></span></div>
       <div class="row"><span class="rl" data-i18n="menu.tsetup.format"></span><span class="chips" id="t-format"></span></div>
-      <div class="slots" id="t-players"></div>
     </div>
-    <button class="go fly d2" id="t-start"></button>
-    </div>
+    <div class="label" data-i18n="menu.setup.players"></div>
+    <div class="slots" id="t-players"></div>
+    <div class="actions"><button class="btn primary big" id="t-start"></button></div>
+    ${closeButton('t-back', 'menu.back')}
   </div>`;
 
 export const TOURNAMENT_SETUP_DEF: ScreenDef = { id: 'm-tour', group: 'menu', primary: 't-start' };
@@ -53,7 +54,7 @@ export interface TournamentSetupPorts extends DevicePorts {
 }
 
 export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPorts): TournamentSetupHandle {
-  const el = insertScreen(root, TOURNAMENT_SETUP_DEF.id, HTML);
+  const el = insertCard(root, TOURNAMENT_SETUP_DEF.id, HTML);
   const s = ctx.session, tour = s.tour;
 
   const poolOf: ColorPoolOf = pl => ownedColors((pl.profileId ? ctx.query.profileById(pl.profileId) : null) ?? s.profile);
@@ -80,10 +81,13 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     if (persist) ctx.actions.saveSettings();
     renderTourSetup();
   }
+  let renderVersion = 0;
   function renderTourSetup(): void {
+    renderVersion++;
     const n = tour.players.length;
-    $('t-head').innerHTML = `${t('menu.tsetup.title')}<small>${t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' })}</small>`;
-    chips($('t-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v);
+    if (!el.hidden) $('m-title').textContent = t('menu.tsetup.title');
+    $('t-head').textContent = t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' });
+    dropdown($('t-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v, { labelledBy: 't-sets-label' });
     chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v);
     chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => tour.format = v);
     const box = $('t-players'); box.innerHTML = '';
@@ -96,7 +100,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
       const pickDevice = (v: typeof selected) => { pl.device = v; ctx.actions.saveSettings(); renderTourSetup(); };
       const colors = rnd ? [{ value: pl.color, label: '', icon: { id: 'mark:dice' as const, registry: marks }, title: t('menu.tsetup.colorsRandom') }]
         : poolOf(pl).map(k => ({ value: k, label: '', color: COLORS[k][0], title: colorLabel(k), disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
-      box.appendChild(renderSlot({
+      const slot = renderSlot({
         label: t('menu.playerN', { n: i + 1 }), profile: p,
         onEdit: p === s.profile ? () => ctx.actions.showProfile('tour') : null,
         onDetach: () => { tour.players[i] = { name: randomName(Math.random), color: pl.color, device: pl.device, stats: newPlayerStats(), profileId: null }; dedupeTourColors(tour.players, poolOf); ctx.actions.saveSettings(); renderTourSetup(); },
@@ -105,17 +109,41 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
         profiles: s.profiles.filter(q => !tour.players.some(o => o.profileId === q.id)),
         onAttach: v => { const q = ctx.query.profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = pp; dedupeTourColors(tour.players, poolOf); ctx.actions.saveSettings(); renderTourSetup(); },
         devOpts, device: selected, onDevice: pickDevice,
-        renderDevices: picker => deviceSelectionChips(picker, ctx, devOpts, selected, pickDevice,
-          () => !el.hidden && tour.players[i] === pl),
+        renderDevices: picker => {
+          picker.id = 't-slot-device-' + i;
+          if (devOpts.length < 3) {
+            deviceSelectionChips(picker, ctx, devOpts, selected, pickDevice, () => !el.hidden && tour.players[i] === pl);
+            return;
+          }
+          dropdown(picker, devOpts, selected, value => {
+            if (value !== 'tilt') { pickDevice(value); return; }
+            // Request inside the gesture, then restore the committed value while permission is pending.
+            try {
+              const request = ctx.actions.requestTilt();
+              renderTourSetup();
+              const version = renderVersion;
+              void Promise.resolve(request).then(ok => {
+                if (ok && !el.hidden && renderVersion === version && tour.players[i] === pl) pickDevice(value);
+              }).catch(() => {});
+            } catch { renderTourSetup(); }
+          }, { ariaLabel: t('menu.playerN', { n: i + 1 }) + ': ' + t('screens.common.input'), afterPick: false });
+          picker.querySelectorAll<HTMLElement>('[role=option]').forEach((row, index) => { if (devOpts[index].tip) row.title = devOpts[index].tip; });
+        },
         onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players, poolOf); ctx.actions.saveSettings(); renderTourSetup(); } : null
-      }));
+      });
+      const remove = slot.querySelector<HTMLElement>('.rm');
+      if (remove) {
+        remove.textContent = t('screens.slot.remove').replace(/^✕\s*/, '');
+        slot.querySelector('.sh')!.appendChild(remove);
+      }
+      box.appendChild(slot);
     });
     const add = document.createElement('button'); add.className = 'slot add'; add.textContent = t('menu.tsetup.addPlayer'); add.addEventListener('click', () => addTourPlayer()); box.appendChild(add);
     $<HTMLButtonElement>('t-start').disabled = n < 3;
     $('t-start').textContent = t(n < 3 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }
 
-  $('t-back').addEventListener('click', () => { ctx.router.show('m-sub'); replay($('m-sub'), true); });
+  $('t-back').addEventListener('click', () => { $('m-title').textContent = 'Wobble Beach'; ctx.router.show('m-sub'); replay($('m-sub'), true); });
   $('t-start').addEventListener('click', () => {
     if (tour.players.length < 3) return;
     ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); startRun(tour, mathRng); ctx.actions.showTournament();

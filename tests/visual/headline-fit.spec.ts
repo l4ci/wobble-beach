@@ -12,7 +12,7 @@ const screens = [
   // Match setup is a card (#1441): its headline is the shared ribbon of #cardwrap, a fixed 24px band.
   { mode: 'bot', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
   { mode: '2p', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
-  { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', phone: 34 },
+  { mode: 'tournament', root: '#cardwrap', title: '.ptitle', content: '#m-tour', phone: 24 },
 ];
 
 for (const s of screens) {
@@ -33,7 +33,7 @@ for (const s of screens) {
         const t = root.querySelector(sc.title)!, c = root.querySelector<HTMLElement>(sc.content)!;
         const tb = t.getBoundingClientRect(), cb = c.getBoundingClientRect();
         return { font: parseFloat(getComputedStyle(t).fontSize), titleBottom: tb.bottom / innerHeight, contentBottom: cb.bottom,
-          overflowX: document.documentElement.scrollWidth > innerWidth };
+          titleFits: t.scrollWidth <= t.clientWidth + 1, overflowX: document.documentElement.scrollWidth > innerWidth };
       }, s);
       const at = `${s.mode || 'modes'} ${width}x${height}`;
       console.log('HEADLINE', at, JSON.stringify({ font: r.font, headerShare: +r.titleBottom.toFixed(2) }));
@@ -43,6 +43,11 @@ for (const s of screens) {
       if (height === 360) {
         expect(r.font, at).toBeLessThanOrEqual(34);
         expect(r.titleBottom, `${at} header share`).toBeLessThan(0.45);
+      } else if (s.mode === 'tournament') {
+        // The shared ribbon uses data-fit for its translated title, including WebKit at 320px.
+        expect(r.font, `${at} readable ribbon`).toBeGreaterThanOrEqual(18);
+        expect(r.font, `${at} ribbon cap`).toBeLessThanOrEqual(s.phone);
+        expect(r.titleFits, `${at} title fits its ribbon`).toBe(true);
       } else {
         expect(r.font, `${at} tall screens keep their size`).toBe(s.phone);
       }
