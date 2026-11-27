@@ -12,9 +12,10 @@ import { effectiveBotLevel } from '../game/weekly-event';
  * Server tickets for local matches against a bot, between two players and in a tournament (#1346 slices 1 and 3, shadow). A
  * signed-in player's match plays on a server ticket when one is at hand. A `bot` or `2p` start asks, in the background, for the
  * ticket of the rematch (`take`); a `tournament` start does not, because the next match has other players: `prime` asks once the
- * next match is known and shown. A start takes the ticket an earlier request fetched (the spare) if it fits. No start ever waits
- * for the server (AC-6): the first match after loading, and any start without a fitting ticket, runs exactly as without an
- * account. At game over the log is uploaded; the server re-simulates and books a shadow ledger row. Nothing the player sees
+ * next match is known and shown. A start takes the ticket an earlier request fetched (the spare) if it fits. Outside a live
+ * economy no start waits for the server (AC-6): any start without a fitting ticket runs exactly as without an account. A live
+ * start waits for its ticket, bounded by one deadline (#1540, `start`). At game over the log is uploaded; the server re-simulates
+ * and books a shadow ledger row. Nothing the player sees
  * depends on it: the client economy stays authoritative until the cutover.
  *
  * A tournament's tickets belong to a server bracket (#1497): `openBracket` asks for it when the run starts, and a tournament
