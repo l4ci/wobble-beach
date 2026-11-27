@@ -7,6 +7,7 @@ import { createSessionFacade } from '../../../src/app/session-facade';
 import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS } from '../../../src/app/local-tickets';
 import { ruleInputs } from '../../../src/game/match-rules';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
+import { failure } from './ticket-reply';
 import { seededRng } from '../../../src/sim/rng';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { COLOR_NAMES } from '../../../src/data/colors';
@@ -76,7 +77,6 @@ function sinksOf(r: ReturnType<typeof rig>): G.TickDeps['sinks'] {
 }
 /** Ends the running match and asks for the rematch, as the game-over screen does. */
 function rematch(r: ReturnType<typeof rig>): void { r.s.match.phase = 'over'; r.facade.startOrRestart(); }
-const failure = (status: number, error: string | null): Reply<MatchTicket> => ({ ok: false, status, error, reason: null, retryAfterMs: null });
 
 describe('local bot match tickets (#1346 slice 1)', () => {
   it('a guest or a start without a ticket client stays synchronous and draws the seed exactly as before', () => {

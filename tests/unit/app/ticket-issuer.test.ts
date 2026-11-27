@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MatchTicket } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT, samePlayRules, type CustomRules, type RuleInputs } from '../../../src/config/rules';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
+import { failure } from './ticket-reply';
 import { createTicketIssuer, joinFits, LOCAL_BACKOFF, ONLINE_BACKOFF, ticketFits, ticketRequest, type BackoffRule, type TicketAsk } from '../../../src/app/ticket-issuer';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 
@@ -18,7 +19,6 @@ const ticketOf = (ask: TicketAsk, over: Partial<MatchTicket> = {}): MatchTicket 
   id: 't1', side: 0, mode: ask.mode, seed: 42, initialFrame: ask.mode === 'online' ? 0 : ask.initialFrame, version: CANONICAL_VERSION, expiresAt: 1, declared: DECLARED,
   rules: { mode: ask.mode, turbo: ask.rules.turbo, setsMode: ask.rules.setsMode, level: ask.mode === 'online' ? 1 : ask.level, custom: { ...ask.rules.custom } }, ...over,
 });
-const failure = (status: number, error: string | null): Reply<never> => ({ ok: false, status, error, reason: null, retryAfterMs: null });
 
 /** Timers the test runs by hand, with the clock they advance. */
 function fakeClock(): SeatTimers & { now(): number; advance(ms: number): void } {
