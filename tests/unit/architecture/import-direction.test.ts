@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
+
+import ts from 'typescript';
 
 const SRC = join(process.cwd(), 'src');
 const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
@@ -299,18 +301,35 @@ describe('game icon import graph', () => {
   /**
    * Follows literal relative TS imports/re-exports. Shared packages cannot import back into src;
    * the named virtual modules supply catalog scaffold/fonts/candidates, never icon implementations.
-   * Globs, computed imports and other non-relative specifiers need a resolver before they are allowed:
-   * fail closed so an alias or glob cannot silently hide a flag dependency. CSS is outside this TS graph.
+   * Resolves literal relative glob includes/excludes against the supplied source files. Computed imports
+   * and other non-relative specifiers fail closed so dependencies cannot disappear. CSS is outside this TS graph.
    */
   function reachable(entry: string, sources: Map<string, string>): Set<string> {
     const visited = new Set<string>();
     function visit(file: string): void {
       if (visited.has(file)) return;
       visited.add(file);
-      const text = stripComments(sources.get(file) ?? '');
-      if (/\bimport\s*\.\s*meta\s*\.\s*glob(?:Eager)?\s*\(/.test(text)) {
-        throw new Error(`Unsupported graph import in ${file}: import.meta.glob`);
+      const ast = ts.createSourceFile(file, sources.get(file) ?? '', ts.ScriptTarget.Latest, true);
+      // A regex comment stripper reads `/*.ts` in a glob string as a comment opener.
+      const text = ts.createPrinter({ removeComments: true }).printFile(ast);
+      function globEdges(node: ts.Node): void {
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+          && ['glob', 'globEager'].includes(node.expression.name.text) && node.expression.expression.getText(ast) === 'import.meta') {
+          const argument = node.arguments[0];
+          const patterns = argument && ts.isArrayLiteralExpression(argument) ? [...argument.elements] : argument ? [argument] : [];
+          if (!patterns.length || patterns.some(pattern => !ts.isStringLiteral(pattern) || !/^!?\.\.?\//.test(pattern.text))) {
+            throw new Error(`Unsupported graph import in ${file}: computed or non-relative glob`);
+          }
+          const values = patterns.map(pattern => (pattern as ts.StringLiteral).text);
+          const include = values.filter(pattern => !pattern.startsWith('!')).map(pattern => resolve(dirname(file), pattern));
+          const exclude = values.filter(pattern => pattern.startsWith('!')).map(pattern => resolve(dirname(file), pattern.slice(1)));
+          for (const path of sources.keys()) {
+            if (include.some(pattern => matchesGlob(path, pattern)) && !exclude.some(pattern => matchesGlob(path, pattern))) visit(path);
+          }
+        }
+        ts.forEachChild(node, globEdges);
       }
+      globEdges(ast);
       for (const match of text.matchAll(/\bimport\s*\(([^)]*)\)/g)) {
         if (!/^\s*['"][^'"]+['"]\s*$/.test(match[1])) {
           throw new Error(`Unsupported graph import in ${file}: computed dynamic import`);
@@ -338,10 +357,20 @@ describe('game icon import graph', () => {
     ]);
     expect([...reachable('/src/main.ts', source)].sort()).toEqual(['/src/bridge.ts', '/src/flags.ts', '/src/lazy.ts', '/src/main.ts']);
   });
-  it('rejects glob and local alias imports instead of silently dropping their edges', () => {
+  it('follows literal relative catalog globs and excludes declaration files', () => {
+    const source = new Map([
+      ['/tools/manifest.ts', "export const groups = import.meta.glob(['./cases/*.ts', '!./cases/*.decl.ts'], { eager: true });"],
+      ['/tools/cases/icons.ts', "export { registry } from '../../src/flags';"],
+      ['/tools/cases/icons.decl.ts', ''], ['/src/flags.ts', ''],
+    ]);
+    expect(() => reachable('/tools/manifest.ts', source)).not.toThrow();
+    expect([...reachable('/tools/manifest.ts', source)].sort()).toEqual(['/src/flags.ts', '/tools/cases/icons.ts', '/tools/manifest.ts']);
+  });
+  it('rejects computed globs and local alias imports instead of silently dropping their edges', () => {
     for (const text of [
-      "const modules = import.meta.glob('./*.ts');",
-      "const modules = import.meta.globEager('./*.ts');",
+      "const modules = import.meta.glob(pattern);",
+      "const modules = import.meta.globEager(['./*.ts', other]);",
+      "const modules = import.meta.glob('@/render/*.ts');",
       "import { registry } from '@/render/icons/flag-registry';",
       "import('/src/render/icons/flag-registry.ts');",
       "import(flagModule);",
