@@ -79,7 +79,7 @@ for (const s of SCENARIOS) {
     if (target.viewport !== s.viewport) throw new Error(`${s.name}: sameAs '${s.sameAs}' runs in another viewport project`);
   }
   test(`${s.name} @${s.viewport}`, async ({ browser }, info) => {
-    test.skip(!!s.chromiumOnly && info.project.name.startsWith('webkit'), 'bot match is too slow in webkit');
+    test.skip(!!s.chromiumOnly && info.project.name.startsWith('webkit'), 'requires Chromium CDP or bot-match performance');
     const url = buildUrl(s);
     const { context, page, errors } = await openScenario(browser, info, s, url);
     const failures: { step: string; error: unknown }[] = [];
