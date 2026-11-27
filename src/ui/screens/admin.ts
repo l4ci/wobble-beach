@@ -39,9 +39,11 @@ export function adminTile(label: string, value: string, marker = '', subline = '
 }
 const number = (value: number) => value.toLocaleString(getLang());
 function readableBytes(value: number): string {
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  if (!Number.isFinite(value) || value < 0) return t('admin.unavailable');
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB', 'ZiB', 'YiB'];
   let size = value, unit = 0;
-  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
+  // Promote a unit when the displayed (rounded) number would reach 1024.
+  while (unit < units.length - 1 && Math.round(size * (unit ? 10 : 1)) / (unit ? 10 : 1) >= 1024) { size /= 1024; unit++; }
   return `${size.toLocaleString(getLang(), { maximumFractionDigits: unit ? 1 : 0 })} ${units[unit]}`;
 }
 
@@ -52,7 +54,7 @@ export function adminFigures(stats: AdminStats, tab: AdminTab = 'home', period: 
     const rows = ADMIN_FIELDS[name].map((field: string) => {
       const value = values[field], bytes = field.endsWith('Bytes');
       return adminTile(t(adminFieldKey(name, field)), value === null ? t('admin.unavailable') : bytes ? readableBytes(value) : number(value), '',
-        bytes && value !== null ? t('admin.bytes', { value: number(value) }) : '');
+        bytes && value !== null && Number.isFinite(value) && value >= 0 ? t('admin.bytes', { value: number(value) }) : '');
     }).join('');
     return `<section class="sect" data-admin-group="${name}"><h3>${esc(t(`admin.${name}`))}</h3><dl class="admin-tiles">${rows}</dl>${hint ? `<p>${esc(t(hint))}</p>` : ''}</section>`;
   }

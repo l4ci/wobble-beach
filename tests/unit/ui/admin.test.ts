@@ -166,3 +166,16 @@ it('1632 keeps all six storage values and shows readable sizes plus exact bytes'
   expect(storage).toContain('1 MiB'); expect(storage).toContain('1,048,576 bytes');
   expect(storage).toContain('1 KiB'); expect(storage).toContain('42 B');
 });
+
+it.each([
+  [0, '0 B'], [1, '1 B'], [1023, '1,023 B'], [1024, '1 KiB'], [1536, '1.5 KiB'],
+  [1048575, '1 MiB'], [1048576, '1 MiB'], [1024 ** 3 - 1, '1 GiB'],
+  [1e18, '888.2 PiB'],
+  [-1, 'Unavailable'], [NaN, 'Unavailable'], [Infinity, 'Unavailable'], [-Infinity, 'Unavailable'],
+])('1632 byte boundaries: %s renders %s without an invalid exact-byte subline', (value, expected) => {
+  setLang('en');
+  const html = adminFigures({ ...stats, storage: { ...stats.storage, databaseBytes: value } }, 'system');
+  const firstTile = html.slice(html.indexOf('<div class="admin-tile">'), html.indexOf('</div>') + 6);
+  expect(firstTile).toContain(`>${expected}</dd>`);
+  if (!Number.isFinite(value) || value < 0) expect(firstTile).not.toContain('<small>');
+});
