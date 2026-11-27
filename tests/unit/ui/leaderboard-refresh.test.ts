@@ -15,12 +15,12 @@ function fakeDom() {
   const node = () => {
     const listeners = new Map<string, () => void>();
     return { hidden: true, textContent: '', innerHTML: '', addEventListener: (event: string, fn: () => void) => { listeners.set(event, fn); },
-      fire: (event: string) => listeners.get(event)?.(), querySelector: () => null, setAttribute() {},
+      fire: (event: string) => listeners.get(event)?.(), querySelector: () => null, setAttribute() {}, append() {},
       closest: (sel: string) => (sel === '.hidden' && menu.closed ? {} : null) };
   };
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { hidden: false, getElementById: get });
+  vi.stubGlobal('document', { hidden: false, getElementById: get, createElement: node });
   const setMenuClosed = (closed: boolean) => { menu.closed = closed; };
   return { get, setMenuClosed, root: { insertAdjacentHTML() {} } as unknown as HTMLElement };
 }

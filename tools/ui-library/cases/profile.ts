@@ -33,12 +33,13 @@ const boardCase = (id: string, title: string, description: string, expectations:
 const boardMount = (board: NonNullable<ScreenOptions['board']> | undefined, account: ScreenOptions['account'] = 'signed-in') => (fixture: FixtureContext): Promise<void> =>
   mountProfileScreen(fixture, 'settings', { account, ...(board ? { board } : {}) });
 const boardCases: LibraryCase[] = [
-  boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the board-profile picker lists both profiles with the board profile selected, and the "Hide me" switch is off with its hint.', [
+  boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the board-profile picker lists both profiles with the board profile selected, and the "Hide me" switch is off with its help popup.', [
     { state: 'board-visible', selector: SWITCH, attribute: ['aria-checked', 'false'] },
     { state: 'board-visible', selector: '#l-board-hidden', text: () => t('screens.profile.boardHidden'), absent: `${SWITCH}:disabled` },
-    { state: 'board-visible', selector: '#pf-board-hint', text: () => t('screens.profile.boardHiddenHint') },
+    { state: 'board-visible', selector: '#pf-board-help .helpbtn', attribute: ['aria-expanded', 'false'], absent: '#pf-board-hintrow' },
     { state: 'board-picker', selector: '#pf-board-profilerow #pf-board-profile option[value="p-ada"]:checked', absent: '#pf-board-profile option:nth-child(3)' },
     { state: 'board-picker', selector: '#pf-board-profile option[value="p-bo"]', text: 'Bo' },
+    { state: 'board-help', selector: '#pf-board-help .helppanel:not([hidden])', text: () => t('screens.profile.boardHiddenHint'), act: () => click('#pf-board-help .helpbtn') },
   ], boardMount({ status: 'ready' })),
   boardCase('profile-board-hidden', 'hidden', 'The server says the account is hidden: the switch is on.', [
     { state: 'board-hidden', selector: SWITCH, attribute: ['aria-checked', 'true'], absent: `${SWITCH}:disabled` },

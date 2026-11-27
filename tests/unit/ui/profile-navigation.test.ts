@@ -26,12 +26,12 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
       style: { removeProperty() {}, setProperty() {} }, classList: { toggle() {}, contains: () => false },
       addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
       fire: (event: string, value?: string, target?: unknown) => listeners.get(event)?.({ target: target ?? { value } }),
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, add() {}, setAttribute() {}, focus() {},
+      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, add() {}, setAttribute() {}, focus() {},
     };
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (id.startsWith('pf-reset') || id === 'pf-color') throw new Error(`removed profile control: ${id}`); if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  const document = { getElementById: get, querySelectorAll: () => [], activeElement: null as unknown };
+  const get = (id: string) => { if (id.startsWith('pf-reset') || ['pf-color', 'pf-board-hintrow', 'pf-board-hint'].includes(id)) throw new Error(`removed profile control: ${id}`); if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+  const document = { getElementById: get, createElement: node, querySelectorAll: () => [], activeElement: null as unknown };
   vi.stubGlobal('document', document);
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});

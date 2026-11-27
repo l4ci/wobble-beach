@@ -4,6 +4,6 @@ import { caseDeclaration, kase } from '../case-declaration.ts';
 export const order = 14;
 export const caseDecls = [
   kase('leaderboard', 'off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name'),
-  kase('leaderboard-hidden', 'hidden')
+  kase('leaderboard-hidden', 'hidden', 'hide-help')
 ];
 export const decl = caseDeclaration(caseDecls);
