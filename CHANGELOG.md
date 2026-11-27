@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.20.0 — 2026-11-27
+
+A fullscreen offer, a ball marker at the top edge, new shop prices, and gold and XP booked on the server for signed-in players.
+
+### New
+
+- **Fullscreen.** The main menu offers fullscreen once, and Settings has a switch for it. Browsers that cannot go fullscreen show a hint to add the game to the home screen. The offer waits while you arrive through an invite or room link and opens when you are back in the main menu.
+- **Ball marker.** When the ball flies above the screen, a round marker at the top edge shows your ball, spinning, and its height. It keeps a readable size on phones.
+- **Server economy.** For signed-in players the server now books gold, XP and quest rewards. Guests keep the local economy.
+
+### Improved
+
+- **Shop prices.** Cosmetics are priced by rarity, with a fixed step for each colour variant.
+- **Quest countdown.** The time to the next daily and weekly quests shows days, hours and minutes in your language, in a larger line.
+- **Hair and hats.** Six hairstyles fit the turned head. Five head items sit lower, and the diving helmet sits close to the head at the front.
+- **Freckles** are smaller: six dots spread over the cheeks.
+- The main menu shows your new gold and XP right after a local match.
+- Achievement previews show what a tier pays and whether you can claim it.
+
+### Fixed
+
+- The buttons at the top right keep clear of the notch and the rounded corners on phones.
+- A click on the hidden net post in the home scene plays no sound.
+- Ground effects in the home scene no longer show through objects in front of them.
+- Freckles no longer reach past the body outline.
+
+### Under the hood
+
+- Encrypted daily backups of the database and the deletion journal, with an off-host copy kept for 14 days.
+- All server time runs through one clock, and every signed-in request of the client goes through one adapter.
+
+## Stats
+256 commits, 491 files changed, +10111 −2126 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.19.0...v0.20.0
+
 ## v0.19.0 — 2026-11-26
 
 The result screen and the tournament bracket move onto the beach board, bot matches start at once, and the leaderboard marks provisional ranks.
