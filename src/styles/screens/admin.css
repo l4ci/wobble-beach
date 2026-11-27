@@ -7,7 +7,7 @@
 #m-admin #admin-status:empty{display:none}
 .admin-statusline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-bottom:12px}
 .admin-statusline p{margin:0}
-#m-admin #admin-refresh{font-size:13px;min-height:30px;padding:3px 10px}
+#m-admin #admin-refresh{font-size:13px;padding:3px 10px}
 #m-admin .admin-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px;margin:0 0 12px}
 .admin-tile{min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:var(--edge-w) solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
 .admin-tile dt{font-size:13px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}

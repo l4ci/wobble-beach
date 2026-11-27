@@ -338,3 +338,23 @@ test('1632 admin: all eight locales render every tab without missing translation
     }
   }
 });
+
+for (const [width, height, touch] of [[1280, 800, false], [768, 1024, true], [320, 568, true], [390, 844, true], [844, 390, true]] as const) {
+  test(`1632 admin: control heights ${width}x${height} touch=${touch}`, async ({ browser }, info) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch });
+    try {
+      const page = await context.newPage();
+      const { openVerifiedFrame } = await import('./verified-frame');
+      const { CONTROL_HEIGHT } = await import('../visual/control-size-lib');
+      await openVerifiedFrame(page, 'admin-home', 'ready');
+      await page.locator('#admin-tab-statistics').click();
+      const heights = await page.locator('#admin-refresh, #admin-period-7, #admin-period-30').evaluateAll(buttons =>
+        buttons.map(button => ({ id: button.id, height: button.getBoundingClientRect().height })));
+      const { writeFile } = await import('node:fs/promises');
+      const measurement = info.outputPath('admin-control-heights.json');
+      await writeFile(measurement, JSON.stringify({ width, height, touch, heights }));
+      await info.attach('admin-control-heights', { path: measurement, contentType: 'application/json' });
+      for (const control of heights) expect(control.height, control.id).toBe(CONTROL_HEIGHT);
+    } finally { await context.close(); }
+  });
+}
