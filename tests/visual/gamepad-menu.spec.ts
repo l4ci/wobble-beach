@@ -55,6 +55,26 @@ test('B in settings returns to the main menu @desktop', async ({ page }) => {
   await expect(page.locator('#settings-button')).toHaveCSS('outline-style', 'solid');
 });
 
+test('zoom bar (#1559): pad left/right step the slider, B cancels back to Settings without saving @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('#settings-button');
+  await page.click('#settings-tab-display');
+  await page.click('#settings-zoom');
+  const slider = page.locator('#zoom-slider');
+  await expect(slider).toBeFocused();
+  await tap(page, 14);
+  await tap(page, 14);
+  await expect(slider).toHaveValue('0.98');
+  await tap(page, 15);
+  await expect(slider).toHaveValue('0.99');
+  await expect(slider).toBeFocused();
+  await tap(page, 1);
+  await expect(page.locator('#m-zoom')).toBeHidden();
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await expect(page.locator('#settings-zoom')).toBeFocused();
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('bv.settings') ?? '{}') as { viewZoom?: number }).viewZoom)).toBeUndefined();
+});
+
 test('pad directions match arrows and pointer input hides the focus ring @desktop', async ({ page }) => {
   await boot(page);
   for (const [code, button] of [['ArrowDown', 13], ['ArrowUp', 12], ['ArrowLeft', 14], ['ArrowRight', 15]] as const) {

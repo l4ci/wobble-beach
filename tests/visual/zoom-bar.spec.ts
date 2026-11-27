@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { expectBooted } from './wait-for-state';
+import { expectBooted, waitForBuildBoot } from './wait-for-state';
 import { openPlay } from './menu-entry';
+import { openReplayFixture } from './replay-viewer-helpers';
 
 /** In-game zoom-out (#1559): the zoom bar opened from Settings, live preview, Cancel, Escape, Save and where the stored value applies. */
 
@@ -102,4 +103,22 @@ test('a phone in portrait has no range: the entry is disabled with a note @mobil
   await expect(page.locator('#settings-zoom')).toBeDisabled();
   await expect(page.locator('#settings-zoom-note')).toBeVisible();
   await expect(page.locator('#settings-zoom-value')).toHaveText(pct(100));
+});
+
+test('the stored zoom applies in the replay viewer and leaves the replay list at Default @desktop', async ({ page }) => {
+  await page.addInitScript(preset => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings') ?? '{}'), viewZoom: 0.5 }));
+  }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
+  await page.evaluate(() => window.__tick(5));
+  await openReplayFixture(page);
+  await expect(page.locator('#m-replay-viewer')).toBeVisible();
+  await page.evaluate(() => window.__tick(2));
+  expect(await scale(page)).toBeCloseTo(FIT * 0.5, 6);
+  await page.click('#replay-close');
+  await expect(page.locator('#m-replay-viewer')).toBeHidden();
+  await page.evaluate(() => window.__tick(2));
+  expect(await scale(page)).not.toBeCloseTo(FIT * 0.5, 6);
 });

@@ -9,7 +9,7 @@ import { insertScreen, type ScreenHandle } from './types';
 export const ZOOM_BAR_DEF: ScreenDef = { id: 'm-zoom', group: 'menu', primary: 'zoom-slider' };
 /** Slider step: whole percent. */
 const STEP = 0.01;
-const HTML = `<section id="m-zoom" class="${CONTROL_BAR_HOST}" hidden aria-labelledby="zoom-title">
+const HTML = `<section id="m-zoom" class="${CONTROL_BAR_HOST}" hidden role="dialog" aria-labelledby="zoom-title">
   ${controlBarHtml({
     heading: '<strong id="zoom-title" data-i18n="screens.settings.zoom"></strong><output id="zoom-value" for="zoom-slider"></output>',
     // data-pad-adjust: pad left/right step this slider instead of moving the focus (ui/keyboard-nav).

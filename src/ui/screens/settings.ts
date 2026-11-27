@@ -79,7 +79,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row"><span class="rl" id="l-graphics" data-i18n="screens.settings.graphics"></span><span class="chips" id="c-fx" role="group" aria-labelledby="l-graphics"></span></div>
         <div class="row"><span class="rl" id="l-gimmicks" data-i18n="screens.settings.fx.gimmicks"></span><span class="swhost" id="c-gimmicks"></span></div>
         <div class="row"><span class="rl" id="l-fps" data-i18n="screens.settings.fx.fps"></span><span class="swhost" id="c-fps"></span></div>
-        <div class="row" id="r-zoom"><span class="rl" id="l-zoom" data-i18n="screens.settings.zoom"></span><output id="settings-zoom-value" for="settings-zoom"></output><button id="settings-zoom" type="button" class="btn" data-i18n="screens.settings.zoomSet" aria-describedby="settings-zoom-note"></button></div>
+        <div class="row" id="r-zoom"><span class="rl" id="l-zoom" data-i18n="screens.settings.zoom"></span><output id="settings-zoom-value" for="settings-zoom"></output><button id="settings-zoom" type="button" class="btn" data-i18n="screens.settings.zoomSet" aria-haspopup="dialog" aria-describedby="settings-zoom-note"></button></div>
         <p id="settings-zoom-note" class="hint" data-i18n="screens.settings.zoomNone" hidden></p>
       </div>
       <div class="sect" id="s-sound" role="tabpanel" aria-labelledby="settings-tab-sound" hidden>
