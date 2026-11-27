@@ -24,7 +24,7 @@ export async function openPlay(page: Page): Promise<void> {
 
 
 /** Concrete setup assignments use a dropdown for 3+ choices, chips for two. */
-export async function pickSetupInput(picker: Locator, name: RegExp): Promise<void> {
+export async function pickSetupInput(picker: Locator, name: RegExp, options: { waitForSelection?: boolean } = {}): Promise<void> {
   // A pending auto-scroll during the panel lift can move the opener after the list is placed,
   // correctly closing it. Settle the real entrance before asking the browser to scroll/open it.
   await picker.evaluate(async el => {
@@ -41,7 +41,8 @@ export async function pickSetupInput(picker: Locator, name: RegExp): Promise<voi
     await expect(choice).toBeVisible();
     await choice.click();
   } else await picker.getByRole('button', { name }).click();
-  await expect.poll(() => readSetupInputChoice(picker, name)).toMatchObject({ selected: true });
+  // Permission tests resolve the request after this gesture and check the pending value first.
+  if (options.waitForSelection !== false) await expect.poll(() => readSetupInputChoice(picker, name)).toMatchObject({ selected: true });
 }
 
 

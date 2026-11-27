@@ -1,3 +1,4 @@
+vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown() {} }));
 import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
@@ -43,7 +44,7 @@ function setup(playerCount: number) {
   return { start: cache.get('t-start')!, session, showTournament };
 }
 
-vi.mock('../../../src/ui/components/slot', () => ({ renderSlot: () => ({}) }));
+vi.mock('../../../src/ui/components/slot', () => ({ renderSlot: () => ({ querySelector: () => null }) }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
