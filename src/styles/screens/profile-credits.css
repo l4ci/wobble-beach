@@ -164,7 +164,7 @@
 
   /* One footer in one line (#1556): the colours of the picked part in a sideways strip on the left, the actions on the right.
      It stays at the sheet's bottom edge and keeps one height with and without the strip. */
-  #m-inventory{--inv-foot-row:40px}
+  #m-inventory{--inv-foot-row:42px}   /* the name and price line of a part without colours is 41 px */
   .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding:8px var(--inv-pad) max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);display:flex;flex-wrap:wrap;align-items:center;gap:var(--ctl-gap)}
   .inv-foot:not(:has(> :is(.inv-vbar,.inv-buybar):not([hidden]))){display:none}
   .inv-vbar{flex:1 1 0;min-width:0;box-sizing:border-box;height:var(--inv-foot-row);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ctl-gap);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}

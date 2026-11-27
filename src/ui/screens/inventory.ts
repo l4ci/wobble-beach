@@ -13,7 +13,7 @@ import type { CosmeticCategory } from '../../profile/categories';
 import type { InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
 import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
-import { inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, closestTarget, esc, replay } from '../dom';
 import { itemFootLineHtml, itemFootView, liveButton } from '../item-foot';
@@ -285,12 +285,31 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
   }
-  bindChipRow($('inv-cats'), id => {
-    const next = tabOf(id); if (!next) return;
+  function selectTab(next: InventoryTab): void {
     dropPreview(); picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' || cat === SETS_TAB ? 'body' : 'head');
+  }
+  bindChipRow($('inv-cats'), id => { const next = tabOf(id); if (next) selectTab(next); });
+  // A sideways touch or pen swipe on the grid selects the neighbour category (#1556); swipeStep decides, the grid keeps pan-y.
+  let swipe: { id: number; x: number; y: number; type: string } | null = null, swiped = false;
+  $('inv-grid').addEventListener('pointerdown', e => { swipe = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType } : null; swiped = false; });
+  $('inv-grid').addEventListener('pointercancel', () => { swipe = null; });   // the browser took the gesture as a vertical scroll
+  $('inv-grid').addEventListener('pointerup', e => {
+    const start = swipe; swipe = null;
+    if (start?.id !== e.pointerId) return;
+    const tabs = [...$('inv-cats').querySelectorAll<HTMLElement>('[data-chip]')].flatMap(chip => tabOf(chip.dataset.chip) ?? []);
+    const next = swipeCategory(tabs, cat, swipeStep({ dx: e.clientX - start.x, dy: e.clientY - start.y, pointerType: start.type, onGrid: true }));
+    if (!next) return;
+    swiped = true;
+    const hadFocus = el.contains(document.activeElement);
+    selectTab(next);
+    revealActiveChip($('inv-cats'));
+    // The tile under the finger is gone: focus lands on the new category's chip, as after a chip tap.
+    if (hadFocus) $('inv-cats').querySelector<HTMLElement>('[data-chip][aria-selected="true"]')?.focus({ preventScroll: true });
   });
+  // The release of a swipe is not a tap on the tile it ended on.
+  $('inv-grid').addEventListener('click', e => { if (swiped) { swiped = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
     if (cat === SETS_TAB) {

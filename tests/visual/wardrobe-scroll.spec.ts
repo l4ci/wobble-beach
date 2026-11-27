@@ -67,9 +67,14 @@ test('colour, variant and category drags scroll without picking @mobile', async 
   await page.locator('[data-chip="hair"]').tap();
   await page.locator('.inv-main[data-part="shorthair"]').tap();
   before = await selection(page);
-  // The variant row wraps instead of scrolling sideways (#1237), even in a narrow bar.
-  await page.locator('#inv-vbar').evaluate(el => { el.style.maxWidth = '200px'; });
-  expect(await page.locator('#inv-vbar').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // The colour strip is one line that scrolls sideways (#1556): a drag on it scrolls it, picks nothing and keeps the category.
+  const strip = page.locator('#inv-vbar');
+  await expect.poll(() => strip.evaluate(el => el.scrollWidth > el.clientWidth), { message: 'the hair strip must overflow' }).toBe(true);
+  await strip.evaluate(el => { el.scrollLeft = 0; });
+  await drag(page, page.locator('#inv-vbar .inv-sw').nth(1), -120, 0);
+  await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(page.locator('#inv-cats [data-chip="hair"]')).toHaveAttribute('aria-selected', 'true');
+  expect(await selection(page)).toEqual(before);
   const catsStart = await page.locator('#inv-cats').evaluate(el => el.scrollLeft);
   await drag(page, page.locator('[data-chip="hair"]'), -120, 0);
   await expect.poll(() => page.locator('#inv-cats').evaluate(el => el.scrollLeft)).toBeGreaterThan(catsStart);

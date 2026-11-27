@@ -35,9 +35,11 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.evaluate(() => { const sheet = document.querySelector('#m-inventory')!; sheet.scrollTop = sheet.scrollHeight; });
         const bounds = await page.evaluate(() => {
           const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON();
-          return { bar: rect('#inv-buybar'), grid: rect('#inv-grid'), cats: rect('#inv-cats'), panel: rect('#cardwrap') };
+          return { bar: rect('#inv-buybar'), foot: rect('.inv-foot'), grid: rect('#inv-grid'), cats: rect('#inv-cats'), panel: rect('#cardwrap') };
         });
-        expect(Math.abs(bounds.bar.bottom - height)).toBeLessThanOrEqual(4);
+        // The footer sits on the sheet's bottom edge; its one line keeps the bar inside it (#1556).
+        expect(Math.abs(bounds.foot.bottom - height)).toBeLessThanOrEqual(4);
+        expect(bounds.bar.bottom).toBeLessThanOrEqual(bounds.foot.bottom);
         expect(bounds.bar.left).toBeGreaterThanOrEqual(bounds.panel.left);
         expect(bounds.bar.right).toBeLessThanOrEqual(bounds.panel.right);
         expect(bounds.grid.bottom).toBeLessThanOrEqual(bounds.bar.top);
