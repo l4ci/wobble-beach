@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 export { dismissFullscreenOffer } from '../support/fullscreen-offer';
@@ -20,4 +20,14 @@ export async function openPlay(page: Page): Promise<void> {
   await expect.poll(() => play.evaluate(el => el.closest('.fly')!.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
   await play.click();
   await expect(page.locator('#m-sub')).toBeVisible();
+}
+
+
+/** Concrete setup assignments use a dropdown for 3+ choices, chips for two. */
+export async function pickSetupInput(picker: Locator, name: RegExp): Promise<void> {
+  const combo = picker.getByRole('combobox');
+  if (await combo.count()) {
+    await combo.click();
+    await picker.getByRole('option', { name }).click();
+  } else await picker.getByRole('button', { name }).click();
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
-import { dismissFullscreenOffer, openPlay } from './menu-entry';
+import { dismissFullscreenOffer, openPlay, pickSetupInput } from './menu-entry';
 
 const BUILD = '/dist/index.html';
 const shown = (page: Page, selector: string) => expect(page.locator(selector)).toHaveJSProperty('hidden', false);
@@ -134,20 +134,21 @@ test('local gamepad choices track capacity and block start after disconnection w
   const slots = page.locator('#m-slots > .slot');
   const first = slots.nth(0).locator(':scope > .chips').last();
   const second = slots.nth(1).locator(':scope > .chips').last();
-  await expect(gamepad(first)).toBeDisabled(); await expect(gamepad(second)).toBeDisabled();
+  const pad = (picker: Locator) => picker.getByRole('option', { name: /Gamepad/, includeHidden: true });
+  await expect(pad(first)).toBeDisabled(); await expect(pad(second)).toBeDisabled();
   await page.evaluate(() => { window.inputFlowPadCount = 2; dispatchEvent(new Event('gamepadconnected')); });
-  await gamepad(first).click(); await gamepad(second).click();
+  await pickSetupInput(first, /Gamepad/); await pickSetupInput(second, /Gamepad/);
   await expect(page.locator('#m-play')).toBeEnabled();
   await page.evaluate(() => { window.inputFlowPadCount = 1; dispatchEvent(new Event('gamepaddisconnected')); });
   await expect(page.locator('#m-play')).toBeDisabled();
   await expect(page.locator('#m-input-conflict')).toHaveAttribute('role', 'status');
   await expect(page.locator('#m-input-conflict')).toContainText(/gamepad/i);
   await expect(page.locator('#m-step2 > #m-input-conflict')).toBeVisible();
-  await expect(gamepad(first)).toBeDisabled(); await expect(gamepad(second)).toBeDisabled();
-  await expect(gamepad(first)).toHaveClass(/\bon\b/); await expect(gamepad(second)).toHaveClass(/\bon\b/);
+  await expect(pad(first)).toBeDisabled(); await expect(pad(second)).toBeDisabled();
+  await expect(pad(first)).toHaveAttribute('aria-selected', 'true'); await expect(pad(second)).toHaveAttribute('aria-selected', 'true');
   await page.evaluate(() => { window.inputFlowPadCount = 2; dispatchEvent(new Event('gamepadconnected')); });
   await expect(page.locator('#m-play')).toBeEnabled();
-  await expect(gamepad(first)).toHaveClass(/\bon\b/); await expect(gamepad(second)).toHaveClass(/\bon\b/);
+  await expect(pad(first)).toHaveAttribute('aria-selected', 'true'); await expect(pad(second)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#m-input-conflict')).toHaveJSProperty('hidden', true);
   // Hardware can change before its DOM event arrives: revalidate inside the start action.
   await page.evaluate(() => { window.inputFlowPadCount = 1; });
@@ -155,11 +156,11 @@ test('local gamepad choices track capacity and block start after disconnection w
   await expect(page.locator('#m-play')).toBeDisabled();
   await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
   await page.evaluate(() => { window.inputFlowPadCount = 1; dispatchEvent(new Event('gamepaddisconnected')); });
-  await second.getByRole('button', { name: /WASD/ }).click();
+  await pickSetupInput(second, /WASD/);
   await expect(page.locator('#m-play')).toBeEnabled();
-  await expect(gamepad(second)).toBeDisabled();
-  await first.getByRole('button', { name: /Maus|Mouse/ }).click();
-  await expect(gamepad(second)).toBeEnabled();
+  await expect(pad(second)).toBeDisabled();
+  await pickSetupInput(first, /Maus|Mouse/);
+  await expect(pad(second)).toBeEnabled();
 });
 
 
@@ -214,11 +215,11 @@ test('local setup revalidates live pointer capability changes @desktop', async (
   await page.goto(BUILD); await page.click('#ob-new'); await page.fill('#ob-name', 'Changing hardware'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
   await expect(page.locator('#m-play')).toBeEnabled();
-  const selected = await page.locator('#m-slots .chips > .on').allTextContents();
+  const selected = await page.locator('#m-slots .chips > .on, #m-slots .dd-val').allTextContents();
   await page.evaluate(() => window.inputFlowSetFine(false));
   await expect(page.locator('#m-play')).toBeDisabled();
   await expect(page.locator('#m-step2 > #m-input-conflict')).toBeVisible();
   await page.evaluate(() => window.inputFlowSetFine(true));
   await expect(page.locator('#m-play')).toBeEnabled();
-  await expect(page.locator('#m-slots .chips > .on')).toHaveText(selected);
+  await expect(page.locator('#m-slots .chips > .on, #m-slots .dd-val')).toHaveText(selected);
 });

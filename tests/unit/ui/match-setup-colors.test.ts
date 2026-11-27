@@ -17,7 +17,8 @@ class ElementFake {
   children: ElementFake[] = [];
   parentElement: ElementFake | null = null;
   style: Record<string, string> = {};
-  classList = { toggle() {}, add() {} };
+  classList = { toggle() {}, add() {}, remove() {} };
+  dataset: Record<string, string> = {};
   hidden = false;
   disabled = false;
   title = '';
@@ -52,6 +53,7 @@ function setupDom() {
     createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
     querySelectorAll: () => [],
   });
+  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
   return { root: root as unknown as HTMLElement, get: (id: string) => nodes.get(id)! };
 }
 

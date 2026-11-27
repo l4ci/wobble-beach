@@ -3,7 +3,7 @@ import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations } from './scenarios';
 import { buildUrl, openScenario } from './scenario-page';
 import { waitForRealFrames } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { openPlay, pickSetupInput } from './menu-entry';
 
 for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wraps long names and returns through Settings (${lang}) @desktop @mobile`, async ({ page }) => {
   const first = 'Alexandria'.repeat(2).slice(0,18), second = 'Maximilian'.repeat(2).slice(0,18);
@@ -18,7 +18,7 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   await openPlay(page); await page.click('[data-mode="2p"]');
   const fine = await page.evaluate(() => matchMedia('(any-pointer:fine)').matches);
   for (const [i, label] of (fine ? ['WASD', '← ↑ →'] : ['Touch', 'Touch']).entries()) {
-    await page.locator('#m-slots > .slot').nth(i).locator(':scope > .chips').last().getByRole('button', { name: new RegExp(label) }).click();
+    await pickSetupInput(page.locator('#m-slots > .slot').nth(i).locator(':scope > .chips').last(), new RegExp(label));
   }
   await page.click('#m-play');
   await page.evaluate(() => window.__tick(10)); await page.keyboard.press('Escape'); await finishAnimations(page);

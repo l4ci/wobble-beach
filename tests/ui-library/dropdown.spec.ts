@@ -162,3 +162,88 @@ for (const viewport of ['1280x800', '390x844']) {
     await expect(frame.locator('html')).toHaveAttribute('lang', 'de');
   });
 }
+
+
+for (const viewport of ['1280x800', '390x844', '844x390']) {
+  for (const theme of ['day', 'night']) {
+    test(`setup-custom dropdowns fit at ${viewport} ${theme}`, async ({ page }, testInfo) => {
+      const [width, height] = viewport.split('x').map(Number);
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => window.addEventListener('message', e => {
+        if (e.source === window && e.data?.channel === 'wb-ui-library' && e.data.type === 'rendered') Reflect.set(window, '__setupRendered', true);
+      }));
+      await page.goto(`/tools/ui-library/frame.html?case=setup-custom-rules&verify=off&daytime=${theme === 'night' ? 'night' : 'noon'}`);
+      await expect.poll(() => page.evaluate(() => Reflect.get(window, '__setupRendered'))).toBe(true);
+      const frame = page;
+      const dimensions = await frame.locator('html').evaluate(el => [innerWidth, innerHeight, el.scrollWidth - el.clientWidth]);
+      expect(dimensions).toEqual([...viewport.split('x').map(Number), 0]);
+      const controls = frame.locator('#m-game .cu [role=combobox]');
+      const count = await controls.count();
+      console.log(`SETUP-MEASURE ${viewport} ${theme}: custom comboboxes=${count}, horizontal overflow=${dimensions[2]}`);
+      await expect(controls).toHaveCount(6);
+      await page.screenshot({ path: testInfo.outputPath('custom-closed.png') });
+      for (const button of await controls.all()) {
+        await button.scrollIntoViewIfNeeded();
+        await button.click();
+        const r = await frame.locator('.dd.open .dd-list').evaluate(el => {
+          const b = el.getBoundingClientRect();
+          return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: innerWidth, height: innerHeight };
+        });
+        expect(r.left).toBeGreaterThanOrEqual(0); expect(r.right).toBeLessThanOrEqual(r.width);
+        expect(r.top).toBeGreaterThanOrEqual(0); expect(r.bottom).toBeLessThanOrEqual(r.height);
+        expect((await button.boundingBox())?.height).toBe(32);
+        if (await button.evaluate(el => el.closest('#cu-grav') !== null)) await page.screenshot({ path: testInfo.outputPath('gravity-open.png') });
+        await button.press('Escape');
+      }
+    });
+  }
+}
+
+test('setup-custom keyboard picks values and Escape closes the list before the setup screen', async ({ page }) => {
+  await page.goto('/tools/ui-library/index.html?case=setup-custom-rules&verify=off');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  const frame = page.frameLocator('iframe[title="Production UI preview"]');
+  // Use the production menu keyboard/back handler around the real setup factory.
+  await frame.locator('#m-step2').evaluate(async () => {
+    const path = '/src/ui/keyboard-nav.ts';
+    const { createMenuKeyboard } = await import(/* @vite-ignore */ path) as typeof import('../../src/ui/keyboard-nav');
+    const api = window.__wbSetup!;
+    const modes = document.createElement('div'); modes.id = 'm-sub'; modes.hidden = true;
+    document.getElementById('menu')!.append(modes);
+    api.ctx.router.register({ id: 'm-sub', group: 'menu' }, modes);
+    const keyboard = createMenuKeyboard(document.getElementById('menu')!, api.ctx.router, () => document.getElementById('m-back')!.click());
+    document.addEventListener('keydown', e => { if (e.code === 'Escape') keyboard.menuAction('back'); else keyboard.menuKey(e); });
+  });
+  let points = frame.locator('#cu-points [role=combobox]');
+  await points.focus(); await points.press('ArrowDown'); await points.press('End'); await points.press('Enter');
+  points = frame.locator('#cu-points [role=combobox]');
+  await expect(points).toContainText('bis 25');
+  await expect(points).toBeFocused();
+  expect(await frame.locator('#m-step2').evaluate(() => window.__wbSetup!.ctx.session.custom.points)).toBe(25);
+  await points.press('Enter'); await points.press('Home'); await points.press('Escape');
+  await expect(points).toHaveAttribute('aria-expanded', 'false');
+  await expect(points).toBeFocused();
+  await expect(frame.locator('#m-step2')).toBeVisible();
+  expect(await frame.locator('#m-step2').evaluate(() => window.__wbSetup!.ctx.session.custom.points)).toBe(25);
+  await points.press('Escape');
+  await expect(frame.locator('#m-step2')).toBeHidden();
+});
+
+test('setup input-dropdown rejects the other player’s keyboard and accepts an available device', async ({ page }) => {
+  await page.goto('/tools/ui-library/index.html?case=setup-local-two&verify=off');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  const frame = page.frameLocator('iframe[title="Production UI preview"]');
+  let second = frame.locator('#m-slots > .slot').nth(1);
+  await second.getByRole('combobox').click();
+  await expect(second.getByRole('option', { name: /Gamepad/ })).toHaveAttribute('title', /Controller|Gamepad/);
+  const taken = second.getByRole('option', { name: 'WASD', exact: true });
+  await expect(taken).toHaveAttribute('aria-disabled', 'true');
+  await taken.click({ force: true });
+  expect(await frame.locator('#m-step2').evaluate(() => window.__wbSetup!.ctx.session.devs[1])).toBe('arrows');
+  await second.getByRole('option', { name: /Maus/ }).click();
+  second = frame.locator('#m-slots > .slot').nth(1);
+  await expect(second.getByRole('combobox')).toContainText('Maus');
+  expect(await frame.locator('#m-step2').evaluate(() => window.__wbSetup!.ctx.session.devs[1])).toBe('mouse');
+  await expect(frame.locator('#m-input-conflict')).toBeHidden();
+  await expect(frame.locator('#m-play')).toBeEnabled();
+});

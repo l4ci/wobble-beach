@@ -15,7 +15,9 @@ class ElementFake {
   children: ElementFake[] = [];
   parentElement: ElementFake | null = null;
   style: Record<string, string> = {};
-  classList = { toggle() {}, add() {} };
+  classList = { toggle() {}, add() {}, remove() {} };
+  attrs = new Map<string, string>();
+  dataset: Record<string, string> = {};
   hidden = false;
   disabled = false;
   title = '';
@@ -30,7 +32,10 @@ class ElementFake {
   append(...children: ElementFake[]) { children.forEach(child => this.appendChild(child)); }
   replaceChildren(...children: ElementFake[]) { this.children = []; this.append(...children); }
   insertAdjacentHTML(_position: string, _html: string) {}
-  setAttribute() {}
+  setAttribute(k: string, v: string) { this.attrs.set(k, v); }
+  getAttribute(k: string) { return this.attrs.get(k) ?? null; }
+  removeAttribute(k: string) { this.attrs.delete(k); }
+  descendants(): ElementFake[] { return this.children.flatMap(c => [c, ...c.descendants()]); }
   after() {}
   querySelectorAll() { return []; }
   querySelector(selector: string) { return selector === '.rl' ? new ElementFake() : null; }
@@ -53,16 +58,17 @@ function setupDom() {
     createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
     querySelectorAll: () => [],
   });
+  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
   return { root: root as unknown as HTMLElement, get: (id: string) => nodes.get(id)!, markup: () => markup };
 }
 
 afterEach(() => { configureChips({ afterPick: () => {} }); vi.unstubAllGlobals(); });
 
-function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: string[] = []) {
+function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: string[] = [], custom = false) {
   const dom = setupDom();
   const app = createAppState({ createFxState, rng: seededRng(7) }), s = app.session;
   const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
-  s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist;
+  s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist; s.custom.on = custom;
   s.stats = { p1: { ...newProfileStats(), xp: 1600 } };
   const ctx = {
     session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
@@ -71,7 +77,7 @@ function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: 
     actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
   } as unknown as UiContext;
   mountMatchSetup(dom.root, ctx).render();
-  return dom;
+  return { ...dom, session: s };
 }
 
 describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
@@ -118,5 +124,39 @@ describe('Match-Setup als Board', () => {
     const dom = mounted(false);
     expect(dom.get('l-sets')?.html).not.toContain('lockmark');
     expect(dom.get('m-locked-hint')?.hidden).toBe(true);
+  });
+});
+
+
+describe('Custom setup dropdowns (#1204 T4)', () => {
+  const ids = ['cu-speed', 'cu-sets', 'cu-points', 'cu-grav', 'cu-ball', 'cu-touch'];
+  const combobox = (dom: ReturnType<typeof mounted>, id: string) => dom.get(id).descendants().find(n => n.getAttribute('role') === 'combobox');
+  it('uses a labelled combobox for each custom choice with at least three options; keeps binary rules as chips', () => {
+    const dom = mounted(false, 'start', [], true);
+    for (const id of ids) {
+      expect(combobox(dom, id), id).toBeDefined();
+      expect(combobox(dom, id)?.getAttribute('aria-labelledby'), id).toContain('l-' + id);
+    }
+    expect(combobox(dom, 'cu-deuce')).toBeUndefined();
+    expect(combobox(dom, 'c-rules')).toBeUndefined();
+    expect(dom.get('cu-deuce').children).toHaveLength(2);
+    // Standard sets and bot difficulty remain chips, even though they offer three values.
+    expect(combobox(dom, 'c-sets')).toBeUndefined();
+    expect(combobox(dom, 'c-diff')).toBeUndefined();
+  });
+  it('commits the chosen points value to the same custom rules and preserves option order', () => {
+    const dom = mounted(false, 'start', [], true);
+    const options = dom.get('cu-points').descendants().filter(n => n.getAttribute('role') === 'option');
+    expect(options.map(n => n.textContent)).toEqual(['bis 5', 'bis 10', 'bis 15', 'bis 21', 'bis 25']);
+    options[3].click();
+    expect(dom.session.custom.points).toBe(21);
+    expect(options[3].getAttribute('aria-selected')).toBe('true');
+  });
+  it('disables all six custom comboboxes when opened from the pause and retains their lock labels', () => {
+    const dom = mounted(false, 'pause', [], true);
+    for (const id of ids) {
+      expect(combobox(dom, id)?.disabled, id).toBe(true);
+      expect(dom.get('l-' + id).html, id).toContain('lockmark');
+    }
   });
 });

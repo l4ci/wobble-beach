@@ -1,3 +1,4 @@
+import { dropdown, type DropdownOption } from '../components/dropdown';
 import { ruleLabel } from '../components/rule-icons';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
@@ -33,7 +34,7 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
   });
 };
 
-/** The rule rows of the "Game" section: row id, chips id, label key; custom rows show only in custom mode. Locked from the pause, each label carries the lock mark. */
+/** The rule rows of the "Game" section: row id, control id, label key; custom rows show only in custom mode. Locked from the pause, each label carries the lock mark. */
 const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKey, custom?: true])[] = [
   ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'],
   ['r-cu-speed', 'cu-speed', 'menu.setup.speed', true], ['r-cu-sets', 'cu-sets', 'menu.setup.sets', true], ['r-cu-points', 'cu-points', 'menu.setup.points', true],
@@ -49,7 +50,7 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     <div class="sect" id="m-game">
       <div class="label" data-i18n="menu.setup.game"></div>
       <p class="hint" id="m-locked-hint" hidden></p>
-      ${GAME_ROWS.map(([row, chipsId, , custom]) => `<div class="row${custom ? ' cu' : ''}" id="${row}"><span class="rl" id="${rowLabelId(row)}"></span><span class="chips" id="${chipsId}"></span></div>`).join('\n      ')}
+      ${GAME_ROWS.map(([row, chipsId, , custom]) => `<div class="row${custom ? ' cu' : ''}" id="${row}"><span class="rl" id="${rowLabelId(row)}"></span><span class="${custom && chipsId !== 'cu-deuce' ? 'ddhost' : 'chips'}" id="${chipsId}"></span></div>`).join('\n      ')}
     </div>
     <div class="sect" id="m-names">
       <div class="label" data-i18n="menu.setup.players"></div>
@@ -98,6 +99,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
   const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' });
 
   function renderStep2(): void {
+    // Picks and hardware changes rebuild the controls; keep keyboard/pad focus on the same setting.
+    const focusHost = document.activeElement?.getAttribute('role') === 'combobox' ? document.activeElement.closest('.dd')?.parentElement?.id : null;
     const two = ctx.query.twoHumans(), botsM = s.mode === 'bots', locked = ctx.query.menuMode === 'pause';
     const tn = s.mode === 'tournament' ? s.tour.cur : null;
     if (two && !tn) a.applyCoopProfiles();
@@ -127,7 +130,9 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('m-locked-hint').textContent = locked ? t('menu.setup.lockedHint') : '';
     $('m-play').textContent = t(view.playKey);
     // The X goes back where it came from (its click handler below); its text is its accessible name.
-    $('m-back').textContent = t(ctx.query.phase === 'paused' ? 'menu.setup.backToPause' : 'menu.back');
+    const backKey = ctx.query.phase === 'paused' ? 'menu.setup.backToPause' : 'menu.back';
+    $('m-back').setAttribute('data-i18n', backKey);
+    $('m-back').textContent = t(backKey);
     // Eigener Modus (Lokal Coop und Bot)
     const custom = s.custom;
     $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';
@@ -135,14 +140,17 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     const cuOn = layout.customRows;
     document.querySelectorAll<HTMLElement>('#m-step2 .row.cu').forEach(r => r.style.display = cuOn ? '' : 'none');
     $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';
+    const ruleDropdown = (id: string, options: readonly DropdownOption<number>[], value: number, set: (v: number) => void): void => {
+      dropdown($(id), options, value, set, { labelledBy: 'l-' + id, disabled: locked });
+    };
     if (cuOn) {
-      chips($('cu-speed'), labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), custom.speed, v => custom.speed = v, locked);
-      chips($('cu-sets'), labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), custom.sets, v => custom.sets = v, locked);
-      chips($('cu-points'), CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), custom.points, v => custom.points = v, locked);
+      ruleDropdown('cu-speed', labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), custom.speed, v => custom.speed = v);
+      ruleDropdown('cu-sets', labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), custom.sets, v => custom.sets = v);
+      ruleDropdown('cu-points', CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), custom.points, v => custom.points = v);
       chips($('cu-deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), custom.deuce, v => custom.deuce = v, locked);
-      chips($('cu-grav'), labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), custom.gravity, v => custom.gravity = v, locked);
-      chips($('cu-ball'), labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), custom.ball, v => custom.ball = v, locked);
-      chips($('cu-touch'), labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => custom.touches = v, locked);
+      ruleDropdown('cu-grav', labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), custom.gravity, v => custom.gravity = v);
+      ruleDropdown('cu-ball', labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), custom.ball, v => custom.ball = v);
+      ruleDropdown('cu-touch', labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => custom.touches = v);
     }
     chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v, locked);
     chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
@@ -169,6 +177,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
       const box = $('m-slots'); box.innerHTML = '';
       for (let i = 0; i < 2; i++) {
         const p = ctx.query.profileAt(i);
+        const devices = deviceOptions(ctx, i);
+        const pickDevice = (v: typeof s.devs[number]): void => { if (canAssignInput(v, s.devs[1 - i], inputEnv())) s.devs[i] = v; };
         box.appendChild(renderSlot({
           label: t('menu.playerN', { n: i + 1 }), profile: p,
           onEdit: p === s.profile ? () => a.showProfile('step2') : null,
@@ -183,8 +193,15 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
             [s.devs[0], s.devs[1]] = effectivePairing(s.devs[0], s.devs[1], ctx.query.tiltDenied, inputEnv());
             a.applyCoopProfiles(); a.applyColors(false);
           },
-          devOpts: deviceOptions(ctx, i), device: s.devs[i],
-          onDevice: v => { if (canAssignInput(v, s.devs[1 - i], inputEnv())) s.devs[i] = v; }
+          devOpts: devices, device: s.devs[i],
+          onDevice: pickDevice,
+          renderDevices: host => {
+            host.id = 'm-slot-device-' + i;
+            // Concrete local assignments stay single-choice; the profile's multi-input preference is separate.
+            if (devices.length >= 3) dropdown(host, devices, s.devs[i], pickDevice, { ariaLabel: t('menu.playerN', { n: i + 1 }) + ': ' + t('screens.common.input') });
+            else chips(host, devices, s.devs[i], pickDevice);
+            host.querySelectorAll<HTMLElement>('[role=option]').forEach((row, index) => { if (devices[index].tip) row.title = devices[index].tip; });
+          }
         }));
       }
     }
@@ -221,6 +238,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('m-input-conflict').innerHTML = conflict ? `${mark('mark:warning')}<span>${esc(t(`screens.input.conflict.${conflict}`))}</span>` : '';
     $<HTMLButtonElement>('m-play').disabled = !!conflict;
     $('m-back').hidden = false; $('m-play').hidden = false;
+    if (focusHost && !el.hidden) document.getElementById(focusHost)?.querySelector<HTMLButtonElement>('[role=combobox]:not(:disabled)')?.focus();
   }
 
   // The ribbon belongs to the open card: leaving clears it, as credits and shop do, so the pause or mode list never shows the setup title.

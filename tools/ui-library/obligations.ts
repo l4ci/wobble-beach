@@ -614,9 +614,9 @@ export const caseDecls: readonly CaseDecl[] = [
   // mode select and setup
   kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'), kase('online-card', 'default'), kase('online-card-lookup', 'lookup-pending'), kase('online-card-signed-out', 'signed-out'), kase('online-card-accounts-off', 'accounts-off'), kase('online-card-unreachable', 'unreachable', 'retried'), kase('online-card-offline', 'offline'), kase('online-card-search-running', 'search-running'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'), kase('setup-bots', 'bots'),
-  kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
-  kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
-  kase('setup-paused', 'paused-resume', 'locked-hint', 'close-to-pause'),
+  kase('setup-local-two', 'local-two', 'slots', 'input-free', 'input-dropdown', 'input-open'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
+  kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'points-open', 'gravity-open', 'locked-controls'),
+  kase('setup-paused', 'paused-resume', 'locked-hint', 'close-to-pause', 'custom-locked'),
   kase('setup-vs-bot-names', 'vs-name-line', 'vs-detail-line'), kase('setup-vs-two-names', 'vs-two-names'),
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow', 'turbo'),
   kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),

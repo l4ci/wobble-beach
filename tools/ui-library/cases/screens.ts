@@ -277,6 +277,8 @@ async function mountSetup(fixture: FixtureContext, options: ScreenOptions, after
     Object.assign(model.ctx.session.tour, { players, stage: 'running', cur: { a: players[0], b: players[1], m: { a: 0, b: 1, srcA: null, srcB: null, winner: null, done: false, score: '', label: 'Final' } } });
   }
   const setup = mountMatchSetup(cardRoot(), model.ctx);
+  const { configureChips } = await import('../../../src/ui/components/chips');
+  configureChips({ afterPick: () => { model.ctx.actions.saveSettings(); setup.render(); } });
   model.ctx.router.register(setup.def, setup.el);
   model.ctx.router.show('m-step2');
   setup.render();
@@ -290,7 +292,7 @@ const setupSources = [src('match-setup.ts', 'mountMatchSetup / renderStep2', '#m
 const mutableQuery = (api: SetupApi) => api.ctx.query as { -readonly [K in keyof typeof api.ctx.query]: (typeof api.ctx.query)[K] };
 const setup = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`, sources: setupSources, owners: ['m-step2'], states, expectations,
-  obligations, capabilities: 'Real match-setup factory and chips; session mutations stay in the fixture session.',
+  obligations, capabilities: 'Real match-setup factory, chips and dropdowns; session mutations stay in the fixture session.',
   mount: fixture => mountSetup(fixture, options),
 });
 const setupCases: LibraryCase[] = [
@@ -303,7 +305,9 @@ const setupCases: LibraryCase[] = [
     ]),
   setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, ['bots'], [{ state: 'bots', selector: '#m-vs.bot-vs' }]),
   setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },
-    ['local-two', 'slots', 'input-free'], [
+    ['local-two', 'slots', 'input-free', 'input-dropdown', 'input-open'], [
+      { state: 'input-dropdown', selector: '#m-slots .dd-btn[role=combobox]' },
+      { state: 'input-open', selector: '#m-slots .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.querySelector<HTMLButtonElement>('#m-slots .dd-btn')!.click(); } },
       { state: 'local-two', selector: '#m-slots:not([hidden])' }, { state: 'slots', selector: '#m-slots input' }, { state: 'input-free', selector: '#m-input-conflict[hidden]' },
     ]),
   setup('setup-local-two-conflict', 'Setup · local two, input conflict', 'Both players on WASD: the explanation appears and Play is disabled.', { mode: '2p', devs: ['wasd', 'wasd'] },
@@ -312,10 +316,12 @@ const setupCases: LibraryCase[] = [
     ]),
   setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows.', { mode: 'tournament' }, ['tournament-match'],
     [{ state: 'tournament-match', selector: '#m-vs' }], ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
-  setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom rules; a paused match locks the rule chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
-    ['custom-rules', 'locked-controls'], [
-      { state: 'custom-rules', selector: '#cu-points .chip.on', also: '#cu-speed .inline-icon svg[aria-hidden="true"], #cu-grav .inline-icon svg[aria-hidden="true"]' },
-      { state: 'locked-controls', selector: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
+  setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two-option rules stay chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
+    ['custom-rules', 'points-open', 'gravity-open', 'locked-controls'], [
+      { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]' },
+      { state: 'points-open', selector: '#cu-points .dd.open [role=listbox]:not([hidden])', act: () => { setupApi().render(); document.querySelector<HTMLButtonElement>('#cu-points .dd-btn')!.click(); } },
+      { state: 'gravity-open', selector: '#cu-grav .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.querySelector<HTMLButtonElement>('#cu-grav .dd-btn')!.click(); } },
+      { state: 'locked-controls', selector: '#cu-points [role=combobox]:disabled', also: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
     ]),
   // VS bar on a phone (#1441): the frame width is the phone width, so open frame.html?case=…&verify=off at 320, 375 or 390 to see it there.
   { ...setup('setup-vs-bot-names', 'Setup · VS bar, long bot name', 'Each plate keeps the mark and the name on one line, a long name ends in an ellipsis, and the level or difficulty sits on its own line below.', { mode: 'bot', profile: true },
@@ -330,7 +336,8 @@ const setupCases: LibraryCase[] = [
     ['vs-two-names'], [{ state: 'vs-two-names', selector: '#m-vs .pl:last-child .pname b', text: 'Asynchroner Praktikant' }]),
     mount: fixture => mountSetup(fixture, { mode: '2p', devs: ['wasd', 'arrows'] }, api => { api.ctx.session.playerNames[0] = 'BeachVolleyPlayerX'; api.ctx.session.playerNames[1] = 'Asynchroner Praktikant'; api.render(); }) },
   setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule chips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
-    ['paused-resume', 'locked-hint', 'close-to-pause'], [{ state: 'paused-resume', selector: '#c-sets.locked' },
+    ['paused-resume', 'locked-hint', 'close-to-pause', 'custom-locked'], [{ state: 'paused-resume', selector: '#c-sets.locked' },
+      { state: 'custom-locked', selector: '#cu-points [role=combobox]:disabled', also: '#l-cu-points .lockmark svg', act: () => { const api = setupApi(); api.ctx.session.custom.on = true; api.render(); } },
       { state: 'close-to-pause', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.setup.backToPause') }, { state: 'locked-hint', selector: '#m-locked-hint:not([hidden])', also: '#l-sets .lockmark svg' }]),
 ];
 
