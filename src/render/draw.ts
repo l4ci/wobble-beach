@@ -11,9 +11,10 @@ import type { MenuBall } from './menu-ball';
 import { drawBlob } from './blob';
 import { daytimeLook } from './daytime';
 import { drawSandGimmicks } from './gimmicks';
-import { drawHUD, type HudRules, type HudScene } from './hud';
+import { drawHUD, setViewTransform, type HudRules, type HudScene } from './hud';
 import { drawNet } from './net';
 import { drawReactionBubble, type BubbleView } from './reaction-bubble';
+import type { View } from './view';
 import type { FaceKind } from '../game/faces';
 import type { Skin } from './skins/types';
 import { isMatchRunning } from '../sim/phase-class';
@@ -40,6 +41,8 @@ export interface Scene extends HudScene {
   reactions?: readonly [BubbleView | null, BubbleView | null];
   /** Attract match behind onboarding (#1240): the scene runs without its HUD (no score, set markers or names). */
   attract?: boolean;
+  /** Unzoomed fit for the HUD (`render/view.hudView`); absent or equal to `view` draws the HUD in `view` as before. */
+  hudView?: View;
   /** Dark veil 0..1 over the whole canvas; the home scene fades in from it after the attract match (#1240). */
   veil?: number;
 }
@@ -116,7 +119,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;
   drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, enabled: fx.gimmicks });
-  if (!scene.attract) drawHUD(ctx, scene);
+  if (!scene.attract) {
+    // Zoomed out (#1559): score, names and announcements keep the unzoomed fit; the court and its players stay in `view`.
+    const hud = scene.hudView;
+    if (!hud || (hud.s === view.s && hud.ox === view.ox && hud.oy === view.oy)) drawHUD(ctx, scene);
+    else { setViewTransform(ctx, hud); drawHUD(ctx, { ...scene, view: hud, courtView: view }); }
+  }
   if (scene.veil) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `rgba(8,16,32,${Math.min(1, scene.veil)})`; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);

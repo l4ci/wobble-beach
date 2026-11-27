@@ -27,6 +27,8 @@ export interface HudScene {
   resultMatch?: MatchState;
   /** App-local CSS bounds reserved by the shared toolbar, including its shadow. */
   hudObstruction?: { x: number; y: number; right: number; bottom: number };
+  /** The court transform when the HUD draws in the unzoomed `view` (#1559): the ball preview belongs to the ball and follows it. */
+  courtView?: View;
   view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; /** Ländercode je Seite; null = Gast oder Bot (neutrale Flagge). */ countries: [string | null, string | null]; /** Lokale Fortschrittssicht (false im Purist-Modus): blendet das Level aus. */ showLevel: boolean; /** Wiedergabe: Aufzeichnungen tragen keine Profile, das Gast-Verbergen (#467) gilt nur live; #283-Verhalten bleibt. */ replay?: boolean; streak: Streak | undefined; rng: Rng;
   /** Desktop mit Maus: Score und Namen kompakter (#280). Fehlt der Wert, gilt die volle Größe (mobil). */
   hudSize?: HudSize;
@@ -135,7 +137,13 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     inkText(ctx, txt, W / 2, 188, '#fff');
   }
   // Paint last within the canvas HUD; DOM controls retain their own layer above it.
-  drawBallIndicator(ctx, s);
+  const court = s.courtView;
+  if (!court) { drawBallIndicator(ctx, s); return; }
+  ctx.save(); setViewTransform(ctx, court); drawBallIndicator(ctx, { ...s, view: court }); ctx.restore();
+}
+/** World units of `view` onto the canvas bitmap (CSS px times DPR). */
+export function setViewTransform(ctx: CanvasRenderingContext2D, view: View): void {
+  ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
 }
 /** Top-edge preview: CSS minimums remain readable when the court is scaled down. */
 function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene): void {

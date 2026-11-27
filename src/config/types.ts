@@ -52,6 +52,8 @@ export interface Settings {
   accountNudgeLastShown: number;
   /** The one-time page-fullscreen offer was shown on this device; absent until then, never synced. */
   fullscreenOffered?: true;
+  /** In-game zoom-out (#1559): court size as a factor of Default, 0.5..<1; absent = Default. Device-local; the window may show it higher (`render/view.effectiveCourtZoom`). */
+  viewZoom?: number;
   /** News entry ids opened on this device (#509); never synced. */
   newsRead: string[];
   /** Rebound controls (#838): device-local like the input preferences, never synced to a profile or account. */

@@ -26,6 +26,7 @@ import { mountAdmin } from '../../ui/screens/admin';
 import { mountLeaderboard } from '../../ui/screens/leaderboard';
 import { mountReplays } from '../../ui/screens/replays';
 import { mountReplayViewer } from '../../ui/screens/replay-viewer';
+import { mountZoomBar } from '../../ui/screens/zoom-bar';
 import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../../ui/screens/touch-sticks';
 import { mountControlHint } from '../../ui/screens/control-hint';
@@ -81,6 +82,7 @@ export interface ProfileScreens {
   inventory: ReturnType<typeof mountInventory>;
   replays: ReturnType<typeof mountReplays>;
   replayViewer: ReturnType<typeof mountReplayViewer>;
+  zoomBar: ReturnType<typeof mountZoomBar>;
   settingsScreen: ReturnType<typeof mountSettings>;
   adminScreen: ReturnType<typeof mountAdmin>;
   leaderboardScreen: ReturnType<typeof mountLeaderboard>;
@@ -164,7 +166,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const replayViewer = mountReplayViewer(menuEl, uiCtx);
   const openReplay: ProfileScreens['openReplay'] = (doc: ReplayDoc) => playReplay({ ...h, replays, replayViewer }, doc);
   replayService.setOpener(doc => { void openReplay(doc); });
-  const settingsScreen = mountSettings(cardwrap, uiCtx);
+  const zoomBar = mountZoomBar(menuEl, uiCtx);
+  const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar);
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { h.menuScreens.mainMenu.render(); h.routing.router.show('m-step1'); });
   // Back without a history entry to step onto (direct entry): the profile when opened from its header, the play screen from its Online card, else the lobby.
   const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, from => {
@@ -179,7 +182,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   const shop = mountShop(cardwrap, uiCtx);
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay };
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, zoomBar, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {

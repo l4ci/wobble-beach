@@ -22,7 +22,8 @@ import { updateConfetti } from '../fx/confetti';
 import { updateClouds } from '../fx/clouds';
 import { updateGimmicks } from '../fx/gimmicks';
 import { resetScenery, sceneryFrom } from '../fx/scenery-plan';
-import { view, applyCamera } from '../render/view';
+import { view, applyCamera, hudView, setCourtZoom } from '../render/view';
+import { newMatchState } from '../sim/match';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
 import { hudLabels } from '../render/hud';
@@ -164,8 +165,29 @@ export function createFrame(d: FrameDeps) {
     if (scene.reactions) for (const bubble of scene.reactions) if (bubble) requestReactionBubbles([bubble.id]);
     return scene;
   }
+  /** In-game zoom-out (#1559): the live slider value while the zoom bar is open, the stored value on a court in play or in a replay; menus, boards and the attract match see Default. */
+  function courtZoom(): number {
+    if (S.viewZoomPreview !== null) return S.viewZoomPreview;
+    if (S.attract) return 1;
+    if (S.replayPlayer?.doc) return S.viewZoom ?? 1;
+    const phase = shownSource().phase;
+    return phase === 'menu' || phase === 'tourney' ? 1 : S.viewZoom ?? 1;
+  }
+  function applyView(): void { setCourtZoom(courtZoom()); applyCamera(S.camera.cur); }
+  /** The court behind the zoom bar opened from the main menu: both players and the ball at their start places, drawn still (no simulation runs it). */
+  let stillCourt: MatchState | null = null;
+  function stillCourtOf(menu: MatchState): MatchState {
+    if (!stillCourt) {
+      const [a, b] = menu.blobs;
+      stillCourt = newMatchState([[a.color, a.light], [b.color, b.light]], [G.nameOf(app, 0), G.nameOf(app, 1)]);
+      stillCourt.phase = 'paused';
+    }
+    return stillCourt;
+  }
   function buildScene(alpha = 1): Scene {
     let shownMatch = interp.view(shownSource(), alpha);
+    if (S.viewZoomPreview === null) stillCourt = null;
+    else if (shownMatch.phase === 'menu') shownMatch = stillCourtOf(shownMatch);
     const menuScreen = match.phase === 'menu' ? d.visibleScreen() : null;
     const preview = menuScreen === 'm-onboard' ? d.onboardingColor?.() : menuScreen === 'm-inventory' ? d.menuColorPreview?.() : null;
     if (preview) {
@@ -179,7 +201,7 @@ export function createFrame(d: FrameDeps) {
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
-        view, match: shownMatch, trailIntensity, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
+        view, hudView, match: shownMatch, trailIntensity, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
@@ -197,7 +219,7 @@ export function createFrame(d: FrameDeps) {
         radius: BALL_R0, style: BALL_STYLES[ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile)] }
       : undefined;
     return {
-      view, match: shownMatch, trailIntensity, menuBall, lobby,
+      view, hudView, match: shownMatch, trailIntensity, menuBall, lobby,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
@@ -216,7 +238,7 @@ export function createFrame(d: FrameDeps) {
       d.attract?.sync();
       const screen = d.visibleScreen();
       if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
-      stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
+      stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyView();
       interp.beginTick(shownSource(), corrections());
       stepGame();
       interp.endTick(corrections());
@@ -226,6 +248,6 @@ export function createFrame(d: FrameDeps) {
       if (S.replayPlayer) d.renderReplayViewer?.();
       if (!S.replayPlayer) { d.renderGameOver(); d.renderOnlineOverlays(); }
     },
-    draw(alpha = 1, paint = true): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); if (paint) drawFrame(d.ctx, withDrawings(buildScene(alpha))); },
+    draw(alpha = 1, paint = true): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyView(); if (paint) drawFrame(d.ctx, withDrawings(buildScene(alpha))); },
   };
 }

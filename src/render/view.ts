@@ -1,4 +1,4 @@
-import { H, W } from '../config/constants';
+import { H, VIEW_ZOOM_MIN, VIEW_ZOOM_MIN_COURT_PX, W } from '../config/constants';
 
 export interface View { s: number; ox: number; oy: number; x0: number; y0: number; x1: number; y1: number; dpr: number }
 /** Kamera-Daten (Fokus in Welt, Zoom, Bildschirm-Anker als Anteil 0..1); strukturgleich zu `game/camera` (render importiert kein game). */
@@ -6,22 +6,47 @@ export interface CameraView { x: number; y: number; zoom: number; ax: number; ay
 
 // Sichtbereich in Weltkoordinaten: das 800x600-Feld wird eingepasst, der Rest mit Szene aufgefüllt
 export const view: View = { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: W, y1: H, dpr: 1 };
-/** Letterbox-Fit ohne Kamera (aus `resize`); `view` ist Fit mal Kamera. */
+/** Letterbox-Fit ohne Kamera (aus `resize`); `view` ist Fit mal Court-Zoom mal Kamera. */
 const fit = { ...view, vw: W, vh: H };
+/** The unzoomed fit for screen-anchored overlays (score, names, announcements): same size and place at every court zoom. */
+export const hudView: View = { ...view };
+/** Requested in-game zoom-out (#1559), 1 = Default; the effective value follows the current window (`effectiveCourtZoom`). */
+let courtZoom = 1;
+
+/** Lowest court zoom this fit allows: the court stays `VIEW_ZOOM_MIN_COURT_PX` wide and `VIEW_ZOOM_MIN` of Default; 1 = no range. */
+export function courtZoomFloor(fitScale: number): number {
+  return Math.min(1, Math.max(VIEW_ZOOM_MIN, VIEW_ZOOM_MIN_COURT_PX / (fitScale * W)));
+}
+/** A stored zoom shown in this fit: never above Default, never below the floor; the stored value itself stays. */
+export function effectiveCourtZoom(stored: number, fitScale: number): number {
+  return Math.min(1, Math.max(stored, courtZoomFloor(fitScale)));
+}
+/** Floor of the current window, for the settings slider. */
+export const currentCourtZoomFloor = (): number => courtZoomFloor(fit.s);
+/** The court zoom the next `applyCamera` uses; menus pass 1, the match and the replay viewer the stored or the live slider value. */
+export function setCourtZoom(zoom: number): void { courtZoom = zoom; }
 
 /** Setzt den Letterbox-Fit für einen Viewport und übernimmt ihn unverändert in `view` (Zoom 1). */
 export function setFit(vw: number, vh: number, dpr: number): void {
   const s = Math.min(vw / W, vh / H), ox = (vw - W * s) / 2, oy = (vh - H * s) / 2;
   Object.assign(fit, { s, ox, oy, dpr, vw, vh, x0: -ox / s, x1: (vw - ox) / s, y0: -oy / s, y1: (vh - oy) / s });
   Object.assign(view, { s, ox, oy, dpr, x0: fit.x0, x1: fit.x1, y0: fit.y0, y1: fit.y1 });
+  Object.assign(hudView, view);
 }
 
-/** Effektive Transformation = Fit mal Zoom um den Fokus. Bei Zoom 1 ist sie der Fit, unabhängig von Fokus und Anker. */
+/** Effektive Transformation = Fit mal Court-Zoom mal Kamera-Zoom um den Fokus. Bei beiden Zooms 1 ist sie der Fit, unabhängig von Fokus und Anker. */
 export function applyCamera(cam: CameraView): void {
-  if (cam.zoom === 1) { Object.assign(view, { s: fit.s, ox: fit.ox, oy: fit.oy, dpr: fit.dpr, x0: fit.x0, x1: fit.x1, y0: fit.y0, y1: fit.y1 }); return; }
-  const s = fit.s * cam.zoom, ox = cam.ax * fit.vw - s * cam.x, oy = cam.ay * fit.vh - s * cam.y;
+  const court = effectiveCourtZoom(courtZoom, fit.s);
+  if (cam.zoom === 1 && court === 1) { Object.assign(view, { s: fit.s, ox: fit.ox, oy: fit.oy, dpr: fit.dpr, x0: fit.x0, x1: fit.x1, y0: fit.y0, y1: fit.y1 }); return; }
+  // The court zoom shrinks around the court centre, which the fit puts in the window centre; a camera zoom then anchors its focus.
+  const s = fit.s * court * cam.zoom;
+  const ox = cam.zoom === 1 ? fit.vw / 2 - s * W / 2 : cam.ax * fit.vw - s * cam.x;
+  const oy = cam.zoom === 1 ? fit.vh / 2 - s * H / 2 : cam.ay * fit.vh - s * cam.y;
   Object.assign(view, { s, ox, oy, dpr: fit.dpr, x0: -ox / s, x1: (fit.vw - ox) / s, y0: -oy / s, y1: (fit.vh - oy) / s });
 }
+
+/** Field point under a client point in app-local CSS pixels; follows the court zoom like the drawing does. */
+export function screenToWorld(x: number, y: number): { x: number; y: number } { return { x: (x - view.ox) / view.s, y: (y - view.oy) / view.s }; }
 
 /** Bildschirm-Anker (Anteil 0..1), an dem ein Weltpunkt bei Zoom 1 liegt: Startwert eines Tweens, damit die Figur nicht springt. */
 export function naturalAnchor(x: number, y: number): { ax: number; ay: number } {
