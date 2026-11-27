@@ -3,6 +3,7 @@ import type { OnlineView } from '../../config/online-view';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
+import { boardHtml, setBoardTitle } from '../components/board';
 
 const pausedPhase = (v: OnlineView): boolean => v.phase === 'paused-local' || v.phase === 'paused-remote';
 const afkLeast = (v: OnlineView): number => Math.min(...v.afk.filter(a => a.warning).map(a => a.left), Infinity);
@@ -22,6 +23,19 @@ export function pauseNote(mode: string, v: OnlineView): string {
   return notes.join(' · ');
 }
 
+/**
+ * Ribbon title of the online pause board (#1204 T8): the held state first, else the inactivity warning; '' = no board.
+ * "Paused-local" shows under the player's own pause card, where the note keeps today's corner and the ribbon is hidden;
+ * it takes the pause card's own title. No ribbon text names "you paused" or "both paused" (#1621).
+ */
+export function pauseTitle(mode: string, v: OnlineView): string {
+  if (mode !== 'online') return '';
+  if (v.phase === 'reconnecting') return t('online.pause.title.reconnecting');
+  if (v.phase === 'paused-remote') return t('online.pause.title.remote');
+  if (v.phase === 'paused-local') return t('menu.pause.title');
+  return afkNotes(mode, v).length ? t('online.pause.title.afk') : '';
+}
+
 export interface AfkNote { self: boolean; text: string; count: string }
 /** Inactivity warnings, yourself first. The text names the state without numbers, the count is shown apart (see `mountOnlinePause`). */
 export function afkNotes(mode: string, v: OnlineView): AfkNote[] {
@@ -35,14 +49,19 @@ export function afkNotes(mode: string, v: OnlineView): AfkNote[] {
   });
 }
 
-const HTML = `<div id="online-pause" hidden>
-  <div id="op-note" role="status"></div>
-  <div id="op-afk" hidden>
-    <span id="op-afk-text" role="status"></span>
-    <span id="op-afk-count" aria-hidden="true"></span>
-  </div>
-  <button id="op-end" type="button" hidden></button>
-</div>`;
+/**
+ * The beach board over the dim (#1204 T8): no X, the state in the ribbon, today's lines in the body, "end and win" in the
+ * footer. While a menu card is open (the player's own pause, its settings) online.css keeps today's note beside the card.
+ */
+const HTML = boardHtml({
+  id: 'online-pause', titleKey: 'online.pause.title.remote', size: 'narrow',
+  body: `<div id="op-note" role="status"></div>
+      <div id="op-afk" hidden>
+        <span id="op-afk-text" role="status"></span>
+        <span id="op-afk-count" aria-hidden="true"></span>
+      </div>`,
+  foot: '<button id="op-end" class="primary" type="button" hidden></button>',
+});
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlinePausePorts {
@@ -51,7 +70,7 @@ export interface OnlinePausePorts {
   session: Pick<SessionView, 'mode'>;
 }
 
-/** A note over the canvas (no router screen: the input keeps running); text nodes only change when the text does. */
+/** A board over the canvas (no router screen: the input keeps running); text nodes only change when the text does. */
 export function mountOnlinePause(ctx: OnlinePausePorts): ScreenHandle {
   const el = insertBefore('help', 'online-pause', HTML);
   const note = el.querySelector<HTMLElement>('#op-note')!, end = el.querySelector<HTMLButtonElement>('#op-end')!;
@@ -59,6 +78,7 @@ export function mountOnlinePause(ctx: OnlinePausePorts): ScreenHandle {
   end.addEventListener('click', () => {
     if (ctx.session.mode === 'online' && ctx.query.online.phase === 'paused-remote' && ctx.query.online.canEndPause) ctx.actions.online.endPause();
   });
+  let title = '';
   return {
     el, def: { id: 'online-pause', group: 'overlay' },
     render() {
@@ -72,6 +92,8 @@ export function mountOnlinePause(ctx: OnlinePausePorts): ScreenHandle {
       const show = !!text || !!warn.length;
       if (el.hidden === show) el.hidden = !show;
       if (note.textContent !== text) note.textContent = text;
+      const ribbon = pauseTitle(ctx.session.mode, ctx.query.online);
+      if (ribbon && ribbon !== title) { title = ribbon; setBoardTitle(el, ribbon); }
       const canEnd = !!text && ctx.query.online.phase === 'paused-remote' && ctx.query.online.canEndPause;
       end.hidden = !canEnd;
       end.disabled = !canEnd;
