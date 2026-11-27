@@ -84,6 +84,7 @@ export const deScreens = {
   'screens.slot.detachTip': 'Ohne Profil spielen – keine Statistik',
   'screens.slot.attach': 'Profil anheften',
   'screens.slot.remove': '✕ Entfernen',
+  'screens.slot.removePlayer': 'Entfernen',
 
   // ----- Onboarding -----
   'screens.onboard.welcome': 'Willkommen! Wie sollen wir dich nennen?',

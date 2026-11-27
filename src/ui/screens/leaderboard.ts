@@ -6,6 +6,7 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { closeButton } from '../components/close-button';
 import { flagOf } from '../components/slot';
 import { toggleSwitch } from '../components/toggle-switch';
+import { mountHelpTip } from '../components/help-tip';
 import { toast } from '../components/toast';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
@@ -14,7 +15,7 @@ import { t } from '../../i18n';
 
 const HTML = `<div id="m-leaderboard" class="cv" hidden>
   <div id="lb-body"></div>
-  <div class="row" id="lb-hiddenrow" hidden><span class="rl" id="l-lb-hidden" data-i18n="screens.profile.boardHidden"></span><span class="swhost" id="lb-hidden"></span></div>
+  <div class="row tipped" id="lb-hiddenrow" hidden><span class="rl" id="l-lb-hidden" data-i18n="screens.profile.boardHidden"></span><span id="lb-hidden-help"></span><span class="swhost" id="lb-hidden"></span></div>
   ${closeButton('lb-back', 'screens.common.close')}
 </div>`;
 export const LEADERBOARD_DEF: ScreenDef = { id: 'm-leaderboard', group: 'menu', primary: 'lb-back' };
@@ -72,6 +73,7 @@ export type LeaderboardHandle = ScreenHandle & {
 /** `back` receives the opener, so Back returns where the player came from. */
 export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back: (from: LeaderboardFrom) => void): LeaderboardHandle {
   const el = insertCard(root, LEADERBOARD_DEF.id, HTML);
+  mountHelpTip($('lb-hidden-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
   let opener: LeaderboardFrom = 'direct';
   const refresh = (): void => { void ctx.leaderboard?.refresh(); };
   let shown: string | null = null, shownHide: string | null = null;

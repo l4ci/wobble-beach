@@ -3,6 +3,7 @@ import { NEWS, neighbours } from '../../src/data/news';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
 import { REGISTRY_CASES, REQUIRED_CASES } from './t3-contract';
 import { openVerifiedFrame } from './verified-frame';
+import { LANGS, loadLangWithFallback, setLang, t } from '../../src/i18n';
 
 const route = '/tools/ui-library/index.html';
 
@@ -31,6 +32,62 @@ async function openCase(page: Page, id: string, extra = '') {
   await expect(page.locator('#preview-state'), `case ${id} rendered`).toHaveText('Rendered');
   return preview(page);
 }
+
+const hideHelpSurfaces = [
+  { id: 'profile-board', row: '#pf-board-hiddenrow', below: '#m-profile > .actions' },
+  { id: 'leaderboard-hidden', row: '#lb-hiddenrow', below: '#lb-back' },
+];
+for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
+  test(`leaderboard hide help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
+    await loadLangWithFallback(locale); setLang(locale);
+    const frame = await openCase(page, surface.id, `&locale=${locale}&viewport=390x844&verify=off`);
+    const row = frame.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
+    await expect(help).toHaveCount(1);
+    await expect(help).toHaveAccessibleName(t('screens.profile.boardHidden'));
+    await expect(frame.locator('#pf-board-hintrow')).toHaveCount(0);
+    await expect(panel).toBeHidden();
+    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth), 'the label, help control and switch fit the phone row').toBe(true);
+    const before = { row: await row.boundingBox(), below: await frame.locator(surface.below).boundingBox() };
+    await help.hover();
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveText(t('screens.profile.boardHiddenHint'));
+    await expect(help).toHaveAttribute('aria-describedby', await panel.getAttribute('id') as string);
+    expect({ row: await row.boundingBox(), below: await frame.locator(surface.below).boundingBox() }).toEqual(before);
+    await page.mouse.move(0, 0);
+    await expect(panel).toBeHidden();
+    await help.click();
+    await page.mouse.move(0, 0);
+    await expect(panel).toBeVisible();
+    await help.click();
+    await expect(panel).toBeHidden();
+    await help.focus();
+    await help.press('Enter');
+    await expect(panel).toBeVisible();
+    await help.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(help).toBeFocused();
+    await help.press('Space');
+    await expect(panel).toBeVisible();
+    await row.locator('.rl').click();
+    await expect(panel).toBeHidden();
+    await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', surface.id === 'profile-board' ? 'false' : 'true');
+  });
+}
+
+test.describe('leaderboard hide help on touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  for (const surface of hideHelpSurfaces) test(`leaderboard hide help: ${surface.id} opens and closes by tap`, async ({ page }) => {
+    await page.goto(`/tools/ui-library/frame.html?case=${surface.id}&verify=off`);
+    const row = page.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
+    await help.tap();
+    await expect(panel).toBeVisible();
+    await help.tap();
+    await expect(panel).toBeHidden();
+    await help.tap();
+    await row.locator('.rl').tap();
+    await expect(panel).toBeHidden();
+  });
+});
 
 // One test per case (#1324): opening a case is almost all of the cost, so one test over every case grew toward its timeout with the catalog.
 test.describe('every menu, profile, wardrobe and registry case renders and every declared state is verified from the frame DOM', () => {
@@ -227,7 +284,7 @@ test('setup: a valid native input choice is accepted, a conflicting one is rejec
 test('setup: tournament long names stay inside a narrow viewport', async ({ page }) => {
   const frame = await openCase(page, 'tournament-setup', '&viewport=390x844');
   await expect(frame.locator('#m-tour')).toBeVisible();
-  await expect(frame.locator('#m-tour .setup-flow #t-start')).toBeVisible();
+  await expect(frame.locator('#m-tour > .actions #t-start')).toBeVisible();
   const overflow = await frame.locator('html').evaluate(node => node.scrollWidth - node.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

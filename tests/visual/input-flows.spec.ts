@@ -85,14 +85,14 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     const slots = page.locator('#t-players > .slot:not(.add)');
     await expect(slots).toHaveCount(2);
     for (let side = 0; side < 2; side++) {
-      const picker = slots.nth(side).locator(':scope > .chips').last();
-      await active(picker, 1); await expect(touch(picker)).toHaveClass(/\bon\b/);
-      await expect(gamepad(picker)).toHaveCount(1);
+      const picker = page.locator(`#t-slot-device-${side}`);
+      await expect.poll(() => readSetupInputChoice(picker, /Touch/)).toMatchObject({ selected: true });
+      await expect(picker.locator('.chip.on,[role=option][aria-selected=true]')).toHaveCount(1);
+      await expect(picker.getByRole('option', { name: /Gamepad/, includeHidden: true }).or(gamepad(picker))).toHaveCount(1);
       if (hasTilt) {
-        const tilt = picker.getByRole('button', { name: /Neigung|Tilt/ });
-        await tilt.tap(); await expect(tilt).toHaveClass(/\bon\b/);
+        await pickSetupInput(picker, /Neigung|Tilt/);
         await expect(page.locator('#m-tour .tilt-sensitivity')).toHaveCount(0);
-        await touch(picker).tap();
+        await pickSetupInput(picker, /Touch/);
       }
     }
     await slots.first().getByRole('button', { name: /Bearbeiten|Edit/, exact: true }).click();

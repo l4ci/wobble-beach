@@ -99,3 +99,37 @@ test('account link arriving while Settings is open from the main menu returns to
   await page.click('#m-settings-back');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });
+
+test.describe('tournament setup ribbon returns', () => {
+  test.use({ locale: 'de-DE' });
+  for (const back of ['button', 'Escape'] as const) test(`tournament setup restores its ribbon after Settings, language and profile by ${back} @desktop @mobile`, async ({ page }) => {
+    await boot(page, 'tournament'); await openPlay(page);
+    await page.click('[data-mode="tournament"]'); await finishAnimations(page);
+    // The tournament fixture starts with four guests; attach the host to exercise the real Edit route.
+    await page.locator('#t-players > .slot').first().getByRole('button', { name: 'Volker', exact: true }).click();
+    await expect(page.locator('#t-players > .slot').first().locator('.pfchip')).toContainText('Volker');
+    const leaveEditor = async (id: string) => {
+      if (back === 'button') await page.click(id); else await page.keyboard.press('Escape');
+      await expect(page.locator('#m-tour')).toBeVisible();
+    };
+    await expect(page.locator('#m-title')).toHaveText('Lokales Turnier');
+    await page.click('#settings-button');
+    await leaveEditor('#m-settings-back');
+    await expect(page.locator('#m-title')).toHaveText('Lokales Turnier');
+    await page.click('#settings-button');
+    const { pickLang } = await import('./settings-lang');
+    await pickLang(page, 'English');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await leaveEditor('#m-settings-back');
+    await expect(page.locator('#m-title')).toHaveText('Local tournament');
+    const profile = page.locator('#t-players > .slot').first();
+    await expect(profile.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+    await profile.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.locator('#m-profile')).toBeVisible();
+    await leaveEditor('#pf-back');
+    await expect(page.locator('#m-title')).toHaveText('Local tournament');
+    await page.click('#t-back'); await expect(page.locator('#m-sub')).toBeVisible();
+    await page.click('[data-mode="tournament"]');
+    await expect(page.locator('#m-title')).toHaveText('Local tournament');
+  });
+});

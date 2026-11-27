@@ -7,7 +7,7 @@ export const caseDecls = [
   kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'),
   kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'no-stats-button'),
-  kase('profile-board', 'board-visible', 'board-picker'),
+  kase('profile-board', 'board-visible', 'board-picker', 'board-help'),
   kase('profile-board-hidden', 'board-hidden'),
   kase('profile-board-loading', 'board-loading'),
   kase('profile-board-error', 'board-error'),
