@@ -9,9 +9,9 @@ import { startHeartbeat } from '../account-heartbeat';
 import { attachReplayCloud } from '../replay-cloud';
 import { createBoardEntry } from '../board-entry';
 import { createLeaderboard, type LeaderboardService } from '../leaderboard';
-import { createRating, type RatingCache } from '../rating';
+import { RATING_DEADLINE_MS, createRating, type RatingCache } from '../rating';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
-import { createAccountRequests } from '../account-request';
+import { accountRequestsFor, createAccountRequests } from '../account-request';
 import { ECONOMY_DEADLINE_MS, type EconomyService } from '../economy-service';
 import type { ResultQueue } from '../result-queue';
 import { createServerEconomy } from '../server-economy';
@@ -77,17 +77,17 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const accountLinks = takeAccountLinks(location, history);
   const account = { ready: false };
   const http = { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: ((...args) => fetch(...args)) as typeof fetch };
+  // The one account request (#1435, #1505). Without an API origin there is no account API: the identity is unavailable, the
+  // services get no adapter and the board's scope() stays null, so nothing is sent.
+  const requests = http.origin === null ? null : accountRequestsFor({ origin: http.origin, fetch: http.fetch });
   const identity = createIdentity({
-    ...http, language: getLang, token: accountLinks.login, deletionToken: accountLinks.deletion,
+    requests, language: getLang, token: accountLinks.login, deletionToken: accountLinks.deletion,
     cloud: accountCloud,
     onRegistered: () => h.visits.visits.registered(),
   });
-  // The one signed-in request (#1435). Without an API origin there is no account cloud, so the board's scope() stays null and
-  // nothing is sent; leaderboard and ticket client get no adapter then.
-  const api = createAccountRequests({
-    origin: http.origin ?? '', fetch: http.fetch,
-    identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null,
-  });
+  // Signed in as the identity, with the device secret of the account cloud.
+  const credentials = { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null };
+  const api = createAccountRequests({ origin: http.origin ?? '', fetch: http.fetch, ...credentials });
   const board = createBoardEntry({
     api, session: () => identity.view.session,
     scope: () => accountCloud?.view.scope ?? null, profiles: () => S.profiles, active: () => S.profile,
@@ -103,7 +103,8 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     pageHidden: () => document.hidden, onVisibilityChange: fn => document.addEventListener('visibilitychange', fn),
     setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => clearInterval(id),
   });
-  const rating = createRating({ origin: http.origin, fetch: http.fetch, deviceToken: () => accountCloud?.deviceSecret() ?? null, session: () => identity.view.session });
+  // The ranked search waits RATING_DEADLINE_MS for the rating.
+  const rating = createRating({ api: http.origin === null ? null : createAccountRequests({ origin: http.origin, fetch: http.fetch, timeoutMs: RATING_DEADLINE_MS, ...credentials }), session: () => identity.view.session });
   // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).
   identity.subscribe(who => { leaderboard.connect(who); if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh(); });
   // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
@@ -119,7 +120,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     now: () => Date.now(), setInterval: (fn, ms) => setInterval(fn, ms),
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) heartbeat.shown(); });
-  attachReplayCloud(replayService, { ...http, deviceToken: () => accountCloud?.deviceSecret() ?? null });
+  attachReplayCloud(replayService, { requests, deviceToken: credentials.deviceToken });
   const accountNudge = createAccountNudge({
     settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
     account: () => identity.view, ready: () => account.ready, now: () => new Date(), save: () => { void saveSettings(); },
@@ -127,7 +128,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   // The popup mounts with the profile screens; the gate reads it lazily.
   const saveConflictGate = createSaveConflictGate({ conflict: () => accountCloud?.view.conflict ?? null, inMenu: inIdleMenu, popup: () => h.profileScreens.saveConflict });
   const adminService = createAdminService({
-    ...http,
+    api: http.origin === null ? null : api,
     account: () => identity.view, refreshAccount: () => identity.refresh(),
     changed: () => { h.menuScreens.mainMenu.render(); h.profileScreens.adminScreen.render(); },
   });
@@ -144,10 +145,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       if (S.profile) h.core.quests.quests.serverChanged(S.profile.id);
     };
     // The economy's own adapter: a hung request counts as no connection after ECONOMY_DEADLINE_MS.
-    const economyApi = createAccountRequests({
-      origin: http.origin, fetch: http.fetch, timeoutMs: ECONOMY_DEADLINE_MS,
-      identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null,
-    });
+    const economyApi = createAccountRequests({ origin: http.origin, fetch: http.fetch, timeoutMs: ECONOMY_DEADLINE_MS, ...credentials });
     achievementRewards = { scope: () => session()?.accountId ?? null, async read(profileId) {
       const accountId = session()?.accountId;
       const res = await economyApi.send(ROUTES.achievementRewards, { params: { profileId } });

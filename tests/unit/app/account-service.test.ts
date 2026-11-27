@@ -1,41 +1,53 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { AccountReply } from '../../../src/app/account-request';
 import { accountApiOrigin, createAccountService, guestImportNoteOf, takeAccountToken, takeAccountLinks, takeReplayLink } from '../../../src/app/account-service';
+import { memoryAccount, replyOf } from './memory-account';
 
 const identity = { accountId: 'server-account', isAdmin: false, email: 'player@example.com', csrfToken: 'server-csrf' };
-const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status });
-const setup = (responses: Response[] = [], token: string | null = null, origin: string | null = '/api') => {
-  const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => responses.shift() ?? reply({}, 401));
-  const changed = vi.fn();
-  const service = createAccountService({ origin, fetch, token, changed });
-  return { service, fetch, changed };
+const reply = (body: unknown, status = 200) => replyOf(status, body);
+/** The in-memory adapter answering from a queue; an exhausted queue answers 401. */
+const answering = (responses: AccountReply[]) => memoryAccount(() => responses.shift() ?? reply({}, 401));
+/** The in-memory adapter whose first request stays open until `resolve`, and whose later requests answer from `rest`. */
+const holding = (rest: AccountReply[] = []) => {
+  let resolve!: (reply: AccountReply) => void, first = true;
+  const mem = memoryAccount(() => { if (first) { first = false; return new Promise<AccountReply>(done => { resolve = done; }); } return rest.shift() ?? reply({}, 401); });
+  return { mem, resolve: (r: AccountReply) => resolve(r) };
 };
-afterEach(() => vi.useRealTimers());
+const setup = (responses: AccountReply[] = [], token: string | null = null, enabled = true) => {
+  const mem = answering(responses);
+  const changed = vi.fn();
+  const service = createAccountService({ requests: enabled ? mem.for : null, token, changed });
+  return { service, requests: mem.requests, changed };
+};
+const make = (responses: AccountReply[] = [], extra: Partial<Parameters<typeof createAccountService>[0]> = {}) => {
+  const mem = answering(responses);
+  return { service: createAccountService({ requests: mem.for, changed() {}, ...extra }), requests: mem.requests };
+};
 
 describe('223 account identity service', () => {
   it('has no network activity before an explicit action and remains guest without an API', async () => {
-    const { service, fetch } = setup([], 'secret', null);
+    const { service, requests } = setup([], 'secret', false);
     expect(service.view).toMatchObject({ enabled: false, session: null, status: 'unavailable' });
     await service.refresh(); await service.requestLink('a@example.com'); await service.confirm(); await service.logout();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(0);
   });
-  it('requests a neutral email response with same-origin cookies and never role or device data', async () => {
-    const { service, fetch } = setup([reply({ status: 'sent' }, 202)]);
+  it('requests a neutral email response and never role or device data', async () => {
+    const { service, requests } = setup([reply({ status: 'sent' }, 202)]);
     await service.requestLink(' a@example.com ');
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(fetch.mock.calls[0]).toMatchObject(['/api/account/login', { method: 'POST', credentials: 'same-origin', cache: 'no-store', body: '{"email":"a@example.com"}' }]);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ method: 'POST', path: '/account/login', body: { email: 'a@example.com' }, auth: { session: 'none', device: 'none' } });
     expect(service.view).toMatchObject({ status: 'sent', session: null, busy: false });
   });
   it('refresh never consumes a pending link; explicit confirmation alone supplies its token', async () => {
-    const { service, fetch } = setup([reply({}, 401), reply(identity)], 'secret');
+    const { service, requests } = setup([reply({}, 401), reply(identity)], 'secret');
     await service.refresh();
     expect(service.view.pendingConfirmation).toBe(true);
-    expect(fetch.mock.calls[0]).toMatchObject(['/api/account', { method: 'GET' }]);
-    expect(fetch.mock.calls[0][1]?.body).toBeUndefined();
+    expect(requests[0]).toMatchObject({ method: 'GET', path: '/account', auth: { session: 'none', device: 'none' }, body: null });
     await service.confirm();
-    expect(fetch.mock.calls[1]).toMatchObject(['/api/account/confirm', { method: 'POST', headers: { 'X-Wobble-Confirm': '1' }, body: '{"token":"secret"}' }]);
+    expect(requests[1]).toMatchObject({ method: 'POST', path: '/account/confirm', headers: { 'X-Wobble-Confirm': '1' }, body: { token: 'secret' }, auth: { session: 'none', device: 'none' } });
     expect(service.view).toMatchObject({ session: identity, pendingConfirmation: false });
     await service.confirm();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(requests).toHaveLength(2);
   });
   it('accepts roles only from validated server sessions and refreshes role revocation', async () => {
     const { service } = setup([reply({ ...identity, isAdmin: true }), reply(identity), reply({ ...identity, isAdmin: 'true' })]);
@@ -53,12 +65,12 @@ describe('223 account identity service', () => {
     await service.refresh(); expect(service.view.session).toBeNull();
   });
   it('signs out using the session CSRF token, clearing identity only after success', async () => {
-    const { service, fetch } = setup([reply(identity), reply({}, 500), reply(null, 204)]);
+    const { service, requests } = setup([reply(identity), reply({}, 500), reply(null, 204)]);
     await service.refresh(); await service.logout();
     expect(service.view.session).toEqual(identity);
     expect(service.view.status).toBe('error');
     await service.logout();
-    expect(fetch.mock.calls[2]).toMatchObject(['/api/account/logout', { method: 'POST', headers: { 'X-CSRF-Token': 'server-csrf' } }]);
+    expect(requests[2]).toMatchObject({ method: 'POST', path: '/account/logout', auth: { session: 'required', device: 'none' } });
     expect(service.view.session).toBeNull();
   });
   it.each([[429, 'rate-limited'], [503, 'unavailable'], [400, 'error'], [500, 'error']])('shows HTTP %s as %s without accepting a link', async (code, status) => {
@@ -85,7 +97,7 @@ describe('223 account identity service', () => {
     expect(service.view).toMatchObject({ status: 'wrong-browser', pendingConfirmation: false });
   });
   it.each([false, true])('reports a rejected link independently of a live session (%s), including after refresh', async signedIn => {
-    const { service, fetch } = setup([
+    const { service, requests } = setup([
       reply(signedIn ? identity : {}, signedIn ? 200 : 401),
       reply({ error: 'invalid-link' }, 401),
       reply(signedIn ? identity : {}, signedIn ? 200 : 401),
@@ -95,7 +107,7 @@ describe('223 account identity service', () => {
     await service.confirm();
     expect(service.view).toMatchObject({ status: 'invalid-link', session: signedIn ? identity : null, pendingConfirmation: false });
     await service.confirm();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(requests).toHaveLength(2);
     // Reopening the account screen reads the cookie; that must not hide the rejected link.
     await service.refresh();
     expect(service.view).toMatchObject({ status: 'invalid-link', session: signedIn ? identity : null });
@@ -105,44 +117,39 @@ describe('223 account identity service', () => {
     expect(service.view).toMatchObject({ status: 'idle', pendingConfirmation: true });
   });
   it('does not discard a newer link delivered while an older confirmation is in flight', async () => {
-    let resolve!: (response: Response) => void;
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementationOnce(() => new Promise(done => { resolve = done; })).mockResolvedValueOnce(reply(identity));
-    const service = createAccountService({ origin: '/api', token: 'old', fetch, changed() {} });
+    const { mem, resolve } = holding([reply(identity)]);
+    const service = createAccountService({ requests: mem.for, token: 'old', changed() {} });
     const pending = service.confirm();
     service.receiveToken('new');
     resolve(reply({ error: 'invalid-link' }, 401));
     await pending;
     expect(service.view).toMatchObject({ status: 'idle', pendingConfirmation: true });
     await service.confirm();
-    expect(fetch.mock.calls[1][1]?.body).toBe('{"token":"new"}');
+    expect(mem.requests[1].body).toEqual({ token: 'new' });
     expect(service.view.session).toEqual(identity);
   });
   it('rejects malformed and non-JSON login/session responses', async () => {
-    const { service } = setup([reply({}), new Response('no'), reply({ ...identity, csrfToken: '' })]);
+    const { service } = setup([reply({}), replyOf(200), reply({ ...identity, csrfToken: '' })]);
     await service.requestLink('a@example.com'); expect(service.view.status).toBe('error');
     await service.refresh(); expect(service.view.status).toBe('error');
     await service.refresh(); expect(service.view).toMatchObject({ status: 'error', session: null });
   });
-  it.each([undefined, 10])('serializes actions and never accepts late identity after deadline %s', async timeoutMs => {
-    vi.useFakeTimers();
-    let resolve!: (value: Response) => void;
-    const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise(done => { resolve = done; }));
-    const service = createAccountService({ origin: '/api', fetch, changed() {}, timeoutMs });
+  it('serializes actions and never accepts late identity after the deadline', async () => {
+    const { mem, resolve } = holding();
+    const service = createAccountService({ requests: mem.for, changed() {} });
     const pending = service.refresh();
     await service.requestLink('ignored@example.com');
-    expect(fetch).toHaveBeenCalledOnce();
+    expect(mem.requests).toHaveLength(1);
     expect(service.view.busy).toBe(true);
-    await vi.advanceTimersByTimeAsync((timeoutMs ?? 15_000) - 1);
-    expect(service.view.busy).toBe(true);
-    await vi.advanceTimersByTimeAsync(1); await pending;
+    resolve(replyOf(0)); await pending;
     expect(service.view).toMatchObject({ status: 'error', busy: false });
     resolve(reply({ ...identity, isAdmin: true }));
-    await vi.runAllTimersAsync();
+    await Promise.resolve();
     expect(service.view.session).toBeNull();
+    expect(mem.requests).toHaveLength(1);
   });
   it('handles network failure without leaking it to the UI', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error('secret request data'));
-    const service = createAccountService({ origin: '/api', fetch, changed() {} });
+    const { service } = setup([replyOf(0)]);
     await service.requestLink('a@example.com');
     expect(service.view).toMatchObject({ status: 'error', busy: false, session: null });
   });
@@ -174,33 +181,29 @@ describe('223 email link intake and API origin', () => {
 
 describe('223 links arriving on an already open page', () => {
   it('queues a fresh link without auto-confirming or losing it to an older in-flight confirmation', async () => {
-    let resolve!: (value: Response) => void;
-    const fetch = vi.fn<typeof globalThis.fetch>()
-      .mockImplementationOnce(() => new Promise(done => { resolve = done; }))
-      .mockResolvedValueOnce(reply({ ...identity, accountId: 'new-account' }));
-    const service = createAccountService({ origin: '/api', fetch, token: 'old-token', changed() {} });
+    const { mem, resolve } = holding([reply({ ...identity, accountId: 'new-account' })]);
+    const service = createAccountService({ requests: mem.for, token: 'old-token', changed() {} });
     expect(typeof service.receiveToken).toBe('function');
     const confirming = service.confirm();
     service.receiveToken('new-token');
-    expect(fetch).toHaveBeenCalledOnce();
+    expect(mem.requests).toHaveLength(1);
     expect(service.view.pendingConfirmation).toBe(true);
     resolve(reply(identity)); await confirming;
     expect(service.view.pendingConfirmation).toBe(true);
-    expect(fetch.mock.calls[0][1]?.body).toBe('{"token":"old-token"}');
+    expect(mem.requests[0].body).toEqual({ token: 'old-token' });
     await service.confirm();
-    expect(fetch.mock.calls[1][1]?.body).toBe('{"token":"new-token"}');
+    expect(mem.requests[1].body).toEqual({ token: 'new-token' });
     expect(service.view).toMatchObject({ pendingConfirmation: false, session: { accountId: 'new-account' } });
   });
 });
 
 describe('223 startup account identity ordering', () => {
   it('a second refresh waits for the active identity read before guest cloud may start', async () => {
-    let resolve!: (response: Response) => void;
-    const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise(done => { resolve = done; }));
-    const service = createAccountService({ origin: '/api', fetch, changed() {} });
+    const { mem, resolve } = holding();
+    const service = createAccountService({ requests: mem.for, changed() {} });
     const first = service.refresh(); let finished = false;
     const boot = service.refresh().then(() => { finished = true; });
-    await Promise.resolve(); expect(finished).toBe(false); expect(fetch).toHaveBeenCalledOnce();
+    await Promise.resolve(); expect(finished).toBe(false); expect(mem.requests).toHaveLength(1);
     resolve(reply(identity)); await first; await boot;
     expect(service.view.session).toEqual(identity); expect(finished).toBe(true);
   });
@@ -220,48 +223,48 @@ describe('223 explicit account deletion', () => {
     expect(takeAccountLinks({ href: 'https://game.test/play#account-token=login&account-delete-token=delete&other=x' }, { replaceState })).toEqual({ login: 'login', deletion: 'delete', hint: null });
     expect(replaceState).toHaveBeenCalledWith(null, '', '/play#other=x');
   });
-  it('requests a separate deletion email with session CSRF, and never treats that request as final confirmation', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({ status: 'sent' }, 202));
-    const service = createAccountService({ origin: '/api', fetch, changed() {} });
+  it('requests a separate deletion email with the session, and never treats that request as final confirmation', async () => {
+    const { service, requests } = make([reply(identity), reply({ status: 'sent' }, 202)]);
     await service.refresh(); await service.requestDeletion();
-    expect(fetch.mock.calls[1]).toMatchObject(['/api/account/delete-link', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': 'server-csrf' }, body: '{}' }]);
+    expect(requests[1]).toMatchObject({ method: 'POST', path: '/account/delete-link', auth: { session: 'required', device: 'if-held' }, body: {} });
     expect(service.view).toMatchObject({ deletionStatus: 'sent', session: identity, pendingDeletion: false });
   });
   it.each([[403, 'error'], [429, 'rate-limited'], [503, 'unavailable']])('reports deletion HTTP %s as %s without discarding local state', async (code, status) => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({}, code as number));
-    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });
+    const { service } = make([reply(identity), reply({}, code as number)], { deletionToken: 'secret', beforeDelete: async () => true });
     await service.refresh(); await service.confirmDeletion(); expect(service.view.deletionStatus).toBe(status); expect(service.view.pendingDeletion).toBe(true);
   });
   it.each([[429, 'rate-limited'], [503, 'unavailable']])('dismissDeletion clears a failed request (%s) so the box can close and the next request starts fresh', async (code, status) => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({}, code as number));
     const changed = vi.fn();
-    const service = createAccountService({ origin: '/api', fetch, changed });
+    const { service } = make([reply(identity), reply({}, code as number)], { changed });
     await service.refresh(); await service.requestDeletion();
     expect(service.view.deletionStatus).toBe(status);
     changed.mockClear(); service.dismissDeletion();
     expect(service.view.deletionStatus).toBe('idle'); expect(changed).toHaveBeenCalledOnce();
   });
   it('dismissDeletion leaves the final stage alone', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({}, 403));
-    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });
+    const { service } = make([reply(identity), reply({}, 403)], { deletionToken: 'secret', beforeDelete: async () => true });
     await service.refresh(); await service.confirmDeletion();
     service.dismissDeletion();
     expect(service.view).toMatchObject({ deletionStatus: 'error', pendingDeletion: true });
   });
+  it('the final deletion sends the session and a held device secret', async () => {
+    const { service, requests } = make([reply(identity), reply(null, 204)], { deletionToken: 'secret', beforeDelete: async () => true, deviceToken: () => 'device-secret' });
+    await service.refresh(); await service.confirmDeletion();
+    expect(requests[1]).toMatchObject({ method: 'POST', path: '/account/delete', auth: { session: 'required', device: 'if-held' }, body: { token: 'secret', confirm: true }, device: 'device-secret' });
+  });
   it('a stale browser grant needs a current session and cannot trigger a request while signed out', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>();
-    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });
-    await service.confirmDeletion(); await service.requestDeletion(); expect(fetch).not.toHaveBeenCalled();
+    const { service, requests } = make([], { deletionToken: 'secret', beforeDelete: async () => true });
+    await service.confirmDeletion(); await service.requestDeletion(); expect(requests).toHaveLength(0);
   });
   it('a fresh explicit login link does not attach a revoked old bearer to account discovery or confirmation', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply({}, 401)).mockResolvedValueOnce(reply(identity));
-    const service = createAccountService({ origin: '/api', fetch, token: 'fresh-login', deviceToken: () => 'revoked-device', changed() {} });
+    const { service, requests } = make([reply({}, 401), reply(identity)], { token: 'fresh-login', deviceToken: () => 'revoked-device' });
     await service.refresh(); await service.confirm();
-    expect((fetch.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBeUndefined();
-    expect((fetch.mock.calls[1][1]?.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(requests[0].device).toBeNull();
+    expect(requests[1].device).toBeNull();
     expect(service.view.session).toEqual(identity);
   });
 });
+
 
 it('URL navigation scrubs both account secrets without erasing owned history state', () => {
   const state = { wbNav: { v: 1, index: 7, identity: 12 } }, replaceState = vi.fn();
@@ -292,43 +295,39 @@ it('URL navigation replay consumption preserves owned history state and unrelate
   expect(state).toEqual({ wbNav: { v: 1, index: 8, identity: 12 }, marker: 'retained' });
 });
 
- it('keeps an active session on network failure and distinguishes a fresh guest from a returning signed-out device', async () => {
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockRejectedValueOnce(new Error('offline'));
-  const service = createAccountService({ origin: '/api', fetch, changed() {} });
+it('keeps an active session on network failure and distinguishes a fresh guest from a returning signed-out device', async () => {
+  const { service } = make([reply(identity), replyOf(0)]);
   await service.refresh(); await service.refresh();
   expect(service.view).toMatchObject({ session: identity, status: 'error' });
   const guest = setup([reply({}, 401)]).service;
   await guest.refresh(); expect(guest.view.status).toBe('idle');
- });
-
-
+});
 
 describe('sign-in code', () => {
-  const codeCall = (fetch: ReturnType<typeof setup>['fetch'], at = 0) => fetch.mock.calls[at];
-  it('posts the six digits with same-origin cookies and signs in like the link', async () => {
-    const { service, fetch } = setup([reply({ status: 'sent' }, 202), reply(identity)]);
+  it('posts the six digits without a session and signs in like the link', async () => {
+    const { service, requests } = setup([reply({ status: 'sent' }, 202), reply(identity)]);
     await service.requestLink('a@example.com');
     await service.submitCode('123456');
-    expect(codeCall(fetch, 1)).toMatchObject(['/api/account/login/code', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"code":"123456"}' }]);
+    expect(requests[1]).toMatchObject({ method: 'POST', path: '/account/login/code', body: { code: '123456' }, auth: { session: 'none', device: 'none' } });
     expect(service.view).toMatchObject({ session: identity, status: 'idle', pendingConfirmation: false, busy: false });
   });
   it('strips spaces and dashes between the digits before it sends', async () => {
-    for (const pasted of ['123 456', '123-456', ' 123456 ', '1 2 3 - 4 5 6', '123\u2013456', '123\n456']) {
-      const { service, fetch } = setup([reply(identity)]);
+    for (const pasted of ['123 456', '123-456', ' 123456 ', '1 2 3 - 4 5 6', '123–456', '123\n456']) {
+      const { service, requests } = setup([reply(identity)]);
       await service.submitCode(pasted);
-      expect(codeCall(fetch).at(1)).toMatchObject({ body: '{"code":"123456"}' });
+      expect(requests[0].body).toEqual({ code: '123456' });
     }
   });
   it('keeps leading zeros as text', async () => {
-    const { service, fetch } = setup([reply(identity)]);
+    const { service, requests } = setup([reply(identity)]);
     await service.submitCode('000042');
-    expect(codeCall(fetch).at(1)).toMatchObject({ body: '{"code":"000042"}' });
+    expect(requests[0].body).toEqual({ code: '000042' });
   });
   it('treats anything that is not six digits as a wrong code without a request', async () => {
     for (const bad of ['', '12345', '1234567', 'abcdef', '12a456']) {
-      const { service, fetch } = setup();
+      const { service, requests } = setup();
       await service.submitCode(bad);
-      expect(fetch, bad).not.toHaveBeenCalled();
+      expect(requests, bad).toHaveLength(0);
       expect(service.view.status).toBe('wrong-code');
     }
   });
@@ -346,25 +345,24 @@ describe('sign-in code', () => {
     expect(service.view).toMatchObject({ status: want, session: null, busy: false });
   });
   it('keeps the field usable after a wrong code: the next try goes out and can sign in', async () => {
-    const { service, fetch } = setup([reply({ error: 'wrong-code' }, 401), reply(identity)]);
+    const { service, requests } = setup([reply({ error: 'wrong-code' }, 401), reply(identity)]);
     await service.submitCode('111111');
     await service.submitCode('222222');
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(requests).toHaveLength(2);
     expect(service.view).toMatchObject({ session: identity, status: 'idle' });
   });
   it('reports a network failure as an error and does not sign in', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error('offline'));
-    const service = createAccountService({ origin: '/api', fetch, changed: vi.fn() });
+    const { service } = setup([replyOf(0)]);
     await service.submitCode('123456');
     expect(service.view).toMatchObject({ status: 'error', session: null, busy: false });
   });
   it('does nothing without an API, and one request at a time', async () => {
-    const off = setup([], null, null);
+    const off = setup([], null, false);
     await off.service.submitCode('123456');
-    expect(off.fetch).not.toHaveBeenCalled();
-    const { service, fetch } = setup([reply(identity)]);
+    expect(off.requests).toHaveLength(0);
+    const { service, requests } = setup([reply(identity)]);
     await Promise.all([service.submitCode('123456'), service.submitCode('123456')]);
-    expect(fetch).toHaveBeenCalledOnce();
+    expect(requests).toHaveLength(1);
   });
   it('drops a received link token once the code has signed in', async () => {
     const { service } = setup([reply(identity)], 'secret');

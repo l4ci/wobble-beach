@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountCollection } from '../../../packages/shared/src/protocol';
-import { client, collection, json, server } from './support/account-server';
+import { client, collection, server } from './support/account-server';
+import { replyOf } from './memory-account';
+import type { SentRequest } from './memory-account';
+import type { AccountReply } from '../../../src/app/account-request';
 import { KEYS } from '../../../src/storage/keys';
 import { ACCOUNT_STORE_KEY } from '../../../src/storage/account-root';
 import { newProfileStats } from '../../../src/profile/model';
@@ -88,7 +91,8 @@ describe('223 account collection controller', () => {
     expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
     expect(s.log.some(x => x.path.endsWith('/select'))).toBe(false);
     await c.cloud.resolve('other');
-    expect(s.log.at(-1)).toMatchObject({ path: '/v4/account/saves/select', init: { credentials: 'same-origin', headers: { Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf' } }, body: { choice: 'account', accountRevision: 1, deviceRevision: 2 } });
+    expect(s.log.at(-1)).toMatchObject({ path: '/v4/account/saves/select', device: 'device', body: { choice: 'account', accountRevision: 1, deviceRevision: 2 } });
+    expect(s.log.at(-1)?.auth).toBeUndefined();
     expect(s.log.at(-1)?.body).not.toHaveProperty('localBackups');
     expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.view.conflict).toBeNull(); expect(c.cloud.view.scope).toBe('a');
     expect((await c.cloud.repo.loadProfiles()).profiles.map(p => p.name)).toEqual(['Account']);
@@ -120,7 +124,7 @@ describe('223 account collection controller', () => {
   it('936 a failed select keeps both saves and the conflict open', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
     const pair = c.cloud.view.conflict; const before = [...c.data];
-    s.fetch.mockResolvedValueOnce(json({}, 500)); await c.cloud.resolve('other');
+    s.answer.mockResolvedValueOnce(replyOf(500, {})); await c.cloud.resolve('other');
     expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.conflict).toBe(pair);
     expect([...c.data].filter(([key]) => key !== ACCOUNT_STORE_KEY)).toEqual(before.filter(([key]) => key !== ACCOUNT_STORE_KEY)); expect(c.cloud.view.scope).toBeNull();
     expect(names(s.account!.collection)).toEqual(['Account']); expect(s.account?.revision).toBe(1);
@@ -145,7 +149,7 @@ describe('223 account collection controller', () => {
     await a.cloud.refresh();
     const profiles = await a.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Changed by A';
     await a.cloud.repo.saveProfiles(profiles.profiles, 'p'); await a.cloud.refresh();
-    expect(s.log.at(-1)?.init.method).toBe('PUT');
+    expect(s.log.at(-1)?.method).toBe('PUT');
     await b.cloud.refresh();
     expect((await b.cloud.repo.loadProfiles()).profiles[0].name).toBe('Changed by A');
     expect(b.onCollectionChanged).toHaveBeenCalledWith('incoming');
@@ -163,7 +167,7 @@ describe('223 account collection controller', () => {
 
     expect(a.cloud.view.status).toBe('ready');
     expect(a.cloud.repo.state()).toMatchObject({ revision: 3, dirty: false });
-    expect(s.log.at(-1)).toMatchObject({ init: { method: 'PUT' }, body: { revision: 2 } });
+    expect(s.log.at(-1)).toMatchObject({ method: 'PUT', body: { revision: 2 } });
     b.reboot(); await b.cloud.connect(identity);
     expect((await b.cloud.repo.loadProfiles()).profiles[0].name).toBe('Before poll A');
     expect(b.cloud.view.status).toBe('ready');
@@ -185,7 +189,7 @@ describe('223 account collection controller', () => {
     s.offline(false); s.setAccount('Other device'); await c.cloud.refresh(); await c.cloud.refresh();
     expect(c.cloud.view.status).toBe('conflict');
     expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Offline']); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Other device']);
-    expect(s.log.some(x => x.init.method === 'PUT')).toBe(false);
+    expect(s.log.some(x => x.method === 'PUT')).toBe(false);
     expect(names(s.account!.collection)).toEqual(['Other device']); expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Offline');
     await c.cloud.resolve('local');
     expect(s.log.at(-1)?.body).toMatchObject({ choice: 'local', accountRevision: 2 });
@@ -206,8 +210,8 @@ describe('223 account collection controller', () => {
     await c.cloud.refresh(); expect(c.cloud.view.status).toBe('pending');
     await settleTimers(c);
     expect(c.cloud.view.status).toBe('conflict'); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Raced']);
-    expect(s.log.filter(x => x.init.method === 'PUT')).toHaveLength(1);
-    await c.cloud.refresh(); expect(s.log.filter(x => x.init.method === 'PUT')).toHaveLength(1);
+    expect(s.log.filter(x => x.method === 'PUT')).toHaveLength(1);
+    await c.cloud.refresh(); expect(s.log.filter(x => x.method === 'PUT')).toHaveLength(1);
   });
   it('936 a stale tab result is settled before the account pair; keeping it replaces this save, then the sync pushes', async () => {
     const s = server(); const c = await linked(s); const older = c.cloud; const newer = c.reboot(); await newer.connect(identity);
@@ -288,7 +292,7 @@ describe('223 account collection controller', () => {
     expect(c.cloud.view.status).toBe('device-bound'); const before = s.log.length;
     await c.cloud.refresh(); expect(s.log.length).toBe(before);
     await c.cloud.newDevice(); expect(s.log.some(x => x.path === '/devices')).toBe(true);
-    expect(s.log.find(x => x.path === '/devices')?.init).toMatchObject({ method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': 'other' } });
+    expect(s.log.find(x => x.path === '/devices')).toMatchObject({ method: 'POST', auth: { session: 'required', device: 'none' }, device: null });
     // The fresh device holds no guest docs; the account save equals the save of this device, so it is taken at once.
     expect(c.kv.get(KEYS.syncToken)).toBe('device'); expect(c.cloud.view.status).toBe('ready');
   });
@@ -301,11 +305,11 @@ describe('223 account collection controller', () => {
 describe('223 account response boundaries', () => {
   it('a stale response from a previous account session cannot enter a newer scope or become its outbox base', async () => {
     const s = server(); const c = await linked(s);
-    let resolve!: (response: Response) => void;
-    s.fetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    let resolve!: (response: AccountReply) => void;
+    s.answer.mockImplementationOnce(() => new Promise<AccountReply>(done => { resolve = done; }));
     const pending = c.cloud.refresh();
     await c.cloud.connect({ accountId: 'b', csrfToken: 'new-csrf' });
-    resolve(json({ account: { collection: collection('Old account reply'), revision: 99 }, device: { collection: [], revision: 1, linked: true } }));
+    resolve(replyOf(200, { account: { collection: collection('Old account reply'), revision: 99 }, device: { collection: [], revision: 1, linked: true } }));
     await pending;
     expect(c.cloud.view.scope).toBe('a');
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
@@ -313,7 +317,7 @@ describe('223 account response boundaries', () => {
   });
   it('401 pauses account requests until explicit reconnect and never starts guest backup', async () => {
     const s = server(), c = await client(s); await c.cloud.connect(identity);
-    s.fetch.mockResolvedValueOnce(json({}, 401)); await c.cloud.refresh();
+    s.answer.mockResolvedValueOnce(replyOf(401, {})); await c.cloud.refresh();
     expect(c.cloud.view.status).toBe('signed-out'); const count = s.log.length;
     await c.cloud.refresh();
     for (const timer of c.timers.splice(0)) timer();
@@ -333,11 +337,11 @@ describe('223 account response boundaries', () => {
   });
   it.each(['local', 'other'] as const)('974 retries the same choice after server select succeeds but local activation fails keeping %s', async keep => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
-    const set = c.kv.set, fetch = s.fetch.getMockImplementation()!;
+    const set = c.kv.set, fetch = s.answer.getMockImplementation()!;
     // Fail only after the server committed, at activation's final atomic account-store write.
-    s.fetch.mockImplementation(async (...args) => {
-      const response = await fetch(...args);
-      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = (key, value) => {
+    s.answer.mockImplementation(async req => {
+      const response = await fetch(req);
+      if (req.path.endsWith('/select') && response.kind === 'ok') c.kv.set = (key, value) => {
         if (key === ACCOUNT_STORE_KEY) throw new Error('activation quota');
         set(key, value);
       };
@@ -350,7 +354,7 @@ describe('223 account response boundaries', () => {
     expect(c.cloud.view.scope).toBeNull(); expect(c.cloud.view.status).toBe('conflict');
     expect(c.onCollectionChanged).not.toHaveBeenCalled();
 
-    c.kv.set = set; s.fetch.mockImplementation(fetch);
+    c.kv.set = set; s.answer.mockImplementation(fetch);
     await settleTimers(c);
     expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']);
     expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
@@ -364,10 +368,10 @@ describe('223 account response boundaries', () => {
   it.each([['local', false], ['other', false], ['local', true], ['other', true]] as const)('936 recovers both saves after a post-select write failure keeping %s (only final write: %s), including reload', async (keep, finalOnly) => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
     const set = c.kv.set;
-    const fetch = s.fetch.getMockImplementation()!;
-    s.fetch.mockImplementation(async (...args) => {
-      const response = await fetch(...args);
-      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = (key, value) => {
+    const fetch = s.answer.getMockImplementation()!;
+    s.answer.mockImplementation(async req => {
+      const response = await fetch(req);
+      if (req.path.endsWith('/select') && response.kind === 'ok') c.kv.set = (key, value) => {
         if (!finalOnly || key === ACCOUNT_STORE_KEY) throw new Error('quota after select');
         set(key, value);
       };
@@ -375,7 +379,7 @@ describe('223 account response boundaries', () => {
     });
     await c.cloud.resolve(keep);
     expect(c.cloud.view.status).toBe('conflict');
-    c.kv.set = set; s.fetch.mockImplementation(fetch);
+    c.kv.set = set; s.answer.mockImplementation(fetch);
     c.reboot(); await c.cloud.connect(identity);
     const recoverable = new Set([...names((await c.cloud.repo.capture()).collection), ...names(c.cloud.view.conflict?.other.collection ?? []), ...names(s.account!.collection)]);
     expect(recoverable.size).toBe(2);
@@ -392,11 +396,11 @@ describe('223 account response boundaries', () => {
   });
   it('936 recovers both saves when the select response is lost and an immediate retry gets 409', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
-    const fetch = s.fetch.getMockImplementation()!;
+    const fetch = s.answer.getMockImplementation()!;
     let loseResponse = true;
-    s.fetch.mockImplementation(async (...args) => {
-      const response = await fetch(...args);
-      if (loseResponse && String(args[0]).endsWith('/select') && response.ok) { loseResponse = false; throw new Error('response lost'); }
+    s.answer.mockImplementation(async req => {
+      const response = await fetch(req);
+      if (loseResponse && req.path.endsWith('/select') && response.kind === 'ok') { loseResponse = false; return replyOf(0); }
       return response;
     });
     await c.cloud.resolve('local');
@@ -415,19 +419,19 @@ describe('223 account response boundaries', () => {
     const s = server(); s.setAccount('Account'); const c = await client(s);
     const a = c.cloud; await a.connect(identity);
     const b = c.reboot(); await b.connect(identity);
-    const fetch = s.fetch.getMockImplementation()!;
-    const requests: { args: Parameters<typeof s.fetch>; finish: (response: Response) => void }[] = [];
-    s.fetch.mockImplementation((...args) => String(args[0]).endsWith('/select')
-      ? new Promise<Response>(finish => { requests.push({ args, finish }); }) : fetch(...args));
+    const fetch = s.answer.getMockImplementation()!;
+    const requests: { req: SentRequest; finish: (response: AccountReply) => void }[] = [];
+    s.answer.mockImplementation(req => req.path.endsWith('/select')
+      ? new Promise<AccountReply>(finish => { requests.push({ req, finish }); }) : fetch(req));
     const resolving = [a.resolve('local'), b.resolve('local')];
     await vi.waitFor(() => expect(requests).toHaveLength(2));
-    const kept = await fetch(...requests[winner].args); expect(kept.status).toBe(200);
+    const kept = await fetch(requests[winner].req); expect(kept).toMatchObject({ kind: 'ok', status: 200 });
     const loser = 1 - winner;
-    requests[loser].finish(await fetch(...requests[loser].args)); await resolving[loser];
+    requests[loser].finish(await fetch(requests[loser].req)); await resolving[loser];
     expect(c.cloud.repo.root().selection?.other).toEqual(collection('Account'));
     const set = c.kv.set; c.kv.set = () => { throw new Error('quota after select'); };
     requests[winner].finish(kept); await resolving[winner]; c.kv.set = set;
-    s.fetch.mockImplementation(fetch); c.reboot(); await c.cloud.connect(identity);
+    s.answer.mockImplementation(fetch); c.reboot(); await c.cloud.connect(identity);
     expect(c.cloud.view.status).toBe('conflict');
     expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']);
     expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
@@ -437,10 +441,10 @@ describe('223 account response boundaries', () => {
   it('936 an empty device cancels its own auto-adoption staging on 409', async () => {
     const s = server(); s.setAccount('Old account'); const c = await client(s);
     c.data.set(KEYS.identities, '[]'); c.data.delete(KEYS.stats('p'));
-    const fetch = s.fetch.getMockImplementation()!; let raced = false;
-    s.fetch.mockImplementation(async (...args) => {
-      if (!raced && String(args[0]).endsWith('/select')) { raced = true; s.setAccount('New account'); }
-      return fetch(...args);
+    const fetch = s.answer.getMockImplementation()!; let raced = false;
+    s.answer.mockImplementation(async req => {
+      if (!raced && req.path.endsWith('/select')) { raced = true; s.setAccount('New account'); }
+      return fetch(req);
     });
     await c.cloud.connect(identity);
     expect(c.cloud.repo.root()).not.toHaveProperty('selection');
@@ -450,13 +454,13 @@ describe('223 account response boundaries', () => {
   });
   it('936 recovers both saves when the select response is a 409 after local progress', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
-    const fetch = s.fetch.getMockImplementation()!;
+    const fetch = s.answer.getMockImplementation()!;
     let release!: () => void, entered!: () => void;
     const waiting = new Promise<void>(done => { entered = done; });
     const gate = new Promise<void>(done => { release = done; });
-    s.fetch.mockImplementation(async (...args) => {
-      if (String(args[0]).endsWith('/select')) { entered(); await gate; }
-      return fetch(...args);
+    s.answer.mockImplementation(async req => {
+      if (req.path.endsWith('/select')) { entered(); await gate; }
+      return fetch(req);
     });
     const resolving = c.cloud.resolve('local'); await waiting;
     expect((await c.cloud.repo.saveStats('p', { ...newProfileStats(), games: 9 })).ok).toBe(true);
@@ -467,13 +471,13 @@ describe('223 account response boundaries', () => {
   });
   it('936 recovers the original pair before asking about a newer account save', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
-    const set = c.kv.set, fetch = s.fetch.getMockImplementation()!;
-    s.fetch.mockImplementation(async (...args) => {
-      const response = await fetch(...args);
-      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = () => { throw new Error('quota'); };
+    const set = c.kv.set, fetch = s.answer.getMockImplementation()!;
+    s.answer.mockImplementation(async req => {
+      const response = await fetch(req);
+      if (req.path.endsWith('/select') && response.kind === 'ok') c.kv.set = () => { throw new Error('quota'); };
       return response;
     });
-    await c.cloud.resolve('local'); c.kv.set = set; s.fetch.mockImplementation(fetch);
+    await c.cloud.resolve('local'); c.kv.set = set; s.answer.mockImplementation(fetch);
     s.setAccount('Newest'); c.reboot(); await c.cloud.connect(identity);
     expect(c.cloud.view.status).toBe('conflict');
     await c.cloud.resolve('other'); await settleTimers(c);
@@ -490,17 +494,17 @@ describe('223 account response boundaries', () => {
   it.each(['410', 'account deletion'])('1002 %s after keeping the original account save never restores the discarded guest', async loss => {
     const s = server(); s.setCollection(collection('Account', 10));
     const c = await client(s); await c.cloud.connect(identity);
-    const set = c.kv.set, fetch = s.fetch.getMockImplementation()!;
-    s.fetch.mockImplementation(async (...args) => {
-      const response = await fetch(...args);
-      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = () => { throw new Error('quota after select'); };
+    const set = c.kv.set, fetch = s.answer.getMockImplementation()!;
+    s.answer.mockImplementation(async req => {
+      const response = await fetch(req);
+      if (req.path.endsWith('/select') && response.kind === 'ok') c.kv.set = () => { throw new Error('quota after select'); };
       return response;
     });
-    await c.cloud.resolve('local'); c.kv.set = set; s.fetch.mockImplementation(fetch);
+    await c.cloud.resolve('local'); c.kv.set = set; s.answer.mockImplementation(fetch);
     s.setAccount('Newest'); c.reboot(); await c.cloud.connect(identity);
     await c.cloud.resolve('other');
     expect(names((await c.cloud.repo.capture()).collection)).toEqual(['Account']);
-    if (loss === '410') { s.fetch.mockResolvedValueOnce(json({}, 410)); await c.cloud.refresh(); }
+    if (loss === '410') { s.answer.mockResolvedValueOnce(replyOf(410, {})); await c.cloud.refresh(); }
     else expect(await c.cloud.prepareDeletion()).toBe(true);
     expect(c.cloud.view.status).toBe('disabled');
     c.reboot();
@@ -545,13 +549,13 @@ describe('223 account response boundaries', () => {
     const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Changed locally';
     await c.cloud.repo.saveProfiles(profiles.profiles, 'p'); s.setAccount('Remote'); await c.cloud.refresh();
     expect(c.cloud.view.status).toBe('conflict');
-    const set = c.kv.set, fetch = s.fetch.getMockImplementation()!;
-    s.fetch.mockImplementation(async (...args) => {
-      const response = await fetch(...args);
-      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = () => { throw new Error('quota'); };
+    const set = c.kv.set, fetch = s.answer.getMockImplementation()!;
+    s.answer.mockImplementation(async req => {
+      const response = await fetch(req);
+      if (req.path.endsWith('/select') && response.kind === 'ok') c.kv.set = () => { throw new Error('quota'); };
       return response;
     });
-    await c.cloud.resolve('local'); c.kv.set = set; s.fetch.mockImplementation(fetch);
+    await c.cloud.resolve('local'); c.kv.set = set; s.answer.mockImplementation(fetch);
     await c.cloud.signOut();
     expect(c.cloud.view.status).toBe('conflict');
     c.reboot(); await c.cloud.connect(identity);
@@ -568,7 +572,7 @@ describe('223 account response boundaries', () => {
     await c.cloud.repo.loadProfiles(); const local = await c.cloud.repo.capture();
     await c.cloud.repo.stageSelection('a', local, collection('Remote'));
     expect((await c.cloud.repo.saveStats('p', { ...newProfileStats(), games: 9 })).ok).toBe(true);
-    s.fetch.mockResolvedValueOnce(json({}, 410)); await c.cloud.refresh();
+    s.answer.mockResolvedValueOnce(replyOf(410, {})); await c.cloud.refresh();
     expect(c.cloud.view.status).toBe('disabled'); expect(c.cloud.repo.root()).not.toHaveProperty('selection');
     c.reboot(); expect((await c.cloud.repo.loadStats('p')).games).toBe(9);
   });
@@ -628,9 +632,9 @@ describe('223 acknowledgement crash recovery', () => {
     const original = c.kv.set; c.kv.set = () => { throw new Error('quota'); };
     await c.cloud.refresh(); expect(c.cloud.repo.state()?.dirty).toBe(true);
     expect(s.account?.collection[0].body).toMatchObject({ name: 'New name' });
-    c.kv.set = original; const writes = s.log.filter(x => x.init.method === 'PUT').length;
+    c.kv.set = original; const writes = s.log.filter(x => x.method === 'PUT').length;
     await c.cloud.refresh(); expect(c.cloud.repo.state()?.dirty).toBe(false);
-    expect(s.log.filter(x => x.init.method === 'PUT')).toHaveLength(writes);
+    expect(s.log.filter(x => x.method === 'PUT')).toHaveLength(writes);
   });
 });
 
@@ -649,7 +653,7 @@ describe('223 persistent cloud disable and explicit reactivation', () => {
     const s = server(); const c = await linked(s); await c.cloud.prepareDeletion();
     s.setAccount('Elsewhere');
     await c.cloud.reactivate();
-    expect([...s.log].reverse().find(x => x.path === '/devices')?.init.headers).not.toHaveProperty('Authorization');
+    expect([...s.log].reverse().find(x => x.path === '/devices')).toMatchObject({ device: null });
     expect(c.cloud.repo.root().disabled).toBe(true); expect(c.cloud.view.status).toBe('conflict');
     await c.cloud.resolve('local');
     expect(c.cloud.repo.root().disabled).toBe(false);
@@ -662,7 +666,7 @@ describe('223 persistent cloud disable and explicit reactivation', () => {
     expect((await second.repo.loadProfiles()).profiles[0].name).toBe('Local');
   });
   it('a typed410 from an account operation persists disable across reboot without resetting bearer or creating a new device', async () => {
-    const s = server(); const c = await linked(s); s.fetch.mockResolvedValueOnce(json({ error: 'cloud-deleted' }, 410));
+    const s = server(); const c = await linked(s); s.answer.mockResolvedValueOnce(replyOf(410, { error: 'cloud-deleted' }));
     await c.cloud.refresh(); expect(c.cloud.repo.root().disabled).toBe(true);
     const count = s.log.length; c.reboot(); await c.cloud.connect(identity); await c.cloud.refresh(); await c.cloud.start();
     expect(s.log.length).toBe(count); expect(c.cloud.repo.state()?.deviceToken).toBe('device');
@@ -693,10 +697,10 @@ describe('223 stale revocation responses', () => {
   it('1134 a 410 disables only where the request left, judged under the lock: another tab moving on first wins', async () => {
     const s = server(), c = await linked(s); c.pause.mockClear();
     let release!: () => void;
-    s.fetch.mockImplementationOnce(async () => {
+    s.answer.mockImplementationOnce(async () => {
       // Another tab takes the storage lock while the deletion answer is on its way, then moves the device on.
       void c.exclusive(() => new Promise<void>(done => { release = done; }));
-      return json({ error: 'cloud-deleted' }, 410);
+      return replyOf(410, { error: 'cloud-deleted' });
     });
     const refresh = c.cloud.refresh();
     await vi.waitFor(() => expect(release).toBeDefined());
@@ -708,11 +712,11 @@ describe('223 stale revocation responses', () => {
   });
   it('a delayed410 from an old scope cannot disable a newly selected account or supply its discovery bearer', async () => {
     const s = server(); const c = await linked(s);
-    let resolve!: (response: Response) => void;
-    s.fetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    let resolve!: (response: AccountReply) => void;
+    s.answer.mockImplementationOnce(() => new Promise<AccountReply>(done => { resolve = done; }));
     const old = c.cloud.refresh(); const capture = await c.cloud.repo.capture();
     await c.cloud.repo.activate({ accountId: 'b', collection: capture.collection, revision: 1, deviceToken: 'fresh-b-device', capture, transferPreferences: false });
-    resolve(json({ error: 'cloud-deleted' }, 410)); await old;
+    resolve(replyOf(410, { error: 'cloud-deleted' })); await old;
     expect(c.cloud.repo.root().disabled).toBe(false);
     expect(c.cloud.deviceSecret()).toBe('fresh-b-device');
   });
@@ -720,33 +724,23 @@ describe('223 stale revocation responses', () => {
 
 
 describe('request deadline state boundary', () => {
-  it('a device body arriving after the production deadline cannot bind a new secret', async () => {
-    vi.useFakeTimers();
-    try {
-      const s = server(); const c = await linked(s);
-      await c.cloud.connect({ accountId: 'b', csrfToken: 'new-csrf' });
-      let resolve!: (body: unknown) => void;
-      const response = json({});
-      vi.spyOn(response, 'json').mockReturnValue(new Promise(done => { resolve = done; }));
-      s.fetch.mockResolvedValueOnce(response);
-      const pending = c.cloud.newDevice();
-      expect(s.fetch.mock.calls.at(-1)).toMatchObject(['/api/devices', { credentials: 'same-origin', headers: { 'X-CSRF-Token': 'new-csrf' } }]);
-      await vi.advanceTimersByTimeAsync(14_999);
-      expect(c.cloud.view.busy).toBe(true);
-      await vi.advanceTimersByTimeAsync(1); await pending;
-      expect(c.cloud.view.status).toBe('error');
-      const count = s.fetch.mock.calls.length;
-      resolve({ secret: 'late-secret' });
-      await vi.advanceTimersByTimeAsync(0);
-      await c.cloud.refresh();
-      expect(s.fetch).toHaveBeenCalledTimes(count);
-      expect(c.cloud.repo.root().accounts.a.deviceToken).toBe('device');
-      expect(c.kv.get(KEYS.syncToken)).toBe('device');
-    } finally { vi.useRealTimers(); }
+  it('a device request that hits the deadline cannot bind a new secret', async () => {
+    const s = server(); const c = await linked(s);
+    await c.cloud.connect({ accountId: 'b', csrfToken: 'new-csrf' });
+    // The adapter owns the deadline: a late body never reaches the cloud, the request settles as status 0.
+    s.answer.mockResolvedValueOnce(replyOf(0));
+    await c.cloud.newDevice();
+    expect(s.answer.mock.calls.at(-1)?.[0]).toMatchObject({ path: '/devices', auth: { session: 'required', device: 'none' }, device: null });
+    expect(c.cloud.view.status).toBe('error');
+    const count = s.log.length;
+    await c.cloud.refresh();
+    expect(s.log.length).toBe(count);
+    expect(c.cloud.repo.root().accounts.a.deviceToken).toBe('device');
+    expect(c.kv.get(KEYS.syncToken)).toBe('device');
   });
   it.each([[403, 'device-bound'], [409, 'pending'], [429, 'rate-limited'], [400, 'error'], [426, 'error'], [404, 'error'], [500, 'error']] as const)('preserves save HTTP %s as %s', async (code, status) => {
     const s = server(); const c = await linked(s);
-    s.fetch.mockResolvedValueOnce(json({}, code));
+    s.answer.mockResolvedValueOnce(replyOf(code, {}));
     await c.cloud.refresh();
     expect(c.cloud.view.status).toBe(status);
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
@@ -755,15 +749,15 @@ describe('request deadline state boundary', () => {
     const s = server(); const c = await linked(s);
     await c.cloud.refresh();
     expect(c.delays.at(-1)).toBeGreaterThanOrEqual(10_000);
-    s.fetch.mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'Retry-After': '60' } }));
+    s.answer.mockResolvedValueOnce(replyOf(429, {}, 60_000));
     await c.cloud.refresh();
     expect(c.cloud.view.status).toBe('rate-limited');
     expect(c.delays.at(-1)).toBeGreaterThanOrEqual(59_000);
     const n = c.delays.length;
     const p = await c.cloud.repo.loadProfiles(); p.profiles[0].name = 'During backoff'; await c.cloud.repo.saveProfiles(p.profiles, 'p');
     expect(c.delays.slice(n).every(ms => ms >= 59_000)).toBe(true);
-    s.fetch.mockResolvedValueOnce(json({}, 500)); const e1 = (await c.cloud.refresh(), c.delays.at(-1)!);
-    s.fetch.mockResolvedValueOnce(json({}, 500)); await c.cloud.refresh();
+    s.answer.mockResolvedValueOnce(replyOf(500, {})); const e1 = (await c.cloud.refresh(), c.delays.at(-1)!);
+    s.answer.mockResolvedValueOnce(replyOf(500, {})); await c.cloud.refresh();
     expect(c.delays.at(-1)!).toBeGreaterThan(e1);
   });
   it('a local write replaces a pending idle timer with a prompt one', async () => {
@@ -772,7 +766,7 @@ describe('request deadline state boundary', () => {
     expect(c.delays.at(-1)!).toBeGreaterThanOrEqual(10_000);
     const p = await c.cloud.repo.loadProfiles(); p.profiles[0].name = 'Prompt'; await c.cloud.repo.saveProfiles(p.profiles, 'p');
     expect(c.delays.at(-1)!).toBeLessThanOrEqual(300);
-    const before = s.log.length; c.timers.at(-1)!(); await vi.waitFor(() => expect(s.log.slice(before).some(l => l.init.method === 'PUT')).toBe(true));
+    const before = s.log.length; c.timers.at(-1)!(); await vi.waitFor(() => expect(s.log.slice(before).some(l => l.method === 'PUT')).toBe(true));
   });
   it('817 idle polls send only the known revisions and keep the last collections while the server answers unchanged', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity); await c.cloud.resolve('other');
@@ -814,25 +808,16 @@ describe('request deadline state boundary', () => {
     await c.cloud.refresh(); c.setHidden(true);
     const p = await c.cloud.repo.loadProfiles(); p.profiles[0].name = 'Hidden edit'; await c.cloud.repo.saveProfiles(p.profiles, 'p');
     expect(c.delays.at(-1)!).toBeLessThanOrEqual(300);
-    const before = s.log.length; c.timers.at(-1)!(); await vi.waitFor(() => expect(s.log.slice(before).some(l => l.init.method === 'PUT')).toBe(true));
+    const before = s.log.length; c.timers.at(-1)!(); await vi.waitFor(() => expect(s.log.slice(before).some(l => l.method === 'PUT')).toBe(true));
   });
-  it('a 410 arriving after the production deadline cannot disable the retained account', async () => {
-    vi.useFakeTimers();
-    try {
-      const s = server(); const c = await linked(s);
-      let resolve!: (response: Response) => void;
-      s.fetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-      const pending = c.cloud.refresh();
-      await vi.advanceTimersByTimeAsync(14_999);
-      expect(c.cloud.view.busy).toBe(true);
-      await vi.advanceTimersByTimeAsync(1); await pending;
-      expect(c.cloud.view.status).toBe('error');
-      resolve(json({ error: 'cloud-deleted' }, 410));
-      await vi.advanceTimersByTimeAsync(0);
-      expect(c.cloud.repo.root().disabled).toBe(false);
-      expect(c.cloud.view.status).toBe('error');
-      expect(c.cloud.deviceSecret()).toBe('device');
-    } finally { vi.useRealTimers(); }
+  it('a 410 arriving after the deadline cannot disable the retained account', async () => {
+    const s = server(); const c = await linked(s);
+    // The adapter owns the deadline: the late 410 is dropped there, the cloud sees status 0.
+    s.answer.mockResolvedValueOnce(replyOf(0));
+    await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('error');
+    expect(c.cloud.repo.root().disabled).toBe(false);
+    expect(c.cloud.deviceSecret()).toBe('device');
   });
 });
 
@@ -900,12 +885,12 @@ describe('848 a tab without a session follows a scope change made by another tab
 describe('guest import note from save replies (#1347)', () => {
   /** Adds `economy` to every successful save reply of the fake server, as plan T2 of #1347 will. */
   const withEconomy = (s: ReturnType<typeof server>, economy: () => 'live' | 'shadow' | undefined) => {
-    const inner = s.fetch.getMockImplementation()!;
-    s.fetch.mockImplementation(async (url, init) => {
-      const res = await inner(url, init);
+    const inner = s.answer.getMockImplementation()!;
+    s.answer.mockImplementation(async req => {
+      const res = await inner(req);
       const e = economy();
-      if (res.status !== 200 || !String(url).includes('/account/saves') || e === undefined) return res;
-      return json({ ...(await res.json() as object), economy: e });
+      if (res.kind !== 'ok' || res.status !== 200 || !req.path.includes('/account/saves') || e === undefined) return res;
+      return replyOf(200, { ...(res.body as object), economy: e });
     });
   };
   it('a conflict read that says live sets the note before the popup opens; a select reply keeps it', async () => {
@@ -952,7 +937,7 @@ describe('guest import note from save replies (#1347)', () => {
     const write = async (name: string) => {
       const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = name;
       await c.cloud.repo.saveProfiles(profiles.profiles, 'p'); await c.cloud.refresh();
-      expect(s.log.at(-1)?.init.method).toBe('PUT');
+      expect(s.log.at(-1)?.method).toBe('PUT');
     };
     economy = 'shadow'; await write('Shadow write');
     expect(c.cloud.guestImportNote()).toBe(false);
@@ -977,7 +962,7 @@ describe('1533 fence: the client takes the server\'s protected fields from each 
     expect((await c.cloud.repo.saveStats('p', stats)).ok).toBe(true);
     return stats;
   }
-  const writes = (s: Server, from: number) => s.log.slice(from).filter(l => l.init.method === 'PUT').length;
+  const writes = (s: Server, from: number) => s.log.slice(from).filter(l => l.method === 'PUT').length;
   /** A second device on the same account, holding the account save. */
   async function second(s: Server) { const b = await client(s, 'Second device', 'other'); await b.cloud.connect(identity); await b.cloud.resolve('other'); b.reboot(); await b.cloud.connect(identity); return b; }
 
@@ -1035,10 +1020,10 @@ describe('1533 fence: the client takes the server\'s protected fields from each 
   });
   it('fence: a reply without `economy: live` is not taken over', async () => {
     const s = server(); const c = await linked(s); s.live(viewOf(s));
-    const inner = s.fetch.getMockImplementation()!;
-    s.fetch.mockImplementation(async (url, init) => {
-      const res = await inner(url, init); if (res.status !== 200) return res;
-      const { economy: _drop, ...rest } = await res.json() as Record<string, unknown>; return json(rest);
+    const inner = s.answer.getMockImplementation()!;
+    s.answer.mockImplementation(async req => {
+      const res = await inner(req); if (res.kind !== 'ok' || res.status !== 200) return res;
+      const { economy: _drop, ...rest } = res.body as Record<string, unknown>; return replyOf(200, rest);
     });
     const own = (await play(c)).gold; await c.cloud.refresh();
     expect(c.cloud.repo.state()?.dirty).toBe(true);

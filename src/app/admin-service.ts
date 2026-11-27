@@ -2,16 +2,18 @@ import type { AdminAccounts, AdminStats } from '@wobble/shared';
 import { ROUTES } from '@wobble/shared/protocol';
 import type { AccountView } from '../ui/contracts/account';
 import type { AdminView } from '../ui/contracts/admin';
-import { requestDeadline } from './request-deadline';
+import type { AccountReply, AccountRequests } from './account-request';
 
 interface AdminDeps {
-  origin: string | null;
-  fetch: typeof fetch;
+  /** The account adapter (session of the identity); null without an account API. */
+  api: AccountRequests | null;
   account(): AccountView;
   refreshAccount(): Promise<void>;
   changed(): void;
-  timeoutMs?: number;
 }
+/** The admin routes carry the session cookie alone: no device secret, and no CSRF token on these reads. */
+const SESSION_ONLY = { session: 'required', device: 'none' } as const;
+const statusOf = (res: AccountReply): number => res.kind === 'signed-out' ? 0 : res.status;
 
 /** Uses the existing account cookie and identity; aggregates never enter persisted saves. */
 export function createAdminService(d: AdminDeps) {
@@ -34,7 +36,7 @@ export function createAdminService(d: AdminDeps) {
   }
   function allowed(): boolean {
     sync(); const a = d.account();
-    return d.origin !== null && a.enabled && !!a.session?.isAdmin && !a.busy && !a.pendingConfirmation && !a.pendingDeletion
+    return d.api !== null && a.enabled && !!a.session?.isAdmin && !a.busy && !a.pendingConfirmation && !a.pendingDeletion
       && a.status !== 'error' && a.status !== 'unavailable' && a.status !== 'rate-limited' && a.status !== 'cloud-deleted'
       && deniedSession !== a.session;
   }
@@ -51,10 +53,8 @@ export function createAdminService(d: AdminDeps) {
     stats = null; status = 'loading'; d.changed();
     const currentRequest = () => { sync(); return auth === generation && current === request && allowed(); };
     try {
-      const { res, data } = await requestDeadline(async signal => {
-        const res = await d.fetch(`${d.origin}${ROUTES.adminStats.path}`, { method: ROUTES.adminStats.method, credentials: 'same-origin', cache: 'no-store', signal });
-        return { res, data: res.ok ? await res.json() as unknown : null };
-      }, d.timeoutMs ?? 15_000);
+      const reply = await d.api!.send(ROUTES.adminStats, { auth: SESSION_ONLY });
+      const res = { status: statusOf(reply), ok: reply.kind === 'ok' }, data = reply.kind === 'ok' ? reply.body : null;
       if (!currentRequest()) return;
       if (res.status === 401 || res.status === 403) {
         deniedSession = d.account().session; stats = null; accounts = null; status = 'denied'; accountsStatus = 'denied'; generation++; d.changed();
@@ -71,11 +71,9 @@ export function createAdminService(d: AdminDeps) {
     accounts = null; accountsStatus = 'loading'; d.changed();
     const currentRequest = () => { sync(); return auth === generation && current === pageRequest && allowed(); };
     try {
-      const { res, data } = await requestDeadline(async signal => {
-        const query = cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
-        const res = await d.fetch(`${d.origin}${ROUTES.adminAccounts.path}${query}`, { method: ROUTES.adminAccounts.method, credentials: 'same-origin', cache: 'no-store', signal });
-        return { res, data: res.ok ? await res.json() as unknown : null };
-      }, d.timeoutMs ?? 15_000);
+      const query = cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
+      const reply = await d.api!.send(ROUTES.adminAccounts, { auth: SESSION_ONLY, query });
+      const res = { status: statusOf(reply), ok: reply.kind === 'ok' }, data = reply.kind === 'ok' ? reply.body : null;
       if (!currentRequest()) return;
       if (res.status === 401 || res.status === 403) {
         deniedSession = d.account().session; stats = null; accounts = null; status = 'denied'; accountsStatus = 'denied'; generation++; d.changed();

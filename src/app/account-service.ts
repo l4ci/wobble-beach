@@ -1,7 +1,7 @@
 import type { Lang } from '../i18n/registry';
 import { ROUTES, normalizeLoginCode } from '@wobble/shared/protocol';
 import type { AccountSession, AccountView, AccountActions, AccountSaveReply } from '../ui/contracts/account';
-import { requestDeadline } from './request-deadline';
+import type { AccountReply, AccountRequestsFor } from './account-request';
 
 /** Capture once, before any request. The secret stays in memory until an explicit confirmation. */
 export function takeAccountLinks(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'> & Partial<Pick<History, 'state'>>): { login: string | null; deletion: string | null; hint: string | null } {
@@ -43,8 +43,8 @@ export function accountApiOrigin(config: string | undefined, pageOrigin: string)
 }
 
 interface AccountDeps {
-  origin: string | null;
-  fetch: typeof fetch;
+  /** The account adapter, bound here to this service's own session; null without an account API. */
+  requests: AccountRequestsFor | null;
   /** Read at send time; callers without a language getter retain the legacy payload. */
   language?(): Lang;
   token?: string | null;
@@ -59,7 +59,6 @@ interface AccountDeps {
   /** A successful first activation, consumed from a sign-in reply only; no identity data reaches this callback. */
   onRegistered?(): void;
   changed(): void;
-  timeoutMs?: number;
 }
 export interface AccountService extends AccountActions {
   readonly view: AccountView;
@@ -74,6 +73,11 @@ export interface AccountService extends AccountActions {
   dismissDeletion(): void;
 }
 
+/** The JSON body of a reply, null when there is none or it is not JSON. */
+const bodyOf = (res: AccountReply): unknown => res.kind === 'signed-out' ? null : res.body ?? null;
+/** The HTTP status of a reply; 0 when nothing came back (network, deadline) or nothing was sent. */
+const statusOf = (res: AccountReply): number => res.kind === 'signed-out' ? 0 : res.status;
+
 const ACCOUNT_ROUTE = { refresh: ROUTES.accountSession, login: ROUTES.accountLogin, confirm: ROUTES.accountConfirm, logout: ROUTES.accountLogout, 'delete-link': ROUTES.accountDeleteLink, delete: ROUTES.accountDelete } as const;
 
 function sessionOf(value: unknown, onRegistered?: () => void): AccountSession {
@@ -86,19 +90,21 @@ function sessionOf(value: unknown, onRegistered?: () => void): AccountSession {
 
 /** Identity only: this service has no repository or device-token dependency. */
 export function createAccountService(d: AccountDeps): AccountService {
+  // Bound to this service's own session: the CSRF token of the session it holds, the device secret of the cloud.
+  const api = d.requests?.({ identity: () => session, deviceToken: () => d.deviceToken?.() ?? null }) ?? null;
   let token = d.deletionToken ? null : d.token ?? null, pendingAccount: string | undefined, deletionToken = d.deletionToken ?? null;
   let deletionStatus: NonNullable<AccountView['deletionStatus']> = 'idle';
   let session: AccountSession | null = null;
-  let status: AccountView['status'] = d.origin === null ? 'unavailable' : d.wasSignedOut?.() ? 'signed-out' : 'idle';
+  let status: AccountView['status'] = api === null ? 'unavailable' : d.wasSignedOut?.() ? 'signed-out' : 'idle';
   let busy = false;
   let active: Promise<void> | null = null;
   const view: AccountView = {
-    get enabled() { return d.origin !== null; }, get session() { return session; },
+    get enabled() { return api !== null; }, get session() { return session; },
     get pendingDeletion() { return !!deletionToken; }, get deletionStatus() { return deletionStatus; },
     get pendingConfirmation() { return !!token; }, get pendingAccount() { return token ? pendingAccount : undefined; }, get status() { return status; }, get busy() { return busy; },
   };
   async function run(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
-    if (busy || d.origin === null || (kind === 'confirm' && !token) || ((kind === 'logout' || kind === 'delete-link' || kind === 'delete') && !session) || (kind === 'delete' && !deletionToken)) return;
+    if (busy || api === null || (kind === 'confirm' && !token) || ((kind === 'logout' || kind === 'delete-link' || kind === 'delete') && !session) || (kind === 'delete' && !deletionToken)) return;
     if (kind === 'login') { deletionToken = null; deletionStatus = 'idle'; }
     const confirmingToken = token, deletingToken = deletionToken;
     const wasSignedIn = !!session || status === 'signed-out' || !!d.wasSignedOut?.();
@@ -107,22 +113,19 @@ export function createAccountService(d: AccountDeps): AccountService {
     try {
       if (kind === 'logout' && d.canSignOut?.() === false) { status = 'save-choice-pending'; return; }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
-      const headers: Record<string, string> = {};
-      if (kind === 'login' || kind === 'confirm' || deleting) headers['Content-Type'] = 'application/json';
-      if (kind === 'confirm') headers['X-Wobble-Confirm'] = '1';
-      if (kind === 'logout' || deleting) headers['X-CSRF-Token'] = session!.csrfToken;
       const device = d.deviceToken?.();
-      if (device && ((kind === 'refresh' && !token) || deleting)) headers.Authorization = `Bearer ${device}`;
-      // Bound both headers and response parsing; failed logout never pretends the cookie was revoked.
-      const { res, data } = await requestDeadline(async signal => {
-        const route = ACCOUNT_ROUTE[kind];
-        const res = await d.fetch(`${d.origin}${route.path}`, {
-          method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
-          headers, ...(kind === 'login' ? { body: JSON.stringify({ email, lang: d.language?.() }) } : kind === 'confirm' ? { body: JSON.stringify({ token: confirmingToken }) } : kind === 'delete' ? { body: JSON.stringify({ token: deletingToken, confirm: true }) } : kind === 'delete-link' ? { body: '{}' } : {}),
-        });
-        const data: unknown = (res.ok || (res.status === 401 && kind === 'confirm')) && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? await res.json().catch(() => null) : null;
-        return { res, data };
-      }, d.timeoutMs ?? 15_000);
+      // The session's CSRF token goes with logout and deletion; the device secret with a refresh that confirms no link, and
+      // with deletion, when one is held. Sign-in requests have no session yet. Bounds headers and response parsing; a failed
+      // logout never pretends the cookie was revoked.
+      const route = ACCOUNT_ROUTE[kind];
+      const reply = await api.send(route, {
+        auth: { session: kind === 'logout' || deleting ? 'required' : 'none', device: (kind === 'refresh' && !token) || deleting ? 'if-held' : 'none' },
+        ...(kind === 'confirm' ? { headers: { 'X-Wobble-Confirm': '1' } } : {}),
+        ...(kind === 'login' ? { body: { email, lang: d.language?.() } } : kind === 'confirm' ? { body: { token: confirmingToken } } : kind === 'delete' ? { body: { token: deletingToken, confirm: true } } : kind === 'delete-link' ? { body: {} } : {}),
+        errorBody: kind === 'confirm',
+      });
+      const res = { status: statusOf(reply), ok: reply.kind === 'ok' };
+      const data: unknown = (res.ok || (res.status === 401 && kind === 'confirm')) && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? bodyOf(reply) : null;
       if (res.status === 410) {
         const applied = await d.onCloudDeleted?.(device ?? null);
         if (applied !== false) { session = null; status = 'cloud-deleted'; } else status = 'error';
@@ -153,29 +156,20 @@ export function createAccountService(d: AccountDeps): AccountService {
     finally { busy = false; d.changed(); }
   }
   async function heartbeat(): Promise<void> {
-    if (d.origin === null || !session) return;
-    const csrf = session.csrfToken;
-    try {
-      await requestDeadline(signal => d.fetch(`${d.origin}${ROUTES.accountHeartbeat.path}`, {
-        method: ROUTES.accountHeartbeat.method, credentials: 'same-origin', cache: 'no-store', signal, headers: { 'X-CSRF-Token': csrf },
-      }), d.timeoutMs ?? 15_000);
-    } catch { /* the next beat tries again; an expired session shows up at the next refresh */ }
+    if (api === null || !session) return;
+    // A failure changes nothing: the next beat tries again; an expired session shows up at the next refresh.
+    await api.send(ROUTES.accountHeartbeat, { auth: { session: 'required', device: 'none' } });
   }
   /** The code path of a sign-in: the browser that asked for the mail sends the 6 digits; the server checks them against its binding cookie. */
   async function submitCode(raw: string): Promise<void> {
-    if (busy || d.origin === null) return;
+    if (busy || api === null) return;
     const code = normalizeLoginCode(raw);
     // Not six digits: no request, the same message as a wrong code.
     if (code === null) { status = 'wrong-code'; d.changed(); return; }
     busy = true; d.changed();
     try {
-      const { res, data } = await requestDeadline(async signal => {
-        const res = await d.fetch(`${d.origin}${ROUTES.accountLoginCode.path}`, {
-          method: ROUTES.accountLoginCode.method, credentials: 'same-origin', cache: 'no-store', signal,
-          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
-        });
-        return { res, data: await res.json().catch(() => null) as unknown };
-      }, d.timeoutMs ?? 15_000);
+      const reply = await api.send(ROUTES.accountLoginCode, { auth: { session: 'none', device: 'none' }, body: { code }, errorBody: true });
+      const data = bodyOf(reply), res = { status: statusOf(reply), ok: reply.kind === 'ok' };
       const error = (data as { error?: unknown } | null)?.error;
       if (res.ok) { session = sessionOf(data, d.onRegistered); token = null; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; }
       else if (res.status === 429) status = error === 'too-many-attempts' ? 'code-locked' : 'rate-limited';
@@ -197,8 +191,8 @@ export function createAccountService(d: AccountDeps): AccountService {
     if (busy || deletionToken || (deletionStatus !== 'error' && deletionStatus !== 'unavailable' && deletionStatus !== 'rate-limited')) return;
     deletionStatus = 'idle'; d.changed();
   }
-  return { view, heartbeat, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || d.origin === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
-    if (!next || d.origin === null) return;
+  return { view, heartbeat, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || api === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
+    if (!next || api === null) return;
     pendingAccount = account || undefined; token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
   }, refresh: () => active ?? launch('refresh'), requestLink: email => launch('login', email.trim()), confirm: () => launch('confirm'), submitCode, logout: () => launch('logout') };
 }

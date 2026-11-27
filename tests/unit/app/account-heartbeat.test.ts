@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { startHeartbeat } from '../../../src/app/account-heartbeat';
 import { createAccountService } from '../../../src/app/account-service';
+import type { AccountReply } from '../../../src/app/account-request';
+import { memoryAccount, replyOf } from './memory-account';
 
 const MIN = 60_000;
 function setup(state: { signedIn: boolean; visible: boolean }, send = vi.fn(async () => {})) {
@@ -30,20 +32,20 @@ describe('941 heartbeat', () => {
 });
 describe('941 account service heartbeat', () => {
   const session = { accountId: 'a', isAdmin: false, csrfToken: 'csrf1', previousVisit: '2026-11-10T10:00:00.000Z' };
-  const make = (responses: Array<Response | Error>) => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => { const r = responses.shift(); if (r instanceof Error) throw r; return r ?? new Response(null, { status: 204 }); });
-    return { fetch, service: createAccountService({ origin: '/api', fetch, changed: vi.fn() }) };
+  const make = (responses: AccountReply[]) => {
+    const mem = memoryAccount(() => responses.shift() ?? replyOf(204, null));
+    return { requests: mem.requests, service: createAccountService({ requests: mem.for, changed: vi.fn() }) };
   };
   it('sends nothing without a session', async () => {
-    const { service, fetch } = make([]);
-    await service.heartbeat(); expect(fetch).not.toHaveBeenCalled();
+    const { service, requests } = make([]);
+    await service.heartbeat(); expect(requests).toHaveLength(0);
   });
-  it('posts with the csrf token, and a failure or a 401 changes no status and keeps the session', async () => {
-    const { service, fetch } = make([new Response(JSON.stringify(session)), new Response(null, { status: 204 }), new Error('offline'), new Response(null, { status: 401 })]);
+  it('posts with the session, and a failure or a 401 changes no status and keeps the session', async () => {
+    const { service, requests } = make([replyOf(200, session), replyOf(204, null), replyOf(0), replyOf(401, {})]);
     await service.refresh();
     expect(service.view.session).toMatchObject(session);
     await service.heartbeat();
-    expect(fetch.mock.calls[1]).toMatchObject(['/api/account/heartbeat', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': 'csrf1' } }]);
+    expect(requests[1]).toMatchObject({ method: 'POST', path: '/account/heartbeat', auth: { session: 'required', device: 'none' } });
     await service.heartbeat(); await service.heartbeat();
     expect(service.view).toMatchObject({ status: 'idle', session: { accountId: 'a' } });
   });

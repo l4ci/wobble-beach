@@ -2,9 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLeaderboard } from '../../../src/app/leaderboard';
 import { createBoardEntry } from '../../../src/app/board-entry';
 import { createTicketClient } from '../../../src/app/online/match-ticket';
-import { createAccountRequests } from '../../../src/app/account-request';
+import { accountRequestsFor, createAccountRequests } from '../../../src/app/account-request';
 import type { Profile } from '../../../src/config/types';
 import type { AccountSession } from '../../../src/ui/contracts/account';
+import { createAccountService } from '../../../src/app/account-service';
+import { createAdminService } from '../../../src/app/admin-service';
+import { readRating } from '../../../src/app/rating';
+import { ReplayCloud } from '../../../src/app/replay-cloud';
+import { createAccountCloud } from '../../../src/app/account-cloud';
+import { MemoryRepository } from '../../../src/storage/memory-repository';
+import { KEYS } from '../../../src/storage/keys';
+import type { KeyValueStore } from '../../../src/storage/kv-repository';
 
 /**
  * #1435: the requests the signed-in account services send, pinned end to end (real service, recording `fetch`). Written
@@ -25,6 +33,7 @@ interface Sent { url: string; init: RequestInit; json: ReturnType<typeof vi.fn> 
 
 function rig(answers: Answer[] = [{ status: 200, body: {} }], who: { session: AccountSession | null; device: string | null } = { session: SESSION, device: 'dev-1' }) {
   const sent: Sent[] = [];
+  answers = [...answers];
   const fetch = ((url: string, init: RequestInit) => {
     const a = answers[Math.min(sent.length, answers.length - 1)];
     const rec: Sent = { url, init, json: null };
@@ -34,7 +43,7 @@ function rig(answers: Answer[] = [{ status: 200, body: {} }], who: { session: Ac
     rec.json = vi.fn(() => a.body === NOT_JSON ? Promise.reject(new SyntaxError('bad json')) : Promise.resolve(a.body));
     return Promise.resolve({ ok: a.status >= 200 && a.status < 300, status: a.status, headers: new Headers(a.headers ?? {}), json: rec.json });
   }) as unknown as typeof globalThis.fetch;
-  return { fetch, sent, who };
+  return { fetch, sent, who, answers };
 }
 type Rig = ReturnType<typeof rig>;
 
@@ -242,5 +251,576 @@ describe('the adapter reply (#1435)', () => {
     expect(await api(r).send(route)).toEqual({ kind: 'signed-out' });
     expect(api(r).usable()).toBe(false);
     expect(r.sent).toEqual([]);
+  });
+});
+
+describe('the credential modes (#1505)', () => {
+  const get = { method: 'GET', path: '/x' }, post = { method: 'POST', path: '/x' };
+  const sentWith = async (who: Rig['who'], route: { method: string; path: string }, opts: Parameters<ReturnType<typeof api>['send']>[1]) => {
+    const r = rig(undefined, who);
+    const reply = await api(r).send(route, opts);
+    return { reply, sent: r.sent.map(wireShape) };
+  };
+  const both = { session: SESSION, device: 'dev-1' }, noDevice = { session: SESSION, device: null }, guest = { session: null, device: 'dev-1' }, nobody = { session: null, device: null };
+
+  it('session alone: CSRF on a non-GET, no Bearer, refused without a session even with a device', async () => {
+    const auth = { session: 'required', device: 'none' } as const;
+    expect((await sentWith(noDevice, post, { auth })).sent[0].headers).toEqual([['X-CSRF-Token', 'csrf-1']]);
+    expect((await sentWith(both, get, { auth })).sent[0].headers).toEqual([]);
+    expect(await sentWith(guest, get, { auth })).toEqual({ reply: { kind: 'signed-out' }, sent: [] });
+  });
+  it('if held: the credential goes when there is one and its absence refuses nothing', async () => {
+    const auth = { session: 'if-held', device: 'if-held' } as const;
+    expect((await sentWith(both, post, { auth })).sent[0].headers).toEqual([['Authorization', 'Bearer dev-1'], ['X-CSRF-Token', 'csrf-1']]);
+    expect((await sentWith(nobody, post, { auth })).sent[0]).toMatchObject({ credentials: 'same-origin', cache: 'no-store', headers: [] });
+  });
+  it('none: a sign-in sends the cookie but neither token nor secret', async () => {
+    const auth = { session: 'none', device: 'none' } as const;
+    expect((await sentWith(both, post, { auth, body: { a: 1 } })).sent[0]).toMatchObject({ credentials: 'same-origin', body: '{"a":1}', headers: [['Content-Type', 'application/json']] });
+  });
+  it('public: no cookie and no credential, also when signed in', async () => {
+    expect((await sentWith(both, get, { auth: 'public' })).sent[0]).toMatchObject({ credentials: 'omit', cache: 'no-store', headers: [] });
+  });
+  it('query and extra headers; the adapter\'s own headers win', async () => {
+    const { sent } = await sentWith(both, post, { query: '?a=1', headers: { 'X-Wobble-Confirm': '1', 'X-CSRF-Token': 'forged' } });
+    expect(sent[0].url).toBe(`${ORIGIN}/x?a=1`);
+    expect(sent[0].headers).toEqual([['Authorization', 'Bearer dev-1'], ['X-CSRF-Token', 'csrf-1'], ['X-Wobble-Confirm', '1']]);
+  });
+  it('the caller\'s abort settles the reply at once as a failure and aborts the request', async () => {
+    const r = rig(['hang']), caller = new AbortController();
+    const reply = api(r).send(get, { signal: caller.signal });
+    caller.abort();
+    expect(await reply).toEqual({ kind: 'failed', status: 0, body: undefined, retryAfterMs: null });
+    expect(r.sent[0].init.signal!.aborted).toBe(true);
+    const before = rig();
+    expect(await api(before).send(get, { signal: caller.signal })).toEqual({ kind: 'failed', status: 0, body: undefined, retryAfterMs: null });
+    expect(before.sent).toEqual([]);
+  });
+});
+
+/**
+ * #1505: the requests of the five modules that built their own request until then (account service, admin, account cloud,
+ * rating, replay cloud), pinned end to end before the move and kept across it. Header order and the order of the
+ * `RequestInit` keys carry no meaning on the wire, so this shape sorts the headers and reads a missing header object as
+ * empty. Only `wire` below knows how the modules are built.
+ */
+function wireShape(s: Sent) {
+  const headers = Object.entries((s.init.headers ?? {}) as Record<string, string>).sort(([a], [b]) => a.localeCompare(b));
+  return { url: s.url, method: s.init.method, credentials: s.init.credentials, cache: s.init.cache, body: s.init.body, signal: s.init.signal instanceof AbortSignal, headers };
+}
+const ADMIN_VIEW = { enabled: true, busy: false, pendingConfirmation: false, pendingDeletion: false, status: 'idle', session: { ...SESSION, isAdmin: true } } as const;
+const requests = (r: Rig) => accountRequestsFor({ origin: ORIGIN, fetch: r.fetch });
+const wire = {
+  accountService: (r: Rig, token: string | null = null) => createAccountService({ requests: requests(r), token, language: () => 'de', deviceToken: () => r.who.device, beforeDelete: async () => true, changed: () => {} }),
+  admin: (r: Rig) => createAdminService({ api: api(r), account: () => ADMIN_VIEW, refreshAccount: async () => {}, changed: () => {} }),
+  rating: (r: Rig) => (signal: AbortSignal) => readRating({ api: api(r), session: () => r.who.session }, signal),
+  replays: (r: Rig) => new ReplayCloud({ requests: requests(r), deviceToken: () => r.who.device }),
+  accountCloud: async (r: Rig) => {
+    const data = new Map<string, string>([[KEYS.syncToken, 'dev-1']]);
+    const kv: KeyValueStore = { get: k => data.get(k) ?? null, set: (k, v) => { data.set(k, v); }, remove: k => { data.delete(k); } };
+    const guest = new MemoryRepository(() => 'p', kv);
+    await guest.initializeInputs({ hasFine: true, hasCoarse: false, hasTilt: false });
+    return createAccountCloud({
+      guest: { repo: guest, pause: async () => {}, start: async () => {} } as never, kv, exclusive: fn => fn(), genId: () => 'id',
+      requests: requests(r), schedule: () => {}, canApplyIncoming: () => true, canReloadNow: () => true,
+      onAccountStoreWrite: () => {}, onCollectionChanged: () => true, changed: () => {},
+    });
+  },
+};
+const SERVER_SESSION = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
+const SENT = { status: 'sent' };
+
+describe('requests of today (#1505)', () => {
+  it('account service: refresh, heartbeat, deletion link, deletion, login link, login code, logout, confirmation', async () => {
+    const r = rig([
+      { status: 200, body: SERVER_SESSION }, { status: 204 }, { status: 202, body: SENT }, { status: 204 },
+      { status: 202, body: SENT }, { status: 200, body: SERVER_SESSION }, { status: 204 }, { status: 401, body: {} }, { status: 200, body: SERVER_SESSION },
+    ]);
+    const svc = wire.accountService(r);
+    await svc.refresh(); await svc.heartbeat(); await svc.requestDeletion(); svc.receiveDeletionToken('del-1'); await svc.confirmDeletion();
+    await svc.requestLink(' a@example.com '); await svc.submitCode('123 456'); await svc.logout();
+    svc.receiveToken('link-1'); await svc.refresh(); await svc.confirm();
+    expect(svc.view.session).toMatchObject({ accountId: 'a-1' });
+    expect(r.sent.map(wireShape)).toMatchInlineSnapshot(`
+      [
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+          ],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/account",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/account/heartbeat",
+        },
+        {
+          "body": "{}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+            [
+              "Content-Type",
+              "application/json",
+            ],
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/account/delete-link",
+        },
+        {
+          "body": "{"token":"del-1","confirm":true}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+            [
+              "Content-Type",
+              "application/json",
+            ],
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/account/delete",
+        },
+        {
+          "body": "{"email":"a@example.com","lang":"de"}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Content-Type",
+              "application/json",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/account/login",
+        },
+        {
+          "body": "{"code":"123456"}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Content-Type",
+              "application/json",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/account/login/code",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/account/logout",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/account",
+        },
+        {
+          "body": "{"token":"link-1"}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Content-Type",
+              "application/json",
+            ],
+            [
+              "X-Wobble-Confirm",
+              "1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/account/confirm",
+        },
+      ]
+    `);
+  });
+
+  it('admin: stats and an account page', async () => {
+    const r = rig([{ status: 200, body: {} }]);
+    const svc = wire.admin(r);
+    await svc.refresh(); await svc.loadAccounts('next,cursor');
+    expect(r.sent.map(wireShape)).toMatchInlineSnapshot(`
+      [
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/admin/stats",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/admin/accounts?cursor=next%2Ccursor",
+        },
+      ]
+    `);
+  });
+
+  it('rating: GET /account/rating', async () => {
+    const r = rig([{ status: 200, body: { rating: null } }]);
+    expect(await wire.rating(r)(new AbortController().signal)).toEqual({ state: 'unrated' });
+    expect(r.sent.map(wireShape)).toMatchInlineSnapshot(`
+      [
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+          ],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/account/rating",
+        },
+      ]
+    `);
+  });
+
+  it('replay cloud: upload, list, load, remove, share signed in and as a guest, a public read', async () => {
+    const r = rig([{ status: 204 }, { status: 200, body: { replays: [] } }, { status: 200, body: { id: 'a/b' } }, { status: 204 }, { status: 200, body: { shareId: 's-1' } }, { status: 200, body: { shareId: 's-2' } }, { status: 200, body: { id: 'doc' } }]);
+    const cloud = wire.replays(r), doc = { id: 'a/b' } as never;
+    cloud.connect(SESSION);
+    await cloud.upload(doc); await cloud.list(); await cloud.load('a/b'); await cloud.remove('a/b'); await cloud.share(doc);
+    cloud.connect(null);
+    await cloud.share(doc); await cloud.loadShared('s 1');
+    expect(r.sent.map(wireShape)).toMatchInlineSnapshot(`
+      [
+        {
+          "body": "{"id":"a/b"}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+            [
+              "Content-Type",
+              "application/json",
+            ],
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "PUT",
+          "signal": true,
+          "url": "https://api.test/account/replays/a%2Fb",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+          ],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/account/replays",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+          ],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/account/replays/a%2Fb",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "DELETE",
+          "signal": true,
+          "url": "https://api.test/account/replays/a%2Fb",
+        },
+        {
+          "body": "{"id":"a/b"}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+            [
+              "Content-Type",
+              "application/json",
+            ],
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/replays/share",
+        },
+        {
+          "body": "{"id":"a/b"}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+            [
+              "Content-Type",
+              "application/json",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/replays/share",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "omit",
+          "headers": [],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/replays/s%201",
+        },
+      ]
+    `);
+  });
+
+  it('account cloud: read, select, poll, device registration, read with the new device', async () => {
+    const empty = { account: null, device: { collection: [], revision: 0, linked: false } };
+    const r = rig([{ status: 200, body: empty }, { status: 200, body: { collection: [], revision: 1 } }]);
+    const cloud = await wire.accountCloud(r);
+    await cloud.connect(SESSION);
+    expect(cloud.view.status).toBe('ready');
+    const account = { account: { collection: [], revision: 1 }, device: { collection: [], revision: 0, linked: true } };
+    r.answers.push({ status: 200, body: { unchanged: true } });
+    await cloud.refresh();
+    const profiles = await cloud.repo.loadProfiles();
+    await cloud.repo.saveProfiles([{ id: 'p', name: 'Ada', color: 'Orange', ball: 0, country: 'DE', device: 'tilt', inventory: ['plain'], skin: { id: 'plain', parts: [] } } as never, ...profiles.profiles], 'p');
+    r.answers.push({ status: 200, body: account }, { status: 200, body: { collection: [], revision: 2 } }, { status: 201, body: { secret: 'dev-2' } }, { status: 200, body: account });
+    await cloud.refresh(); await cloud.newDevice();
+    expect(r.sent.map(wireShape)).toMatchInlineSnapshot(`
+      [
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+          ],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/v4/account/saves",
+        },
+        {
+          "body": "{"local":[],"accountRevision":0,"deviceRevision":0,"choice":"local"}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+            [
+              "Content-Type",
+              "application/json",
+            ],
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/v4/account/saves/select",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+          ],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/v4/account/saves/poll?account=none&device=0&linked=0",
+        },
+        {
+          "body": "{"local":[],"accountRevision":0,"deviceRevision":0,"choice":"local"}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+            [
+              "Content-Type",
+              "application/json",
+            ],
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/v4/account/saves/select",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-1",
+            ],
+          ],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/v4/account/saves/poll?account=none&device=0&linked=0",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/devices",
+        },
+        {
+          "body": undefined,
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-2",
+            ],
+          ],
+          "method": "GET",
+          "signal": true,
+          "url": "https://api.test/v4/account/saves",
+        },
+        {
+          "body": "{"local":[],"accountRevision":1,"deviceRevision":0,"choice":"local"}",
+          "cache": "no-store",
+          "credentials": "same-origin",
+          "headers": [
+            [
+              "Authorization",
+              "Bearer dev-2",
+            ],
+            [
+              "Content-Type",
+              "application/json",
+            ],
+            [
+              "X-CSRF-Token",
+              "csrf-1",
+            ],
+          ],
+          "method": "POST",
+          "signal": true,
+          "url": "https://api.test/v4/account/saves/select",
+        },
+      ]
+    `);
   });
 });
