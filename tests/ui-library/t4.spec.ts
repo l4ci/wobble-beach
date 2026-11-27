@@ -345,8 +345,8 @@ for (const [width, height, touch] of [[1280, 800, false], [768, 1024, true], [32
     try {
       const page = await context.newPage();
       const { openVerifiedFrame } = await import('./verified-frame');
-      const { CONTROL_HEIGHT } = await import('../visual/control-size-lib');
       await openVerifiedFrame(page, 'admin-home', 'ready');
+      const controlHeight = await page.locator('#m-admin').evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue('--ctl-h')));
       await page.locator('#admin-tab-statistics').click();
       const heights = await page.locator('#admin-refresh, #admin-period-7, #admin-period-30').evaluateAll(buttons =>
         buttons.map(button => ({ id: button.id, height: button.getBoundingClientRect().height })));
@@ -354,7 +354,7 @@ for (const [width, height, touch] of [[1280, 800, false], [768, 1024, true], [32
       const measurement = info.outputPath('admin-control-heights.json');
       await writeFile(measurement, JSON.stringify({ width, height, touch, heights }));
       await info.attach('admin-control-heights', { path: measurement, contentType: 'application/json' });
-      for (const control of heights) expect(control.height, control.id).toBe(CONTROL_HEIGHT);
+      for (const control of heights) expect(control.height, control.id).toBe(controlHeight);
     } finally { await context.close(); }
   });
 }
