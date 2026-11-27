@@ -1,3 +1,4 @@
+import { pickSetupInput } from './menu-entry';
 import { openReplayFixture, openReplayListFixture } from './replay-viewer-helpers';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
@@ -193,7 +194,7 @@ const startMatch = async (page: Page, mode: string) => {
     const fine = await page.evaluate(() => matchMedia('(any-pointer:fine)').matches);
     const slots = page.locator('#m-slots > .slot');
     for (const [i, label] of (fine ? ['WASD', '← ↑ →'] : ['Touch', 'Touch']).entries()) {
-      await slots.nth(i).locator(':scope > .chips').last().getByRole('button', { name: new RegExp(label) }).click();
+      await pickSetupInput(slots.nth(i).locator(':scope > .chips').last(), new RegExp(label));
     }
   }
   await click(page, '#m-play');

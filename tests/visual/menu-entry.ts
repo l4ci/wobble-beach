@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 export { dismissFullscreenOffer } from '../support/fullscreen-offer';
@@ -20,4 +20,43 @@ export async function openPlay(page: Page): Promise<void> {
   await expect.poll(() => play.evaluate(el => el.closest('.fly')!.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
   await play.click();
   await expect(page.locator('#m-sub')).toBeVisible();
+}
+
+
+/** Concrete setup assignments use a dropdown for 3+ choices, chips for two. */
+export async function pickSetupInput(picker: Locator, name: RegExp): Promise<void> {
+  // A pending auto-scroll during the panel lift can move the opener after the list is placed,
+  // correctly closing it. Settle the real entrance before asking the browser to scroll/open it.
+  await picker.evaluate(async el => {
+    const panel = el.closest('.cardwrap,.board');
+    await Promise.all((panel?.getAnimations() ?? [])
+      .filter(a => a.effect?.getComputedTiming().endTime !== Infinity)
+      .map(a => a.finished.catch(() => {})));
+  });
+  const combo = picker.getByRole('combobox');
+  if (await combo.count()) {
+    await combo.scrollIntoViewIfNeeded();
+    await combo.click();
+    const choice = picker.getByRole('option', { name });
+    await expect(choice).toBeVisible();
+    await choice.click();
+  } else await picker.getByRole('button', { name }).click();
+  await expect.poll(() => readSetupInputChoice(picker, name)).toMatchObject({ selected: true });
+}
+
+
+/** Read a concrete input option without opening a dropdown or changing the assignment. */
+export async function setupInputChoice(picker: Locator, name: RegExp): Promise<Locator> {
+  return await picker.getByRole('combobox').count()
+    ? picker.getByRole('option', { name, includeHidden: true })
+    : picker.getByRole('button', { name });
+}
+
+/** Both presentations expose the same selection and occupied-device state. */
+export async function readSetupInputChoice(picker: Locator, name: RegExp): Promise<{ selected: boolean; disabled: boolean }> {
+  const choice = await setupInputChoice(picker, name);
+  const selected = await choice.getAttribute('role') === 'option'
+    ? await choice.getAttribute('aria-selected') === 'true'
+    : /(?:^|\s)on(?:\s|$)/.test(await choice.getAttribute('class') ?? '');
+  return { selected, disabled: await choice.isDisabled() };
 }

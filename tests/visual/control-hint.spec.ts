@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { openPlay, pickSetupInput } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -48,7 +48,7 @@ async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHid
   await openPlay(page);
   await page.click(`.modebtn[data-mode="${local ? '2p' : 'bot'}"]`);
   if (local) for (const slot of await page.locator('#m-slots > .slot').all()) {
-    await slot.locator(':scope > .chips').last().getByRole('button', { name: /Touch/ }).click();
+    await pickSetupInput(slot.locator(':scope > .chips').last(), /Touch/);
   }
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);

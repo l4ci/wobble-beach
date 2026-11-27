@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { openPlay } from './menu-entry';
+import { openPlay, pickSetupInput } from './menu-entry';
 
 for (const mode of ['2p', 'tournament'] as const) test(`paused ${mode} participant inputs still control their own player through Settings @desktop`, async ({ page }) => {
   await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, mode === '2p' ? PRESETS.twoPlayers : PRESETS.tournament);
@@ -10,7 +10,7 @@ for (const mode of ['2p', 'tournament'] as const) test(`paused ${mode} participa
   await openPlay(page); await page.click(`[data-mode="${mode}"]`);
   if (mode === '2p') {
     for (const [side, label] of ['Maus|Mouse', '← ↑ →'].entries()) {
-      await page.locator('#m-slots > .slot').nth(side).locator(':scope > .chips').last().getByRole('button', { name: new RegExp(label) }).click();
+      await pickSetupInput(page.locator('#m-slots > .slot').nth(side).locator(':scope > .chips').last(), new RegExp(label));
     }
     await page.click('#m-play');
   } else {
