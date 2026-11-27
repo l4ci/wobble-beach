@@ -223,6 +223,42 @@ test('catalog shell keeps navigation and preview toolbar visible on wide screens
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test('catalog toolbar stays on one line for every viewport option and longer labels', async ({ page }) => {
+  await openCase(page, 'home-profile', '&verify=off');
+  const viewport = page.locator('#viewport');
+  const geometry = () => page.locator('.toolbar').evaluate(toolbar => ({
+    height: toolbar.getBoundingClientRect().height,
+    top: toolbar.getBoundingClientRect().top,
+    previewTop: document.getElementById('preview')!.getBoundingClientRect().top,
+    selectWidth: document.getElementById('viewport')!.getBoundingClientRect().width,
+    rows: new Set(Array.from(toolbar.children, child => {
+      const box = child.getBoundingClientRect(); return Math.round(box.top + box.height / 2);
+    })).size,
+  }));
+  const initial = await geometry();
+  console.log('catalog toolbar geometry', JSON.stringify(initial));
+  expect(initial.height, 'one control row plus toolbar padding and border').toBe(67);
+  expect(initial.rows, 'every control stays on the same row').toBe(1);
+  expect(initial.previewTop, 'the home-profile preview keeps its top edge').toBe(427);
+  const options = await viewport.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value));
+  for (const option of options) {
+    await viewport.selectOption(option);
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    const actual = await geometry();
+    expect(actual, option).toEqual(initial);
+    await expect(viewport).toHaveValue(option);
+    if (option === '867x669') {
+      await expect(page).toHaveURL(/viewport=867x669/);
+      expect(await preview(page).locator('body').evaluate(() => [innerWidth, innerHeight])).toEqual([867, 669]);
+    }
+  }
+  // Native selects size to the longest option, even when another option is selected.
+  await viewport.locator('option[value="867x669"]').evaluate(option => {
+    option.textContent += ' — an even longer future viewport description'.repeat(3);
+  });
+  expect(await geometry(), 'future labels cannot move the preview').toEqual(initial);
+});
+
 test('catalog shell comparison cells share row height with readable labels', async ({ page }) => {
   await openCase(page, 'foundation-text');
   const figures = page.locator('#preview figure');
