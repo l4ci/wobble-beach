@@ -22,7 +22,9 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
     import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
   ]);
-  const menu = mountMainMenu(menuRoot(), model.ctx);
+  // The production Quests handler passes its trigger node; only serializable action data may leave the frame.
+  const actions = { ...model.ctx.actions, showQuests: () => fixture.emit({ name: 'quests.show' }) };
+  const menu = mountMainMenu(menuRoot(), { ...model.ctx, actions });
   model.ctx.router.register(menu.def, menu.el);
   model.ctx.router.show('m-step1');
   if (model.ctx.session.profile) updateProfileButton(model.ctx.session.profile, options.purist ? null : 1450);
@@ -108,8 +110,9 @@ const homeCases: LibraryCase[] = [
       { state: 'shop-hidden', selector: '#m-shop1[hidden]' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
     ]),
-  home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance (a button that opens the shop, #1232), version above the logo, wardrobe entry unlocked, shop entry shown (#1061). Quick play shows Gegen Bot and Online beside the event chip (#1126).', { profile: true },
-    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'version-above-logo', 'purist-label-hidden'], [
+  home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance (a button that opens the shop, #1232), version above the logo, wardrobe entry unlocked, shop entry shown (#1061). Quick play shows Gegen Bot and Online beside the event chip (#1126). The duo-browser-landscape state is the measured iPhone Duo browser viewport: 871×553 CSS px, bottom safe area 34px (orchestrator relay round 28, 2026-11-27). Select that viewport; native safe-area values come from the browser, and the spec forces the measured inset through CDP.', { profile: true },
+    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape'], [
+      { state: 'duo-browser-landscape', selector: '#m-step1 .home-nav', also: '#m-playbig' },
       { state: 'purist-label-hidden', selector: '#m-purist[hidden]' },
       ...['bot', 'online'].map(mode => ({ state: 'quick-icons', selector: `.home-quick [data-quick="${mode}"] > svg.mode-icon[aria-hidden="true"] :is(path, rect, circle)` })),
       { state: 'shop-visible', selector: '#m-shop1:not([hidden])' }, { state: 'gold-chip', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '120' }, { state: 'version-above-logo', selector: '.menu-brand > #m-version.menu-version:not(:empty) + .logo' },

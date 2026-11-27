@@ -32,7 +32,7 @@ export interface Scenario {
    * Crop scenarios own their ref, skip the control-size walk (their base scenario runs it) and need `cropOf`.
    */
   crop?: string;
-  /** Skip the webkit projects: the scenario plays a bot match, which takes minutes there (2.7 min against 5 s in chromium). */
+  /** Skip WebKit when a scenario needs Chromium CDP or plays a bot match that takes minutes there. */
   chromiumOnly?: boolean;
   /** Appended to the page URL (e.g. '?wbdebug=1' enables the debug hook). */
   query?: string;
@@ -1280,6 +1280,14 @@ export const SCENARIOS: Scenario[] = [
   })),
   { name: 'main-menu-small-portrait', preset: 'playerDonut', viewport: 'desktop', compare: 'ref', run: async page => {
     await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+    await settleMenuScene(page);
+  } },
+  { name: 'main-menu-duo-browser-landscape', preset: 'playerDonut', viewport: 'desktop', compare: 'ref', chromiumOnly: true, run: async page => {
+    // Physical browser reading relayed in round 28: 871x553 visible CSS px, 34px bottom safe area.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 34, left: 0 } });
+    await page.setViewportSize({ width: 871, height: 553 });
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
     await settleMenuScene(page);
   } },
