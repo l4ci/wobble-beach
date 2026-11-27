@@ -82,6 +82,7 @@ export const daScreens = {
   'screens.slot.detachTip': "Spil uden profil – ingen statistik",
   'screens.slot.attach': "Tilknyt profil",
   'screens.slot.remove': "✕ Fjern",
+  'screens.slot.removePlayer': 'Fjern',
   'screens.onboard.welcome': "Velkommen! Hvad skal vi kalde dig?",
   'screens.onboard.namePlaceholder': "Dit navn",
   'screens.onboard.note': "Din profil er altid spiller 1. Statistik og præstationer hører til den. Du kan spille lokalt eller frivilligt forbinde en e-mailkonto; lokale kopier bliver.",

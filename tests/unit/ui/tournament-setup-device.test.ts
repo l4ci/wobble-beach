@@ -1,6 +1,7 @@
 import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
+import { newPlayerStats } from '../../../src/tournament/model';
 import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
 import { preferredInputs, type InputPreferences } from '../../../src/profile/input-selection';
@@ -47,5 +48,74 @@ describe('tournament profile input projection', () => {
     const selection = prefs({ 'profile:p1': ['tilt'] });
     expect(setup(true, selection).profilePlayer(player).device).toBe('touch');
     expect(selection.choices['profile:p1']).toEqual(['tilt']);
+  });
+});
+
+class ElementFake {
+  children: ElementFake[] = [];
+  parentElement: ElementFake | null = null;
+  style: Record<string, string> = {};
+  classList = { toggle() {}, add() {}, remove() {} };
+  attrs = new Map<string, string>();
+  dataset: Record<string, string> = {};
+  hidden = false;
+  disabled = false;
+  title = '';
+  textContent = '';
+  private listeners = new Map<string, () => void>();
+  html = '';
+  set innerHTML(html: string) { this.html = html; this.children = []; }
+  addEventListener(name: string, callback: () => void) { this.listeners.set(name, callback); }
+  click() { if (!this.disabled) this.listeners.get('click')?.(); }
+  appendChild(child: ElementFake) { child.parentElement = this; this.children.push(child); return child; }
+  prepend(...children: ElementFake[]) { children.forEach(child => child.parentElement = this); this.children.unshift(...children); }
+  append(...children: ElementFake[]) { children.forEach(child => this.appendChild(child)); }
+  replaceChildren(...children: ElementFake[]) { this.children = []; this.append(...children); }
+  insertAdjacentHTML(_position: string, _html: string) {}
+  setAttribute(k: string, v: string) { this.attrs.set(k, v); }
+  getAttribute(k: string) { return this.attrs.get(k) ?? null; }
+  removeAttribute(k: string) { this.attrs.delete(k); }
+  descendants(): ElementFake[] { return this.children.flatMap(c => [c, ...c.descendants()]); }
+  after() {}
+  querySelectorAll() { return []; }
+  querySelector(selector: string) { return selector === '.rl' ? new ElementFake() : null; }
+}
+
+
+function renderedSetup() {
+  const nodes = new Map<string, ElementFake>();
+  const element = (id: string) => { if (!nodes.has(id)) nodes.set(id, new ElementFake()); return nodes.get(id)!; };
+  vi.stubGlobal('document', { getElementById: element, createElement: () => new ElementFake(), createTextNode: () => new ElementFake() });
+  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
+  let markup = '';
+  const root = { querySelector: () => null, insertAdjacentHTML(_at: string, html: string) { markup += html; } } as unknown as HTMLElement;
+  const { session } = createAppState({ createFxState, rng: seededRng(1) });
+  session.tour.players = [0, 1].map(i => ({ name: `Guest ${i}`, color: i ? 'Blau' : 'Rot', device: 'wasd', profileId: null, stats: newPlayerStats() })) as typeof session.tour.players;
+  const shown: string[] = [];
+  const ctx = { session, hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true,
+    deviceEnv: () => ({ gamepads: 1 }),
+    query: { tiltDenied: false, inputSelection: () => ['wasd'], profileById: () => null },
+    actions: { saveSettings() {} }, router: { show(id: string) { shown.push(id); } },
+  } as unknown as UiContext;
+  const handle = mountTournamentSetup(root, ctx); handle.render();
+  return { element, markup, shown, session };
+}
+
+describe('tournament setup board', () => {
+  it('renders concrete devices as comboboxes and leaves two-choice rules on chips', () => {
+    const { element } = renderedSetup();
+    const devices = element('t-players').descendants().filter(el => el.getAttribute('role') === 'combobox');
+    expect(devices).toHaveLength(2);
+    expect(devices.map(el => el.getAttribute('aria-label'))).toEqual(['Spieler 1: Eingabe', 'Spieler 2: Eingabe']);
+    expect(element('t-sets').descendants().filter(el => el.getAttribute('role') === 'combobox')).toHaveLength(1);
+    expect(element('t-speed').children).toHaveLength(2);
+    expect(element('t-format').children).toHaveLength(2);
+  });
+  it('uses the registered back id for its corner X', () => {
+    const { markup, element, shown } = renderedSetup();
+    expect(markup).toContain('id="t-back" class="pclose"');
+    expect(markup).not.toContain('class="back btn"');
+    element('t-back').click();
+    expect(shown).toEqual(['m-sub']);
   });
 });

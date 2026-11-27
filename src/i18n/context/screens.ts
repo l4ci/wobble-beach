@@ -101,6 +101,7 @@ export const ctxScreens = {
   'screens.slot.detach': 'Button on a player slot: unlink the saved profile and play as guest. Max ~16 characters.',
   'screens.slot.detachTip': 'Tooltip of the detach button; explains that no statistics are recorded without a profile. Max ~50 characters.',
   'screens.slot.attach': 'Button on a guest slot: choose a saved profile for it. Max ~18 characters.',
+  'screens.slot.removePlayer': 'Small button in the tournament player-card heading that removes that entrant. Plain text, no cross symbol. Max ~16 characters.',
   'screens.slot.remove': 'Button on a slot that removes the player from the lobby; keep the cross symbol. Max ~16 characters.',
 
   // ----- onboarding -----

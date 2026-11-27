@@ -35,7 +35,7 @@ export const caseDecls = [
   kase('setup-paused', 'paused-resume', 'locked-hint', 'close-to-pause', 'custom-locked'),
   kase('setup-vs-bot-names', 'vs-name-line', 'vs-detail-line'),
   kase('setup-vs-two-names', 'vs-two-names'),
-  kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow', 'turbo'),
+  kase('tournament-setup', 'default', 'two-players', 'populated', 'long-names', 'setup-flow', 'turbo', 'sets-open', 'input-open', 'input-conflict'),
   kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
   kase('credits', 'default'),
   kase('not-found', 'default'),

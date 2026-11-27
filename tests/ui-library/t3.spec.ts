@@ -227,7 +227,7 @@ test('setup: a valid native input choice is accepted, a conflicting one is rejec
 test('setup: tournament long names stay inside a narrow viewport', async ({ page }) => {
   const frame = await openCase(page, 'tournament-setup', '&viewport=390x844');
   await expect(frame.locator('#m-tour')).toBeVisible();
-  await expect(frame.locator('#m-tour .setup-flow #t-start')).toBeVisible();
+  await expect(frame.locator('#m-tour > .actions #t-start')).toBeVisible();
   const overflow = await frame.locator('html').evaluate(node => node.scrollWidth - node.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
