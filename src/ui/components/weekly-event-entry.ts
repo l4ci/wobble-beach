@@ -57,7 +57,8 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     write('[data-event-difficulty]', t('event.difficulty'));
     for (const level of [0, 1, 2]) {
       const button = q<HTMLButtonElement>(`[data-level="${level}"]`);
-      button.textContent = t(diffKey(level)); button.classList.toggle('on', level === selectedLevel);
+      const label = t(diffKey(level)); if (button.textContent !== label) button.textContent = label;
+      button.classList.toggle('on', level === selectedLevel);
       button.setAttribute('aria-pressed', String(level === selectedLevel));
     }
     for (const action of EVENT_ACTIONS) write(`#weekly-event-${action}`, t(eventActionKey(action)));

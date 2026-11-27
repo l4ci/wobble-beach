@@ -30,6 +30,22 @@ test('weekly event difficulty chips expose the chosen level and keep keyboard fo
   await expect(group.locator('.chip.on')).toHaveCount(1);
 });
 
+test('weekly event keeps a pressed chip label stable across a foreground refresh', async ({ page }) => {
+  const frame = await open(page);
+  const chip = frame.locator('.event-body .chip[value="0"]');
+  await chip.hover();
+  await page.mouse.down();
+  // WebKit can cancel a tap if its pressed text node is replaced before release.
+  const labelKept = await chip.evaluate(el => {
+    const label = el.firstChild;
+    window.__weeklyEventFixture!.refresh();
+    return el.firstChild === label;
+  });
+  await page.mouse.up();
+  expect(labelKept, 'unchanged text survives the pending press').toBe(true);
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('weekly event canonical cases render and verify all declared admission states', async ({ page }) => {
   for (const state of ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch']) {
     await page.goto(`/tools/ui-library/index.html?case=weekly-event-${state}`);
