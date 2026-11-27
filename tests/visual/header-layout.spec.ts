@@ -42,7 +42,7 @@ const screens = [
   // Match setup is a card (#1441): the card scrolls inside #cardwrap, the VS bar heads it and its X is the back control.
   { mode: 'bot', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#c-diff', back: '#m-back' },
   { mode: '2p', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#m-slots .slot:last-child', back: '#m-back' },
-  { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', first: '.row', last: '#t-players .slot:last-child' },
+  { mode: 'tournament', root: '#cardwrap', title: '#t-head', content: '#m-tour', first: '.tour-rules', last: '#t-players .slot:last-child', back: '#t-back' },
 ];
 
 for (const mode of ['bot', '2p', 'tournament']) {
@@ -52,25 +52,22 @@ for (const mode of ['bot', '2p', 'tournament']) {
     await openPlay(page);
     await page.click(`.modebtn[data-mode="${mode}"]`);
     const root = page.locator(mode === 'tournament' ? '#m-tour' : '#m-step2');
-    // Measured against the actual scrolling element: the tournament's .setup-flow (or .setup), the match-setup card itself (#1441).
+    // Both setup cards scroll inside the shared board.
     const scroller = async () => root.evaluate(el => {
-      const flow = el.querySelector<HTMLElement>('.setup-flow');
-      const area = el.id === 'm-step2' ? el as HTMLElement : flow && getComputedStyle(flow).display !== 'contents' ? flow : el.querySelector<HTMLElement>('.setup')!;
+      const area = el as HTMLElement;
       return { height: area.clientHeight, scrollHeight: area.scrollHeight };
     });
     async function revealAndCheck(target: Locator) {
       await target.evaluate(el => {
         const root = el.closest<HTMLElement>('#m-step2,#m-tour')!;
-        const flow = root.querySelector<HTMLElement>('.setup-flow');
-        const area = root.id === 'm-step2' ? root : flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const area = root;
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
         area.scrollTop += control.top - bounds.top - (bounds.height - control.height) / 2;
       });
       await expect.poll(() => target.evaluate(el => {
         window.__tick(1);
         const root = el.closest<HTMLElement>('#m-step2,#m-tour')!;
-        const flow = root.querySelector<HTMLElement>('.setup-flow');
-        const area = root.id === 'm-step2' ? root : flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const area = root;
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
         const back = root.querySelector('.back, .pclose')!.getBoundingClientRect();
         const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
@@ -87,12 +84,17 @@ for (const mode of ['bot', '2p', 'tournament']) {
       expect(geometry.height).toBeGreaterThanOrEqual(120);
       expect(geometry.scrollHeight).toBeGreaterThan(geometry.height);
       const sets = root.locator(mode === 'tournament' ? '#t-sets' : '#c-sets');
-      const optionText = await sets.locator('button:not(.on)').last().innerText();
-      const option = sets.getByRole('button', { name: optionText, exact: true });
-      await revealAndCheck(option);
-      await option.click();
-      await expect(option).toHaveClass(/\bon\b/);
-      const last = root.locator(`${mode === 'tournament' ? '.setup' : ':scope > :is(.sect,.slots)'} button:visible:enabled:not([aria-disabled="true"])`).last();
+      if (mode === 'tournament') {
+        const combo = sets.getByRole('combobox');
+        await revealAndCheck(combo);
+        await combo.click(); await sets.getByRole('option', { name: 'Best of 5', exact: true }).click();
+        await expect(combo).toContainText('Best of 5');
+      } else {
+        const optionText = await sets.locator('button:not(.on)').last().innerText();
+        const option = sets.getByRole('button', { name: optionText, exact: true });
+        await revealAndCheck(option); await option.click(); await expect(option).toHaveClass(/\bon\b/);
+      }
+      const last = root.locator(`${mode === 'tournament' ? '#t-players' : ':scope > :is(.sect,.slots)'} button:visible:enabled:not([aria-disabled="true"])`).last();
       const players = await root.locator('#t-players > .slot:not(.add)').count();
       await revealAndCheck(last);
       // A native click must reach the final control. Sensor choices can legitimately
@@ -105,7 +107,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
       await expect(page.locator('html')).toHaveAttribute('data-short-setup-click', 'received');
       if (mode === 'tournament') await expect(root.locator('#t-players > .slot:not(.add)')).toHaveCount(players + 1);
       // The bottom action is in the same reachable scroll surface, clear of the toolbar.
-      await revealAndCheck(root.locator(mode === 'tournament' ? ':scope .go' : '#m-play').last());
+      await revealAndCheck(root.locator(mode === 'tournament' ? '#t-start' : '#m-play').last());
     }
   });
 }

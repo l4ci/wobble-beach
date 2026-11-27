@@ -38,33 +38,6 @@
   .vs.bot-vs{font-size:clamp(20px,2.3vw,26px);line-height:1.1}
   @media (max-height:600px){.vs.bot-vs + .setup{top:max(26vh,160px)}}
 
-  #m-tour > .setup-flow > .go{left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);width:max-content;max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));box-sizing:border-box;white-space:normal}
-  .setup-flow{display:contents}
-  #m-tour > .setup-flow > .setup{position:relative;inset:auto;min-height:0;padding-top:0}
-  #m-tour > .setup-flow > .setup > :first-child,
-  #m-tour > .setup-flow > .setup .sect:first-child > :first-child{margin-top:0}
-  #m-tour > .setup-flow > .setup > :last-child,
-  #m-tour > .setup-flow > .setup .sect:last-child > :last-child{margin-bottom:0}
-
-
-  /* Below the toolbar, a single scroll surface keeps the complete title,
-     options and start action reachable even when separate fixed bands cannot fit. */
-  @media (max-height:450px){
-    #m-tour:not([hidden]){display:block;padding:0}
-    #m-tour > .setup-flow{
-      position:absolute;inset:max(80px,calc(env(safe-area-inset-top) + 80px)) 0 max(12px,env(safe-area-inset-bottom));
-      display:flex;flex-direction:column;gap:16px;overflow:auto;overscroll-behavior:contain;
-      box-sizing:border-box;padding:6px 0 12px;
-    }
-    #m-tour > .setup-flow > :is(.vs,.setup,.go){flex:none}
-    #m-tour > .setup-flow > .setup{overflow:visible}
-    #m-tour > .setup-flow .slot.add{box-sizing:border-box;align-self:flex-start}
-    #m-tour > .setup-flow > .go{
-      position:static;transform:none;align-self:center;margin:12px 16px 0;
-    }
-    #m-tour > .setup-flow > .go:active{transform:translateY(6px)}
-  }
-
   /* Match setup is a card in #cardwrap (#1441): VS bar, plain rows, footer with Play; the X closes it. */
   #m-step2 .vsbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink)}
   #m-step2 .pl{display:flex;align-items:center;gap:6px;min-width:0;font:700 16px/1.2 Fredoka,sans-serif;color:var(--ink)}
@@ -93,5 +66,22 @@
   #m-step2 #m-input-conflict[hidden]{display:none}
   #m-step2 #m-input-conflict .ic{width:20px;height:20px;margin-top:1px}
 
-/* Native scrolling rounds offsets; keep focused controls clear of the system edge. */
-#m-tour .setup-flow :is(button,input){scroll-margin-bottom:env(safe-area-inset-bottom)}
+/* Tournament setup uses the shared board and player-card factory (#1620). */
+.cardwrap:has(> #m-tour:not([hidden])){width:min(980px,100%)}
+#m-tour .hint{margin:0 0 var(--space-3);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,sans-serif}
+#m-tour .tour-rules{display:grid;grid-template-columns:1fr;gap:0 var(--space-4)}
+#m-tour .row{gap:var(--space-2) var(--space-3)}
+#m-tour .rl{font-size:16px;min-width:100px}
+#m-tour .label{margin:var(--space-3) 0 var(--space-2);font-size:20px}
+#m-tour .slots{display:grid;grid-template-columns:1fr;gap:var(--space-3);margin:var(--space-2) 0 var(--space-4)}
+#m-tour .slot{max-width:none;box-sizing:border-box;padding:12px;border-radius:16px;background:rgba(255,255,255,.55);box-shadow:0 3px 0 var(--ink)}
+#m-tour .slot .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:20px}
+#m-tour .slot .rm{margin:0;align-self:auto;opacity:1;font:700 14px Fredoka,sans-serif;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
+#m-tour .slot.add{min-height:120px;align-self:stretch;font-size:22px}
+#m-tour .actions{justify-content:flex-end}
+@media(min-width:760px){
+  #m-tour .tour-rules{grid-template-columns:1fr 1fr}
+  #m-tour .tour-rules > :nth-child(2){grid-column:1}
+  #m-tour .tour-rules > :nth-child(3){grid-column:2;grid-row:1 / span 2}
+  #m-tour .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

@@ -356,7 +356,6 @@ export const obligations: readonly Obligation[] = [
 
   // --- Tournament setup ---
   at(`${U}tournament-setup.ts`, 'screen:m-tour', 'tournament setup screen', ['default', 'populated', 'long-names', 'setup-flow'], ['tournament-setup']),
-  at(`${U}tournament-setup.ts`, 'control:button#t-back', 'back button', ['default'], ['tournament-setup']),
   at(`${U}tournament-setup.ts`, 'control:button#t-start', 'primary play button', ['default', 'populated'], ['tournament-setup']),
   at(`${U}tournament-setup.ts`, 'control:create:button@renderTourSetup', 'player row button', ['populated'], ['tournament-setup']),
 

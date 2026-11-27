@@ -64,27 +64,17 @@
 
   /* The complete header owns its row; only the remaining content row scrolls.
      Keep the existing viewport anchors, with clearance for the corner controls. */
-  :is(#m-sub,#m-online-status,#m-tour):not([hidden]){
+  :is(#m-sub,#m-online-status):not([hidden]){
     position:absolute;inset:0;display:grid;grid-template-rows:max-content minmax(0,1fr);
     gap:16px;box-sizing:border-box;padding-top:max(9vh,calc(96px + env(safe-area-inset-top)));padding-bottom:calc(4vh + env(safe-area-inset-bottom));
   }
   #m-sub:not([hidden]){padding-top:max(9vh,calc(116px + env(safe-area-inset-top)));padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-  #m-tour:not([hidden]){
-    padding-top:max(7vh,calc(80px + 2.62vw + env(safe-area-inset-top)));
-    padding-bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));
-  }
   #m-online-status > .screentitle{
     position:relative;left:auto;top:auto;justify-self:start;margin-left:5vw;
   }
   #m-sub > .mode-heading{position:relative;left:auto;right:auto;top:auto;margin:0 5vw}
-  #m-tour > .setup-flow > .vs{
-    position:relative;left:auto;right:auto;top:auto;
-    /* A centered -3deg rotation extends half its width below its layout box. */
-    margin-bottom:2.62vw;
-  }
   @media (max-width:700px){
     #m-sub:not([hidden]){padding-top:max(9vh,calc(94px + env(safe-area-inset-top)))}
-    #m-tour:not([hidden]){padding-top:max(10vh,calc(80px + 2.62vw + env(safe-area-inset-top)))}
   }
 
   /* Event banner: one wide button. A tap opens the popup, the match starts there. */

@@ -43,12 +43,22 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
       await fits(picker.getByRole('combobox'));
       continue;
     }
-    console.log(`MEASURE ${id}: options=${await picker.locator('button').count()}`);
-    await expect(picker.locator('button')).toHaveText([lang === 'de' ? '1 Satz' : '1 set', 'Best of 3', 'Best of 5']);
-    for (const button of await picker.locator('button').all()) await fits(button);
-    const bo5 = picker.getByRole('button', { name: 'Best of 5', exact: true });
-    if (info.project.name.includes('mobile')) await bo5.tap(); else await bo5.click();
-    await expect(picker.locator('.on')).toHaveText('Best of 5');
+    if (id === 't-sets') {
+      const combo = picker.getByRole('combobox');
+      await combo.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
+      await fits(combo); await combo.click();
+      await expect(picker.getByRole('option').locator('.dd-txt')).toHaveText([lang === 'de' ? '1 Satz' : '1 set', 'Best of 3', 'Best of 5']);
+      for (const option of await picker.getByRole('option').all()) await fits(option);
+      await picker.getByRole('option', { name: 'Best of 5', exact: true }).click();
+      await expect(combo).toContainText('Best of 5');
+    } else {
+      console.log(`MEASURE ${id}: options=${await picker.locator('button').count()}`);
+      await expect(picker.locator('button')).toHaveText([lang === 'de' ? '1 Satz' : '1 set', 'Best of 3', 'Best of 5']);
+      for (const button of await picker.locator('button').all()) await fits(button);
+      const bo5 = picker.getByRole('button', { name: 'Best of 5', exact: true });
+      if (info.project.name.includes('mobile')) await bo5.tap(); else await bo5.click();
+      await expect(picker.locator('.on')).toHaveText('Best of 5');
+    }
     if (id !== 'ol-sets') await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).setsMode)).toBe(5);
   }
   // The regular and Custom drafts remain separate, including while toggling back.

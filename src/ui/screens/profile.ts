@@ -12,6 +12,7 @@ import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
 import { chips, renderChipLabel, type ChipOption } from '../components/chips';
 import { toggleSwitch } from '../components/toggle-switch';
+import { mountHelpTip } from '../components/help-tip';
 import { tabRow } from '../components/tab-row';
 import { toast } from '../components/toast';
 import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confirm';
@@ -33,8 +34,7 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
         <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select><span class="flag-preview" id="pf-flag" aria-hidden="true"></span></div>
         <div class="row" id="pf-board-headrow" hidden><span class="rl" data-i18n="screens.profile.boardTitle"></span></div>
         <div class="row" id="pf-board-profilerow" hidden><label class="rl" id="l-board-profile" for="pf-board-profile" data-i18n="screens.profile.boardProfile"></label><select id="pf-board-profile"></select></div>
-        <div class="row" id="pf-board-hiddenrow" hidden><span class="rl" id="l-board-hidden" data-i18n="screens.profile.boardHidden"></span><span class="swhost" id="pf-board-hidden"></span></div>
-        <div class="row" id="pf-board-hintrow" hidden><span id="pf-board-hint" data-i18n="screens.profile.boardHiddenHint"></span></div>
+        <div class="row tipped" id="pf-board-hiddenrow" hidden><span class="rl" id="l-board-hidden" data-i18n="screens.profile.boardHidden"></span><span id="pf-board-help"></span><span class="swhost" id="pf-board-hidden"></span></div>
       </div>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="actions">
@@ -156,6 +156,7 @@ export interface ProfilePorts extends AccountPorts {
 /** `close` runs for "Schließen" and Escape on both tabs; it owns the back rules and ends in `handle.close()`. */
 export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () => void): ProfileHandle {
   const el = insertCard(root, PROFILE_DEF.id, HTML);
+  mountHelpTip($('pf-board-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
   const s = ctx.session, a = ctx.actions;
   const accountTab = mountAccountTab($('pf-account'), ctx);
   const accountOn = () => !!ctx.account?.view.enabled;
@@ -214,7 +215,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   function renderBoard(): void {
     const board = ctx.board, view = board?.view();
     const on = !!board && !!view && view.status !== 'off' && s.profiles.length > 0;
-    for (const id of ['pf-board-headrow', 'pf-board-profilerow', 'pf-board-hiddenrow', 'pf-board-hintrow']) $(id).hidden = !on;
+    for (const id of ['pf-board-headrow', 'pf-board-profilerow', 'pf-board-hiddenrow']) $(id).hidden = !on;
     if (!board || !view || !on) return;
     const sel = $<HTMLSelectElement>('pf-board-profile');
     sel.innerHTML = ''; for (const p of s.profiles) sel.add(new Option(p.name, p.id, false, p.id === (view.boardProfileId ?? s.profile?.id)));

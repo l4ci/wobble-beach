@@ -16,12 +16,12 @@ function fakeDom() {
       style: {}, classList: { toggle() {}, contains: () => false },
       addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
       fire: (event: string) => listeners.get(event)?.({ target: {} }),
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, setAttribute() {}, replaceChildren() {}, focus() {},
+      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, setAttribute() {}, replaceChildren() {}, focus() {},
     };
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { getElementById: get, querySelectorAll: () => [], activeElement: null, hidden: false, addEventListener() {} });
+  vi.stubGlobal('document', { getElementById: get, createElement: node, querySelectorAll: () => [], activeElement: null, hidden: false, addEventListener() {} });
   return { get, root: node() as unknown as HTMLElement };
 }
 
