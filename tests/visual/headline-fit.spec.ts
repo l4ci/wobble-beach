@@ -32,8 +32,9 @@ for (const s of screens) {
       const r = await page.locator(s.root).evaluate((root, sc) => {
         const t = root.querySelector(sc.title)!, c = root.querySelector<HTMLElement>(sc.content)!;
         const tb = t.getBoundingClientRect(), cb = c.getBoundingClientRect();
+        const titleText = t.querySelector('h1') ?? t;
         return { font: parseFloat(getComputedStyle(t).fontSize), titleBottom: tb.bottom / innerHeight, contentBottom: cb.bottom,
-          titleFits: t.scrollWidth <= t.clientWidth + 1, overflowX: document.documentElement.scrollWidth > innerWidth };
+          titleFits: titleText.scrollWidth <= titleText.clientWidth + 1, overflowX: document.documentElement.scrollWidth > innerWidth };
       }, s);
       const at = `${s.mode || 'modes'} ${width}x${height}`;
       console.log('HEADLINE', at, JSON.stringify({ font: r.font, headerShare: +r.titleBottom.toFixed(2) }));
