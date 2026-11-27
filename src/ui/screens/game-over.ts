@@ -107,7 +107,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
       left.className = 'left';
       for (const b of gameOverButtons(mode)) {
         const btn = document.createElement('button');
-        btn.id = b.id; btn.type = 'button'; btn.textContent = b.label; btn.className = b.primary ? 'primary big' : '';
+        btn.id = b.id; btn.type = 'button'; btn.textContent = b.label; btn.className = b.primary ? 'primary' : ''; // standard footer size, as on the pause board (#1578)
         btn.addEventListener('click', act[b.id]);
         if (b.primary) primary.push(btn); else left.append(btn);
       }

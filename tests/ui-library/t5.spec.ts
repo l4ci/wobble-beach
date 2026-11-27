@@ -242,3 +242,27 @@ test('beach sheet verifies still finds and every hermit, clam and starfish state
   await page.screenshot({ path: test.info().outputPath('beach-sheet.png'), fullPage: true });
   await expect(page.locator('#diagnostics')).toHaveText('');
 });
+
+// #1578: the game over footer buttons are standard board buttons. The board sits outside #menu, so a missing font
+// scope or an extra size class shows up only here; the pause footer is the reference (secondary danger + primary).
+// One state per frame: the frame runs only that state's act, so the board shows exactly that mode. Layout height
+// (`offsetHeight`), not the bounding box: the pause panel's open transform scales the box while it settles.
+async function buttonBoxes(page: Page, id: string, state: string, selectors: readonly string[]) {
+  await page.goto(`/tools/ui-library/frame.html?case=${id}&state=${state}`);
+  return Promise.all(selectors.map(async selector => {
+    const button = page.locator(selector);
+    await expect(button).toBeVisible();
+    return button.evaluate((el: HTMLElement) => {
+      const s = getComputedStyle(el);
+      return { fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, lineHeight: s.lineHeight, minHeight: s.minHeight, padding: s.padding, height: el.offsetHeight };
+    });
+  }));
+}
+test('game over: Exit and the primary button match the pause footer buttons in font, size and padding', async ({ page }) => {
+  const [secondary, primary] = await buttonBoxes(page, 'pause-actions', 'resume', ['#p-main', '#p-resume']);
+  expect(primary).toEqual(secondary);
+  for (const [mode, ids] of [['bot', ['#go-exit', '#go-new']], ['2p', ['#go-exit', '#go-new']], ['tournament', ['#go-plan']]] as const) {
+    const boxes = await buttonBoxes(page, 'game-over-buttons', mode, ids);
+    ids.forEach((id, i) => expect(boxes[i], `${mode} ${id}`).toEqual(id === '#go-exit' ? secondary : primary));
+  }
+});
