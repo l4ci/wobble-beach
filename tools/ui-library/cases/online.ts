@@ -129,8 +129,9 @@ const rankedCase = status('online-status-ranked', 'Online status · Ranked searc
 
 // ---------------------------------------------------------------- Overlays (over the canvas)
 async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions, which: readonly ('pause' | 'end' | 'bar')[]): Promise<void> {
-  const [pauseMod, endMod, barMod, svc] = await Promise.all([
-    import('../../../src/ui/screens/online-pause'), import('../../../src/ui/screens/online-end'), import('../../../src/ui/screens/online-quick-bar'), serviceModel(fixture, options),
+  const [pauseMod, endMod, barMod, cardMod, svc] = await Promise.all([
+    import('../../../src/ui/screens/online-pause'), import('../../../src/ui/screens/online-end'), import('../../../src/ui/screens/online-quick-bar'),
+    import('../../../src/ui/screens/pause'), serviceModel(fixture, options),
   ]);
   const handles = [
     ...(which.includes('pause') ? [pauseMod.mountOnlinePause(svc.ctx)] : []), ...(which.includes('end') ? [endMod.mountOnlineEnd(svc.ctx)] : []),
@@ -138,6 +139,13 @@ async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], optio
   ];
   // During a match the production menu layer carries `.hidden`; without it #menu would sit over the overlay buttons.
   menuRoot().classList.add('hidden');
+  // The player's own pause card (#1621): a local online pause always opens it (game/session.ts pauseGame). Mounted behind the
+  // hidden menu layer; `card(true)` opens it as the app does, so the online pause shows as today's note beside it, not as a board.
+  if (which.includes('pause')) {
+    const pauseCard = cardMod.mountPause(menuRoot(), svc.ctx);
+    svc.ctx.router.register(pauseCard.def, pauseCard.el);
+    handles.push(pauseCard);
+  }
   const render = (): void => handles.forEach(handle => handle.render());
   svc.setRender(render);
   render();
@@ -153,20 +161,35 @@ const overlay = (id: string, title: string, description: string, which: readonly
   capabilities: 'Real overlay factories mounted over the frozen noon backdrop; overlays have no router screen.', mount: fixture => mountOverlays(fixture, options, which),
 });
 const phase = (phaseName: string, rest: Record<string, unknown> = {}) => setConn({ phase: 'idle' }, { phase: phaseName, ...rest });
+/** Opens or closes the player's own pause card over the match, with the body class app/settings-ui.ts sets beside it. */
+const card = (open: boolean) => (): void => {
+  const { ctx, render } = cur();
+  if (open) ctx.router.show('m-pause');
+  menuRoot().classList.toggle('hidden', !open);
+  document.body.classList.toggle('pause-online-note', open);
+  render();
+};
+const both = (...acts: (() => void)[]) => (): void => acts.forEach(a => a());
+const ribbon = (id: TextKey) => ({ selector: '#online-pause-title', text: key(id) });
+const withCard = 'body:has(#menu:not(.hidden) #m-pause:not([hidden])) #online-pause:not([hidden])';
 const base = { sessionMode: 'online' as const };
 const overlayCases: LibraryCase[] = [
-  overlay('online-match-phases', 'Online match · every OnlineView phase', 'idle and playing show nothing; paused-local, paused-remote and reconnecting show the note; ended shows the end overlay.', ['pause', 'end'], base,
+  overlay('online-match-phases', 'Online match · every OnlineView phase', 'idle and playing show nothing; paused-remote and reconnecting show the board over the dim with the state in its ribbon; paused-local opens the player\'s own pause card, so the note keeps its corner beside it (no second board); ended shows the end overlay.', ['pause', 'end'], base,
      [
       { state: 'idle', selector: '#online-pause[hidden]', act: phase('idle') }, { state: 'idle', selector: '#online-end[hidden]' },
       { state: 'playing', selector: '#online-pause[hidden]', act: phase('playing') }, { state: 'playing', selector: '#online-end[hidden]' },
-      { state: 'paused-local', selector: '#op-note', text: key('online.pause.local'), act: phase('paused-local', { pauseLeft: 45 }) },
-      { state: 'paused-remote', selector: '#op-note', text: key('online.pause.menu'), act: phase('paused-remote', { pauseRemote: 'menu', pauseLeft: 45 }) },
+      { state: 'paused-local', selector: '#op-note', text: key('online.pause.local'), act: both(phase('paused-local', { pauseLeft: 45 }), card(true)) },
+      { state: 'paused-local', selector: withCard },
+      { state: 'paused-remote', selector: '#op-note', text: key('online.pause.menu'), act: both(card(false), phase('paused-remote', { pauseRemote: 'menu', pauseLeft: 45 })) },
+      { state: 'paused-remote', ...ribbon('online.pause.title.remote') },
       { state: 'reconnecting', selector: '#op-note', text: key('online.pause.reconnecting', { n: 12 }), act: phase('reconnecting', { reconnectLeft: 12 }) },
+      { state: 'reconnecting', ...ribbon('online.pause.title.reconnecting') },
       { state: 'ended', selector: '#online-end:not([hidden])', act: phase('ended') },
     ], 'online-pause.ts'),
   overlay('online-pause-remote', 'Online pause · remote reason, held and end', 'The other side paused from the menu or by losing focus; both paused holds the countdown; an eligible pause can be ended.', ['pause'],
     { ...base, online: { phase: 'paused-remote', pauseRemote: 'menu', pauseLeft: 45, canEndPause: true } }, [
       { state: 'menu', selector: '#op-note', text: key('online.pause.menu') },
+      { state: 'menu', ...ribbon('online.pause.title.remote') },
       { state: 'focus', selector: '#op-note', text: key('online.pause.focus'), act: () => patchOnline({ pauseRemote: 'focus' }) },
       { state: 'held', selector: '#op-note', text: key('online.pause.held', { n: 45 }), act: () => patchOnline({ pauseHeld: true }) },
       { state: 'can-end', selector: '#op-end:not([hidden]):not(:disabled)' },
@@ -211,12 +234,14 @@ const afkOverlays: LibraryCase[] = [
     { ...base, online: { phase: 'playing', afk: [afkSide(true, 20), afkSide(false, 0)] } }, [
       { state: 'self', selector: '#op-afk:not([hidden]) #op-afk-text', text: key('online.afk.self') },
       { state: 'self', selector: '#op-afk-count', text: key('online.afk.count', { n: 20 }) },
+      { state: 'self', ...ribbon('online.pause.title.afk') },
       { state: 'other', selector: '#op-afk-text', text: key('online.afk.other', { name: 'Bo' }), act: afk(false, true) },
       { state: 'both', selector: '#op-afk-text', text: key('online.afk.self'), act: afk(true, true) },
       { state: 'both', selector: '#op-afk-text', text: key('online.afk.other', { name: 'Bo' }) },
-      { state: 'paused-owned', selector: '#op-afk:not([hidden])', act: afk(true, false, { phase: 'paused-local', pauseLeft: 45 }) },
+      { state: 'paused-owned', selector: '#op-afk:not([hidden])', act: both(afk(true, false, { phase: 'paused-local', pauseLeft: 45 }), card(true)) },
+      { state: 'paused-owned', selector: withCard },
       { state: 'paused-owned', selector: '#op-note', text: key('online.pause.local') },
-      { state: 'hidden', selector: '#op-afk[hidden]', act: afk(false, false) },
+      { state: 'hidden', selector: '#op-afk[hidden]', act: both(card(false), afk(false, false)) },
     ], 'online-pause.ts'),
   overlay('online-end-afk', 'Online end · agreed AFK result', 'The end overlay after an inactivity end: a scored win or loss with the agreed sets and points, and the two unscored endings (nothing played, simultaneous).', ['end'],
     { ...base, online: { phase: 'ended', connectionAlive: true, afkEnd: { kind: 'scored', winner: 0, basis: 'sets', sets: [2, 0], score: [15, 8] } } },
