@@ -37,9 +37,11 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.go, .plist button, .slot.add', reason: 'display-type call-to-action and pause-list buttons (Luckiest Guy, 24 to 38px): not drawn in the mockup, maintainer decision pending' },
 ];
 
-/** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply. */
-export const OWN_HEIGHT: readonly { selector: string; height: number; reason: string }[] = [
+/** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply.
+ *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport. */
+export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; reason: string }[] = [
   { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
+  { selector: '#m-quests-screen .quest-list button', height: 'ctl-h', reason: 'quest lines (#1575): from 1280px the help and claim buttons grow with the line, 32px times 1.3 at 1280px up to 1.6 at 1920px; 32px below 1280px' },
 ];
 
 /** Ancestors that scale or rotate the screen. They are laid flat before measuring and their scale is annotated; any other transformed ancestor fails the walk. */
@@ -110,6 +112,19 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
       for (let n = walker.nextNode(); n; n = walker.nextNode()) { const px = parseFloat(getComputedStyle(n.parentElement!).fontSize); if (n.textContent?.trim() && visible(n.parentElement!) && px > 0) size = Math.min(size, px); }  // font-size 0 is the close X's accessible name, not drawn text
       return Number.isFinite(size) ? size : 99;  // icon-only controls have no text
     };
+    /** The `--ctl-h` in effect at a control, measured with a probe because a scaled value is a calc. */
+    const ctlHeight = (el: Element): number => {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;visibility:hidden;width:0;height:var(--ctl-h)';
+      el.parentElement!.append(probe);
+      const h = probe.getBoundingClientRect().height;
+      probe.remove();
+      return h;
+    };
+    const expectedHeight = (el: Element): number => {
+      const own = ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight;
+      return own === 'ctl-h' ? ctlHeight(el) : own;
+    };
     const skipped: string[] = [];
     const boxes: Box[] = [];
     for (const el of document.querySelectorAll(controls)) {
@@ -129,7 +144,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
         return copy.clientWidth <= 0 || copy.clientHeight <= 0 || copy.scrollWidth > copy.clientWidth + 1 || copy.scrollHeight > copy.clientHeight + 1
           || c.top < r.top - 1 || c.bottom > r.bottom + 1;
       });
-      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: r.height, x, y: r.y, w, h: r.height, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight });
+      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: r.height, x, y: r.y, w, h: r.height, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: expectedHeight(el) });
     }
     return { boxes, skipped: [...skipped, ...stageScales.map(x => `stage laid flat: ${x}`)] };
   }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), ownHeight: OWN_HEIGHT.map(o => ({ selector: o.selector, height: o.height })), controlHeight: CONTROL_HEIGHT, stages: TRANSFORMED_STAGES.map(s => s.selector), popupSelector: POPUP_CONTROL });
