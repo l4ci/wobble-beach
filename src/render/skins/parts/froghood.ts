@@ -18,6 +18,7 @@ export const froghood: SkinPart = {
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
+    ctx.translate(0, 4);
     const fill = tintFill(ctx, f.tint, FILL, [-27, -21, 27, 15]);
     // Glubschaugen hinter der Kuppel
     for (const [x, y, r] of EYES) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fillStroke(ctx, fill, edge); }

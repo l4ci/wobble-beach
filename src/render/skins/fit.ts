@@ -33,12 +33,15 @@ export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: 
 export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
 
 /** Verständliche Meldungen, wenn `drawn` den Rahmen verlässt; leer = passt. `drawn === null`: Teil zeichnet nichts. */
-export function fitViolations(drawn: Box | null, frame: Box, tol = 1): string[] {
+export function fitViolations(drawn: Box | null, frame: Box, tol = 1, part?: string): string[] {
   if (!drawn) return ['Teil zeichnet nichts (leere Fläche am Anker)'];
   const out: string[] = [];
   const over = (side: string, px: number) => { if (px > tol) out.push(`ragt ${Math.round(px * 10) / 10} px über den Slot-Rahmen nach ${side}`); };
   over('links', frame.x0 - drawn.x0); over('rechts', drawn.x1 - frame.x1);
-  over('oben', frame.y0 - drawn.y0); over('unten', drawn.y1 - frame.y1);
+  // #1573 decision 7199356119 (2026-11-26): aviatorcap may sit at +3.
+  // Only its canonical head frame gets 1 extra bottom px; preview crops stay unchanged.
+  const bottomAllowance = part === 'aviatorcap' && frame === SLOT_FRAMES['head-top'] ? 1 : 0;
+  over('oben', frame.y0 - drawn.y0); over('unten', drawn.y1 - frame.y1 - bottomAllowance);
   return out;
 }
 

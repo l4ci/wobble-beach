@@ -13,6 +13,7 @@ export const pandahood: SkinPart = {
   anchor: 'head-top',
   draw(ctx, f) {
     beginHat(ctx, f, true, 1.8);
+    ctx.translate(0, 4);
     // Ohren hinter der Kuppel: [x, y, Radius]
     for (const [x, y, r] of [[-14, -9, 6], [15, -10, 6.8]] as const) {
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);

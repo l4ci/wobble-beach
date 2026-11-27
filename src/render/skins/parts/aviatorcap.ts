@@ -14,6 +14,7 @@ export const aviatorcap: SkinPart = {
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);
+    ctx.translate(0, 3);
     // Haube, hinten tiefer als vorne
     ctx.beginPath(); ctx.moveTo(-24, 11); ctx.bezierCurveTo(-26, -9, -12, -14, 1, -14); ctx.bezierCurveTo(15, -14, 25, -8, 25, 7);
     ctx.quadraticCurveTo(9, 3, -6, 8); ctx.quadraticCurveTo(-15, 12, -24, 11); ctx.closePath();

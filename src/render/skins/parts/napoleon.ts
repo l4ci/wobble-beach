@@ -10,6 +10,7 @@ export const napoleon: SkinPart = {
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);
+    ctx.translate(0, 4);
     ctx.beginPath(); ctx.moveTo(-36, 10); ctx.bezierCurveTo(-30, -6, -14, -19, 0, -17); ctx.bezierCurveTo(14, -19, 30, -6, 36, 10);
     ctx.quadraticCurveTo(0, -2, -36, 10); ctx.closePath();
     fillStroke(ctx, fill, edge);

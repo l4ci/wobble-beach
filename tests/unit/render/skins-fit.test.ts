@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitFrameFor, fitViolations } from '../../../src/render/skins/fit';
+import { fitFrameFor, fitViolations, SLOT_FRAMES } from '../../../src/render/skins/fit';
 import { PARTS } from '../../../src/render/skins/registry';
 import { ITEMS } from '../../../src/data/items';
 
@@ -36,5 +36,29 @@ it('allows the full Santa beard without relaxing the moustache frame', () => {
   expect(fitViolations(fullBeard, fitFrameFor('santabeard', 'mouth'))).toEqual([]);
   for (const moustache of ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu']) {
     expect(fitViolations(fullBeard, fitFrameFor(moustache, 'mouth'))).not.toEqual([]);
+  }
+});
+
+it('allows aviatorcap at +3 but still rejects +4, without relaxing other head frames', () => {
+  const slot = SLOT_FRAMES['head-top'];
+  expect(slot).toEqual({ x0: -48, y0: -42, x1: 48, y1: 18 });
+  // Keep the preview envelope unchanged; its identity also controls thumbnail crops.
+  expect(fitFrameFor('aviatorcap', 'head-top')).toBe(slot);
+  // Main's drawn bottom is y=17: +3 reaches 20, +4 reaches 21.
+  const lowered = { x0: -25, y0: -12, x1: 26, y1: 20 };
+  expect(fitViolations(lowered, slot)).toEqual(['ragt 2 px über den Slot-Rahmen nach unten']);
+  expect(fitViolations(lowered, slot, 1, 'aviatorcap')).toEqual([]);
+  expect(fitViolations({ ...lowered, y1: 21 }, slot, 1, 'aviatorcap')).toEqual([
+    'ragt 2 px über den Slot-Rahmen nach unten',
+  ]);
+  for (const [id, part] of Object.entries(PARTS)) {
+    if (id === 'aviatorcap') continue;
+    const frame = fitFrameFor(id, part.anchor);
+    expect(fitViolations(lowered, frame, 1, id), id).toEqual(fitViolations(lowered, frame));
+  }
+  // The allowance cannot leak to another frame or another edge.
+  expect(fitViolations(lowered, { ...slot }, 1, 'aviatorcap')).not.toEqual([]);
+  for (const overflow of [{ x0: -50 }, { x1: 50 }, { y0: -44 }]) {
+    expect(fitViolations({ ...lowered, ...overflow }, slot, 1, 'aviatorcap')).toHaveLength(1);
   }
 });
