@@ -9,7 +9,7 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
   id: `weekly-event-${state}`, title: `Weekly event · ${state}`, group: 'Screens',
   description: 'Canonical event banner with its popup open (rules, difficulty, status line, start buttons) and fixture action ports. Bot play never needs an online capability.',
   sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'mountWeeklyEventEntry' }, { file: 'src/ui/screens/mode-select.ts', symbol: 'mountModeSelect' }],
-  owners: ['m-sub'], states: [state],
+  owners: ['m-sub'], states: state === 'supported' ? [state, 'difficulty-0', 'difficulty-1', 'difficulty-2'] : [state],
   capabilities: 'Frozen global UTC schedule, real expandable rules and actions; no profile or quest services.',
   obligations: ['Running-match and online lifecycle status belong to integration fixtures; this case proves event admission controls only.'],
   expectations: [
@@ -20,6 +20,10 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
     { state, selector: '[data-event-rules]', text: () => t('event.format') },
     { state, selector: ['unsupported', 'error', 'probing', 'mismatch'].includes(state) ? '#weekly-event-quick:disabled' : '#weekly-event-quick:enabled' },
     ...(['unsupported', 'error'].includes(state) ? [{ state, selector: '[data-event-status]', text: () => t('event.unavailable') }] : []),
+    ...(state === 'supported' ? [0, 1, 2].map(level => ({
+      state: `difficulty-${level}`, selector: `.event-body .chip.on[value="${level}"][aria-pressed="true"]`,
+      act: () => document.querySelector<HTMLButtonElement>(`.event-body .chip[value="${level}"]`)!.click(),
+    })) : []),
   ],
   async mount(fixture) {
     const { mountModeSelect } = await import('../../../src/ui/screens/mode-select');
