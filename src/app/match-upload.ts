@@ -1,0 +1,44 @@
+import type { MatchSubmission, MatchVerdict, TournamentRegistrationReply } from '@wobble/shared/protocol';
+import type { InputLog } from '../sim/replay';
+import { encodeInputBody } from '../storage/input-body';
+import type { Reply } from './online/match-ticket';
+
+/**
+ * The one reading of a match-log upload reply (#1601), for the online seat (`online/match-ticket.ts`), the local tickets
+ * (`local-tickets.ts`) and the result queue (`result-queue.ts`). Each caller keeps its own policy per outcome:
+ * - `booked`: the server accepted the log (200 accepted).
+ * - `stored`: the server holds a log of this ticket and the verdict is still to come: 202 pending, or 409 `ticket-used`
+ *   (an earlier send was stored). The seat and the queue read the ticket's status for the verdict; the local tickets read
+ *   nothing more.
+ * - `transient`: the server never took the log: no reply (status 0, signed out included), busy (429) or failing (5xx). A
+ *   later send may land: the seat and the local tickets hand it to the result queue, the queue keeps it.
+ * - `final`: no later send can change it: a rejected verdict, void, expired, unjoined, not found, a bad reply or any other
+ *   refusal.
+ */
+export type UploadOutcome = 'booked' | 'stored' | 'transient' | 'final';
+
+/** No reply (status 0), busy (429) or failing (5xx): the server did not take the request, a later one may succeed. */
+const transientStatus = (status: number): boolean => status === 0 || status === 429 || status >= 500;
+
+export function uploadOutcome(r: Reply<MatchVerdict>): UploadOutcome {
+  if (r.ok) return r.body.status === 'accepted' ? 'booked' : r.body.status === 'pending' ? 'stored' : 'final';
+  if (r.error === 'ticket-used') return 'stored';
+  return transientStatus(r.status) ? 'transient' : 'final';
+}
+
+/**
+ * A tournament podium registration reply (#1346 AC-7). Unlike an upload, a 409 is `transient`: the server answers 409
+ * `unsettled` while a ticket of the bracket still waits for its verdict, so a later try can book it (f49ca69b7; the client
+ * contract in `TicketClient.register`). `booked` covers 200 booked and 200 already.
+ */
+export type RegistrationOutcome = 'booked' | 'transient' | 'final';
+
+export function registrationOutcome(r: Reply<TournamentRegistrationReply>): RegistrationOutcome {
+  if (r.ok) return 'booked';
+  return r.status === 409 || transientStatus(r.status) ? 'transient' : 'final';
+}
+
+/** The upload body of a finished match: the frame count, the encoded frames and the checksum as an unsigned 32-bit number. */
+export function matchSubmission(end: { frames: InputLog['frames']; checksum: number }): MatchSubmission {
+  return { length: end.frames.length, body: encodeInputBody(end.frames), checksum: end.checksum >>> 0 };
+}

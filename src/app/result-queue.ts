@@ -1,6 +1,7 @@
 import { readResultQueue, writeResultQueue, type QueuedResult } from '../storage/account-economy';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { TicketClient } from './online/match-ticket';
+import { uploadOutcome, type UploadOutcome } from './match-upload';
 
 /** Match results the server has not taken yet (#1346 T4): a finished match whose upload failed is sent later, from here. */
 export interface ResultQueue {
@@ -39,6 +40,8 @@ export const MAX_QUEUE_BYTES = 2_000_000;
 
 /** What one entry did in one pass: gone for good (booked or not), moved to `pending`, or left as it is. */
 type Step = 'booked' | 'dropped' | 'pending' | 'keep';
+/** The queue's step per upload outcome (`match-upload.ts`): a transient failure waits for the next pass, a final one is gone. */
+const QUEUE_STEP: Record<UploadOutcome, Step> = { booked: 'booked', stored: 'pending', transient: 'keep', final: 'dropped' };
 
 export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   const { kv, client } = deps;
@@ -46,13 +49,9 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   const same = (a: QueuedResult, b: QueuedResult): boolean => a.accountId === b.accountId && a.ticketId === b.ticketId;
   const mine = (e: QueuedResult): boolean => e.accountId === deps.account();
 
-  /** A queued entry: send the log. */
+  /** A queued entry: send the log. A stored log (pending, or `ticket-used`) leaves only its verdict to read. */
   async function submit(e: QueuedResult): Promise<Step> {
-    const r = await client.submit(e.ticketId, e.submission);
-    if (r.ok) return r.body.status === 'accepted' ? 'booked' : r.body.status === 'pending' ? 'pending' : 'dropped';
-    if (r.error === 'ticket-used') return 'pending';   // an earlier send was stored: only the verdict is left to read
-    if (r.status === 0 || r.status >= 500 || r.status === 429) return 'keep';
-    return 'dropped';   // expired, void, closed, not found or any other refusal: no later try can change it
+    return QUEUE_STEP[uploadOutcome(await client.submit(e.ticketId, e.submission))];
   }
   /** A pending entry: the log is stored, read how the ticket closed. */
   async function read(e: QueuedResult): Promise<Step> {

@@ -17,6 +17,7 @@ const core = {
   host: { S: createAppState({ createFxState, rng: seededRng(1) }).session, accountCloud: null, inIdleMenu: () => true, replayService },
   persistence: { saveSettings: async () => ({ ok: true }) },
   boardHook: { run: null },
+  connectServer: vi.fn(),
 } as unknown as AppCore;
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });

@@ -4,10 +4,10 @@ import {
 } from '@wobble/shared/protocol';
 import { CHECKPOINT_STRIDES } from '../../config/net';
 import { createMatchChain } from '../../net/match-chain';
-import { encodeInputBody } from '../../storage/input-body';
 import type { InputFrame } from '../../sim/types';
 import type { InputLog } from '../../sim/replay';
 import type { AccountRequests } from '../account-request';
+import { matchSubmission, uploadOutcome } from '../match-upload';
 import type { OnlineRating } from '../../config/online-view';
 
 /**
@@ -185,7 +185,7 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
 
   async function upload(end: SeatEnd): Promise<void> {
     if (!open() || end.frames.length === 0) return;
-    const body: MatchSubmission = { length: end.frames.length, body: encodeInputBody(end.frames), checksum: end.checksum >>> 0 };
+    const body = matchSubmission(end);
     let network = 0, busy = 0;
     for (;;) {
       const reply = await client.submit(id, body);
@@ -198,17 +198,17 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
       }
       if (reply.status === 0 && reply.error === 'network' && network++ < NETWORK_RETRIES) { await wait(NETWORK_RETRY_MS); continue; }
       if ((reply.status === 503 || reply.status === 429) && busy++ < BUSY_RETRIES) { await wait(reply.retryAfterMs ?? NETWORK_RETRY_MS); continue; }
+      const outcome = uploadOutcome(reply);
+      if (outcome === 'stored') return;   // `ticket-used`: this seat's log is stored already, the reads tell the verdict
       switch (reply.error) {
         case 'ticket-void': close('closed', `match ticket ${id}: void (${reply.reason ?? 'unknown'})`, true, UNRATED); return;
         case 'ticket-expired': close('closed', `match ticket ${id}: expired`, true, UNRATED); return;
         case 'ticket-unjoined': close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true, UNRATED); return;
-        case 'ticket-used': return;   // this seat's log is stored already: the reads tell the verdict
-        default:
-          log.warn(`match ticket ${id}: log upload failed (${reply.error ?? reply.status})`);
-          // The server never took the log (no network, or busy past the retries): the result queue sends it later (#1346).
-          if (reply.status === 0 || reply.status === 429 || reply.status >= 500) deps.onUnsent?.(body);
-          return;
       }
+      log.warn(`match ticket ${id}: log upload failed (${reply.error ?? reply.status})`);
+      // The server never took the log (no network, or busy past the retries): the result queue sends it later (#1346).
+      if (outcome === 'transient') deps.onUnsent?.(body);
+      return;
     }
   }
 
