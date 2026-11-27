@@ -111,9 +111,9 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         await page.evaluate(() => document.fonts.ready);
         await finishAnimations(page);
         const root = page.locator(screen === 'tournament' ? '#m-tour' : '#m-step2');
-        // Match setup is a card that scrolls itself (#1441); the tournament scrolls its .setup-flow.
-        await root.locator(screen === 'tournament' ? '.setup button:visible:enabled' : ':scope > .sect button:visible:enabled').first().evaluate(el => {
-          const area = el.closest<HTMLElement>('#m-step2, .setup-flow')!;
+        // Both setup screens scroll their own card inside the board.
+        await root.locator(screen === 'tournament' ? '.tour-rules button:visible:enabled' : ':scope > .sect button:visible:enabled').first().evaluate(el => {
+          const area = el.closest<HTMLElement>('#m-step2, #m-tour')!;
           area.scrollTop += (el.closest('.row') ?? el).getBoundingClientRect().top - area.getBoundingClientRect().top - 8;
         });
       }

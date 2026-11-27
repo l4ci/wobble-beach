@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { screensWhere } from '../config/screens';
+import { screensWhere, type ScreenId } from '../config/screens';
 import type { AppState } from '../game/state';
 import type { ScreenRouter } from '../ui/router';
 import { replay } from '../ui/dom';
@@ -24,7 +24,7 @@ interface SettingsUiDeps {
   settings: SettingsHandle;
   mainMenu: ScreenHandle;
   onlineStatus: ScreenHandle;
-  matchSetup: ScreenHandle;
+  renderScreen(screen: ScreenId): void;
   tournament: TournamentOverlayHandle;
   onlinePause: ScreenHandle;
   controls: { update(state: { visible: boolean; disabled?: boolean; disabledReason?: string }): void };
@@ -52,9 +52,8 @@ export function createSettingsUi(d: SettingsUiDeps) {
     restore: target => {
       if (target.kind === 'screen') {
         d.menu.showContainer(); d.router.show(target.screen);
-        if (target.screen === 'm-online-status') d.onlineStatus.render();
         title();
-        if (target.screen === 'm-step2') d.matchSetup.render();   // a card: its render writes the ribbon title back
+        d.renderScreen(target.screen);   // each returning screen restores its own current-language title
         const screen = doc.getElementById(target.screen);
         if (screen) replay(screen, true);
       } else if (target.kind === 'tournament') {

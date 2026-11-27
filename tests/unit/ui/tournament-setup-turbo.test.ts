@@ -1,3 +1,4 @@
+vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown() {} }));
 import { afterEach, expect, it, vi } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import { createFxState } from '../../../src/fx/state';

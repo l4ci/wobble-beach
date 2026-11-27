@@ -4,7 +4,11 @@ import { icon } from './icon';
 
 /** `icon` is a decorative drawing before the name, in the control and in the option row (#1204); the name stays the accessible text. */
 export interface DropdownOption<T> { value: T; label: string; disabled?: boolean; icon?: ChipOption<T>['icon'] }
-export interface DropdownOptions { labelledBy?: string; ariaLabel?: string; disabled?: boolean }
+export interface DropdownOptions {
+  labelledBy?: string; ariaLabel?: string; disabled?: boolean;
+  /** Permission-gated owners save and redraw after resolution themselves. */
+  afterPick?: boolean;
+}
 
 const MARGIN = 8;
 let uid = 0;
@@ -148,7 +152,7 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   }
   function pick(i: number): void {
     close(true);
-    mark(i); onPick(options[i].value); runAfterPick(el);
+    mark(i); onPick(options[i].value); if (opts.afterPick !== false) runAfterPick(el);
   }
   b.addEventListener('click', () => { if (isOpen()) close(true); else open(); });
   b.addEventListener('keyup', (e: KeyboardEvent) => { if (e.key === ' ') e.preventDefault(); });   // no native click after a Space handled on keydown
