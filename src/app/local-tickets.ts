@@ -94,7 +94,7 @@ interface Taken { account: string | null; profiles: SideProfiles; expiresAt: num
 export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const { client, log } = deps;
   const timers: SeatTimers = deps.timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
-  // Any failure backs off (`LOCAL_BACKOFF`): the player loses nothing, the server gets a rest.
+  // Any failure backs off (`LOCAL_BACKOFF`): the server gets a rest. With a live economy the start meanwhile pays nothing.
   const issuer = client ? createTicketIssuer({ client, now: deps.now, timers, deadlineMs: deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS, backsOff: LOCAL_BACKOFF }) : null;
   let spare: Spare | null = null, fetching = false, wasOffline = false;
   const taken = new Map<string, Taken>();
