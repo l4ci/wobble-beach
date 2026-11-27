@@ -8,3 +8,5 @@
 
 summary{min-height:40px;cursor:pointer}
 #coverage-summary,#coverage{font-variant-numeric:tabular-nums}
+/* Keep long option labels from widening the toolbar and moving the preview. */
+#viewport{width:28rem}
