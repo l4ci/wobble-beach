@@ -1,3 +1,5 @@
+import { decl } from './foundations.decl';
+export { order } from './foundations.decl';
 import type { FixtureContext, LibraryCase, SourceRef } from '../types';
 import { specimen } from '../scaffold';
 import { MODE_ICON_IDS, modeIcon } from '../../../src/ui/components/mode-icons';
@@ -20,15 +22,15 @@ async function creditsCrop(fixture: FixtureContext): Promise<HTMLElement> {
 }
 const html = (root: HTMLElement, markup: string) => { const host = document.createElement('div'); host.innerHTML = markup; root.append(...host.children); };
 
-const foundation = (family: string, rest: Omit<LibraryCase, 'id' | 'group' | 'owners'> & { owners?: readonly string[] }): LibraryCase =>
-  ({ id: `foundation-${family}`, group: 'Foundations', owners: ['global'], presentation: 'atom', ...rest });
+const foundation = (family: string, rest: Omit<LibraryCase, 'id' | 'states' | 'group' | 'owners'> & { owners?: readonly string[] }): LibraryCase =>
+  ({ ...decl(`foundation-${family}`), group: 'Foundations', owners: ['global'], presentation: 'atom', ...rest });
 
 export const foundations: LibraryCase[] = [
   foundation('headings', {
     title: 'Headings · page title, display head, section label, credits headings',
     description: 'Existing heading styles. The page title and class specimens use the production stylesheet; the Credits headings are a live crop of the real screen.',
     sources: [style('typography.css', '.head, .ptitle, .label'), creditsSource],
-    states: ['page-title', 'display-head', 'section-label', 'credits-live'],
+
     capabilities: 'Production CSS; DOM only. Class specimens are not the owning compositions.',
     obligations: [LATER.menus, LATER.chrome],
     expectations: [
@@ -45,7 +47,7 @@ export const foundations: LibraryCase[] = [
     title: 'Body and auxiliary text · row labels, paragraphs',
     description: 'Row labels (.rl) with the production row layout and the real Credits paragraphs.',
     sources: [style('controls.css', '.rl'), creditsSource],
-    states: ['row-label', 'body-paragraph'],
+
     capabilities: 'Production CSS and i18n; DOM only.',
     obligations: [LATER.menus, LATER.accounts, 'Canvas text that copies DOM text is not exercised here.'],
     expectations: [{ state: 'row-label', selector: '#library-specimen .rl' }, { state: 'body-paragraph', selector: '#m-credits p' }],
@@ -59,7 +61,7 @@ export const foundations: LibraryCase[] = [
     title: 'Links · external anchors in the Credits screen',
     description: 'Real anchors from the production Credits copy, with native keyboard focus. External navigation is denied by the fixture.',
     sources: [creditsSource, { file: 'src/i18n/lang/de/screens.ts', symbol: 'screens.credits.tribute' }],
-    states: ['external-anchor', 'keyboard-focus'],
+
     capabilities: 'Native focus (actual focus is asserted by the browser spec); external navigation is blocked by the frame adapter.',
     obligations: [LATER.accounts, 'Share and copy affordances and their clipboard outcomes are shown by the replay share cases; clipboard writes stay denied.'],
     expectations: [
@@ -72,7 +74,7 @@ export const foundations: LibraryCase[] = [
     title: 'Buttons · primary, chip, native-disabled, aria-disabled',
     description: 'Production button styles. A native-disabled button never fires; an aria-disabled button stays focusable and fires unless its handler guards, as in the menus.',
     sources: [style('controls.css', '.actions .primary / .chip / :disabled'), { file: 'src/ui/components/chips.ts', symbol: 'mkChip', selector: '.chip' }],
-    states: ['primary', 'chip', 'native-disabled', 'aria-disabled'],
+
     capabilities: 'Native pointer and keyboard.',
     obligations: [LATER.menus, LATER.chrome, '`.locked` and aria-disabled menu buttons appear in the real menu cases (home-*).'],
     expectations: [
@@ -96,7 +98,7 @@ export const foundations: LibraryCase[] = [
     title: 'Tabs · settings tab chips',
     description: 'The production `.tabs .chip` styling still used by the settings tab row, with its on-toggle. The click toggle is fixture logic; the profile and stats tab rows are the tab-row atom.',
     sources: [style('controls.css', '.tabs .chip'), { file: 'src/ui/screens/settings.ts', symbol: 'setTab', selector: '#set-tabs' }],
-    states: ['tab-on', 'tab-off'],
+
     capabilities: 'Native pointer and keyboard on chips.',
     obligations: ['The profile and stats tab rows are the tab-row atom; their real screen handlers run in the profile and stats cases.'],
     expectations: [{ state: 'tab-on', selector: '.tabs .chip.on' }, { state: 'tab-off', selector: '.tabs .chip:not(.on)' }],
@@ -115,7 +117,7 @@ export const foundations: LibraryCase[] = [
     title: 'Icons · settings cog, inherited ink on a dark surface, named mark',
     description: 'The production app-controls settings cog, the decorative lock mark taking the light text colour of a dark surface (currentColor), and the info mark with an accessible name. The shared drawings and popup variants appear in icon-set and feedback-toast.',
     sources: [{ file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button svg' }, { file: 'src/ui/components/icon.ts', symbol: 'icon', selector: 'svg[aria-hidden], svg[role="img"]' }],
-    states: ['settings-cog', 'inherited-ink-dark', 'named-mark'],
+
     capabilities: 'Production factory and the shared icon adapter; DOM only.',
     obligations: ['Keyboard and avatar icons in input selection appear in the setup and settings cases.', 'The logo ball, touch-control and tilt HUD icons appear in the chrome cases.'],
     expectations: [
@@ -136,7 +138,7 @@ export const foundations: LibraryCase[] = [
     title: 'Mode icons · six modes and the Custom rules marker at 48, 24, 20 and 16 px',
     description: 'The production line icons of the game modes (the mode cards use them): Vs Bot, Bot vs Bot, 2 Players, Tournament, Online, weekly event and the Custom rules marker, on sand and on white.',
     sources: [{ file: 'src/ui/components/mode-icons.ts', symbol: 'modeIcon', selector: '.mode-icon' }, style('mode-icons.css', '.mode-icon')],
-    states: [...MODE_ICON_IDS],
+
     capabilities: 'Production factory; DOM only. Size follows font-size, colour follows currentColor.',
     obligations: ['The mode cards show the five mode icons in the play-screen mode-select case; the weekly event icon is on the weekly event card (weekly-event cases) and the quick play buttons show their mode icons (home-profile case); only the Custom rules icon has no screen yet and appears here only.'],
     expectations: MODE_ICON_IDS.map(id => ({ state: id, selector: `#library-specimen [data-mode-icon="${id}"] .mode-icon :is(path, rect, circle)` })),
@@ -158,7 +160,7 @@ export const foundations: LibraryCase[] = [
     title: 'Fields · text, range, disabled',
     description: 'Production input styling inside the #menu context: pill text input, tilt-sensitivity range track and a disabled input.',
     sources: [style('controls.css', '#menu input / .prow input / .tilt-sensitivity input[type=range]'), { file: 'src/ui/components/tilt-sensitivity.ts', symbol: 'mountTiltSensitivity' }],
-    states: ['text-field', 'range-field', 'disabled-field'],
+
     capabilities: 'Native input behavior.',
     obligations: ['Name, country and device fields appear in the setup and profile cases.', 'Email and room-code fields with native validation appear in the account and online cases.'],
     expectations: [
@@ -176,7 +178,7 @@ export const foundations: LibraryCase[] = [
     title: 'Range and number · shared settings control',
     description: 'Production slider and number entry, kept together below the label on narrow viewports.',
     sources: [{ file: 'src/ui/components/range-number.ts', symbol: 'mountRangeNumber' }, style('controls.css', '.range-number')],
-    states: ['volume', 'tilt', 'locale-en'],
+
     capabilities: 'Native input and keyboard; edits emit fixture events without saving settings.',
     expectations: [
       { state: 'volume', selector: '#example-volume-row' }, { state: 'tilt', selector: '#example-tilt-row' },
@@ -206,7 +208,7 @@ export const foundations: LibraryCase[] = [
     title: 'Selection · selected, unselected, locked group',
     description: 'Production chips() in a normal group and in a `.chips.locked` group (pointer lock, not native disabled).',
     sources: [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip.on / .chips.locked' }],
-    states: ['selected', 'unselected', 'locked-group'],
+
     capabilities: 'Native pointer and keyboard.',
     obligations: ['Colour, ball, country and device selectors from their registries appear in the registry cases.'],
     expectations: [
@@ -228,7 +230,7 @@ export const foundations: LibraryCase[] = [
     title: 'Layout · rows, actions bar, wrapping',
     description: 'Production `.row`, `.actions` and a deliberately wrapping chip row. Use the viewport selector for the existing narrow behavior.',
     sources: [style('base.css', '.cv / .actions'), style('controls.css', '.row / .chips')],
-    states: ['row', 'actions-bar', 'wrapping-row'],
+
     capabilities: 'Production CSS at the selected viewport.',
     obligations: [LATER.menus, LATER.chrome, 'Scrolling cards, safe areas and landscape compositions are visible in the screen cases at the selected viewport.'],
     expectations: [{ state: 'row', selector: '#library-specimen .row' }, { state: 'actions-bar', selector: '#library-specimen .actions' }, { state: 'wrapping-row', selector: '#library-specimen .chips.wrap' }],
@@ -244,7 +246,7 @@ export const foundations: LibraryCase[] = [
     title: 'Motion · animated and reduced-motion',
     description: 'Production chip presses and a real reaction wheel. Reaction-slot transitions follow `prefers-reduced-motion`. The frame records the active mode; use the browser emulation to compare. Entrance animations of full screens belong to their screens.',
     sources: [style('motion.css', '@media (prefers-reduced-motion: reduce)'), style('controls.css', '.chip:active transition'), { file: 'src/ui/components/reaction-wheel.ts', symbol: 'mountReactionWheel' }],
-    states: ['animated', 'reduced-motion'],
+
     capabilities: 'Actual browser media query; no changed motion rules.',
     obligations: [LATER.menus, 'Canvas motion and toast queues are not exercised here; the canvas cases draw settled frames.'],
     expectations: [{ state: 'animated', selector: '#library-specimen .chip' }, { state: 'reduced-motion', selector: 'html[data-motion]', also: '.reaction-slot' }],
@@ -261,3 +263,6 @@ export const foundations: LibraryCase[] = [
     },
   }),
 ];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = foundations;

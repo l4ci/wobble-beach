@@ -1,3 +1,5 @@
+import { decl } from './weekly-event.decl';
+export { order } from './weekly-event.decl';
 import type { LibraryCase } from '../types';
 import { t } from '../../../src/i18n';
 import { serviceModel } from '../net-fixture';
@@ -6,10 +8,10 @@ import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { menuBack } from '../../../src/ui/menu-nav';
 
 export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({
-  id: `weekly-event-${state}`, title: `Weekly event · ${state}`, group: 'Screens',
+  ...decl(`weekly-event-${state}`), title: `Weekly event · ${state}`, group: 'Screens',
   description: 'Canonical event banner with its popup open (rules, difficulty, status line, start buttons) and fixture action ports. Bot play never needs an online capability.',
   sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'mountWeeklyEventEntry' }, { file: 'src/ui/screens/mode-select.ts', symbol: 'mountModeSelect' }],
-  owners: ['m-sub'], states: state === 'supported' ? [state, 'difficulty-0', 'difficulty-1', 'difficulty-2'] : [state],
+  owners: ['m-sub'],
   capabilities: 'Frozen global UTC schedule, real expandable rules and actions; no profile or quest services.',
   obligations: ['Running-match and online lifecycle status belong to integration fixtures; this case proves event admission controls only.'],
   expectations: [
@@ -58,3 +60,6 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
 }));
 
 declare global { interface Window { __weeklyEventFixture?: { rollover(): void; refresh(): void; menuAction(action: string): void; leave(): void; enter(): void } } }
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = weeklyEvents;

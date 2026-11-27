@@ -3,8 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { discover } from '../tools/ui-library/discover.ts';
 import { scanCandidates } from '../tools/ui-library/scan.ts';
 import { evaluateCoverage } from '../tools/ui-library/reconcile.ts';
-import { obligations, caseDecls } from '../tools/ui-library/obligations.ts';
 
+import { loadCaseCatalog } from '../tools/ui-library/case-declarations.ts';
+
+const { caseDecls, obligations } = await loadCaseCatalog();
 const candidates = discover(fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), scanCandidates);
 const { gaps, counts } = evaluateCoverage({ candidates, obligations, cases: caseDecls });
 const progress = process.argv.includes('--progress');

@@ -1,3 +1,5 @@
+import { decl } from './icon-ink-comparison.decl';
+export { order } from './icon-ink-comparison.decl';
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { chips, type ChipOption } from '../../../src/ui/components/chips';
@@ -12,7 +14,7 @@ export const ICON_INK_IDS = ['device:mouse', 'device:keyboard', 'rule:rocket', '
 
 /** Deliberately fixture-owned: neither proposal changes the production SVG or CSS. */
 export const iconInkComparison: LibraryCase = {
-  id: 'icon-ink-comparison', title: 'Icon ink · A / B / C comparison', group: 'Controls',
+  ...decl('icon-ink-comparison'), title: 'Icon ink · A / B / C comparison', group: 'Controls',
   presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['icon-ink-comparison'],
   description: 'Approval pending: the same four approved drawings on a selected chip, control hint and night panel. A inherits ink; B makes white fills transparent; C adds light backing with dark ink.',
   sources: [
@@ -21,7 +23,7 @@ export const iconInkComparison: LibraryCase = {
     { file: 'src/ui/components/rule-icons.ts', symbol: 'ruleLabel' },
     { file: 'src/ui/components/icon.ts', symbol: 'icon' },
   ],
-  states: ICON_INK_STATES,
+
   capabilities: 'Side-by-side visual comparison only; selected chips have safe no-op actions.',
   obligations: [
     'No treatment is approved for production. Paths, coloured fills, icon identities and game behaviour remain unchanged.',
@@ -79,3 +81,6 @@ export const iconInkComparison: LibraryCase = {
     }
   },
 };
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = [iconInkComparison];

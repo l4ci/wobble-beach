@@ -1,3 +1,5 @@
+import { decl } from './profile.decl';
+export { order } from './profile.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import { click, fastConfirm } from '../acts';
 import { t } from '../../../src/i18n';
@@ -26,36 +28,36 @@ const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
 const boardSources = [...profileSources, { file: 'src/ui/contracts/board.ts', symbol: 'BoardView' }];
 const boardObligations = [...profileObligations, 'The server round trips, the revert toast after a failed write and the publish rules are covered by tests/unit/app/board-entry.test.ts.'];
 const SWITCH = '#pf-board-hiddenrow #pf-board-hidden button[role=switch]';
-const boardCase = (id: string, title: string, description: string, states: string[], expectations: StateExpectation[], mount: LibraryCase['mount']): LibraryCase =>
-  ({ ...profileMeta, id, title: `Profile · leaderboard · ${title}`, description: `${description} The fixture port mutates its own view and emits \`board.*\` events. ${NOTE}`, sources: boardSources, obligations: boardObligations, states, expectations, mount });
+const boardCase = (id: string, title: string, description: string, expectations: StateExpectation[], mount: LibraryCase['mount']): LibraryCase =>
+  ({ ...profileMeta, ...decl(id), title: `Profile · leaderboard · ${title}`, description: `${description} The fixture port mutates its own view and emits \`board.*\` events. ${NOTE}`, sources: boardSources, obligations: boardObligations, expectations, mount });
 const boardMount = (board: NonNullable<ScreenOptions['board']> | undefined, account: ScreenOptions['account'] = 'signed-in') => (fixture: FixtureContext): Promise<void> =>
   mountProfileScreen(fixture, 'settings', { account, ...(board ? { board } : {}) });
 const boardCases: LibraryCase[] = [
-  boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the board-profile picker lists both profiles with the board profile selected, and the "Hide me" switch is off with its hint.', ['board-visible', 'board-picker'], [
+  boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the board-profile picker lists both profiles with the board profile selected, and the "Hide me" switch is off with its hint.', [
     { state: 'board-visible', selector: SWITCH, attribute: ['aria-checked', 'false'] },
     { state: 'board-visible', selector: '#l-board-hidden', text: () => t('screens.profile.boardHidden'), absent: `${SWITCH}:disabled` },
     { state: 'board-visible', selector: '#pf-board-hint', text: () => t('screens.profile.boardHiddenHint') },
     { state: 'board-picker', selector: '#pf-board-profilerow #pf-board-profile option[value="p-ada"]:checked', absent: '#pf-board-profile option:nth-child(3)' },
     { state: 'board-picker', selector: '#pf-board-profile option[value="p-bo"]', text: 'Bo' },
   ], boardMount({ status: 'ready' })),
-  boardCase('profile-board-hidden', 'hidden', 'The server says the account is hidden: the switch is on.', ['board-hidden'], [
+  boardCase('profile-board-hidden', 'hidden', 'The server says the account is hidden: the switch is on.', [
     { state: 'board-hidden', selector: SWITCH, attribute: ['aria-checked', 'true'], absent: `${SWITCH}:disabled` },
   ], boardMount({ status: 'ready', hidden: true })),
-  boardCase('profile-board-loading', 'loading', 'The first read is pending: the switch and the picker are disabled.', ['board-loading'], [
+  boardCase('profile-board-loading', 'loading', 'The first read is pending: the switch and the picker are disabled.', [
     { state: 'board-loading', selector: `${SWITCH}:disabled` }, { state: 'board-loading', selector: '#pf-board-profile:disabled' },
   ], boardMount({ status: 'loading' })),
-  boardCase('profile-board-error', 'error', 'The last request failed: the controls stay disabled until the next sync succeeds.', ['board-error'], [
+  boardCase('profile-board-error', 'error', 'The last request failed: the controls stay disabled until the next sync succeeds.', [
     { state: 'board-error', selector: `${SWITCH}:disabled` },
   ], boardMount({ status: 'error' })),
-  boardCase('profile-board-signed-out', 'signed out', 'A guest, or an account whose collection is not in place yet: no leaderboard group at all.', ['board-signed-out'], [
+  boardCase('profile-board-signed-out', 'signed out', 'A guest, or an account whose collection is not in place yet: no leaderboard group at all.', [
     { state: 'board-signed-out', selector: '#pf-pane-settings #pf-name', absent: '#pf-board-hiddenrow:not([hidden])' },
     { state: 'board-signed-out', selector: '#pf-board-headrow[hidden]' },
   ], boardMount({ status: 'off' })),
   // #1334: the header names the leaderboard rank while the board profile is listed.
-  { ...profileMeta, id: 'profile-rank', title: 'Profile · header with leaderboard rank', sources: [...profileSources, { file: 'src/ui/contracts/leaderboard.ts', symbol: 'LeaderboardView' }],
+  { ...profileMeta, ...decl('profile-rank'), title: 'Profile · header with leaderboard rank', sources: [...profileSources, { file: 'src/ui/contracts/leaderboard.ts', symbol: 'LeaderboardView' }],
     description: `The account is listed at rank 12 and the open profile is its board profile: the header shows the rank under the name as a button into the leaderboard (a click emits \`leaderboard.open\` with the opener \`profile\`); \`focus\` shows its keyboard focus ring. ${NOTE}`,
     obligations: [...profileObligations, 'Which profile carries the rank (only the board profile, only while listed) is covered by tests/unit/ui/profile-header.test.ts; the click and Back to the profile by tests/unit/ui/profile-navigation.test.ts and tests/unit/app/screen-routes.test.ts.'],
-    states: ['default', 'focus'], expectations: [
+     expectations: [
       { state: 'default', selector: '#pf-head .meta button#pf-rank.pf-rank[type="button"]', text: () => t('screens.profile.rank', { rank: 12 }) },
       { state: 'focus', selector: '#pf-head #pf-rank', focused: true, act: () => { document.getElementById('menu')?.classList.add('kb'); document.getElementById('pf-rank')!.focus(); } },
     ],
@@ -66,8 +68,8 @@ const boardCases: LibraryCase[] = [
 
 export const profile: LibraryCase[] = [
   {
-    ...profileMeta, id: 'profile-settings', title: 'Profile · settings', description: `Name, colour and country editing with the delete link on the left; stats open from the main menu, not here. Without the account service there is no tab row. ${NOTE}`, sources: profileSources, obligations: profileObligations,
-    states: ['settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'], expectations: [
+    ...profileMeta, ...decl('profile-settings'), title: 'Profile · settings', description: `Name, colour and country editing with the delete link on the left; stats open from the main menu, not here. Without the account service there is no tab row. ${NOTE}`, sources: profileSources, obligations: profileObligations,
+     expectations: [
       { state: 'next-milestone', selector: '#pf-head .xpline.milestone' },
       { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name' }, { state: 'settings', selector: '#pf-flag .flag-icon img[aria-hidden="true"]' }, { state: 'tabs-hidden', selector: '#pf-tabs[hidden]' },
       { state: 'delete-group', selector: '#pf-delgrp:not([style*="display: none"]) #pf-del' },
@@ -76,8 +78,8 @@ export const profile: LibraryCase[] = [
   },
   ...boardCases,
   {
-    ...profileMeta, id: 'profile-tabs', title: 'Profile · Profil / Konto tabs', description: `With the account service the tab row switches between the profile settings and the Konto tab; the Konto tab hides the delete link. ${NOTE}`, sources: profileSources, obligations: profileObligations,
-    states: ['tabs-visible', 'settings', 'account'], expectations: [
+    ...profileMeta, ...decl('profile-tabs'), title: 'Profile · Profil / Konto tabs', description: `With the account service the tab row switches between the profile settings and the Konto tab; the Konto tab hides the delete link. ${NOTE}`, sources: profileSources, obligations: profileObligations,
+     expectations: [
       { state: 'tabs-visible', selector: '#pf-tabs:not([hidden]) #pf-tab-settings[aria-selected=true]' },
       { state: 'tabs-visible', selector: '#pf-tabs #pf-tab-account', text: () => t('account.title') },
       { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name', absent: '.sect[data-sec="account"]:not([hidden])' },
@@ -86,16 +88,16 @@ export const profile: LibraryCase[] = [
     ], mount: fixture => mountProfileScreen(fixture, 'settings', { account: 'signed-out' }),
   },
   {
-    ...profileMeta, id: 'profile-purist', title: 'Profile · Purist', description: `Purist drops the level header; like every profile it has no stats button. ${NOTE}`, sources: profileSources, obligations: profileObligations,
-    states: ['no-level-head', 'no-stats-button'], expectations: [
+    ...profileMeta, ...decl('profile-purist'), title: 'Profile · Purist', description: `Purist drops the level header; like every profile it has no stats button. ${NOTE}`, sources: profileSources, obligations: profileObligations,
+     expectations: [
       { state: 'no-level-head', selector: '#pf-head[style*="display: none"]', absent: '#pf-head .xpline.milestone' },
       { state: 'no-stats-button', selector: '#pf-delgrp #pf-del', absent: '#pf-stats-open' },
     ], mount: fixture => mountProfileScreen(fixture, 'settings', { purist: true }),
   },
   {
-    ...profileMeta, id: 'profile-delete-confirm', title: 'Profile · delete confirmation', sources: profileSources, obligations: [...profileObligations, 'The real five second countdown is exercised by t3.spec.ts; state verification fast-forwards the interval 50x.'],
+    ...profileMeta, ...decl('profile-delete-confirm'), title: 'Profile · delete confirmation', sources: profileSources, obligations: [...profileObligations, 'The real five second countdown is exercised by t3.spec.ts; state verification fast-forwards the interval 50x.'],
     description: `Destructive confirmation (dangerLink): idle link, armed box (final button disabled), ready (countdown over) and cancelled. ${NOTE}`,
-    states: ['idle', 'armed', 'ready', 'cancelled'], expectations: [
+     expectations: [
       { state: 'idle', selector: '#pf-del.dz:not([hidden])', absent: '#pf-del-box:not([hidden])' },
       { state: 'armed', selector: '#pf-del-box:not([hidden]) #pf-del-go:disabled', act: () => click('#pf-del') },
       { state: 'armed', selector: '#pf-del-box:not([hidden]) #pf-del-cancel' },
@@ -133,9 +135,9 @@ const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'ba
 const firstLocked = '#inv-grid .inv-tile:has(.inv-lock) .inv-main';
 /** A locked cap previewed with enough gold, on a profile the server owns (#1346 slice 4). */
 const wardrobeLive = (id: string, state: string, title: string, what: string, label: string, live: { mode: 'live' | 'offline'; busy?: boolean }): LibraryCase => ({
-  ...invMeta, id, title,
+  ...invMeta, ...decl(id), title,
   description: `${what} The buy bar keeps the item and its price; the polite label is the button's. ${NOTE}`,
-  states: [state],
+
   expectations: [
     { state, selector: '#inv-buybar:not([hidden]) .item-foot-price:not(.short)' },
     { state, selector: '#inv-buy:disabled', text: () => t(label as 'screens.shop.buy') },
@@ -150,9 +152,9 @@ const wardrobe: LibraryCase[] = [
   wardrobeLive('wardrobe-needs-connection', 'needs-connection', 'Wardrobe · buy offline, server economy', 'A profile whose economy the server owns, with no connection: the preview Buy button is disabled and reads "Needs a connection". Nothing is queued.', 'screens.shop.needsConnection', { mode: 'offline' }),
   wardrobeLive('wardrobe-buy-pending', 'buy-pending', 'Wardrobe · purchase waits for the server', 'A profile whose economy the server owns, with its purchase on the way: the Buy button is disabled and reads "Buying…" until the server answers.', 'screens.shop.buying', { mode: 'live', busy: true }),
   {
-    ...invMeta, id: 'wardrobe-dismiss', title: 'Wardrobe · outside tap',
+    ...invMeta, ...decl('wardrobe-dismiss'), title: 'Wardrobe · outside tap',
     description: `A tap on the beach closes the wardrobe through the Back action; drawer controls keep it open. ${NOTE}`,
-    states: ['inside-stays-open', 'outside-closes'],
+
     obligations: ['The figure, camera return and native touch gestures are covered in wardrobe-dismiss.spec.ts in the running game.'],
     expectations: [
       { state: 'inside-stays-open', selector: '#m-inventory:not([hidden])', act: () => click('#inv-cats [data-chip="ball"]') },
@@ -164,8 +166,8 @@ const wardrobe: LibraryCase[] = [
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, gold: 500 }, true),
   },
   {
-    ...invMeta, id: 'wardrobe-owned', title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the close X sits on the sheet corner (#1122). Touch scrolling can start on thumbnails, labels and colour hints without picking an item. ${NOTE}`,
-    states: ['owned', 'equipped', 'close-x', 'none-tile'], obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
+    ...invMeta, ...decl('wardrobe-owned'), title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the close X sits on the sheet corner (#1122). Touch scrolling can start on thumbnails, labels and colour hints without picking an item. ${NOTE}`,
+     obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
     expectations: [
       { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked) .inv-main[data-part]' }, { state: 'equipped', selector: '#inv-grid .inv-tile.on .inv-main[data-part]' },
       { state: 'close-x', selector: '#m-inventory > #inv-back.pclose', absent: '#m-inventory .actions' },
@@ -174,8 +176,8 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-chip="head-top"]'); },
   },
   {
-    ...invMeta, id: 'wardrobe-variant-bar', title: 'Wardrobe · variant bar', description: `Picking a part with colour variants opens the footer's colour row: worn, owned and locked colours (lock and price or level); a locked pick shows the Cancel button (#671). ${NOTE}`,
-    states: ['bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'bar-level-lock', 'cancel-label'], obligations: ['The previewed colour on the menu figure is outside this frame.'],
+    ...invMeta, ...decl('wardrobe-variant-bar'), title: 'Wardrobe · variant bar', description: `Picking a part with colour variants opens the footer's colour row: worn, owned and locked colours (lock and price or level); a locked pick shows the Cancel button (#671). ${NOTE}`,
+     obligations: ['The previewed colour on the menu figure is outside this frame.'],
     expectations: [
       { state: 'bar-open', selector: '#inv-vbar:not([hidden]) .inv-sw', act: openVariantBar },
       { state: 'bar-worn', selector: '#inv-vbar .inv-sw.on[aria-pressed="true"]', act: openVariantBar },
@@ -189,8 +191,8 @@ const wardrobe: LibraryCase[] = [
     mount: fixture => mountWardrobe(fixture, { inventory: ['bumps', 'cap', 'cap:rot'], skinParts: [], gold: 500 }),
   },
   {
-    ...invMeta, id: 'wardrobe-preview-purchase', title: 'Wardrobe · preview, buy bar, cancel', description: `Locked tile previews on the figure and opens the buy bar; affordable versus unaffordable price; cancel returns focus to the tile (PR484). ${NOTE}`,
-    states: ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
+    ...invMeta, ...decl('wardrobe-preview-purchase'), title: 'Wardrobe · preview, buy bar, cancel', description: `Locked tile previews on the figure and opens the buy bar; affordable versus unaffordable price; cancel returns focus to the tile (PR484). ${NOTE}`,
+
     obligations: ['The preview itself appears on the menu figure outside this frame.', 'The PR484/PR486 gold and focus behaviour is not compared with the running game yet (parity run).'],
     expectations: [
       { state: 'locked-preview', selector: '#inv-grid .inv-tile.locked' },
@@ -209,9 +211,9 @@ const wardrobe: LibraryCase[] = [
     },
   },
   {
-    ...invMeta, id: 'wardrobe-footer-states', title: 'Wardrobe · footer states (shared with the shop)',
+    ...invMeta, ...decl('wardrobe-footer-states'), title: 'Wardrobe · footer states (shared with the shop)',
     description: `The wardrobe footer uses the shop's compact layout: colour swatches, name with rarity badge, price and one primary action. A locked item shows its price and Buy (affordable) or the missing gold (too expensive); an owned item shows Equip and only that button wears it; the worn item shows a disabled Equipped. Selecting only changes the preview. ${NOTE}`,
-    states: ['footer-equipped', 'footer-owned', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive'],
+
     obligations: ['The shop footer shows the not-owned, affordable and too-expensive states in shop-selected and shop-too-expensive; an owned item leaves the shop, so Equip and Equipped exist only in the wardrobe.'],
     expectations: [
       { state: 'footer-equipped', selector: '#inv-buy:disabled', text: () => t('screens.inv.equipped'), act: () => click('#inv-grid .inv-main[data-part="cap"]') },
@@ -235,8 +237,8 @@ const wardrobe: LibraryCase[] = [
     },
   },
   {
-    ...invMeta, id: 'wardrobe-categories', title: 'Wardrobe · every category', description: `One chip per item slot plus balls, in the shared scrolling chip row of the shop (#1122). ${NOTE}`,
-    states: ['ball', 'color', 'chip-order', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'], obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
+    ...invMeta, ...decl('wardrobe-categories'), title: 'Wardrobe · every category', description: `One chip per item slot plus balls, in the shared scrolling chip row of the shop (#1122). ${NOTE}`,
+     obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
     expectations: [
       // Head shapes (bumps, plain) have no chip of their own since they share the Hair choice: a head-shape tile sits in the Hair grid.
       { state: 'headShape', selector: '#inv-grid .inv-tile .inv-main[data-part="plain"]', act: () => { click('#inv-cats [data-chip="hair"]'); } },
@@ -247,8 +249,8 @@ const wardrobe: LibraryCase[] = [
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
   {
-    ...invMeta, id: 'wardrobe-colors', title: 'Wardrobe · colour tiers', description: `Colour category (#565, #1122): tiles like every other category. The five free colours are owned from the start, every other colour is a locked tile with a lock and its gold price (COLOR_PRICES); a leading Zufall tile carries a dice. ${NOTE}`,
-    states: COLOR_NAMES.map(name => (FREE_COLORS.includes(name) ? `free:${name}` : `price:${name}`)), obligations: ['The menu figure repainted in the previewed colour is outside this frame.'],
+    ...invMeta, ...decl('wardrobe-colors'), title: 'Wardrobe · colour tiers', description: `Colour category (#565, #1122): tiles like every other category. The five free colours are owned from the start, every other colour is a locked tile with a lock and its gold price (COLOR_PRICES); a leading Zufall tile carries a dice. ${NOTE}`,
+     obligations: ['The menu figure repainted in the previewed colour is outside this frame.'],
     expectations: [
       ...COLOR_NAMES.map((name): StateExpectation => FREE_COLORS.includes(name)
         ? { state: `free:${name}`, selector: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"]`, absent: `#inv-grid .inv-main[data-part="${name}"] .inv-lock` }
@@ -257,14 +259,14 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]'); },
   },
   {
-    ...invMeta, id: 'wardrobe-random-ball', title: 'Wardrobe · Random ball tile', description: `Ball category (#577): the leading Random tile shows the current ball with a dice on top; it is always owned and free. ${NOTE}`,
-    states: ['random-ball'], obligations: ['Equipping and rerolling Random is covered by tests/visual/random-pick.spec.ts.'],
+    ...invMeta, ...decl('wardrobe-random-ball'), title: 'Wardrobe · Random ball tile', description: `Ball category (#577): the leading Random tile shows the current ball with a dice on top; it is always owned and free. ${NOTE}`,
+     obligations: ['Equipping and rerolling Random is covered by tests/visual/random-pick.spec.ts.'],
     expectations: [{ state: 'random-ball', selector: '#inv-grid .inv-tile .inv-main[data-part="random"][aria-pressed] .inv-dice' }],
     async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, gold: 500 }); click('#inv-cats [data-chip="ball"]'); },
   },
   {
-    ...invMeta, id: 'wardrobe-tile-states', title: 'Wardrobe · tile states', description: `Colour tile states (#565, #577, #1122): worn (blue edge and a check), owned, locked (dashed, dimmed, with a lock and its price) and the leading Zufall tile with a dice. ${NOTE}`,
-    states: ['tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], obligations: ['Level-locked parts are locked colours of a sold part, so they show in the variant bar (wardrobe-variant-bar), not as tiles.'],
+    ...invMeta, ...decl('wardrobe-tile-states'), title: 'Wardrobe · tile states', description: `Colour tile states (#565, #577, #1122): worn (blue edge and a check), owned, locked (dashed, dimmed, with a lock and its price) and the leading Zufall tile with a dice. ${NOTE}`,
+     obligations: ['Level-locked parts are locked colours of a sold part, so they show in the variant bar (wardrobe-variant-bar), not as tiles.'],
     expectations: [
       { state: 'tile-worn', selector: '#inv-grid .inv-tile.on:not(.locked) .inv-main[data-part][aria-pressed="true"] + .inv-check, #inv-grid .inv-tile.on .inv-check' },
       { state: 'tile-owned', selector: '#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part][aria-pressed="false"]' },
@@ -274,8 +276,8 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]'); },
   },
   {
-    ...invMeta, id: 'wardrobe-sheet', title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X, the gold balance on the ribbon's left and "Rarity ?" on its right (#1238); below 560px wide both become the sheet's first line. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,
-    states: ['sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'],
+    ...invMeta, ...decl('wardrobe-sheet'), title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X, the gold balance on the ribbon's left and "Rarity ?" on its right (#1238); below 560px wide both become the sheet's first line. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,
+
     obligations: ['Sheet versus side panel geometry and the 180px grid minimum are asserted in tests/ui-library/wardrobe-sheet.spec.ts at 390×844, 844×390 and 320×568.'],
     expectations: [
       { state: 'sheet-ribbon', selector: '.cardwrap > .ptitle #m-title', text: 'Wardrobe' },
@@ -289,9 +291,9 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-chip="head-top"]'); },
   },
   {
-    ...invMeta, id: 'wardrobe-rarity-help', title: 'Wardrobe · rarity legend',
+    ...invMeta, ...decl('wardrobe-rarity-help'), title: 'Wardrobe · rarity legend',
     description: `"Rarity ?" in the header opens the legend (#1238): four tiers by icon and name, no prices. The cards show their tier by the border colour only, without a badge (#1353). Pick 500×900 or 390×844 to see the header row inside the sheet. ${NOTE}`,
-    states: ['sheet-rarity-help', 'header-opens-legend'],
+
     expectations: [
       { state: 'sheet-rarity-help', selector: '#m-inventory > .ov-head > #inv-rarity-help .helpbtn.captioned[aria-expanded="true"]' },
       { state: 'header-opens-legend', selector: '#inv-rarity-help .helppanel:not([hidden]) .rarity-help-row[data-rarity="pearl"]', absent: '#inv-grid .rarity-pill' },
@@ -362,9 +364,9 @@ const shopMeta = {
   obligations: ['Buying is a fixture port that emits profile.buy; the purchase itself (selection clears, item leaves, focus moves) is covered by the unit tests. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
 } as const;
 const shopInSeason: LibraryCase = {
-  ...shopMeta, id: 'shop-featured-in-season', title: 'Shop · Featured · winter (December)',
+  ...shopMeta, ...decl('shop-featured-in-season'), title: 'Shop · Featured · winter (December)',
   description: `Default Featured tab in December: "New in version" lists the newest release only (the winter items sit in the Seasonal tab), one tile per part with no buy button. The profile owns one top hat colour (its tile shows dots for the other colours only) and every Robin Hood hat colour (hidden). ${NOTE}`,
-  states: ['featured-tab', 'seasonal-chip', 'seasonal-apart', 'new-release', 'variants-bought', 'fully-owned-absent'],
+
   expectations: [
     { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on[aria-selected="true"]' },
     { state: 'seasonal-chip', selector: '#shop-cats [data-chip="seasonal"]' },
@@ -376,9 +378,9 @@ const shopInSeason: LibraryCase = {
   mount: fixture => mountShopCase(fixture, 'in-season'),
 };
 const shopSeasonalTab: LibraryCase = {
-  ...shopMeta, id: 'shop-seasonal-in-season', title: 'Shop · Seasonal tab · winter (December)',
+  ...shopMeta, ...decl('shop-seasonal-in-season'), title: 'Shop · Seasonal tab · winter (December)',
   description: `Seasonal tab right after Featured in December: every winter item on sale, each tile with its season label and a countdown ("Ends in 3d 04:12:09"; fixed here, live in the game). ${NOTE}`,
-  states: ['seasonal-tab', 'seasonal-offer', 'season-label', 'countdown'],
+
   expectations: [
     { state: 'seasonal-tab', selector: '#shop-cats [data-chip="seasonal"].on[aria-selected="true"]', absent: '#shop-cats [data-chip="featured"].on' },
     { state: 'seasonal-offer', selector: '#shop-grid [data-part="santahat"]' }, { state: 'seasonal-offer', selector: '#shop-grid [data-part="ball:present"]' },
@@ -389,9 +391,9 @@ const shopSeasonalTab: LibraryCase = {
   mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal' }),
 };
 const shopOutOfSeason: LibraryCase = {
-  ...shopMeta, id: 'shop-featured-out-of-season', title: 'Shop · Featured · out of season (July)',
+  ...shopMeta, ...decl('shop-featured-out-of-season'), title: 'Shop · Featured · out of season (July)',
   description: `Default Featured tab in July: only the "New in version" section shows; winter items are absent. Bought colours do not show; fully bought parts are hidden. ${NOTE}`,
-  states: ['featured-tab', 'new-release', 'winter-absent', 'seasonal-chip-absent', 'variants-bought', 'fully-owned-absent'],
+
   expectations: [
     { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on' },
     { state: 'new-release', selector: '#shop-grid [data-part="knighthelmet"]' },
@@ -402,12 +404,12 @@ const shopOutOfSeason: LibraryCase = {
   mount: fixture => mountShopCase(fixture, 'out-of-season'),
 };
 const shopCategories: LibraryCase[] = (['in-season', 'out-of-season'] as const).flatMap(season => SHOP_CATS.map((cat): LibraryCase => ({
-  ...shopMeta, id: season === 'in-season' ? `shop-cat-${cat}` : `shop-cat-${cat}-out-of-season`,
+  ...shopMeta, ...decl(season === 'in-season' ? `shop-cat-${cat}` : `shop-cat-${cat}-out-of-season`),
   title: `Shop · ${cat} tab · ${season === 'in-season' ? 'winter (December)' : 'out of season (July)'}`,
   description: season === 'in-season'
     ? `The ${cat} chip lists the offer of the category, one tile per part, opened with shop.open('${cat}'); winter items show their season label in December. ${NOTE}`
     : `The ${cat} chip in July: winter items are not on sale and do not show. ${NOTE}`,
-  states: [`tab-${cat}`, `offer-${cat}`, ...(cat === 'eye-line' ? ['variants-bought', 'fully-owned-absent'] : [])],
+
   expectations: [
     { state: `tab-${cat}`, selector: `#shop-cats [data-chip="${cat}"].on[aria-selected="true"]`, absent: '#shop-cats [data-chip="featured"].on' },
     { state: `offer-${cat}`, selector: '#shop-grid .shopitem' },
@@ -420,9 +422,9 @@ const shopCategories: LibraryCase[] = (['in-season', 'out-of-season'] as const).
 })));
 const shopSelected: LibraryCase[] = [
   {
-    ...shopMeta, id: 'shop-rarity-help', title: 'Shop · rarity legend',
+    ...shopMeta, ...decl('shop-rarity-help'), title: 'Shop · rarity legend',
     description: 'The coloured borders (no badge on the cards, #1353), the tier pill in the footer name and the selected ring; "Rarity ?" at the right of the header opens the legend of the four tiers, without prices (#1238). Pick 500×900 or 390×844 for the header row and the three-column grid of narrow screens.',
-    states: ['rarity-help', 'rarity-header', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'],
+
     expectations: [
       { state: 'rarity-help', selector: '#shop-rarity-help .helpbtn[aria-expanded="true"]' },
       { state: 'rarity-header', selector: '#m-shop > .ov-head > .gold-chip + #shop-rarity-help .helpbtn.captioned', absent: '#shop-rarity-help .rarity-help-note' },
@@ -432,9 +434,9 @@ const shopSelected: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'cap', help: true }),
   },
   {
-    ...shopMeta, id: 'shop-selected', title: 'Shop · tile selected, footer buys',
+    ...shopMeta, ...decl('shop-selected'), title: 'Shop · tile selected, footer buys',
     description: `A cap tile is selected: the tile gets the blue frame and the sticky footer shows the item, its price and Kaufen. The tiles have no buy button of their own. ${NOTE}`,
-    states: ['selected-tile', 'footer-buy'],
+
     expectations: [
       { state: 'selected-tile', selector: '#shop-grid .shopitem.on[data-part="santahat"][aria-pressed="true"]', absent: '#shop-grid [data-buy]' },
       { state: 'footer-buy', selector: '#shop-foot:not([hidden]) #shop-buy[data-buy="santahat"]:not(:disabled)', text: () => t('screens.shop.buy') },
@@ -443,9 +445,9 @@ const shopSelected: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'santahat' }),
   },
   {
-    ...shopMeta, id: 'shop-too-expensive', title: 'Shop · too expensive item selected',
+    ...shopMeta, ...decl('shop-too-expensive'), title: 'Shop · too expensive item selected',
     description: `The player has no gold: the ball tile stays selectable, the footer price turns to the warning colour and the button is disabled and names the missing amount. ${NOTE}`,
-    states: ['too-expensive'],
+
     expectations: [
       { state: 'too-expensive', selector: '#shop-grid .shopitem.on[data-part="ball:disco"]' },
       { state: 'too-expensive', selector: '#shop-foot .shop-price.short' },
@@ -454,9 +456,9 @@ const shopSelected: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'ball', gold: 0, select: 'ball:disco' }),
   },
   {
-    ...shopMeta, id: 'shop-variants-bought', title: 'Shop · part with some colours bought',
+    ...shopMeta, ...decl('shop-variants-bought'), title: 'Shop · part with some colours bought',
     description: `Heart glasses with the base colour bought: the tile shows dots for the colours still on sale only, the first of them is preselected, and the footer offers just those colours. ${NOTE}`,
-    states: ['variants-bought', 'colour-choice'],
+
     expectations: [
       { state: 'variants-bought', selector: '#shop-grid .shopitem.on[data-part="heartglasses"] .shop-dots' },
       { state: 'colour-choice', selector: '#shop-foot .shop-colors .inv-sw.on[data-id="heartglasses:rosa"]', absent: '#shop-foot [data-id="heartglasses"]' },
@@ -465,9 +467,9 @@ const shopSelected: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'eye-line', select: 'heartglasses' }),
   },
   {
-    ...shopMeta, id: 'shop-empty', title: 'Shop · everything bought',
+    ...shopMeta, ...decl('shop-empty'), title: 'Shop · everything bought',
     description: `The player owns everything on sale: no category chip is left and the board shows one "everything bought" state. ${NOTE}`,
-    states: ['all-bought'],
+
     expectations: [
       { state: 'all-bought', selector: '#shop-grid .shop-empty', text: () => t('screens.shop.allBought'), absent: '#shop-grid .shopitem' },
       { state: 'all-bought', selector: '#shop-cats[hidden]', absent: '#shop-cats [data-chip]' },
@@ -486,9 +488,9 @@ const setsMeta = {
 } as const;
 const shopSets: LibraryCase[] = [
   {
-    ...setsMeta, id: 'shop-sets', title: 'Shop · Sets tab · winter (December)',
+    ...setsMeta, ...decl('shop-sets'), title: 'Shop · Sets tab · winter (December)',
     description: `The Sets tab after Featured and Seasonal: one card per set on sale, with every part, a check on owned parts, the set price (20 % off the missing parts, rounded down) and the single prices struck through. The player owns the Santa beard, so Santa costs less. Select a card to buy in the footer; a bought set stays as a complete card. ${NOTE}`,
-    states: ['sets-chip', 'set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought'],
+
     expectations: [
       { state: 'sets-chip', selector: '#shop-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets'), absent: '#shop-cats [data-chip="featured"].on' },
       { state: 'set-cards', selector: setCard('santa'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-cards', selector: setCard('elf'), text: () => t('screens.cosmeticSet.elf') },
@@ -506,9 +508,9 @@ const shopSets: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { own: ['santabeard'] } }),
   },
   {
-    ...setsMeta, id: 'shop-sets-complete', title: 'Shop · Sets tab · one set complete',
+    ...setsMeta, ...decl('shop-sets-complete'), title: 'Shop · Sets tab · one set complete',
     description: `The player owns every Santa part: the Santa card shows all parts checked and "Owned", with no price and no buy action; Elf is still on sale. ${NOTE}`,
-    states: ['set-complete'],
+
     expectations: [
       { state: 'set-complete', selector: `${setCard('santa', 'div')}.complete .shop-set-done`, text: () => t('screens.shop.owned'), absent: `${setCard('santa')} .shop-price, ${setCard('santa', 'button')}` },
       { state: 'set-complete', selector: `${setCard('elf', 'button')}:not(.complete) .shop-price`, text: setPrice('elf') },
@@ -516,9 +518,9 @@ const shopSets: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { own: ['santahat', 'santabeard', 'santaoutfit'] } }),
   },
   {
-    ...setsMeta, id: 'shop-sets-too-expensive', title: 'Shop · Sets tab · too little gold',
+    ...setsMeta, ...decl('shop-sets-too-expensive'), title: 'Shop · Sets tab · too little gold',
     description: `The player has 50 gold: the Elf card stays selectable, the footer price turns to the warning colour and the button is disabled and names the missing amount, as for single items. ${NOTE}`,
-    states: ['set-too-expensive'],
+
     expectations: [
       { state: 'set-too-expensive', selector: `${setCard('elf')}.on` },
       { state: 'set-too-expensive', selector: '#shop-foot .item-foot-price.short', text: setPrice('elf') },
@@ -527,9 +529,9 @@ const shopSets: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 50, sets: {}, select: 'set:elf' }),
   },
   {
-    ...setsMeta, id: 'shop-sets-out-of-season', title: 'Shop · no Sets tab out of season (July)',
+    ...setsMeta, ...decl('shop-sets-out-of-season'), title: 'Shop · no Sets tab out of season (July)',
     description: `In July Santa and Elf are not on sale, so the shop has no Sets chip even with the sets port. ${NOTE}`,
-    states: ['sets-chip-absent'],
+
     expectations: [{ state: 'sets-chip-absent', selector: '#shop-cats [data-chip="featured"].on', absent: '#shop-cats [data-chip="sets"], #shop-grid .shop-set' }],
     mount: fixture => mountShopCase(fixture, 'out-of-season', { sets: {} }),
   },
@@ -537,9 +539,9 @@ const shopSets: LibraryCase[] = [
 // ---------------------------------------------------------------- Shop · server economy (#1346 slice 4, sets #1523)
 const shopLive: LibraryCase[] = [
   {
-    ...shopMeta, id: 'shop-needs-connection', title: 'Shop · offline, server economy',
+    ...shopMeta, ...decl('shop-needs-connection'), title: 'Shop · offline, server economy',
     description: `A profile whose economy the server owns, with no connection (the browser is offline or the last request failed): a selected item keeps its price, but the button is disabled and reads "Needs a connection"; the polite status region says the same. Nothing is queued. ${NOTE}`,
-    states: ['needs-connection'],
+
     expectations: [
       { state: 'needs-connection', selector: '#shop-grid .shopitem.on[data-part="santahat"]' },
       { state: 'needs-connection', selector: '#shop-buy:disabled', text: () => t('screens.shop.needsConnection') },
@@ -548,9 +550,9 @@ const shopLive: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'santahat', economy: { mode: 'offline' } }),
   },
   {
-    ...shopMeta, id: 'shop-buy-pending', title: 'Shop · purchase waits for the server',
+    ...shopMeta, ...decl('shop-buy-pending'), title: 'Shop · purchase waits for the server',
     description: `A profile whose economy the server owns, with its purchase on the way: the button is disabled and reads "Buying…" until the server answers. ${NOTE}`,
-    states: ['buy-pending'],
+
     expectations: [
       { state: 'buy-pending', selector: '#shop-grid .shopitem.on[data-part="santahat"]' },
       { state: 'buy-pending', selector: '#shop-buy:disabled', text: () => t('screens.shop.buying') },
@@ -559,9 +561,9 @@ const shopLive: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'santahat', economy: { mode: 'live', busy: true } }),
   },
   {
-    ...setsMeta, id: 'shop-sets-buy-pending', title: 'Shop · Sets tab · purchase waits for the server',
+    ...setsMeta, ...decl('shop-sets-buy-pending'), title: 'Shop · Sets tab · purchase waits for the server',
     description: `A profile whose economy the server owns buys a set through the server's set route (#1523), with its purchase on the way: the set's button is disabled and reads "Buying…" until the server answers, as for a single item. ${NOTE}`,
-    states: ['set-buy-pending'],
+
     expectations: [
       { state: 'set-buy-pending', selector: `${setCard('elf')}.on` },
       { state: 'set-buy-pending', selector: '#shop-buy[data-buy-set="elf"]:disabled', text: () => t('screens.shop.buying') },
@@ -573,9 +575,9 @@ const shopLive: LibraryCase[] = [
 const shopCases: LibraryCase[] = [shopInSeason, shopSeasonalTab, shopOutOfSeason, ...shopCategories, ...shopSelected, ...shopSets, ...shopLive];
 
 const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const).map(state => ({
-  ...invMeta, id: `wardrobe-${state}`, title: `Wardrobe · winter sample · ${state}`,
+  ...invMeta, ...decl(`wardrobe-${state}`), title: `Wardrobe · winter sample · ${state}`,
   description: `Unowned winter cap preview in the production wardrobe, with a fixed calendar date and sample metadata. Inspect at desktop (1280×800) and phone (390×844) viewport presets. ${NOTE}`,
-  states: [`seasonal-${state}`],
+
   expectations: state === 'in-season'
     ? [{ state: `seasonal-${state}`, selector: '#inv-buybar:not([hidden]) #inv-buy-price', text: () => t('screens.shop.season.winter') },
        { state: `seasonal-${state}`, selector: '#inv-buy:not(:disabled)' }]
@@ -595,11 +597,11 @@ const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const
 }));
 
 const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] as const).map(state => ({
-  ...invMeta, id: `wardrobe-present-${state}`, title: `Wardrobe · present ball · ${state}`,
+  ...invMeta, ...decl(`wardrobe-present-${state}`), title: `Wardrobe · present ball · ${state}`,
   description: state === 'owned'
     ? `The shipped present ball, owned: it stays in the wardrobe, equipped, in any season (#1236). ${NOTE}`
     : `The ball category with the present unowned, ${state === 'in-season' ? 'in December' : 'in July'}: the wardrobe lists no seasonal tile and offers no purchase; the shop's Seasonal tab sells it (#1236). ${NOTE}`,
-  states: [`present-${state}`],
+
   expectations: state === 'owned'
     ? [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:present"][aria-pressed="true"]', absent: '#inv-buybar:not([hidden])' }]
     : [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:logo"]', absent: '#inv-grid .inv-main[data-part="ball:present"], #inv-buybar:not([hidden])' }],
@@ -628,11 +630,11 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
 }));
 
 const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state => ({
-  ...invMeta, id: `wardrobe-snowman-${state}`, title: `Wardrobe · Snowman · ${state}`,
+  ...invMeta, ...decl(`wardrobe-snowman-${state}`), title: `Wardrobe · Snowman · ${state}`,
   description: state === 'owned'
     ? `The shipped Snowman colour, owned, next to plain White with its own snowflake swatch; it stays in the wardrobe out of season (#1236). ${NOTE}`
     : `The colour category without the Snowman: unowned seasonal colours are not listed (#1236). ${NOTE}`,
-  states: state === 'owned' ? ['snow-marker', 'snowman-owned'] : ['snowman-hidden'],
+
   expectations: state === 'owned'
     ? [{ state: 'snow-marker', selector: '#inv-grid .inv-main[data-part="Schneemann"] .inv-color[style*="svg"]' },
        { state: 'snowman-owned', selector: '#inv-grid .inv-main[data-part="Schneemann"][aria-pressed="true"]' }]
@@ -673,9 +675,9 @@ const wardrobeSetsMeta = {
 } as const;
 const wardrobeSetCases: LibraryCase[] = [
   {
-    ...wardrobeSetsMeta, id: 'wardrobe-sets', title: 'Wardrobe · Sets tab',
+    ...wardrobeSetsMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets tab',
     description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the outfit is dimmed), Elf is complete and shows "Set complete". The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
-    states: ['wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn'],
+
     expectations: [
       { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
       { state: 'set-card-parts', selector: invSet('santa', ' b'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-card-parts', selector: invSet('elf', ' b'), text: () => t('screens.cosmeticSet.elf') },
@@ -688,12 +690,15 @@ const wardrobeSetCases: LibraryCase[] = [
     mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'elfhat', 'elfoutfit']),
   },
   {
-    ...wardrobeSetsMeta, id: 'wardrobe-sets-none', title: 'Wardrobe · no Sets tab without a set part',
+    ...wardrobeSetsMeta, ...decl('wardrobe-sets-none'), title: 'Wardrobe · no Sets tab without a set part',
     description: `The player owns no part of any set, so the wardrobe has no Sets chip even with the sets port. ${NOTE}`,
-    states: ['wardrobe-sets-absent'],
+
     expectations: [{ state: 'wardrobe-sets-absent', selector: '#inv-cats [data-chip="color"].on', absent: '#inv-cats [data-chip="sets"], #inv-grid .inv-set' }],
     mount: fixture => mountWardrobeSets(fixture, []),
   },
 ];
 
 export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...shopCases, ...seasonalWardrobe, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = profileCases;

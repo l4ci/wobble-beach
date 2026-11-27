@@ -1,0 +1,9 @@
+import { caseDeclaration, kase } from '../case-declaration.ts';
+
+/** Stable group position in the catalog; new groups can append without editing a registry. */
+export const order = 14;
+export const caseDecls = [
+  kase('leaderboard', 'off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name'),
+  kase('leaderboard-hidden', 'hidden')
+];
+export const decl = caseDeclaration(caseDecls);

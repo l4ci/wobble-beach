@@ -1,3 +1,5 @@
+import { decl } from './feedback.decl';
+export { order } from './feedback.decl';
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { click, fastConfirm, until } from '../acts';
@@ -11,10 +13,10 @@ const COMMAND_TOASTS = {
 
 export const feedback: LibraryCase[] = [
   {
-    id: 'feedback-toast', presentation: 'atom', title: 'Toast · compact notification stack', group: 'Feedback',
+    ...decl('feedback-toast'), presentation: 'atom', title: 'Toast · compact notification stack', group: 'Feedback',
     description: 'Production toast() with an icon, title and optional second line. Three slots share one FIFO queue.',
     sources: [{ file: 'src/ui/components/toast.ts', symbol: 'toast', selector: '#toast / .toast-item' }, { file: 'src/styles/toast.css', symbol: 'production stylesheet', selector: '#toast' }],
-    owners: ['global'], states: ['text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'three-stacked', 'queue-draining', 'dismissed'],
+    owners: ['global'],
     capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup. Geometry fixtures may request hold-toasts=1 and release the canonical queue with Resume notification timers.',
     obligations: ['Court deferral and Lobby chrome clearance are exercised by browser integration tests. Match-end rewards use game-over-awards.'],
     expectations: [
@@ -64,10 +66,10 @@ export const feedback: LibraryCase[] = [
     },
   },
   {
-    id: 'feedback-spinner', presentation: 'atom', atomLayout: 'single-sheet', cellHeight: 520, title: 'Spinner · main ball with rotating status line', group: 'Feedback',
+    ...decl('feedback-spinner'), presentation: 'atom', atomLayout: 'single-sheet', cellHeight: 520, title: 'Spinner · main ball with rotating status line', group: 'Feedback',
     description: 'Real mountSpinner(): the main ball spins under a polite status line that rotates through loading.messages. Shown as the boot screen (sky) and as the dimmed in-game overlay used while an online match connects.',
     sources: [{ file: 'src/ui/components/spinner.ts', symbol: 'mountSpinner', selector: '.ws' }, { file: 'src/styles/spinner.css', symbol: 'production stylesheet', selector: '.ws / .ws-overlay' }, { file: 'index.html', symbol: 'boot loading screen', selector: '#boot-loading' }],
-    owners: ['global', 'm-online-status'], states: ['boot-screen', 'in-game-overlay', 'announced-line', 'ball-hidden'],
+    owners: ['global', 'm-online-status'],
     capabilities: 'Production timers (a new line every 2.8 s); the spinner is mounted by the component, the boot copy in index.html is kept equal by a unit test.',
     obligations: ['The `prefers-reduced-motion` rule (no spin, slow pulse) is a media query: compare with the browser emulation, as for foundation-motion.', 'The inline boot copy in index.html and its removal on ready are covered by unit tests, not rendered here.'],
     expectations: [
@@ -88,10 +90,10 @@ export const feedback: LibraryCase[] = [
     },
   },
   {
-    id: 'feedback-start-wait', presentation: 'atom', atomLayout: 'single-sheet', cellHeight: 360, title: 'Start wait · live match start waits for its ticket', group: 'Feedback',
+    ...decl('feedback-start-wait'), presentation: 'atom', atomLayout: 'single-sheet', cellHeight: 360, title: 'Start wait · live match start waits for its ticket', group: 'Feedback',
     description: 'Real mountStartWait(): while a live start waits for its server ticket (at most LOCAL_TICKET_DEADLINE_MS, #1540) a layer takes every click and key; the dimmed spinner fades in after a moment, so a quick answer shows nothing. No new text: the spinner lines are loading.messages.',
     sources: [{ file: 'src/ui/components/start-wait.ts', symbol: 'mountStartWait', selector: '#start-wait' }, { file: 'src/styles/spinner.css', symbol: 'production stylesheet', selector: '.ws-wait' }],
-    owners: ['global'], states: ['waiting', 'input-blocked'],
+    owners: ['global'],
     capabilities: 'Production layer and spinner; mounted in a positioned scene, as the game mounts it on the page. The start button under it only emits a fixture event.',
     obligations: ['The wait itself (no answer: start without a ticket and the no-reward toast) is LocalTickets.start, tested in tests/unit/app/local-tickets-start.test.ts; the session facade blocks input meanwhile (tests/unit/app/local-tickets.test.ts).'],
     expectations: [
@@ -110,10 +112,10 @@ export const feedback: LibraryCase[] = [
     },
   },
   {
-    id: 'feedback-confirm', presentation: 'atom', title: 'Destructive confirmation · cancel and countdown', group: 'Feedback',
+    ...decl('feedback-confirm'), presentation: 'atom', title: 'Destructive confirmation · cancel and countdown', group: 'Feedback',
     description: 'Real setupConfirm(): the red button arms a five second countdown, Cancel resets, and the final button only emits after the countdown ends.',
     sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'setupConfirm', selector: '-cancel / -go' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-delgrp' }],
-    owners: ['m-profile', 'm-replays'], states: ['idle', 'armed-countdown', 'confirm-ready'],
+    owners: ['m-profile', 'm-replays'],
     capabilities: 'Production five second timer; the confirmed action only emits a fixture event.',
     obligations: ['Profile deletion in the real Profile screen is shown by profile-delete-confirm.', 'Replay deletion confirmation is shown by replays-list.'],
     expectations: [
@@ -131,10 +133,10 @@ export const feedback: LibraryCase[] = [
     },
   },
   {
-    id: 'feedback-danger-link', presentation: 'atom', title: 'Danger link · expandable confirmation box', group: 'Feedback',
+    ...decl('feedback-danger-link'), presentation: 'atom', title: 'Danger link · expandable confirmation box', group: 'Feedback',
     description: 'Real dangerLink() markup wired with setupConfirm({ box }): the red text link expands to one sentence plus Cancel and the disabled final button; the final button turns active after the countdown, Cancel collapses the box and returns focus to the link.',
     sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'dangerLink / setupConfirm', selector: '.dz / .dzbox' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-del-box' }, { file: 'src/ui/screens/account.ts', symbol: 'account-del', selector: '#account-del-box' }],
-    owners: ['m-profile'], states: ['link', 'box-open', 'final-ready', 'cancelled'],
+    owners: ['m-profile'],
     capabilities: 'Production five second timer, fast-forwarded 50x during state verification; the confirmed action only emits a fixture event.',
     obligations: ['The same component inside the Profil and Konto tabs is shown by profile-delete-confirm and account-deletion.'],
     expectations: [
@@ -154,3 +156,6 @@ export const feedback: LibraryCase[] = [
     },
   },
 ];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = feedback;

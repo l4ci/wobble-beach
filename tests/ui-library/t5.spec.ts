@@ -199,7 +199,7 @@ test('canvas: the live HUD states paint distinct frames', async ({ page }) => {
   expect(prints.size).toBe(REQUIRED_CHROME_CASES['canvas-hud-live'].length);
 });
 
-// Mirror/manifest drift is checked in Node by tests/unit/ui-library/case-mirror.test.ts.
+// Declaration/manifest parity is checked by tests/unit/ui-library/case-declarations.test.ts.
 test('the catalog leaves no unmapped candidate once the chrome cases are mapped', async ({ page }) => {
   await openCase(page, 'pause-overview');
   await expect(page.locator('#coverage-gaps li[data-kind="unmapped-candidate"]')).toHaveCount(0);

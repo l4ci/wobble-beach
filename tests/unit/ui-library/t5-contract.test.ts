@@ -1,8 +1,9 @@
+import { loadCaseCatalog } from '../../../tools/ui-library/case-declarations';
+const { caseDecls, obligations } = await loadCaseCatalog();
 import { describe, expect, it } from 'vitest';
 import { discover } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
-import { caseDecls, obligations } from '../../../tools/ui-library/obligations';
 import { DAYTIME_IDS, FACE_KINDS, REQUIRED_CHROME_CASES, SEASON_IDS, CHROME_OWNERS } from '../../ui-library/t5-contract';
 import { DAYTIMES } from '../../../src/data/daytime';
 

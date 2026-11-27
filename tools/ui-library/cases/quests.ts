@@ -1,3 +1,5 @@
+import { decl } from './quests.decl';
+export { order } from './quests.decl';
 import { t } from '../../../src/i18n';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import type { FixtureContext, LibraryCase } from '../types';
@@ -208,9 +210,9 @@ async function mountIcons(fixture: FixtureContext): Promise<void> {
 
 export const questCases: LibraryCase[] = [
   {
-    id: 'quests-saving-marks', title: 'Quests · saving mark proposals', group: 'Controls', presentation: 'atom', cellHeight: 110,
+    ...decl('quests-saving-marks'), title: 'Quests · saving mark proposals', group: 'Controls', presentation: 'atom', cellHeight: 110,
     sources, owners: ['quests'], description: 'Three pending marks in canonical quest rows, side by side in the state grid. Clock is wired in the game pending the maintainer pick.', capabilities: NOTE,
-    states: ['clock', 'hourglass', 'dots'],
+
     expectations: ['clock', 'hourglass', 'dots'].map(mark => ({ state: mark, selector: `[data-quest-row="${mark}"]`, also: `.quest-saving[data-saving-mark="${mark}"]` })),
     async mount(fixture) {
       const root = document.createElement('section'); root.className = 'cv';
@@ -219,25 +221,25 @@ export const questCases: LibraryCase[] = [
       fixture.card.append(root);
     },
   },
-  { id: 'quests-icons', title: 'Quests · icons by goal unit', group: 'Controls', presentation: 'atom', cellHeight: 520, sources: [...sources, { file: 'src/ui/components/quest-icons.ts', symbol: 'QUEST_ICONS / questIcon' }], owners: ['quests'], description: 'One real quest row per goal unit, so each icon shows with its quest type, plus the fallback icon. Decoration only: hidden from screen readers.', states: [...Object.keys(QUEST_ICONS)], capabilities: NOTE, expectations: Object.keys(QUEST_ICONS).map(name => ({ state: name, selector: `.quest-ico[data-quest-icon="${name}"][aria-hidden="true"] svg` })), mount: fixture => mountIcons(fixture) },
+  { ...decl('quests-icons'), title: 'Quests · icons by goal unit', group: 'Controls', presentation: 'atom', cellHeight: 520, sources: [...sources, { file: 'src/ui/components/quest-icons.ts', symbol: 'QUEST_ICONS / questIcon' }], owners: ['quests'], description: 'One real quest row per goal unit, so each icon shows with its quest type, plus the fallback icon. Decoration only: hidden from screen readers.', capabilities: NOTE, expectations: Object.keys(QUEST_ICONS).map(name => ({ state: name, selector: `.quest-ico[data-quest-icon="${name}"][aria-hidden="true"] svg` })), mount: fixture => mountIcons(fixture) },
 
   ...['badge', 'claims', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
-    id: `quests-home-${state}`, title: `Quests · bottom-bar entry · ${state}`, group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'],
-    description: NOTE, states: [state], capabilities: NOTE,
+    ...decl(`quests-home-${state}`), title: `Quests · bottom-bar entry · ${state}`, group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'],
+    description: NOTE, capabilities: NOTE,
     expectations: [{ state, selector: state === 'all-done' ? '#m-quests-badge svg.quest-check' : state === 'pending' ? '#m-quests-badge svg.quest-saving' : '#m-quests-badge', ...(state === 'badge' ? { text: '6' } : state === 'claims' ? { text: '2' } : ['all-done', 'pending'].includes(state) ? {} : ['long-name', 'nudge'].includes(state) ? { text: '8' } : { attribute: ['hidden', ''] as const }) }],
     mount: fixture => mount(fixture, 'daily', `home-${state}`, false, 'home'),
   })),
 
-  { id: 'quests-home', title: 'Quests · bottom-bar entry', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, states: ['entry'], capabilities: NOTE, expectations: [{ state: 'entry', selector: '#m-quests:not([hidden])' }], mount: fixture => mount(fixture, 'daily', 'in-progress', false, 'home') },
-  { id: 'quests-pause', title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, states: ['entry', 'open', 'period-tabs', 'corner-close', 'closed'], capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#m-quests-screen:not([hidden]) .quest-durable', act: () => click('#p-quests') }, { state: 'period-tabs', selector: '#m-quests-screen .tabrow[role=tablist]' }, { state: 'corner-close', selector: '#m-quests-screen > #quest-close.pclose' }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#m-quests-screen:not([hidden])', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
+  { ...decl('quests-home'), title: 'Quests · bottom-bar entry', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, capabilities: NOTE, expectations: [{ state: 'entry', selector: '#m-quests:not([hidden])' }], mount: fixture => mount(fixture, 'daily', 'in-progress', false, 'home') },
+  { ...decl('quests-pause'), title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#m-quests-screen:not([hidden]) .quest-durable', act: () => click('#p-quests') }, { state: 'period-tabs', selector: '#m-quests-screen .tabrow[role=tablist]' }, { state: 'corner-close', selector: '#m-quests-screen > #quest-close.pclose' }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#m-quests-screen:not([hidden])', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
   ...QUEST_MATRIX.map(({ id, period, phase, size }): LibraryCase => ({
-    id, title: `Quests · ${period} · ${phase} · ${size}`, group: size === 'desktop' ? 'Controls' : 'Screens', presentation: size === 'desktop' ? 'atom' : 'composition', cellHeight: 520, sources, owners: size === 'desktop' ? ['quests'] : ['m-quests-screen'],
-    description: NOTE, states: [phase], obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.', 'Layout follows the selected viewport: one 36px line on desktop, scaled 1.3 times at 1280px up to 1.6 times at 1920px (#1575; pick 1280×800, 1920×1080 or 2560×1440), progress under the name at 700px and below (390×844 shows the phone layout; quest-lines.spec.ts measures both).'], capabilities: NOTE,
+    ...decl(id), title: `Quests · ${period} · ${phase} · ${size}`, group: size === 'desktop' ? 'Controls' : 'Screens', presentation: size === 'desktop' ? 'atom' : 'composition', cellHeight: 520, sources, owners: size === 'desktop' ? ['quests'] : ['m-quests-screen'],
+    description: NOTE, obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.', 'Layout follows the selected viewport: one 36px line on desktop, scaled 1.3 times at 1280px up to 1.6 times at 1920px (#1575; pick 1280×800, 1920×1080 or 2560×1440), progress under the name at 700px and below (390×844 shows the phone layout; quest-lines.spec.ts measures both).'], capabilities: NOTE,
     expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]`, ...(phase === 'claimable' ? { also: 'button.ach-claim[data-quest-claim][aria-label]' } : size === 'mobile' ? { also: phase === 'credited' ? '.quest-line[data-quest-status="credited"] svg.quest-check[aria-hidden="true"]' : '.quest-line .quest-ico[aria-hidden="true"] svg' } : {}) }],
     mount: fixture => mount(fixture, period, phase, size === 'mobile'),
   })),
   ...QUEST_EXTRA_STATES.map((phase): LibraryCase => ({
-    id: `quests-${phase}`, title: `Quests · ${phase}`, group: 'Screens', sources, owners: ['m-quests-screen'], description: NOTE, states: [phase], capabilities: NOTE,
+    ...decl(`quests-${phase}`), title: `Quests · ${phase}`, group: 'Screens', sources, owners: ['m-quests-screen'], description: NOTE, capabilities: NOTE,
     obligations: ['Time and durable credit transitions belong to application-service tests.'],
     expectations: phase === 'purist' ? [{ state: phase, selector: '#m-quests-screen[hidden]', absent: '#m-quests-screen:not([hidden])' }]
       : phase === 'error-retry' ? [{ state: phase, selector: '[data-quest-retry]', act: () => {
@@ -258,9 +260,9 @@ export const questCases: LibraryCase[] = [
     // The crossed modes and the Custom line differ per kind; each kind's open state names what its rules draw.
     const drawn = { standard: `${panel}:not([hidden]) .hp-list li[data-mode="custom"] .mode-cross`, bot: `${panel}:not([hidden]) .hp-list li[data-mode="online"] .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li[data-mode="bots"] .mode-cross` }[kind];
     return {
-      id: `quests-help-${kind}`, title: `Quests · help text · ${kind}`, group: 'Controls', presentation: 'atom', cellHeight: 420, sources, owners: ['quests'],
+      ...decl(`quests-help-${kind}`), title: `Quests · help text · ${kind}`, group: 'Controls', presentation: 'atom', cellHeight: 420, sources, owners: ['quests'],
       description: `Quest row with its help button, closed and open, for a ${kind} quest. The tooltip is the shared mountRichHelpTip; the crossed modes come from questModeRules.`,
-      states: ['closed', 'open'], obligations: ['Fixture state proves presentation; the rule derivation is pinned by the quest-modes unit test.'], capabilities: NOTE,
+       obligations: ['Fixture state proves presentation; the rule derivation is pinned by the quest-modes unit test.'], capabilities: NOTE,
       expectations: [
         { state: 'closed', selector: `${panel}[hidden]`, also: '[data-quest-row] .helpbtn[aria-expanded="false"]' },
         { state: 'open', selector: drawn, also: '[data-quest-row] .helpbtn[aria-expanded="true"]', act: openPanel },
@@ -269,3 +271,6 @@ export const questCases: LibraryCase[] = [
     };
   }),
 ];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = questCases;

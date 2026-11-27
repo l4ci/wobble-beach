@@ -1,3 +1,5 @@
+import { decl } from './icon-set.decl';
+export { order } from './icon-set.decl';
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { ICON_SHEET_STATES } from '../obligations';
@@ -113,11 +115,11 @@ const achievementEmoji: Readonly<Record<string, string>> = {
 const files = ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'flag', 'achievement'];
 
 export const iconSet: LibraryCase = {
-  id: 'icon-set', title: 'Icon set · approval contact sheet', group: 'Controls',
+  ...decl('icon-set'), title: 'Icon set · approval contact sheet', group: 'Controls',
   presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['icon-set'],
   description: 'Approved inventory drawings beside their source emoji, at 16 / 24 / 32 CSS px on sand, day and night surfaces. This slice establishes shared adapters; screen integration remains in slices 2–5. Achievement drawings are reused.',
   sources: [...files.map(file => ({ file: `src/render/icons/${file}-registry.ts`, symbol: 'registry' })), { file: 'src/render/icons/glyph-drawing.ts', symbol: 'glyphDrawing' }, { file: 'src/ui/components/icon.ts', symbol: 'icon' }, { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph' }],
-  states: ICON_SHEET_STATES,
+
   capabilities: 'Atoms only; all sizes and surfaces side by side. Country flags retain their licensed identifying colours.',
   obligations: [
     'Drawings are approved in #1200. This slice establishes shared adapters; screen integration, interaction states and canvas usage remain in slices 2–5. Screen integration is demonstrated by the canonical setup/settings/onboarding/lobby/pause cases; this sheet compares artwork only.',
@@ -226,3 +228,6 @@ export const iconSet: LibraryCase = {
     }
   },
 };
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = [iconSet];

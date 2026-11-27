@@ -1,3 +1,5 @@
+import { decl } from './icon-tooltip.decl';
+export { order } from './icon-tooltip.decl';
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { t } from '../../../src/i18n';
@@ -10,11 +12,11 @@ const close = () => {
 };
 
 export const iconTooltip: LibraryCase = {
-  id: 'icon-tooltip', group: 'Controls', presentation: 'atom', cellHeight: 240,
+  ...decl('icon-tooltip'), group: 'Controls', presentation: 'atom', cellHeight: 240,
   title: 'Icon tooltip · hover / focus / locked / touch / beside',
   description: 'Production tooltip with a plain specimen trigger. Immediate mouse hover and keyboard focus; Escape and touch dismiss. Text follows the catalog locale. The right-hand pair is a vertical rail: its tooltip opens beside the icon so the neighbour stays reachable (#1322).',
   sources: [{ file: 'src/ui/components/icon-tooltip.ts', symbol: 'mountIconTooltip', selector: '.icon-tooltip' }],
-  owners: ['m-step1'], states: ['closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside'],
+  owners: ['m-step1'],
   capabilities: 'Native pointer and keyboard; the main-screen composition verifies actual icon placement and activation.',
   expectations: [
     { state: 'closed', selector: '#tooltip-trigger', absent: '.icon-tooltip:not([hidden])', act: close },
@@ -51,3 +53,6 @@ export const iconTooltip: LibraryCase = {
     }
   },
 };
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = [iconTooltip];

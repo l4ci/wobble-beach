@@ -1,3 +1,5 @@
+import { decl } from './online.decl';
+export { order } from './online.decl';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { OnlineFailure, OnlineRating } from '../../../src/config/online-view';
@@ -30,10 +32,10 @@ const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => 
 
 // ---------------------------------------------------------------- Lobby
 const lobby: LibraryCase = {
-  id: 'online-lobby', title: 'Online lobby · rules and join code', group: 'Screens',
+  ...decl('online-lobby'), title: 'Online lobby · rules and join code', group: 'Screens',
   description: `Create-with-rules and join-by-code cards (Quick-Match, Ranked and the leaderboard live on the Online card of the play screen); custom rules reveal the editor and no longer show a no-rewards notice (custom matches are rewarded); the join button needs a complete code. ${NOTE}`,
   sources: [src('online-lobby.ts', 'mountOnlineLobby / normalizeCode', '#m-online')], owners: ['m-online'],
-  states: ['default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'], obligations,
+   obligations,
   capabilities: 'Real lobby factory; typing and Enter are native.',
   expectations: [
     { state: 'default', selector: '#ol-create-card #ol-create', absent: '#ol-quick, #ol-ranked, #ol-leaderboard' },
@@ -68,21 +70,20 @@ async function mountStatus(fixture: Parameters<LibraryCase['mount']>[0], options
   setCurrent({ ...svc, render: () => handle.render() });
 }
 const statusSources = [src('online-status.ts', 'mountOnlineStatus / statusModel', '#m-online-status'), { file: 'src/config/online-view.ts', symbol: 'OnlineConnPhase / OnlineFailure' }];
-const status = (id: string, title: string, description: string, states: string[], expectations: StateExpectation[], options: ServiceOptions = {}): LibraryCase => ({
-  id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: statusSources, owners: ['m-online-status'], states, expectations, obligations,
+const status = (id: string, title: string, description: string, expectations: StateExpectation[], options: ServiceOptions = {}): LibraryCase => ({
+  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: statusSources, owners: ['m-online-status'], expectations, obligations,
   capabilities: 'Real online-status factory; the room link is built from the frame origin; share and clipboard are denied by the frame.', mount: fixture => mountStatus(fixture, options),
 });
-const relayCase = status('online-turn-unavailable', 'Online status · relay full', 'The relay credential pool is full; a direct STUN connection is still attempted.', ['relay-unavailable'], [{ state: 'relay-unavailable', selector: '#os-detail', text: key('online.turn.unavailable') }], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: true } } });
-const PHASES = ['idle', 'waiting', 'connecting', 'found', 'failed'] as const;
+const relayCase = status('online-turn-unavailable', 'Online status · relay full', 'The relay credential pool is full; a direct STUN connection is still attempted.', [{ state: 'relay-unavailable', selector: '#os-detail', text: key('online.turn.unavailable') }], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: true } } });
 const statusCases: LibraryCase[] = [
-  status('online-status-phases', 'Online status · every connection phase', 'idle, waiting, connecting, found and failed.', [...PHASES], [
+  status('online-status-phases', 'Online status · every connection phase', 'idle, waiting, connecting, found and failed.', [
     { state: 'idle', selector: '#os-title[hidden]', act: setConn({ phase: 'idle' }) },
     { state: 'waiting', selector: '#os-title', text: key('online.status.waiting'), act: setConn({ phase: 'waiting', role: 'host' }) },
     { state: 'connecting', selector: '#os-title', text: key('online.status.connecting'), act: setConn({ phase: 'connecting', role: 'host' }) },
     { state: 'found', selector: '#os-title', text: key('online.status.found'), act: setConn({ phase: 'found', role: 'host', code: CODE }) },
     { state: 'failed', selector: '#os-title', text: key('online.err.other'), act: setConn({ phase: 'failed', error: null }) },
   ]),
-  status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure message; a version mismatch offers a reload, an unreachable server Retry (emits online.retry).', [...FAILURES],
+  status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure message; a version mismatch offers a reload, an unreachable server Retry (emits online.retry).',
     FAILURES.flatMap((error): StateExpectation[] => [
       { state: error, selector: '#os-title', text: key(`online.err.${error}` as TextKey), act: setConn({ phase: 'failed', error }) },
       ...(error === 'version' ? [{ state: error, selector: '#os-reload:not([hidden])' }] : [{ state: error, selector: '#os-reload[hidden]' }]),
@@ -90,7 +91,7 @@ const statusCases: LibraryCase[] = [
       ...(error === 'unreachable' ? [{ state: error, selector: '#os-retry:not([hidden])', text: key('online.status.retry') }] : [{ state: error, selector: '#os-retry[hidden]' }]),
     ])),
   status('online-status-views', 'Online status · quick, host, guest and found', 'Searching, alternatives (share and bot), hosting with room link, guest connecting and the found screen for both roles.',
-    ['quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'], [
+     [
       { state: 'quick-searching', selector: '#os-title', text: key('online.status.searching'), act: setConn({ phase: 'waiting', quick: true, role: 'host' }) },
       { state: 'quick-alternatives', selector: '#os-share:not([hidden])', act: setConn({ phase: 'waiting', quick: true, alternatives: true, code: CODE, role: 'host' }) },
       { state: 'quick-alternatives', selector: '#os-bot:not([hidden])' },
@@ -113,7 +114,7 @@ const ranked = (ms: number) => setConn({ phase: 'waiting', quick: true, policy: 
  * two acts in a row can read the same coarse `performance.now()`, and the screen reads the rating only once per search start.
  */
 const rankedRating = (r: RatingRead, ms = 5_000) => (): void => { cur().setRating(r); setConn({})(); ranked(ms)(); };
-const rankedCase = status('online-status-ranked', 'Online status · Ranked search', 'A Ranked search shows the elapsed time, the own rating under it (or "no rating yet"; hidden when the read fails) and no bot or share offer; from 30 s it offers Quick match as an explicit choice.', ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error'], [
+const rankedCase = status('online-status-ranked', 'Online status · Ranked search', 'A Ranked search shows the elapsed time, the own rating under it (or "no rating yet"; hidden when the read fails) and no bot or share offer; from 30 s it offers Quick match as an explicit choice.', [
   { state: 'ranked-waiting', selector: '#os-title', text: key('online.status.rankedSearching'), act: ranked(5_000) },
   { state: 'ranked-waiting', selector: '#os-detail', text: '0:0' },
   { state: 'ranked-waiting', selector: '#os-quick-instead[hidden]' },
@@ -146,16 +147,16 @@ async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], optio
     if (refresh) render();
   } };
 }
-const overlay = (id: string, title: string, description: string, which: readonly ('pause' | 'end' | 'bar')[], options: ServiceOptions, states: string[], expectations: StateExpectation[], file: string): LibraryCase => ({
-  id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: [src(file, 'overlay over the canvas')], owners: which.map(w => ({ pause: 'online-pause', end: 'online-end', bar: 'online-quick-bar' })[w]),
-  states, expectations, obligations: [...obligations, 'Overlapping terminal and pause layers over the live canvas, and the duplicate-announcement check, are not exercised.'],
+const overlay = (id: string, title: string, description: string, which: readonly ('pause' | 'end' | 'bar')[], options: ServiceOptions, expectations: StateExpectation[], file: string): LibraryCase => ({
+  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: [src(file, 'overlay over the canvas')], owners: which.map(w => ({ pause: 'online-pause', end: 'online-end', bar: 'online-quick-bar' })[w]),
+   expectations, obligations: [...obligations, 'Overlapping terminal and pause layers over the live canvas, and the duplicate-announcement check, are not exercised.'],
   capabilities: 'Real overlay factories mounted over the frozen noon backdrop; overlays have no router screen.', mount: fixture => mountOverlays(fixture, options, which),
 });
 const phase = (phaseName: string, rest: Record<string, unknown> = {}) => setConn({ phase: 'idle' }, { phase: phaseName, ...rest });
 const base = { sessionMode: 'online' as const };
 const overlayCases: LibraryCase[] = [
   overlay('online-match-phases', 'Online match · every OnlineView phase', 'idle and playing show nothing; paused-local, paused-remote and reconnecting show the note; ended shows the end overlay.', ['pause', 'end'], base,
-    ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], [
+     [
       { state: 'idle', selector: '#online-pause[hidden]', act: phase('idle') }, { state: 'idle', selector: '#online-end[hidden]' },
       { state: 'playing', selector: '#online-pause[hidden]', act: phase('playing') }, { state: 'playing', selector: '#online-end[hidden]' },
       { state: 'paused-local', selector: '#op-note', text: key('online.pause.local'), act: phase('paused-local', { pauseLeft: 45 }) },
@@ -164,14 +165,14 @@ const overlayCases: LibraryCase[] = [
       { state: 'ended', selector: '#online-end:not([hidden])', act: phase('ended') },
     ], 'online-pause.ts'),
   overlay('online-pause-remote', 'Online pause · remote reason, held and end', 'The other side paused from the menu or by losing focus; both paused holds the countdown; an eligible pause can be ended.', ['pause'],
-    { ...base, online: { phase: 'paused-remote', pauseRemote: 'menu', pauseLeft: 45, canEndPause: true } }, ['menu', 'focus', 'held', 'can-end'], [
+    { ...base, online: { phase: 'paused-remote', pauseRemote: 'menu', pauseLeft: 45, canEndPause: true } }, [
       { state: 'menu', selector: '#op-note', text: key('online.pause.menu') },
       { state: 'focus', selector: '#op-note', text: key('online.pause.focus'), act: () => patchOnline({ pauseRemote: 'focus' }) },
       { state: 'held', selector: '#op-note', text: key('online.pause.held', { n: 45 }), act: () => patchOnline({ pauseHeld: true }) },
       { state: 'can-end', selector: '#op-end:not([hidden]):not(:disabled)' },
     ], 'online-pause.ts'),
   overlay('online-end', 'Online end · rematch, lost link, error and custom rules', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note; custom rules show no no-rewards notice. A ranked match shows the rating row (ranked-rated): above the awards on desktop and in landscape; on a portrait phone (pick a Portrait or Narrow viewport) it moves to the sky under the score, so it never covers the painted stats lines (#1456).', ['end'],
-    { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'ranked-rated'], [
+    { ...base, online: { phase: 'ended', connectionAlive: true } }, [
       { state: 'rematch-available', selector: '#oe-rematch:not(:disabled):not([hidden])' },
       { state: 'ranked-no-rematch', selector: '#oe-rematch:disabled', act: () => patchOnline({ connectionAlive: true }, { policy: RANKED, rematch: { mine: false }, error: null }) },
       { state: 'ranked-no-rematch', selector: '#oe-note', text: key('online.end.rankedNote') },
@@ -183,13 +184,13 @@ const overlayCases: LibraryCase[] = [
       { state: 'ranked-rated', selector: '#oe-rating .rv[data-n="after"]', text: '1030' },
     ], 'online-end.ts'),
   overlay('online-end-ranked', 'Online end · Nochmal Ranked', 'After a ranked match, signed in: the locked Rematch becomes Nochmal Ranked, which leaves the pairing and starts a new ranked search (emits online.leave, online.ranked). The no-rematch note is hidden then (maintainer, #1425). Signed out it stays the locked Rematch with the note (online-end, ranked-no-rematch).', ['end'],
-    { ...base, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, conn: { policy: RANKED } } }, ['ranked-again'], [
+    { ...base, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, conn: { policy: RANKED } } }, [
       { state: 'ranked-again', selector: '#oe-rematch:not(:disabled):not([hidden])', text: key('online.end.rankedAgain') },
       { state: 'ranked-again', selector: '#oe-note[hidden]' },
       { state: 'ranked-again', selector: '#oe-newroom[hidden]' },
     ], 'online-end.ts'),
   overlay('online-quick-bar', 'Online quick bar · searching and match found', 'A quick-match search running behind a bot match: the searching bar, then the found bar with Play and the seconds left.', ['bar'],
-    { sessionMode: 'bot', online: { conn: { quick: true, background: true, acceptLeft: 12, role: 'host' } } }, ['searching', 'found'], [
+    { sessionMode: 'bot', online: { conn: { quick: true, background: true, acceptLeft: 12, role: 'host' } } }, [
       { state: 'searching', selector: '#oq-text', text: key('online.bar.searching'), act: () => patchOnline({}, { acceptLeft: null }) },
       { state: 'found', selector: '#oq-play:not([hidden])', act: () => patchOnline({}, { acceptLeft: 12 }) },
       { state: 'found', selector: '#oq-text', text: key('online.bar.found', { name: 'Bo', n: 12 }) },
@@ -197,7 +198,7 @@ const overlayCases: LibraryCase[] = [
 ];
 const departureOverlays: LibraryCase[] = [
   overlay('online-end-departure', 'Online end · opponent left', 'A departure after a point awards the remaining player a win at the current score; the leaver loses.', ['end'],
-    { ...base, online: { phase: 'ended', connectionAlive: false, departureEnd: { winner: 0, sets: [0, 0], score: [1, 3] } } }, ['departure-win', 'departure-loss'], [
+    { ...base, online: { phase: 'ended', connectionAlive: false, departureEnd: { winner: 0, sets: [0, 0], score: [1, 3] } } }, [
       { state: 'departure-win', selector: '#oe-note', text: key('online.end.departure.win') },
       { state: 'departure-win', selector: '#oe-note', text: key('online.end.departure.score', { sets: '0:0', score: '1:3' }) },
       { state: 'departure-loss', selector: '#oe-note', text: key('online.end.departure.lose'), act: () => patchOnline({ departureEnd: { winner: 1, sets: [0, 0], score: [1, 3] } }) },
@@ -207,7 +208,7 @@ const afkSide = (warning: boolean, left: number) => ({ warning, left });
 const afk = (self: boolean, other: boolean, rest: Record<string, unknown> = {}) => () => patchOnline({ phase: 'playing', pauseLeft: 0, pauseHeld: false, pauseRemote: null, afkEnd: null, ...rest, afk: [afkSide(self, 20), afkSide(other, 12)] });
 const afkOverlays: LibraryCase[] = [
   overlay('online-afk-warning', 'Online AFK · inactivity warnings', 'The warning line over a running match: you are inactive, the other side is inactive, both, and a pause that the sooner AFK countdown owns. The words sit in a live region, the ticking count is silent.', ['pause'],
-    { ...base, online: { phase: 'playing', afk: [afkSide(true, 20), afkSide(false, 0)] } }, ['self', 'other', 'both', 'paused-owned', 'hidden'], [
+    { ...base, online: { phase: 'playing', afk: [afkSide(true, 20), afkSide(false, 0)] } }, [
       { state: 'self', selector: '#op-afk:not([hidden]) #op-afk-text', text: key('online.afk.self') },
       { state: 'self', selector: '#op-afk-count', text: key('online.afk.count', { n: 20 }) },
       { state: 'other', selector: '#op-afk-text', text: key('online.afk.other', { name: 'Bo' }), act: afk(false, true) },
@@ -219,7 +220,7 @@ const afkOverlays: LibraryCase[] = [
     ], 'online-pause.ts'),
   overlay('online-end-afk', 'Online end · agreed AFK result', 'The end overlay after an inactivity end: a scored win or loss with the agreed sets and points, and the two unscored endings (nothing played, simultaneous).', ['end'],
     { ...base, online: { phase: 'ended', connectionAlive: true, afkEnd: { kind: 'scored', winner: 0, basis: 'sets', sets: [2, 0], score: [15, 8] } } },
-    ['scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'], [
+     [
       { state: 'scored-win', selector: '#oe-note:not([hidden])', text: key('online.end.afk.win') },
       { state: 'scored-win', selector: '#oe-note', text: key('online.end.afk.score', { sets: '2:0', score: '15:8' }) },
       { state: 'scored-loss', selector: '#oe-note', text: key('online.end.afk.lose', { name: 'Bo' }), act: () => patchOnline({ afkEnd: { kind: 'scored', winner: 1, basis: 'points', sets: [0, 2], score: [6, 15] } }) },
@@ -237,7 +238,7 @@ void click;
 const EVENT = weeklyEventAt(Date.parse('2026-11-12T12:00:00Z'));
 const eventName = () => t(EVENT.nameKey);
 const eventCases: LibraryCase[] = [
-  status('online-event-status', 'Online event · search, empty queue and found', 'Captured event identity remains visible while searching and after pairing; empty queues offer explicit Standard quick match and bot choices.', ['event-search', 'event-no-opponent', 'event-found'], [
+  status('online-event-status', 'Online event · search, empty queue and found', 'Captured event identity remains visible while searching and after pairing; empty queues offer explicit Standard quick match and bot choices.', [
     { state: 'event-search', selector: '#os-title', text: eventName },
     { state: 'event-search', selector: '#os-standard[hidden]' },
     { state: 'event-no-opponent', selector: '#os-bot:not([hidden])', act: () => patchOnline({}, { alternatives: true }) },
@@ -248,13 +249,13 @@ const eventCases: LibraryCase[] = [
     { state: 'event-found', selector: '#os-rules', text: () => t('online.rule.gravity', { n: EVENT.rules.gravity }) },
   ], { online: { playlist: EVENT, conn: { phase: 'waiting', role: 'host', quick: true } } }),
   overlay('online-event-bar', 'Online event · background search and acceptance', 'The captured playlist name stays on the background search and opponent-acceptance bar.', ['bar'],
-    { sessionMode: 'bot', online: { playlist: EVENT, conn: { phase: 'waiting', quick: true, background: true, role: 'host' } } }, ['event-background', 'event-accept'], [
+    { sessionMode: 'bot', online: { playlist: EVENT, conn: { phase: 'waiting', quick: true, background: true, role: 'host' } } }, [
       { state: 'event-background', selector: '#oq-text', text: eventName },
       { state: 'event-accept', selector: '#oq-text', text: eventName, act: () => patchOnline({}, { acceptLeft: 12, phase: 'found' }) },
       { state: 'event-accept', selector: '#oq-play:not([hidden])' },
     ], 'online-quick-bar.ts'),
   ...[false, true].map(expired => overlay(`online-event-end${expired ? '-expired' : ''}`, `Online event · ${expired ? 'new event consent' : 'same-week rematch'}`, 'Read-only current name and full rules precede the explicit rematch action. A running match retains its original descriptor.', ['end'],
-    { ...base, eventClock: expired ? EVENT.endsAt : EVENT.endsAt - 1, online: { playlist: EVENT, phase: 'ended', connectionAlive: true } }, [expired ? 'event-new-week' : 'event-rematch'], [
+    { ...base, eventClock: expired ? EVENT.endsAt : EVENT.endsAt - 1, online: { playlist: EVENT, phase: 'ended', connectionAlive: true } }, [
       { state: expired ? 'event-new-week' : 'event-rematch', selector: '#oe-rematch:enabled', text: () => t(expired ? 'event.playNew' : 'online.end.rematch') },
       { state: expired ? 'event-new-week' : 'event-rematch', selector: '#oe-note', text: () => t((expired ? weeklyEventAt(EVENT.endsAt) : EVENT).nameKey) },
     ], 'online-end.ts')),
@@ -268,10 +269,10 @@ const RATING_OF: Record<(typeof RATING_STATES)[number], OnlineRating | null> = {
   pending: null, unrated: { kind: 'unrated' }, unknown: { kind: 'unknown' },
 };
 const ratingCase: LibraryCase = {
-  id: 'rating-change', presentation: 'atom', title: 'Rating change · the row of a ranked end screen', group: 'Controls',
+  ...decl('rating-change'), presentation: 'atom', title: 'Rating change · the row of a ranked end screen', group: 'Controls',
   description: 'The one element that shows the rating step after a ranked match: a gain, a loss, a first rating, a provisional rating, still being checked, no change (also a ranked match that moved no rating) and unknown (the leaver, or no step from the server). Digits only appear for gain, loss, first and provisional.',
   sources: [{ file: 'src/ui/components/rating-change.ts', symbol: 'ratingRowModel / renderRatingChange', selector: '.rating' }], owners: ['rating-change'],
-  states: [...RATING_STATES], obligations: ['The row sits on the end overlay; its place there is the online-end case.'],
+   obligations: ['The row sits on the end overlay; its place there is the online-end case.'],
   capabilities: 'Production ratingRowModel() and renderRatingChange() over each outcome.',
   expectations: [
     { state: 'gain', selector: '[data-rating="gain"] .rv[data-n="before"]', text: '1012' },
@@ -300,3 +301,6 @@ const ratingCase: LibraryCase = {
 export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...afkOverlays, ...departureOverlays, ...eventCases, ratingCase];
 
 declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void } } }
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = online;
