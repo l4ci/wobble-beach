@@ -12,14 +12,15 @@ function dom() {
   const nodes = new Map<string, ReturnType<typeof node>>();
   function node() {
     const listeners = new Map<string, () => void>();
-    return { hidden: true, disabled: false, textContent: '', innerHTML: '', style: {}, title: '', dataset: {},
+    return { id: '', hidden: true, disabled: false, textContent: '', innerHTML: '', style: {}, title: '', dataset: {},
       classList: { toggle() {} }, setAttribute() {}, removeAttribute() {},
+      focus() {}, appendChild(child: unknown) { const element = child as ReturnType<typeof node>; nodes.set(element.id, element); },
       addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
       querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: insert };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
   function insert(_position: string, html: string) { for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
-  vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
+  vi.stubGlobal('document', { createElement: node, addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, root: node() as unknown as HTMLElement };
 }
 function context(view: Omit<AdminView, 'accounts' | 'accountsStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
@@ -28,6 +29,24 @@ function context(view: Omit<AdminView, 'accounts' | 'accountsStatus'> & Partial<
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {
+  it('1632 opens Home without fetching accounts, loads them once on selection and refreshes only loaded data', () => {
+    const d = dom(), c = context({ allowed: true, stats, status: 'ready' });
+    const screen = mountAdmin(d.root, c.ctx, () => {});
+    screen.show();
+    expect(c.ctx.admin!.loadAccounts).not.toHaveBeenCalled();
+    expect(d.get('admin-figures').innerHTML).not.toContain('Registrierte Konten');
+    d.get('admin-tab-accounts').fire('click');
+    expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledOnce();
+    expect(d.get('admin-figures').innerHTML).toContain('Registrierte Konten');
+    d.get('admin-tab-home').fire('click');
+    d.get('admin-tab-accounts').fire('click');
+    expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledOnce();
+    d.get('admin-refresh').fire('click');
+    expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(2);
+    expect(d.get('admin-figures').innerHTML).toContain('Registrierte Konten');
+    screen.show();
+    expect(d.get('admin-figures').innerHTML).not.toContain('Registrierte Konten');
+  });
   it('rejects direct opening for non-admins', () => {
     const d = dom(), c = context({ allowed: false, stats: null, status: 'denied' });
     const screen = mountAdmin(d.root, c.ctx, () => {}); screen.show();
@@ -43,6 +62,7 @@ describe('224 admin screen', () => {
   });
   it('clears figures on denial even after direct navigation and disables refresh', () => {
     const d = dom(), c = context({ allowed: true, stats, status: 'ready' }); const screen = mountAdmin(d.root, c.ctx, () => {});
+    d.get('admin-tab-accounts').fire('click');
     expect(d.get('admin-figures').innerHTML).toContain('Registrierte Konten');
     c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: false, stats, status: 'ready' } }; screen.render();
     expect(d.get('admin-figures').innerHTML).toBe(''); expect(d.get('admin-asof').textContent).toBe(''); expect(d.get('admin-refresh').disabled).toBe(true);
@@ -50,10 +70,10 @@ describe('224 admin screen', () => {
   });
   it.each(['de', 'en'] as const)('shows translated aggregates, empty zeros, unavailable database, historical caveat and asOf in %s', lang => {
     setLang(lang); const d = dom(), c = context({ allowed: true, stats, status: 'ready' }); mountAdmin(d.root, c.ctx, () => {});
-    const html = d.get('admin-figures').innerHTML;
+    const html = adminFigures(stats, 'accounts') + adminFigures(stats, 'system');
     expect(html).toContain(lang === 'de' ? 'Historische Konten' : 'Historical accounts'); expect(html).toContain(lang === 'de' ? 'Nicht verfügbar' : 'Unavailable');
     expect(html).toContain('>0</dd>'); expect(html).not.toContain('admin.'); expect(d.get('admin-asof').textContent).toContain(lang === 'de' ? 'Datenstand' : 'As of');
-    expect(adminFigures(stats)).toContain(lang === 'de' ? 'Neue Geräte' : 'New devices');
+    expect(adminFigures(stats, 'accounts')).toContain(lang === 'de' ? 'Neue Geräte' : 'New devices');
   });
   it.each(['idle', 'loading', 'error'] as const)('announces %s without old figures', status => {
     const d = dom(), c = context({ allowed: true, stats: null, status }); mountAdmin(d.root, c.ctx, () => {});
@@ -67,7 +87,7 @@ it('224 distinguishes current instance rooms from daily creations and visibly la
     { day: '2026-11-01', code: null, quick: null, coverage: 'uninstrumented' },
     { day: '2026-11-02', code: 2, quick: 1, coverage: 'incomplete' },
     { day: '2026-11-03', code: 0, quick: 0, coverage: 'complete' },
-  ] } });
+  ] } }, 'system');
   expect(html).toContain('Signalisierungsräume'); expect(html).toContain('Serverinstanz');
   expect(html).toContain('Untergrenzen'); expect(html).toContain('Noch nicht erfasst');
   expect(html).toContain('2026-11-01'); expect(html).toContain('2026-11-03');
@@ -78,7 +98,7 @@ it.each(['de', 'en'] as const)('224 unavailable room history never invents zeros
   setLang(lang);
   const html = adminFigures({ ...stats, rooms: { current: 7, scope: 'instance', since: null, coverage: 'unavailable', days: [
     { day: '2026-11-03', code: null, quick: null, coverage: 'unavailable' },
-  ] } });
+  ] } }, 'system');
   expect(html).toContain(lang === 'de' ? 'Erfassungsbeginn nicht verfügbar' : 'Recording start unavailable');
   expect(html).toContain(lang === 'de' ? 'Fehlende Werte sind keine Nullen' : 'Missing values are not zeros');
   expect(html).toContain('<td>—</td><td>—</td>'); expect(html).not.toContain('admin.');
@@ -87,7 +107,7 @@ it.each(['de', 'en'] as const)('224 unavailable room history never invents zeros
 it('949 renders live activity and both rolling windows from the shared catalog fixture', async () => {
   const { demoStatsAdmin } = await import('../../../tools/ui-library/net-fixture');
   setLang('en');
-  const html = adminFigures(demoStatsAdmin());
+  const html = adminFigures(demoStatsAdmin(), 'statistics', 7) + adminFigures(demoStatsAdmin(), 'statistics', 30);
   expect(html).toContain('data-live-visitors');
   expect(html).toContain('Current visits');
   expect(html).toContain('data-period="7"');
@@ -98,7 +118,7 @@ it('949 renders live activity and both rolling windows from the shared catalog f
 it.each(['de', 'en'] as const)('949 shows unavailable tracking without invented zeros in %s', lang => {
   setLang(lang);
   for (const tracking of [undefined, { coverage: 'unavailable' as const }]) {
-    const html = adminFigures({ ...stats, tracking });
+    const html = adminFigures({ ...stats, tracking }, 'statistics');
     expect(html).toContain('id="admin-tracking"');
     expect(html).toContain(lang === 'de' ? 'Nicht verfügbar' : 'Unavailable');
     expect(html).not.toContain('data-live-visitors');
@@ -121,4 +141,60 @@ it.each(['de', 'en'] as const)('995 shows full UUIDs, unknown times, paging and 
   c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: false } }; screen.render();
   expect(d.get('admin-account-list').innerHTML).toBe(''); expect(d.get('admin-accounts-next').hidden).toBe(true);
   d.get('admin-accounts-next').fire('click'); expect(loadAccounts).toHaveBeenCalledTimes(1);
+});
+
+
+it('1632 keeps the selected period and tab on refresh, with only that period rendered', async () => {
+  const { demoStatsAdmin } = await import('../../../tools/ui-library/net-fixture');
+  const d = dom(), c = context({ allowed: true, stats: demoStatsAdmin(), status: 'ready' });
+  mountAdmin(d.root, c.ctx, () => {}).show();
+  d.get('admin-go-statistics').fire('click');
+  expect(d.get('admin-figures').innerHTML).toContain('data-period="7"');
+  expect(d.get('admin-figures').innerHTML).not.toContain('data-period="30"');
+  d.get('admin-period-30').fire('click');
+  d.get('admin-refresh').fire('click');
+  expect(d.get('admin-figures').innerHTML).toContain('data-period="30"');
+  expect(d.get('admin-figures').innerHTML).not.toContain('data-period="7"');
+  expect(c.ctx.admin!.loadAccounts).not.toHaveBeenCalled();
+});
+
+it('1632 keeps all six storage values and shows readable sizes plus exact bytes', () => {
+  setLang('en');
+  const html = adminFigures({ ...stats, storage: { ...stats.storage, databaseBytes: 1048576, documentBytes: 1024, accountDocumentBytes: 42 } }, 'system');
+  const storage = html.split('</section>')[0];
+  expect(storage.match(/class="admin-tile"/g)).toHaveLength(6);
+  expect(storage).toContain('1 MiB'); expect(storage).toContain('1,048,576 bytes');
+  expect(storage).toContain('1 KiB'); expect(storage).toContain('42 B');
+});
+
+it.each([
+  [0, '0 B'], [1, '1 B'], [1023, '1,023 B'], [1024, '1 KiB'], [1536, '1.5 KiB'],
+  [1048575, '1 MiB'], [1048576, '1 MiB'], [1024 ** 3 - 1, '1 GiB'],
+  [1e18, '888.2 PiB'],
+  [-1, 'Unavailable'], [NaN, 'Unavailable'], [Infinity, 'Unavailable'], [-Infinity, 'Unavailable'],
+])('1632 byte boundaries: %s renders %s without an invalid exact-byte subline', (value, expected) => {
+  setLang('en');
+  const html = adminFigures({ ...stats, storage: { ...stats.storage, databaseBytes: value } }, 'system');
+  const firstTile = html.slice(html.indexOf('<div class="admin-tile">'), html.indexOf('</div>') + 6);
+  expect(firstTile).toContain(`>${expected}</dd>`);
+  if (!Number.isFinite(value) || value < 0) expect(firstTile).not.toContain('<small>');
+});
+
+it('1632 lazy accounts reset on every opening and after role loss', () => {
+  const d = dom(), c = context({ allowed: true, stats, status: 'ready' });
+  const screen = mountAdmin(d.root, c.ctx, () => {});
+  screen.show(); d.get('admin-tab-accounts').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(1);
+  screen.show();
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(1);
+  d.get('admin-refresh').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(1);
+  d.get('admin-tab-accounts').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(2);
+  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: false } }; screen.render();
+  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: true, accounts: null, accountsStatus: 'idle' } }; screen.render();
+  d.get('admin-tab-home').fire('click'); d.get('admin-refresh').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(2);
+  d.get('admin-tab-accounts').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(3);
 });

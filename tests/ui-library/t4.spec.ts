@@ -286,3 +286,75 @@ test('ranked: from 30 s Quick match is a button the player presses; signing in o
   await frame.locator('#os-signin').click();
   await event(page, 'account.open');
 });
+
+
+// #1632: inspect every tab directly, including each independently mounted state.
+for (const [id, states] of Object.entries({
+  'admin-tile': ['number', 'zero', 'unavailable', 'size'],
+  'admin-home': ['ready', 'loading', 'error', 'denied', 'unavailable'],
+  'admin-system': ['ready', 'loading', 'error', 'denied', 'unavailable'],
+  'admin-tracking': ['recorded', 'period-30', 'zero', 'loading', 'error', 'denied', 'unavailable', 'older-server'],
+  'admin-accounts': ['ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'],
+  'admin-figures': ['accounts', 'devices', 'storage', 'rooms', 'unavailable-value'],
+})) {
+  test(`1632 admin: ${id} verifies each direct state`, async ({ page }) => {
+    const { openVerifiedFrame } = await import('./verified-frame');
+    for (const state of states) await openVerifiedFrame(page, id, state);
+  });
+}
+for (const [width, height] of [[1280, 800], [768, 1024], [320, 568], [844, 390]]) {
+  test(`1632 admin: all tabs fit ${width}x${height}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    const { openVerifiedFrame } = await import('./verified-frame');
+    await openVerifiedFrame(page, 'admin-home', 'ready');
+    await expect(page.locator('#m-title')).toHaveText('Admin');
+    for (const tab of ['home', 'statistics', 'accounts', 'system']) {
+      await page.locator(`#admin-tab-${tab}`).click();
+      await expect(page.locator(`#admin-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
+      expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+      if (tab === 'accounts') {
+        const uuid = await page.locator('[data-account-row] dt').first().evaluate(el => ({ height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight) }));
+        expect(uuid.height).toBeLessThanOrEqual(uuid.line + 1);
+      }
+      const close = await page.locator('#admin-back').boundingBox();
+      expect(close!.x).toBeGreaterThanOrEqual(0);
+      expect(close!.x + close!.width).toBeLessThanOrEqual(width);
+      expect(close!.y).toBeGreaterThanOrEqual(0);
+      expect(close!.y + close!.height).toBeLessThanOrEqual(height);
+      await page.screenshot({ path: info.outputPath(`admin-${tab}-${width}x${height}.png`), animations: 'disabled' });
+      const tabs = await page.locator('#admin-tabs').boundingBox();
+      expect(tabs!.x).toBeGreaterThanOrEqual(0);
+      expect(tabs!.x + tabs!.width).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
+test('1632 admin: all eight locales render every tab without missing translations', async ({ page }) => {
+  for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) {
+    const frame = await openCase(page, 'admin-home', `${pristine}&locale=${locale}&viewport=390x844`);
+    for (const tab of ['home', 'statistics', 'accounts', 'system']) {
+      await frame.locator(`#admin-tab-${tab}`).click();
+      await expect(frame.locator('#m-admin')).not.toContainText(/admin\./);
+    }
+  }
+});
+
+for (const [width, height, touch] of [[1280, 800, false], [768, 1024, true], [320, 568, true], [390, 844, true], [844, 390, true]] as const) {
+  test(`1632 admin: control heights ${width}x${height} touch=${touch}`, async ({ browser }, info) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch });
+    try {
+      const page = await context.newPage();
+      const { openVerifiedFrame } = await import('./verified-frame');
+      await openVerifiedFrame(page, 'admin-home', 'ready');
+      const controlHeight = await page.locator('#m-admin').evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue('--ctl-h')));
+      await page.locator('#admin-tab-statistics').click();
+      const heights = await page.locator('#admin-refresh, #admin-period-7, #admin-period-30').evaluateAll(buttons =>
+        buttons.map(button => ({ id: button.id, height: button.getBoundingClientRect().height })));
+      const { writeFile } = await import('node:fs/promises');
+      const measurement = info.outputPath('admin-control-heights.json');
+      await writeFile(measurement, JSON.stringify({ width, height, touch, heights }));
+      await info.attach('admin-control-heights', { path: measurement, contentType: 'application/json' });
+      for (const control of heights) expect(control.height, control.id).toBe(controlHeight);
+    } finally { await context.close(); }
+  });
+}

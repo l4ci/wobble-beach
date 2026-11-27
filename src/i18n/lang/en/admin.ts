@@ -1,5 +1,10 @@
 export const enAdmin = {
-  'admin.title': 'Admin statistics',
+  'admin.tab.home': 'Home',
+  'admin.tab.statistics': 'Statistics',
+  'admin.tab.accounts': 'Accounts',
+  'admin.tab.system': 'System',
+  'admin.home.statistics': 'View statistics',
+  'admin.title': 'Admin',
   'admin.accountList.title': 'Last online per account',
   'admin.accountList.hint': 'Account UUIDs · newest recorded activity first · unknown times last. Up to 50 accounts per page. Refresh starts at the first page. Times can lag behind activity and do not prove someone is online now.',
   'admin.accountList.unknown': 'Unknown',

@@ -13,6 +13,9 @@ account-sign-out-refused composition
 account-status composition
 admin-accounts composition
 admin-figures composition
+admin-home composition
+admin-system composition
+admin-tile per-state-atom
 admin-status composition
 admin-tracking composition
 boot-error per-state-atom

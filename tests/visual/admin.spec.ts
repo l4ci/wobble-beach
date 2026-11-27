@@ -57,19 +57,37 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#r-admin')).toBeVisible();
     await page.locator('#settings-admin').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('#m-admin')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(4);
+    await expect(page.locator('#admin-tab-home')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.admin-home .admin-tile')).toHaveCount(1);
+    expect(state.hits).not.toContain('/api/admin/accounts');
+    await page.locator('#admin-tab-accounts').click();
     await expect(page.locator('#admin-figures')).toContainText(lang === 'de' ? 'Historische Konten' : 'Historical accounts');
+    await page.locator('#admin-tab-system').click();
     await expect(page.locator('#admin-figures')).toContainText(lang === 'de' ? 'Untergrenzen' : 'lower bounds');
     await expect(page.locator('#admin-figures tbody tr')).toHaveCount(30);
     await expect(page.locator('#admin-asof')).toContainText(lang === 'de' ? 'Datenstand' : 'As of');
     await expect(page.locator('#admin-refresh')).toBeEnabled();
+    await page.locator('#admin-tab-statistics').click();
     await expect(page.locator('[data-live-visitors]')).toHaveText('4');
     await expect(page.locator('[data-live-matches]')).toHaveText('3');
-    await expect(page.locator('[data-period]')).toHaveCount(2);
-    await expect(page.locator('[data-period="7"] h4')).toHaveText(lang === 'de' ? 'Letzte 7 Tage' : 'Last 7 days');
-    await expect(page.locator('[data-period="30"] h4')).toHaveText(lang === 'de' ? 'Letzte 30 Tage' : 'Last 30 days');
+    await expect(page.locator('[data-period]')).toHaveCount(1);
+    await expect(page.locator('[data-period="7"] > h4:first-child')).toHaveText(lang === 'de' ? 'Letzte 7 Tage' : 'Last 7 days');
+    await page.locator('#admin-period-30').click();
+    await expect(page.locator('[data-period="30"] > h4:first-child')).toHaveText(lang === 'de' ? 'Letzte 30 Tage' : 'Last 30 days');
     await expect(page.locator('#admin-tracking')).toContainText('search.example');
     await expect(page.locator('#admin-tracking')).toContainText(lang === 'de' ? '60 Sekunden' : '60 seconds');
     await expect(page.locator('#admin-tracking')).toContainText(lang === 'de' ? 'Untergrenzen' : 'lower bounds');
+    await page.locator('#admin-refresh').click();
+    await expect(page.locator('#admin-tab-statistics')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-period="30"]')).toBeVisible();
+    await page.locator('#admin-tab-statistics').focus();
+    await page.keyboard.press('End');
+    await expect(page.locator('#admin-tab-system')).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(page.locator('#admin-tab-home')).toBeFocused();
+    await page.locator('#admin-go-statistics').click();
+    await expect(page.locator('[data-period="30"]')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`admin-tracking-${lang}.png`) });
     await page.locator('#cardwrap > .cv:not([hidden])').evaluate(el => { el.scrollTop = el.scrollHeight; });
     await insideViewport(page, '#admin-back'); await insideViewport(page, '#m-title');
@@ -82,7 +100,7 @@ for (const lang of ['de', 'en'] as const) {
 }
 test('224 denied entry, error retry, and revoked role clear the open screen @desktop @mobile', async ({ page }) => {
   const state = await setup(page, 'en');
-  await openAdmin(page); await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
+  await openAdmin(page); await page.locator('#admin-tab-accounts').click(); await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
   state.fail(); await page.click('#admin-refresh'); await expect(page.locator('#admin-status')).toContainText('could not be loaded');
   await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-refresh')).toBeEnabled();
   state.recover(); await page.click('#admin-refresh'); await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
@@ -128,11 +146,15 @@ test('949 tracking unavailable remains distinct from zero and refresh recovers @
   await expect(page.locator('[data-live-visitors]')).toHaveText('4');
   expect(state.hits.filter(path => path === '/api/admin/stats')).toHaveLength(1);
   state.unavailable(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('.admin-home')).toContainText('Unavailable');
+  await page.locator('#admin-go-statistics').click();
   await expect(page.locator('#admin-tracking')).toContainText('Unavailable');
   await expect(page.locator('#admin-tracking [data-live-visitors]')).toHaveCount(0);
+  await page.locator('#admin-tab-accounts').click();
   await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
   expect(state.hits.filter(path => path === '/api/admin/stats')).toHaveLength(2);
   state.recover(); await page.locator('#admin-refresh').click();
+  await page.locator('#admin-tab-statistics').click();
   await expect(page.locator('[data-live-visitors]')).toHaveText('4');
   expect(state.errors).toEqual([]);
 });
@@ -142,6 +164,7 @@ test('995 account UUIDs, unknown timestamp, paging, refresh and role loss @deskt
   if (info.project.name === 'mobile') await page.setViewportSize({ width: 390, height: 500 });
   const state = await setup(page, 'en');
   await openAdmin(page);
+  await page.locator('#admin-tab-accounts').click();
   await expect(page.locator('[data-account-row]')).toHaveCount(2);
   await expect(page.locator('#admin-account-list')).toContainText('00000000-0000-4000-8000-000000000001');
   await expect(page.locator('#admin-account-list')).toContainText('Unknown');
@@ -156,5 +179,32 @@ test('995 account UUIDs, unknown timestamp, paging, refresh and role loss @deskt
   await expect(page.locator('#admin-account-list')).toBeEmpty();
   await expect(page.locator('#admin-accounts-asof')).toBeEmpty();
   await expect(page.locator('#admin-accounts-next')).toBeHidden();
+  expect(state.errors).toEqual([]);
+});
+
+
+test('1632 admin tabs support gamepad selection and one-step Back @desktop', async ({ page }) => {
+  await page.addInitScript(() => {
+    const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    Object.assign(window, { adminPad: pad });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  const state = await setup(page, 'en');
+  await openAdmin(page);
+  const press = async (buttons: number[]) => {
+    await page.evaluate(buttons => {
+      const pad = (window as unknown as { adminPad: { buttons: { pressed: boolean; value: number }[] } }).adminPad;
+      pad.buttons.forEach((b, i) => { b.pressed = buttons.includes(i); b.value = b.pressed ? 1 : 0; });
+      return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    }, buttons);
+  };
+  const tap = async (button: number) => { await press([button]); await press([]); };
+  await page.locator('#admin-tab-home').focus();
+  await tap(15);
+  await expect(page.locator('#admin-tab-statistics')).toBeFocused();
+  await tap(0);
+  await expect(page.locator('#admin-tab-statistics')).toHaveAttribute('aria-selected', 'true');
+  await tap(1);
+  await expect(page.locator('#m-settings')).toBeVisible();
   expect(state.errors).toEqual([]);
 });

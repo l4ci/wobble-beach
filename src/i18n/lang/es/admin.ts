@@ -2,7 +2,12 @@ import type { deAdmin } from '../de/admin';
 import type { Msg } from '../../types';
 
 export const esAdmin = {
-  'admin.title': 'Estadísticas de admin',
+  'admin.tab.home': 'Inicio',
+  'admin.tab.statistics': 'Estadísticas',
+  'admin.tab.accounts': 'Cuentas',
+  'admin.tab.system': 'Sistema',
+  'admin.home.statistics': 'Ver estadísticas',
+  'admin.title': 'Admin',
   'admin.accountList.title': 'Última conexión por cuenta',
   'admin.accountList.hint': 'UUID de cuentas · actividad más reciente primero · horas desconocidas al final. Hasta 50 cuentas por página. Actualizar vuelve a la primera página. Las horas pueden llevar retraso y no confirman presencia actual.',
   'admin.accountList.unknown': 'Desconocida',

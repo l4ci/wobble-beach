@@ -2,7 +2,7 @@
 
 [Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
 
-Ein bestätigtes Admin-Konto sieht im Hauptmenü den Einstieg **Admin-Kennzahlen**. `GET /api/admin/stats` prüft bei jedem Abruf die bestehende Kontositzung und die aktuelle Serverrolle, verwendet das gemeinsame Auth-Anfragelimit und liefert `Cache-Control: no-store`. Ohne Sitzung folgt 401, ohne Adminrolle 403; bei gesperrtem Löschjournal bleibt auch diese Route mit 503 geschlossen. Abmelden, Kontowechsel und festgestellter Rechteentzug entfernen angezeigte Summen und verwerfen laufende Antworten. Aktualisiert wird beim Öffnen oder über **Aktualisieren**.
+Ein bestätigtes Admin-Konto sieht in den Einstellungen den Einstieg **Admin-Kennzahlen**. `GET /api/admin/stats` prüft bei jedem Abruf die bestehende Kontositzung und die aktuelle Serverrolle, verwendet das gemeinsame Auth-Anfragelimit und liefert `Cache-Control: no-store`. Ohne Sitzung folgt 401, ohne Adminrolle 403; bei gesperrtem Löschjournal bleibt auch diese Route mit 503 geschlossen. Abmelden, Kontowechsel und festgestellter Rechteentzug entfernen angezeigte Summen und verwerfen laufende Antworten. Aktualisiert wird beim Öffnen oder über **Aktualisieren**.
 
 Der Endpunkt `GET /api/admin/stats` enthält weiterhin ausschließlich Summen: aktivierte Konten, bekannte unverknüpfte Gastgeräte, neue Konten/Geräte in den letzten 7/30 Tagen und getrennte Dokument-, Löschmarker-, Konto- und Wiederherstellungssicherungszahlen samt Bytes. Gäste sind Geräte, keine Menschenzahl; rein offline spielende Gäste fehlen. Neue Geräte umfassen auch verknüpfte Geräte. Gezählt werden aktuelle Bestände, daher können Löschungen Werte reduzieren. Migration 006 erfasst für neue Konten die erste Aktivierung; unbestätigte Anmeldelinks zählen nicht. Historische Konten ohne belegbaren Zeitpunkt erscheinen separat als unbekannt und fehlen in den 7/30-Tage-Werten. Der Memory-Adapter meldet die Datenbankgröße als nicht verfügbar.
 
@@ -25,6 +25,12 @@ docker stop wobble-admin-pg-w1
 ```
 
 Vor der Integration die Bereitschaft abwarten. Die Testdatenbank ist wegwerfbar; die Tests leeren ihre Anwendungstabellen. Kein Produktions-`DATABASE_URL` verwenden.
+
+## Tabs der Admin-Ansicht
+
+Die Ansicht öffnet auf **Start**: eine Kennzahl für aktuelle Besuche und der Link zur **Statistik**. Dort stehen Live-Werte samt fünf Spielmodi, ein Umschalter für die letzten 7 oder 30 Tage und die Referrer-Liste. **Konten** enthält Konto- und Gerätesummen sowie die Liste „Zuletzt online je Konto“. **System** enthält die sechs Speicherwerte, offene Räume dieser Instanz und die tägliche Code-/Quick-Tabelle. Speichergrößen stehen in B, KiB, MiB oder größeren Einheiten; darunter bleibt die genaue Bytezahl sichtbar.
+
+Tabs sind lokaler Zustand derselben Ansicht. **Aktualisieren** behält Tab und Zeitraum bei; X und Escape verlassen die ganze Ansicht. Bei jeder Öffnung der Admin-Ansicht lädt die Kontoliste erst, wenn **Konten** zum ersten Mal ausgewählt wird. Danach lädt **Aktualisieren** auch die erste Kontoseite neu. Fehlende Besuchsdaten erscheinen auf Start als **Nicht verfügbar**; die anderen Daten bleiben in ihren Tabs erreichbar.
 
 ## Besuche und Ereignisse
 
@@ -57,6 +63,6 @@ Die Admin-Ansicht ergänzt eine getrennte Kontoliste. `GET /api/admin/accounts` 
 
 Die Liste nennt Konten mit ihrer vollständigen UUID. Neueste erfasste Aktivität steht zuerst, unbekannte Zeiten (`null`) zuletzt; bei gleichen Zeiten entscheidet die UUID aufsteigend. Unbekannt bedeutet fehlende historische Erfassung, nicht „nie online“. Die lokalisierte Zeit enthält die Zeitzone. Der gespeicherte Wert kann verzögert sein und belegt keine aktuelle Anwesenheit.
 
-**Wire:** Antwort `{ asOf, accounts: [{ accountId, lastOnlineAt }], nextCursor }`. Zeiten sind ISO-UTC-Zeichenketten, `lastOnlineAt` und `nextCursor` dürfen `null` sein. Eine Seite enthält höchstens 50 Konten. **Nächste 50 Konten** ersetzt die sichtbare Seite; der Client übergibt den erhaltenen Cursor URL-kodiert als `?cursor=…`. Der Cursor trägt den letzten Sortierwert und die UUID, kein Offset; auch nach Löschung dieses Kontos kann weitergeblättert werden. Ein ungültiger Cursor liefert 400. Die Liste ist ein Live-Abruf, kein eingefrorener Snapshot: Konten, die während des Blätterns neu aktiv werden, können vor den Cursor rücken. **Aktualisieren** und erneutes Öffnen laden wieder die erste Seite. Kein Polling oder Push.
+**Wire:** Antwort `{ asOf, accounts: [{ accountId, lastOnlineAt }], nextCursor }`. Zeiten sind ISO-UTC-Zeichenketten, `lastOnlineAt` und `nextCursor` dürfen `null` sein. Eine Seite enthält höchstens 50 Konten. **Nächste 50 Konten** ersetzt die sichtbare Seite; der Client übergibt den erhaltenen Cursor URL-kodiert als `?cursor=…`. Der Cursor trägt den letzten Sortierwert und die UUID, kein Offset; auch nach Löschung dieses Kontos kann weitergeblättert werden. Ein ungültiger Cursor liefert 400. Die Liste ist ein Live-Abruf, kein eingefrorener Snapshot: Konten, die während des Blätterns neu aktiv werden, können vor den Cursor rücken. **Aktualisieren** lädt eine in dieser Öffnung bereits verwendete Kontoliste wieder ab der ersten Seite. Nach erneutem Öffnen der Admin-Ansicht beginnt der Abruf erst beim Auswählen von **Konten**. Kein Polling oder Push.
 
 Jede Seite prüft dieselbe aktuelle Sitzung, Adminrolle, Cloud-Bereitschaft und dasselbe Auth-Anfragelimit wie die Summenroute (401/403/429/503); Antworten sind `Cache-Control: no-store`. Speicherfehler liefern 503 mit `accounts-unavailable`, keine erfundene leere Liste. Die Kontoaktivität hat einen eigenen Datenstand sowie Lade-, Leer- und Fehlerzustand; ein Fehler lässt sich über **Aktualisieren** erneut abrufen. Abmelden, Kontowechsel und erkannter Rechteentzug leeren beide Anzeigen und verwerfen verspätete Antworten. Die Kontoliste wird ausschließlich im Arbeitsspeicher gehalten.

@@ -2,7 +2,12 @@ import type { deAdmin } from '../de/admin';
 import type { Msg } from '../../types';
 
 export const frAdmin = {
-  "admin.title": "Statistiques admin",
+  "admin.tab.home": "Accueil",
+  "admin.tab.statistics": "Statistiques",
+  "admin.tab.accounts": "Comptes",
+  "admin.tab.system": "Système",
+  "admin.home.statistics": "Voir les statistiques",
+  "admin.title": "Admin",
   "admin.accountList.title": "Dernière activité par compte",
   "admin.accountList.hint": "UUID des comptes · activité enregistrée la plus récente en premier · dates inconnues à la fin. Jusqu’à 50 comptes par page. Actualiser revient à la première page. Les dates peuvent être décalées et ne prouvent pas une présence actuelle.",
   "admin.accountList.unknown": "Inconnue",

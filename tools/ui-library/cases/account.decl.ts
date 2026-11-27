@@ -16,7 +16,10 @@ export const caseDecls = [
   kase('save-conflict', 'selection', 'confirm', 'tab'),
   kase('save-conflict-economy-live', 'selection', 'confirm'),
   kase('admin-accounts', 'ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'),
-  kase('admin-tracking', 'recorded', 'zero', 'unavailable', 'older-server'),
+  kase('admin-tile', 'number', 'zero', 'unavailable', 'size'),
+  kase('admin-home', 'ready', 'loading', 'error', 'denied', 'unavailable'),
+  kase('admin-system', 'ready', 'loading', 'error', 'denied', 'unavailable'),
+  kase('admin-tracking', 'recorded', 'period-30', 'zero', 'unavailable', 'older-server', 'loading', 'error', 'denied'),
   kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'),
   kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value')
 ];

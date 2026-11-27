@@ -163,21 +163,42 @@ const accountCases: LibraryCase[] = [
 
 // ---------------------------------------------------------------- Admin
 const adminSources = [src('admin.ts', 'mountAdmin / adminFigures', '#m-admin'), { file: 'src/ui/contracts/admin.ts', symbol: 'AdminView' }];
-async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions): Promise<void> {
+async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions, tab = 'home'): Promise<void> {
   const [{ mountAdmin }, svc] = await Promise.all([import('../../../src/ui/screens/admin'), serviceModel(fixture, options)]);
   const handle = mountAdmin(cardRoot(), svc.ctx, () => svc.emit('admin.back'));
   svc.ctx.router.register(handle.def, handle.el);
   svc.ctx.router.show('m-admin');
   handle.render();
   setCurrent({ ...svc, render: () => handle.render() });
+  click(`#admin-tab-${tab}`);
 }
 const setAdmin = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().adminView, patch); cur().render(); };
 const adminCase = (id: string, title: string, description: string, expectations: StateExpectation[]): LibraryCase => ({
   ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: adminSources, owners: ['m-admin'], expectations,
   obligations: ['The server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
-  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, {}),
+  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, {}, id === 'admin-accounts' || id === 'admin-figures' ? 'accounts' : id === 'admin-tracking' ? 'statistics' : id === 'admin-system' ? 'system' : 'home'),
 });
 const adminCases: LibraryCase[] = [
+  {
+    ...decl('admin-tile'), title: 'Admin · number tile', group: 'Controls', owners: ['admin-tile'], capabilities: 'Canonical tile renderer with controlled numbers, unavailable values and sizes.', presentation: 'atom',
+    description: 'The canonical label, number and optional sub-line used by all four admin panels.',
+    sources: [src('admin.ts', 'adminTile', '.admin-tile')],
+    expectations: [
+      { state: 'number', selector: '[data-tile="number"]', text: '123' },
+      { state: 'zero', selector: '[data-tile="zero"]', text: '0' },
+      { state: 'unavailable', selector: '[data-tile="unavailable"]', text: key('admin.unavailable') },
+      { state: 'size', selector: '.admin-tile:has([data-tile="size"]) small', text: () => t('admin.bytes', { value: '1048576' }) },
+    ],
+    mount: async fixture => {
+      const { adminTile } = await import('../../../src/ui/screens/admin');
+      fixture.card.innerHTML = `<dl style="width:220px">${adminTile(t('admin.tracking.visitors'), '123', 'data-tile="number"')}${adminTile(t('admin.tracking.visitors'), '0', 'data-tile="zero"')}${adminTile(t('admin.tracking.visitors'), t('admin.unavailable'), 'data-tile="unavailable"')}${adminTile(t('admin.storage.databaseBytes'), '1 MiB', 'data-tile="size"', t('admin.bytes', { value: '1048576' }))}</dl>`;
+    },
+  },
+  ...(['admin-home', 'admin-system'] as const).map(id => adminCase(id, id === 'admin-home' ? 'Admin · Home' : 'Admin · System', 'Beach board panel with the current figures and every request state.', [
+    { state: 'ready', selector: id === 'admin-home' ? '.admin-home .admin-tile' : '[data-admin-group="storage"] .admin-tile', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
+    ...(['loading', 'error', 'denied'] as const).map(state => ({ state, selector: '#admin-status', text: key(`admin.${state}`), act: setAdmin({ allowed: state !== 'denied', status: state, stats: null }) })),
+    { state: 'unavailable', selector: '#admin-figures', text: key('admin.unavailable'), act: setAdmin({ allowed: true, status: 'ready', stats: { ...demoStatsAdmin(), tracking: { coverage: 'unavailable' }, rooms: undefined } }) },
+  ])),
   adminCase('admin-accounts', 'Admin · last-online per account', 'UUID labels, recorded timestamps, unknown values and cursor paging; no email.', [
     { state: 'ready', selector: '#admin-account-list', text: '00000000-0000-4000-8000-000000000001', act: setAdmin({ allowed: true, accountsStatus: 'ready', accounts: demoAdminAccounts() }) },
     { state: 'ready', selector: '#admin-account-list', text: key('admin.accountList.unknown') },
@@ -198,16 +219,16 @@ const adminCases: LibraryCase[] = [
     { state: 'denied', selector: '#admin-status', text: key('admin.denied'), act: setAdmin({ allowed: false }) },
   ]),
   adminCase('admin-figures', 'Admin · aggregates', 'Accounts, devices, storage and rooms sections; an unknown storage value renders as unavailable.', [
-    { state: 'accounts', selector: '#admin-figures section:nth-child(2) h3', text: key('admin.accounts') },
-    { state: 'devices', selector: '#admin-figures section:nth-child(3) h3', text: key('admin.devices') },
-    { state: 'storage', selector: '#admin-figures section:nth-child(4) h3', text: key('admin.storage') },
-    { state: 'rooms', selector: '#admin-figures section:nth-child(5) h3', text: key('admin.rooms') },
-    { state: 'unavailable-value', selector: '#admin-figures section:nth-child(4) div:first-child dd', text: key('admin.unavailable') },
+    { state: 'accounts', selector: '#admin-figures [data-admin-group="accounts"] h3', text: key('admin.accounts') },
+    { state: 'devices', selector: '#admin-figures [data-admin-group="devices"] h3', text: key('admin.devices') },
+    { state: 'storage', selector: '#admin-figures [data-admin-group="storage"] h3', text: key('admin.storage'), act: () => click('#admin-tab-system') },
+    { state: 'rooms', selector: '#admin-figures section:last-child h3', text: key('admin.rooms'), act: () => click('#admin-tab-system') },
+    { state: 'unavailable-value', selector: '#admin-figures [data-admin-group="storage"] div:first-child dd', text: key('admin.unavailable'), act: () => click('#admin-tab-system') },
   ]),
   adminCase('admin-tracking', 'Admin · visit and match activity', 'Persisted live visits, rolling windows, zero counts and unavailable tracking.', [
     { state: 'recorded', selector: '#admin-tracking [data-live-visitors]', text: '4', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
-    { state: 'recorded', selector: '#admin-tracking [data-period="7"] h4', text: () => t('admin.tracking.period', { days: 7 }) },
-    { state: 'recorded', selector: '#admin-tracking [data-period="30"] h4', text: () => t('admin.tracking.period', { days: 30 }) },
+    { state: 'recorded', selector: '#admin-tracking [data-period="7"] > h4:first-child', text: () => t('admin.tracking.period', { days: 7 }) },
+    { state: 'period-30', selector: '#admin-tracking [data-period="30"] > h4:first-child', text: () => t('admin.tracking.period', { days: 30 }), act: () => click('#admin-period-30') },
     { state: 'zero', selector: '#admin-tracking [data-live-visitors]', text: '0', act: () => {
       const stats = demoStatsAdmin();
       if (stats.tracking?.coverage === 'recorded') {
@@ -220,6 +241,7 @@ const adminCases: LibraryCase[] = [
     { state: 'zero', selector: '#admin-tracking [data-live-matches]', text: '0' },
     { state: 'zero', selector: '#admin-tracking', text: key('admin.tracking.none') },
     { state: 'unavailable', selector: '#admin-tracking', text: key('admin.unavailable'), absent: '[data-live-visitors]', act: setAdmin({ stats: { ...demoStatsAdmin(), tracking: { coverage: 'unavailable' } } }) },
+    ...(['loading', 'error', 'denied'] as const).map(state => ({ state, selector: '#admin-status', text: key(`admin.${state}`), act: setAdmin({ allowed: state !== 'denied', status: state, stats: null }) })),
     { state: 'older-server', selector: '#admin-tracking', text: key('admin.unavailable'), absent: '[data-live-visitors]', act: () => { const stats = demoStatsAdmin(); delete stats.tracking; setAdmin({ stats })(); } },
   ]),
 ];

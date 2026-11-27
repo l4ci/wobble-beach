@@ -3,6 +3,11 @@ import type { deAdmin } from '../lang/de/admin';
 const STAT = 'Label of a number tile in the admin metrics screen (operators only, ui/screens/admin.ts). Keep under 38 characters.';
 
 export const ctxAdmin = {
+  'admin.tab.home': 'Tab label in the admin screen. Keep brief for narrow phones.',
+  'admin.tab.statistics': 'Tab label in the admin screen. Keep brief for narrow phones.',
+  'admin.tab.accounts': 'Tab label in the admin screen. Keep brief for narrow phones.',
+  'admin.tab.system': 'Tab label in the admin screen. Keep brief for narrow phones.',
+  'admin.home.statistics': 'Home button selecting the Statistics tab. Keep under 24 characters.',
   'admin.title': 'Heading of the admin metrics screen, visible to admin accounts only. Keep under 24 characters.',
   'admin.accountList.title': 'Heading of the account activity list: when each account was last online. Keep under 36 characters.',
   'admin.accountList.hint': 'Explanatory note under the account list heading: lists account UUIDs, newest activity first, unknown times last, up to 50 per page; refresh resets to page one; times may lag and do not prove presence. Keep under 300 characters.',

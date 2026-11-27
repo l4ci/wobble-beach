@@ -114,6 +114,9 @@ function account4(): Obligation[] {
     ...same(A, 'KontoModel.form', ['hidden', 'send', 'resend'], 'e-mail form mode', 'account-form'),
     ...same(A, 'AccountDeleteModel.stage', ['request', 'sent', 'final', 'deleted', 'error'], 'deletion stage', 'account-deletion'),
     at(M, 'screen:m-admin', 'admin screen', ['idle', 'loading', 'ready', 'error', 'denied'], ['admin-status', 'admin-tracking']),
+    at(M, 'control:button#admin-go-statistics', 'Home link', ['ready', 'unavailable'], ['admin-home']),
+    at(M, 'control:button#admin-period-7', 'period selection', ['recorded'], ['admin-tracking']),
+    at(M, 'control:button#admin-period-30', 'period selection', ['period-30'], ['admin-tracking']),
     at(M, 'control:button#admin-refresh', 'button', ['ready', 'loading', 'denied'], ['admin-status']),
     at(M, 'control:button#admin-accounts-next', 'next account page', ['ready', 'last-page', 'loading', 'denied'], ['admin-accounts']),
   // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
