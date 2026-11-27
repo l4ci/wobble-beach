@@ -262,6 +262,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
       if (expected === 2) await expect(page.locator('#t-start')).toBeDisabled();
       else await expect(page.locator('#t-start')).toBeEnabled();
       await expect(page.locator('#t-sets [role=option]')).toHaveCount(3);
+      await expect(page.locator('#t-sets [data-icon="quest:sets"]')).toHaveCount(4);
       await expect(page.locator('#t-speed > button')).toHaveCount(2);
       await expect(page.locator('#t-format > button')).toHaveCount(2);
       await expect(page.locator('#t-players .rm')).toHaveCount(expected > 2 ? expected : 0);
