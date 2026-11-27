@@ -105,7 +105,7 @@ export const daScreens = {
   'screens.settings.device': "Styring",
   'screens.settings.display': "Visning",
   'screens.settings.general': "Generelt",
-  'screens.settings.extras': "Ekstra",
+  'screens.settings.graphics': "Grafik",
   'screens.settings.about': "Info",
   'screens.settings.version': "Version",
   'screens.settings.language': "Sprog",

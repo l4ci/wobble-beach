@@ -540,7 +540,7 @@ export const obligations: readonly Obligation[] = [
   exclusion('src/ui/components/logo.ts#registry:SPIN.stop', 'Logo spin physics constant (rest threshold); changes motion speed only, no distinct visual state.'),
   // Label lists moved into ui/text-keys.ts so their text keys are checked; each list is still rendered by its screen.
   ...(['accounts', 'devices', 'storage'] as const).map(group => at('src/ui/text-keys.ts', `registry:ADMIN_FIELDS.${group}`, 'admin figure rows', [group], ['admin-figures'])),
-  ...['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'].map(flag => at('src/ui/text-keys.ts', `registry:FX_FLAG_ORDER.${flag}`, 'settings effect chip', ['tab-display'], ['settings-default'])),
+  ...['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'].map(flag => at('src/ui/text-keys.ts', `registry:FX_FLAG_ORDER.${flag}`, flag === 'gimmicks' || flag === 'fps' ? 'settings effect switch' : 'settings graphics chip', ['tab-display'], ['settings-default'])),
   ...['bot', 'quick', 'host'].map(action => at('src/ui/text-keys.ts', `registry:EVENT_ACTIONS.${action}`, 'weekly event start button', ['supported'], ['weekly-event-supported'])),
   at('src/ui/text-keys.ts', 'registry:EVENT_ACTIONS.retry', 'weekly event start button', ['unsupported'], ['weekly-event-unsupported']),
   ...['rarity', 'season', 'cosmeticSet', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'setupSpeed', 'fxFlag', '*computed', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']

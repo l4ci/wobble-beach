@@ -263,7 +263,7 @@ describe('settings tabs (#1101)', () => {
   it.each([
     ['general', ['c-lang', 'c-purist']],
     ['input', ['c-devs', 'r-tj', 'settings-tilt', 'r-vib', 'r-tf', 'r-ta']],
-    ['display', ['c-fx']],
+    ['display', ['c-fx', 'c-gimmicks', 'c-fps']],
     ['sound', ['c-sound', 'settings-volume-row', 'c-point-sound']],
   ])('%s panel holds its controls', (panel, rows) => {
     const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
@@ -279,5 +279,62 @@ describe('settings tabs (#1101)', () => {
       expect(tab.id).toBe('settings-tab-' + id);
       expect(markup).toContain(`id="s-${id}" role="tabpanel" aria-labelledby="settings-tab-${id}"`);
     }
+  });
+});
+
+
+describe('Display grouping (#1625)', () => {
+  function mount(purist = false, gimmicks = true) {
+    const d = dom(), saveSettings = vi.fn();
+    const fx = { gimmicks, clouds: true, sun: false, sea: true, shadows: false, particles: true, fps: false };
+    const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, fx, profile: null, purist };
+    const ctx = { hasFine: true, hasCoarse: false, hasTilt: false, session,
+      query: { get features() { return { gimmicks: !session.purist }; }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      actions: { saveSettings }, profileActions: {}, router: { show() {} },
+    } as unknown as UiContext;
+    const screen = mountSettings(d.root, ctx); screen.render();
+    const buttons = (id: string) => d.get(id).children as { className: string; textContent: string; disabled: boolean; click(): void; getAttribute(k: string): string | null }[];
+    return { d, session, fx, screen, buttons, saveSettings };
+  }
+  it('groups only the five graphics chips, before named Gimmicks and FPS switches', () => {
+    const f = mount();
+    expect(f.buttons('c-fx').map(b => b.textContent.replace('✓ ', ''))).toEqual(['Wolken', 'Sonne', 'Meer', 'Schatten', 'Partikel']);
+    const html = f.d.html.join('');
+    expect(html).toContain('data-i18n="screens.settings.graphics"');
+    expect(html).not.toContain('screens.settings.extras');
+    expect(html.indexOf('id="c-fx"')).toBeLessThan(html.indexOf('id="c-gimmicks"'));
+    expect(html.indexOf('id="c-gimmicks"')).toBeLessThan(html.indexOf('id="c-fps"'));
+    for (const key of ['gimmicks', 'fps']) {
+      const b = f.buttons('c-' + key)[0];
+      expect(b.className).toBe('swt');
+      expect(b.getAttribute('role')).toBe('switch');
+      expect(b.getAttribute('aria-labelledby')).toBe('l-' + key);
+    }
+  });
+  it('keeps the loaded choices, and every control changes only its own flag and saves', () => {
+    const f = mount();
+    const before = { ...f.fx };
+    expect(f.saveSettings).not.toHaveBeenCalled();
+    const keys = ['clouds', 'sun', 'sea', 'shadows', 'particles', 'gimmicks', 'fps'] as const;
+    keys.forEach((key, i) => {
+      const previous = { ...f.fx };
+      (i < 5 ? f.buttons('c-fx')[i] : f.buttons('c-' + key)[0]).click();
+      expect(f.fx).toEqual({ ...previous, [key]: !previous[key] });
+    });
+    expect(f.saveSettings).toHaveBeenCalledTimes(7);
+    expect(f.fx).toEqual(Object.fromEntries(Object.entries(before).map(([key, value]) => [key, !value])));
+  });
+  it.each([true, false])('Purist locks off without overwriting stored gimmicks=%s, then restores it', saved => {
+    const f = mount(true, saved);
+    const b = f.buttons('c-gimmicks')[0];
+    expect(b).toBeDefined();
+    expect(b.disabled).toBe(true);
+    expect(b.getAttribute('aria-checked')).toBe('false');
+    b.click();
+    expect(f.fx.gimmicks).toBe(saved);
+    expect(f.saveSettings).not.toHaveBeenCalled();
+    f.session.purist = false; f.screen.render();
+    expect(f.buttons('c-gimmicks')[0].disabled).toBe(false);
+    expect(f.buttons('c-gimmicks')[0].getAttribute('aria-checked')).toBe(String(saved));
   });
 });
