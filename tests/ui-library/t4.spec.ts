@@ -286,3 +286,27 @@ test('ranked: from 30 s Quick match is a button the player presses; signing in o
   await frame.locator('#os-signin').click();
   await event(page, 'account.open');
 });
+
+test('online-lobby keeps separate rule drafts and emits the selected room rules', async ({ page }) => {
+  const frame = await openCase(page, 'online-lobby', pristine);
+  const sets = frame.locator('#ol-sets').getByRole('combobox');
+  await sets.focus(); await sets.press('Enter'); await sets.press('End'); await sets.press('Enter');
+  await expect(sets).toBeFocused();
+  await expect(sets).toContainText('Best of 5');
+  await frame.locator('#ol-rules button').last().click();
+  const custom = frame.locator('#ol-custom');
+  await expect(custom.getByRole('combobox')).toHaveCount(6);
+  await expect(custom.locator('.chip')).toHaveCount(2);
+  const points = custom.getByRole('combobox', { name: /Punkte/ });
+  await points.focus(); await points.press('Enter'); await points.press('Home'); await points.press('Enter');
+  await expect(points).toContainText('bis 5');
+  await points.press('Enter'); await points.press('Escape');
+  await expect(points).toHaveAttribute('aria-expanded', 'false');
+  await expect(frame.locator('#m-online')).toBeVisible();
+  await frame.locator('#ol-rules button').first().click();
+  await expect(frame.locator('#ol-sets [role=combobox]')).toContainText('Best of 5');
+  await frame.locator('#ol-rules button').last().click();
+  await expect(custom.getByRole('combobox', { name: /Punkte/ })).toContainText('bis 5');
+  await frame.locator('#ol-create').click();
+  await event(page, /online.host:.*"setsMode":5.*"on":true.*"points":5/);
+});

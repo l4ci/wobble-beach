@@ -1,3 +1,4 @@
+import { pickSetupInput } from '../visual/menu-entry';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { XP_PER_GAME, XP_PER_POINT } from '../../src/data/economy';
 import { IDLE } from '../../src/sim/input-frame';
@@ -126,7 +127,7 @@ async function pair(a: Side, b: Side, pick: (page: Page) => Promise<void>): Prom
 }
 const turboBo3 = async (page: Page) => {
   await page.locator('#ol-speed .chip', { hasText: 'Turbo' }).click();
-  await page.locator('#ol-sets .chip', { hasText: 'Best of 3' }).click();
+  await pickSetupInput(page.locator('#ol-sets'), /^Best of 3$/);
 };
 
 // #1218: the gate deletes its scratch folder, so a rare load failure left no error text. Keep the trace of a failed run
@@ -612,7 +613,7 @@ test.describe('online duel in the app', () => {
     await shown(a.page, '#m-online');
     await expect(a.page.locator('#ol-code')).toHaveValue('AB');
     await expect(a.page.locator('#ol-speed .chip.on')).toContainText('Turbo');
-    await expect(a.page.locator('#ol-sets .chip.on')).toHaveText('Best of 3');
+    await expect(a.page.locator('#ol-sets .dd-val')).toHaveText('Best of 3');
     const room = await pair(a, b, async () => {});
     const players = await b.page.locator('#os-players').textContent();
     await b.page.click('#settings-button');
@@ -796,11 +797,11 @@ test.describe('online duel in the app', () => {
     await pair(a, b, async page => {
       await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
       await expect(page.locator('#ol-custom')).toBeVisible();   // Custom is chosen; its rows are the panel the next lines drive
-      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await pickSetupInput(page.locator('#ol-custom .row', { hasText: 'Punkte' }), /^bis 5$/);
       await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
       await page.locator('#ol-rules .chip').first().click();
       await page.locator('#ol-rules .chip').last().click();
-      await expect(page.locator('#ol-custom .row').nth(2).locator('.on')).toHaveText('bis 5');
+      await expect(page.locator('#ol-custom .row').nth(2).locator('.dd-val')).toHaveText('bis 5');
     });
     await a.page.click('#os-start');
     keepActive([a.page, b.page]);
@@ -846,7 +847,7 @@ test.describe('online duel in the app', () => {
     await pair(a, b, async page => {
       // Own mode, one set to 5 points without a lead: any point at 4:4 decides.
       await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
-      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await pickSetupInput(page.locator('#ol-custom .row', { hasText: 'Punkte' }), /^bis 5$/);
       await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
     });
     await a.page.click('#os-start');
@@ -879,7 +880,7 @@ test.describe('online duel in the app', () => {
     // a replay only knows the frames, and a score set from outside is no frame.
     await pair(a, b, async page => {
       await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
-      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await pickSetupInput(page.locator('#ol-custom .row', { hasText: 'Punkte' }), /^bis 5$/);
       await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
     });
     await a.page.click('#os-start');
@@ -910,7 +911,7 @@ test.describe('online duel in the app', () => {
     await pair(a, b, async page => {
       // Own mode, one set to 5 points without a lead: any point at 4:4 decides.
       await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
-      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await pickSetupInput(page.locator('#ol-custom .row', { hasText: 'Punkte' }), /^bis 5$/);
       await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
     });
     await a.page.locator('#os-start').tap();
@@ -940,7 +941,7 @@ test.describe('online duel in the app', () => {
     const a = await openApp(browser, 'Anna', 0, touch), b = await openApp(browser, 'Ben', 3, touch);
     await pair(a, b, async page => {
       await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
-      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await pickSetupInput(page.locator('#ol-custom .row', { hasText: 'Punkte' }), /^bis 5$/);
       await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
     });
     await a.page.click('#os-start');
@@ -1630,7 +1631,7 @@ test('273 serving equipment agrees on both apps through points, reconnect and re
   }
   await pair(a, b, async page => {
     await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
-    await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+    await pickSetupInput(page.locator('#ol-custom .row', { hasText: 'Punkte' }), /^bis 5$/);
     await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
   });
   await a.page.click('#os-start');

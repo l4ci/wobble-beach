@@ -38,6 +38,8 @@ const lobby: LibraryCase = {
    obligations,
   capabilities: 'Real lobby factory; typing and Enter are native.',
   expectations: [
+    { state: 'default', selector: '#cardwrap #m-online.cv > #ol-back.pclose' },
+    { state: 'default', selector: '#ol-sets [role="combobox"]' },
     { state: 'default', selector: '#ol-create-card #ol-create', absent: '#ol-quick, #ol-ranked, #ol-leaderboard' },
     { state: 'join-disabled', selector: '#ol-join:disabled' },
     { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row .inline-icon svg[aria-hidden="true"]', act: customOn },
@@ -46,7 +48,7 @@ const lobby: LibraryCase = {
   ],
   async mount(fixture) {
     const [{ mountOnlineLobby }, svc] = await Promise.all([import('../../../src/ui/screens/online-lobby'), serviceModel(fixture, {})]);
-    const handle = mountOnlineLobby(menuRoot(), svc.ctx);
+    const handle = mountOnlineLobby(document.getElementById('cardwrap')!, svc.ctx);
     svc.ctx.router.register(handle.def, handle.el);
     svc.ctx.router.show('m-online');
     handle.render();

@@ -364,3 +364,41 @@ test.describe('home bottom bar touch geometry', () => {
     });
   }
 });
+
+for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of ['noon', 'night'] as const) {
+  test(`online-lobby board geometry ${viewport} ${daytime}`, async ({ page }) => {
+    const [width, height] = viewport.split('x').map(Number);
+    await page.setViewportSize({ width, height });
+    await page.goto(`/tools/ui-library/frame.html?case=online-lobby&verify=off&daytime=${daytime}`);
+    await expect(page.locator('#ol-code')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator('#m-online').evaluate(async root => {
+      const animations = [...root.getAnimations({ subtree: true }), ...root.parentElement!.getAnimations()];
+      await Promise.all(animations.filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {})));
+    });
+    const facts = await page.locator('#m-online').evaluate(root => {
+      const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+      const create = box('#ol-create-card'), join = box('#ol-join-card');
+      return { viewport: [innerWidth, innerHeight], codeHeight: box('#ol-code').height,
+        columns: Math.abs(create.top - join.top) < 1 ? 2 : 1,
+        setsDropdowns: root.querySelectorAll('#ol-sets [role=combobox]').length,
+        setsChips: root.querySelectorAll('#ol-sets .chip').length,
+        overflow: document.body.scrollWidth > innerWidth };
+    });
+    console.log(`LOBBY-MEASURE ${viewport} ${daytime} ${JSON.stringify(facts)}`);
+    expect(facts.viewport).toEqual([width, height]);
+    expect(facts.codeHeight).toBe(32);
+    expect(facts.columns).toBe(width >= 640 ? 2 : 1);
+    expect(facts.setsDropdowns).toBe(1);
+    expect(facts.overflow).toBe(false);
+    await expect(page.locator('#cardwrap #ol-back.pclose')).toBeVisible();
+    await expect(page.locator('#m-title')).toHaveText('Online');
+    await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-default.png`) });
+    await page.locator('#ol-rules button').last().click();
+    await expect(page.locator('#ol-custom [role=combobox]')).toHaveCount(6);
+    await expect(page.locator('#ol-custom .chip')).toHaveCount(2);
+    await page.locator('#ol-join').scrollIntoViewIfNeeded();
+    await expect(page.locator('#ol-join')).toBeInViewport();
+    await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-custom.png`) });
+  });
+}
