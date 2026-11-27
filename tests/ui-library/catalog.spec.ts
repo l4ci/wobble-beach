@@ -239,6 +239,7 @@ test('catalog toolbar stays on one line for every viewport option and longer lab
   console.log('catalog toolbar geometry', JSON.stringify(initial));
   expect(initial.height, 'one control row plus toolbar padding and border').toBe(67);
   expect(initial.rows, 'every control stays on the same row').toBe(1);
+  expect(initial.previewTop, 'the home-profile preview keeps its top edge').toBe(427);
   const options = await viewport.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value));
   for (const option of options) {
     await viewport.selectOption(option);
