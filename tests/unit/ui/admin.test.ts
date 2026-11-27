@@ -179,3 +179,22 @@ it.each([
   expect(firstTile).toContain(`>${expected}</dd>`);
   if (!Number.isFinite(value) || value < 0) expect(firstTile).not.toContain('<small>');
 });
+
+it('1632 lazy accounts reset on every opening and after role loss', () => {
+  const d = dom(), c = context({ allowed: true, stats, status: 'ready' });
+  const screen = mountAdmin(d.root, c.ctx, () => {});
+  screen.show(); d.get('admin-tab-accounts').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(1);
+  screen.show();
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(1);
+  d.get('admin-refresh').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(1);
+  d.get('admin-tab-accounts').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(2);
+  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: false } }; screen.render();
+  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: true, accounts: null, accountsStatus: 'idle' } }; screen.render();
+  d.get('admin-tab-home').fire('click'); d.get('admin-refresh').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(2);
+  d.get('admin-tab-accounts').fire('click');
+  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(3);
+});

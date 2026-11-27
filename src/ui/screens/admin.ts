@@ -127,6 +127,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     applyI18n(el);
     if (!el.hidden) $('m-title').textContent = t('admin.title');
     const view = ctx.admin?.view, allowed = !!view?.allowed;
+    if (!allowed) accountsLoaded = false;
     const stats = allowed ? view.stats : null;
     tabRow($('admin-tabs'), TABS.map(id => ({ id, label: t(`admin.tab.${id}`), elId: `admin-tab-${id}`, controls: 'admin-panel' })), tab, selectTab);
     $('admin-panel').setAttribute('aria-labelledby', `admin-tab-${tab}`);
@@ -166,7 +167,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   });
   function show(): void {
     if (!ctx.admin?.view.allowed) return;
-    tab = 'home'; period = 7;
+    tab = 'home'; period = 7; accountsLoaded = false;
     ctx.router.show(ADMIN_DEF.id); render(); refresh();
   }
   render();
