@@ -126,9 +126,9 @@
     .home-nav .home-go{font-size:28px;border-radius:44px}
     .home-nav .home-go .dock-icon{width:26px;height:26px}
   }
-  /* Compact bottom bar on short landscape screens, including the Duo browser's measured 871x553 (#1560).
+  /* Compact bottom bar on short landscape screens, including the Duo browser's 871x553 (#1560) and home-screen 867x669 (#1611).
      Keep its native bottom inset; only the content band shrinks, just as on a landscape phone. */
-  @media (max-height:500px), (max-width:900px) and (max-height:600px) and (orientation:landscape){
+  @media (max-height:500px), (max-width:900px) and (max-height:700px) and (orientation:landscape){
     #m-step1{--nav-h:56px;--go-w:104px;--go-h:62px}
     .home-quick{bottom:calc(var(--nav-h) + max(0px,env(safe-area-inset-bottom)) + 18px)}
     .home-nav-side>button{height:42px;gap:3px}
