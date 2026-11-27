@@ -228,10 +228,21 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
     $('inv-grid').innerHTML = none + view.tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
-    $('inv-vbar').hidden = !(barTile && variants);
-    $('inv-vbar').innerHTML = barTile && variants ? variantBarHtml(barTile, variants) : '';
+    const vbar = $('inv-vbar'), stripScroll = vbar.scrollLeft;
+    vbar.hidden = !(barTile && variants);
+    vbar.innerHTML = barTile && variants ? variantBarHtml(barTile, variants) : '';
+    vbar.scrollLeft = stripScroll;
+    revealPickedSwatch(vbar);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     sizeGrid();
+  }
+  /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
+  function revealPickedSwatch(strip: HTMLElement): void {
+    const on = strip.querySelector('.inv-sw.on');
+    if (!on || strip.hidden) return;
+    const room = 22, row = strip.getBoundingClientRect(), sw = on.getBoundingClientRect();
+    if (sw.left - room < row.left) strip.scrollLeft -= row.left - sw.left + room;
+    else if (sw.right + room > row.right) strip.scrollLeft += sw.right - row.right + room;
   }
   /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
   function sizeGrid(): void {

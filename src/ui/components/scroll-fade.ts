@@ -6,8 +6,8 @@
 // is placed when the area is resized or its screen changes.
 // The play screen never scrolls and is not covered: only the selectors below are bound.
 
-/** The scrolling areas of the menu: the body of the board on both hosts (card, game overlay #1204), the wardrobe's category list and grid, and the sideways chip rows. */
-const SCROLL_FADE_SELECTOR = '.cardwrap > .cv:not(#m-inventory), .board > .board-body, .inv-cats, .inv-grid, .chip-row';
+/** The scrolling areas of the menu: the body of the board on both hosts (card, game overlay #1204), the wardrobe's category list, grid and colour strip (#1556), and the sideways chip rows. */
+const SCROLL_FADE_SELECTOR = '.cardwrap > .cv:not(#m-inventory), .board > .board-body, .inv-cats, .inv-grid, .inv-vbar, .chip-row';
 /** The card's own sticky footer stays opaque; the bottom fade ends above it. */
 const FOOTER_SELECTOR = ':scope > .actions, :scope > .ob-body > .actions';
 type Edge = 't' | 'b' | 'l' | 'r';

@@ -149,6 +149,50 @@ const wardrobeLive = (id: string, state: string, title: string, what: string, la
     click('#inv-grid .inv-main[data-part="cap"]');
   },
 });
+/** Target sizes of the wardrobe (#1556): the iPhone Duo front display in a browser tab and from the home screen (34 px bottom inset), a narrow and a tall phone, phone landscape, tablet and desktop. */
+const WARDROBE_SIZES = {
+  'size-386x534': { width: 386, height: 534 }, 'size-382x678-inset': { width: 382, height: 678, insetBottom: 34 },
+  'size-320x568': { width: 320, height: 568 }, 'size-390x844': { width: 390, height: 844 }, 'size-844x390': { width: 844, height: 390 },
+  'size-768x1024': { width: 768, height: 1024 }, 'size-1280x800': { width: 1280, height: 800 },
+} as const;
+/** The one-line footer (#1556) in each of its states, on both front-display sizes. */
+const FOOT_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'purchase'] as const;
+const FOOT_SIZES = { '386x534': { width: 386, height: 534 }, '382x678': { width: 382, height: 678, insetBottom: 34 } } as const;
+/** Head-top category with the cap's colour strip open; idempotent, so every state frame can run it on its own. */
+function openCapStrip(): void { click('#inv-cats [data-chip="head-top"]'); openVariantBar(); }
+/** One footer state: the worn cap colour, an owned colour, a colour with a price, a colour behind a level, or a part without colours. */
+function footState(kind: typeof FOOT_KINDS[number]): void {
+  if (kind === 'purchase') { click('#inv-cats [data-chip="head-top"]'); click('#inv-grid .inv-tile.locked:not(:has(.inv-dots.hint)) .inv-main'); return; }
+  openCapStrip();
+  if (kind === 'owned') click('#inv-vbar .inv-sw[data-id="cap"]');
+  if (kind === 'lock-price') click('#inv-vbar .vsw:has(small:not(:empty)) .inv-sw.dim:not([data-id="cap:gold"])');
+  if (kind === 'level-lock') click('#inv-vbar .inv-sw[data-id="cap:gold"]');
+}
+const footExpectation = (kind: typeof FOOT_KINDS[number], state: string): StateExpectation => ({
+  worn: { state, selector: '#inv-vbar .inv-sw.on[aria-pressed="true"]', also: '#inv-buy:disabled' },
+  owned: { state, selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), also: '#inv-vbar .inv-sw.on' },
+  'lock-price': { state, selector: '#inv-vbar .inv-sw.on.dim', also: '#inv-no' },
+  'level-lock': { state, selector: '#inv-buy:disabled', text: () => t('screens.inv.levelLocked', { n: 10 }) },
+  purchase: { state, selector: '#inv-buybar:not(.bare) .item-foot-price:not(:empty)', absent: '#inv-vbar:not([hidden])' },
+}[kind]);
+const wardrobeSizeCases: LibraryCase[] = [
+  {
+    ...invMeta, ...decl('wardrobe-sizes'), title: 'Wardrobe · target screen sizes',
+    description: `One frame per target size (#1556), each with an owned cap colour picked: the colour strip, Equip and Cancel in one footer line, one full row of items above it, gold and "Rarity ?" above the figure. 382×678 carries the home-screen bottom inset of 34 px. ${NOTE}`,
+    obligations: ['Row visibility, footer height and sheet share are measured in tests/ui-library/wardrobe-sheet.spec.ts at every size.', 'The figure and its camera are not in this frame.'],
+    viewports: WARDROBE_SIZES,
+    expectations: Object.keys(WARDROBE_SIZES).map(state => ({ state, selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), also: '#inv-vbar .inv-sw.on', act: () => footState('owned') })),
+    mount: fixture => mountWardrobe(fixture, { inventory: ['bumps', 'cap', 'cap:rot'], skinParts: ['cap:rot'], gold: 500 }),
+  },
+  {
+    ...invMeta, ...decl('wardrobe-foot-line'), title: 'Wardrobe · footer in one line',
+    description: `The footer in one line (#1556) on the two front-display sizes of the iPhone Duo: the worn colour (Equipped), an owned colour (Equip, Cancel), a colour with its price (Buy, Cancel), a colour behind a level, and a part without colours, whose name and price stand left of Buy. The strip scrolls sideways and fades where more colours hide. ${NOTE}`,
+    obligations: ['The previewed colour on the menu figure is outside this frame.'],
+    viewports: Object.fromEntries(FOOT_KINDS.flatMap(kind => Object.entries(FOOT_SIZES).map(([size, box]) => [`${kind}-${size}`, box]))),
+    expectations: FOOT_KINDS.flatMap(kind => Object.keys(FOOT_SIZES).map(size => ({ ...footExpectation(kind, `${kind}-${size}`), act: () => footState(kind) }))),
+    mount: fixture => mountWardrobe(fixture, { inventory: ['bumps', 'cap', 'cap:rot'], skinParts: ['cap:rot'], gold: 500 }),
+  },
+];
 const wardrobe: LibraryCase[] = [
   wardrobeLive('wardrobe-needs-connection', 'needs-connection', 'Wardrobe · buy offline, server economy', 'A profile whose economy the server owns, with no connection: the preview Buy button is disabled and reads "Needs a connection". Nothing is queued.', 'screens.shop.needsConnection', { mode: 'offline' }),
   wardrobeLive('wardrobe-buy-pending', 'buy-pending', 'Wardrobe · purchase waits for the server', 'A profile whose economy the server owns, with its purchase on the way: the Buy button is disabled and reads "Buying…" until the server answers.', 'screens.shop.buying', { mode: 'live', busy: true }),
@@ -699,7 +743,7 @@ const wardrobeSetCases: LibraryCase[] = [
   },
 ];
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...shopCases, ...seasonalWardrobe, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases];
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...wardrobeSizeCases, ...shopCases, ...seasonalWardrobe, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = profileCases;

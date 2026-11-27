@@ -288,6 +288,7 @@ tournament-setup composition
 wardrobe-categories composition
 wardrobe-colors composition
 wardrobe-dismiss composition
+wardrobe-foot-line composition
 wardrobe-footer-states composition
 wardrobe-in-season composition
 wardrobe-out-of-season composition
@@ -301,6 +302,7 @@ wardrobe-rarity-help composition
 wardrobe-sets composition
 wardrobe-sets-none composition
 wardrobe-sheet composition
+wardrobe-sizes composition
 wardrobe-snowman-hidden composition
 wardrobe-snowman-owned composition
 wardrobe-tile-states composition
