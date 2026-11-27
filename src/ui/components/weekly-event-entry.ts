@@ -2,6 +2,7 @@ import { sameEventPlaylist, weeklyEventAt, type WeeklyEventDescriptor } from '@w
 import { getLang, t, type TextKey } from '../../i18n';
 import { diffKey, EVENT_ACTIONS, eventActionKey } from '../text-keys';
 import { modeIcon } from './mode-icons';
+import { mkChip } from './chips';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 
 /** Human units, never a second-by-second live announcement. */
@@ -25,12 +26,20 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   pop.innerHTML = `<section class="event-board"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
     <button type="button" class="event-close" id="weekly-event-close"></button>
     <div class="event-body" tabindex="0"><h3 data-event-name></h3><p data-event-rules></p><p class="event-reset" data-event-reset></p>
-    <fieldset><legend data-event-difficulty></legend><label><input type="radio" name="event-level" value="0"> <span data-level="0"></span></label><label><input type="radio" name="event-level" value="1" checked> <span data-level="1"></span></label><label><input type="radio" name="event-level" value="2"> <span data-level="2"></span></label></fieldset></div>
+    <fieldset><legend data-event-difficulty></legend><div class="chips" data-event-levels></div></fieldset></div>
     <p class="event-status" role="status" data-event-status></p>
     <div class="event-foot"><button type="button" id="weekly-event-bot"></button><button type="button" id="weekly-event-quick" disabled></button><button type="button" id="weekly-event-host" disabled></button><button type="button" id="weekly-event-retry"></button></div></section>`;
   container.prepend(el); popupHost.append(pop);
   const q = <T extends HTMLElement = HTMLElement>(selector: string) => (el.querySelector<T>(selector) ?? pop.querySelector<T>(selector))!;
   const write = (selector: string, text: string) => { for (const node of [...el.querySelectorAll(selector), ...pop.querySelectorAll(selector)]) if (node.textContent !== text) node.textContent = text; };
+  let selectedLevel = 1;
+  // Use the shared chip atom without the generic picker's global settings-save hook.
+  // Keep these buttons mounted: foreground/probe renders must preserve keyboard focus.
+  for (const level of [0, 1, 2]) {
+    const button = mkChip(t(diffKey(level)), () => { selectedLevel = level; update(); });
+    button.type = 'button'; button.value = String(level); button.dataset.level = String(level);
+    q('[data-event-levels]').append(button);
+  }
   let displayed = weeklyEventAt(ports.now());
   let supported: WeeklyEventDescriptor | null = null;
   let pending = false, generation = 0, disposed = false;
@@ -46,7 +55,12 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     const date = new Date(displayed.endsAt);
     write('[data-event-reset]', t('event.reset', { utc: date.toISOString().replace('T', ' ').slice(0, 16), local: date.toLocaleString(getLang(), { timeZoneName: 'short' }) }));
     write('[data-event-difficulty]', t('event.difficulty'));
-    for (const level of [0, 1, 2]) write(`[data-level="${level}"]`, t(diffKey(level)));
+    for (const level of [0, 1, 2]) {
+      const button = q<HTMLButtonElement>(`[data-level="${level}"]`);
+      const label = t(diffKey(level)); if (button.textContent !== label) button.textContent = label;
+      button.classList.toggle('on', level === selectedLevel);
+      button.setAttribute('aria-pressed', String(level === selectedLevel));
+    }
     for (const action of EVENT_ACTIONS) write(`#weekly-event-${action}`, t(eventActionKey(action)));
     q('#weekly-event-close').setAttribute('aria-label', t('screens.common.close'));
     write('[data-event-status]', t(pending ? 'event.probing' : notice));
@@ -118,7 +132,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   }
   q('#weekly-event-bot').addEventListener('click', () => {
     const captured = activation ?? displayed; activation = null; render(); if (!sameEventPlaylist(captured, displayed)) return;
-    close(false); ports.startBot(captured, Number(q<HTMLInputElement>('input:checked').value));
+    close(false); ports.startBot(captured, selectedLevel);
   });
   for (const action of ['quick', 'host'] as const) q(`#weekly-event-${action}`).addEventListener('click', () => {
     const consent = activation ?? displayed; activation = null;
