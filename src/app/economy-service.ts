@@ -1,4 +1,4 @@
-import { ROUTES, type Res } from '@wobble/shared/protocol';
+import { ROUTES } from '@wobble/shared/protocol';
 import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import { readEconomyCache, readEconomyCommands, writeEconomyCache, writeEconomyCommands, type EconomyEntry, type PendingCommand } from '../storage/account-economy';
 import type { KeyValueStore } from '../storage/kv-repository';
@@ -6,6 +6,11 @@ import { parseQuestState } from '../storage/quest-codec';
 import { calendarAt } from '../profile/quest-calendar';
 import type { QuestState } from '../config/quests';
 import type { AccountRequests } from './account-request';
+import { createEconomyVisits } from './economy-visits';
+import { economyCommand, type EconomyCommand, type CommandReply } from './economy-commands';
+
+export { REVISIT_MS, VISIT_ATTEMPTS } from './economy-visits';
+export type { EconomyCommand, CommandReply } from './economy-commands';
 
 /** The server's economy of one profile (#1346 T4): what the ledger booked. `owned`: the items bought from the server. */
 export type EconomyView = EconomyEntry;
@@ -51,12 +56,6 @@ export interface EconomyService {
   command(cmd: EconomyCommand): Promise<CommandResult>;
 }
 export type EconomyMode = 'local' | 'live' | 'offline';
-export type EconomyCommand =
-  | { kind: 'shop'; profileId: string; itemId: string }
-  | { kind: 'set'; profileId: string; setId: string }
-  | { kind: 'achievement'; profileId: string; id: string; tier: number }
-  | { kind: 'quest'; profileId: string; questId: string };
-export type CommandReply = Res<'shopPurchase'> | Res<'shopSetPurchase'> | Res<'achievementClaim'> | Res<'questClaim'>;
 /** `refused`: the server said no, with its `error` (`version` of a stale quote, `missing` gold of a short one). `offline`: not sent, or lost on the way: the same command may be sent again. `failed`: not booked, no news why. */
 export type CommandResult =
   | { kind: 'ok'; reply: CommandReply }
@@ -87,14 +86,6 @@ export interface EconomyDeps {
 export const ECONOMY_DEADLINE_MS = 10_000;
 /** While offline after a network error, the economy is read again after these delays; the last one repeats until an answer comes. */
 export const OFFLINE_RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
-/**
- * The W01 visit (#1549): the wait before the next attempt of the same profile and client day, after the 1st, 2nd, … attempt, and
- * the attempts per profile and client day. At most 6 visits a day, the 2nd at least 30 s after the 1st: the route cannot be
- * hammered, and a device clock up to about 18 minutes ahead of the server still gets the new day drawn by the scheduled re-visits.
- */
-export const REVISIT_MS = [30_000, 60_000, 120_000, 300_000, 600_000] as const;
-export const VISIT_ATTEMPTS = 6;
-
 /** `gone`: the server does not hold this profile (not pushed yet, or deleted): only its entry goes. `off`: the switch or the routes are off. */
 type Outcome = { kind: 'live'; entry: EconomyEntry } | { kind: 'gone' } | { kind: 'off' } | { kind: 'keep' };
 
@@ -190,57 +181,16 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     const cal = calendarAt(nowOf(), q.zone);
     return q.daily.key < cal.day || q.weekly.key < cal.week;
   };
-  /** One profile's visits on one client day: done once a read after a visit shows the current periods. */
-  interface VisitDay { done: boolean; attempts: number; next: number; timer: boolean }
-  const days = new Map<string, VisitDay>(), visiting = new Map<string, Promise<boolean>>();
-  /** Profiles whose activation's visit could not go out (offline, no answer): the next read sends it. */
-  const owed = new Set<string>();
-  const dayKey = (accountId: string, profileId: string): string =>
-    `${accountId}\u0000${profileId}\u0000${calendarAt(nowOf(), view(profileId)?.quests?.zone ?? zoneOf()).day}`;
-  /**
-   * One visit attempt for one trigger (#1549): the start, the sign-in, a profile switch, a return to the tab, a clock reset, a read
-   * that shows a past period, a scheduled re-visit. Nothing for a guest, a profile the server does not own, offline (then owed), a
-   * day already done, before the day's next allowed attempt, or past `VISIT_ATTEMPTS`. A second caller while one runs joins it.
-   * True when this trigger sent or joined a visit the server answered; its read follows.
-   */
-  function attemptVisit(profileId: string): Promise<boolean> {
-    const session = deps.session();
-    if (!session || !service.guarded(profileId)) return Promise.resolve(false);
-    if (offline()) { owed.add(profileId); return Promise.resolve(false); }
-    const key = dayKey(session.accountId, profileId), day = days.get(key) ?? { done: false, attempts: 0, next: 0, timer: false };
-    const running = visiting.get(key);
-    if (running) return running;
-    if (day.done || day.attempts >= VISIT_ATTEMPTS || nowOf() < day.next) return Promise.resolve(false);
-    day.attempts++;
-    day.next = nowOf() + REVISIT_MS[Math.min(day.attempts - 1, REVISIT_MS.length - 1)]!;
-    days.set(key, day);
-    const sent = (async () => {
+  const visits = createEconomyVisits({
+    accountId: () => deps.session()?.accountId ?? null,
+    guarded: profileId => service.guarded(profileId), live: profileId => service.live(profileId), offline,
+    quests: profileId => view(profileId)?.quests, stale, read: readInto, now: nowOf, zone: zoneOf, schedule: deps.schedule,
+    async sendVisit(profileId) {
       const res = await deps.api.send(ROUTES.questVisit, { body: { profileId } });
-      if (res.kind === 'signed-out') return false;
-      heard(res.status);
-      if (res.status === 0) { owed.add(profileId); return false; }
-      owed.delete(profileId);
-      return res.status === 204;
-    })().finally(() => visiting.delete(key));
-    visiting.set(key, sent);
-    return sent;
-  }
-  /**
-   * After a visit's read: the day is done when the server's quests show the current periods by this device's clock. While they
-   * still show a past one (the device's clock is ahead of the server's, so the server drew the old day), one re-visit is scheduled
-   * at the day's next allowed attempt; the attempts bound them.
-   */
-  function afterVisit(profileId: string): void {
-    const session = deps.session();
-    if (!session) return;
-    const key = dayKey(session.accountId, profileId), day = days.get(key);
-    if (!day || day.done) return;
-    const q = view(profileId)?.quests;
-    if (q && !stale(q)) { day.done = true; return; }
-    if (!q || day.timer || day.attempts >= VISIT_ATTEMPTS || !deps.schedule) return;
-    day.timer = true;
-    deps.schedule(Math.max(0, day.next - nowOf()), () => { day.timer = false; void service.visit(profileId); });
-  }
+      if (res.kind !== 'signed-out') heard(res.status);
+      return res;
+    },
+  });
   const service: EconomyService = {
     view,
     live: profileId => view(profileId) !== null,
@@ -249,24 +199,9 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       const v = view(profileId);
       return v ? { gold: v.gold, xp: v.xp, pending: deps.pending(profileId) } : null;
     },
-    async refresh(profileId) {
-      await readInto(profileId);
-      // A read that shows a past daily or weekly period (a new day began offline or with the tab open, #1549 review), or that
-      // follows an activation whose visit could not go out: one visit attempt, then its read.
-      if (service.live(profileId) && (owed.has(profileId) || stale(view(profileId)?.quests)) && (await attemptVisit(profileId))) {
-        await readInto(profileId);
-        afterVisit(profileId);
-      }
-    },
+    refresh: visits.refresh,
     settled(profileId) { if (service.guarded(profileId)) void service.refresh(profileId); },
-    async visit(profileId) {
-      // One attempt for this trigger: before the read when the server already owns the profile, else after the first read shows it.
-      const first = service.guarded(profileId);
-      let sent = first && (await attemptVisit(profileId));
-      await readInto(profileId);
-      if (!first && service.live(profileId)) { sent = await attemptVisit(profileId); if (sent) await readInto(profileId); }
-      if (sent) afterVisit(profileId);
-    },
+    visit: visits.visit,
     offline,
     mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() ? 'offline' : 'local'),
     quests(profileId) {
@@ -281,7 +216,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
       if (inFlight.has(cmd.profileId)) return { kind: 'busy' };
       if (offline() || (waiting() && view(cmd.profileId) === null)) return { kind: 'offline' };
       lastProfile = cmd.profileId;
-      const target = cmd.kind === 'shop' ? cmd.itemId : cmd.kind === 'set' ? cmd.setId : cmd.kind === 'quest' ? cmd.questId : `${cmd.id}:${cmd.tier}`;
+      const descriptor = economyCommand(cmd), target = descriptor.target;
       const same = (e: PendingCommand): boolean => e.accountId === session.accountId && e.kind === cmd.kind && e.profileId === cmd.profileId && e.target === target;
       inFlight.add(cmd.profileId);
       try {
@@ -300,18 +235,11 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
         };
         const requestId = entry.requestId;
         const quoteVersion = deps.quoteVersion?.() ?? CATALOGUE_VERSION;
-        const res = cmd.kind === 'shop'
-          ? await deps.api.send(ROUTES.shopPurchase, { body: { profileId: cmd.profileId, itemId: cmd.itemId, quoteVersion, requestId }, errorBody: true })
-          : cmd.kind === 'set'
-            ? await deps.api.send(ROUTES.shopSetPurchase, { body: { profileId: cmd.profileId, setId: cmd.setId, quoteVersion, requestId }, errorBody: true })
-          : cmd.kind === 'quest'
-            ? await deps.api.send(ROUTES.questClaim, { body: { profileId: cmd.profileId, questId: cmd.questId, requestId }, errorBody: true })
-            : await deps.api.send(ROUTES.achievementClaim, { body: { profileId: cmd.profileId, id: cmd.id, tier: cmd.tier, requestId }, errorBody: true });
+        const res = await deps.api.send(descriptor.route, { body: descriptor.body({ requestId, quoteVersion }), errorBody: true });
         if (res.kind === 'signed-out') return { kind: 'failed' };
         heard(res.status);
         if (res.kind === 'ok') {
-          const guard: (v: unknown) => v is CommandReply = cmd.kind === 'shop' ? ROUTES.shopPurchase.res : cmd.kind === 'set' ? ROUTES.shopSetPurchase.res : cmd.kind === 'quest' ? ROUTES.questClaim.res : ROUTES.achievementClaim.res;
-          const reply = guard(res.body) ? res.body : null;
+          const reply = descriptor.route.res(res.body) ? res.body : null;
           if (!reply) return { kind: 'failed' };
           forget();
           await service.refresh(cmd.profileId);
