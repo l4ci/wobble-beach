@@ -37,6 +37,15 @@ describe('settings navigation', () => {
     expect(f.nav.showSettings()).toBe(false); f.nav.syncLifecycle(); expect(f.token()).toBe(target);
     expect(f.deps.settings.show).toHaveBeenCalledTimes(1); expect(f.deps.pauseGame).not.toHaveBeenCalled();
   });
+  it('keeps the Settings target while the zoom bar replaces the card, so Back works after Cancel or Save (#1559)', () => {
+    const f = fixture(); Object.assign(f.state, {menuVisible:false, visibleScreen:'m-step2', phase:'play'});
+    f.nav.showSettings(); const target = f.token()!;
+    f.state.visibleScreen = 'm-zoom'; f.nav.syncLifecycle();
+    expect(f.token()).toBe(target);
+    f.state.visibleScreen = 'm-settings'; f.nav.syncLifecycle();
+    f.nav.returnFromSettings(target);
+    expect(f.deps.restore).toHaveBeenCalledExactlyOnceWith(target); expect(f.deps.yieldToCurrent).not.toHaveBeenCalled();
+  });
   it('keeps the profile as the editor over a paused match and restores Settings on leaving it', () => {
     const f = fixture(); Object.assign(f.state, {menuVisible:false, visibleScreen:'m-step2', phase:'play'});
     f.nav.showSettings(); const target = f.token()!;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { H, W } from '../../../src/config/constants';
-import { applyCamera, courtZoomFloor, effectiveCourtZoom, hudView, screenToWorld, setCourtZoom, setFit, view } from '../../../src/render/view';
+import { applyCamera, courtZoomFloor, effectiveCourtZoom, hudView, setCourtZoom, setFit, view } from '../../../src/render/view';
 
 const IDENTITY = { x: W / 2, y: H / 2, zoom: 1, ax: 0.5, ay: 0.5 };
 /** Fit scale of a window: CSS px per field unit at Default. */
@@ -52,22 +52,17 @@ describe('court zoom transform (#1559)', () => {
     expect(hudView).toStrictEqual(fit);
   });
 
+  it('with an active camera zoom and the court at Default, the HUD view is the view itself', () => {
+    setFit(1280, 800, 1); setCourtZoom(1);
+    applyCamera({ x: 200, y: 407, zoom: 3, ax: 0.27, ay: 0.4 });
+    expect(hudView).toStrictEqual(view);
+  });
+
   it('follows the floor after a resize and gives the stored value back on a wider window', () => {
     setCourtZoom(0.5);
     setFit(844, 390, 1); applyCamera(IDENTITY);
     expect(view.s * W).toBeCloseTo(480, 6);
     setFit(1280, 800, 1); applyCamera(IDENTITY);
     expect(view.s).toBeCloseTo(fitScale(1280, 800) * 0.5, 9);
-  });
-
-  it('a pointer on a drawn field point maps to that field point at Default and at the lower end', () => {
-    const point = { x: 612.5, y: 377.25 };
-    for (const zoom of [1, 0.5]) {
-      setFit(1280, 800, 1); setCourtZoom(zoom); applyCamera(IDENTITY);
-      const screen = { x: view.ox + view.s * point.x, y: view.oy + view.s * point.y };
-      const world = screenToWorld(screen.x, screen.y);
-      expect(world.x).toBeCloseTo(point.x, 9);
-      expect(world.y).toBeCloseTo(point.y, 9);
-    }
   });
 });

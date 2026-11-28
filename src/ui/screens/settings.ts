@@ -297,7 +297,6 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   $('settings-zoom').addEventListener('click', () => zoomBar?.open(() => ctx.router.show('m-zoom'), () => {
     ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-zoom').focus();
   }));
-  globalThis.addEventListener?.('resize', () => { if (!el.hidden) renderZoom(); });
   $('settings-admin').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin.open(); });
   return { el, def: SETTINGS_DEF, render: renderSettingsKeepingPlace, show,
     target: () => settingsFrom,

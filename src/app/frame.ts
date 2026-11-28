@@ -72,6 +72,10 @@ export interface FrameDeps {
   /** Confirmed semantic result, refreshed even while simulation is held. */
   renderMatchStatus?(): void;
   renderReplayViewer?(): void;
+  /** The zoom bar is on screen (menu open, bar not hidden); absent = never shown. */
+  zoomBarShown?(): boolean;
+  /** Drops an open zoom bar's preview as Cancel, without navigation. */
+  cancelZoomBar?(): void;
   renderOnlineOverlays(): void;
   /** Visible toolbar bounds in app-local CSS pixels, cached by the UI adapter. */
   hudObstruction?(): Scene['hudObstruction'];
@@ -173,7 +177,11 @@ export function createFrame(d: FrameDeps) {
     const phase = shownSource().phase;
     return phase === 'menu' || phase === 'tourney' ? 1 : S.viewZoom ?? 1;
   }
-  function applyView(): void { setCourtZoom(courtZoom()); applyCamera(S.camera.cur); }
+  function applyView(): void {
+    // One place for every way the bar disappears besides Save and Cancel (online end, rematch, menu closed): the preview goes as on Cancel.
+    if (S.viewZoomPreview !== null && !(d.zoomBarShown?.() ?? false)) { d.cancelZoomBar?.(); S.viewZoomPreview = null; }
+    setCourtZoom(courtZoom()); applyCamera(S.camera.cur);
+  }
   /** The court behind the zoom bar opened from the main menu: both players and the ball at their start places, drawn still (no simulation runs it). */
   let stillCourt: MatchState | null = null;
   function stillCourtOf(menu: MatchState): MatchState {

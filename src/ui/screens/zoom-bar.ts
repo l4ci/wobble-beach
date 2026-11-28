@@ -29,6 +29,8 @@ export interface ZoomBarPorts { viewZoom?: ViewZoomUi }
 export interface ZoomBarHandle extends ScreenHandle {
   /** Shows the bar over the court; `done` runs after Save or Cancel (also Escape and pad Back) has closed it. */
   open(show: () => void, done: () => void): void;
+  /** The bar was hidden some other way (another screen, the menu closed): drop the preview as Cancel, without returning to Settings. */
+  cancel(): void;
 }
 
 /**
@@ -59,7 +61,8 @@ export function mountZoomBar(root: HTMLElement, ctx: ZoomBarPorts): ZoomBarHandl
   function close(save: boolean): void {
     const zoom = ctx.viewZoom, after = done;
     if (!zoom || !after) return;
-    if (save && moved) zoom.save(value());
+    // A resize can leave no range while the bar is open: the slider then sits at Default, and Save keeps the stored value.
+    if (save && moved && zoom.floor() < 1) zoom.save(value());
     zoom.preview(null);
     done = null; moved = false;
     after();
@@ -69,14 +72,18 @@ export function mountZoomBar(root: HTMLElement, ctx: ZoomBarPorts): ZoomBarHandl
   slider.addEventListener('keydown', e => { if (e.code === 'Escape') { e.preventDefault(); close(false); } });
   $('zoom-save').addEventListener('click', () => close(true));
   $('zoom-cancel').addEventListener('click', () => close(false));
-  // A resize or rotation moves the floor; the court follows by itself, the slider range follows here.
-  globalThis.addEventListener?.('resize', () => { if (!el.hidden) render(); });
+  // A resize or rotation moves the floor; the court follows by itself, and the app's resize handler re-renders this bar (screen-actions).
   return {
     el, def: ZOOM_BAR_DEF, render,
     open(show, after) {
       if (!ctx.viewZoom || ctx.viewZoom.floor() >= 1) return;
       done = after; moved = false;
       show(); render(); slider.focus();
+    },
+    cancel() {
+      ctx.viewZoom?.preview(null);
+      done = null; moved = false;
+      el.hidden = true;
     },
   };
 }

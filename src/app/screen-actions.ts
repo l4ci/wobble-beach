@@ -125,11 +125,13 @@ export interface ResizeDeps {
   reorientWardrobe(): void;
   /** The Lobby home re-fits its large wobble after a resize or rotation (#1126). */
   reorientHome(): void;
+  /** The zoom floor follows the window (#1559): the zoom bar or the Settings zoom row re-renders with the new fit. */
+  rerenderZoom?(open: ScreenId): void;
 }
 
 /** Skalierung; bei offener Umkleide zusätzlich die Kamera an die neue Ausrichtung anpassen. */
 export function createResizeHandler(d: ResizeDeps): () => void {
-  return () => { d.resizeCanvas(); const open = d.visibleScreen(); if (open === 'm-inventory') d.reorientWardrobe(); else if (open === 'm-step1') d.reorientHome(); };
+  return () => { d.resizeCanvas(); const open = d.visibleScreen(); if (open === 'm-inventory') d.reorientWardrobe(); else if (open === 'm-step1') d.reorientHome(); else if (open === 'm-zoom' || open === 'm-settings') d.rerenderZoom?.(open); };
 }
 
 /** iOS meldet die Neigungs-Berechtigung; nur "denied" löst die Umstellung auf Touch aus. */

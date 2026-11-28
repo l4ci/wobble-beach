@@ -75,6 +75,26 @@ test('zoom bar (#1559): pad left/right step the slider, B cancels back to Settin
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('bv.settings') ?? '{}') as { viewZoom?: number }).viewZoom)).toBeUndefined();
 });
 
+for (const origin of ['menu', 'pause'] as const) for (const end of ['cancel', 'save'] as const) test(`zoom bar (#1559) from the ${origin}: after ${end}, pad B leaves Settings @desktop`, async ({ page }) => {
+  await boot(page);
+  if (origin === 'pause') {
+    await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+    await page.click('#menubtn'); await page.click('#p-settings');
+  } else await page.click('#settings-button');
+  await page.click('#settings-tab-display');
+  await page.click('#settings-zoom');
+  await expect(page.locator('#zoom-slider')).toBeFocused();
+  await tap(page, 14);
+  if (end === 'save') await page.click('#zoom-save'); else await tap(page, 1);
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await tap(page, 1);
+  await expect(page.locator('#m-settings')).toBeHidden();
+  if (origin === 'menu') { await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false); return; }
+  await expect(page.locator('#m-pause')).toBeVisible();
+  await page.click('#p-resume');
+  await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+});
+
 test('pad directions match arrows and pointer input hides the focus ring @desktop', async ({ page }) => {
   await boot(page);
   for (const [code, button] of [['ArrowDown', 13], ['ArrowUp', 12], ['ArrowLeft', 14], ['ArrowRight', 15]] as const) {

@@ -122,3 +122,102 @@ test('the stored zoom applies in the replay viewer and leaves the replay list at
   await page.evaluate(() => window.__tick(2));
   expect(await scale(page)).not.toBeCloseTo(FIT * 0.5, 6);
 });
+
+// Any hide that is not Save or Cancel drops the unsaved preview, as Cancel would: the router showing another screen
+// (rematch, room screens) or the whole menu closing (online end, opponent left: settings-ui and wire/online close the menu).
+for (const how of ['router', 'menu'] as const) test(`a bar hidden by the ${how} drops the unsaved preview @desktop`, async ({ page }) => {
+  await boot(page);
+  await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await page.click('#menubtn'); await page.click('#p-settings');
+  await openZoomFromSettings(page);
+  await page.locator('#zoom-slider').fill('0.5');
+  await expect.poll(() => scale(page)).toBeCloseTo(FIT * 0.5, 6);
+  await page.evaluate(how => {
+    if (how === 'router') document.getElementById('m-zoom')!.hidden = true;
+    else document.getElementById('menu')!.classList.add('hidden');
+  }, how);
+  await expect.poll(() => scale(page)).toBeCloseTo(FIT, 6);
+  expect(await stored(page)).toBeNull();
+  await expect(page.locator('#m-zoom')).toBeHidden();
+});
+
+test('main menu: a bar hidden by the router also drops the still court @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('#settings-button');
+  await openZoomFromSettings(page);
+  await page.locator('#zoom-slider').fill('0.5');
+  await expect.poll(() => scale(page)).toBeCloseTo(FIT * 0.5, 6);
+  // Settings shows the court at the fit (no lobby camera), so a leftover preview would show here.
+  await page.evaluate(() => { document.getElementById('m-zoom')!.hidden = true; document.getElementById('m-settings')!.hidden = false; });
+  await expect.poll(() => scale(page)).toBeCloseTo(FIT, 6);
+  expect(await stored(page)).toBeNull();
+});
+
+// After the bar, Settings keeps its way back (#1559 review): Close and Escape leave it, from the main menu and from the pause.
+for (const origin of ['menu', 'pause'] as const) for (const end of ['cancel', 'save'] as const) for (const leave of ['close', 'escape'] as const) {
+  test(`from the ${origin}: after ${end}, ${leave} leaves Settings @desktop`, async ({ page }) => {
+    await boot(page);
+    if (origin === 'pause') {
+      await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+      await page.click('#menubtn'); await page.click('#p-settings');
+    } else await page.click('#settings-button');
+    await openZoomFromSettings(page);
+    await page.locator('#zoom-slider').fill('0.7');
+    await page.click(end === 'save' ? '#zoom-save' : '#zoom-cancel');
+    await expectBackInSettings(page);
+    if (leave === 'close') await page.click('#m-settings-back'); else await page.keyboard.press('Escape');
+    await expect(page.locator('#m-settings')).toBeHidden();
+    if (origin === 'menu') {
+      await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+      return;
+    }
+    await expect(page.locator('#m-pause')).toBeVisible();
+    await page.click('#p-resume');
+    await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+    await expect.poll(() => scale(page)).toBeCloseTo(end === 'save' ? FIT * 0.7 : FIT, 6);
+  });
+}
+
+test('a resize to a window with no range keeps the stored value through Save @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('#settings-button');
+  await openZoomFromSettings(page);
+  await page.locator('#zoom-slider').fill('0.6');
+  await page.click('#zoom-save');
+  await expect.poll(() => stored(page)).toBe(0.6);
+  await page.click('#settings-zoom');
+  await page.locator('#zoom-slider').fill('0.8');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#zoom-slider')).toHaveAttribute('min', '1');
+  await page.click('#zoom-save');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await expect.poll(() => stored(page)).toBe(0.6);
+});
+
+// AC-6 through src/input/pointer.ts: a mouse drag aimed at one field point moves the player the same way at Default and at 50%.
+test('a mouse drag acts on the same field position at Default and at 50% @desktop', async ({ page, browser }) => {
+  const runAt = async (zoom: number | null) => {
+    const p = zoom === null ? page : await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await p.addInitScript(({ preset, zoom }) => {
+      const seeded = zoom === null ? preset : { ...preset, 'bv.settings': JSON.stringify({ ...JSON.parse(preset['bv.settings']), viewZoom: zoom }) };
+      (window as unknown as { __preset: object }).__preset = seeded;
+    }, { preset: PRESETS.player, zoom });
+    await p.addInitScript({ path: 'tests/visual/determinism.js' });
+    await p.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(p, test.info().timeout);
+    await p.evaluate(() => window.__tick(5));
+    await openPlay(p); await p.click('.modebtn[data-mode="bot"]'); await p.click('#m-play');
+    await p.evaluate(() => window.__tick(240));
+    const v = await p.evaluate(() => window.__wbDebug!.sceneView());
+    expect(v.s).toBeCloseTo(FIT * (zoom ?? 1), 6);
+    await p.mouse.move(v.ox + 330 * v.s, v.oy + 420 * v.s);
+    await p.mouse.down();
+    await p.evaluate(() => window.__tick(40));
+    const x = await p.evaluate(() => window.__wbDebug!.core!.host.S.match.blobs[0].x);
+    await p.mouse.up();
+    if (p !== page) await p.close();
+    return x;
+  };
+  const base = await runAt(null), low = await runAt(0.5);
+  expect(base).toBeGreaterThan(200);
+  expect(low).toBeCloseTo(base, 6);
+});

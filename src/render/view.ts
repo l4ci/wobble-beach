@@ -8,7 +8,7 @@ export interface CameraView { x: number; y: number; zoom: number; ax: number; ay
 export const view: View = { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: W, y1: H, dpr: 1 };
 /** Letterbox-Fit ohne Kamera (aus `resize`); `view` ist Fit mal Court-Zoom mal Kamera. */
 const fit = { ...view, vw: W, vh: H };
-/** The unzoomed fit for screen-anchored overlays (score, names, announcements): same size and place at every court zoom. */
+/** `view` without the court zoom, for screen-anchored overlays (score, names, announcements): same size and place at every court zoom. */
 export const hudView: View = { ...view };
 /** Requested in-game zoom-out (#1559), 1 = Default; the effective value follows the current window (`effectiveCourtZoom`). */
 let courtZoom = 1;
@@ -34,19 +34,20 @@ export function setFit(vw: number, vh: number, dpr: number): void {
   Object.assign(hudView, view);
 }
 
-/** Effektive Transformation = Fit mal Court-Zoom mal Kamera-Zoom um den Fokus. Bei beiden Zooms 1 ist sie der Fit, unabhängig von Fokus und Anker. */
-export function applyCamera(cam: CameraView): void {
-  const court = effectiveCourtZoom(courtZoom, fit.s);
-  if (cam.zoom === 1 && court === 1) { Object.assign(view, { s: fit.s, ox: fit.ox, oy: fit.oy, dpr: fit.dpr, x0: fit.x0, x1: fit.x1, y0: fit.y0, y1: fit.y1 }); return; }
-  // The court zoom shrinks around the court centre, which the fit puts in the window centre; a camera zoom then anchors its focus.
+/** Fit times `court` times the camera zoom around its focus, written into `out`. The court zoom shrinks around the court centre, which the fit puts in the window centre. */
+function transform(out: View, cam: CameraView, court: number): void {
+  if (cam.zoom === 1 && court === 1) { Object.assign(out, { s: fit.s, ox: fit.ox, oy: fit.oy, dpr: fit.dpr, x0: fit.x0, x1: fit.x1, y0: fit.y0, y1: fit.y1 }); return; }
   const s = fit.s * court * cam.zoom;
   const ox = cam.zoom === 1 ? fit.vw / 2 - s * W / 2 : cam.ax * fit.vw - s * cam.x;
   const oy = cam.zoom === 1 ? fit.vh / 2 - s * H / 2 : cam.ay * fit.vh - s * cam.y;
-  Object.assign(view, { s, ox, oy, dpr: fit.dpr, x0: -ox / s, x1: (fit.vw - ox) / s, y0: -oy / s, y1: (fit.vh - oy) / s });
+  Object.assign(out, { s, ox, oy, dpr: fit.dpr, x0: -ox / s, x1: (fit.vw - ox) / s, y0: -oy / s, y1: (fit.vh - oy) / s });
 }
-
-/** Field point under a client point in app-local CSS pixels; follows the court zoom like the drawing does. */
-export function screenToWorld(x: number, y: number): { x: number; y: number } { return { x: (x - view.ox) / view.s, y: (y - view.oy) / view.s }; }
+/** Effektive Transformation = Fit mal Court-Zoom mal Kamera-Zoom um den Fokus. Bei beiden Zooms 1 ist sie der Fit, unabhängig von Fokus und Anker. `hudView` ist dieselbe ohne Court-Zoom. */
+export function applyCamera(cam: CameraView): void {
+  const court = effectiveCourtZoom(courtZoom, fit.s);
+  transform(view, cam, court);
+  if (court === 1) Object.assign(hudView, view); else transform(hudView, cam, 1);
+}
 
 /** Bildschirm-Anker (Anteil 0..1), an dem ein Weltpunkt bei Zoom 1 liegt: Startwert eines Tweens, damit die Figur nicht springt. */
 export function naturalAnchor(x: number, y: number): { ax: number; ay: number } {
