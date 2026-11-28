@@ -139,8 +139,15 @@ test('the footer keeps one height with and without the colour strip; the strip s
     const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
     const card = r('#m-inventory'), grid = r('#inv-grid'), foot = r('.inv-foot'), tile = r('#inv-grid .inv-tile');
     return { foot: Math.round(foot.height), rowShows: tile.top >= Math.max(card.top, grid.top) - 0.5 && tile.bottom <= foot.top + 0.5,
-      oneRow: Math.abs(r('#inv-buy').top + r('#inv-buy').height / 2 - (r('#inv-vbar').top + r('#inv-vbar').height / 2)) < 2 };
+      oneRow: Math.abs(r('#inv-buy').top + r('#inv-buy').height / 2 - (r('#inv-vbar').top + r('#inv-vbar').height / 2)) < 2,
+      // The bar stays a real box (catalog.spec.ts screenshots it, sizeGrid reads its offsetHeight) and holds the price and both buttons.
+      barHolds: (() => { const bar = r('#inv-buybar'); return bar.width > 0 && bar.height > 0 && ['#inv-buy-price', '#inv-buy', '#inv-no'].every(s => {
+        const e = r(s); return e.left >= bar.left - 0.5 && e.right <= bar.right + 0.5 && e.top >= bar.top - 0.5 && e.bottom <= bar.bottom + 0.5; }); })(),
+      // The bar's box lies over the strip; a tap on a swatch still reaches the swatch.
+      swatchTaps: (() => { const sw = r('#inv-vbar .inv-sw'); return document.elementFromPoint(sw.left + sw.width / 2, sw.top + sw.height / 2)?.closest('.inv-sw') != null; })() };
   });
+  expect(seasonal.barHolds, '#inv-buybar is a box around the price and both buttons').toBe(true);
+  expect(seasonal.swatchTaps, 'a tap on a swatch reaches it through the bar').toBe(true);
   expect(seasonal.foot, 'the seasonal footer: caption plus one row').toBe(82);
   expect(seasonal.rowShows, 'one full row of items above the seasonal footer').toBe(true);
   expect(seasonal.oneRow, 'the strip and the buttons share one row').toBe(true);
