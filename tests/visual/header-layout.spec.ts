@@ -195,14 +195,24 @@ test('header flow: visible content follows the complete title at every height @d
             const range = document.createRange(); range.selectNodeContents(walker.currentNode);
             ink.push(...range.getClientRects());
           }
+          // Shortest edge-to-edge distance of two boxes; negative when they overlap.
+          const apart = (a: DOMRect, b: DOMRect) => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
           return { gap: first.top - title.bottom, contentTop: content.getBoundingClientRect().top, titleTop: Math.min(...ink.map(r => r.top)),
-            controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, width: innerWidth, event };
+            controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, width: innerWidth, event,
+            clearance: { titleBack: apart(title, back), titleSettings: apart(title, settings), backSettings: apart(back, settings) } };
         }, screen);
         gaps.push(geometry.gap);
         if (!process.env.MEASURE_HEADERS) {
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeGreaterThanOrEqual(4);
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36);
-          if (screen.mode !== 'online') expect(geometry.titleTop).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
+          const at = `${screen.mode || 'modes'} ${width}x${height}`;
+          if (screen.mode === 'online') {
+            // The lobby board's ribbon sits level with its X (#1204 T9), so the title is beside the controls, not below them:
+            // ribbon, X and settings button keep the same 4 px clearance from each other.
+            expect(geometry.clearance.titleBack, `${at} ribbon to X`).toBeGreaterThanOrEqual(4);
+            expect(geometry.clearance.titleSettings, `${at} ribbon to settings`).toBeGreaterThanOrEqual(4);
+            expect(geometry.clearance.backSettings, `${at} X to settings`).toBeGreaterThanOrEqual(4);
+          } else expect(geometry.titleTop, at).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
           expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);
           if (!screen.mode) {
             expect(geometry.event!.actualFirstChild).toBe(true);
