@@ -258,7 +258,8 @@ test('online event names survive foreground, background and expiry, with current
     await expect(page.locator('#diagnostics')).toHaveText('');
   }
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
-  await expect(frame.locator('#oe-note')).toContainText('15');
+  // Since #1624 the event's name and full rules sit in their own row of the end board (rule pills), not in the note line.
+  await expect(frame.locator('#online-end .oe-event .rule-pills')).toContainText('15');
   await frame.locator('#oe-rematch').click();
   await expect(page.locator('#events')).toContainText('online.rematch');
   await expect(page.locator('#events')).toContainText('"weekId":"2026-11-16"');
@@ -287,8 +288,8 @@ test('event end keeps full rules and actions reachable on short portrait and lan
     await page.goto(`/tools/ui-library/index.html?case=online-event-end-expired&locale=de&viewport=${size}&verify=off`);
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
-    await frame.locator('#oe-note').scrollIntoViewIfNeeded();
-    await expect(frame.locator('#oe-note')).toBeVisible();
+    await frame.locator('#online-end .oe-event').scrollIntoViewIfNeeded();
+    await expect(frame.locator('#online-end .oe-event .rule-pills .pill').last()).toBeVisible();
     await frame.locator('#oe-rematch').scrollIntoViewIfNeeded();
     await expect(frame.locator('#oe-rematch')).toBeVisible();
     await expect(frame.locator('#oe-rematch')).toHaveText('Neues Event spielen');

@@ -2,9 +2,6 @@
   .fly.d1{animation-delay:.08s}.fly.d2{animation-delay:.16s}.fly.d3{animation-delay:.24s}.fly.d4{animation-delay:.32s}
   /* Rückkehr in ein Menü: kürzer und ohne Versatz (replay(el, true)) */
   .fly-quick .fly{animation-duration:.25s;animation-delay:0s}
-  /* Frequent overlays settle immediately after a short, monotonic fade. */
-  #online-end .fly{animation:overlayIn .15s ease-out backwards}
-  @keyframes overlayIn{from{opacity:0;translate:0 8px}}
   @keyframes fly{from{opacity:0;transform:translateX(60px) rotate(-4deg) scale(.9)}to{opacity:1}}
   .logo.fly,.menu-brand.fly{animation-name:flyL}
   @keyframes flyL{from{opacity:0;transform:translateX(-60px) rotate(-4deg) scale(.9)}to{opacity:1;transform:rotate(-4deg)}}
@@ -12,7 +9,6 @@
     .logo,.menu-brand{top:max(7vh,calc(env(safe-area-inset-top) + 56px));left:0;right:0;text-align:center;font-size:clamp(40px,12.5vw,64px)}
     .menu-brand .menu-subtitle{max-width:28ch;margin:20px auto 0}
     .mode-heading{top:max(9vh,94px)}
-    .plist{right:auto;left:50%;transform:translateX(-50%);align-items:center}
     .setup{top:26vh;justify-content:flex-start;padding-top:8px}
   }
   /* Short phone screens need the extra copy above the profile pill. */

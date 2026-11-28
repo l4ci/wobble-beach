@@ -32,13 +32,13 @@ import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './onlin
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type ScoredDeparture } from './online-terminal';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
-import type { OnlineConnPhase, OnlineFailure, OnlinePhase, OnlineReach, OnlineView } from '../config/online-view';
+import type { OnlineConnPhase, OnlineEndReason, OnlineFailure, OnlinePhase, OnlineReach, OnlineView } from '../config/online-view';
 import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
 
 /** Pause forfeits count W/L only; scored departures carry a separate current-score outcome. */
-export type OnlineEnd = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'afk' | 'desync' | 'abandoned' | 'disconnected' | 'left';
+export type OnlineEnd = OnlineEndReason;
 /** The way to the other side, before and after a match. Written only through `OnlineMatch.conn` (game/online-conn.ts); the screens `online-lobby` and `online-status` show it. */
 export interface OnlineConn {
   phase: OnlineConnPhase;

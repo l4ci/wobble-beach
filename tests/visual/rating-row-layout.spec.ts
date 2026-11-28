@@ -11,9 +11,10 @@ import { PRESETS } from './presets';
 import { openScenario, buildUrl } from './scenario-page';
 import { SCENARIOS, finishAnimations } from './scenarios';
 
-// #1456: on a phone the rating row of the ranked end screen sat on the painted stats lines. Every row state, every language, three
-// phone widths, each page opened at its width (no resize after boot): the row covers no text painted on the canvas (score, names,
-// both stats lines) and no visible button, and keeps a side margin inside the page.
+// #1456: on a phone the rating row of the ranked end screen sat on the painted stats lines. Since #1624 (#1204 T11) the end is a
+// board over the dimmed court that repeats the set score and both stats lines itself. Every row state, every language, three phone
+// widths, each page opened at its width (no resize after boot): the row covers none of the board's lines (score, stats, note,
+// reward card) and no visible button, and keeps a side margin inside the page.
 const STATES = {
   pending: { kind: 'pending' },
   gain: { kind: 'rated', before: 1012, after: 1030, provisional: false },
@@ -34,7 +35,7 @@ type Box = { top: number; bottom: number; left: number; right: number };
 const overlaps = (a: Box, b: Box) => a.top < b.bottom && b.top < a.bottom && a.left < b.right && b.left < a.right;
 
 for (const [lang, game] of Object.entries(GAME)) for (const [width, height] of WIDTHS) {
-  test(`ranked end (${lang}): the rating row clears the painted stats and the buttons at ${width} px @mobile`, async ({ browser }, info) => {
+  test(`ranked end (${lang}): the rating row clears the stats lines and the buttons at ${width} px @mobile`, async ({ browser }, info) => {
     const scenario = SCENARIOS.find(s => s.name === 'online-end-ranked-mobile')!;
     const preset = { ...PRESETS[scenario.preset], 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS[scenario.preset]['bv.settings']), lang }) };
     const { context, page } = await openScenario(browser, info, scenario, buildUrl(scenario), { viewport: { width, height }, preset });
@@ -44,32 +45,26 @@ for (const [lang, game] of Object.entries(GAME)) for (const [width, height] of W
         await page.evaluate((r) => { window.__wbDebug!.core!.host.S.online.rating = r as never; window.__tick(2); }, rating);
         await finishAnimations(page);
         const m = await page.evaluate(() => {
-          const lines: { text: string; top: number; bottom: number; left: number; right: number }[] = [];
-          const original = CanvasRenderingContext2D.prototype.fillText;
-          CanvasRenderingContext2D.prototype.fillText = function(text, x, y, maxWidth) {
-            if (text.trim()) {
-              const t = this.measureText(text), tr = this.getTransform(), pad = this.lineWidth / 2;
-              const canvas = this.canvas as HTMLCanvasElement, rect = canvas.getBoundingClientRect();
-              const [a, b] = [[x - t.actualBoundingBoxLeft - pad, y - t.actualBoundingBoxAscent - pad], [x + t.actualBoundingBoxRight + pad, y + t.actualBoundingBoxDescent + pad]]
-                .map(([px, py]) => new DOMPoint(px, py).matrixTransform(tr));
-              lines.push({ text, left: rect.left + a.x * rect.width / canvas.width, right: rect.left + b.x * rect.width / canvas.width,
-                top: rect.top + a.y * rect.height / canvas.height, bottom: rect.top + b.y * rect.height / canvas.height });
-            }
-            if (maxWidth === undefined) original.call(this, text, x, y); else original.call(this, text, x, y, maxWidth);
-          };
-          try { window.__tick(1); } finally { CanvasRenderingContext2D.prototype.fillText = original; }
           const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+          const shown = (el: HTMLElement) => el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0;
           const row = document.querySelector<HTMLElement>('#oe-rating')!;
-          return { lines, row: box(row), rowShown: !row.hidden, text: row.textContent, font: getComputedStyle(row).fontFamily,
+          const lines = [...document.querySelectorAll<HTMLElement>('#online-end :is(.go-score, .go-stats > span, #oe-note, .award)')].filter(shown)
+            .map(el => ({ text: el.textContent ?? '', ...box(el) }));
+          const stats = document.querySelector('#online-end .go-stats')!, foot = document.querySelector('#online-end .board-foot')!;
+          return { lines, row: box(row), stats: box(stats), foot: box(foot), position: getComputedStyle(row).position, rowShown: !row.hidden, text: row.textContent, font: getComputedStyle(row).fontFamily,
             page: document.documentElement.clientWidth, inner: innerWidth, overflow: row.scrollWidth > row.clientWidth,
-            buttons: [...document.querySelectorAll<HTMLElement>('button')].filter(b => b.checkVisibility({ visibilityProperty: true }) && b.getClientRects().length > 0).map(box) };
+            buttons: [...document.querySelectorAll<HTMLElement>('button')].filter(shown).map(box) };
         });
         const at = `${lang} ${width} ${name} "${m.text}"`;
         console.log(`MEASURE ${info.project.name} ${at}: row ${m.row.left.toFixed(1)}..${m.row.right.toFixed(1)} x ${m.row.top.toFixed(1)}..${m.row.bottom.toFixed(1)}, page ${m.page}, inner ${m.inner}, font ${m.font}`);
         expect(m.rowShown, `${at}: row shown`).toBe(true);
         expect(m.page, `${at}: the page is as wide as the screen`).toBe(width);
-        expect(m.lines.filter(l => stats.some(s => l.text.startsWith(s))), `${at}: both stats lines painted`).toHaveLength(2);
+        expect(m.lines.filter(l => stats.some(s => l.text.startsWith(s))), `${at}: the board repeats both stats lines`).toHaveLength(2);
         expect(m.buttons.length, `${at}: Nochmal Ranked, Verlassen and the header buttons`).toBeGreaterThanOrEqual(3);
+        // In-flow siblings never overlap, so the order is what can fail: the row is static, under the repeated stats, above the footer.
+        expect(m.position, `${at}: a row in the board body`).toBe('static');
+        expect(m.row.top, `${at}: under the stats line`).toBeGreaterThanOrEqual(m.stats.bottom);
+        expect(m.row.bottom, `${at}: above the footer`).toBeLessThanOrEqual(m.foot.top);
         for (const line of m.lines) expect(overlaps(m.row, line), `${at}: row ${JSON.stringify(m.row)} covers "${line.text}" ${JSON.stringify(line)}`).toBe(false);
         for (const button of m.buttons) expect(overlaps(m.row, button), `${at}: row covers a button`).toBe(false);
         expect(m.row.left, `${at}: side margin`).toBeGreaterThanOrEqual(GUTTER);
@@ -82,9 +77,9 @@ for (const [lang, game] of Object.entries(GAME)) for (const [width, height] of W
   });
 }
 
-// AC-3: desktop and landscape keep the row in the bottom stack, above the awards (the #1424 layout).
+// AC-3: desktop and landscape keep the row in the flow, above the awards (the #1424 layout; the board body since #1624).
 for (const [width, height] of [[1280, 800], [844, 390], [640, 360]] as const) {
-  test(`ranked end: the rating row stays in the bottom stack at ${width}x${height} @desktop`, async ({ browser }, info) => {
+  test(`ranked end: the rating row stays in the board body above the awards at ${width}x${height} @desktop`, async ({ browser }, info) => {
     const scenario = SCENARIOS.find(s => s.name === 'online-end-ranked')!;
     const { context, page } = await openScenario(browser, info, scenario, buildUrl(scenario), { viewport: { width, height } });
     try {

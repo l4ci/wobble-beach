@@ -21,15 +21,7 @@
   #m-pause .pause-list .btn{width:100%}
   /* Online, the live pause note keeps its corner (a toast may hold the top); the board ends above it. Height: settings-ui.ts. */
   body.pause-online-note #m-pause{padding-bottom:calc(var(--settings-pause-height,72px) + max(24px,calc(env(safe-area-inset-bottom) + 24px)))}
-  /* Button list of the online end (still free over the scene until its own slice, T11 of #1204). */
-  .plist{position:absolute;right:6vw;top:32vh;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-  .plist button{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(26px,5vw,54px);letter-spacing:1px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);background:none;border:0;cursor:pointer;transform:rotate(-4deg);transition:transform .12s,color .12s;padding:4px 0}
-  @media (hover:hover){.plist button:hover{color:#fff;transform:rotate(-4deg) translateX(-10px) scale(1.05)}}
-  .plist button.dim{font-size:clamp(18px,3vw,32px);opacity:.9}
   #menu:not(.hidden) ~ #ctrlhint{display:none}
-  /* Online end: awards free over the scene above its button list (until T11). */
-  #online-end .awards{display:flex;flex-direction:column;gap:12px;width:min(240px,90vw)}
-  #online-end.hasawards{padding-bottom:calc(5vh + env(safe-area-inset-bottom))}
   /* Belohnungsblock (#581): ohne Karte, wie die Buttons frei über der Szene; Kontur der Schrift trägt die Lesbarkeit */
   .award{display:flex;flex-direction:column;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
   .award .awtotals{display:flex;justify-content:center;align-items:baseline;gap:12px}
@@ -45,8 +37,6 @@
   .award .awslot{visibility:hidden;font-size:16px;line-height:1.1}
   /* Kompakte Karten und Button-Zeilen lassen beide Canvas-Statistikzeilen frei, auch mit gedrehten Aktionen. */
   @media (max-width:600px){
-    #online-end.hasawards{padding-bottom:calc(4px + env(safe-area-inset-bottom));gap:14px}
-    #online-end.hasawards .awards{gap:8px}
     .award{gap:3px}
     .award .awtotals{gap:12px}
     .award .plus{font-size:22px}
@@ -54,41 +44,34 @@
     .award .lvbadge{font-size:13px;padding:2px 8px}
     .award .awline{font-size:14px}
     .award .awslot{font-size:14px}
-    #online-end.hasawards .plist button{line-height:1}
-    /* Zwei Karten nebeneinander: die Stapelhöhe wächst nicht mit der zweiten Karte */
-    #online-end.twoawards .awards{flex-direction:row;gap:6px;width:min(420px,96vw)}
-    #online-end.twoawards .award{flex:1 1 0;min-width:0}
-    #online-end.twoawards .award .awtotals{gap:6px}
-    #online-end.twoawards .award .plus{font-size:16px}
-    #online-end.twoawards .award .awline{font-size:13px}
-    #online-end.twoawards .award .awslot{font-size:13px}
   }
   /* Result (#1204 T6): a board on the game overlay host (board-overlay.css), mockup section C. No X (no neutral "go back");
-     the ribbon names the winner, the set score sits under it, then a light card per side; Exit left and the primary right. */
+     the ribbon names the winner, the set score sits under it, then a light card per side; Exit left and the primary right.
+     The online end board (T11, online.css) shares the set score, the stats line and the reward card. */
   #gameover{z-index:8}
   /* The board sits outside #menu, so the footer takes the menu's button font itself (#1578). */
   #gameover .board-foot{align-items:center;font-family:Fredoka,system-ui,sans-serif}
   /* The primary button comes first in the DOM (first Tab stop, as before the board); the Exit group sits left by order. */
   #gameover .board-foot > .left{order:-1}
-  #gameover .go-score{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:0 0 var(--space-3);text-align:center}
-  #gameover .go-sets{font:400 34px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums}
-  #gameover .go-score small{font:700 13px/1.3 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
-  #gameover .go-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:0 0 var(--space-3);font:600 13px/1.35 Fredoka,system-ui,sans-serif;color:var(--text-hint);text-align:center;white-space:pre-wrap}
-  #gameover .awards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  :is(#gameover,#online-end) .go-score{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:0 0 var(--space-3);text-align:center}
+  :is(#gameover,#online-end) .go-sets{font:400 34px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums}
+  :is(#gameover,#online-end) .go-score small{font:700 13px/1.3 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
+  :is(#gameover,#online-end) .go-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:0 0 var(--space-3);font:600 13px/1.35 Fredoka,system-ui,sans-serif;color:var(--text-hint);text-align:center;white-space:pre-wrap}
+  :is(#gameover,#online-end) .awards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
   /* Two cards side by side from 640px, so a phone in landscape keeps both beside each other (mockup C, 844x390). */
   @media (min-width:640px){#gameover.twoawards .awards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-  @media (max-height:450px){#gameover .go-sets{font-size:26px}}
-  #gameover .award{gap:6px;min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
+  @media (max-height:450px){:is(#gameover,#online-end) .go-sets{font-size:26px}}
+  :is(#gameover,#online-end) .award{gap:6px;min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
   /* Mockup order: name, level, totals, then the lines (streak, level-up, new item) in their own order. */
-  #gameover .award .who{order:1;display:flex;align-items:center;gap:6px;max-width:100%;font-weight:700;overflow-wrap:anywhere}
-  #gameover .award .av{flex:none;box-sizing:border-box;width:22px;height:22px;border-radius:50%;background:var(--av);border:3px solid var(--ink)}
-  #gameover .award .lvpill{order:2;align-self:center;width:min(220px,100%);box-sizing:border-box;box-shadow:0 3px 0 var(--ink)}
-  #gameover .award .awtotals{order:3;gap:12px}
-  #gameover .award .plus{font-size:24px}
+  :is(#gameover,#online-end) .award .who{order:1;display:flex;align-items:center;gap:6px;max-width:100%;font-weight:700;overflow-wrap:anywhere}
+  :is(#gameover,#online-end) .award .av{flex:none;box-sizing:border-box;width:22px;height:22px;border-radius:50%;background:var(--av);border:3px solid var(--ink)}
+  :is(#gameover,#online-end) .award .lvpill{order:2;align-self:center;width:min(220px,100%);box-sizing:border-box;box-shadow:0 3px 0 var(--ink)}
+  :is(#gameover,#online-end) .award .awtotals{order:3;gap:12px}
+  :is(#gameover,#online-end) .award .plus{font-size:24px}
   /* Longhands, not the font shorthand: it would reset the tabular figures the changing numbers need (.award). */
-  #gameover .award :is(.awline,.awslot){order:4;font-family:Fredoka,system-ui,sans-serif;font-size:14px;font-weight:700;line-height:1.25}
-  #gameover .award .awline{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
-  #gameover .award .awline:is(.levelup,.levelgold,.levelitem){color:var(--o-fill)}
+  :is(#gameover,#online-end) .award :is(.awline,.awslot){order:4;font-family:Fredoka,system-ui,sans-serif;font-size:14px;font-weight:700;line-height:1.25}
+  :is(#gameover,#online-end) .award .awline{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
+  :is(#gameover,#online-end) .award .awline:is(.levelup,.levelgold,.levelitem){color:var(--o-fill)}
   .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid}
   .award .lvnum b{grid-area:1/1;display:inline-block}
   .award .lvnum .old{opacity:0}

@@ -12,6 +12,7 @@ import { getLang, t, type TextKey } from '../../../src/i18n';
 import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
 import type { RatingRead } from '../../../src/ui/contracts/online';
 import { ruleChanges } from '../../../src/ui/components/rule-pills';
+import { ruleLabels } from '../../../src/ui/screens/online-status';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
 
 type Conn = Record<string, unknown>;
@@ -194,6 +195,11 @@ const both = (...acts: (() => void)[]) => (): void => acts.forEach(a => a());
 const ribbon = (id: TextKey) => ({ selector: '#online-pause-title', text: key(id) });
 const withCard = 'body:has(#menu:not(.hidden) #m-pause:not([hidden])) #online-pause:not([hidden])';
 const base = { sessionMode: 'online' as const };
+/** An online end after a match played out on the court (fixture score 2:1 for side 0, the local player): the ribbon names the result. */
+const played = { ...base, matchPhase: 'over' };
+const title = (id: TextKey) => ({ selector: '#online-end-title', text: key(id) });
+/** The simulation's phase: `play` for an end before the match played out (a lost link, an abort), which counts for nobody. */
+const court = (phaseName: string) => (): void => { const { ctx, render } = cur(); (ctx.query as { phase: string }).phase = phaseName; render(); };
 const overlayCases: LibraryCase[] = [
   overlay('online-match-phases', 'Online match · every OnlineView phase', 'idle and playing show nothing; paused-remote and reconnecting show the board over the dim with the state in its ribbon; paused-local opens the player\'s own pause card, so the note keeps its corner beside it (no second board); ended shows the end overlay.', ['pause', 'end'], base,
      [
@@ -215,21 +221,32 @@ const overlayCases: LibraryCase[] = [
       { state: 'held', selector: '#op-note', text: key('online.pause.held', { n: 45 }), act: () => patchOnline({ pauseHeld: true }) },
       { state: 'can-end', selector: '#op-end:not([hidden]):not(:disabled)' },
     ], 'online-pause.ts'),
-  overlay('online-end', 'Online end · rematch, lost link, error and custom rules', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note; custom rules show no no-rewards notice. A ranked match shows the rating row (ranked-rated): above the awards on desktop and in landscape; on a portrait phone (pick a Portrait or Narrow viewport) it moves to the sky under the score, so it never covers the painted stats lines (#1456).', ['end'],
-    { ...base, online: { phase: 'ended', connectionAlive: true } }, [
+  overlay('online-end', 'Online end · result, rematch, lost link, error and custom rules', 'The end board on the game overlay host (#1204 T11), no X: the ribbon names the result (win, loss, no result), the body repeats the set score and stats line of a match played out, then the note line, the rating row of a ranked match and the reward card; the footer holds Leave on the left and Rematch or New room on the right. States: rematch available (a won unranked match), requested (waiting), connection lost (new room), an error note; custom rules show no no-rewards notice; a ranked match locks Rematch with its note and shows the rating row (ranked-rated); a lost match (match-lost) and an end before the match played out (aborted: no result, New room).', ['end'],
+    { ...played, online: { phase: 'ended', connectionAlive: true, endReason: 'over' } }, [
       { state: 'rematch-available', selector: '#oe-rematch:not(:disabled):not([hidden])' },
+      { state: 'rematch-available', ...title('online.end.title.win') },
+      { state: 'rematch-available', selector: '#online-end .go-score:not([hidden]) .go-sets', text: '2 : 1' },
+      { state: 'rematch-available', selector: '#online-end .board-foot .left #oe-leave', text: key('online.end.leave'), absent: '#online-end .pclose' },
       { state: 'ranked-no-rematch', selector: '#oe-rematch:disabled', act: () => patchOnline({ connectionAlive: true }, { policy: RANKED, rematch: { mine: false }, error: null }) },
       { state: 'ranked-no-rematch', selector: '#oe-note', text: key('online.end.rankedNote') },
       { state: 'rematch-requested', selector: '#oe-rematch:disabled', text: key('online.end.waiting'), act: () => patchOnline({}, { rematch: { mine: true } }) },
       { state: 'connection-lost', selector: '#oe-newroom:not([hidden])', act: () => patchOnline({ connectionAlive: false }, { rematch: { mine: false } }) },
       { state: 'error-note', selector: '#oe-note', text: key('online.err.room-expired'), act: () => patchOnline({ connectionAlive: true }, { error: 'room-expired' }) },
       { state: 'no-rewards-notice', selector: '#oe-rematch', absent: '#oe-rewards', act: () => patchOnline({ connectionAlive: true, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } } }, { error: null }) },
-      { state: 'ranked-rated', selector: '#oe-rating:not([hidden]) .delta', text: '+18', act: () => patchOnline({ connectionAlive: true, rating: { kind: 'rated', before: 1012, after: 1030, provisional: false } }, { policy: RANKED, rematch: { mine: false }, error: null }) },
+      { state: 'match-lost', ...title('online.end.title.loss'), act: () => patchOnline({ side: 1 }, { error: null }) },
+      { state: 'match-lost', selector: '#online-end .go-score:not([hidden])' },
+      { state: 'aborted', ...title('online.end.title.void'), act: both(court('play'), () => patchOnline({ side: 0, endReason: 'disconnected', connectionAlive: false, message: t('online.msg.disconnected') })) },
+      { state: 'aborted', selector: '#oe-newroom:not([hidden])', text: key('online.end.newRoom') },
+      { state: 'aborted', selector: '#online-end .go-score[hidden]' },
+      // Last state: tests/ui-library/rating-row-narrow.spec.ts measures the row after the verify run.
+      { state: 'ranked-rated', selector: '#oe-rating:not([hidden]) .delta', text: '+18', act: both(court('over'), () => patchOnline({ side: 0, endReason: 'over', message: '', connectionAlive: true, rating: { kind: 'rated', before: 1012, after: 1030, provisional: false } }, { policy: RANKED, rematch: { mine: false }, error: null })) },
       { state: 'ranked-rated', selector: '#oe-rating .rv[data-n="after"]', text: '1030' },
+      { state: 'ranked-rated', ...title('online.end.title.win') },
     ], 'online-end.ts'),
   overlay('online-end-ranked', 'Online end · Nochmal Ranked', 'After a ranked match, signed in: the locked Rematch becomes Nochmal Ranked, which leaves the pairing and starts a new ranked search (emits online.leave, online.ranked). The no-rematch note is hidden then (maintainer, #1425). Signed out it stays the locked Rematch with the note (online-end, ranked-no-rematch).', ['end'],
-    { ...base, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, conn: { policy: RANKED } } }, [
+    { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', conn: { policy: RANKED } } }, [
       { state: 'ranked-again', selector: '#oe-rematch:not(:disabled):not([hidden])', text: key('online.end.rankedAgain') },
+      { state: 'ranked-again', ...title('online.end.title.win') },
       { state: 'ranked-again', selector: '#oe-note[hidden]' },
       { state: 'ranked-again', selector: '#oe-newroom[hidden]' },
     ], 'online-end.ts'),
@@ -240,12 +257,37 @@ const overlayCases: LibraryCase[] = [
       { state: 'found', selector: '#oq-text', text: key('online.bar.found', { name: 'Bo', n: 12 }) },
     ], 'online-quick-bar.ts'),
 ];
+/** Every way a session ends, over a court the simulation already played out (fixture 2:1 for the local side): only a settled `over` counts it. */
+const ending = (endReason: string, message: string, rest: Record<string, unknown> = {}) => (): void =>
+  patchOnline({ endReason, message, forfeitWinner: null, afkEnd: null, connectionAlive: endReason === 'over', ...rest });
+const reasonOverlays: LibraryCase[] = [
+  overlay('online-end-reasons', 'Online end · every end reason after the court reached over', 'The simulation reaches over before the deciding checkpoint is verified (#1652 review). Only a session that ended over counts the court result (Sieg!, set score); a desync, a lost link, an abandon or a give-up in that window drop it and the board reads Ungewertet with no set score. A pause forfeit and an agreed AFK end name their own winner.', ['end'],
+    { ...played, online: { phase: 'ended', connectionAlive: true, endReason: 'over' } }, [
+      { state: 'over', ...title('online.end.title.win'), act: ending('over', '') },
+      { state: 'over', selector: '#online-end .go-score:not([hidden]) .go-sets', text: '2 : 1' },
+      { state: 'desync', ...title('online.end.title.void'), act: ending('desync', t('online.msg.desync', { tick: 900 })) },
+      { state: 'desync', selector: '#online-end .go-score[hidden]' },
+      { state: 'desync', selector: '#oe-note', text: () => t('online.msg.desync', { tick: 900 }) },
+      { state: 'disconnected', ...title('online.end.title.void'), act: ending('disconnected', t('online.msg.disconnected')) },
+      { state: 'disconnected', selector: '#online-end .go-score[hidden]' },
+      { state: 'abandoned', ...title('online.end.title.void'), act: ending('abandoned', t('online.msg.abandoned')) },
+      { state: 'left', ...title('online.end.title.void'), act: ending('left', t('online.msg.left')) },
+      { state: 'scoreless', ...title('online.end.title.void'), act: ending('scoreless', t('online.msg.scoreless')) },
+      { state: 'simultaneous', ...title('online.end.title.void'), act: ending('simultaneous', t('online.msg.simultaneous')) },
+      { state: 'forfeit', ...title('online.end.title.win'), act: ending('forfeit', t('online.msg.forfeit', { name: 'Ada' }), { forfeitWinner: 0 }) },
+      { state: 'forfeit', selector: '#online-end .go-score[hidden]' },
+      { state: 'afk', ...title('online.end.title.loss'), act: ending('afk', '', { afkEnd: { kind: 'scored', winner: 1, basis: 'points', sets: [0, 1], score: [6, 15] } }) },
+    ], 'online-end.ts'),
+];
 const departureOverlays: LibraryCase[] = [
   overlay('online-end-departure', 'Online end · opponent left', 'A departure after a point awards the remaining player a win at the current score; the leaver loses.', ['end'],
     { ...base, online: { phase: 'ended', connectionAlive: false, departureEnd: { winner: 0, sets: [0, 0], score: [1, 3] } } }, [
       { state: 'departure-win', selector: '#oe-note', text: key('online.end.departure.win') },
+      { state: 'departure-win', ...title('online.end.title.win') },
+      { state: 'departure-win', selector: '#online-end .go-score[hidden]' },
       { state: 'departure-win', selector: '#oe-note', text: key('online.end.departure.score', { sets: '0:0', score: '1:3' }) },
       { state: 'departure-loss', selector: '#oe-note', text: key('online.end.departure.lose'), act: () => patchOnline({ departureEnd: { winner: 1, sets: [0, 0], score: [1, 3] } }) },
+      { state: 'departure-loss', ...title('online.end.title.loss') },
     ], 'online-end.ts'),
 ];
 const afkSide = (warning: boolean, left: number) => ({ warning, left });
@@ -268,9 +310,12 @@ const afkOverlays: LibraryCase[] = [
     { ...base, online: { phase: 'ended', connectionAlive: true, afkEnd: { kind: 'scored', winner: 0, basis: 'sets', sets: [2, 0], score: [15, 8] } } },
      [
       { state: 'scored-win', selector: '#oe-note:not([hidden])', text: key('online.end.afk.win') },
+      { state: 'scored-win', ...title('online.end.title.win') },
       { state: 'scored-win', selector: '#oe-note', text: key('online.end.afk.score', { sets: '2:0', score: '15:8' }) },
       { state: 'scored-loss', selector: '#oe-note', text: key('online.end.afk.lose', { name: 'Bo' }), act: () => patchOnline({ afkEnd: { kind: 'scored', winner: 1, basis: 'points', sets: [0, 2], score: [6, 15] } }) },
+      { state: 'scored-loss', ...title('online.end.title.loss') },
       { state: 'unscored-untouched', selector: '#oe-note', text: key('online.end.afk.untouched'), act: () => patchOnline({ afkEnd: { kind: 'unscored', reason: 'untouched' } }) },
+      { state: 'unscored-untouched', ...title('online.end.title.void') },
       { state: 'unscored-simultaneous', selector: '#oe-note', text: key('online.end.afk.tie'), act: () => patchOnline({ afkEnd: { kind: 'unscored', reason: 'simultaneous' } }) },
     ], 'online-end.ts'),
 ];
@@ -304,9 +349,12 @@ const eventCases: LibraryCase[] = [
       { state: 'event-accept', selector: '#oq-play:not([hidden])' },
     ], 'online-quick-bar.ts'),
   ...[false, true].map(expired => overlay(`online-event-end${expired ? '-expired' : ''}`, `Online event · ${expired ? 'new event consent' : 'same-week rematch'}`, 'Read-only current name and full rules precede the explicit rematch action. A running match retains its original descriptor.', ['end'],
-    { ...base, eventClock: expired ? EVENT.endsAt : EVENT.endsAt - 1, online: { playlist: EVENT, phase: 'ended', connectionAlive: true } }, [
+    { ...played, eventClock: expired ? EVENT.endsAt : EVENT.endsAt - 1, online: { playlist: EVENT, phase: 'ended', connectionAlive: true, endReason: 'over' } }, [
       { state: expired ? 'event-new-week' : 'event-rematch', selector: '#oe-rematch:enabled', text: () => t(expired ? 'event.playNew' : 'online.end.rematch') },
-      { state: expired ? 'event-new-week' : 'event-rematch', selector: '#oe-note', text: () => t((expired ? weeklyEventAt(EVENT.endsAt) : EVENT).nameKey) },
+      // The event's name and its full rules as pills sit above the footer (#1624); the board shows the result first.
+      { state: expired ? 'event-new-week' : 'event-rematch', selector: '#online-end .oe-event:not([hidden]) .oe-event-name', text: () => t((expired ? weeklyEventAt(EVENT.endsAt) : EVENT).nameKey) },
+      { state: expired ? 'event-new-week' : 'event-rematch', selector: '#online-end .oe-event .rule-pills .pill:first-child', text: () => ruleLabels(eventRuleInputs(expired ? weeklyEventAt(EVENT.endsAt) : EVENT, 'online'))[0]! },
+      { state: expired ? 'event-new-week' : 'event-rematch', ...title('online.end.title.win') },
     ], 'online-end.ts')),
 ];
 
@@ -377,7 +425,7 @@ const rulePillsCase: LibraryCase = {
   },
 };
 
-export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...afkOverlays, ...departureOverlays, ...eventCases, ratingCase, rulePillsCase];
+export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...afkOverlays, ...departureOverlays, ...reasonOverlays, ...eventCases, ratingCase, rulePillsCase];
 
 declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void } } }
 

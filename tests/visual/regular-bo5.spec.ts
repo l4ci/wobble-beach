@@ -242,7 +242,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
     await expect(page.locator('#online-end .award .gold')).toHaveText(`+${credited} ${lang === 'de' ? 'Gold' : 'gold'}`);
     await finishAnimations(page);
     await fits(page.locator('#online-end .award'));
-    const onlineCard = await page.locator('#online-end .award').boundingBox(), onlineButtons = await page.locator('#online-end .plist').boundingBox();
+    const onlineCard = await page.locator('#online-end .award').boundingBox(), onlineButtons = await page.locator('#online-end .board-foot').boundingBox();   // the board's footer row (#1624)
     expect(onlineCard!.y + onlineCard!.height + 8).toBeLessThanOrEqual(onlineButtons!.y);
     expect(onlineButtons!.y + onlineButtons!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     console.log(`MEASURE ${lang} online Bo${format}: credited/displayed gold=${credited}, award/button gap=${onlineButtons!.y - onlineCard!.y - onlineCard!.height}`);
