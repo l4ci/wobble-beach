@@ -4,6 +4,7 @@ import { CUSTOM_DEFAULT, samePlayRules, type CustomRules, type RuleInputs } from
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { failure } from './ticket-reply';
 import { createTicketIssuer, joinFits, LOCAL_BACKOFF, ONLINE_BACKOFF, ticketFits, ticketRequest, type BackoffRule, type TicketAsk } from '../../../src/app/ticket-issuer';
+import { weeklyEventAt } from '@wobble/shared/protocol';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 
 // #1599: the one issuer of online and local tickets. Deadline, backoff, request body and reply check are tested here, with a
@@ -143,6 +144,19 @@ describe('the request and its reply check', () => {
     expect(ticketRequest(two)).toEqual({ ...local, mode: '2p', rules: { mode: '2p', turbo: false, setsMode: 3, custom: CUSTOM_DEFAULT }, profiles: ['p0', 'p1'], declared1: DECLARED_1 });
     expect(ticketRequest({ ...two, mode: 'tournament', profiles: ['p0', null], declared1: null })).toMatchObject({ mode: 'tournament', profiles: ['p0', null], bracketId: 'br-9' });
     expect(ticketRequest({ ...two, mode: 'tournament', profiles: ['p0', null], declared1: null })).not.toHaveProperty('declared1');
+  });
+
+  it('sends the event, exactly its four keys, for an online and a bot ask, and no event key otherwise (#1586)', () => {
+    const event = weeklyEventAt(1767571200000), key = { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId };
+    expect(ticketRequest({ ...ONLINE, event: key as never })).toMatchObject({ mode: 'online', event: key });
+    expect(ticketRequest({ ...BOT, event: key as never })).toMatchObject({ mode: 'bot', event: key });
+    expect(ticketRequest(ONLINE)).not.toHaveProperty('event');
+    expect(ticketRequest(BOT)).not.toHaveProperty('event');
+  });
+
+  it('a reply fits without echoing the event: a server before #1586 drops it (#1586)', () => {
+    const event = weeklyEventAt(1767571200000), ask: TicketAsk = { ...BOT, event: { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId } };
+    expect(ticketFits(ticketOf(ask), ask)).toBe(true);
   });
 
   it('a reply fits its request only on side 0 with its mode, frame, rules and (local) level', () => {

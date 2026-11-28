@@ -309,7 +309,8 @@ describe('quest runtime persistence', () => {
     expect(state.daily).toEqual(old.daily);
     expect(state.weekly.key).toBe('2026-11-09');
     expect(state.weekly.quests.map(q => q.gold)).toEqual([100, 100, 100, 150, 150]);
-    expect(state.weekly.quests.every(q => q.progress === 0 && q.receipt === undefined)).toBe(true);
+    // A fresh week: nothing counted but the visit of this activation (W01, when the draw holds it), nothing paid.
+    expect(state.weekly.quests.every(q => q.progress === (q.typeId === 'W01' ? 1 : 0) && q.receipt === undefined)).toBe(true);
     expect(f.service.view('p').status).toBe('saved');
   });
   it('preserves unsupported payloads and does not initialize over them', async () => {

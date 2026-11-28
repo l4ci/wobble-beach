@@ -1,4 +1,6 @@
-import type { QuestSlot, QuestTier, QuestTypeId } from '../config/quests';
+import { eventForWeek, weeklyEventAt } from '@wobble/shared/protocol';
+import type { QuestEventDescriptor, QuestInstance, QuestSlot, QuestTier, QuestTypeId } from '../config/quests';
+import { civilDay } from './quest-calendar';
 
 export interface QuestDefinition {
   id: QuestTypeId;
@@ -8,7 +10,9 @@ export interface QuestDefinition {
   gold: number;
   family: 'ordinary' | 'custom';
   metric: 'matches' | 'points' | 'touches' | 'wins' | 'sets' | 'smashes' | 'dates' | 'colors' | 'levels';
-  restriction: 'standard' | 'guarded' | 'custom' | 'visit';
+  restriction: 'standard' | 'guarded' | 'custom' | 'visit' | 'event';
+  /** The first catalogue version that holds the type; a board of an older version never holds it. */
+  since: 1 | 2;
 }
 
 const definition = (
@@ -17,12 +21,14 @@ const definition = (
   targets: number[],
   metric: QuestDefinition['metric'],
   restriction: QuestDefinition['restriction'],
+  since: QuestDefinition['since'] = 1,
 ): QuestDefinition => ({
   id,
   slot,
   targets,
   metric,
   restriction,
+  since,
   gold: ({ A: 5, B: 10, C: 15, R: 100, V: 150 })[slot],
   family: restriction === 'custom' ? 'custom' : 'ordinary',
 });
@@ -50,7 +56,48 @@ export const QUEST_CATALOGUE: readonly QuestDefinition[] = [
   definition('W07', 'V', [150, 175, 200, 225], 'points', 'standard'),
   definition('W08', 'V', [8, 9, 10, 11, 12], 'sets', 'standard'),
   ...[9, 10, 11, 12, 13, 14].map(n => definition(`W${n.toString().padStart(2, '0')}`, 'R', [4, 5, 6], 'matches', 'custom')),
+  // #1586: three normally ended matches of the event the board names, against a bot (any level) or online; a win is not needed.
+  definition('W15', 'V', [3], 'matches', 'event', 2),
 ];
+
+/** The catalogue version a weekly board is drawn under: 2 with an event to name (#1586), else 1. Daily boards stay version 1. */
+export const QUEST_CATALOGUE_VERSION = 2;
+/**
+ * The late-draw cutoff of W15 (#1586): a week drawn less than a day before its event quest would end (the earlier of event
+ * end and week end) draws no event, so a W15 never holds three matches with almost no time left.
+ */
+export const QUEST_EVENT_MIN_MS = 24 * 3600_000;
+
+/**
+ * The event a weekly board drawn at `now` may name (#1586). Client and server both draw through this one function, so it is
+ * the one switch for W15 draws: returning null draws version-1 boards again, while saved W15 quests still read, count and pay.
+ */
+export function questEventAt(now: number): QuestEventDescriptor | null {
+  return weeklyEventAt(now);
+}
+
+/**
+ * Whether the event of UTC week `eventWeek` can overlap the local week starting `weekKey` (both Mondays, `YYYY-MM-DD`): the
+ * same week, the one before (zones east of UTC start their week on Sunday in UTC) or the one after (zones west of UTC end it
+ * on Monday in UTC).
+ */
+export function eventFitsWeek(eventWeek: string, weekKey: string): boolean {
+  const day = (key: string): number => { const [y, m, d] = key.split('-').map(Number) as [number, number, number]; return civilDay(y, m, d); };
+  const diff = day(eventWeek) - day(weekKey);
+  return diff === 0 || diff === -7 || diff === 7;
+}
+
+/** When a quest stops paying before its period ends: a W15 quest at the end of its event (#1586); null for every other quest. */
+export function questEndsAt(q: Pick<QuestInstance, 'typeId' | 'params'>): number | null {
+  if (q.typeId !== 'W15' || !q.params.eventWeek) return null;
+  return eventForWeek(q.params.eventWeek)?.endsAt ?? null;
+}
+
+/** True when the quest can no longer be claimed at `now` although its period runs on (#1586). */
+export function questEnded(q: Pick<QuestInstance, 'typeId' | 'params'>, now: number): boolean {
+  const end = questEndsAt(q);
+  return end !== null && now >= end;
+}
 
 export const QUEST_MODIFIERS = [
   ['gravity', 1.4],

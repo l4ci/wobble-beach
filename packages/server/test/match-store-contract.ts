@@ -55,6 +55,15 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'missing')).toBeNull();
     });
 
+    it('1586 keeps the admitted event from issue to read and stores null for a ticket without one', async () => {
+      const f = await make(), m = f.store.matches;
+      const event = { kind: 'event' as const, catalogVersion: 1 as const, weekId: '2026-01-05', eventId: 'jupiter' as const };
+      await m.issue(f.proof, f.device, { ...ticket('ev1'), event }, 5);
+      await m.issue(f.proof, f.device, ticket('ev2'), 5);
+      expect((await m.read(f.proof, f.device, 'ev1'))?.event).toEqual(event);
+      expect((await m.read(f.proof, f.device, 'ev2'))?.event).toBeNull();
+    });
+
     it('1346 counts open local and open online tickets against separate caps: abandoned bot tickets never block an online or ranked ticket', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('cap-guest');

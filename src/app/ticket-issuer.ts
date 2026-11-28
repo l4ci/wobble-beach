@@ -1,4 +1,4 @@
-import type { MatchDeclared, MatchJoinRequest, MatchStoredRules, MatchTicket, MatchTicketRequest, TournamentBracket, TournamentBracketRequest } from '@wobble/shared/protocol';
+import type { EventPlaylist, MatchDeclared, MatchJoinRequest, MatchStoredRules, MatchTicket, MatchTicketRequest, TournamentBracket, TournamentBracketRequest } from '@wobble/shared/protocol';
 import { samePlayRules, type RuleInputs } from '../config/rules';
 import type { TicketMode } from '../game/session';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
@@ -17,8 +17,8 @@ import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '
  * tournament's server bracket.
  */
 export type TicketAsk =
-  | { mode: 'online'; rules: RuleInputs; declared: MatchDeclared }
-  | { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; declared: MatchDeclared; profiles: [string | null, string | null]; declared1: MatchDeclared | null; bracketId?: string };
+  | { mode: 'online'; rules: RuleInputs; declared: MatchDeclared; event?: EventPlaylist }
+  | { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; declared: MatchDeclared; profiles: [string | null, string | null]; declared1: MatchDeclared | null; bracketId?: string; event?: EventPlaylist };
 
 /** Why no ticket came. `status` is 0 without a reply (no answer in time, a network error, a throw, signed out). */
 export interface TicketFailure { why: string; status: number; offline: boolean }
@@ -43,8 +43,9 @@ export const LOCAL_BACKOFF: BackoffRule = () => true;
 /** The request body of `ask`. A bot names its one profile; two-player and tournament name both sides (#1346). */
 export function ticketRequest(ask: TicketAsk): MatchTicketRequest {
   const rules = { mode: ask.mode, custom: { ...ask.rules.custom }, turbo: ask.rules.turbo, setsMode: ask.rules.setsMode };
-  if (ask.mode === 'online') return { version: CANONICAL_VERSION, declared: ask.declared, mode: 'online', rules };
-  const base = { version: CANONICAL_VERSION, declared: ask.declared, mode: ask.mode, rules, level: ask.level, initialFrame: ask.initialFrame };
+  const event = ask.event ? { event: { kind: ask.event.kind, catalogVersion: ask.event.catalogVersion, weekId: ask.event.weekId, eventId: ask.event.eventId } } : {};
+  if (ask.mode === 'online') return { version: CANONICAL_VERSION, declared: ask.declared, mode: 'online', rules, ...event };
+  const base = { version: CANONICAL_VERSION, declared: ask.declared, mode: ask.mode, rules, level: ask.level, initialFrame: ask.initialFrame, ...event };
   if (ask.mode === 'bot') return { ...base, ...(ask.profiles[0] === null ? {} : { profileId: ask.profiles[0] }) };
   return { ...base, profiles: ask.profiles, ...(ask.declared1 ? { declared1: ask.declared1 } : {}), ...(ask.mode === 'tournament' && ask.bracketId ? { bracketId: ask.bracketId } : {}) };
 }
@@ -54,7 +55,10 @@ export function ticketRulesAre(t: MatchStoredRules, mode: MatchStoredRules['mode
   return t.mode === mode && samePlayRules(rules, t) && (level === undefined || t.level === level);
 }
 
-/** The issued ticket fits `ask`: side 0, its mode, its frame (online: 0), its rules and, local, its level. */
+/**
+ * The issued ticket fits `ask`: side 0, its mode, its frame (online: 0), its rules and, local, its level. The event is not
+ * checked: a server from before #1586 drops it and the ticket still verifies the match for gold and XP; only W15 credit is lost.
+ */
 export function ticketFits(t: MatchTicket, ask: TicketAsk): boolean {
   const local = ask.mode === 'online' ? null : ask;
   return t.side === 0 && t.mode === ask.mode && t.initialFrame === (local?.initialFrame ?? 0) && ticketRulesAre(t.rules, ask.mode, ask.rules, local?.level);

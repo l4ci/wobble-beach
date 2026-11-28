@@ -4,6 +4,7 @@ import type { SaveResult } from '../storage/repository';
 import { parseQuestState } from '../storage/quest-codec';
 import { activateQuests, captureQuestMatch, claimQuest, settleQuestMatch } from '../profile/quest-model';
 import { calendarAt } from '../profile/quest-calendar';
+import { questEventAt } from '../profile/quest-catalogue';
 import { applyAward } from '../profile/economy';
 import type { QuestInstance, QuestMatchCapture, QuestReduction } from '../config/quests';
 export type QuestSaveStatus = 'loading' | 'saving' | 'saved' | 'error' | 'unsupported';
@@ -173,7 +174,8 @@ export function createQuestService(deps: QuestServiceDeps) {
       zone: entry.state?.zone ?? deps.zone(),
       inventory: deps.inventory(entry.id),
       intentional,
-      inFlightInstanceIds
+      inFlightInstanceIds,
+      event: questEventAt(now)
     }, CLAIM));
   }
   function scheduleRetry(entry: Entry): void {
@@ -350,7 +352,8 @@ export function createQuestService(deps: QuestServiceDeps) {
       const snapshot: QuestCaptureInput = {
         ...input,
         rules: { ...input.rules, custom: { ...input.rules.custom } },
-        loadout: { ...input.loadout, items: [...input.loadout.items] }
+        loadout: { ...input.loadout, items: [...input.loadout.items] },
+        ...(input.event ? { event: { ...input.event } } : {})
       };
       const participant: Participant = {
         entry,
@@ -368,7 +371,8 @@ export function createQuestService(deps: QuestServiceDeps) {
           zone: entry.state?.zone ?? deps.zone(),
           inventory: deps.inventory(entry.id),
           intentional: false,
-          inFlightInstanceIds: [...entry.retained].flatMap(p => p.capture?.instanceIds ?? [])
+          inFlightInstanceIds: [...entry.retained].flatMap(p => p.capture?.instanceIds ?? []),
+          event: questEventAt(startedAt)
         }, CLAIM).state;
         participant.capture = captureQuestMatch(startState, snapshot);
       }

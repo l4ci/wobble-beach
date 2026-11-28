@@ -44,7 +44,8 @@ const EXPECTED: Record<string, { crossed: readonly string[]; custom: string }> =
 };
 
 describe('quest help rules follow the progress rules', () => {
-  it.each(QUEST_CATALOGUE.filter(d => d.id !== 'W01'))('$id crosses exactly the modes where no match counts', def => {
+  // W01 counts in no game, W15 only in the matches of its event (#1586, tests/unit/profile/quest-event.test.ts): both list nothing.
+  it.each(QUEST_CATALOGUE.filter(d => d.id !== 'W01' && d.id !== 'W15'))('$id crosses exactly the modes where no match counts', def => {
     const q = instance(def.id);
     const crossed = QUEST_MODES.filter(mode => !(['off', 'low', 'ok'] as const).some(custom => counts(q, mode, custom)));
     expect(questModeRules(q).crossed).toEqual(crossed);
@@ -55,7 +56,7 @@ describe('quest help rules follow the progress rules', () => {
   });
 
   it('describes its Custom rules behaviour as the progress rules apply it', () => {
-    for (const def of QUEST_CATALOGUE.filter(d => d.id !== 'W01')) {
+    for (const def of QUEST_CATALOGUE.filter(d => d.id !== 'W01' && d.id !== 'W15')) {
       const q = instance(def.id);
       const any = (custom: 'off' | 'low' | 'ok') => (['bot', '2p', 'online'] as const).some(mode => counts(q, mode, custom));
       const kind = questModeRules(q).custom;
@@ -71,12 +72,18 @@ describe('quest help rules follow the progress rules', () => {
     expect(questModeRules(q)).toEqual({ crossed: [], custom: 'none' });
   });
 
+  it('W15 counts in no ordinary game and lists nothing: its help names its event and modes itself (#1586)', () => {
+    const q = instance('W15');
+    expect(QUEST_MODES.some(mode => (['off', 'low', 'ok'] as const).some(custom => counts(q, mode, custom)))).toBe(false);
+    expect(questModeRules(q)).toEqual({ crossed: [], custom: 'none' });
+  });
+
   it('pins the known rule differences', () => {
     // Bot quests count with Custom rules from 15 points, D04 checks the bot level, D08 needs Turbo, D12 needs Best-of-3.
     expect(questModeRules(instance('D04'))).toEqual({ crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' });
     expect(questModeRules(instance('D08'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
     expect(questModeRules(instance('D12'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
     expect(questModeRules(instance('W09'))).toEqual({ crossed: ['tournament', 'bots'], custom: 'required' });
-    expect(Object.keys(EXPECTED)).toHaveLength(QUEST_CATALOGUE.length - 1);
+    expect(Object.keys(EXPECTED)).toHaveLength(QUEST_CATALOGUE.length - 2);
   });
 });

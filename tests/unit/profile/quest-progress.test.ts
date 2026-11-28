@@ -12,7 +12,8 @@ const result: QuestMatchResult = {
   endKind: 'normal', setScores: [[15, 12], [10, 15], [13, 15]], winner: 1, touches: [1, 35], smashes: [0, 6]
 };
 describe('per-row counting contract', () => {
-  it.each(QUEST_CATALOGUE.filter(d => d.id !== 'W01'))('$id counts its own normal scored end only', def => {
+  // W15 counts only a match its event admitted: tests/unit/profile/quest-event.test.ts (#1586).
+  it.each(QUEST_CATALOGUE.filter(d => d.id !== 'W01' && d.id !== 'W15'))('$id counts its own normal scored end only', def => {
     const q: QuestInstance = {
       id: 'q', typeId: def.id, slot: def.slot, target: 99, gold: def.gold, progress: 0, distinct: [], params: {
         color: 'Blau', item: 'bumps', ball: 'ball:logo', botLevel: 1

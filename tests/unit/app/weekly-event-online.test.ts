@@ -8,18 +8,19 @@ import { seededRng } from '../../../src/sim/rng';
 import type { ConnectOptions, PeerLink } from '../../../src/net/webrtc';
 import { ConnectError } from '../../../src/net/webrtc';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
+import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
 import { handChannel } from '../net/fake-channel';
 
 const event = weeklyEventAt(1767571200000), time = event.startsAt + 1000;
 const cos = { name: 'Player', color: 'Orange', ball: 'ball:logo' as const, country: 'XX', level: null, skin: { id: 'bumps', parts: [] } };
 const flush = () => vi.advanceTimersByTimeAsync(0);
-function setup() {
+function setup(tickets?: TicketClient) {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const sockets: FakeSignaling[] = [], attempts: { options: ConnectOptions; resolve(link: PeerLink): void; reject(error: unknown): void }[] = [];
   let mono = 0;
   const startBot = vi.fn();
   const service = createOnlineService({ app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => mono, wallNow: () => 0,
-    rng: seededRng(2), openMatch() {}, changed() {}, startBot, notify() {}, download() {},
+    rng: seededRng(2), ...(tickets ? { tickets } : {}), openMatch() {}, changed() {}, startBot, notify() {}, download() {},
     net: { connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
       connectPeer: options => new Promise((resolve, reject) => attempts.push({ options, resolve, reject })) } });
   return { app, service, sockets, attempts, startBot, elapsed(ms: number) { mono += ms; } };
@@ -193,5 +194,30 @@ it('clears pending same-week rematch consent at rollover so the new event can be
   const next = weeklyEventAt(event.endsAt);
   t.service.rematch(next);
   expect(t.sockets[2].sent).toEqual([{ t: 'event-info' }]);
+  t.service.leave();
+});
+
+const eventKey = (e: { weekId: string; eventId: string }) => ({ kind: 'event', catalogVersion: 1, weekId: e.weekId, eventId: e.eventId });
+it('the event host asks for its ticket, and for the rematch ticket, with the room event (#1586)', async () => {
+  const ok = <T,>(body: T): Reply<T> => ({ ok: true, status: 201, body });
+  const issue = vi.fn((req: { rules: unknown }) => Promise.resolve(ok({ id: 'T', side: 0 as const, mode: 'online' as const, seed: 5, initialFrame: 0, version: 'v', expiresAt: 0, declared: {}, rules: { ...(req.rules as object), level: 1 } })));
+  const tickets = { usable: () => true, issue, join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), register: vi.fn(), bracket: vi.fn() } as unknown as TicketClient;
+  const t = setup(tickets); t.service.host(eventRuleInputs(event, 'online'), event);
+  t.sockets[0].emit({ t: 'event-info', playlist: event, serverTime: time }); await flush();
+  t.sockets[1].emit({ t: 'room', code: 'ABCD', playlist: event, serverTime: time });
+  t.sockets[1].emit({ t: 'peer-joined', playlist: event, serverTime: time });
+  const attempt = t.attempts[0];
+  attempt.options.onRoom?.('ABCD'); attempt.options.onPlaylist?.(event, time);
+  const l = link(); attempt.resolve(l); await flush();
+  expect(issue.mock.calls[0]![0]).toMatchObject({ mode: 'online', event: eventKey(event) });
+  l.channel.deliver({ t: 'welcome', cosmetics: cos });
+  for (let n = 0; n < 5; n++) l.channel.deliver({ t: 'pong', n });
+  await flush(); t.service.start();
+  t.app.session.online.phase = 'ended'; t.elapsed(event.endsAt - time + 1000);
+  const next = weeklyEventAt(event.endsAt);
+  t.service.rematch(next);
+  t.sockets[2].emit({ t: 'event-info', playlist: next, serverTime: next.startsAt + 1000 }); await flush();
+  t.sockets[1].emit({ t: 'playlist', playlist: next, serverTime: next.startsAt + 1000 }); await flush();
+  expect(issue.mock.calls.at(-1)![0]).toMatchObject({ mode: 'online', event: eventKey(next) });
   t.service.leave();
 });

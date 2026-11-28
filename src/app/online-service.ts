@@ -221,9 +221,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** False keeps the handshake synchronous, exactly as without tickets: signed out, no account API, or routes off (404). */
   const ticketWanted = (): boolean => !!issuer?.wanted();
   /** The host's ticket for a match under `rules`, or null: signed out, routes off (404), refused or too slow. Never fails the handshake. */
-  async function issueTicket(rules: RuleInputs): Promise<MatchTicket | null> {
+  async function issueTicket(rules: RuleInputs, event?: WeeklyEventDescriptor | null): Promise<MatchTicket | null> {
     if (!issuer?.wanted()) return null;
-    const got = await issuer.issue({ mode: 'online', rules, declared: declared() });
+    const got = await issuer.issue({ mode: 'online', rules, declared: declared(),
+      ...(event ? { event: { kind: event.kind, catalogVersion: event.catalogVersion, weekId: event.weekId, eventId: event.eventId } } : {}) });
     if (got.kind === 'issued') return got.ticket;
     if (got.kind === 'differs') { seatLog.warn(`match ticket ${got.ticket.id}: differs from the match, not verified`); return null; }
     if (got.failure.status !== 404) seatLog.warn(`match ticket: not issued (${got.failure.why}), the match is not verified`);
@@ -492,7 +493,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!linked) { l.close(); return; }
     // The server re-simulates with the ticket's seed, so the ticket comes before `hello` (#1329).
     const paired = c.policy.ticket === 'paired';
-    const ticket = paired ? await awaitRankedTicket(g) : ticketWanted() ? await issueTicket(rules) : null;
+    const ticket = paired ? await awaitRankedTicket(g) : ticketWanted() ? await issueTicket(rules, roomEvent) : null;
     if (paired && g.isCurrent() && (!ticket || !rankedTicketIs(ticket, 0, QUICK_RULES))) {
       seatLog.warn(`ranked ticket ${ticket?.id ?? '(none)'}: ${ticket ? 'not for this seat or these rules' : 'did not come'}, the room never runs`);
       l.close(); fail(g, new RankedFailed()); return;   // a ranked room never runs without its ticket
@@ -775,7 +776,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           if (startHost(g, result, host, l)) d.rematchStarted?.();
         }, e => { if (current()) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
       });
-      if (ticketWanted()) void issueTicket(rules).then(hostRematch); else hostRematch(null);
+      if (ticketWanted()) void issueTicket(rules, event).then(hostRematch); else hostRematch(null);
     }
     g.run(r => {
       if (c.role !== 'host') {

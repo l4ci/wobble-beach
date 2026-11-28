@@ -2,8 +2,8 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, RATING_PROVISIONAL_GAMES, ROUTES,
-  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest, isQuestVisitRequest,
-  type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchVerdict, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
+  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
+  type EventPlaylist, type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchVerdict, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
@@ -154,6 +154,14 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     const rules = storedRules(body);
     if (!rules) return reply.code(400).send({ error: 'invalid-ticket' });
     const at = now();
+    // An API request cannot prove which button was pressed; it proves admission to the running event with its exact rules (#1586).
+    let event: EventPlaylist | null = null;
+    if (body.event) {
+      const ev = weeklyEventAt(at);
+      const exact = (Object.keys(ev.rules) as (keyof typeof ev.rules)[]).every(k => rules.custom[k] === ev.rules[k]) && rules.turbo === false && rules.setsMode === 1;
+      if (!sameEventPlaylist(body.event, ev) || !exact) return reply.code(400).send({ error: 'event-unavailable' });
+      event = { kind: 'event', catalogVersion: 1, weekId: ev.weekId, eventId: ev.eventId };
+    }
     // initialFrame is the client's scene clock, fixed here before the client learns the seed, so it cannot be searched
     // against the bot's random draws; any value in range is one an honest client reaches by idling in the menus.
     const issued = await store.issue(proof, device, {
@@ -161,7 +169,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
       id: newId(), ranked: false, profileId: body.profiles ? body.profiles[0] : body.profileId ?? null, declared: body.declared, mode: body.mode,
       // A local ticket names the profile of each side (#1346): side 1 is stored as a second seat of this account.
       localSeat: body.profiles?.[1] ? { profileId: body.profiles[1], declared: body.declared1! } : null, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
-      version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS, bracketId: body.bracketId ?? null,
+      version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS, bracketId: body.bracketId ?? null, event,
     }, limits.maxOpenTickets);
     switch (issued.kind) {
       case 'ok': return reply.code(201).send(ticketOf(issued.ticket, 0));
