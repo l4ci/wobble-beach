@@ -247,3 +247,30 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
     await expect(page.locator('#m-sub')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-tour-back', '1');
 });
+
+// #1439: the grouped play menu. From every control, every direction is tried; together they reach every control, by arrow key and by pad.
+for (const [width, height] of [[390, 844], [844, 390]] as const) for (const input of ['arrows', 'pad'] as const) {
+  test(`play menu groups (#1439): ${input} reach every control at ${width}x${height} @desktop`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await boot(page);
+    await openPlay(page);
+    await waitForStable(page, () => [...document.querySelectorAll('#m-sub button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(); }).join('|'), 'play layout');
+    const all = await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#m-sub button')].filter(b => !b.disabled && b.getClientRects().length && !b.closest('[hidden], [inert]')).map(b => b.id || `mode-${b.dataset.mode}`));
+    const idOf = () => page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return a ? a.id || `mode-${a.dataset.mode ?? ''}` : ''; });
+    const select = (id: string) => id.startsWith('mode-') ? `#m-sub .modebtn[data-mode="${id.slice(5)}"]` : `#${id}`;
+    const moves = input === 'arrows' ? ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'] as const : [13, 12, 14, 15] as const;
+    const reached = new Set(['mode-bot']), queue = ['mode-bot'];
+    while (queue.length) {
+      const from = queue.shift()!;
+      for (const move of moves) {
+        await page.locator(select(from)).focus();
+        if (typeof move === 'string') await page.keyboard.press(move); else await tap(page, move);
+        const to = await idOf();
+        if (all.includes(to) && !reached.has(to)) { reached.add(to); queue.push(to); }
+      }
+    }
+    expect([...reached].sort(), `${input} ${width}x${height}`).toEqual([...all].sort());
+    // This build has no account service, so Ranked and Bestenliste stay hidden; the unit test pins their place in the order.
+    expect(all).toEqual(['m-sub-back', 'weekly-event-toggle', 'mode-bot', 'mode-bots', 'mode-2p', 'mode-tournament', 'oc-quick', 'oc-friend']);
+  });
+}

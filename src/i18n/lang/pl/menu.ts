@@ -70,7 +70,8 @@ export const plMenu = {
 
   // mode select
   'menu.mode.title': "Jak chcesz grać?",
-  'menu.mode.subtitle': "… chyba że masz coś lepszego do roboty.",
+  'menu.mode.groupSolo': 'Solo',
+  'menu.mode.groupLocal': 'Dwoje na jednym ekranie',
   'menu.mode.online': "Online",
   'menu.mode.bot': "Przeciw botowi",
   'menu.mode.botSub': "Łatwy · Średni · Trudny",

@@ -1,0 +1,63 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { playScreen, SIGNED_IN, type Node } from './play-screen-dom';
+
+// The real banner needs a browser DOM; the play screen only places it. The stub prepends what the real one does.
+vi.mock('../../../src/ui/components/weekly-event-entry', () => ({
+  mountWeeklyEventEntry: (container: Node) => {
+    const el = (document as unknown as { createElement(tag: string): Node }).createElement('section');
+    el.className = 'weekly-event'; el.innerHTML = '<button id="weekly-event-toggle"></button>';
+    container.prepend(el);
+    return { el, render() {}, open() {}, close() {}, dispose() {} };
+  },
+}));
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+const label = (n: Node) => n.id || n.className;
+const ids = (nodes: Node[]) => nodes.map(n => n.id || n.dataset.mode || n.className);
+const rootOf = (screen: ReturnType<typeof playScreen>) => screen.modes.el as unknown as Node;
+
+describe('play menu groups (#1439)', () => {
+  it('banner, Allein, Zu zweit an einem Gerät, Online: in this order, each group labelled by its visible heading', () => {
+    const root = rootOf(playScreen(SIGNED_IN, { weeklyEvent: true }));
+    const cards = root.querySelector('.cards')!;
+    expect(cards.children.map(label)).toEqual(['weekly-event', 'mg-solo', 'mg-local', 'mg-online']);
+    for (const [group, heading, key] of [['mg-solo', 'mg-solo-title', 'menu.mode.groupSolo'], ['mg-local', 'mg-local-title', 'menu.mode.groupLocal'], ['mg-online', 'oc-title', 'menu.online.title']] as const) {
+      const g = cards.children.find(c => c.id === group)!;
+      expect(g.getAttribute('role'), group).toBe('group');
+      expect(g.getAttribute('aria-labelledby'), group).toBe(heading);
+      const h = g.children[0];
+      expect([h.tagName, h.id, h.getAttribute('data-i18n')], group).toEqual(['H2', heading, key]);
+    }
+    const groupModes = (id: string) => cards.children.find(c => c.id === id)!.querySelectorAll('.modebtn').map(b => b.dataset.mode);
+    expect(groupModes('mg-solo')).toEqual(['bot', 'bots']);
+    expect(groupModes('mg-local')).toEqual(['2p', 'tournament']);
+  });
+
+  it('the Online heading lives in the group, once; the card keeps aria-labelledby and its buttons', () => {
+    const root = rootOf(playScreen());
+    const online = root.querySelector('#mg-online');
+    expect(online?.querySelector('.online-card'), 'the card sits in the Online group').toBeTruthy();
+    const card = online!.querySelector('.online-card')!;
+    expect(root.querySelectorAll('#oc-title')).toHaveLength(1);
+    expect(card.querySelector('#oc-title')).toBeNull();
+    expect(card.getAttribute('aria-labelledby')).toBe('oc-title');
+    expect(ids(card.querySelectorAll('button'))).toEqual(['oc-quick', 'oc-ranked', 'oc-friend', 'oc-retry', 'oc-leaderboard']);
+    expect(root.querySelector('#m-mode-subtitle')).toBeNull();
+  });
+
+  it('no weekly event: no banner, the Allein group with its heading comes first', () => {
+    const root = rootOf(playScreen());
+    const cards = root.querySelector('.cards')!;
+    expect(cards.querySelector('.weekly-event')).toBeNull();
+    expect(cards.children[0].id).toBe('mg-solo');
+    expect(cards.children[0].children[0].id).toBe('mg-solo-title');
+  });
+
+  it('Tab order is the DOM order: Back, banner, the four tiles, then the Online card controls', () => {
+    const root = rootOf(playScreen(SIGNED_IN, { weeklyEvent: true }));
+    const focusable = root.querySelectorAll('button').filter(b => !b.closest('[hidden], [inert]'));
+    expect(ids(focusable)).toEqual(['m-sub-back', 'weekly-event-toggle', 'bot', 'bots', '2p', 'tournament', 'oc-quick', 'oc-ranked', 'oc-friend', 'oc-leaderboard']);
+    expect(root.querySelectorAll('button').some(b => Number(b.getAttribute('tabindex')) > 0)).toBe(false);
+  });
+});

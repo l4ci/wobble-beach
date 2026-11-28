@@ -1,17 +1,19 @@
   .screentitle{position:absolute;left:5vw;top:9vh;transform:rotate(-4deg);font-size:clamp(30px,6vw,68px);pointer-events:none}
   .mode-heading{position:absolute;left:5vw;right:5vw;top:max(9vh,116px);transform:rotate(-4deg);transform-origin:top left;pointer-events:none}
   .mode-heading .screentitle{position:static;transform:none}
-  .mode-heading .menu-subtitle{margin-top:12px;max-width:48ch}
-  /* Play screen (#1115, #1426): the event banner on top, the four mode tiles, the Online card under them. Nothing scrolls at 390x844 or 844x390;
-     .cards keeps overflow:auto only as the safety net of very small windows. */
+  /* Play screen (#1115, #1426, #1439): the event banner on top, then the groups Allein, Zu zweit an einem Gerät and Online, one column at most 640 px wide.
+     Nothing scrolls at 390x844, 375x667 or 844x390; below 667 px height .cards may scroll (maintainer, #1439 Q3). */
   #m-sub > .cards{position:relative;inset:auto;display:flex;flex-direction:column;align-items:center;gap:var(--space-5);min-height:0;box-sizing:border-box;padding:var(--space-4) var(--space-3) 0;overflow:auto;overscroll-behavior:contain}   /* 16px of room above the banner: the badge overlaps its top edge */
   #m-sub > .cards > *{width:min(100%,640px);flex:none}
-  .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-4) var(--space-3)}
-  .modebtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;width:calc((100% - var(--space-3)) / 2);height:96px;padding:var(--space-2);margin:0;color:var(--ink);font:inherit;cursor:pointer;
+  /* A group: its heading, then its two tiles or the Online card. */
+  .mode-group{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+  .mode-group-title{margin:0;color:#fff;font:400 18px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .tiles{display:flex;gap:var(--space-3)}
+  .modebtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;flex:1 1 0;min-width:0;height:84px;padding:var(--space-2);margin:0;color:var(--ink);font:inherit;cursor:pointer;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .15s ease-out,box-shadow .15s ease-out}
   #m-sub:not([hidden]) .modebtn{animation:cardIn .45s cubic-bezier(.3,1.5,.5,1) backwards}
-  #m-sub:not([hidden]) .modebtn:nth-child(n+3){animation-delay:.08s}#m-sub:not([hidden]) .modebtn:nth-child(n+5){animation-delay:.16s}
+  #m-sub:not([hidden]) #mg-local .modebtn{animation-delay:.08s}
   #m-sub.fly-quick:not([hidden]) .modebtn{animation-duration:.25s;animation-delay:0s}   /* Rückkehr: kürzer und ohne Versatz */
   @keyframes cardIn{from{transform:translateY(60px) rotate(2deg);opacity:0}}
   @media (hover:hover){.modebtn:hover{transform:translateY(-3px);box-shadow:0 7px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
@@ -20,19 +22,17 @@
   .modebtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
   .modebtn .mode-art{font-size:36px;line-height:1;color:var(--ink);pointer-events:none}
   .modebtn .mode-name{font-family:"Luckiest Guy",Impact,sans-serif;font-size:16px;line-height:1;letter-spacing:.5px;text-align:center;pointer-events:none}
-  @media (min-width:640px){.modebtn{width:calc((100% - 3 * var(--space-3)) / 4);height:84px}}
   .modebtn .mode-name{max-width:100%;overflow-wrap:anywhere}
   /* 320px: "Tournament" needs the smaller name and a thinner tile padding to stay inside its tile. */
   @media (max-width:360px){.modebtn{padding:var(--space-2) 4px}.modebtn .mode-name{font-size:12px;letter-spacing:0}}
 
-  /* Online card (#1426): one row under the tiles, the same board look; its buttons and the leaderboard link keep the 32 px menu control height (`--ctl-h`). */
+  /* Online card (#1426): under the Online group's heading, the same board look; its buttons and the leaderboard link keep the 32 px menu control height (`--ctl-h`). */
   .online-card{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);box-sizing:border-box;padding:var(--space-2) var(--space-3);color:var(--ink);
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2)}
   #m-sub:not([hidden]) .online-card{animation:cardIn .45s cubic-bezier(.3,1.5,.5,1) .16s backwards}
   #m-sub.fly-quick:not([hidden]) .online-card{animation-duration:.25s;animation-delay:0s}
   .online-card .oc-art{display:flex;font-size:32px;line-height:1}
-  .online-card .oc-title{margin:0;font:400 18px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
   .online-card .oc-acts{display:flex;flex-wrap:wrap;gap:var(--space-2);flex:1 1 200px}
   /* Equal widths in one row; a long label ("Für Ranked anmelden", "Freund einladen") wraps inside its 32 px button instead of
      pushing a button to a second row, which made the play screen scroll at 844x390 and on portrait phones. */
@@ -48,16 +48,15 @@
   .online-card .oc-link{appearance:none;background:none;border:0;margin-left:auto;padding:0 var(--space-1);min-height:var(--ctl-h);border-radius:6px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   .online-card .oc-link:hover{text-decoration-thickness:2px}
   .online-card .oc-link:focus-visible,#menu.kb .online-card .oc-link:focus{outline:3px solid #fff;outline-offset:2px}
-  /* Portrait (two tile columns): icon, title and the Bestenliste link share the first row, the three buttons the second.
+  /* Portrait: the icon and the Bestenliste link share the first row, the three buttons the second.
      Only the visual order changes; the link stays last in the tab order. */
   @media (max-width:639px){.online-card .oc-acts{order:1;flex-basis:100%}.online-card :is(.oc-status,#oc-retry){order:2}}
-  /* 320px: the icon names the card; the title stays as its accessible name. Smaller labels keep the three buttons at 32 px. */
-  @media (max-width:360px){.online-card .oc-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-    .online-card .oc-acts .btn{padding:3px var(--space-1);font-size:13px}}
-  /* Low screens (375x667, 320x568, landscape): shorter tiles and gaps keep banner, tiles and card on one screen. */
+  /* 320px: smaller labels keep the three buttons at 32 px. */
+  @media (max-width:360px){.online-card .oc-acts .btn{padding:3px var(--space-1);font-size:13px}}
+  /* Low screens (375x667, 320x568, landscape): shorter tiles and gaps keep the banner, the groups and the card on one screen at 375x667. */
   @media (max-height:700px){#m-sub > .cards{gap:var(--space-3)}.modebtn{height:72px;gap:var(--space-1)}.online-card{padding:4px var(--space-3)}}
-  /* Short portrait (320x568): no spare height (#1426); tighter gaps and 68 px tiles pay for the card's second row. */
-  @media (max-height:600px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}.tiles{row-gap:var(--space-2)}.modebtn{height:68px}.online-card{row-gap:4px}}
+  /* Short portrait (320x568): the content may scroll here (#1439 Q3); tighter gaps and 68 px tiles keep most of it in view. */
+  @media (max-height:600px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}.modebtn{height:68px}.online-card{row-gap:4px}}
 
 
   /* The complete header owns its row; only the remaining content row scrolls.
@@ -72,17 +71,23 @@
     #m-sub:not([hidden]){padding-top:max(9vh,calc(94px + env(safe-area-inset-top)))}
   }
 
-  /* Event banner: one wide button. A tap opens the popup, the match starts there. */
-  .weekly-event{position:relative;color:var(--ink);background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(var(--pl),var(--p));
-    border:var(--edge-w-card) solid var(--edge);border-radius:20px;box-shadow:0 6px 0 var(--ink),0 18px 26px rgba(0,0,0,.25);transition:transform .1s,box-shadow .1s}
-  .weekly-event .event-badge{position:absolute;top:-14px;left:18px;padding:3px 12px;border-radius:99px;background:var(--ink);color:var(--sun);font:700 12px/1.1 Fredoka,system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase}
-  #weekly-event-toggle{display:flex;align-items:center;gap:var(--space-3);box-sizing:border-box;width:100%;min-height:64px;margin:0;padding:var(--space-2) var(--space-3);border:0;border-radius:16px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-  #weekly-event-toggle .mode-icon{box-sizing:content-box;width:34px;height:34px;padding:5px;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink)}
-  #weekly-event-toggle .event-text{display:flex;flex-direction:column;gap:3px;min-width:0}
-  #weekly-event-toggle strong{font:400 20px/1.05 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;text-wrap:balance}
-  #weekly-event-toggle small{font-weight:700;font-size:13.5px;line-height:1.2}
-  .weekly-event:has(#weekly-event-toggle:hover){transform:translateY(-2px);box-shadow:0 8px 0 var(--ink),0 22px 28px rgba(0,0,0,.25)}
-  .weekly-event:has(#weekly-event-toggle:active){transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
+  /* Event banner (#1439): one 48 px button with the event name and the countdown on one line, the badge on its top edge.
+     The button carries the banner's border, so the whole 48 px take the tap. A tap opens the popup, the match starts there. */
+  .weekly-event{position:relative;transition:transform .1s}
+  .weekly-event .event-badge{position:absolute;z-index:1;top:-14px;left:18px;pointer-events:none;padding:3px 12px;border-radius:99px;background:var(--ink);color:var(--sun);font:700 12px/1.1 Fredoka,system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+  #weekly-event-toggle{display:flex;align-items:center;gap:var(--space-3);box-sizing:border-box;width:100%;height:48px;margin:0;padding:0 var(--space-3);color:var(--ink);font:inherit;text-align:left;cursor:pointer;
+    background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(var(--pl),var(--p));
+    border:var(--edge-w-card) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:box-shadow .1s}
+  #weekly-event-toggle .mode-icon{box-sizing:content-box;width:22px;height:22px;padding:2px;border:2px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink)}
+  #weekly-event-toggle .event-text{display:flex;align-items:baseline;gap:var(--space-2);min-width:0;white-space:nowrap}
+  #weekly-event-toggle strong{flex:none;font:400 15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+  #weekly-event-toggle small{flex:none;font-weight:700;font-size:13px;line-height:1.2}
+  /* 320px: the badge names the banner, so the icon gives its room to the longest event name. */
+  @media (max-width:360px){#weekly-event-toggle{padding:0 var(--space-2)}#weekly-event-toggle .mode-icon{display:none}#weekly-event-toggle strong{font-size:14px}#weekly-event-toggle small{font-size:12px}}
+  .weekly-event:has(#weekly-event-toggle:hover){transform:translateY(-2px)}
+  #weekly-event-toggle:hover{box-shadow:0 6px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}
+  .weekly-event:has(#weekly-event-toggle:active){transform:translateY(3px)}
+  #weekly-event-toggle:active{box-shadow:0 1px 0 var(--ink)}
   #weekly-event-toggle:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
   /* Event popup: the shared board look (base.css panel tokens) on its own dim, inside the play screen. */
@@ -112,14 +117,19 @@
   .event-foot button:disabled{opacity:.5;cursor:default}
   .event-foot button[hidden]{display:none}
   @media (max-width:520px){.event-foot button{flex:1 1 100%}}
-  @media (prefers-reduced-motion:reduce){.event-pop,.event-board{animation:none}.weekly-event,.modebtn,.online-card .btn{transition:none}}
+  @media (prefers-reduced-motion:reduce){.event-pop,.event-board{animation:none}.weekly-event,#weekly-event-toggle,.modebtn,.online-card .btn{transition:none}}
 
   /* Short landscape (844x390): the heading shrinks to its title so the banner and one row of tiles fit without scrolling. */
   @media (max-height:520px){
     #m-sub:not([hidden]){padding-top:max(8vh,calc(84px + env(safe-area-inset-top)))}
-    #m-sub .mode-heading .menu-subtitle{display:none}
-    #m-sub .mode-heading .screentitle{font-size:34px}
-    #m-sub > .cards{gap:var(--space-2)}
+    #m-sub .mode-heading .screentitle{font-size:28px}   /* the mockup's 26 px; the saved height keeps a clear gap between the rows */
+    /* The groups become a wrapping row at most 820 px wide: the banner and the Online group take the full width, Allein and Zu zweit sit side by side. */
+    #m-sub > .cards{flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:10px;padding-inline:max(var(--space-3),calc((100% - 820px) / 2))}
+    #m-sub > .cards > *{width:auto;flex:1 1 30%}
+    #m-sub > .cards > :is(.weekly-event,#mg-online){flex-basis:100%}
+    .mode-group{gap:5px}
+    .modebtn{height:68px}
+    .modebtn .mode-art{font-size:26px}
     /* The popup widens so the rules take fewer lines and the three start buttons sit in one row. */
     .event-pop{padding-top:calc(52px + env(safe-area-inset-top))}
     .event-board{width:min(660px,100%);padding-top:26px}

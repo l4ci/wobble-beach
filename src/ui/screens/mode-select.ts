@@ -17,19 +17,19 @@ import { insertScreen, type ScreenHandle } from './types';
 const tile = (mode: GameMode, icon: ModeIconId, name: TextKey, sub: TextKey) =>
   `<button class="modebtn" data-mode="${mode}"${mode === '2p' ? '' : ` data-i18n-title="${sub}"`}><span class="mode-art" aria-hidden="true">${modeIcon(icon)}</span><span class="mode-name" data-i18n="${name}"></span></button>`;
 
+/** One group of the play menu (#1439): a visible heading that names the group, then its content. */
+const group = (id: string, title: TextKey, body: string, heading = `${id}-title`) =>
+  `<div class="mode-group" id="${id}" role="group" aria-labelledby="${heading}"><h2 class="mode-group-title" id="${heading}" data-i18n="${title}"></h2>${body}</div>`;
+
 const HTML = `<div id="m-sub" hidden>
     <button class="back btn" id="m-sub-back" data-i18n="menu.back"></button>
     <div class="mode-heading">
       <div class="screentitle head" data-i18n="menu.mode.title"></div>
-      <p class="menu-subtitle" id="m-mode-subtitle" data-i18n="menu.mode.subtitle"></p>
     </div>
     <div class="cards">
-      <div class="tiles" role="group" data-i18n-aria-label="menu.mode.title">
-        ${tile('bot', 'bot', 'menu.mode.bot', 'menu.mode.botSub')}
-        ${tile('bots', 'bots', 'menu.mode.bots', 'menu.mode.botsSub')}
-        ${tile('2p', '2p', 'menu.mode.2p', 'menu.mode.2pSub')}
-        ${tile('tournament', 'tournament', 'menu.mode.tour', 'menu.mode.tourSub')}
-      </div>
+      ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'bot', 'menu.mode.bot', 'menu.mode.botSub')}${tile('bots', 'bots', 'menu.mode.bots', 'menu.mode.botsSub')}</div>`)}
+      ${group('mg-local', 'menu.mode.groupLocal', `<div class="tiles">${tile('2p', '2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'tournament', 'menu.mode.tour', 'menu.mode.tourSub')}</div>`)}
+      ${group('mg-online', 'menu.online.title', '', 'oc-title')}
     </div>
     <span class="sr-only" id="m-sub-2p-reason"></span>
   </div>`;
@@ -64,7 +64,7 @@ export interface ModeSelectPorts {
   deviceEnv: UiContext['deviceEnv'];
 }
 
-/** Moduskarten ("Wie spielst du?"). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, opens the lobby or the leaderboard. */
+/** Moduskarten ("Wie spielst du?"): the weekly event banner, then the groups Allein, Zu zweit an einem Gerät and Online (#1439). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, opens the lobby or the leaderboard. */
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
@@ -82,7 +82,8 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   }, el) : null;
   const showSearch = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
   // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.
-  const onlineCard = mountOnlineCard(cards, {
+  // The card sits under the Online group's heading `#oc-title`, which also names the card.
+  const onlineCard = mountOnlineCard(el.querySelector<HTMLElement>('#mg-online')!, {
     view: () => ({ online: ctx.query.online, account: ctx.account ?? null }),
     quick: () => { searchFrom('oc-quick'); ctx.actions.online.quick(); showSearch(); },
     ranked: () => { searchFrom('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },

@@ -207,28 +207,155 @@ test('mode select: every tile is a native button and emits its mode; the Online 
   await expect(locked.locator('button.modebtn[data-mode="2p"]')).toHaveAttribute('aria-disabled', 'true');
 });
 
-for (const viewport of ['390x844', '375x667', '320x568']) {
+// #1439 Q3 (maintainer): below 667 px height the play menu may scroll, so 320x568 left this no-scroll fit (tests/visual/mode-cards.spec.ts keeps it reachable by scroll).
+for (const viewport of ['390x844', '375x667']) {
   test(`mode select #1096: default and locked cases fit portrait ${viewport}`, async ({ page }) => {
     for (const id of ['mode-select', 'mode-select-two-player-locked']) {
       const frame = await openCase(page, id, `&viewport=${viewport}`);
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       expect(await frame.locator('#m-sub').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      await frame.locator('.modebtn').first().evaluate(async el => {
-        await el.ownerDocument.fonts.ready;
-        for (const animation of el.ownerDocument.getAnimations()) {
-          if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
-        }
-      });
-      const fit = await frame.locator('#m-sub .cards').evaluate(cards => {
-        const area = cards.getBoundingClientRect();
-        const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
-        return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
-          usable: area.height > 0 && area.top >= 0 && area.bottom <= innerHeight + 1 && area.left >= 0 && area.right <= innerWidth + 1,
-          cut: tiles.some(b => b.width === 0 || b.height === 0 || b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
-      });
-      expect(fit, id).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false, usable: true });
+      expect(await modeFit(frame), id).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false, usable: true });
     }
+  });
+}
+
+/** Whether the play menu fits its frame: every tile, the banner and the card inside the list, and the list does not scroll. */
+async function modeFit(frame: ReturnType<typeof preview>) {
+  await frame.locator('.modebtn').first().evaluate(async el => {
+    await el.ownerDocument.fonts.ready;
+    for (const animation of el.ownerDocument.getAnimations()) {
+      if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+    }
+  });
+  return frame.locator('#m-sub .cards').evaluate(cards => {
+    const area = cards.getBoundingClientRect();
+    const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
+    return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
+      usable: area.height > 0 && area.top >= 0 && area.bottom <= innerHeight + 1 && area.left >= 0 && area.right <= innerWidth + 1,
+      cut: tiles.some(b => b.width === 0 || b.height === 0 || b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
+  });
+}
+
+// #1439 review: 844x390 had 5 px to spare in one language; every language must fit there, with and without the event banner.
+for (const locale of LANGS) {
+  test(`mode select #1439: the play menu fits 844x390 without scrolling, with and without the banner (${locale})`, async ({ page }) => {
+    for (const id of ['mode-select', 'mode-select-two-player-locked']) {
+      const frame = await openCase(page, id, `&locale=${locale}&viewport=844x390`);
+      await expect(page.locator('#viewport')).toHaveValue('844x390');
+      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+      expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false, usable: true });
+    }
+  });
+}
+
+/** Settle the catalog frame: fonts loaded, finite entrance animations finished. */
+async function settleFrame(frame: ReturnType<typeof preview>) {
+  await frame.locator('#m-sub').evaluate(async el => {
+    await el.ownerDocument.fonts.ready;
+    for (const animation of el.ownerDocument.getAnimations()) if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+  });
+}
+
+for (const viewport of ['390x844', '1280x800']) {
+  test(`mode select #1439: the event banner is 48 px high and opens the event popup at ${viewport}`, async ({ page }) => {
+    const frame = await openCase(page, 'mode-select', `&viewport=${viewport}`);
+    await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+    await settleFrame(frame);
+    const height = await frame.locator('#weekly-event-toggle').evaluate(el => el.getBoundingClientRect().height);
+    expect(Math.abs(height - 48), `banner height ${height}`).toBeLessThanOrEqual(1);
+    await frame.locator('#weekly-event-toggle').click();
+    await expect(frame.locator('#weekly-event-details')).toBeVisible();
+  });
+}
+
+// #1439 review: the banner shows the short countdown, so its accessible name carries the event name and the full sentence.
+for (const locale of LANGS) {
+  test(`mode select #1439: the event banner's accessible name keeps the full countdown sentence (${locale})`, async ({ page }) => {
+    const frame = await openCase(page, 'mode-select', `&locale=${locale}&viewport=390x844`);
+    await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+    const toggle = frame.locator('#weekly-event-toggle');
+    const expected = await toggle.evaluate(async el => {
+      const entryPath = '/src/ui/components/weekly-event-entry.ts', eventPath = '/packages/shared/src/weekly-event.ts';
+      const [{ eventRemaining }, { weeklyEventAt }] = await Promise.all([import(entryPath), import(eventPath)]);
+      const clock = Date.parse('2026-11-12T12:00:00Z');
+      return `${el.querySelector('[data-event-name]')!.textContent}, ${eventRemaining(weeklyEventAt(clock).endsAt, clock)}`;
+    });
+    await expect(toggle).toHaveAccessibleName(expected);
+  });
+}
+
+test('mode select #1439: at 844x390 Allein and Zu zweit stand side by side, banner and Online card take the full width; at 1280x800 one column of at most 640 px', async ({ page }) => {
+  const layout = async (viewport: string) => {
+    const frame = await openCase(page, 'mode-select', `&viewport=${viewport}`);
+    await settleFrame(frame);
+    return frame.locator('#m-sub .cards').evaluate(cards => {
+      const box = (sel: string) => cards.querySelector(sel)!.getBoundingClientRect();
+      const [banner, solo, local, online] = ['.weekly-event', '#mg-solo', '#mg-local', '#mg-online'].map(box);
+      return { banner, solo, local, online, card: box('.online-card') };
+    });
+  };
+  const wide = await layout('844x390');
+  expect(Math.abs(wide.solo.top - wide.local.top), 'Allein and Zu zweit share a row').toBeLessThanOrEqual(1);
+  expect(wide.local.left).toBeGreaterThan(wide.solo.right);
+  for (const full of [wide.banner, wide.online, wide.card]) {
+    expect(Math.abs(full.left - wide.solo.left), 'starts with the row').toBeLessThanOrEqual(1);
+    expect(Math.abs(full.right - wide.local.right), 'ends with the row').toBeLessThanOrEqual(1);
+  }
+  const desk = await layout('1280x800');
+  const column = [desk.banner, desk.solo, desk.local, desk.online];
+  for (let i = 1; i < column.length; i++) expect(column[i].top, 'one column').toBeGreaterThanOrEqual(column[i - 1].bottom);
+  for (const b of column) { expect(b.width).toBeLessThanOrEqual(640); expect(Math.abs(b.left - desk.solo.left)).toBeLessThanOrEqual(1); }
+});
+
+// #1439: no wrapped button or heading, and the banner keeps the longest event name and its countdown on one line, in every language.
+for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of LANGS) {
+  test(`mode select #1439: nothing wraps and the longest event name fits at ${viewport} (${locale})`, async ({ page }) => {
+    const frame = await openCase(page, 'mode-select-event-long-name', `&locale=${locale}&viewport=${viewport}`);
+    await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+    await settleFrame(frame);
+    // The Online card's three buttons already wrap their labels in portrait on main (#1426: 107x43.5 px at 390x844, 83x39-53 px at 320x568);
+    // the card is out of scope here (only its heading moves), so portrait leaves them out. In landscape they must stay on one line.
+    const portrait = viewport !== '844x390';
+    const forms3 = await frame.locator('#m-sub').evaluate(async () => {
+      const entryPath = '/src/ui/components/weekly-event-entry.ts';
+      const { eventRemainingShort } = await import(entryPath);
+      return [(6 * 24 + 23) * 3600000 + 59 * 60000, (23 * 60 + 59) * 60000, 59 * 60000].map(left => eventRemainingShort(left, 0) as string);
+    });
+    const facts = await frame.locator('#m-sub').evaluate((root, [portrait, forms3]) => {
+      /** Line boxes of an element's text: one entry per distinct line, read from the text nodes only (the icons do not count). */
+      const lines = (el: Element) => {
+        const tops = new Set<number>();
+        const walk = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!n.textContent!.trim()) continue;
+          const range = el.ownerDocument.createRange(); range.selectNodeContents(n);
+          for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top + r.height / 2));
+        }
+        return [...tops].sort((a, b) => a - b).filter((y, i, all) => i === 0 || y - all[i - 1] > 4).length;
+      };
+      const shown = [...root.querySelectorAll<HTMLElement>('button, h2')].filter(el => el.getClientRects().length && !el.closest('[hidden], #weekly-event-details') && !(portrait && el.closest('.oc-acts')));
+      const toggle = root.querySelector('#weekly-event-toggle')!, name = toggle.querySelector('[data-event-name]')!, count = toggle.querySelector<HTMLElement>('[data-event-countdown]')!;
+      const t = toggle.getBoundingClientRect(), n = name.getBoundingClientRect(), c = count.getBoundingClientRect();
+      // The case shows the widest of the three short forms (6 days, 23 h, 59 min); measure each in place to check that.
+      const shownForm = count.textContent!;
+      const forms = forms3.map(text => { count.textContent = text; return { text, width: count.getBoundingClientRect().width }; });
+      count.textContent = shownForm;
+      const style = getComputedStyle(toggle);
+      const slack = t.right - Number.parseFloat(style.paddingRight) - Number.parseFloat(style.borderRightWidth) - c.right;
+      return {
+        widest: forms.every(f => f.width <= c.width + 0.5),
+        report: `${shownForm} ${c.width.toFixed(1)} px, slack ${slack.toFixed(1)} px; ${forms.map(f => `${f.text} ${f.width.toFixed(1)}`).join(', ')}`,
+        wrapped: shown.filter(el => lines(el) > 1).map(el => el.id || el.dataset.mode || el.textContent),
+        oneLine: n.top < c.bottom && c.top < n.bottom,
+        nameInside: n.left >= t.left && n.right <= t.right - 8,
+        countdownWhole: count.scrollWidth <= count.clientWidth + 1 && slack >= 0,
+      };
+    }, [portrait, forms3] as const);
+    const { report, ...rest } = facts;
+    test.info().annotations.push({ type: 'countdown', description: `${viewport} ${locale}: ${report}` });
+    console.log(`COUNTDOWN ${viewport} ${locale}: ${report}`);
+    expect(rest).toEqual({ widest: true, wrapped: [], oneLine: true, nameInside: true, countdownWhole: true });
   });
 }
 

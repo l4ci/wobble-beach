@@ -46,7 +46,8 @@ test('weekly event refreshes the displayed rules on foreground after Monday UTC 
   await boot(page);
   await page.click('#weekly-event-toggle');
   const previous = await page.locator('#weekly-event-toggle [data-event-name]').textContent();
-  await expect(page.locator('[data-event-countdown]')).toContainText('1 minute');
+  // #1439: the banner shows the short countdown; the title chip keeps the sentence.
+  await expect(page.locator('[data-event-countdown]')).toHaveText('1 min');
   await page.clock.setFixedTime(new Date('2026-11-16T00:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('#weekly-event-toggle [data-event-name]')).not.toHaveText(previous!);

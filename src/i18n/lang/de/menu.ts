@@ -68,7 +68,8 @@ export const deMenu = {
 
   // Moduswahl
   'menu.mode.title': 'Wie spielst du?',
-  'menu.mode.subtitle': '… oder auch nicht, wenn du was Besseres vorhast.',
+  'menu.mode.groupSolo': 'Allein',
+  'menu.mode.groupLocal': 'Zu zweit an einem Gerät',
   'menu.mode.online': 'Online',
   'menu.mode.bot': 'Gegen Bot',
   'menu.mode.botSub': 'Leicht · Mittel · Schwer',

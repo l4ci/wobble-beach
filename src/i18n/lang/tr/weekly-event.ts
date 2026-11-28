@@ -14,6 +14,7 @@ export const trWeeklyEvent = {
   "event.remainingDays": "{days}{days||} gün ve {hours}{hours||} saat kaldı",
   "event.remainingHours": "{hours}{hours||} saat ve {minutes}{minutes||} dakika kaldı",
   "event.remainingMinutes": "{minutes}{minutes||} dakika kaldı",
+  "event.bannerDays": "{days}{days||} gün", "event.bannerHours": "{hours} sa", "event.bannerMinutes": "{minutes} dk",
   "event.gravity": "Yerçekimi: {value}×",
   "event.ball": "Top boyutu: {value}×",
   "event.speed": "Hız: {value}×",
