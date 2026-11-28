@@ -199,6 +199,8 @@
   @media (max-width:560px){ #m-shop > .ov-head{position:static;margin:0 0 8px} }
   /* The wardrobe's header stands above the figure, outside the sheet, on every screen (#1556): the top of the free area,
      under the safe-area inset. Portrait: the full width above the sheet. Side panel: the area beside the panel (43 %). */
+  /* The gold is part of the wardrobe, not the beach: a tap on it must not count as an outside tap (the shop's chip stays click-through on its card). */
+  #m-inventory > .ov-head > .gold-chip{pointer-events:auto}
   #m-inventory > .ov-head{position:fixed;top:calc(var(--safe-area-top) + 10px);left:calc(var(--safe-area-left) + 12px);right:calc(var(--safe-area-right) + 12px);z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
   @media (orientation:landscape){
     #m-inventory > .ov-head{right:calc(var(--safe-area-right) + (100vw - var(--safe-area-left) - var(--safe-area-right)) * .43 + 12px)}

@@ -193,3 +193,41 @@ test.describe('category swipe', () => {
     expect(await current(), 'no wrap after the last category').toBe(chips.at(-1));
   });
 });
+
+// Review of #1647: the header above the figure is part of the wardrobe; an outside tap on the beach still closes it.
+for (const [width, height, beach] of [[390, 844, [40, 300]], [1280, 800, [300, 400]]] as const) {
+  test(`${width}x${height}: a tap on the gold or "Rarity ?" keeps the wardrobe open; a tap on the beach closes it`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/tools/ui-library/frame.html?case=wardrobe-dismiss&verify=off');
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+    const gold = await box(page, '#m-inventory > .ov-head > .gold-chip');
+    await page.mouse.click(gold.x + gold.w / 2, gold.y + gold.h / 2);
+    await page.waitForTimeout(100);
+    await expect(page.locator('#m-inventory'), 'a tap on the gold keeps the wardrobe').toBeVisible();
+    await page.locator('#inv-rarity-help .helpbtn').click();
+    await expect(page.locator('#inv-rarity-help .helppanel')).toBeVisible();
+    await expect(page.locator('#m-inventory'), '"Rarity ?" keeps the wardrobe').toBeVisible();
+    await page.locator('#inv-rarity-help .helpbtn').click();
+    await page.mouse.click(beach[0], beach[1]);
+    await expect(page.locator('#m-inventory'), 'a tap on the beach closes the wardrobe').toBeHidden();
+  });
+}
+
+test('after a touch swipe the next keyboard activation of a tile is not swallowed', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'touch input is sent through the Chromium DevTools protocol');
+  await open(page, 386, 534);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  await page.locator('#inv-cats [data-chip="hair"]').click();
+  const grid = await box(page, '#inv-grid'), x = grid.x + grid.w / 2, y = grid.y + 60;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 60, y }] });
+  for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 60 - 15 * i, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.locator('#inv-cats [data-chip="head-top"][aria-selected="true"]')).toBeVisible();
+  await page.waitForTimeout(600);
+  const cap = page.locator('#inv-grid .inv-main[data-part="cap"]');
+  await cap.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#inv-vbar'), 'Enter on the cap opens its colours').toBeVisible();
+});

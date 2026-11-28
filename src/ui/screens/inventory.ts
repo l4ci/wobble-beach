@@ -78,6 +78,8 @@ function partLabel(part: string): string {
 
 /** Part id of the Random tile in the ball and colour grids. */
 const RANDOM_PART = 'random';
+/** How long after a swipe's release a pointer click still belongs to that swipe (#1556). */
+const SWIPE_CLICK_MS = 500;
 
 export type { BuyBar, Swatch, TapTarget, Tile } from '../contracts/inventory';
 export { buyBarFor, tapFor, tapTarget, variantBarFor } from './inventory-model';
@@ -292,8 +294,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   bindChipRow($('inv-cats'), id => { const next = tabOf(id); if (next) selectTab(next); });
   // A sideways touch or pen swipe on the grid selects the neighbour category (#1556); swipeStep decides, the grid keeps pan-y.
-  let swipe: { id: number; x: number; y: number; type: string } | null = null, swiped = false;
-  $('inv-grid').addEventListener('pointerdown', e => { swipe = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType } : null; swiped = false; });
+  let swipe: { id: number; x: number; y: number; type: string } | null = null, swipedAt = -Infinity;
+  $('inv-grid').addEventListener('pointerdown', e => { swipe = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType } : null; });
   $('inv-grid').addEventListener('pointercancel', () => { swipe = null; });   // the browser took the gesture as a vertical scroll
   $('inv-grid').addEventListener('pointerup', e => {
     const start = swipe; swipe = null;
@@ -301,15 +303,18 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const tabs = [...$('inv-cats').querySelectorAll<HTMLElement>('[data-chip]')].flatMap(chip => tabOf(chip.dataset.chip) ?? []);
     const next = swipeCategory(tabs, cat, swipeStep({ dx: e.clientX - start.x, dy: e.clientY - start.y, pointerType: start.type, onGrid: true }));
     if (!next) return;
-    swiped = true;
+    swipedAt = e.timeStamp;
     const hadFocus = el.contains(document.activeElement);
     selectTab(next);
     revealActiveChip($('inv-cats'));
     // The tile under the finger is gone: focus lands on the new category's chip, as after a chip tap.
     if (hadFocus) $('inv-cats').querySelector<HTMLElement>('[data-chip][aria-selected="true"]')?.focus({ preventScroll: true });
   });
-  // The release of a swipe is not a tap on the tile it ended on.
-  $('inv-grid').addEventListener('click', e => { if (swiped) { swiped = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  // The release of a swipe is not a tap on the tile it ended on. Only a pointer click right after the release is dropped:
+  // a keyboard or gamepad activation (detail 0) and any later tap go through, so nothing stays armed.
+  $('inv-grid').addEventListener('click', e => {
+    if (e.detail > 0 && e.timeStamp - swipedAt < SWIPE_CLICK_MS) { swipedAt = -Infinity; e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
     if (cat === SETS_TAB) {
