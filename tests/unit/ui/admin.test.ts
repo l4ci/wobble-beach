@@ -87,7 +87,7 @@ it('224 distinguishes current instance rooms from daily creations and visibly la
     { day: '2026-11-01', code: null, quick: null, coverage: 'uninstrumented' },
     { day: '2026-11-02', code: 2, quick: 1, coverage: 'incomplete' },
     { day: '2026-11-03', code: 0, quick: 0, coverage: 'complete' },
-  ] } }, 'system');
+  ] } }, 'system', 7, { roomsTable: true });
   expect(html).toContain('Signalisierungsräume'); expect(html).toContain('Serverinstanz');
   expect(html).toContain('Untergrenzen'); expect(html).toContain('Noch nicht erfasst');
   expect(html).toContain('2026-11-01'); expect(html).toContain('2026-11-03');
@@ -98,7 +98,7 @@ it.each(['de', 'en'] as const)('224 unavailable room history never invents zeros
   setLang(lang);
   const html = adminFigures({ ...stats, rooms: { current: 7, scope: 'instance', since: null, coverage: 'unavailable', days: [
     { day: '2026-11-03', code: null, quick: null, coverage: 'unavailable' },
-  ] } }, 'system');
+  ] } }, 'system', 7, { roomsTable: true });
   expect(html).toContain(lang === 'de' ? 'Erfassungsbeginn nicht verfügbar' : 'Recording start unavailable');
   expect(html).toContain(lang === 'de' ? 'Fehlende Werte sind keine Nullen' : 'Missing values are not zeros');
   expect(html).toContain('<td>—</td><td>—</td>'); expect(html).not.toContain('admin.');

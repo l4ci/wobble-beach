@@ -1,10 +1,12 @@
-import { VISIT_MODES, type AdminStats, type VisitMode } from '@wobble/shared';
+import { VISIT_MODES, type AdminGrowthDay, type AdminStats, type AdminVisitDay, type VisitMode } from '@wobble/shared';
 import type { AdminUi } from '../contracts/admin';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { tabRow } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
+import { CHART_STYLES, lineChart, mountLineChart, type ChartStyle, type LineChartSpec, type LineSeries } from '../components/line-chart';
+import { mountPieChart, pieChart, type PieChartSpec } from '../components/pie-chart';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { ADMIN_FIELDS, adminFieldKey, visitModeKey, type AdminGroup } from '../text-keys';
@@ -47,8 +49,75 @@ function readableBytes(value: number): string {
   return `${size.toLocaleString(getLang(), { maximumFractionDigits: unit ? 1 : 0 })} ${units[unit]}`;
 }
 
+/** Screen-local chart choices: the match modes shown as extra lines, and the rooms as table instead of chart. */
+export interface AdminChartView { modes?: ReadonlySet<VisitMode>; roomsTable?: boolean }
+type ChartSpec = { kind: 'line'; spec: LineChartSpec } | { kind: 'pie'; spec: PieChartSpec };
+
+/** One mode, one look: the same colour in the matches line chart and the match-types pie. */
+const MODE_STYLES: Record<VisitMode, ChartStyle> = { solo: CHART_STYLES.green, '2p': CHART_STYLES.purple, bots: CHART_STYLES.amber, tournament: CHART_STYLES.pink, online: CHART_STYLES.sky };
+const isDay = (d: unknown): d is { day: string } => !!d && typeof (d as { day?: unknown }).day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test((d as { day: string }).day);
+/** The rows of an optional per-day series, or null when the server sent none or a malformed one (shown as Unavailable). */
+function dayRows<T extends { day: string }>(days: unknown): T[] | null {
+  return Array.isArray(days) && days.every(isDay) ? [...(days as T[])].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0) : null;
+}
+const count = (v: unknown): number | null => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
+
+type Row<T> = T | null;
+interface SeriesOf<T> extends Omit<LineSeries, 'values'> { pick(row: T): unknown }
+/** A line chart over `rows` (oldest first; a null row has no data); null rows: the server sent no series. */
+function lineOf<T extends { day: string }>(id: string, title: string, days: readonly string[], rows: readonly Row<T>[] | null, list: SeriesOf<T>[]): ChartSpec {
+  return { kind: 'line', spec: { id, title, days: rows ? days : [], series: rows && list.map(({ pick, ...s }) => ({ ...s, values: rows.map(r => r ? count(pick(r)) : null) })) } };
+}
+const matchTotal = (r: AdminVisitDay): number | null =>
+  VISIT_MODES.reduce<number | null>((sum, m) => { const v = count(r.matches?.[m]); return sum === null || v === null ? null : sum + v; }, 0);
+
+/** Every chart of a tab, built from the aggregates; missing data gives a null series (Unavailable), never zeros. */
+export function adminCharts(stats: AdminStats, tab: AdminTab, period: 7 | 30 = 7, view: AdminChartView = {}): ChartSpec[] {
+  if (tab === 'statistics') {
+    const tracking = stats.tracking;
+    if (!tracking || tracking.coverage !== 'recorded') return [];
+    const all = dayRows<AdminVisitDay>(tracking.daily?.days)?.slice(-period) ?? null, since = tracking.daily?.since;
+    const days = all?.map(r => r.day) ?? [];
+    // Rows before the first recorded day are zero only because nothing was recorded: no data, not a count.
+    const rows = all && all.map(r => typeof since === 'string' && r.day >= since ? r : null);
+    const modes = view.modes ?? new Set<VisitMode>(), p = tracking.periods.find(x => x.days === period);
+    return [
+      lineOf('admin-chart-visits', t('admin.chart.visits'), days, rows, [
+        { id: 'visits', label: t('admin.tracking.visits'), style: CHART_STYLES.blue, pick: r => r.visits },
+        { id: 'direct', label: t('admin.tracking.direct'), style: CHART_STYLES.orange, pick: r => r.directVisits }]),
+      lineOf('admin-chart-matches', t('admin.chart.matches'), days, rows, [
+        { id: 'total', label: t('admin.chart.allMatches'), style: CHART_STYLES.ink, pick: matchTotal },
+        ...VISIT_MODES.map((m): SeriesOf<AdminVisitDay> => ({ id: m, label: t(visitModeKey(m)), style: MODE_STYLES[m], toggle: true, hidden: !modes.has(m), pick: r => r.matches?.[m] }))]),
+      lineOf('admin-chart-registrations', t('admin.chart.registrations'), days, rows, [
+        { id: 'registrations', label: t('admin.tracking.registrations'), style: CHART_STYLES.blue, pick: r => r.registrations }]),
+      { kind: 'pie', spec: { id: 'admin-chart-match-types', title: t('admin.chart.matchTypes'), slices: p ? VISIT_MODES.map(m => ({ id: m, label: t(visitModeKey(m)), value: p.matches[m], color: MODE_STYLES[m].color })) : null } },
+      { kind: 'pie', spec: { id: 'admin-chart-visit-types', title: t('admin.chart.visitTypes'), slices: p ? [
+        { id: 'direct', label: t('admin.tracking.direct'), value: p.directVisits, color: CHART_STYLES.blue.color },
+        { id: 'referred', label: t('admin.chart.referred'), value: Math.max(0, p.visits - p.directVisits), color: '#ffd21f' }] : null } },
+    ];
+  }
+  if (tab === 'accounts') {
+    const rows = dayRows<AdminGrowthDay>(stats.growth?.days);
+    return [lineOf('admin-chart-growth', t('admin.chart.growth'), rows?.map(r => r.day) ?? [], rows, [
+      { id: 'accounts', label: t('admin.chart.newAccounts'), style: CHART_STYLES.blue, pick: r => r.accounts },
+      { id: 'guests', label: t('admin.chart.newGuests'), style: CHART_STYLES.orange, pick: r => r.guestDevices }])];
+  }
+  if (tab === 'system' && stats.rooms && !view.roomsTable) {
+    type RoomDay = NonNullable<AdminStats['rooms']>['days'][number];
+    const rows = stats.rooms.coverage === 'unavailable' ? null : dayRows<RoomDay>(stats.rooms.days);
+    return [lineOf('admin-chart-rooms', t('admin.rooms.created'), rows?.map(r => r.day) ?? [], rows, [
+      { id: 'code', label: t('admin.rooms.code'), style: CHART_STYLES.blue, pick: r => r.code },
+      { id: 'quick', label: t('admin.rooms.quick'), style: CHART_STYLES.orange, pick: r => r.quick }])];
+  }
+  return [];
+}
+const chartHost = (c: ChartSpec) => c.kind === 'line' ? lineChart(c.spec) : pieChart(c.spec);
+const chartCard = (c: ChartSpec, meta = '') => `<figure class="admin-chart" data-chart-card="${esc(c.spec.id)}"><figcaption>${esc(c.spec.title)}</figcaption>${meta ? `<p>${esc(meta)}</p>` : ''}${chartHost(c)}</figure>`;
+const chartsOf = (specs: ChartSpec[], id: string) => specs.find(c => c.spec.id === id);
+
 /** Only known aggregate keys enter the screen; zeros and unknowns stay distinct. */
-export function adminFigures(stats: AdminStats, tab: AdminTab = 'home', period: 7 | 30 = 7): string {
+export function adminFigures(stats: AdminStats, tab: AdminTab = 'home', period: 7 | 30 = 7, view: AdminChartView = {}): string {
+  const charts = adminCharts(stats, tab, period, view);
   function group(name: AdminGroup, hint?: TextKey): string {
     const values: Record<string, number | null> = stats[name];
     const rows = ADMIN_FIELDS[name].map((field: string) => {
@@ -62,12 +131,12 @@ export function adminFigures(stats: AdminStats, tab: AdminTab = 'home', period: 
     const tracking = stats.tracking;
     return `<dl class="admin-home">${adminTile(t('admin.tracking.visitors'), tracking?.coverage === 'recorded' ? number(tracking.live.visitors) : t('admin.unavailable'), 'data-live-visitors')}</dl>`;
   }
-  if (tab === 'statistics') return trackingFigures(stats.tracking, period);
-  if (tab === 'accounts') return group('accounts', 'admin.accountHint') + group('devices', 'admin.deviceHint');
-  return group('storage') + roomFigures(stats.rooms);
+  if (tab === 'statistics') return trackingFigures(stats.tracking, period, charts);
+  if (tab === 'accounts') return group('accounts', 'admin.accountHint') + group('devices', 'admin.deviceHint') + charts.map(c => chartCard(c, t('admin.chart.days'))).join('');
+  return group('storage') + roomFigures(stats.rooms, charts, !!view.roomsTable);
 }
 
-function trackingFigures(tracking: AdminStats['tracking'], period: 7 | 30): string {
+function trackingFigures(tracking: AdminStats['tracking'], period: 7 | 30, charts: ChartSpec[]): string {
   const title = `<h3>${esc(t('admin.tracking.title'))}</h3>`;
   if (!tracking || tracking.coverage === 'unavailable') return `<section id="admin-tracking" class="sect">${title}<p>${esc(t('admin.unavailable'))}</p></section>`;
   const tile = (label: string, value: number, marker = '') => adminTile(label, number(value), marker);
@@ -76,6 +145,8 @@ function trackingFigures(tracking: AdminStats['tracking'], period: 7 | 30): stri
   const figures = p ? `<section data-period="${p.days}">
     <h4>${esc(t('admin.tracking.period', { days: p.days }))}</h4>
     <dl class="admin-tiles">${tile(t('admin.tracking.visits'), p.visits, 'data-visits')}${tile(t('admin.tracking.direct'), p.directVisits)}${tile(t('admin.tracking.registrations'), p.registrations)}</dl>
+    <div class="admin-charts">${['admin-chart-visits', 'admin-chart-matches', 'admin-chart-registrations', 'admin-chart-match-types', 'admin-chart-visit-types'].map(id => chartsOf(charts, id)).filter(c => !!c).map(c => chartCard(c, c.spec.id === 'admin-chart-matches' ? t('admin.chart.modesHint') : '')).join('')}</div>
+    <p>${esc(t('admin.chart.days'))}</p>
     <h4>${esc(t('admin.tracking.matches'))}</h4><dl class="admin-tiles">${modes(p.matches)}</dl>
     <h4>${esc(t('admin.tracking.referrers'))}</h4>${p.referrers.length ? `<dl class="admin-referrers">${p.referrers.map(r => `<div><dt>${esc(r.host)}</dt><dd>${esc(number(r.visits))}</dd></div>`).join('')}</dl>` : `<p>${esc(t('admin.tracking.none'))}</p>`}
   </section>` : `<p>${esc(t('admin.unavailable'))}</p>`;
@@ -88,7 +159,7 @@ function trackingFigures(tracking: AdminStats['tracking'], period: 7 | 30): stri
   </section>`;
 }
 
-function roomFigures(rooms: AdminStats['rooms']): string {
+function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: boolean): string {
   if (!rooms) return `<section class="sect"><h3>${esc(t('admin.rooms'))}</h3><p>${esc(t('admin.unavailable'))}</p></section>`;
   const cell = (value: number | null) => value === null ? '—' : value.toLocaleString(getLang());
   const rows = rooms.days.map(day => `<tr><th scope="row" style="text-align:left;font-weight:normal">${esc(day.day)}</th><td>${esc(cell(day.code))}</td><td>${esc(cell(day.quick))}</td><td style="overflow-wrap:anywhere">${esc(t(`admin.rooms.day.${day.coverage}`))}</td></tr>`).join('');
@@ -98,11 +169,12 @@ function roomFigures(rooms: AdminStats['rooms']): string {
     <h4>${esc(t('admin.rooms.created'))}</h4>
     <p>${esc(rooms.since ? t('admin.rooms.since', { time: new Date(rooms.since).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : t('admin.rooms.noSince'))}</p>
     <p>${esc(t(`admin.rooms.coverage.${rooms.coverage}`))}</p>
-    <table style="width:100%;table-layout:fixed;font-size:13px;border-spacing:0 6px;font-variant-numeric:tabular-nums">
+    <button id="admin-rooms-switch" class="btn" type="button" aria-pressed="${asTable}">${esc(t(asTable ? 'admin.chart.showChart' : 'admin.chart.showTable'))}</button>
+    ${asTable ? `<table style="width:100%;table-layout:fixed;font-size:13px;border-spacing:0 6px;font-variant-numeric:tabular-nums">
       <caption style="text-align:left">${esc(t('admin.rooms.caption'))}</caption>
       <thead><tr><th scope="col" style="text-align:left;width:32%">${esc(t('admin.rooms.day'))}</th><th scope="col" style="width:14%">${esc(t('admin.rooms.code'))}</th><th scope="col" style="width:14%">${esc(t('admin.rooms.quick'))}</th><th scope="col" style="width:40%">${esc(t('admin.rooms.status'))}</th></tr></thead>
       <tbody style="text-align:center">${rows}</tbody>
-    </table>
+    </table>` : charts.map(c => chartCard(c)).join('')}
   </section>`;
 }
 
@@ -114,7 +186,8 @@ export interface AdminPorts {
 
 export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void): ScreenHandle & { show(): void } {
   const el = insertCard(root, ADMIN_DEF.id, HTML);
-  let tab: AdminTab = 'home', period: 7 | 30 = 7, accountsLoaded = false;
+  let tab: AdminTab = 'home', period: 7 | 30 = 7, accountsLoaded = false, roomsTable = false;
+  const modes = new Set<VisitMode>();
   function selectTab(id: string): void {
     tab = id as AdminTab;
     render();
@@ -131,7 +204,9 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     const stats = allowed ? view.stats : null;
     tabRow($('admin-tabs'), TABS.map(id => ({ id, label: t(`admin.tab.${id}`), elId: `admin-tab-${id}`, controls: 'admin-panel' })), tab, selectTab);
     $('admin-panel').setAttribute('aria-labelledby', `admin-tab-${tab}`);
-    $('admin-figures').innerHTML = stats ? adminFigures(stats, tab, period) : '';
+    const chartView = { modes, roomsTable };
+    $('admin-figures').innerHTML = stats ? adminFigures(stats, tab, period, chartView) : '';
+    if (stats) mountCharts(adminCharts(stats, tab, period, chartView));
     $('admin-periods').hidden = tab !== 'statistics';
     for (const days of [7, 30] as const) {
       $(`admin-period-${days}`).textContent = t('admin.tracking.period', { days });
@@ -152,6 +227,23 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     $<HTMLButtonElement>('admin-accounts-next').disabled = !allowed || accountStatus === 'loading';
     $<HTMLButtonElement>('admin-refresh').disabled = !allowed || view?.status === 'loading' || accountStatus === 'loading';
   }
+  function mountCharts(charts: ChartSpec[]): void {
+    for (const c of charts) {
+      const host = document.getElementById(c.spec.id);
+      if (!host) continue;
+      if (c.kind === 'pie') { mountPieChart(host, c.spec); continue; }
+      mountLineChart(host, c.spec, id => {
+        const mode = VISIT_MODES.find(m => m === id);
+        if (!mode) return;
+        if (!modes.delete(mode)) modes.add(mode);
+        render();
+        document.getElementById(c.spec.id)?.querySelector<HTMLElement>(`[data-chart-toggle="${mode}"]`)?.focus();
+      });
+    }
+    document.getElementById('admin-rooms-switch')?.addEventListener('click', () => {
+      roomsTable = !roomsTable; render(); $('admin-rooms-switch').focus();
+    });
+  }
   $('admin-back').addEventListener('click', back);
   function refresh(): void {
     if (!ctx.admin?.view.allowed) return;
@@ -167,7 +259,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   });
   function show(): void {
     if (!ctx.admin?.view.allowed) return;
-    tab = 'home'; period = 7; accountsLoaded = false;
+    tab = 'home'; period = 7; accountsLoaded = false; roomsTable = false; modes.clear();
     ctx.router.show(ADMIN_DEF.id); render(); refresh();
   }
   render();
