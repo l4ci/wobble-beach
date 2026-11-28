@@ -315,10 +315,11 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
 
   // --- Mode select ---
-  at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes'], ['mode-select']),
+  // #1439: the groups Allein, Zu zweit an einem Gerät and Online, the no-event order and the banner with the longest event name.
+  at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes', 'group-solo', 'group-local', 'group-online', 'no-event', 'banner-long-name'], ['mode-select', 'mode-select-two-player-locked', 'mode-select-event-long-name']),
   at(`${U}mode-select.ts`, 'control:button#m-sub-back', 'back button', ['all-modes'], ['mode-select']),
   at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament'], ['mode-select', 'mode-select-two-player-locked']),
-  // Online card (#1426): Quick-Match and Freund einladen under the tiles.
+  // Online card (#1426): Quick-Match and Freund einladen in the Online group.
   ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out', 'accounts-off'], ['online-card', 'online-card-signed-out', 'online-card-accounts-off'])),
   // Ranked and the leaderboard link (#1426 T2): signed in, signed out (Ranked opens sign-in); not rendered with accounts off.
   ...['control:button#oc-ranked', 'control:button#oc-leaderboard'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out'], ['online-card', 'online-card-signed-out'])),

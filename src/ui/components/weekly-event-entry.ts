@@ -12,6 +12,13 @@ export function eventRemaining(endsAt: number, now: number): string {
   return days ? t('event.remainingDays', { days, hours: hours % 24 }) : hours ? t('event.remainingHours', { hours, minutes: minutes % 60 }) : t('event.remainingMinutes', { minutes });
 }
 
+/** The banner's short form (#1439): only the largest unit, so the event name and the countdown share one 48 px line. The popup keeps the full sentence. */
+export function eventRemainingShort(endsAt: number, now: number): string {
+  const minutes = Math.max(1, Math.ceil((endsAt - now) / 60000));
+  const hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
+  return days ? t('event.bannerDays', { days }) : hours ? t('event.bannerHours', { hours }) : t('event.bannerMinutes', { minutes });
+}
+
 /**
  * The weekly event on the play screen (#1115): a wide banner that opens the event details as a popup. The popup holds the
  * rules, the bot difficulty, the status line and the start buttons. Shared by the mode screen and the catalog.
@@ -51,7 +58,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   function update(): void {
     write('[data-event-label]', t('event.title')); write('[data-event-name]', t(displayed.nameKey));
     write('[data-event-rules]', rules(displayed));
-    write('[data-event-countdown]', eventRemaining(displayed.endsAt, ports.now()));
+    write('[data-event-countdown]', eventRemainingShort(displayed.endsAt, ports.now()));
     const date = new Date(displayed.endsAt);
     write('[data-event-reset]', t('event.reset', { utc: date.toISOString().replace('T', ' ').slice(0, 16), local: date.toLocaleString(getLang(), { timeZoneName: 'short' }) }));
     write('[data-event-difficulty]', t('event.difficulty'));

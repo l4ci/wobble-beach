@@ -65,7 +65,8 @@ export const daMenu = {
   'menu.main.achievements': "Præstationer",
   // mode choice
   'menu.mode.title': "Hvordan vil du spille?",
-  'menu.mode.subtitle': "… eller lad være, hvis du har noget bedre at lave.",
+  'menu.mode.groupSolo': 'Alene',
+  'menu.mode.groupLocal': 'To på én enhed',
   'menu.mode.online': "Online",
   'menu.mode.bot': "Mod bot",
   'menu.mode.botSub': "Let · Mellem · Svær",

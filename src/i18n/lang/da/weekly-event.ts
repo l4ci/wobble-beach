@@ -5,6 +5,7 @@ export const daWeeklyEvent = {
   'event.name.jupiter': "Jupiter", 'event.name.moon': "Måne", 'event.name.mini': "Mini",
   'event.name.moon-huge': "Kæmpebold på Månen", 'event.name.slow-mini': "Mini i slowmotion", 'event.name.slow-jupiter': "Jupiter i slowmotion",
   'event.remainingDays': "{days} {days|dag|dage} og {hours} {hours|time|timer} tilbage", 'event.remainingHours': "{hours} {hours|time|timer} og {minutes} {minutes|minut|minutter} tilbage", 'event.remainingMinutes': "{minutes} {minutes|minut|minutter} tilbage",
+  'event.bannerDays': '{days} {days|dag|dage}', 'event.bannerHours': '{hours} t.', 'event.bannerMinutes': '{minutes} min.',
   'event.gravity': "Tyngdekraft: {value}×", 'event.ball': "Boldstørrelse: {value}×", 'event.speed': "Tempo: {value}×",
   'event.format': "1 sæt til 15 · 2 points forskel · højst 3 berøringer",
   'event.reset': "Skifter mandag kl. 00:00 UTC: {utc} UTC (lokal tid: {local})",

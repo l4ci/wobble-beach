@@ -82,7 +82,6 @@ export interface OnlineCardPorts {
 export interface OnlineCardHandle { readonly el: HTMLElement; render(): void }
 
 const HTML = `<span class="oc-art" aria-hidden="true">${modeIcon('online')}</span>
-  <h2 class="oc-title" id="oc-title" data-i18n="menu.online.title"></h2>
   <div class="oc-acts">
     <button type="button" class="btn primary" id="oc-quick" data-i18n="menu.online.quick"></button>
     <button type="button" class="btn primary" id="oc-ranked"></button>
@@ -92,7 +91,10 @@ const HTML = `<span class="oc-art" aria-hidden="true">${modeIcon('online')}</spa
   <button type="button" class="btn" id="oc-retry" data-i18n="menu.online.retry" hidden></button>
   <button type="button" class="oc-link" id="oc-leaderboard" data-i18n="menu.online.leaderboard"></button>`;
 
-/** The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Freund einladen opens the lobby, the link opens the leaderboard. */
+/**
+ * The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Freund einladen opens the lobby, the link opens the leaderboard.
+ * Its name is the heading `#oc-title` of the play screen's Online group (#1439), which the host renders above the card.
+ */
 export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts): OnlineCardHandle {
   const el = document.createElement('section');
   el.className = 'online-card'; el.setAttribute('aria-labelledby', 'oc-title');

@@ -12,6 +12,8 @@ import type { OnlineReach } from '../../../src/config/online-view';
 export class Node {
   id = ''; className = ''; hidden = false; disabled = false; title = ''; textContent = '';
   dataset: Record<string, string | undefined> = {};
+  /** Every other attribute, from the markup or `setAttribute` (role, aria-labelledby, …). */
+  private attrs = new Map<string, string>();
   style = {}; parent: Node | null = null; children: Node[] = [];
   private listeners: { type: string; fn: (e: unknown) => void; capture: boolean }[] = [];
   constructor(readonly tagName: string, private readonly doc: FakeDoc) {}
@@ -31,12 +33,13 @@ export class Node {
       node.id = attr('id') ?? ''; node.className = attr('class') ?? '';
       if (attr('data-mode')) node.dataset.mode = attr('data-mode');
       if (/\shidden(\s|$)/.test(m[3])) node.hidden = true;
+      for (const [, name, value] of m[3].matchAll(/\s([\w-]+)="([^"]*)"/g)) if (name !== 'id' && name !== 'class') node.attrs.set(name, value);
       stack[stack.length - 1].append(node);
       if (!m[3].trim().endsWith('/')) stack.push(node);
     }
   }
   append(...nodes: Node[]) { for (const n of nodes) { n.parent = this; this.children.push(n); this.doc.index(n); } }
-  prepend(n: Node) { this.append(n); }
+  prepend(n: Node) { this.append(n); this.children.unshift(this.children.pop()!); }
   private all(): Node[] { return this.children.flatMap(c => [c, ...c.all()]); }
   private matches(sel: string): boolean {
     return sel.split(',').map(s => s.trim()).some(s => {
@@ -60,7 +63,9 @@ export class Node {
     for (const n of path) for (const l of n.listeners) if (l.type === 'click' && !l.capture) l.fn({ target: this });
   }
   focus() { if (!this.closest('[hidden], [inert]')) this.doc.activeElement = this; }
-  setAttribute() {} removeAttribute() {} getAttribute() { return null; }
+  setAttribute(name: string, value: string) { this.attrs.set(name, String(value)); }
+  removeAttribute(name: string) { this.attrs.delete(name); }
+  getAttribute(name: string): string | null { return this.attrs.get(name) ?? null; }
   getBoundingClientRect() { return { left: 0, top: 0, right: 44, bottom: 44, width: 44, height: 44 }; }
   scrollIntoView() {}
 }
@@ -78,7 +83,7 @@ export const SIGNED_IN: PlayAccount = { enabled: true, session: { accountId: 'a1
 export const SIGNED_OUT: PlayAccount = { enabled: true, session: null };
 
 /** What the card reads of the online view; `ready: false` is an account lookup that has not settled yet. */
-export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: string; readonly ready?: boolean }
+export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: string; readonly ready?: boolean; readonly weeklyEvent?: boolean }
 
 /** The play screen (`m-sub`) with its Online card in the tree DOM, a router, keyboard-nav and spies on every action the card reaches. */
 export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions = {}) {
@@ -99,6 +104,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
     session: { mode: 'bot', tour: { players: [] } }, query: { online }, router, deviceEnv: () => env,
     actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach }, openLeaderboard },
     screens: { matchSetup: { render: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: statusRender, openFrom } },
+    ...(opts.weeklyEvent ? { weeklyEvent: {} } : {}),
     ...(account ? { account: { ready: opts.ready ?? true, view: account, open: signIn } } : {}),
   } as unknown as UiContext;
   const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);

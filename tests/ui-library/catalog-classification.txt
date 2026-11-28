@@ -96,6 +96,7 @@ board-hosts per-state-atom
 menu-brand per-state-atom
 menu-button per-state-atom
 mode-select composition
+mode-select-event-long-name composition
 mode-select-two-player-locked composition
 navigation-leave per-state-atom
 news composition

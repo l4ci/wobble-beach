@@ -152,11 +152,17 @@ const homeCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Mode select
-async function mountModes(fixture: FixtureContext, options: ServiceOptions, event = false): Promise<void> {
+/** The event week whose name is the longest in the current language, one minute after it starts: the longest name with the longest countdown. */
+function longestEventClock(): number {
+  const weeks = Array.from({ length: 6 }, (_, i) => weeklyEventAt(Date.parse('2026-11-12T12:00:00Z') + i * 604800000));
+  const longest = weeks.reduce((a, b) => t(b.nameKey).length > t(a.nameKey).length ? b : a);
+  return longest.startsAt + 60000;
+}
+async function mountModes(fixture: FixtureContext, options: ServiceOptions, event: false | 'default' | 'long-name' = false): Promise<void> {
   // The service model gives the Online card its online view and emitting online actions.
   const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
   if (event) {
-    const clock = Date.parse('2026-11-12T12:00:00Z');
+    const clock = event === 'long-name' ? longestEventClock() : Date.parse('2026-11-12T12:00:00Z');
     model.ctx.weeklyEvent = {
       now: () => clock, checkOnline: () => Promise.resolve(weeklyEventAt(clock)),
       startBot: (e, level) => fixture.emit({ name: 'event.bot', value: { event: e, level } }),
@@ -172,24 +178,39 @@ const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { fil
 const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
 const modeCases: LibraryCase[] = [
   {
-    ...decl('mode-select'), title: 'Mode select · event banner, tiles and Online card', group: 'Screens', description: `The play screen: weekly event banner, four icon tiles and the Online card, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then the groups Allein (Gegen Bot, Bot vs Bot), Zu zweit an einem Gerät (2 Spieler, Turnier) and Online (the Online card under the group heading), nothing scrolls at 390×844. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'],
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
     expectations: [
-      { state: 'all-modes', selector: '#m-sub .cards' },
+      { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-solo + #mg-local + #mg-online:last-child' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
-      { state: 'online-card', selector: '#m-sub .cards > .tiles + .online-card #oc-quick', role: 'button' },
+      { state: 'online-card', selector: '#mg-online > #oc-title + .online-card[aria-labelledby="oc-title"] #oc-quick', role: 'button' },
+      ...([['group-solo', 'mg-solo', 'mg-solo-title', 'menu.mode.groupSolo', ['bot', 'bots']], ['group-local', 'mg-local', 'mg-local-title', 'menu.mode.groupLocal', ['2p', 'tournament']]] as const).flatMap(([state, id, heading, key, modes]) => [
+        { state, selector: `#${id}[role="group"][aria-labelledby="${heading}"] > h2#${heading}.mode-group-title:first-child`, text: () => t(key) },
+        { state, selector: `#${id} > .tiles > .modebtn[data-mode="${modes[0]}"]:first-child + .modebtn[data-mode="${modes[1]}"]:last-child`, role: 'button' },
+      ]),
+      { state: 'group-online', selector: '#mg-online[role="group"][aria-labelledby="oc-title"] > h2#oc-title.mode-group-title:first-child', text: () => t('menu.online.title'), absent: '.online-card #oc-title' },
     ],
-    mount: fixture => mountModes(fixture, {}, true),
+    mount: fixture => mountModes(fixture, {}, 'default'),
+  },
+  {
+    ...decl('mode-select-event-long-name'), title: 'Mode select · banner with the longest event name', group: 'Screens', description: `The 48 px event banner with the longest event name of the current language and the longest countdown, name and countdown on one line, the badge on its edge. Pick Portrait 320×568 in the viewport control. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory with a fixture weekly event port set to the week of the longest name, one minute after its start.',
+    expectations: [
+      { state: 'banner-long-name', selector: '#weekly-event-toggle [data-event-name]', text: () => { const clock = longestEventClock(); return t(weeklyEventAt(clock).nameKey); } },
+      { state: 'banner-long-name', selector: '.weekly-event > .event-badge + #weekly-event-toggle [data-event-name] + [data-event-countdown]' },
+    ],
+    mount: fixture => mountModes(fixture, {}, 'long-name'),
   },
   {
     ...decl('online-card'), title: 'Online card · signed in', group: 'Screens', description: `The Online card under the mode tiles, signed in: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Bestenliste opens the leaderboard (emits leaderboard.open). ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
     expectations: [
-      { state: 'default', selector: '.online-card[aria-labelledby="oc-title"] #oc-title', text: () => t('menu.online.title') },
+      { state: 'default', selector: '#mg-online > #oc-title + .online-card[aria-labelledby="oc-title"]' },
+      { state: 'default', selector: '#mg-online > #oc-title', text: () => t('menu.online.title') },
       { state: 'default', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
       { state: 'default', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.ranked') },
       { state: 'default', selector: '.online-card #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
@@ -266,8 +287,8 @@ const modeCases: LibraryCase[] = [
   },
   {
     ...decl('mode-select-two-player-locked'), title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad. No weekly event port: the banner is hidden and the tiles fill the space.',
-    expectations: [{ state: '2p-locked', selector: 'button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'no-event', selector: '#m-sub .tiles', absent: '.weekly-event' }],
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad. No weekly event port: no banner; the Allein group heading comes first.',
+    expectations: [{ state: '2p-locked', selector: 'button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'no-event', selector: '#m-sub .cards > #mg-solo:first-child > #mg-solo-title:first-child', absent: '.weekly-event' }],
     mount: fixture => mountModes(fixture, { phone: true }),
   },
 ];

@@ -14,6 +14,7 @@ export const frWeeklyEvent = {
   "event.remainingDays": "Encore {days} {days|jour|jours} et {hours} {hours|heure|heures}",
   "event.remainingHours": "Encore {hours} {hours|heure|heures} et {minutes} {minutes|minute|minutes}",
   "event.remainingMinutes": "Encore {minutes} {minutes|minute|minutes}",
+  "event.bannerDays": "{days} {days|jour|jours}", "event.bannerHours": "{hours} h", "event.bannerMinutes": "{minutes} min",
   "event.gravity": "Gravité : {value}×",
   "event.ball": "Taille du ballon : {value}×",
   "event.speed": "Vitesse : {value}×",

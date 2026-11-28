@@ -41,8 +41,11 @@ for (const locale of ['de-DE', 'en-US']) {
   });
 }
 
+// #1439 Q3 (maintainer): below 667 px height the content may scroll. 320x568 then only has to keep every control
+// reachable by scroll, inside the width, with 44 px tiles and banner; the other sizes still show everything at once.
 for (const [width, height] of [[390, 844], [375, 667], [320, 568], [844, 390]] as const) {
-  test(`play screen at ${width}x${height}: banner, four tiles and the Online card fit, nothing scrolls @desktop @mobile`, async ({ page }) => {
+  const mayScroll = width === 320;
+  test(`play screen at ${width}x${height}: banner, three groups and the Online card ${mayScroll ? 'reachable by scroll' : 'fit, nothing scrolls'} @desktop @mobile`, async ({ page }) => {
     await page.addInitScript(preset => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     }, PRESETS.player);
@@ -55,19 +58,31 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [844, 390]] a
       const cards = root.querySelector<HTMLElement>('.cards')!;
       const boxes = [...root.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
       const back = root.querySelector('.back')!.getBoundingClientRect();
-      return { scrolls: cards.scrollHeight > cards.clientHeight + 1, count: boxes.length,
-        cut: boxes.some(b => b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > innerHeight), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom };
+      return { count: boxes.length, sideCut: boxes.some(b => b.left < 0 || b.right > innerWidth), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom,
+        smallTarget: [...root.querySelectorAll('.modebtn, #weekly-event-toggle')].some(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 44; }),
+        groups: [...cards.children].map(c => c.id || c.className) };
     });
-    expect(facts).toEqual({ scrolls: false, count: 6, cut: false, belowControls: true });
+    expect(facts).toEqual({ count: 6, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-solo', 'mg-local', 'mg-online'] });
     const geometry = await page.locator('#m-sub .cards').evaluate(cards => {
       const area = cards.getBoundingClientRect();
       const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
       return { viewportHeight: innerHeight, contentHeight: cards.scrollHeight, availableHeight: cards.clientHeight,
-        contentExtent: Math.max(...tiles.map(b => b.bottom)) - area.top,
+        contentExtent: Math.max(...tiles.map(b => b.bottom)) - area.top, scrolls: cards.scrollHeight > cards.clientHeight + 1,
         tilesNeedingScroll: tiles.filter(b => b.top < area.top - 1 || b.bottom > area.bottom + 1).length };
     });
     console.log('MODES #1096', `${width}x${height}`, JSON.stringify(geometry));
     expect(geometry.availableHeight, 'the content row remains usable').toBeGreaterThan(0);
-    expect(geometry.tilesNeedingScroll, 'all six entries are inside the scroll area at once').toBe(0);
+    if (!mayScroll) {
+      expect(geometry.scrolls, 'nothing scrolls').toBe(false);
+      expect(geometry.tilesNeedingScroll, 'all six entries are inside the scroll area at once').toBe(0);
+      return;
+    }
+    // Every control, scrolled into view, lies whole inside the scroll area.
+    const unreachable = await page.locator('#m-sub .cards').evaluate(cards => [...cards.querySelectorAll<HTMLElement>('button:not([hidden])')].filter(el => {
+      el.scrollIntoView({ block: 'nearest' });
+      const a = cards.getBoundingClientRect(), b = el.getBoundingClientRect();
+      return b.top < a.top - 1 || b.bottom > a.bottom + 1;
+    }).map(el => el.id || el.dataset.mode));
+    expect(unreachable, 'every control is reachable by scroll').toEqual([]);
   });
 }

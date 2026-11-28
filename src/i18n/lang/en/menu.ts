@@ -70,7 +70,8 @@ export const enMenu = {
 
   // mode select
   'menu.mode.title': 'Pick your game',
-  'menu.mode.subtitle': '… or not if you’ve got something better to do.',
+  'menu.mode.groupSolo': 'Solo',
+  'menu.mode.groupLocal': 'Two on one device',
   'menu.mode.online': 'Online',
   'menu.mode.bot': 'Vs Bot',
   'menu.mode.botSub': 'Easy · Medium · Hard',

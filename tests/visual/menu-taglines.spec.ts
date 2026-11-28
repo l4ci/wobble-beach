@@ -181,8 +181,10 @@ for (const [random, en, de] of [
     expect(await settledBox(page, '#m-playbig')).toEqual(playBefore);
     await page.click('#m-playbig');
     await settle(page);
-    await expect(page.locator('#m-mode-subtitle')).toHaveText('… or not if you’ve got something better to do.');
-    await readable(page, '#m-mode-subtitle');
+    // #1439: the joke subtitle is gone; the group headings name the modes instead, in the chosen language.
+    await expect(page.locator('#m-mode-subtitle')).toHaveCount(0);
+    await expect(page.locator('#mg-local-title')).toHaveText('Two on one device');
+    await readable(page, '#mg-local-title');
     const heading = await page.locator('#m-sub .screentitle').evaluate(el => {
       const range = document.createRange(); range.selectNodeContents(el);
       const r = range.getBoundingClientRect();
@@ -190,9 +192,9 @@ for (const [random, en, de] of [
       return { clear: r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom, title: r.toJSON(), back: b.toJSON() };
     });
     expect(heading.clear, JSON.stringify(heading)).toBe(true);
-    const subtitle = await page.locator('#m-mode-subtitle').boundingBox();
+    const title = await page.locator('#m-sub .mode-heading').boundingBox();
     const cards = await page.locator('#m-sub .cards').boundingBox();
-    expect(subtitle!.y + subtitle!.height).toBeLessThanOrEqual(cards!.y);
+    expect(title!.y + title!.height).toBeLessThanOrEqual(cards!.y);
     await page.click('#m-sub-back');
     await settle(page);
     await expect(tagline).toHaveText(en);
@@ -202,8 +204,8 @@ for (const [random, en, de] of [
     await closeSettings(page);
     await page.click('#m-playbig');
     await settle(page);
-    await expect(page.locator('#m-mode-subtitle')).toHaveText('… oder auch nicht, wenn du was Besseres vorhast.');
-    await readable(page, '#m-mode-subtitle');
+    await expect(page.locator('#mg-local-title')).toHaveText('Zu zweit an einem Gerät');
+    await readable(page, '#mg-local-title');
     await page.locator('.modebtn[data-mode="bot"]').click();
     await expect(page.locator('#m-play')).toBeVisible();
   });

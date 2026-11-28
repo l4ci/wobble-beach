@@ -14,6 +14,7 @@ export const esWeeklyEvent = {
   'event.remainingDays': 'Quedan {days} {days|día|días} y {hours} {hours|hora|horas}',
   'event.remainingHours': 'Quedan {hours} {hours|hora|horas} y {minutes} {minutes|minuto|minutos}',
   'event.remainingMinutes': '{minutes} {minutes|minuto restante|minutos restantes}',
+  'event.bannerDays': '{days} {days|día|días}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
   'event.gravity': 'Gravedad: {value}×',
   'event.ball': 'Tamaño del balón: {value}×',
   'event.speed': 'Velocidad: {value}×',
