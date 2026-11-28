@@ -14,7 +14,7 @@ export const caseDecls = [
   kase('online-status-views', 'quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'),
   kase('online-match-phases', 'idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'),
   kase('online-pause-remote', 'menu', 'focus', 'held', 'can-end'),
-  kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'ranked-rated'),
+  kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'match-lost', 'aborted', 'ranked-rated'),
   kase('rule-pills', 'none', 'turbo', 'best-of', 'custom'),
   kase('rating-change', 'gain', 'loss', 'first', 'provisional', 'pending', 'unrated', 'unknown'),
   kase('online-quick-bar', 'searching', 'found'),

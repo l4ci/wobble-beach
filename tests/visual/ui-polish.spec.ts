@@ -147,41 +147,27 @@ test('menu controls are 32px and nested surfaces follow their contents @desktop 
   }
 });
 
-test('repeat overlays settle within 150ms without overshoot; hero remains staged @desktop @mobile', async ({ page }) => {
-  // Reveal the actual mounted overlays to inspect their native animation before app rendering hides them again.
+test('the hero remains staged @desktop @mobile', async ({ page }) => {
+  // The pause, the result and the online end are boards since #1204 (T1, T6, T11) and open with the board host's transition
+  // (next test), not with .fly buttons; the hero keeps its staged entry.
   const animations = await page.evaluate(() => {
-    const results: { id: string; duration: number; delay: number; easing: string; frames: (string | number | null | undefined)[] }[] = [];
-    // The pause and the result are boards since #1204 (T1, T6) and open with the board host's transition, not .fly buttons.
-    for (const id of ['online-end', 'm-brand']) {
-      const root = document.getElementById(id)!;
-      root.hidden = false;
-      for (const el of root.querySelectorAll('.plist .fly, .menu-brand.fly')) {
-        const s = getComputedStyle(el);
-        const a = el.getAnimations()[0], timing = a?.effect?.getTiming();
-        results.push({ id, duration: Number(timing?.duration ?? parseFloat(s.animationDuration) * 1000),
-          delay: Number(timing?.delay ?? parseFloat(s.animationDelay) * 1000), easing: s.animationTimingFunction,
-          frames: a?.effect instanceof KeyframeEffect ? a.effect.getKeyframes().map(f => f.transform) : [] });
-      }
+    const results: { duration: number }[] = [];
+    const root = document.getElementById('m-brand')!;
+    root.hidden = false;
+    for (const el of root.querySelectorAll('.menu-brand.fly')) {
+      const s = getComputedStyle(el), timing = el.getAnimations()[0]?.effect?.getTiming();
+      results.push({ duration: Number(timing?.duration ?? parseFloat(s.animationDuration) * 1000) });
     }
     return results;
   });
-  for (const id of ['online-end']) {
-    const buttons = animations.filter(a => a.id === id);
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const a of buttons) {
-      expect.soft(a.duration + a.delay).toBeLessThanOrEqual(150);
-      expect.soft(a.easing).toBe('ease-out');
-      expect.soft(a.frames.every(f => !String(f).includes('scale'))).toBe(true);
-    }
-  }
-  expect(animations.find(a => a.id === 'm-brand')!.duration).toBe(500);
+  expect(animations[0]!.duration).toBe(500);
 });
 
-test('the result board opens with the shared board transition at the panel token @desktop @mobile', async ({ page }) => {
-  // #1204 T6: the result is a board on the game overlay host. The host dims in and the board fades and lifts in, all at
+for (const id of ['gameover', 'online-end']) test(`the ${id === 'gameover' ? 'result' : 'online end'} board opens with the shared board transition at the panel token @desktop @mobile`, async ({ page }) => {
+  // #1204 T6, T11: the result and the online end are boards on the game overlay host. The host dims in and the board fades and lifts in, all at
   // --motion-panel (the same rule as every menu card and the pause, base.css). The lift scales from .96 to 1.
-  const opening = await page.evaluate(() => {
-    const host = document.getElementById('gameover')!;
+  const opening = await page.evaluate(hostId => {
+    const host = document.getElementById(hostId)!;
     host.hidden = false;
     const raw = getComputedStyle(document.documentElement).getPropertyValue('--motion-panel').trim();
     const token = raw.endsWith('ms') ? parseFloat(raw) : parseFloat(raw) * 1000;   // the browser may serialise 200ms as 0.2s
@@ -192,7 +178,7 @@ test('the result board opens with the shared board transition at the panel token
         scale: effect.getKeyframes().map(f => (f as Record<string, unknown>).scale ?? null), transform: effect.getKeyframes().map(f => f.transform ?? null) };
     });
     return { token, host: read(host), board: read(host.querySelector('.board')!) };
-  });
+  }, id);
   expect(opening.token).toBe(200);
   expect(opening.host.map(a => a.name)).toEqual(['dim-in']);
   expect(opening.board.map(a => a.name).sort()).toEqual(['panel-fade', 'panel-lift']);

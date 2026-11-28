@@ -61,6 +61,8 @@ export interface OnlineView {
   /** The agreed AFK end (winner and score, or why none); null for any other ending. */
   readonly afkEnd?: OnlineAfkEnd | null;
   readonly departureEnd?: Readonly<{ winner: 0 | 1; sets: readonly [number, number]; score: readonly [number, number] }> | null;
+  /** The winner of a pause forfeit ("end and win", or the other side's pause ran out); null for any other ending. */
+  readonly forfeitWinner?: 0 | 1 | null;
   /** The rating step of a ranked match, once its ticket closed; null before (and in unranked matches). */
   readonly rating?: OnlineRating | null;
   readonly connectionAlive: boolean;
