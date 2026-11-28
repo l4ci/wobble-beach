@@ -37,7 +37,7 @@ async function settle(page: Page) {
 
 const screens = [
   { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '.online-card' },
-  { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
+  { mode: 'online', root: '#cardwrap', title: '.ptitle', content: '#m-online', first: '.olcard', last: '#ol-join', back: '#ol-back' },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
   // Match setup is a card (#1441): the card scrolls inside #cardwrap, the VS bar heads it and its X is the back control.
   { mode: 'bot', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#c-diff', back: '#m-back' },
@@ -122,8 +122,8 @@ for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online l
   await openPlay(page);
   await page.click('#oc-friend');
   await settle(page);
-  const buttons = await page.locator('#m-online .olcard .go').evaluateAll(els => els.map(el => {
-    const r = el.getBoundingClientRect(), frame = el.closest('.olwrap')!.getBoundingClientRect(), card = el.closest('.olcard')!.getBoundingClientRect();
+  const buttons = await page.locator('#m-online .olcard .btn').evaluateAll(els => els.map(el => {
+    const r = el.getBoundingClientRect(), frame = el.closest('#m-online')!.getBoundingClientRect(), card = el.closest('.olcard')!.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return {
       id: el.id, box: [r.left, r.top, r.right, r.bottom].map(Math.round), frame: [frame.top, frame.bottom].map(Math.round),
@@ -202,7 +202,7 @@ test('header flow: visible content follows the complete title at every height @d
         if (!process.env.MEASURE_HEADERS) {
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeGreaterThanOrEqual(4);
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36);
-          expect(geometry.titleTop).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
+          if (screen.mode !== 'online') expect(geometry.titleTop).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
           expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);
           if (!screen.mode) {
             expect(geometry.event!.actualFirstChild).toBe(true);

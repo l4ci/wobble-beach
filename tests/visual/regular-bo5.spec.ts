@@ -6,7 +6,7 @@ import { playwrightPorts } from '../support/playwright-ports';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { dismissFullscreenOffer, openPlay } from './menu-entry';
+import { dismissFullscreenOffer, openPlay, pickSetupInput } from './menu-entry';
 
 async function fits(locator: Locator): Promise<void> {
   await locator.scrollIntoViewIfNeeded();
@@ -37,6 +37,12 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
     if (id === 't-sets') { await page.click('#m-back'); await page.click('.modebtn[data-mode="tournament"]'); }
     if (id === 'ol-sets') { await page.click('#t-back'); await page.click('#oc-friend'); }
     const picker = page.locator(`#${id}`);
+    if (id === 'ol-sets') {
+      await expect(picker.getByRole('option', { includeHidden: true })).toHaveText([lang === 'de' ? '1 Satz' : '1 set', 'Best of 3', 'Best of 5']);
+      await pickSetupInput(picker, /^Best of 5$/);
+      await fits(picker.getByRole('combobox'));
+      continue;
+    }
     if (id === 't-sets') {
       const combo = picker.getByRole('combobox');
       await combo.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
@@ -57,9 +63,9 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
   }
   // The regular and Custom drafts remain separate, including while toggling back.
   await page.locator('#ol-rules button').nth(1).click();
-  await expect(page.locator('#ol-custom .row').nth(1).locator('.on')).toHaveText(lang === 'de' ? '1 Satz' : '1 set');
+  await expect(page.locator('#ol-custom .row').nth(1).locator('.dd-val')).toHaveText(lang === 'de' ? '1 Satz' : '1 set');
   await page.locator('#ol-rules button').first().click();
-  await expect(page.locator('#ol-sets .on')).toHaveText('Best of 5');
+  await expect(page.locator('#ol-sets .dd-val')).toHaveText('Best of 5');
   await page.reload();
   await expect(page.locator('#m-online')).toBeVisible();
   await expect(page).toHaveURL(/#\/play\/online$/);

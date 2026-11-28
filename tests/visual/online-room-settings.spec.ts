@@ -1,3 +1,4 @@
+import { pickSetupInput } from './menu-entry';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 
@@ -24,19 +25,20 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     });
     expect(order).toEqual({ afterHeading: true, beforeSpeed: true });
     await page.locator('#ol-speed button').last().click();
-    await page.locator('#ol-sets').getByRole('button', { name: `Best of ${format}`, exact: true }).click();
+    await pickSetupInput(page.locator('#ol-sets'), new RegExp(`^Best of ${format}$`));
     await selector.scrollIntoViewIfNeeded();
-    const position = await selector.boundingBox();
+    const position = (await selector.boundingBox())!.y - (await page.locator('#ol-create-card').boundingBox())!.y;
     await custom.focus();
     await page.keyboard.press('Enter');
     await expect(custom).toBeFocused();
     await expect(page.locator('#ol-speed').locator('..')).toBeHidden();
     await expect(page.locator('#ol-sets').locator('..')).toBeHidden();
     await expect(custom).toHaveAttribute('aria-pressed', 'true');
-    expect((await selector.boundingBox())!.y).toBeCloseTo(position!.y, 0);
+    // The shared board recentres when its content grows; the mode row keeps its position inside the create card.
+    expect((await selector.boundingBox())!.y - (await page.locator('#ol-create-card').boundingBox())!.y).toBeCloseTo(position, 0);
     await expect(page.locator('#ol-rewards')).toHaveCount(0);
     const points = page.locator('#ol-custom .row').nth(2);
-    await points.locator('button').first().click();
+    await pickSetupInput(points, /^(bis|to) 5$/);
     await standard.focus();
     await page.keyboard.press('Enter');
     await expect(standard).toBeFocused();
@@ -45,10 +47,10 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     const turbo = page.locator('#ol-speed .on');
     await expect(turbo).toHaveText(lang === 'de' ? 'Turbo · bis 10' : 'Turbo · to 10');
     await expect(turbo.locator('[data-icon="achievement:bolt"] svg')).toHaveAttribute('aria-hidden', 'true');
-    await expect(page.locator('#ol-sets .on')).toHaveText(`Best of ${format}`);
+    await expect(page.locator('#ol-sets .dd-val')).toHaveText(`Best of ${format}`);
     await custom.focus();
     await page.keyboard.press('Enter');
-    await expect(points.locator('.on')).toHaveText(lang === 'de' ? 'bis 5' : 'to 5');
+    await expect(points.locator('.dd-val')).toHaveText(lang === 'de' ? 'bis 5' : 'to 5');
     for (const control of [selector]) {
       await control.scrollIntoViewIfNeeded();
       const box = (await control.boundingBox())!;
