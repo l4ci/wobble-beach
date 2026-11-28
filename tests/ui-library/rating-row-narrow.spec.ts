@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // #1456: the online-end case at the phone presets. The verify run ends in ranked-rated, the last state; the rating row then sits
-// in the frame with the production CSS, under the score, inside the frame with a side margin, and its text fits the box.
+// in the frame with the production CSS, in the end board's body (#1624) under the score, with a side margin, and its text fits the box.
 for (const locale of ['de', 'en']) for (const viewport of ['320x568', '375x667', '390x844']) {
   test(`online-end ranked-rated (${locale}) keeps the rating row inside a ${viewport} phone`, async ({ page }) => {
     await page.goto(`/tools/ui-library/index.html?case=online-end&locale=${locale}&viewport=${viewport}`);
@@ -13,7 +13,7 @@ for (const locale of ['de', 'en']) for (const viewport of ['320x568', '375x667',
     });
     const width = Number(viewport.split('x')[0]);
     expect(m.page).toBe(width);
-    expect(m.position, 'the phone placement under the score').toBe('absolute');
+    expect(m.position, 'a row in the board body, not placed over the court (#1624)').toBe('static');
     expect(m.left).toBeGreaterThanOrEqual(8);
     expect(m.right).toBeLessThanOrEqual(width - 8);
     expect(m.overflow).toBe(false);

@@ -18,9 +18,11 @@ it('shows the current full event rules for explicit post-expiry rematch consent'
   const next = weeklyEventAt(event.endsAt);
   const model = endModel('online', view(), event.endsAt);
   expect(model.rematchLabel).toBe('Play new event');
-  expect(model.note).toContain(t(next.nameKey));
-  expect(model.note).toContain('15');
-  expect(model.note).toContain(String(next.rules.gravity));
+  // Since #1624 the event's name and full rules sit in their own row of the board (rule pills), not in the note line.
+  expect(model.event?.name).toBe(t(next.nameKey));
+  const rules = model.event?.rules.join(' · ') ?? '';
+  expect(rules).toContain('15');
+  expect(rules).toContain(String(next.rules.gravity));
 });
 it('keeps ordinary and running captured-event names stable across rollover', () => {
   expect(endModel('online', view(), event.endsAt - 1).rematchLabel).toBe('Rematch');

@@ -27,6 +27,8 @@ export interface ServiceOptions extends Omit<ScreenOptions, 'account' | 'admin'>
   sessionMode?: 'online' | 'bot';
   length?: number;
   eventClock?: number;
+  /** The simulation's phase (`query.phase`): `over` for a match played out on the court, whose winner the online end names. */
+  matchPhase?: string;
   /** What the own-rating read answers (the Ranked search line); default a settled rating of 1012. */
   rating?: RatingRead;
 }
@@ -147,6 +149,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   const online = onlineView(options.online);
   (ctx.query as { online: OnlineView }).online = online;
   if (options.sessionMode) ctx.session.mode = options.sessionMode;
+  if (options.matchPhase) (ctx.query as { phase: string }).phase = options.matchPhase;
   let rerender = (): void => {};
   const action = (name: string, effect?: () => void) => (...args: unknown[]): void => { emit(name, args.length > 1 ? args : args[0]); effect?.(); rerender(); };
   // The Settings fixture's `online` port is a throwing Proxy; replace it rather than assign into it.

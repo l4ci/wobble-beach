@@ -1,15 +1,17 @@
-/* Rating change of a ranked end screen (src/ui/components/rating-change.ts): one box, so a restyle only touches this file. */
-.rating{pointer-events:none;background:rgba(255,255,255,.9);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-weight:700;color:var(--ink);max-width:min(440px,90vw);text-align:center}
+/* Rating change of a ranked end screen (src/ui/components/rating-change.ts): one box, so a restyle only touches this file.
+   A row of the online end board under the ribbon (#1204 T11, mockup I): label, old and new value, the delta pill. */
+.rating{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 var(--space-3);padding:8px 12px;border:3px solid var(--ink);border-radius:14px;background:#fff;font-family:Fredoka,system-ui,sans-serif;font-weight:700;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
 .rating[hidden]{display:none}
-.rating .rv{font-variant-numeric:tabular-nums}
-.rating .rl{margin-right:2px}
+.rating .rv{font:400 24px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+/* `.rl` is also the form row label (controls.css): the row keeps its own plain label, never the display type or its 110px column. */
+.rating .rl{flex:0 1 auto;min-width:0;margin-right:2px;font:700 16px/1.25 Fredoka,system-ui,sans-serif;letter-spacing:0}
 .rating .delta{display:inline-block;margin-left:4px;padding:1px 9px;border-radius:999px;background:var(--ok-fill);color:var(--ink);font-variant-numeric:tabular-nums}
 .rating .delta.neg{background:var(--danger-text);color:#fff}
 .rating .delta.even{background:var(--panel-shade);color:var(--ink)}
 /* The provisional "?" mark uses the one shared .lb-prov rule in screens/leaderboard.css. */
-/* #1456: on a portrait phone the bottom stack has no room for the row below the painted stats lines (320 px wide: stats, row and two
-   buttons do not fit). The row moves to the empty sky under the score and names; the canvas scales with the width there, so vw holds
-   for the top. The width comes from the 16px insets, not from vw: the row never leaves its box, and a long text wraps evenly. */
-@media (max-width:600px) and (orientation:portrait){
-  #online-end .rating{position:absolute;top:calc(max(0px,env(safe-area-inset-top)) + 25vw + 24px);left:16px;right:16px;margin:0 auto;width:fit-content;max-width:440px;box-sizing:border-box;text-wrap:balance}
+/* A phone in portrait (#1624): the label takes its own line, so the numbers and the delta stay together on one line in every
+   language instead of breaking the row at a random point. */
+@container app-viewport (max-width:480px){
+  .rating{gap:2px 10px;padding-inline:8px}
+  .rating .rl{flex-basis:100%}
 }
