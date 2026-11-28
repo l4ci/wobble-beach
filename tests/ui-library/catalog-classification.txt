@@ -117,6 +117,7 @@ online-end composition
 online-end-afk composition
 online-end-departure composition
 online-end-ranked composition
+online-end-reasons composition
 online-event-bar composition
 online-event-end composition
 online-event-end-expired composition

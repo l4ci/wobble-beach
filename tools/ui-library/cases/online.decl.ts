@@ -22,6 +22,7 @@ export const caseDecls = [
   kase('online-turn-unavailable', 'relay-unavailable'),
   kase('online-end-ranked', 'ranked-again'),
   kase('online-end-departure', 'departure-win', 'departure-loss'),
-  kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous')
+  kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'),
+  kase('online-end-reasons', 'over', 'desync', 'disconnected', 'abandoned', 'left', 'scoreless', 'simultaneous', 'forfeit', 'afk')
 ];
 export const decl = caseDeclaration(caseDecls);

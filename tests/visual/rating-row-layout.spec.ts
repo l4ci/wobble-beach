@@ -50,7 +50,8 @@ for (const [lang, game] of Object.entries(GAME)) for (const [width, height] of W
           const row = document.querySelector<HTMLElement>('#oe-rating')!;
           const lines = [...document.querySelectorAll<HTMLElement>('#online-end :is(.go-score, .go-stats > span, #oe-note, .award)')].filter(shown)
             .map(el => ({ text: el.textContent ?? '', ...box(el) }));
-          return { lines, row: box(row), rowShown: !row.hidden, text: row.textContent, font: getComputedStyle(row).fontFamily,
+          const stats = document.querySelector('#online-end .go-stats')!, foot = document.querySelector('#online-end .board-foot')!;
+          return { lines, row: box(row), stats: box(stats), foot: box(foot), position: getComputedStyle(row).position, rowShown: !row.hidden, text: row.textContent, font: getComputedStyle(row).fontFamily,
             page: document.documentElement.clientWidth, inner: innerWidth, overflow: row.scrollWidth > row.clientWidth,
             buttons: [...document.querySelectorAll<HTMLElement>('button')].filter(shown).map(box) };
         });
@@ -60,6 +61,10 @@ for (const [lang, game] of Object.entries(GAME)) for (const [width, height] of W
         expect(m.page, `${at}: the page is as wide as the screen`).toBe(width);
         expect(m.lines.filter(l => stats.some(s => l.text.startsWith(s))), `${at}: the board repeats both stats lines`).toHaveLength(2);
         expect(m.buttons.length, `${at}: Nochmal Ranked, Verlassen and the header buttons`).toBeGreaterThanOrEqual(3);
+        // In-flow siblings never overlap, so the order is what can fail: the row is static, under the repeated stats, above the footer.
+        expect(m.position, `${at}: a row in the board body`).toBe('static');
+        expect(m.row.top, `${at}: under the stats line`).toBeGreaterThanOrEqual(m.stats.bottom);
+        expect(m.row.bottom, `${at}: above the footer`).toBeLessThanOrEqual(m.foot.top);
         for (const line of m.lines) expect(overlaps(m.row, line), `${at}: row ${JSON.stringify(m.row)} covers "${line.text}" ${JSON.stringify(line)}`).toBe(false);
         for (const button of m.buttons) expect(overlaps(m.row, button), `${at}: row covers a button`).toBe(false);
         expect(m.row.left, `${at}: side margin`).toBeGreaterThanOrEqual(GUTTER);
@@ -74,7 +79,7 @@ for (const [lang, game] of Object.entries(GAME)) for (const [width, height] of W
 
 // AC-3: desktop and landscape keep the row in the flow, above the awards (the #1424 layout; the board body since #1624).
 for (const [width, height] of [[1280, 800], [844, 390], [640, 360]] as const) {
-  test(`ranked end: the rating row stays in the bottom stack at ${width}x${height} @desktop`, async ({ browser }, info) => {
+  test(`ranked end: the rating row stays in the board body above the awards at ${width}x${height} @desktop`, async ({ browser }, info) => {
     const scenario = SCENARIOS.find(s => s.name === 'online-end-ranked')!;
     const { context, page } = await openScenario(browser, info, scenario, buildUrl(scenario), { viewport: { width, height } });
     try {

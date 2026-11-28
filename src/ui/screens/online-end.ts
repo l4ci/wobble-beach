@@ -36,21 +36,27 @@ function afkNote(v: OnlineView): string {
 }
 
 /**
- * Who won, from the end's own record: a departure, an agreed AFK end or a pause forfeit name their winner; a match played out on
- * the court (`courtWinner`, the side with more sets once the simulation is `over`) has one too. Anything else (a lost link, a
- * scoreless abort, an unscored AFK end) counts for nobody.
+ * The court winner counts only for a session that ended `over`: the deciding checkpoint was verified and the result recorded. The
+ * simulation reaches `over` earlier; a desync, a lost link or an abandon in that window drops the result (#1652 review).
+ */
+export const settledCourtWinner = (v: OnlineView, courtWinner: 0 | 1 | null): 0 | 1 | null => v.endReason === 'over' ? courtWinner : null;
+
+/**
+ * Who won, from the end's own record: a departure, an agreed AFK end or a pause forfeit name their winner; a match played out and
+ * settled on the court (`settledCourtWinner`) has one too. Anything else (a lost link, a desync, a scoreless abort, an unscored
+ * AFK end) counts for nobody.
  */
 export function endResult(v: OnlineView, courtWinner: 0 | 1 | null): OnlineEndResult {
   const winner = v.departureEnd ? v.departureEnd.winner
     : v.afkEnd ? (v.afkEnd.kind === 'scored' ? v.afkEnd.winner : null)
-    : v.forfeitWinner ?? courtWinner;
+    : v.forfeitWinner ?? settledCourtWinner(v, courtWinner);
   return winner === null ? 'void' : winner === v.side ? 'win' : 'loss';
 }
 
 /**
  * The end-of-match overlay of an online match: after our ask the button waits, after the other side left it is locked.
  * `rankedReady`: a new ranked search can start (`rankedStart` is `search`); after a ranked match it turns the locked Rematch into Nochmal Ranked.
- * `courtWinner`: the side that won on the court, null when the match did not play out (see `endResult`).
+ * `courtWinner`: the side with more sets once the simulation is `over`, null before; it counts only for a settled end (`endResult`).
  */
 export function endModel(mode: string, v: OnlineView, now?: number, rankedReady = false, courtWinner: 0 | 1 | null = null): OnlineEndModel {
   const model = ordinaryEndModel(mode, v, rankedReady, endResult(v, courtWinner));
@@ -143,7 +149,8 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     shownPlaylist = m.playlist ?? null;
     if (m.title !== shownTitle) { shownTitle = m.title; setBoardTitle(el, m.title); }
     // The board covers the painted score and stats lines of the court, so a match played out repeats them (as the result board).
-    const played = courtWinner() !== null && !ctx.query.online.departureEnd && !ctx.query.online.afkEnd && ctx.query.online.forfeitWinner == null;
+    const online = ctx.query.online;
+    const played = settledCourtWinner(online, courtWinner()) !== null && !online.departureEnd && !online.afkEnd && online.forfeitWinner == null;
     const scoreKey = played ? JSON.stringify([ctx.query.matchScore.sets, ctx.query.matchScore.setScores, ctx.query.matchScore.stats, getLang()]) : '';
     if (scoreKey !== shownScore) {
       shownScore = scoreKey;
@@ -158,7 +165,6 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
       eventRules.innerHTML = m.event ? rulePills(m.event.rules.map(label => ({ label }))) : '';
     }
     presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
-    const online = ctx.query.online;
     renderRatingChange(rating, ratingRowModel(online.conn.policy.rated, online.rating));
     if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
     if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;

@@ -34,6 +34,11 @@ export type OnlineRating =
   | Readonly<{ kind: 'rated'; before: number | null; after: number; provisional: boolean }>
   | Readonly<{ kind: 'unrated' }>
   | Readonly<{ kind: 'unknown' }>;
+/**
+ * Why the session ended (`game/state.ts` `OnlineEnd`): `over` only once the deciding checkpoint is verified on both sides and the
+ * result is recorded; every other reason drops the held result, even when the simulation already reached `over`.
+ */
+export type OnlineEndReason = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'afk' | 'desync' | 'abandoned' | 'disconnected' | 'left';
 export interface OnlineView {
   /** Whether the online server can be reached, as the client last saw it (`app/online-reach.ts`). Not match state: no reset clears it. */
   readonly reach: OnlineReach;
@@ -63,6 +68,8 @@ export interface OnlineView {
   readonly departureEnd?: Readonly<{ winner: 0 | 1; sets: readonly [number, number]; score: readonly [number, number] }> | null;
   /** The winner of a pause forfeit ("end and win", or the other side's pause ran out); null for any other ending. */
   readonly forfeitWinner?: 0 | 1 | null;
+  /** Why the session ended; null while it runs. */
+  readonly endReason?: OnlineEndReason | null;
   /** The rating step of a ranked match, once its ticket closed; null before (and in unranked matches). */
   readonly rating?: OnlineRating | null;
   readonly connectionAlive: boolean;

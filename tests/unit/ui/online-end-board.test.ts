@@ -20,9 +20,15 @@ describe('endModel: the result in the ribbon', () => {
   const result = (v: OnlineView, court: 0 | 1 | null = null) => endModel('online', v, undefined, false, court).result;
 
   it('a match played out on the court: the side with more sets is ours or not', () => {
-    expect(result(view(), 0)).toBe('win');
-    expect(result(view(), 1)).toBe('loss');
-    expect(result(view({ side: 1 }), 1)).toBe('win');
+    expect(result(view({ endReason: 'over' }), 0)).toBe('win');
+    expect(result(view({ endReason: 'over' }), 1)).toBe('loss');
+    expect(result(view({ side: 1, endReason: 'over' }), 1)).toBe('win');
+  });
+
+  // Review of #1652: the simulation reaches `over` before the checkpoint is verified; a desync or a lost link in that window ends
+  // the session with another reason and drops the held result, so nothing is recorded or rated. The court winner does not count.
+  it('a court result that never settled counts for nobody: desync, P2P disconnect, abandon', () => {
+    for (const endReason of ['desync', 'disconnected', 'abandoned'] as const) expect(result(view({ endReason }), 0), endReason).toBe('void');
   });
 
   it('a departure, an agreed AFK end or a pause forfeit name their own winner', () => {
@@ -41,37 +47,44 @@ describe('endModel: the result in the ribbon', () => {
   });
 
   it('names the result in the ribbon text', () => {
-    expect(endModel('online', view(), undefined, false, 0).title).toBe('Sieg!');
-    expect(endModel('online', view(), undefined, false, 1).title).toBe('Niederlage');
+    expect(endModel('online', view({ endReason: 'over' }), undefined, false, 0).title).toBe('Sieg!');
+    expect(endModel('online', view({ endReason: 'over' }), undefined, false, 1).title).toBe('Niederlage');
     expect(endModel('online', view()).title).toBe('Ungewertet');
-    try { setLang('en'); expect(endModel('online', view(), undefined, false, 0).title).toBe('Victory!'); } finally { setLang('de'); }
+    try { setLang('en'); expect(endModel('online', view({ endReason: 'over' }), undefined, false, 0).title).toBe('Victory!'); } finally { setLang('de'); }
   });
 });
 
 function mount(online: OnlineView, phase: string, sets: [number, number]) {
-  const node = () => ({ hidden: false, disabled: false, textContent: '', innerHTML: '', dataset: {} as Record<string, string>, classList: { toggle: vi.fn() }, addEventListener: vi.fn(), removeAttribute: vi.fn(), replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn() });
+  const node = () => ({ hidden: true, disabled: false, textContent: '', innerHTML: '', dataset: {} as Record<string, string>, classList: { toggle: vi.fn() }, addEventListener: vi.fn(), removeAttribute: vi.fn(), replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn() });
   const nodes: Record<string, ReturnType<typeof node>> = {};
   const element = { hidden: true, classList: { toggle: vi.fn(), contains: () => false }, querySelectorAll: () => [], querySelector: (selector: string) => (nodes[selector] ??= node()) };
   vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
   const score = { sets, setScores: [[15, 11]], stats: { longest: 4, smashes: [1, 0], faults: [0, 2] } };
   const ctx = { session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online, phase, matchScore: score }, actions: { online: { rematch: vi.fn() } } } as unknown as UiContext;
   const screen = mountOnlineEnd(ctx);
-  return { screen, title: () => nodes['.board > .ptitle > h1']?.textContent };
+  return { screen, title: () => nodes['.board > .ptitle > h1']?.textContent, node: (selector: string) => element.querySelector(selector) };
 }
 
 describe('the online end board', () => {
   it('a won ranked match reads Sieg! in the ribbon', () => {
-    const m = mount(view({}, { policy: RANKED }), 'over', [1, 0]);
+    const m = mount(view({ endReason: 'over' }, { policy: RANKED }), 'over', [1, 0]);
     m.screen.render();
     expect(m.title()).toBe('Sieg!');
   });
 
   it('a lost match reads Niederlage, an abort Ungewertet', () => {
-    const lost = mount(view(), 'over', [0, 1]);
+    const lost = mount(view({ endReason: 'over' }), 'over', [0, 1]);
     lost.screen.render();
     expect(lost.title()).toBe('Niederlage');
     const aborted = mount(view({ connectionAlive: false }, { error: 'closed' }), 'play', [1, 0]);
     aborted.screen.render();
     expect(aborted.title()).toBe('Ungewertet');
+  });
+
+  it('a desync after the simulation reached over reads Ungewertet and shows no set score', () => {
+    const m = mount(view({ endReason: 'desync', message: 'Die Spielstände weichen ab (Tick 900). Das Match wurde beendet.' }, { policy: RANKED }), 'over', [1, 0]);
+    m.screen.render();
+    expect(m.title()).toBe('Ungewertet');
+    expect(m.node('.go-score').hidden).toBe(true);
   });
 });
