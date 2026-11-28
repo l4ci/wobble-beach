@@ -382,3 +382,28 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
   await frame.locator('#ol-create').click();
   await event(page, /online.host:.*"setsMode":5.*"on":true.*"points":5/);
 });
+
+// #1622 look: the rule dropdowns form one column (same left edge and width) and each sits on its label's line.
+for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {
+  test(`online-lobby: rule dropdowns share one column beside their labels (${locale} ${viewport})`, async ({ page }) => {
+    const frame = await openCase(page, 'online-lobby', `${pristine}&locale=${locale}&viewport=${viewport}`);
+    await frame.locator('#ol-rules button').last().click();
+    await expect(frame.locator('#ol-custom')).toBeVisible();
+    const rows = await frame.locator('#ol-create-card .row:not([hidden])').evaluateAll(els => els.flatMap(row => {
+      const box = row.querySelector('[role="combobox"]');
+      if (!box) return [];
+      const label = row.querySelector('.rl')!.getBoundingClientRect(), control = box.getBoundingClientRect();
+      return [{ label: row.querySelector('.rl')!.textContent, labelRight: label.right, labelTop: label.top, labelBottom: label.bottom,
+        left: control.left, width: control.width, top: control.top, bottom: control.bottom }];
+    }));
+    console.log('LOBBY-DROPDOWNS', locale, viewport, JSON.stringify(rows.map(r => ({ label: r.label, left: r.left, width: r.width }))));
+    expect(rows.map(r => r.label)).toHaveLength(6);
+    for (const row of rows) {
+      const at = `${locale} ${viewport} ${row.label}`;
+      expect(row.left, `${at} left edge`).toBeCloseTo(rows[0].left, 0);
+      expect(row.width, `${at} width`).toBeCloseTo(rows[0].width, 0);
+      expect(row.left, `${at} after its label`).toBeGreaterThan(row.labelRight);
+      expect(row.top < row.labelBottom && row.labelTop < row.bottom, `${at} shares the label's line`).toBe(true);
+    }
+  });
+}

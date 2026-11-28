@@ -17,9 +17,17 @@
   #m-online .rl{min-width:0;font:700 16px/1.25 Fredoka,system-ui,sans-serif;letter-spacing:0}
   #m-online #ol-speed .chip{padding-inline:var(--space-2)}
   #m-online .ol-choice{min-width:0;max-width:100%;display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
-  #m-online #ol-custom{display:flex;flex-direction:column;gap:var(--space-2)}
+  /* Rule rows with a dropdown share one label column (as wide as the longest label) and one dropdown column; chip rows span both and keep their wrap. */
+  #m-online #ol-create-card{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:var(--space-3);align-content:start}
+  #m-online :is(#ol-create-card,#ol-custom) > *{grid-column:1/-1}
+  #m-online #ol-custom{display:grid;grid-template-columns:subgrid;row-gap:var(--space-2)}
+  #m-online .row:not([hidden]):has(> :is(#ol-sets,.ol-choice) > .dd){display:grid;grid-template-columns:subgrid;column-gap:var(--space-3)}
+  #m-online .row:has(> :is(#ol-sets,.ol-choice) > .dd) > .rl{white-space:nowrap}
+  #m-online :is(#ol-sets,.ol-choice):has(> .dd){display:block;min-width:0}
+  #m-online :is(#ol-sets,.ol-choice) > .dd{display:block;width:min(180px,100%)}
+  #m-online :is(#ol-sets,.ol-choice) .dd-btn{width:100%}
   #m-online #ol-custom[hidden]{display:none}
-  #m-online .btn.primary{align-self:flex-start;background:linear-gradient(#fff09a,var(--sun))}
+  #m-online .btn.primary{align-self:flex-start;justify-self:start;background:linear-gradient(#fff09a,var(--sun))}
   #m-online .ol-code-row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
   #m-online #ol-code{flex:1 1 110px;min-width:0;width:110px;height:var(--ctl-h);padding:0 10px;border-radius:var(--radius-pill);font:700 var(--ctl-font) Fredoka,system-ui,sans-serif;letter-spacing:.2em;background:var(--surface-fill);color:var(--ink)}
   @media (min-width:640px){#m-online .olcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}
