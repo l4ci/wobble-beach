@@ -346,6 +346,10 @@ const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'd
       stats.quests[period].quests.forEach((q: { id: string; target: number; progress: number; receipt?: string }, i: number) => {
         const how = shape[period][i] ?? 'open';
         q.progress = how === 'open' ? 0 : how === 'partly' ? (q.target > 1 ? Math.floor(q.target / 2) : 0) : q.target;
+        // The codec ties W01-W03 progress to their distinct values and allows none elsewhere: rewrite them with the progress.
+        const day = (i: number) => new Date(Date.parse(`${stats.quests.weekly.key}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10);
+        const value = ({ W01: day, W02: (i: number) => ['Blau', 'Rot', 'Grün'][i]!, W03: (i: number) => String(i) } as Record<string, (i: number) => string>)[q.typeId];
+        (q as { distinct: string[] }).distinct = value ? Array.from({ length: q.progress }, (_, i) => value(i)) : [];
         // The receipt means claimed; a claimable quest is finished without one.
         if (how === 'credited') q.receipt = `quest:${q.id}`; else delete q.receipt;
       });
