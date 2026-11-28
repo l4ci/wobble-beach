@@ -12,6 +12,7 @@ export const isAdminTimestamp = (v: unknown): v is string => typeof v === 'strin
 export const isAdminAccounts = (v: unknown): v is AdminAccounts => {
   const s = v as Partial<AdminAccounts> | null;
   return !!s && isAdminTimestamp(s.asOf) && Array.isArray(s.accounts) && s.accounts.length <= 50
-    && s.accounts.every(a => !!a && isAdminAccountId(a.accountId) && (a.lastOnlineAt === null || isAdminTimestamp(a.lastOnlineAt)))
+    && s.accounts.every(a => !!a && isAdminAccountId(a.accountId) && (a.lastOnlineAt === null || isAdminTimestamp(a.lastOnlineAt))
+      && (a.deviceCount === undefined || (Number.isSafeInteger(a.deviceCount) && a.deviceCount >= 0)))
     && (s.nextCursor === null || (typeof s.nextCursor === 'string' && s.nextCursor.length > 0 && s.nextCursor.length <= 100));
 };
