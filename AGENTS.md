@@ -99,7 +99,9 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Rounds: Gates & review: Landing and PR bodies
 - Rounds: Gates & review: Gate runs and proof
 - Rounds: Orchestration
-- UI & CSS
+- UI & CSS: Layout and CSS specificity
+- UI & CSS: Text and fonts
+- UI & CSS: Help tips, panels and data reads
 - Visual Tests: Reference images: Renewing refs
 - Visual Tests: Reference images: Tolerance and drift
 - Visual Tests: Reference images: Scenario coverage
@@ -109,12 +111,16 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Effects
 - Navigation
 - Networking
-- Storage & Sync
+- Storage & Sync: Quests
+- Storage & Sync: Save schema and local writes
+- Storage & Sync: Account sync and identity
 - Testing: Running the suites
 - Testing: Browser spec traps: Timing and load
 - Testing: Browser spec traps: Accounts and live harness
 - Testing: Browser spec traps: Input and assertions
-- Testing: Fixtures & catalog cases
+- Testing: Fixtures & catalog cases: Frame and spec harness
+- Testing: Fixtures & catalog cases: Fixture data and content
+- Testing: Fixtures & catalog cases: Case setup and DOM doubles
 - Match verification
 
 <!-- rota-knowledge-end -->
