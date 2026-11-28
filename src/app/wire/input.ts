@@ -33,7 +33,7 @@ interface InputInputs {
   menu: Pick<MenuGroup, 'menu'>;
   routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup'>;
-  profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'onboarding' | 'inventory'>;
+  profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'zoomBar' | 'onboarding' | 'inventory'>;
   matchScreens: Pick<MatchScreens, 'controlHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'tiltHud'>;
 }
 
@@ -95,7 +95,8 @@ export function buildInput(h: InputInputs): InputGroup {
   pickRef.pick = reactionUi.pick;
   const frame = createFrameLoop({ ...h, inputApi, settingsUi }, reactionUi);
   attachZoomLock(menuEl, document.querySelector<HTMLMetaElement>('meta[name=viewport]'));
-  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.routing.menuSceneLayout.invalidate(); }, visibleScreen: () => h.routing.router.visible(), reorientWardrobe: h.routing.wardrobe.reorient, reorientHome: h.routing.homeCamera.reorient }));
+  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.routing.menuSceneLayout.invalidate(); }, visibleScreen: () => h.routing.router.visible(), reorientWardrobe: h.routing.wardrobe.reorient, reorientHome: h.routing.homeCamera.reorient,
+    rerenderZoom: open => { if (open === 'm-zoom') h.profileScreens.zoomBar.render(); else h.profileScreens.settingsScreen.render(); } }));
   return { inputApi, settingsUi, frame };
 }
 
@@ -111,6 +112,8 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     hudObstruction: h.matchScreens.appControls.bounds, hudSize: readHudSize, hudSafeTop: () => readSafeAreaInsets().top,
     fxRng: h.match.fxRng, scenerySeed: sceneryFrom(h.match.debug.scenerySeed ?? h.match.fxSeed),   // local and tournament matches keep their own scenery, from the random fx seed
     renderMatchStatus: () => h.menuScreens.matchStatus.render(),
+    zoomBarShown: () => menu.menuOpen() && !h.profileScreens.zoomBar.el.hidden,
+    cancelZoomBar: () => h.profileScreens.zoomBar.cancel(),
     renderReplayViewer: () => { if (!h.profileScreens.replayViewer.el.hidden) h.profileScreens.replayViewer.render(); },
     onboardingColor: () => h.profileScreens.onboarding.previewColor, menuColorPreview: () => h.profileScreens.inventory.previewColor,
     menuBallPreview: () => h.profileScreens.inventory.previewBall, menuBallPlacement: h.routing.menuSceneLayout.ball,

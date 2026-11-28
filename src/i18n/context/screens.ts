@@ -197,6 +197,11 @@ export const ctxScreens = {
   'screens.settings.fx.shadows': FX + ' Shadows under blobs and ball.',
   'screens.settings.fx.particles': FX + ' Sand and hit particles.',
   'screens.settings.fx.fps': 'Label of the switch that shows a frames-per-second counter on screen. Keep "FPS" if common in the target language. Max ~16 characters.',
+  'screens.settings.zoom': 'Label of the Settings Display row for the in-game zoom-out, also the heading of the zoom bar shown over the court. Max ~22 characters.',
+  'screens.settings.zoomSet': 'Button on the Settings Display tab that closes Settings and opens a bar with a slider to make the in-game court smaller. Max ~24 characters.',
+  'screens.settings.zoomNone': 'Short note under the disabled zoom button: the screen (or browser area) is too small, so the court cannot be made smaller. One sentence, max ~60 characters.',
+  'screens.settings.zoomValue': 'Current court size as a percentage of the default size, {n} is a whole number 50..100. Use the local percent format (space before % where usual).',
+  'screens.zoom.save': 'Button in the zoom bar that stores the chosen court size and returns to Settings. Max ~12 characters.',
 
   // ----- profile -----
   'screens.profile.tabStats': 'Tab label in the profile screen (statistics tab). One word, max ~14 characters.',

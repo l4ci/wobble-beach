@@ -158,14 +158,14 @@
   .tilt-sensitivity[hidden]{display:none}
   #settings-tilt-calibration .btn:disabled{opacity:.45;cursor:default;box-shadow:none}
   .range-number-controls{display:flex;align-items:center;gap:8px;flex:1 1 200px;min-width:0;max-width:300px}
-  .range-number input[type=range],.tilt-sensitivity input[type=range],.volume-row input[type=range]{--pct:50%;-webkit-appearance:none;appearance:none;box-sizing:border-box;flex:1 1 120px;min-width:0;max-width:220px;height:var(--ctl-h);min-height:0;margin:0;padding:0;border:0;border-radius:99px;background:transparent;cursor:pointer}
-  #menu :is(.range-number,.tilt-sensitivity,.volume-row) input[type=range]{padding:0;border:0;background:transparent}
-  :is(.range-number,.tilt-sensitivity,.volume-row) input[type=range]:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-  :is(.range-number,.tilt-sensitivity,.volume-row) input[type=range]::-webkit-slider-runnable-track{box-sizing:border-box;height:14px;border:3px solid var(--ink);border-radius:99px;background:linear-gradient(var(--o-fill),var(--o-fill)) 0 0/var(--pct) 100% no-repeat,#fff}
-  :is(.range-number,.tilt-sensitivity,.volume-row) input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:24px;height:24px;margin-top:-6px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
-  :is(.range-number,.tilt-sensitivity,.volume-row) input[type=range]::-moz-range-track{box-sizing:border-box;height:14px;border:3px solid var(--ink);border-radius:99px;background:#fff}
-  :is(.range-number,.tilt-sensitivity,.volume-row) input[type=range]::-moz-range-progress{height:8px;border-radius:99px;background:var(--o-fill)}
-  :is(.range-number,.tilt-sensitivity,.volume-row) input[type=range]::-moz-range-thumb{box-sizing:border-box;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+  .range-number input[type=range],.tilt-sensitivity input[type=range],.volume-row input[type=range],.control-bar input[type=range]{--pct:50%;-webkit-appearance:none;appearance:none;box-sizing:border-box;flex:1 1 120px;min-width:0;max-width:220px;height:var(--ctl-h);min-height:0;margin:0;padding:0;border:0;border-radius:99px;background:transparent;cursor:pointer}
+  #menu :is(.range-number,.tilt-sensitivity,.volume-row,.control-bar) input[type=range]{padding:0;border:0;background:transparent}
+  :is(.range-number,.tilt-sensitivity,.volume-row,.control-bar) input[type=range]:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  :is(.range-number,.tilt-sensitivity,.volume-row,.control-bar) input[type=range]::-webkit-slider-runnable-track{box-sizing:border-box;height:14px;border:3px solid var(--ink);border-radius:99px;background:linear-gradient(var(--o-fill),var(--o-fill)) 0 0/var(--pct) 100% no-repeat,#fff}
+  :is(.range-number,.tilt-sensitivity,.volume-row,.control-bar) input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:24px;height:24px;margin-top:-6px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+  :is(.range-number,.tilt-sensitivity,.volume-row,.control-bar) input[type=range]::-moz-range-track{box-sizing:border-box;height:14px;border:3px solid var(--ink);border-radius:99px;background:#fff}
+  :is(.range-number,.tilt-sensitivity,.volume-row,.control-bar) input[type=range]::-moz-range-progress{height:8px;border-radius:99px;background:var(--o-fill)}
+  :is(.range-number,.tilt-sensitivity,.volume-row,.control-bar) input[type=range]::-moz-range-thumb{box-sizing:border-box;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
   .range-number input[type=number],.tilt-sensitivity input[type=number]{flex:none;box-sizing:border-box;width:72px;height:var(--ctl-h);min-height:0;padding:0 8px;border:3px solid var(--ink);border-radius:999px;background:#fff;font:inherit;color:var(--ink)}
   #menu :is(.range-number,.tilt-sensitivity) input[type=number]{font-variant-numeric:tabular-nums}
   @media (max-width:700px){.range-number > .rl{flex-basis:100%}}

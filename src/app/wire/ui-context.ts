@@ -10,6 +10,7 @@ import { assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
 import { COSMETIC_SETS } from '../../data/cosmetic-sets';
 import { deviceEnv, hasFine, hasCoarse, hasTilt, hasGamepadApi } from '../../ui/device';
+import { currentCourtZoomFloor } from '../../render/view';
 import type { UiContext, ProfileFrom } from '../../ui/context';
 import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
@@ -84,6 +85,11 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
     replayViewer: replayViewerContext(h.core, replayState),
+    viewZoom: {
+      stored: () => S.viewZoom ?? 1, floor: currentCourtZoomFloor,
+      preview: zoom => { S.viewZoomPreview = zoom; },
+      save: zoom => { S.viewZoom = zoom < 1 ? zoom : undefined; void saveSettings(); },
+    },
     get hasFine() { return hasFine(); },
     get hasCoarse() { return hasCoarse(); },
     get hasTilt() { return hasTilt(); },
