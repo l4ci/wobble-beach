@@ -1,12 +1,7 @@
-  #m-online-status{position:absolute;inset:0}
-  .olwrap{position:absolute;left:0;right:0;top:24vh;bottom:4vh;display:flex;gap:16px;justify-content:center;align-items:flex-start;padding:0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));flex-wrap:wrap;overflow:auto}
-  #m-online-status > .olwrap{position:relative;inset:auto;min-height:0;align-content:flex-start}
   .olcard{background:rgba(255,255,255,.92);border:4px solid var(--ink);border-radius:20px;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);padding:16px 18px;width:min(440px,92vw);display:flex;flex-direction:column;gap:10px;color:var(--ink);box-sizing:border-box;min-width:0}
   .olcard .row[hidden]{display:none}
   #ol-rules{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
   .olcard>.label{align-self:flex-start}
-  .olcard .go{position:static;transform:none;align-self:center;margin-top:6px;width:max-content;max-width:calc(100cqw - env(safe-area-inset-left) - env(safe-area-inset-right));box-sizing:border-box;white-space:normal}
-  .olcard .go[hidden]{display:none}
   #ol-code{font:inherit;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(34px,8vw,52px);letter-spacing:.3em;text-align:center;text-transform:uppercase;border:3px solid var(--ink);border-radius:14px;padding:6px 8px;width:100%;box-sizing:border-box}
   #ol-join:disabled{opacity:.5;cursor:not-allowed}
   /* Lobby (#1204 T9): the shared menu board contains two small cards on sand. */
@@ -31,25 +26,32 @@
   #m-online .ol-code-row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
   #m-online #ol-code{flex:1 1 110px;min-width:0;width:110px;height:var(--ctl-h);padding:0 10px;border-radius:var(--radius-pill);font:700 var(--ctl-font) Fredoka,system-ui,sans-serif;letter-spacing:.2em;background:var(--surface-fill);color:var(--ink)}
   @media (min-width:640px){#m-online .olcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}
-  .ostitle{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(24px,5vw,34px);text-align:center}
-  .osdetail{text-align:center;font-weight:600;color:#5a6280}
+  /* Online status (#1204 T10, #1623): a board card in #cardwrap; one centred column, the actions stand in the dashed foot. */
+  #menu:has(#m-online-status:not([hidden])) .cardwrap{width:min(520px,100%)}
+  #m-online-status:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:var(--space-2);text-align:center}
+  #m-online-status > :not(.pclose,.actions){max-width:100%;box-sizing:border-box}
+  #m-online-status > [hidden]{display:none}
+  /* The spinner's parts join the column: the ball above the title, its ink status line under it (mockup order). */
+  #os-spinner:not([hidden]),#os-spinner .ws{display:contents}
+  #m-online-status > :not(.pclose,#os-spinner,.ostitle){order:2}
+  #os-spinner .ws-msg{order:1}
+  .os-spin .ws-ball{width:56px;height:56px}
+  .os-spin .ws-msg{min-height:1.3em;max-width:none;font-size:14px;color:var(--text-hint);text-shadow:none}
+  .ostitle{font:400 clamp(20px,4.4vw,26px)/1.15 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;overflow-wrap:anywhere}
+  .osdetail,.osrating{font-weight:600;font-size:14.5px;color:var(--text-hint);font-variant-numeric:tabular-nums}
   .osdetail:empty{display:none}
-  .oscode{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(44px,11vw,72px);letter-spacing:.25em;text-align:center;user-select:all}
-  .osplayers{text-align:center;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(22px,5vw,30px)}
-  .osplayers small{font-size:.6em;color:#5a6280}
-  .osrules{display:flex;gap:var(--ctl-gap);flex-wrap:wrap;justify-content:center}
-  .osrules[hidden],.osplayers[hidden],.oscode[hidden],.oslink[hidden]{display:none}
-  .pill{border:3px solid var(--ink);border-radius:999px;padding:3px 12px;font-weight:700;background:#fff}
-  .oslink{text-align:center;font-weight:700;color:#2b7a3d}
-  .osurl{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
-  .osurl[hidden]{display:none}
-  .osurl input{flex:1 1 200px;min-width:0;min-height:var(--ctl-h);box-sizing:border-box;font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:14px;padding:0 12px;background:#fff;color:var(--ink)}
-  .osurl button{flex:0 0 auto;min-height:var(--ctl-h);box-sizing:border-box;font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:999px;padding:0 16px;background:var(--sun);color:var(--ink);cursor:pointer}
+  .osrating{font-weight:700;color:var(--ink)}
+  .oscode{padding:4px 18px;border:3px solid var(--ink);border-radius:16px;background:#fff;box-shadow:0 4px 0 var(--ink);font:400 clamp(34px,8vw,42px)/1.1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.18em;user-select:all}
+  .osplayers{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;padding:6px 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;font-weight:700}
+  .osplayers small{font:400 18px/1 "Luckiest Guy",Impact,sans-serif;color:var(--o)}
+  .oslink{font-weight:600;font-size:14.5px;color:var(--text-hint)}
+  .osurl{align-self:stretch;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+  .osurl input{flex:1 1 180px;min-width:0;height:var(--ctl-h);box-sizing:border-box;font:inherit;font-weight:600;font-size:13.5px;border:var(--edge-w,3px) solid var(--ink);border-radius:999px;padding:0 12px;background:#fff;color:var(--ink)}
   .osurl :is(input,button):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-  @container app-viewport (max-width:480px){
-    .osurl{flex-direction:column}
-    .osurl input{flex:0 0 auto}
-  }
+  #m-online-status > .actions{align-self:stretch;display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:center}
+  #m-online-status > .actions > .btn[hidden]{display:none}
+  /* The longest label (it: "Meglio una partita rapida") keeps one line on a 320 px phone. */
+  @container app-viewport (max-width:360px){#m-online-status > .actions > .btn{padding-inline:10px}}
   #online-quick-bar{position:fixed;z-index:8;left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:999px;padding:5px 8px 5px 16px;font-weight:700;color:var(--ink);box-shadow:0 4px 0 var(--ink);box-sizing:border-box;max-width:calc(100% - 240px - env(safe-area-inset-left) - env(safe-area-inset-right))}
   #online-quick-bar[hidden]{display:none}
   #online-quick-bar #oq-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:46cqw}

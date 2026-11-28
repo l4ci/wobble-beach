@@ -17,7 +17,9 @@ import { participantLabelHtml } from '../components/participant-mark';
 import { mountSpinner } from '../components/spinner';
 import type { AccountUi } from '../contracts/account';
 import type { RatingPorts, RatingRead } from '../contracts/online';
-import { insertScreen, type ScreenHandle } from './types';
+import { insertCard, type ScreenHandle } from './types';
+import { closeButton } from '../components/close-button';
+import { ruleChanges, rulePills, type RulePill } from '../components/rule-pills';
 
 /** What a failed connection says; follows the active language. */
 export const onlineErrorText = (f: OnlineFailure): string => t(`online.err.${f}`);
@@ -66,7 +68,8 @@ export interface StatusModel {
   code: string | null;
   /** `label` is the visible drawn mark plus text (`Name (Lv 4)`), `spoken` the full sentence for assistive technology. */
   players: { name: string; color: string; label: ParticipantLabel; spoken: string }[];
-  rules: string[];
+  /** One display-only pill per rule that differs from the default (#1623). */
+  rules: RulePill[];
   link: string | null;
   canStart: boolean;
   canReload: boolean;
@@ -80,6 +83,8 @@ export interface StatusModel {
   canStandard: boolean;
   /** The shared spinner is up: the handshake runs and nothing else changes on screen. */
   busy: boolean;
+  /** The ball spins in the board: a search or a room without its code yet, and the handshake (#1623). */
+  spinning: boolean;
   /** Ranked search, 30 s without an opponent: the player may choose Quick match (never switched to by itself). */
   canQuickInstead: boolean;
   /** Ranked needs an account: the way to sign in. */
@@ -103,15 +108,16 @@ export function statusModel(v: OnlineView, showLevel: boolean, now?: number): St
   model.canStandard = !!v.playlist && !!model.canBot;
   if (v.playlist && model.title) {
     model.title = `${t(v.playlist.nameKey)} · ${model.title}`;
-    model.rules = ruleLabels(eventRuleInputs(v.playlist, 'online'));
+    model.rules = ruleChanges(eventRuleInputs(v.playlist, 'online'));
   }
+  model.spinning = model.busy || (v.conn.phase === 'waiting' && !model.showLink);
   if (v.conn.turnUnavailable) model.detail = [model.detail, t('online.turn.unavailable')].filter(Boolean).join(' · ');
   return model;
 }
 
 function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, canQuickInstead: false, canSignIn: false, canRetry: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, spinning: false, canQuickInstead: false, canSignIn: false, canRetry: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
@@ -134,40 +140,37 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
           const p: Participant = { kind: 'human', name: c.name, country: c.country, level: c.level };
           return { name: c.name, color: c.color, label: participantLabel(p, { showLevel }), spoken: accessibleParticipantLabel(p, { showLevel }) };
         }),
-        rules: ruleLabels(v.rules), link: linkLabel(conn.pairType), canStart: host && !conn.quick,
+        rules: ruleChanges(v.rules), link: linkLabel(conn.pairType), canStart: host && !conn.quick,
       };
     default:
       return base;
   }
 }
 
-const HTML = `<div id="m-online-status" hidden>
-    <button class="back btn" id="os-back" data-i18n="menu.back"></button>
-    <div class="screentitle head" data-i18n="online.title"></div>
-    <div class="olwrap fly d1">
-      <div class="olcard">
-        <div class="ostitle" id="os-title" role="status"></div>
-        <div class="osdetail" id="os-detail"></div>
-        <div id="os-rating" hidden></div>
-        <div class="oscode" id="os-code" hidden></div>
-        <div class="osurl" id="os-url" hidden>
-          <input id="os-url-box" type="text" readonly spellcheck="false" aria-labelledby="os-detail">
-          <button class="btn" id="os-copy" data-i18n="online.status.copy"></button>
-        </div>
-        <div class="osplayers" id="os-players" hidden></div>
-        <div class="osrules" id="os-rules" hidden></div>
-        <div class="oslink" id="os-link" hidden></div>
-        <button class="go" id="os-start" data-i18n="menu.setup.kickoff" hidden></button>
-        <button class="go" id="os-share" data-i18n="online.status.share" hidden></button>
-        <button class="btn" id="os-standard" data-i18n="event.standardQuick" hidden></button>
-        <button class="go" id="os-bot" data-i18n="online.status.bot" hidden></button>
-        <button class="go" id="os-reload" data-i18n="online.status.reload" hidden></button>
-        <button class="btn" id="os-quick-instead" data-i18n="online.status.quickInstead" hidden></button>
-        <button class="go" id="os-signin" data-i18n="online.status.signIn" hidden></button>
-        <button class="go" id="os-retry" data-i18n="online.status.retry" hidden></button>
-      </div>
+const HTML = `<div id="m-online-status" class="cv" hidden>
+    ${closeButton('os-back', 'menu.back')}
+    <div class="os-spin" id="os-spinner" hidden></div>
+    <div class="ostitle" id="os-title" role="status"></div>
+    <div class="osdetail" id="os-detail"></div>
+    <div class="osrating" id="os-rating" hidden></div>
+    <div class="oscode" id="os-code" hidden></div>
+    <div class="osurl" id="os-url" hidden>
+      <input id="os-url-box" type="text" readonly spellcheck="false" aria-labelledby="os-detail">
+      <button class="btn" id="os-copy" data-i18n="online.status.copy"></button>
     </div>
-    <div class="ws-overlay" id="os-spinner" hidden></div>
+    <div class="osplayers" id="os-players" hidden></div>
+    <div class="rule-pills" id="os-rules" hidden></div>
+    <div class="oslink" id="os-link" hidden></div>
+    <div class="actions" id="os-actions">
+      <button class="btn" id="os-standard" data-i18n="event.standardQuick" hidden></button>
+      <button class="btn" id="os-bot" data-i18n="online.status.bot" hidden></button>
+      <button class="btn" id="os-quick-instead" data-i18n="online.status.quickInstead" hidden></button>
+      <button class="btn primary" id="os-start" data-i18n="menu.setup.kickoff" hidden></button>
+      <button class="btn primary" id="os-share" data-i18n="online.status.share" hidden></button>
+      <button class="btn primary" id="os-reload" data-i18n="online.status.reload" hidden></button>
+      <button class="btn primary" id="os-signin" data-i18n="online.status.signIn" hidden></button>
+      <button class="btn primary" id="os-retry" data-i18n="online.status.retry" hidden></button>
+    </div>
   </div>`;
 
 export const ONLINE_STATUS_DEF: ScreenDef = { id: 'm-online-status', group: 'menu', primary: 'os-back' };
@@ -203,9 +206,9 @@ export interface OnlineStatusHandle extends ScreenHandle {
   openFrom(origin: OnlineStatusOrigin): void;
 }
 
-/** Waiting, connecting, "Match found" with both looks and the host's rules, and the errors. Reads `query.online`, writes nothing. */
+/** Board card in #cardwrap (#1623): waiting, connecting, "Match found" with both looks and the host's rules, and the errors. Reads `query.online`, writes nothing. */
 export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): OnlineStatusHandle {
-  const el = insertScreen(root, ONLINE_STATUS_DEF.id, HTML);
+  const el = insertCard(root, ONLINE_STATUS_DEF.id, HTML);
   applyI18n(el);
   const spinner = mountSpinner($('os-spinner'));
   const set = (id: string, text: string | null, html = false): void => {
@@ -230,14 +233,15 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   function render(): void {
     const m = statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now());
     syncRating();
+    if (!el.hidden) $('m-title').textContent = t('online.title');
     set('os-title', m.title);
     set('os-detail', m.detail);
     set('os-code', m.code);
     set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}" role="img" aria-label="${esc(p.spoken)}">${participantLabelHtml(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
-    set('os-rules', m.rules.length ? m.rules.map(r => `<span class="pill">${esc(r)}</span>`).join('') : null, true);
+    set('os-rules', m.rules.length ? rulePills(m.rules) : null, true);
     set('os-link', m.link);
-    $('os-spinner').hidden = !m.busy;
-    if (m.busy) spinner.start(); else spinner.stop();
+    $('os-spinner').hidden = !m.spinning;
+    if (m.spinning) spinner.start(); else spinner.stop();
     $('os-start').hidden = !m.canStart;
     $('os-reload').hidden = !m.canReload;
     $('os-share').hidden = !m.canShare;
@@ -247,6 +251,8 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     $('os-signin').hidden = !m.canSignIn || !ctx.account;
     $('os-retry').hidden = !m.canRetry;
     if (m.showLink) showUrl(roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) showUrl(null);
+    // The foot (dashed rule) stands only under a visible action.
+    $('os-actions').hidden = ![...$('os-actions').children].some(b => !(b as HTMLElement).hidden);
   }
   /** The room link in the read-only box (hidden when null). */
   function showUrl(url: string | null): void {
@@ -293,6 +299,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     ctx.actions.online.leave();
     syncRating();
     const from = origin; origin = 'lobby';
+    $('m-title').textContent = 'Wobble Beach';
     if (from === 'play') { ctx.router.show('m-sub'); ctx.screens.modeSelect.render(); replay($('m-sub'), true); }
     else { ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true); }
   });

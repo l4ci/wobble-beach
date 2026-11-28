@@ -143,10 +143,10 @@ describe('statusModel', () => {
     const m = statusModel(view({ phase: 'found', role: 'guest' }), false);
     expect(m.players.map(p => p.label)).toEqual([{ mark: { kind: 'flag', code: 'DE' }, text: 'Ann' }, { mark: { kind: 'flag', code: 'XX' }, text: 'Ben' }]);
   });
-  it('shows the agreed regular Best of 5 to a read-only guest', () => {
+  it('shows the agreed regular Best of 5 to a read-only guest; Normal speed is the default and gets no pill (#1623 AC-5)', () => {
     const online = view({ phase: 'found', role: 'guest' });
     const model = statusModel({ ...online, rules: { ...online.rules, turbo: false, setsMode: 5 } }, true);
-    expect(model.rules).toEqual(['Normal', 'Best of 5']);
+    expect(model.rules.map(r => r.label)).toEqual(['Best of 5']);
     expect(model.canStart).toBe(false);
   });
   it('waits with the code', () => {
@@ -161,7 +161,7 @@ describe('statusModel', () => {
     const host = statusModel(view({ phase: 'found', role: 'host', code: 'K7QD', pairType: 'host' }), true);
     expect(host.title).toBe('Match gefunden');
     expect(host.players.map(p => [p.name, p.color])).toEqual([['Ann', 'Orange'], ['Ben', 'Blau']]);
-    expect(host.rules).toEqual(['Turbo', 'Best of 3']);
+    expect(host.rules.map(r => r.label)).toEqual(['Turbo', 'Best of 3']);
     expect([host.link, host.canStart]).toEqual(['Direkt im LAN', true]);
     const guest = statusModel(view({ phase: 'found', role: 'guest', pairType: 'srflx' }), true);
     expect([guest.link, guest.canStart, guest.detail]).toEqual(['Über das Netz', false, 'Warte auf den Start durch Ann']);
@@ -384,7 +384,7 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const doc = new FakeDoc();
     vi.stubGlobal('document', doc);
     const menu = doc.createElement('div'); menu.id = 'menu'; doc.index(menu);
-    menu.insertAdjacentHTML('beforeend', '<div id="m-online" hidden></div><div id="m-sub" hidden></div>');
+    menu.insertAdjacentHTML('beforeend', '<div id="m-title"></div><div id="m-online" hidden></div><div id="m-sub" hidden></div>');   // the board ribbon (#1623)
     let online = view();
     const reads: { signal: AbortSignal; answer(r: RatingRead): void }[] = [];
     const rating = { read: (signal: AbortSignal) => new Promise<RatingRead>(answer => { reads.push({ signal, answer }); }) };

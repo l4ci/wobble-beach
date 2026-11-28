@@ -1,0 +1,38 @@
+import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, customOn, type RuleInputs } from '../../config/rules';
+import { TOUCHES_UNLIMITED } from '../../config/constants';
+import { t, type TextKey } from '../../i18n';
+import type { ChipOption } from './chips';
+import { icon } from './icon';
+import { ruleLabel } from './rule-icons';
+import { esc } from '../dom';
+
+/** One display-only rule pill: plain text plus an optional drawing. */
+export type RulePill = Pick<ChipOption<unknown>, 'label' | 'icon'>;
+
+/** `label` with the drawing the rule's menu choice carries (`choiceKey`), if it has one. */
+const pill = (label: string, choiceKey?: TextKey): RulePill => ({ label, ...(choiceKey ? { icon: ruleLabel(choiceKey).icon } : {}) });
+/** The menu key of choice `value` in `choices` (`<prefix>.<index>` or the named keys), for its drawing. */
+const choiceKey = (choices: readonly number[], value: number, keys: readonly TextKey[]): TextKey | undefined => keys[choices.indexOf(value)];
+const sets = (n: number): RulePill => pill(n === 1 ? t('menu.setup.oneSet') : t('online.rule.bestOf', { n }));
+
+/** One pill per rule that differs from the default online rules (Normal speed, one set, default custom values), in menu order. */
+export function ruleChanges(r: RuleInputs): RulePill[] {
+  if (!customOn(r)) return [
+    ...(r.turbo ? [pill(t('online.rule.turbo'), 'menu.setup.speedTurbo')] : []),
+    ...(r.setsMode !== 1 ? [sets(r.setsMode)] : []),
+  ];
+  const c = r.custom, d = CUSTOM_DEFAULT, out: RulePill[] = [];
+  if (c.speed !== d.speed) out.push(pill(t('online.rule.speed', { n: c.speed }), choiceKey(CC.speed, c.speed, ['menu.setup.speed.0', 'menu.setup.speed.1', 'menu.setup.speed.2', 'menu.setup.speed.3'])));
+  if (c.sets !== d.sets) out.push(sets(c.sets));
+  if (c.points !== d.points) out.push(pill(t('menu.setup.to', { n: c.points })));
+  if (c.deuce !== d.deuce) out.push(pill(t(c.deuce ? 'online.rule.leadOn' : 'online.rule.leadOff')));
+  if (c.gravity !== d.gravity) out.push(pill(t('online.rule.gravity', { n: c.gravity }), choiceKey(CC.gravity, c.gravity, ['menu.setup.gravity.normal', 'menu.setup.gravity.moon', 'menu.setup.gravity.jupiter'])));
+  if (c.ball !== d.ball) out.push(pill(t('online.rule.ball', { n: c.ball }), choiceKey(CC.ball, c.ball, ['menu.setup.ball.normal', 'menu.setup.ball.huge', 'menu.setup.ball.mini'])));
+  if (c.touches !== d.touches) out.push(pill(t('online.rule.touches', { n: c.touches >= TOUCHES_UNLIMITED ? '∞' : c.touches })));
+  return out;
+}
+
+/** The pills as markup (empty for no pill): 24 px, display only, never a control. Labels are escaped; drawings are decoration. */
+export function rulePills(pills: readonly RulePill[]): string {
+  return pills.map(p => `<span class="pill">${p.icon ? `<span class="inline-icon" data-icon="${p.icon.id}">${icon(p.icon.id, p.icon.registry)}</span> ` : ''}${esc(p.label)}</span>`).join('');
+}

@@ -38,7 +38,8 @@ async function settle(page: Page) {
 const screens = [
   { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '.online-card' },
   { mode: 'online', root: '#cardwrap', title: '.ptitle', content: '#m-online', first: '.olcard', last: '#ol-join', back: '#ol-back' },
-  { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
+  // Online status is a board card too (#1623): the ribbon heads it, the held Quick-Match search opens on the ball spinner.
+  { mode: 'status', root: '#cardwrap', title: '.ptitle', content: '#m-online-status', first: '#os-spinner .ws-ball', last: '#os-title', back: '#os-back' },
   // Match setup is a card (#1441): the card scrolls inside #cardwrap, the VS bar heads it and its X is the back control.
   { mode: 'bot', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#c-diff', back: '#m-back' },
   { mode: '2p', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#m-slots .slot:last-child', back: '#m-back' },
@@ -147,6 +148,11 @@ test('header flow: visible content follows the complete title at every height @d
     await page.goto('/dist/index.html?wbdebug=1');
     await waitForBuildBoot(page, test.info().timeout);
     await page.evaluate(() => window.__tick(1));
+    // Hold the signaling connection before a response so the search stays in its waiting state in every engine (as header-room).
+    if (screen.mode === 'status') {
+      await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
+      await page.routeWebSocket(/.*/, () => {});
+    }
     await openPlay(page);
     // The Online card starts Quick-Match (status) or opens the lobby (online); the other modes are tiles.
     if (screen.mode) await page.click(screen.mode === 'status' ? '#oc-quick' : screen.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${screen.mode}"]`);
@@ -206,8 +212,8 @@ test('header flow: visible content follows the complete title at every height @d
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeGreaterThanOrEqual(4);
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36);
           const at = `${screen.mode || 'modes'} ${width}x${height}`;
-          if (screen.mode === 'online') {
-            // The lobby board's ribbon sits level with its X (#1204 T9), so the title is beside the controls, not below them:
+          if (screen.mode === 'online' || screen.mode === 'status') {
+            // The lobby and status boards' ribbon sits level with its X (#1204 T9, T10), so the title is beside the controls, not below them:
             // ribbon, X and settings button keep the same 4 px clearance from each other.
             expect(geometry.clearance.titleBack, `${at} ribbon to X`).toBeGreaterThanOrEqual(4);
             expect(geometry.clearance.titleSettings, `${at} ribbon to settings`).toBeGreaterThanOrEqual(4);

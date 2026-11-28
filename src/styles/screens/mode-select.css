@@ -64,13 +64,10 @@
 
   /* The complete header owns its row; only the remaining content row scrolls.
      Keep the existing viewport anchors, with clearance for the corner controls. */
-  :is(#m-sub,#m-online-status):not([hidden]){
+  #m-sub:not([hidden]){
     position:absolute;inset:0;display:grid;grid-template-rows:max-content minmax(0,1fr);
-    gap:16px;box-sizing:border-box;padding-top:max(9vh,calc(96px + env(safe-area-inset-top)));padding-bottom:calc(4vh + env(safe-area-inset-bottom));
-  }
-  #m-sub:not([hidden]){padding-top:max(9vh,calc(116px + env(safe-area-inset-top)));padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-  #m-online-status > .screentitle{
-    position:relative;left:auto;top:auto;justify-self:start;margin-left:5vw;
+    gap:16px;box-sizing:border-box;padding-top:max(9vh,calc(116px + env(safe-area-inset-top)));padding-bottom:calc(4vh + env(safe-area-inset-bottom));
+    padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);
   }
   #m-sub > .mode-heading{position:relative;left:auto;right:auto;top:auto;margin:0 5vw}
   @media (max-width:700px){

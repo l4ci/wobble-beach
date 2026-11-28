@@ -1,6 +1,7 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { isWeeklyEventDescriptor, weeklyEventAt, type WeeklyEventDescriptor } from '../../packages/shared/src/protocol'; // relative: Playwright's loader ignores the Vite alias (#1224)
 import { eventRuleInputs } from '../../src/config/weekly-event';
+import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { collectErrors } from '../visual/errors';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { signalingUrl, test } from './signaling';
@@ -60,9 +61,11 @@ async function assertRealEvent(a: Awaited<ReturnType<typeof openApp>>, b: Awaite
   expect(event).toEqual(weeklyEventAt(reply!.serverTime as number));
   for (const peer of [a, b]) {
     await expect(peer.page.locator('#os-title')).toContainText(name);
-    await expect(peer.page.locator('#os-rules')).toContainText(`×${event.rules.speed}`);
-    await expect(peer.page.locator('#os-rules')).toContainText(`×${event.rules.gravity}`);
-    await expect(peer.page.locator('#os-rules')).toContainText(`×${event.rules.ball}`);
+    // One pill per rule that differs from the default (#1623 AC-5): a factor of 1 is the default and has none.
+    const changed = (Object.keys(CUSTOM_DEFAULT) as (keyof typeof CUSTOM_DEFAULT)[]).filter(k => k !== 'on' && event.rules[k] !== CUSTOM_DEFAULT[k]);
+    expect(changed.length).toBeGreaterThan(0);
+    await expect(peer.page.locator('#os-rules .pill')).toHaveCount(changed.length);
+    for (const n of [event.rules.speed, event.rules.gravity, event.rules.ball]) if (n !== 1) await expect(peer.page.locator('#os-rules')).toContainText(`×${n}`);
     const hello = await peer.page.evaluate(() => JSON.parse(document.documentElement.dataset.eventHello ?? 'null'));
     expect(hello).toMatchObject({ t: 'hello', playlist: { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId }, rules: eventRuleInputs(event, 'online') });
     expect(hello.rules).toEqual(eventRuleInputs(event, 'online'));
