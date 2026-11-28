@@ -198,6 +198,12 @@ const adminCases: LibraryCase[] = [
     { state: 'ready', selector: id === 'admin-home' ? '.admin-home .admin-tile' : '[data-admin-group="storage"] .admin-tile', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
     ...(['loading', 'error', 'denied'] as const).map(state => ({ state, selector: '#admin-status', text: key(`admin.${state}`), act: setAdmin({ allowed: state !== 'denied', status: state, stats: null }) })),
     { state: 'unavailable', selector: '#admin-figures', text: key('admin.unavailable'), act: setAdmin({ allowed: true, status: 'ready', stats: { ...demoStatsAdmin(), tracking: { coverage: 'unavailable' }, rooms: undefined } }) },
+    ...(id === 'admin-system' ? [
+      { state: 'rooms-chart', selector: '#admin-chart-rooms path.chart-line', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
+      { state: 'rooms-chart', selector: '#admin-rooms-switch[aria-pressed="false"]', text: key('admin.chart.showTable') },
+      { state: 'rooms-table', selector: '#admin-figures table caption', text: key('admin.rooms.caption'), act: () => click('#admin-rooms-switch') },
+      { state: 'rooms-table', selector: '#admin-rooms-switch[aria-pressed="true"]', text: key('admin.chart.showChart'), focused: true },
+    ] : []),
   ])),
   adminCase('admin-accounts', 'Admin · last-online per account', 'UUID labels, recorded timestamps, unknown values and cursor paging; no email.', [
     { state: 'ready', selector: '#admin-account-list', text: '00000000-0000-4000-8000-000000000001', act: setAdmin({ allowed: true, accountsStatus: 'ready', accounts: demoAdminAccounts() }) },
@@ -224,6 +230,8 @@ const adminCases: LibraryCase[] = [
     { state: 'storage', selector: '#admin-figures [data-admin-group="storage"] h3', text: key('admin.storage'), act: () => click('#admin-tab-system') },
     { state: 'rooms', selector: '#admin-figures section:last-child h3', text: key('admin.rooms'), act: () => click('#admin-tab-system') },
     { state: 'unavailable-value', selector: '#admin-figures [data-admin-group="storage"] div:first-child dd', text: key('admin.unavailable'), act: () => click('#admin-tab-system') },
+    { state: 'growth', selector: '#admin-chart-growth path.chart-line', act: () => click('#admin-tab-accounts') },
+    { state: 'growth', selector: '#admin-chart-growth .chart-legend', text: key('admin.chart.newGuests') },
   ]),
   adminCase('admin-tracking', 'Admin · visit and match activity', 'Persisted live visits, rolling windows, zero counts and unavailable tracking.', [
     { state: 'recorded', selector: '#admin-tracking [data-live-visitors]', text: '4', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
@@ -235,6 +243,7 @@ const adminCases: LibraryCase[] = [
         const matches = { solo: 0, '2p': 0, bots: 0, tournament: 0, online: 0 };
         stats.tracking.live = { windowSeconds: 60, visitors: 0, matches: { ...matches, total: 0 } };
         stats.tracking.periods = stats.tracking.periods.map(p => ({ ...p, visits: 0, directVisits: 0, registrations: 0, referrers: [], matches: { ...matches } }));
+        if (stats.tracking.daily) stats.tracking.daily.days = stats.tracking.daily.days.map(d => ({ ...d, visits: 0, directVisits: 0, registrations: 0, matches: { ...matches } }));
       }
       setAdmin({ stats })();
     } },
@@ -243,6 +252,14 @@ const adminCases: LibraryCase[] = [
     { state: 'unavailable', selector: '#admin-tracking', text: key('admin.unavailable'), absent: '[data-live-visitors]', act: setAdmin({ stats: { ...demoStatsAdmin(), tracking: { coverage: 'unavailable' } } }) },
     ...(['loading', 'error', 'denied'] as const).map(state => ({ state, selector: '#admin-status', text: key(`admin.${state}`), act: setAdmin({ allowed: state !== 'denied', status: state, stats: null }) })),
     { state: 'older-server', selector: '#admin-tracking', text: key('admin.unavailable'), absent: '[data-live-visitors]', act: () => { const stats = demoStatsAdmin(); delete stats.tracking; setAdmin({ stats })(); } },
+    { state: 'charts', selector: '#admin-chart-visits path.chart-line', act: () => { setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() })(); click('#admin-period-30'); } },
+    { state: 'charts', selector: '#admin-chart-matches [data-chart-toggle="solo"][aria-pressed="false"]' },
+    { state: 'charts', selector: '#admin-chart-registrations .sr-only table', text: key('admin.chart.noData') },
+    { state: 'charts', selector: '#admin-chart-match-types .chart-slice' },
+    { state: 'charts', selector: '#admin-chart-match-types .sr-only table', text: key('admin.tracking.solo') },
+    { state: 'charts', selector: '#admin-chart-visit-types .sr-only table', text: key('admin.chart.referred') },
+    { state: 'mode-line', selector: '#admin-chart-matches [data-chart-toggle="solo"][aria-pressed="true"]', focused: true, act: () => click('#admin-chart-matches [data-chart-toggle="solo"]') },
+    { state: 'mode-line', selector: '#admin-chart-matches .sr-only table thead', text: key('admin.tracking.solo') },
   ]),
 ];
 

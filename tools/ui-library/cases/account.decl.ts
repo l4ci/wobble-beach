@@ -18,9 +18,9 @@ export const caseDecls = [
   kase('admin-accounts', 'ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'),
   kase('admin-tile', 'number', 'zero', 'unavailable', 'size'),
   kase('admin-home', 'ready', 'loading', 'error', 'denied', 'unavailable'),
-  kase('admin-system', 'ready', 'loading', 'error', 'denied', 'unavailable'),
-  kase('admin-tracking', 'recorded', 'period-30', 'zero', 'unavailable', 'older-server', 'loading', 'error', 'denied'),
+  kase('admin-system', 'ready', 'loading', 'error', 'denied', 'unavailable', 'rooms-chart', 'rooms-table'),
+  kase('admin-tracking', 'recorded', 'period-30', 'zero', 'unavailable', 'older-server', 'loading', 'error', 'denied', 'charts', 'mode-line'),
   kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'),
-  kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value')
+  kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value', 'growth')
 ];
 export const decl = caseDeclaration(caseDecls);

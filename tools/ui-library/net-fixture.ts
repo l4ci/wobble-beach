@@ -6,7 +6,7 @@ import { UNRATED } from '../../src/config/match-policy';
 import type { RatingRead } from '../../src/ui/contracts/online';
 import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
-import type { AdminAccounts, AdminStats } from '../../packages/shared/admin';
+import type { AdminAccounts, AdminStats, AdminVisitDay } from '../../packages/shared/admin';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { screenModel, type ScreenOptions } from './screen-fixture';
 import type { FixtureContext } from './types';
@@ -36,6 +36,13 @@ let current: (Awaited<ReturnType<typeof serviceModel>> & { render(): void }) | n
 export const setCurrent = (value: NonNullable<typeof current>): void => { current = value; };
 export const cur = (): NonNullable<typeof current> => { if (!current) throw new Error('No service model is mounted'); return current; };
 
+/** 30 UTC days up to the fixture's `asOf`, oldest first; a fixed pattern, so the charts look the same every run. */
+const demoDays = (): string[] => Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 10, 7) - (29 - i) * 86_400_000).toISOString().slice(0, 10));
+const wave = (i: number, base: number, swing: number) => base + ((i * 7) % 11) * swing + (i % 4 === 0 ? swing * 3 : 0);
+export const demoDailyAdmin = (): AdminVisitDay[] => demoDays().map((day, i) => ({
+  day, visits: wave(i, 8, 2) + i, directVisits: wave(i, 2, 1), registrations: i % 5 === 0 ? 2 : i % 3 === 0 ? 1 : 0,
+  matches: { solo: wave(i, 1, 1), '2p': i % 6 === 0 ? 1 : 0, bots: i % 4 === 1 ? 1 : 0, tournament: i % 3, online: wave(i, 0, 1) % 5 },
+}));
 export const demoStatsAdmin = (): AdminStats => ({
   asOf: '2026-11-07T10:00:00.000Z',
   tracking: {
@@ -43,12 +50,17 @@ export const demoStatsAdmin = (): AdminStats => ({
     live: { windowSeconds: 60, visitors: 4, matches: { total: 3, solo: 1, '2p': 0, bots: 0, tournament: 1, online: 1 } },
     periods: ([7, 30] as const).map(days => ({ days, from: days === 7 ? '2026-10-31T10:00:00.000Z' : '2026-10-08T10:00:00.000Z', to: '2026-11-07T10:00:00.000Z', visits: days === 7 ? 120 : 400, directVisits: 20,
       referrers: [{ host: 'search.example', visits: 50 }, { host: 'news.example', visits: 30 }], matches: { solo: 30, '2p': 2, bots: 1, tournament: 10, online: 6 }, registrations: 3 })),
+    daily: { window: 'utc-days', since: '2026-10-12', days: demoDailyAdmin() },
   },
+  growth: { window: 'utc-days', days: demoDays().map((day, i) => ({ day, accounts: i % 4 === 0 ? 3 : i % 2, devices: wave(i, 4, 1) + 1, guestDevices: wave(i, 4, 1) })) },
   accounts: { total: 1234, new7Days: 21, new30Days: 88, unknownCreatedAt: 0 },
   devices: { guests: 4096, new7Days: 150, new30Days: 612 },
   storage: { databaseBytes: null, documents: 9876, tombstones: 12, documentBytes: 5_000_000, accountDocuments: 321, accountDocumentBytes: 750_000 },
   rooms: { current: 3, scope: 'instance', since: '2026-11-01T00:00:00.000Z', coverage: 'incomplete', days: [
-    { day: '2026-11-06', code: 12, quick: 30, coverage: 'complete' }, { day: '2026-11-05', code: null, quick: null, coverage: 'unavailable' },
+    { day: '2026-11-07', code: 5, quick: 11, coverage: 'incomplete' }, { day: '2026-11-06', code: 12, quick: 30, coverage: 'complete' },
+    { day: '2026-11-05', code: null, quick: null, coverage: 'unavailable' }, { day: '2026-11-04', code: 9, quick: 21, coverage: 'complete' },
+    { day: '2026-11-03', code: 7, quick: 18, coverage: 'complete' }, { day: '2026-11-02', code: 10, quick: 14, coverage: 'complete' },
+    { day: '2026-11-01', code: 3, quick: 6, coverage: 'incomplete' },
   ] },
 });
 
