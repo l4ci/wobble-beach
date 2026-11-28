@@ -99,14 +99,17 @@
 
   /* ===== Umkleide (#1122): Sheet im neuen Look =====
      Sand, Tintenkante, Band und X wie jedes Board, aber kein Dim und keine zentrierte Karte: die Menü-Figur auf dem Canvas bleibt sichtbar.
-     Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */
-  #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
+     Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante; bis 700 px Höhe 60 %, #1556). Andere Karten bleiben unberührt.
+     The safe-area insets come through the --safe-area-* tokens (env() in base.css), so the UI library can show a device inset. */
+  #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom) var(--safe-area-left);pointer-events:none}
   #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - 36px);max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:34px var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
   #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{right:8px}   /* the panel touches the screen edge: keep the X on screen */
   @media (orientation:portrait){
-    #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+    #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch}
     #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 52%;height:52%;width:100%;border-radius:var(--radius-card) var(--radius-card) 0 0;border-bottom-width:0}
   }
+  /* Short portrait screens (#1556): the sheet takes 60 % so one full row of items fits; the figure keeps the rest. */
+  @media (orientation:portrait) and (max-height:700px){#menu:has(#m-inventory:not([hidden])) .cardwrap{flex-basis:60%;height:60%}}
   @media (max-width:400px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-pad:14px}}
 
   /* The card is a grid: category row and item grid on top, the footer (variants above, actions below) at the bottom.
@@ -159,15 +162,32 @@
   .inv-foot .inv-sw:focus-visible,.inv-vbar .inv-sw:focus-visible{outline:none}
   .inv-vbar .inv-sw:focus-visible::before{outline:3px solid var(--ink);outline-offset:2px}
 
-  /* One footer: the colours of the picked part on top, the actions below. It stays at the sheet's bottom edge. */
-  .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding:0 var(--inv-pad);background:var(--panel-fill);border-top:2px dashed var(--panel-line)}
-  .inv-foot:not(:has(> :not([hidden]))){display:none}
-  .inv-vbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ctl-gap);padding:6px 0 2px}
+  /* One footer in one line (#1556): the colours of the picked part in a sideways strip on the left, the actions on the right.
+     It stays at the sheet's bottom edge and keeps one height with and without the strip. */
+  #m-inventory{--inv-foot-row:42px}   /* the name and price line of a part without colours is 41 px */
+  .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding:8px var(--inv-pad) max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);display:flex;flex-wrap:wrap;align-items:center;gap:4px var(--ctl-gap)}
+  .inv-foot:not(:has(> :is(.inv-vbar,.inv-buybar):not([hidden]))){display:none}
+  .inv-vbar{flex:1 1 0;min-width:0;box-sizing:border-box;height:var(--inv-foot-row);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ctl-gap);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
+  .inv-vbar::-webkit-scrollbar{display:none}
   .inv-vbar[hidden]{display:none}
   .inv-vbar .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
   .inv-vbar .vsw small{font-size:.625rem;font-weight:700;color:var(--text-hint);margin-top:-6px}
-  .inv-buybar{display:flex;align-items:center;gap:var(--ctl-gap);padding:8px 0 max(12px,env(safe-area-inset-bottom));font-weight:700}
+  .inv-buybar{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:var(--inv-foot-row);display:flex;align-items:center;gap:var(--ctl-gap);font-weight:700}
   .inv-buybar[hidden]{display:none}
+  /* Beside the strip only the buttons stand. A seasonal part keeps its price and season as a caption above the strip; the
+     picked tile already names the part, as in every colour state. The strip and the buttons stay in one row, and one full
+     row of items still fits on a 386x534 phone. The footer becomes a grid (caption row, then strip | buy | cancel); the bar
+     spans it as a subgrid, so it stays a real box around its price and buttons. It lets taps through to the strip below. */
+  .inv-vbar:not([hidden]) ~ .inv-buybar{flex:none}
+  .inv-foot:has(> .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto var(--inv-foot-row);gap:4px var(--ctl-gap);align-items:center}
+  .inv-vbar:not([hidden]):has(~ .inv-buybar:not(.bare):not([hidden])){grid-area:2/1}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]){grid-area:1/1/3/4;display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid;gap:inherit;min-height:0;pointer-events:none}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]) > *{pointer-events:auto}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]) .item-foot-line{grid-area:1/1/2/4;min-height:0}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]) #inv-buy{grid-area:2/2}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]) #inv-no{grid-area:2/3}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]) .item-foot-name{display:none}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]) .item-foot-price{font-size:12px;line-height:14px}
   .inv-buybar .item-foot-line{flex:1 1 0}
   .inv-buybar #inv-no{flex:none;padding:0 12px;font-size:13px;border-width:2px;box-shadow:none;background:transparent}
   .inv-buybar button.primary{flex:none}
@@ -180,7 +200,7 @@
   .inv-buybar button:disabled{opacity:.55;cursor:default}
 
   /* Overlay header (#1238): gold at the ribbon's left, "Rarity ?" at its right, clear of the close X. */
-  #m-shop > .ov-head,#m-inventory > .ov-head{position:absolute;top:calc(var(--ctl-h) / -2);left:var(--space-4);right:calc(var(--ctl-h) + 16px);z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+  #m-shop > .ov-head{position:absolute;top:calc(var(--ctl-h) / -2);left:var(--space-4);right:calc(var(--ctl-h) + 16px);z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
   .ov-head > *{pointer-events:auto}
   .ov-head .gold-chip{pointer-events:none}
   .rarity-help{position:relative}
@@ -188,10 +208,13 @@
   /* Below 560px of card width the ribbon leaves no room on its sides: the row becomes the card's first line.
      The wardrobe's side panel is 43% of a landscape screen, so it reaches 560px only from 1260px. */
   @media (max-width:560px){ #m-shop > .ov-head{position:static;margin:0 0 8px} }
-  @media (max-width:560px),(orientation:landscape) and (max-width:1259px){
-    #m-inventory > .ov-head{position:static;margin:0 0 8px}
-    #m-inventory:not([hidden]){grid-template-rows:auto minmax(var(--inv-body-min),1fr) auto}
-    .inv-foot{grid-row:3}
+  /* The wardrobe's header stands above the figure, outside the sheet, on every screen (#1556): the top of the free area,
+     under the safe-area inset. Portrait: the full width above the sheet. Side panel: the area beside the panel (43 %). */
+  /* The gold is part of the wardrobe, not the beach: a tap on it must not count as an outside tap (the shop's chip stays click-through on its card). */
+  #m-inventory > .ov-head > .gold-chip{pointer-events:auto}
+  #m-inventory > .ov-head{position:fixed;top:calc(var(--safe-area-top) + 10px);left:calc(var(--safe-area-left) + 12px);right:calc(var(--safe-area-right) + 12px);z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+  @media (orientation:landscape){
+    #m-inventory > .ov-head{right:calc(var(--safe-area-right) + (100vw - var(--safe-area-left) - var(--safe-area-right)) * .43 + 12px)}
   }
   /* Item-area measurements come from the same factory in the game and UI library.
      Phone rules above stay intact; only roomy drawers receive these bounded sizes. */

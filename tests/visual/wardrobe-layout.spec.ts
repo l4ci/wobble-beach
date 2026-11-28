@@ -34,9 +34,10 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(layout.overflowX).toBe(false);
         await expect(page.locator('#inv-gold')).toHaveText('130');
         await expect(page.locator('#inv-gold')).toHaveCount(1);
-        expect(layout.goldLeft).toBeGreaterThanOrEqual(layout.cardLeft);
-        // The balance sits left of the ribbon, or below it on a card too narrow for both (320px).
-        expect(layout.goldRight <= layout.ribbonX + 1 || layout.goldTop >= layout.ribbonBottom - 1).toBe(true);
+        // #1556: the balance stands above the figure, outside the sheet: above it in portrait, beside the side panel in landscape.
+        expect(layout.goldLeft).toBeGreaterThanOrEqual(0);
+        expect(layout.goldTop).toBeGreaterThanOrEqual(0);
+        expect(height > width ? layout.goldBottom <= layout.cardTop : layout.goldRight <= layout.cardLeft).toBe(true);
         expect(layout.gridHeight).toBeGreaterThanOrEqual(180);
         await expect(page.getByText(/Saved instantly|Wird sofort gespeichert/)).toHaveCount(0);
         for (const category of await page.locator('#inv-cats .chip').all()) {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
 
 // The wardrobe sheet (portrait) and side panel (landscape) in the new look (#1122): geometry, no dim, ribbon, X, gold, the 180px grid.
 async function open(page: Page, width: number, height: number): Promise<void> {
@@ -10,7 +11,7 @@ async function open(page: Page, width: number, height: number): Promise<void> {
 }
 const box = (page: Page, selector: string) => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 
-test('portrait: a bottom sheet with sand fill, ribbon, X and gold; the scene is not dimmed', async ({ page }) => {
+test('portrait: a bottom sheet with sand fill, ribbon and X, gold above it; the scene is not dimmed', async ({ page }) => {
   await open(page, 390, 844);
   const sheet = await box(page, '.cardwrap');
   expect(sheet.w).toBe(390);
@@ -20,9 +21,9 @@ test('portrait: a bottom sheet with sand fill, ribbon, X and gold; the scene is 
   expect(await page.locator('.cardwrap').evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await expect(page.locator('.cardwrap > .ptitle')).toBeVisible();
   await expect(page.locator('#inv-back.pclose')).toBeVisible();
-  const ribbon = await box(page, '.cardwrap > .ptitle'), gold = await box(page, '#m-inventory > .ov-head > .gold-chip');
-  // #1238: below 560px the header row ("Rarity ?" beside the gold) has no room beside the ribbon and becomes the card's first line.
-  expect(gold.y >= ribbon.bottom - 1 || gold.right <= ribbon.x, 'gold is beside or below the ribbon').toBe(true);
+  // #1556: gold and "Rarity ?" stand above the figure, outside the sheet.
+  const gold = await box(page, '#m-inventory > .ov-head > .gold-chip'), help = await box(page, '#inv-rarity-help');
+  expect(Math.max(gold.bottom, help.bottom), 'the header is above the sheet').toBeLessThanOrEqual(sheet.y);
   expect(gold.h, 'gold is small').toBeLessThanOrEqual(32);
 });
 
@@ -34,6 +35,8 @@ test('landscape: a side panel on the right that leaves room for its ribbon', asy
   const ribbon = await box(page, '.cardwrap > .ptitle');
   expect(ribbon.y, 'the ribbon is not cut off at the top').toBeGreaterThanOrEqual(0);
   expect((await box(page, '#inv-back')).y).toBeGreaterThanOrEqual(0);
+  // #1556: the header stands at the top of the area beside the panel.
+  expect((await box(page, '#inv-rarity-help')).right, 'the header is beside the panel').toBeLessThanOrEqual(panel.x);
 });
 
 test('the item grid keeps 180px at 390px height; below that the sheet scrolls instead', async ({ page }) => {
@@ -80,11 +83,185 @@ test('320px wide: nothing overflows sideways and the gold does not meet the ribb
   const card = await page.locator('#m-inventory').evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth }));
   expect(card.sw).toBeLessThanOrEqual(card.cw);
   expect(await page.locator('#inv-grid').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  const ribbon = await box(page, '.cardwrap > .ptitle'), gold = await box(page, '#m-inventory > .ov-head > .gold-chip');
-  expect(gold.y >= ribbon.bottom - 1 || gold.right <= ribbon.x, 'gold is beside or below the ribbon').toBe(true);
+  const sheet = await box(page, '.cardwrap'), gold = await box(page, '#m-inventory > .ov-head > .gold-chip'), help = await box(page, '#inv-rarity-help');
+  expect(Math.max(gold.bottom, help.bottom), 'the header is above the sheet').toBeLessThanOrEqual(sheet.y);
+  expect(gold.right, 'gold and "Rarity ?" do not meet').toBeLessThan(help.x);
+  expect(help.right).toBeLessThanOrEqual(320);
   expect((await box(page, '#inv-grid')).h).toBeGreaterThanOrEqual(180);
   for (const tile of await page.locator('#inv-grid .inv-tile').all()) {
     const b = await tile.evaluate(el => { const r = el.getBoundingClientRect(), g = el.closest('#inv-grid')!.getBoundingClientRect(); return r.left >= g.left - 1 && r.right <= g.right + 1; });
     expect(b).toBe(true);
   }
+});
+
+// #1556: the target sizes, each a state of the wardrobe-sizes case with an owned cap colour picked (Equip and Cancel shown).
+const SIZES = [
+  { state: 'size-386x534', width: 386, height: 534, inset: 0 }, { state: 'size-382x678-inset', width: 382, height: 678, inset: 34 },
+  { state: 'size-320x568', width: 320, height: 568, inset: 0 }, { state: 'size-390x844', width: 390, height: 844, inset: 0 },
+  { state: 'size-844x390', width: 844, height: 390, inset: 0 },
+] as const;
+for (const size of SIZES) {
+  test(`${size.state}: one full row of items, the strip and both buttons show without a scroll`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await openVerifiedFrame(page, 'wardrobe-sizes', size.state);
+    const facts = await page.evaluate(() => {
+      const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const card = r('#m-inventory'), grid = r('#inv-grid'), foot = r('.inv-foot');
+      const top = Math.max(card.top, grid.top), bottom = Math.min(card.bottom, grid.bottom, foot.top);
+      const rows = new Set([...document.querySelectorAll('#inv-grid .inv-tile')].map(t => t.getBoundingClientRect())
+        .filter(t => t.top >= top - 0.5 && t.bottom <= bottom + 0.5).map(t => Math.round(t.top)));
+      const shown = (s: string) => { const b = r(s); return b.top >= 0 && b.bottom <= innerHeight && getComputedStyle(document.querySelector(s)!).visibility === 'visible'; };
+      const sheet = r('.cardwrap'), head = r('#m-inventory > .ov-head');
+      return { rows: rows.size, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headBottom: head.bottom, headRight: head.right };
+    });
+    expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
+    expect([facts.buy, facts.cancel, facts.strip], 'Equip, Cancel and the picked colour are on screen').toEqual([true, true, true]);
+    const portrait = size.height > size.width;
+    if (portrait) {
+      // AC-4: 60 % of the room inside the safe area up to 700 px of height, 52 % above.
+      expect(facts.sheet / (size.height - size.inset)).toBeCloseTo(size.height <= 700 ? 0.6 : 0.52, 2);
+      expect(facts.headBottom, 'the header is above the sheet').toBeLessThanOrEqual(facts.sheetTop);
+    } else expect(facts.headRight, 'the header is beside the panel').toBeLessThanOrEqual(facts.sheetLeft);
+  });
+}
+
+test('the footer keeps one height with and without the colour strip; the strip scrolls and shows the picked colour', async ({ page }) => {
+  await page.setViewportSize({ width: 386, height: 534 });
+  const heights: number[] = [];
+  for (const state of ['owned-386x534', 'lock-price-386x534', 'level-lock-386x534', 'worn-386x534', 'purchase-386x534']) {
+    await openVerifiedFrame(page, 'wardrobe-foot-line', state);
+    heights.push(Math.round((await box(page, '.inv-foot')).h));
+  }
+  expect(new Set(heights).size, `footer heights ${heights.join(', ')}`).toBe(1);
+  // A seasonal part with colours adds its price and season as a caption above the one row; one full row of items still shows.
+  await openVerifiedFrame(page, 'wardrobe-foot-line', 'seasonal-386x534');
+  const seasonal = await page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const card = r('#m-inventory'), grid = r('#inv-grid'), foot = r('.inv-foot'), tile = r('#inv-grid .inv-tile');
+    return { foot: Math.round(foot.height), rowShows: tile.top >= Math.max(card.top, grid.top) - 0.5 && tile.bottom <= foot.top + 0.5,
+      oneRow: Math.abs(r('#inv-buy').top + r('#inv-buy').height / 2 - (r('#inv-vbar').top + r('#inv-vbar').height / 2)) < 2,
+      // The bar stays a real box (catalog.spec.ts screenshots it, sizeGrid reads its offsetHeight) and holds the price and both buttons.
+      barHolds: (() => { const bar = r('#inv-buybar'); return bar.width > 0 && bar.height > 0 && ['#inv-buy-price', '#inv-buy', '#inv-no'].every(s => {
+        const e = r(s); return e.left >= bar.left - 0.5 && e.right <= bar.right + 0.5 && e.top >= bar.top - 0.5 && e.bottom <= bar.bottom + 0.5; }); })(),
+      // The bar's box lies over the strip; a tap on a swatch still reaches the swatch.
+      swatchTaps: (() => { const sw = r('#inv-vbar .inv-sw'); return document.elementFromPoint(sw.left + sw.width / 2, sw.top + sw.height / 2)?.closest('.inv-sw') != null; })() };
+  });
+  expect(seasonal.barHolds, '#inv-buybar is a box around the price and both buttons').toBe(true);
+  expect(seasonal.swatchTaps, 'a tap on a swatch reaches it through the bar').toBe(true);
+  expect(seasonal.foot, 'the seasonal footer: caption plus one row').toBe(82);
+  expect(seasonal.rowShows, 'one full row of items above the seasonal footer').toBe(true);
+  expect(seasonal.oneRow, 'the strip and the buttons share one row').toBe(true);
+  await openVerifiedFrame(page, 'wardrobe-foot-line', 'level-lock-386x534');
+  const strip = await page.locator('#inv-vbar').evaluate(el => {
+    const row = el.getBoundingClientRect(), on = el.querySelector('.inv-sw.on')!.getBoundingClientRect();
+    return { scrolls: el.scrollWidth > el.clientWidth, fade: el.getAttribute('data-fade') ?? '', inView: on.left >= row.left && on.right <= row.right, overflowX: getComputedStyle(el).overflowX };
+  });
+  expect(strip.overflowX).toBe('auto');
+  expect(strip.scrolls, 'the strip holds more colours than it shows').toBe(true);
+  expect(strip.fade, 'an edge fade marks the hidden colours').toMatch(/[lr]/);
+  expect(strip.inView, 'the picked colour is in view').toBe(true);
+});
+
+test('320x568 in German (long labels): every footer state keeps one height and unwrapped buttons inside the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const kind of ['worn', 'owned', 'lock-price', 'level-lock', 'purchase']) {
+    await openVerifiedFrame(page, 'wardrobe-foot-line', `${kind}-386x534`, 'noon', { locale: 'de' });
+    const f = await page.evaluate(() => ({
+      foot: Math.round(document.querySelector('.inv-foot')!.getBoundingClientRect().height),
+      buttons: [...document.querySelectorAll<HTMLElement>('#inv-buy, #inv-no')].map(b => {
+        const r = b.getBoundingClientRect();
+        return { one: r.height <= 36 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
+      }),
+    }));
+    expect(f.foot, `${kind}: footer height`).toBe(64);
+    expect(f.buttons, `${kind}: buttons in one line and on screen`).toEqual([{ one: true, inside: true }, { one: true, inside: true }]);
+  }
+});
+
+test('keyboard order: categories, items, colours, then the buttons', async ({ page }) => {
+  await page.setViewportSize({ width: 386, height: 534 });
+  await openVerifiedFrame(page, 'wardrobe-foot-line', 'owned-386x534');
+  const order = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#m-inventory :is(#inv-cats, #inv-grid, #inv-vbar, #inv-buybar) button')]
+    .filter(b => b.tabIndex >= 0 && b.getClientRects().length && getComputedStyle(b).visibility === 'visible')
+    .map(b => b.closest('#inv-cats, #inv-grid, #inv-vbar, #inv-buybar')!.id));
+  expect([...new Set(order)]).toEqual(['inv-cats', 'inv-grid', 'inv-vbar', 'inv-buybar']);
+});
+
+// AC-6: a real touch swipe through the browser's gesture handling (Chromium's touch input), so pan-y and pointercancel apply.
+test.describe('category swipe', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'touch input is sent through the Chromium DevTools protocol');
+  test('a sideways swipe on the grid changes the category; scrolls, strip swipes, mouse drags and the ends do not', async ({ page }) => {
+    await open(page, 386, 534);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    const swipe = async (x0: number, y0: number, dx: number, dy: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+      for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + dx * i / 8, y: y0 + dy * i / 8 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(50);
+    };
+    const current = () => page.locator('#inv-cats [aria-selected="true"]').getAttribute('data-chip');
+    const chips = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+    await page.locator(`#inv-cats [data-chip="${chips[1]}"]`).click();
+    const grid = await box(page, '#inv-grid'), x = grid.x + grid.w / 2, y = grid.y + Math.min(60, grid.h / 2);
+    await swipe(x + 60, y, -120, 10);
+    expect(await current(), 'left swipe: next category').toBe(chips[2]);
+    await swipe(x - 60, y, 120, -10);
+    expect(await current(), 'right swipe: previous category').toBe(chips[1]);
+    await swipe(x, y + 40, 10, -100);
+    expect(await current(), 'a vertical scroll keeps the category').toBe(chips[1]);
+    await swipe(x + 60, y, -100, 60);
+    expect(await current(), 'a diagonal under 2:1 keeps the category').toBe(chips[1]);
+    await page.mouse.move(x + 60, y); await page.mouse.down(); await page.mouse.move(x - 60, y, { steps: 8 }); await page.mouse.up();
+    expect(await current(), 'a mouse drag keeps the category').toBe(chips[1]);
+    await page.locator('#inv-cats [data-chip="head-top"]').click();
+    await page.locator('#inv-grid .inv-main[data-part="cap"]').click();
+    const strip = await box(page, '#inv-vbar');
+    await swipe(strip.x + strip.w - 10, strip.y + strip.h / 2, -Math.min(120, strip.w - 20), 0);
+    expect(await current(), 'a swipe on the colour strip keeps the category').toBe('head-top');
+    await page.locator(`#inv-cats [data-chip="${chips[0]}"]`).click();
+    await swipe(x - 60, y, 120, 0);
+    expect(await current(), 'no wrap before the first category').toBe(chips[0]);
+    await page.locator(`#inv-cats [data-chip="${chips.at(-1)}"]`).click();
+    await swipe(x + 60, y, -120, 0);
+    expect(await current(), 'no wrap after the last category').toBe(chips.at(-1));
+  });
+});
+
+// Review of #1647: the header above the figure is part of the wardrobe; an outside tap on the beach still closes it.
+for (const [width, height, beach] of [[390, 844, [40, 300]], [1280, 800, [300, 400]]] as const) {
+  test(`${width}x${height}: a tap on the gold or "Rarity ?" keeps the wardrobe open; a tap on the beach closes it`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/tools/ui-library/frame.html?case=wardrobe-dismiss&verify=off');
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+    const gold = await box(page, '#m-inventory > .ov-head > .gold-chip');
+    await page.mouse.click(gold.x + gold.w / 2, gold.y + gold.h / 2);
+    await page.waitForTimeout(100);
+    await expect(page.locator('#m-inventory'), 'a tap on the gold keeps the wardrobe').toBeVisible();
+    await page.locator('#inv-rarity-help .helpbtn').click();
+    await expect(page.locator('#inv-rarity-help .helppanel')).toBeVisible();
+    await expect(page.locator('#m-inventory'), '"Rarity ?" keeps the wardrobe').toBeVisible();
+    await page.locator('#inv-rarity-help .helpbtn').click();
+    await page.mouse.click(beach[0], beach[1]);
+    await expect(page.locator('#m-inventory'), 'a tap on the beach closes the wardrobe').toBeHidden();
+  });
+}
+
+test('after a touch swipe the next keyboard activation of a tile is not swallowed', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'touch input is sent through the Chromium DevTools protocol');
+  await open(page, 386, 534);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  await page.locator('#inv-cats [data-chip="hair"]').click();
+  const grid = await box(page, '#inv-grid'), x = grid.x + grid.w / 2, y = grid.y + 60;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 60, y }] });
+  for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 60 - 15 * i, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.locator('#inv-cats [data-chip="head-top"][aria-selected="true"]')).toBeVisible();
+  await page.waitForTimeout(600);
+  const cap = page.locator('#inv-grid .inv-main[data-part="cap"]');
+  await cap.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#inv-vbar'), 'Enter on the cap opens its colours').toBeVisible();
 });

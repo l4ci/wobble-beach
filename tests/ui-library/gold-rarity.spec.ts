@@ -9,8 +9,9 @@ async function open(page: Page, id: string, viewport = '1280x800'): Promise<Fram
 }
 
 const OVERLAYS = [
-  { id: 'shop-cat-head-top', card: '#m-shop', grid: '#shop-grid', tile: '.shopitem' },
-  { id: 'wardrobe-owned', card: '#m-inventory', grid: '#inv-grid', tile: '.inv-tile' },
+  // The shop's header sits on its card; the wardrobe's stands above the figure, in the free area beside or above the sheet (#1556).
+  { id: 'shop-cat-head-top', card: '#m-shop', grid: '#shop-grid', tile: '.shopitem', free: false },
+  { id: 'wardrobe-owned', card: '#m-inventory', grid: '#inv-grid', tile: '.inv-tile', free: true },
 ] as const;
 
 test('main menu, shop and wardrobe draw the gold amount with the same coin icon', async ({ page }) => {
@@ -31,11 +32,14 @@ for (const o of OVERLAYS) {
   test(`${o.id}: gold sits at the header's left, "Rarity ?" at its right, clear of ribbon and close X`, async ({ page }) => {
     for (const viewport of ['1280x800', '900x600', '844x390', '500x900', '390x844', '320x568']) {
       const frame = await open(page, o.id, viewport);
-      const f = await frame.locator(o.card).evaluate(card => {
+      const f = await frame.locator(o.card).evaluate((card, free) => {
         const r = (el: Element | null) => { const b = el!.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
-        return { card: r(card.closest('.cardwrap')), gold: r(card.querySelector(':scope > .ov-head > .gold-chip')), help: r(card.querySelector(':scope > .ov-head > .rarity-help .helpbtn')),
+        const sheet = r(card.closest('.cardwrap'));
+        const area = free ? { l: 0, r: innerHeight > innerWidth ? innerWidth : sheet.l, t: 0, b: innerHeight > innerWidth ? sheet.t : innerHeight } : sheet;
+        return { card: area, gold: r(card.querySelector(':scope > .ov-head > .gold-chip')), help: r(card.querySelector(':scope > .ov-head > .rarity-help .helpbtn')),
           ribbon: r(document.querySelector('.cardwrap > .ptitle h1')), close: r(card.querySelector(':scope > .pclose')) };
-      });
+      }, o.free);
+      if (o.free) expect(f.help.r <= f.card.r && f.gold.b <= f.card.b, `${viewport}: the header stays in the free area`).toBe(true);
       type Box = typeof f.gold;
       const apart = (a: Box, b: Box) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
       const w = f.card.r - f.card.l;

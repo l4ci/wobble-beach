@@ -48,7 +48,7 @@ function startNext(): void {
 }
 let cellsOfRender: Cell[] = [];
 let renderVerification = new Map<string, StateVerification[]>();
-const usesStateCells = (item: LibraryCase) => item.presentation === 'atom' && item.atomLayout !== 'single-sheet' && view.value !== 'whole';
+const usesStateCells = (item: LibraryCase) => (!!item.viewports || item.presentation === 'atom' && item.atomLayout !== 'single-sheet') && view.value !== 'whole';
 const rendered = new Set<string>(), verified = new Set<string>();
 function updateSelection(): void {
   for (const button of element('case-list').querySelectorAll<HTMLButtonElement>('button')) {
@@ -116,7 +116,8 @@ function makeFrame(state: string | null): HTMLIFrameElement {
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
   // Navigation/download/clipboard/popup permissions are deliberately not granted to previews.
   frame.setAttribute('allow', "clipboard-write 'none'; clipboard-read 'none'");
-  [frame.width, frame.height] = frameSize();
+  const size = state ? selected.viewports?.[state] : undefined;
+  [frame.width, frame.height] = size ? [String(size.width), String(size.height)] : frameSize();
   frame.dataset.generation = String(generation);
   const frameParams = new URLSearchParams({ case: selected.id, locale: locale.value, generation: String(generation) });
   if (selected.presentation === 'atom') frameParams.set('sheet', 'white');
@@ -155,7 +156,7 @@ function render(): void {
   element('preview-state').textContent = 'Loading';
   renderVerification = new Map();
   const stateCells = usesStateCells(selected);
-  view.disabled = selected.presentation !== 'atom' || selected.atomLayout === 'single-sheet';
+  view.disabled = !selected.viewports && (selected.presentation !== 'atom' || selected.atomLayout === 'single-sheet');
   const preview = element('preview');
   preview.classList.toggle('cells', stateCells);
   ++generation;
@@ -163,7 +164,8 @@ function render(): void {
   if (stateCells) {
     preview.replaceChildren(...cellsOfRender.map(cell => {
       const figure = document.createElement('figure'), caption = document.createElement('figcaption');
-      figure.dataset.state = cell.state!; caption.textContent = cell.state!;
+      const size = selected.viewports?.[cell.state!];
+      figure.dataset.state = cell.state!; caption.textContent = size ? `${cell.state!} · ${size.width}×${size.height}${size.insetBottom ? ` · bottom inset ${size.insetBottom}px` : ''}` : cell.state!;
       figure.append(caption, cell.frame); return figure;
     }));
   } else preview.replaceChildren(cellsOfRender[0].frame);
@@ -181,7 +183,7 @@ window.addEventListener('message', event => {
     cell.done = true; startNext(); renderVerification.set(cell.state ?? '', message.verification);
     if (cell === cellsOfRender[0]) element('frame-facts').textContent = message.facts;
     // Atom cells grow to their content; fixed-position specimens keep the minimum height.
-    if (cell.state) cell.frame.height = String(Math.min(Math.max(message.height + 2, Number(cell.frame.height)), 900));
+    if (cell.state && !selected.viewports?.[cell.state]) cell.frame.height = String(Math.min(Math.max(message.height + 2, Number(cell.frame.height)), 900));
     else if (selected.presentation === 'atom' && selected.atomLayout === 'single-sheet' && selected.fitContent) {
       cell.frame.height = String(Math.max(message.height + 2, Number(cell.frame.height)));
     }

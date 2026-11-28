@@ -42,6 +42,9 @@ async function mount(): Promise<void> {
   setLang(locale); document.documentElement.lang = locale; applyI18n(document);
   const selected = findCase(params.get('case'));
   if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);
+  // A device's bottom safe-area inset (#1556): the browser cannot fake env(), so the frame sets the token the rules read.
+  const insetBottom = cellState ? selected.viewports?.[cellState]?.insetBottom : undefined;
+  if (insetBottom) document.documentElement.style.setProperty('--safe-area-bottom', `${insetBottom}px`);
   // Canvas-only fonts are not necessarily requested by document.fonts.ready, so load explicitly.
   await Promise.all([document.fonts.load('16px Fredoka'), document.fonts.load('32px "Luckiest Guy"')]);
   if (selected.group !== 'Canvas' && !whiteSheet) {

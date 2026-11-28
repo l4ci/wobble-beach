@@ -129,3 +129,23 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
     },
   };
 }
+
+/** Shortest sideways travel of a category swipe (#1556), in CSS px. */
+export const SWIPE_MIN_PX = 56;
+/** A finished pointer gesture: travel from the start, the pointer type, and whether it started on the item grid. */
+export interface SwipeInput { dx: number; dy: number; pointerType: string; onGrid: boolean }
+/**
+ * Whether a gesture changes the category (#1556): only touch or pen, only from the grid, at least SWIPE_MIN_PX sideways and at
+ * least twice as far sideways as up or down, so a vertical scroll never counts. Left goes to the next category (+1).
+ */
+export function swipeStep(s: SwipeInput): -1 | 0 | 1 {
+  if (!s.onGrid || (s.pointerType !== 'touch' && s.pointerType !== 'pen')) return 0;
+  const across = Math.abs(s.dx);
+  if (across < SWIPE_MIN_PX || across < 2 * Math.abs(s.dy)) return 0;
+  return s.dx < 0 ? 1 : -1;
+}
+/** The neighbour category a swipe selects; null at either end (no wrap) or for no step. */
+export function swipeCategory<T>(tabs: readonly T[], current: T, step: -1 | 0 | 1): T | null {
+  const at = tabs.indexOf(current);
+  return step && at >= 0 ? tabs[at + step] ?? null : null;
+}

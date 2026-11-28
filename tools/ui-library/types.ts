@@ -30,12 +30,18 @@ export interface LibraryCase {
   atomLayout?: 'per-state' | 'single-sheet';
   /** Grow an opted-in atom single sheet to its full content height; the selected viewport still sets its width. */
   fitContent?: boolean;
+  /**
+   * A composition whose states are device sizes (#1556): one frame per declared state at that state's size, with an optional
+   * bottom safe-area inset the frame sets through the `--safe-area-bottom` token. States not listed take the selected viewport.
+   */
+  viewports?: Readonly<Record<string, StateViewport>>;
   /** Initial CSS height of a state frame (default 160); frames grow to their content. Fixed-position specimens need room. */
   cellHeight?: number;
   /** Contextual limits of this case (what the fixture shows and what it does not prove); shown, never faked. */
   obligations?: readonly string[];
   mount(context: FixtureContext): Promise<void>;
 }
+export interface StateViewport { width: number; height: number; insetBottom?: number }
 export type FrameMessage =
   | { channel: 'wb-ui-library'; generation: string; type: 'rendered'; facts: string; accessibility: string[]; verification: StateVerification[]; height: number }
   | { channel: 'wb-ui-library'; generation: string; type: 'event'; event: FixtureEvent }

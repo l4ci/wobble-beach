@@ -13,7 +13,7 @@ import type { CosmeticCategory } from '../../profile/categories';
 import type { InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
 import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
-import { inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, closestTarget, esc, replay } from '../dom';
 import { itemFootLineHtml, itemFootView, liveButton } from '../item-foot';
@@ -78,6 +78,8 @@ function partLabel(part: string): string {
 
 /** Part id of the Random tile in the ball and colour grids. */
 const RANDOM_PART = 'random';
+/** How long after a swipe's release a pointer click still belongs to that swipe (#1556). */
+const SWIPE_CLICK_MS = 500;
 
 export type { BuyBar, Swatch, TapTarget, Tile } from '../contracts/inventory';
 export { buyBarFor, tapFor, tapTarget, variantBarFor } from './inventory-model';
@@ -228,10 +230,21 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
     $('inv-grid').innerHTML = none + view.tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
-    $('inv-vbar').hidden = !(barTile && variants);
-    $('inv-vbar').innerHTML = barTile && variants ? variantBarHtml(barTile, variants) : '';
+    const vbar = $('inv-vbar'), stripScroll = vbar.scrollLeft;
+    vbar.hidden = !(barTile && variants);
+    vbar.innerHTML = barTile && variants ? variantBarHtml(barTile, variants) : '';
+    vbar.scrollLeft = stripScroll;
+    revealPickedSwatch(vbar);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     sizeGrid();
+  }
+  /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
+  function revealPickedSwatch(strip: HTMLElement): void {
+    const on = strip.querySelector('.inv-sw.on');
+    if (!on || strip.hidden) return;
+    const room = 22, row = strip.getBoundingClientRect(), sw = on.getBoundingClientRect();
+    if (sw.left - room < row.left) strip.scrollLeft -= row.left - sw.left + room;
+    else if (sw.right + room > row.right) strip.scrollLeft += sw.right - row.right + room;
   }
   /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
   function sizeGrid(): void {
@@ -274,12 +287,34 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
   }
-  bindChipRow($('inv-cats'), id => {
-    const next = tabOf(id); if (!next) return;
+  function selectTab(next: InventoryTab): void {
     dropPreview(); picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' || cat === SETS_TAB ? 'body' : 'head');
+  }
+  bindChipRow($('inv-cats'), id => { const next = tabOf(id); if (next) selectTab(next); });
+  // A sideways touch or pen swipe on the grid selects the neighbour category (#1556); swipeStep decides, the grid keeps pan-y.
+  let swipe: { id: number; x: number; y: number; type: string } | null = null, swipedAt = -Infinity;
+  $('inv-grid').addEventListener('pointerdown', e => { swipe = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType } : null; });
+  $('inv-grid').addEventListener('pointercancel', () => { swipe = null; });   // the browser took the gesture as a vertical scroll
+  $('inv-grid').addEventListener('pointerup', e => {
+    const start = swipe; swipe = null;
+    if (start?.id !== e.pointerId) return;
+    const tabs = [...$('inv-cats').querySelectorAll<HTMLElement>('[data-chip]')].flatMap(chip => tabOf(chip.dataset.chip) ?? []);
+    const next = swipeCategory(tabs, cat, swipeStep({ dx: e.clientX - start.x, dy: e.clientY - start.y, pointerType: start.type, onGrid: true }));
+    if (!next) return;
+    swipedAt = e.timeStamp;
+    const hadFocus = el.contains(document.activeElement);
+    selectTab(next);
+    revealActiveChip($('inv-cats'));
+    // The tile under the finger is gone: focus lands on the new category's chip, as after a chip tap.
+    if (hadFocus) $('inv-cats').querySelector<HTMLElement>('[data-chip][aria-selected="true"]')?.focus({ preventScroll: true });
   });
+  // The release of a swipe is not a tap on the tile it ended on. Only a pointer click right after the release is dropped:
+  // a keyboard or gamepad activation (detail 0) and any later tap go through, so nothing stays armed.
+  $('inv-grid').addEventListener('click', e => {
+    if (e.detail > 0 && e.timeStamp - swipedAt < SWIPE_CLICK_MS) { swipedAt = -Infinity; e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
     if (cat === SETS_TAB) {

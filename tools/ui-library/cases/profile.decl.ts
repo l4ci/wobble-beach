@@ -29,6 +29,8 @@ export const caseDecls = [
   kase('wardrobe-tile-states', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'),
   kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend'),
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
+  kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-768x1024', 'size-1280x800'),
+  kase('wardrobe-foot-line', ...['worn', 'owned', 'lock-price', 'level-lock', 'purchase', 'seasonal'].flatMap(kind => [`${kind}-386x534`, `${kind}-382x678`])),
   kase('wardrobe-in-season', 'seasonal-in-season'),
   kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
