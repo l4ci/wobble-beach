@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SPINNER_INTERVAL_MS } from '../../../src/ui/components/spinner';
 import { setLang } from '../../../src/i18n';
 import { HOST_WAIT_MS, failureOf, signalUrlFor } from '../../../src/app/online-service';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
@@ -17,7 +18,12 @@ import type { RatingRead } from '../../../src/ui/contracts/online';
 import { FakeDoc } from './play-screen-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
-vi.mock('../../../src/ui/components/spinner', async orig => ({ ...await orig<object>(), mountSpinner: () => ({ start() {}, stop() {} }) }));
+// The real timer logic on a stub host: the tree DOM does not draw the ball's SVG.
+vi.mock('../../../src/ui/components/spinner', async orig => {
+  const real = await orig<typeof import('../../../src/ui/components/spinner')>();
+  const host = { innerHTML: '', querySelector: () => ({ replaceChildren() {} }) } as unknown as HTMLElement;
+  return { ...real, mountSpinner: (_: HTMLElement, rand?: () => number, live?: () => boolean) => real.mountSpinner(host, rand, live) };
+});
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   reach: 'ok', side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
@@ -398,8 +404,24 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const handle = mountOnlineStatus(menu as unknown as HTMLElement, ctx);
     const line = () => doc.getElementById('os-rating')!;
     const show = (v: OnlineView) => { online = v; handle.render(); };
-    return { reads, line, show, back: () => doc.getElementById('os-back')!.click(), title: () => doc.getElementById('os-title')!.textContent };
+    return { reads, line, show, back: () => doc.getElementById('os-back')!.click(), title: () => doc.getElementById('os-title')!.textContent, el: handle.el };
   }
+
+  it('stops the spinner timer once the board is hidden or left; render starts it again (#1623)', () => {
+    vi.useFakeTimers();
+    try {
+      const s = screen(false), searching = view({ phase: 'waiting', quick: true });
+      s.el.hidden = false; s.show(searching);
+      expect(vi.getTimerCount()).toBe(1);
+      s.el.hidden = true;   // Settings opens in the middle of the search: the router hides the board
+      vi.advanceTimersByTime(SPINNER_INTERVAL_MS);
+      expect(vi.getTimerCount()).toBe(0);
+      s.el.hidden = false; s.show(searching);   // Settings closes: the board is shown and rendered again
+      expect(vi.getTimerCount()).toBe(1);
+      s.back();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
 
   it('rated: "Deine Wertung" with the number in the language format, one read per search', async () => {
     const s = screen();

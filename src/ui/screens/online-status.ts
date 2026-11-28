@@ -210,7 +210,11 @@ export interface OnlineStatusHandle extends ScreenHandle {
 export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): OnlineStatusHandle {
   const el = insertCard(root, ONLINE_STATUS_DEF.id, HTML);
   applyI18n(el);
-  const spinner = mountSpinner($('os-spinner'));
+  // The board stops its spinner timer once it is hidden (Settings, another screen); render() starts it again (#1623).
+  const spinner = mountSpinner($('os-spinner'), Math.random, () => !el.hidden);
+  // #os-title and #os-detail announce the state; the rotating loading line stays silent on this screen.
+  const spinLine = el.querySelector<HTMLElement>('#os-spinner .ws-msg');
+  spinLine?.removeAttribute('role'); spinLine?.removeAttribute('aria-live'); spinLine?.setAttribute('aria-hidden', 'true');
   const set = (id: string, text: string | null, html = false): void => {
     const n = $(id); n.hidden = !text;
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
@@ -296,6 +300,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   let origin: OnlineStatusOrigin = 'lobby';
   // Without an earlier history entry the app runs this handler; with one, Back pops to the screen the search started from.
   $('os-back').addEventListener('click', () => {
+    spinner.stop();
     ctx.actions.online.leave();
     syncRating();
     const from = origin; origin = 'lobby';

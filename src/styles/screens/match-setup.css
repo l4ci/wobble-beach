@@ -1,4 +1,3 @@
-  .vs small{display:block;font-family:Fredoka;font-weight:700;-webkit-text-stroke:0;text-shadow:none;font-size:clamp(12px,1.8vw,18px);color:var(--ink);letter-spacing:.2em;margin-top:6px}
   .setup{position:absolute;left:0;right:0;top:22vh;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));overflow:auto;padding:0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
   .setup .sect{display:contents}
   .setup > :first-child,.setup .sect:first-child > :first-child{margin-top:auto}
@@ -34,9 +33,6 @@
   .go{position:absolute;left:50%;bottom:max(18px,calc(env(safe-area-inset-bottom) + 18px));transform:translateX(-50%);font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(24px,4vw,38px);letter-spacing:2px;color:var(--ink);background:linear-gradient(#fff09a,var(--sun));border:4px solid var(--ink);border-radius:999px;padding:16px 44px 8px;line-height:1;cursor:pointer;box-shadow:0 8px 0 var(--ink),0 18px 30px rgba(0,0,0,.3);transition:transform .1s,box-shadow .1s;white-space:nowrap}
   .go:active{transform:translateX(-50%) translateY(6px);box-shadow:0 2px 0 var(--ink)}
 
-  /* Bot identities include a name and difficulty on each side; keep them clear of the options. */
-  .vs.bot-vs{font-size:clamp(20px,2.3vw,26px);line-height:1.1}
-  @media (max-height:600px){.vs.bot-vs + .setup{top:max(26vh,160px)}}
 
   /* Match setup is a card in #cardwrap (#1441): VS bar, plain rows, footer with Play; the X closes it. */
   #m-step2 .vsbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink)}

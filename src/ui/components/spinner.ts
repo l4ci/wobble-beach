@@ -32,12 +32,17 @@ export interface SpinnerHandle {
   stop(): void;
 }
 
-/** Fills `host` with a spinner and returns its controls. Lines come from `loading.messages` in the active language. */
-export function mountSpinner(host: HTMLElement, rand: () => number = Math.random): SpinnerHandle {
+/**
+ * Fills `host` with a spinner and returns its controls. Lines come from `loading.messages` in the active language.
+ * `live` (optional) is asked on every tick: once it answers false (its screen was hidden or left), the timer stops; `start()` resumes it.
+ */
+export function mountSpinner(host: HTMLElement, rand: () => number = Math.random, live?: () => boolean): SpinnerHandle {
   host.innerHTML = spinnerHtml();
   const msg = host.querySelector<HTMLElement>('.ws-msg')!;
   let timer: ReturnType<typeof setInterval> | undefined, last = -1;
+  function stop(): void { if (timer !== undefined) { clearInterval(timer); timer = undefined; } }
   function next(): void {
+    if (live && !live()) { stop(); return; }
     const pool = tList('loading.messages');
     if (!pool.length) return;
     last = nextMessageIndex(pool.length, last, rand);
@@ -46,7 +51,7 @@ export function mountSpinner(host: HTMLElement, rand: () => number = Math.random
     msg.replaceChildren(line);
   }
   return {
-    start() { if (timer !== undefined) return; next(); timer = setInterval(next, SPINNER_INTERVAL_MS); },
-    stop() { if (timer !== undefined) { clearInterval(timer); timer = undefined; } },
+    start() { if (timer !== undefined) return; timer = setInterval(next, SPINNER_INTERVAL_MS); next(); },
+    stop,
   };
 }

@@ -94,7 +94,8 @@ const statusCases: LibraryCase[] = [
     { state: 'room-code', selector: '#os-actions:not([hidden]) #os-share:not([hidden])' },
     { state: 'room-code', selector: '#m-online-status', absent: '#m-online-status .screentitle, #m-online-status .olwrap' },
     { state: 'waiting', selector: '#os-title', text: key('online.status.waiting'), act: setConn({ phase: 'waiting', role: 'host' }) },
-    { state: 'waiting', selector: '#os-spinner:not([hidden]) .ws-msg[role="status"]' },
+    // #os-title carries the state; the rotating loading line is decoration here, never announced (no live region).
+    { state: 'waiting', selector: '#os-spinner:not([hidden]) .ws-msg[aria-hidden="true"]', absent: '#os-spinner .ws-msg[role], #os-spinner .ws-msg[aria-live]' },
     { state: 'connecting', selector: '#os-title', text: key('online.status.connecting'), act: setConn({ phase: 'connecting', role: 'host' }) },
     { state: 'connecting', selector: '#os-spinner:not([hidden])' },
     { state: 'found', selector: '#os-title', text: key('online.status.found'), act: setConn({ phase: 'found', role: 'host', code: CODE }, FOUND_RULES) },

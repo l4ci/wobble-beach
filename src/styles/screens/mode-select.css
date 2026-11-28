@@ -59,8 +59,6 @@
   /* Short portrait (320x568): no spare height (#1426); tighter gaps and 68 px tiles pay for the card's second row. */
   @media (max-height:600px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}.tiles{row-gap:var(--space-2)}.modebtn{height:68px}.online-card{row-gap:4px}}
 
-  .vs{position:absolute;left:0;right:0;top:7vh;text-align:center;font-size:clamp(34px,7vw,86px);transform:rotate(-3deg);pointer-events:none;padding:0 70px}
-  .vs i{font-style:normal;color:#fff}.vs em{font-style:normal;color:var(--o)}
 
   /* The complete header owns its row; only the remaining content row scrolls.
      Keep the existing viewport anchors, with clearance for the corner controls. */
