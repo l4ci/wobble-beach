@@ -65,6 +65,10 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#admin-figures')).toContainText(lang === 'de' ? 'Historische Konten' : 'Historical accounts');
     await page.locator('#admin-tab-system').click();
     await expect(page.locator('#admin-figures')).toContainText(lang === 'de' ? 'Untergrenzen' : 'lower bounds');
+    // Rooms per day open as a chart (#1633); the switch shows the table with one row per day.
+    await expect(page.locator('#admin-chart-rooms path.chart-line')).toHaveCount(2);
+    await page.locator('#admin-rooms-switch').click();
+    await expect(page.locator('#admin-chart-rooms')).toHaveCount(0);
     await expect(page.locator('#admin-figures tbody tr')).toHaveCount(30);
     await expect(page.locator('#admin-asof')).toContainText(lang === 'de' ? 'Datenstand' : 'As of');
     await expect(page.locator('#admin-refresh')).toBeEnabled();
@@ -76,6 +80,7 @@ for (const lang of ['de', 'en'] as const) {
     await page.locator('#admin-period-30').click();
     await expect(page.locator('[data-period="30"] > h4:first-child')).toHaveText(lang === 'de' ? 'Letzte 30 Tage' : 'Last 30 days');
     await expect(page.locator('#admin-tracking')).toContainText('search.example');
+    await expect(page.locator('#admin-tracking .admin-chart')).toHaveCount(5);
     await expect(page.locator('#admin-tracking')).toContainText(lang === 'de' ? '60 Sekunden' : '60 seconds');
     await expect(page.locator('#admin-tracking')).toContainText(lang === 'de' ? 'Untergrenzen' : 'lower bounds');
     await page.locator('#admin-refresh').click();

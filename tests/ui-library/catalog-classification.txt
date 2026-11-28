@@ -91,6 +91,7 @@ leaderboard-hidden composition
 legal-links single-sheet-atom
 legal-page single-sheet-atom
 level-ring per-state-atom
+line-chart per-state-atom
 board-hosts per-state-atom
 menu-brand per-state-atom
 menu-button per-state-atom
@@ -138,6 +139,7 @@ panel-transition composition
 pause-actions composition
 pause-online composition
 pause-overview composition
+pie-chart per-state-atom
 profile-board composition
 profile-board-error composition
 profile-board-hidden composition

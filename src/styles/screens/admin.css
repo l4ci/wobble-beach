@@ -39,3 +39,10 @@
   .admin-tile{padding:8px}
   .admin-tile dd{font-size:26px}
 }
+/* Chart cards (#1633): one card per chart; two columns where room allows, stacked at phone width. */
+#m-admin .admin-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin:0 0 12px}
+.admin-chart{min-width:0;margin:0 0 12px;padding:10px 12px 12px;background:rgba(255,255,255,.55);border:var(--edge-w) solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
+.admin-charts .admin-chart{margin:0}
+.admin-chart figcaption{font-size:14px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+#m-admin .admin-chart p{margin:2px 0 6px;font-size:12px}
+#m-admin #admin-rooms-switch{font-size:13px;padding:3px 10px;margin:0 0 10px}
