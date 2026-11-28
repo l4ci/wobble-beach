@@ -165,7 +165,7 @@
   /* One footer in one line (#1556): the colours of the picked part in a sideways strip on the left, the actions on the right.
      It stays at the sheet's bottom edge and keeps one height with and without the strip. */
   #m-inventory{--inv-foot-row:42px}   /* the name and price line of a part without colours is 41 px */
-  .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding:8px var(--inv-pad) max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);display:flex;flex-wrap:wrap;align-items:center;gap:var(--ctl-gap)}
+  .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding:8px var(--inv-pad) max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);display:flex;flex-wrap:wrap;align-items:center;gap:4px var(--ctl-gap)}
   .inv-foot:not(:has(> :is(.inv-vbar,.inv-buybar):not([hidden]))){display:none}
   .inv-vbar{flex:1 1 0;min-width:0;box-sizing:border-box;height:var(--inv-foot-row);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ctl-gap);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
   .inv-vbar::-webkit-scrollbar{display:none}
@@ -174,9 +174,14 @@
   .inv-vbar .vsw small{font-size:.625rem;font-weight:700;color:var(--text-hint);margin-top:-6px}
   .inv-buybar{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:var(--inv-foot-row);display:flex;align-items:center;gap:var(--ctl-gap);font-weight:700}
   .inv-buybar[hidden]{display:none}
-  /* Beside the strip only the buttons stand; a seasonal part keeps its name and price line, on its own row below the strip. */
+  /* Beside the strip only the buttons stand. A seasonal part keeps its price and season as a caption above the strip; the
+     picked tile already names the part, as in every colour state. The strip and the buttons stay in one row (the bar's box
+     gives way, so its children join the footer row), and one full row of items still fits on a 386x534 phone. */
   .inv-vbar:not([hidden]) ~ .inv-buybar{flex:none}
-  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare){flex:1 1 100%}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]){display:contents}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]) .item-foot-line{order:-1;flex:1 1 100%;min-height:0}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]) .item-foot-name{display:none}
+  .inv-vbar:not([hidden]) ~ .inv-buybar:not(.bare):not([hidden]) .item-foot-price{font-size:12px;line-height:14px}
   .inv-buybar .item-foot-line{flex:1 1 0}
   .inv-buybar #inv-no{flex:none;padding:0 12px;font-size:13px;border-width:2px;box-shadow:none;background:transparent}
   .inv-buybar button.primary{flex:none}

@@ -133,6 +133,17 @@ test('the footer keeps one height with and without the colour strip; the strip s
     heights.push(Math.round((await box(page, '.inv-foot')).h));
   }
   expect(new Set(heights).size, `footer heights ${heights.join(', ')}`).toBe(1);
+  // A seasonal part with colours adds its price and season as a caption above the one row; one full row of items still shows.
+  await openVerifiedFrame(page, 'wardrobe-foot-line', 'seasonal-386x534');
+  const seasonal = await page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const card = r('#m-inventory'), grid = r('#inv-grid'), foot = r('.inv-foot'), tile = r('#inv-grid .inv-tile');
+    return { foot: Math.round(foot.height), rowShows: tile.top >= Math.max(card.top, grid.top) - 0.5 && tile.bottom <= foot.top + 0.5,
+      oneRow: Math.abs(r('#inv-buy').top + r('#inv-buy').height / 2 - (r('#inv-vbar').top + r('#inv-vbar').height / 2)) < 2 };
+  });
+  expect(seasonal.foot, 'the seasonal footer: caption plus one row').toBe(82);
+  expect(seasonal.rowShows, 'one full row of items above the seasonal footer').toBe(true);
+  expect(seasonal.oneRow, 'the strip and the buttons share one row').toBe(true);
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'level-lock-386x534');
   const strip = await page.locator('#inv-vbar').evaluate(el => {
     const row = el.getBoundingClientRect(), on = el.querySelector('.inv-sw.on')!.getBoundingClientRect();
@@ -142,6 +153,22 @@ test('the footer keeps one height with and without the colour strip; the strip s
   expect(strip.scrolls, 'the strip holds more colours than it shows').toBe(true);
   expect(strip.fade, 'an edge fade marks the hidden colours').toMatch(/[lr]/);
   expect(strip.inView, 'the picked colour is in view').toBe(true);
+});
+
+test('320x568 in German (long labels): every footer state keeps one height and unwrapped buttons inside the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const kind of ['worn', 'owned', 'lock-price', 'level-lock', 'purchase']) {
+    await openVerifiedFrame(page, 'wardrobe-foot-line', `${kind}-386x534`, 'noon', { locale: 'de' });
+    const f = await page.evaluate(() => ({
+      foot: Math.round(document.querySelector('.inv-foot')!.getBoundingClientRect().height),
+      buttons: [...document.querySelectorAll<HTMLElement>('#inv-buy, #inv-no')].map(b => {
+        const r = b.getBoundingClientRect();
+        return { one: r.height <= 36 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
+      }),
+    }));
+    expect(f.foot, `${kind}: footer height`).toBe(64);
+    expect(f.buttons, `${kind}: buttons in one line and on screen`).toEqual([{ one: true, inside: true }, { one: true, inside: true }]);
+  }
 });
 
 test('keyboard order: categories, items, colours, then the buttons', async ({ page }) => {

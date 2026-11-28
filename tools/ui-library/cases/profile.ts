@@ -156,12 +156,14 @@ const WARDROBE_SIZES = {
   'size-768x1024': { width: 768, height: 1024 }, 'size-1280x800': { width: 1280, height: 800 },
 } as const;
 /** The one-line footer (#1556) in each of its states, on both front-display sizes. */
-const FOOT_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'purchase'] as const;
+const FOOT_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'purchase', 'seasonal'] as const;
 const FOOT_SIZES = { '386x534': { width: 386, height: 534 }, '382x678': { width: 382, height: 678, insetBottom: 34 } } as const;
 /** Head-top category with the cap's colour strip open; idempotent, so every state frame can run it on its own. */
 function openCapStrip(): void { click('#inv-cats [data-chip="head-top"]'); openVariantBar(); }
 /** One footer state: the worn cap colour, an owned colour, a colour with a price, a colour behind a level, or a part without colours. */
 function footState(kind: typeof FOOT_KINDS[number]): void {
+  // A seasonal part with colours (#1556 review): the headband is a winter sample here, so its footer keeps the name and season line.
+  if (kind === 'seasonal') { click('#inv-cats [data-chip="head-top"]'); if (document.getElementById('inv-vbar')!.hidden) click('#inv-grid .inv-main[data-part="headband"]'); return; }
   if (kind === 'purchase') { click('#inv-cats [data-chip="head-top"]'); click('#inv-grid .inv-tile.locked:not(:has(.inv-dots.hint)) .inv-main'); return; }
   openCapStrip();
   if (kind === 'owned') click('#inv-vbar .inv-sw[data-id="cap"]');
@@ -174,6 +176,7 @@ const footExpectation = (kind: typeof FOOT_KINDS[number], state: string): StateE
   'lock-price': { state, selector: '#inv-vbar .inv-sw.on.dim', also: '#inv-no' },
   'level-lock': { state, selector: '#inv-buy:disabled', text: () => t('screens.inv.levelLocked', { n: 10 }) },
   purchase: { state, selector: '#inv-buybar:not(.bare) .item-foot-price:not(:empty)', absent: '#inv-vbar:not([hidden])' },
+  seasonal: { state, selector: '#inv-buybar:not(.bare) #inv-buy-price', text: () => t('screens.shop.season.winter'), also: '#inv-vbar:not([hidden])' },
 }[kind]);
 const wardrobeSizeCases: LibraryCase[] = [
   {
@@ -186,11 +189,21 @@ const wardrobeSizeCases: LibraryCase[] = [
   },
   {
     ...invMeta, ...decl('wardrobe-foot-line'), title: 'Wardrobe · footer in one line',
-    description: `The footer in one line (#1556) on the two front-display sizes of the iPhone Duo: the worn colour (Equipped), an owned colour (Equip, Cancel), a colour with its price (Buy, Cancel), a colour behind a level, and a part without colours, whose name and price stand left of Buy. The strip scrolls sideways and fades where more colours hide. ${NOTE}`,
+    description: `The footer in one line (#1556) on the two front-display sizes of the iPhone Duo: the worn colour (Equipped), an owned colour (Equip, Cancel), a colour with its price (Buy, Cancel), a colour behind a level, and a part without colours, whose name and price stand left of Buy. A seasonal part with colours (the headband as a winter sample, in season) keeps its name and season line on a second row under the strip. The strip scrolls sideways and fades where more colours hide. ${NOTE}`,
     obligations: ['The previewed colour on the menu figure is outside this frame.'],
     viewports: Object.fromEntries(FOOT_KINDS.flatMap(kind => Object.entries(FOOT_SIZES).map(([size, box]) => [`${kind}-${size}`, box]))),
     expectations: FOOT_KINDS.flatMap(kind => Object.keys(FOOT_SIZES).map(size => ({ ...footExpectation(kind, `${kind}-${size}`), act: () => footState(kind) }))),
-    mount: fixture => mountWardrobe(fixture, { inventory: ['bumps', 'cap', 'cap:rot'], skinParts: ['cap:rot'], gold: 500 }),
+    async mount(fixture) {
+      const [{ mountInventory }, { ITEMS }, { activeSeasons }, model] = await Promise.all([
+        import('../../../src/ui/screens/inventory'), import('../../../src/data/items'), import('../../../src/data/seasons'),
+        screenModel(fixture, { profile: true, inventory: ['bumps', 'cap', 'cap:rot'], skinParts: ['cap:rot'], gold: 500 }),
+      ]);
+      const inventory = mountInventory(cardRoot(), { ...model.ctx,
+        query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, 12, 1) },
+        catalog: ITEMS.map(item => item.id === 'headband' ? { ...item, season: 'winter' } : item),
+      });
+      model.ctx.router.register(inventory.def, inventory.el); inventory.show();
+    },
   },
 ];
 const wardrobe: LibraryCase[] = [
