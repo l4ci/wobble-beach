@@ -1,4 +1,5 @@
 import { VISIT_MODES, type AdminStats, type VisitEventKind, type VisitMode } from '@wobble/shared';
+import { seriesDays, seriesStart } from './admin-store';
 
 export interface VisitStart { id: string; startedAt: number; referrerHost: string | null; landingPath: string | null }
 export interface VisitSeen { id: string; at: number }
@@ -8,7 +9,7 @@ export interface VisitBatch { visits: VisitStart[]; seen: VisitSeen[]; events: V
 export interface VisitRow { id: string; startedAt: number; lastSeenAt: number; referrerHost: string | null; landingPath: string | null }
 export interface VisitDailyRow { day: string; metric: string; key: string; value: number }
 export interface VisitStore {
-  /** Read-only snapshot from retained raw rows: live activity and rolling 7/30-day counts. */
+  /** Read-only snapshot from retained raw rows: live activity, rolling 7/30-day counts and the 30 UTC-day series. */
   stats(now: number): Promise<VisitStats>;
   persist(batch: VisitBatch): Promise<void>;
   /** Writes totals for each finished UTC day without them, then deletes raw rows older than 90 days whose day has totals. Idempotent. */
@@ -24,24 +25,38 @@ export const VISIT_TOP_REFERRERS = 50;
 export const VISIT_LIVE_WINDOW_MS = 60_000;
 export type VisitStats = Extract<NonNullable<AdminStats['tracking']>, { coverage: 'recorded' }>;
 export interface VisitStatRow {
+  /** 0: live; 7 or 30: a rolling window; `DAY_ROWS`: one UTC day, named by `day`. */
   days: number;
   metric: 'visitors' | 'active' | 'visits' | 'referrer' | 'matches' | 'registrations';
   key: string | null;
   value: number;
+  day?: string | null;
 }
+export const DAY_ROWS = -1;
 const modeCounts = (): Record<VisitMode, number> => ({ solo: 0, '2p': 0, bots: 0, tournament: 0, online: 0 });
 /** Both adapters return aggregates only; direct referrers stay null so a host named `direct` is distinct. */
-export function visitStatsFromRows(now: number, rows: VisitStatRow[]): VisitStats {
+export function visitStatsFromRows(now: number, rows: VisitStatRow[], since: string | null): VisitStats {
+  const days = seriesDays(now).map(day => ({ day, visits: 0, directVisits: 0, matches: modeCounts(), registrations: 0 }));
   const result: VisitStats = {
     coverage: 'recorded',
     live: { windowSeconds: VISIT_LIVE_WINDOW_MS / 1000, visitors: 0, matches: { ...modeCounts(), total: 0 } },
     periods: ([7, 30] as const).map(days => ({ days, from: new Date(now - days * DAY).toISOString(), to: new Date(now).toISOString(), visits: 0, directVisits: 0, referrers: [], matches: modeCounts(), registrations: 0 })),
+    daily: { window: 'utc-days', since, days },
   };
   for (const r of rows) {
     const mode = VISIT_MODES.find(m => m === r.key);
     if (r.days === 0) {
       if (r.metric === 'visitors') result.live.visitors += r.value;
       if (r.metric === 'active' && mode) { result.live.matches[mode] += r.value; result.live.matches.total += r.value; }
+      continue;
+    }
+    if (r.days === DAY_ROWS) {
+      const d = days.find(d => d.day === r.day);
+      if (!d) continue;
+      // A day's visits arrive as `referrer` rows: their sum is the day's total, the null host is direct.
+      if (r.metric === 'referrer') { d.visits += r.value; if (r.key === null) d.directVisits += r.value; }
+      if (r.metric === 'registrations') d.registrations += r.value;
+      if (r.metric === 'matches' && mode) d.matches[mode] += r.value;
       continue;
     }
     const p = result.periods.find(p => p.days === r.days);
@@ -96,9 +111,9 @@ export function memoryVisitStore(): MemoryVisitStore {
   return {
     async stats(now) {
       const rows = new Map<string, VisitStatRow>();
-      const add = (days: number, metric: VisitStatRow['metric'], key: string | null = null) => {
-        const id = JSON.stringify([days, metric, key]), row = rows.get(id);
-        if (row) row.value++; else rows.set(id, { days, metric, key, value: 1 });
+      const add = (days: number, metric: VisitStatRow['metric'], key: string | null = null, day: string | null = null) => {
+        const id = JSON.stringify([days, metric, key, day]), row = rows.get(id);
+        if (row) row.value++; else rows.set(id, { days, metric, key, value: 1, day });
       };
       const latest = new Map<string, VisitEventRow>();
       for (const e of events.values()) if (e.at <= now && e.kind !== 'registered' && e.seq > (latest.get(e.visitId)?.seq ?? -1)) latest.set(e.visitId, e);
@@ -115,7 +130,15 @@ export function memoryVisitStore(): MemoryVisitStore {
           if (e.kind === 'registered') add(days, 'registrations');
         }
       }
-      return visitStatsFromRows(now, [...rows.values()]);
+      const first = seriesStart(now);
+      for (const v of visits.values()) if (v.startedAt >= first && v.startedAt <= now) add(DAY_ROWS, 'referrer', v.referrerHost, dayOf(v.startedAt));
+      for (const e of events.values()) if (e.at >= first && e.at <= now) {
+        if (e.kind === 'match-start') add(DAY_ROWS, 'matches', e.mode, dayOf(e.at));
+        if (e.kind === 'registered') add(DAY_ROWS, 'registrations', null, dayOf(e.at));
+      }
+      // Daily totals outlive the raw rows, so they can name an earlier first day.
+      const recorded = [...[...daily.values()].map(r => r.day), ...[...visits.values()].map(v => v.startedAt).concat([...events.values()].map(e => e.at)).filter(at => at <= now).map(dayOf)];
+      return visitStatsFromRows(now, [...rows.values()], recorded.sort()[0] ?? null);
     },
     async persist(batch) {
       for (const v of batch.visits) if (!visits.has(v.id)) visits.set(v.id, { id: v.id, startedAt: v.startedAt, lastSeenAt: v.startedAt, referrerHost: v.referrerHost, landingPath: v.landingPath });

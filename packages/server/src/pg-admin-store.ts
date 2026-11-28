@@ -1,8 +1,15 @@
 import type pg from 'pg';
-import { DAY_MS, type AdminStore } from './admin-store';
+import { DAY_MS, seriesStart, type AdminStore } from './admin-store';
 
 export function pgAdminStore(pool:pg.Pool):AdminStore {
  return {
+  async devicesPerDay(now){
+   const r=await pool.query<{day:string;devices:string;guests:string}>(`SELECT to_char(d.created_at AT TIME ZONE 'UTC','YYYY-MM-DD') AS day,
+    count(*) AS devices,count(*) FILTER(WHERE d.account_id IS NULL) AS guests FROM devices d
+    WHERE d.created_at >= $1 AND d.created_at <= $2 AND NOT EXISTS(SELECT 1 FROM revoked_device_tokens r WHERE r.token_hash=d.secret_hash)
+    AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=d.account_id) GROUP BY 1`,[new Date(seriesStart(now)),new Date(now)]);
+   return r.rows.map(row=>({day:row.day,devices:Number(row.devices),guestDevices:Number(row.guests)}));
+  },
   async stats(now){
    // All component totals share one MVCC snapshot, including deletion fences.
    const result=await pool.query<Record<string,string>>(`WITH active_devices AS (

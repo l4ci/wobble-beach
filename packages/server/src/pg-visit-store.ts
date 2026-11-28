@@ -1,5 +1,6 @@
 import type pg from 'pg';
-import { dayOf, dayStart, dayTotals, visitStatsFromRows, VISIT_LIVE_WINDOW_MS, VISIT_RETENTION_DAYS, type DayAggregate, type VisitStatRow, type VisitStore } from './visit-store';
+import { seriesStart } from './admin-store';
+import { DAY_ROWS, dayOf, dayStart, dayTotals, visitStatsFromRows, VISIT_LIVE_WINDOW_MS, VISIT_RETENTION_DAYS, type DayAggregate, type VisitStatRow, type VisitStore } from './visit-store';
 
 const DAY = 86_400_000;
 const DURATION_SQL = `CASE WHEN last_seen_at - started_at < 10000 THEN '<10s' WHEN last_seen_at - started_at < 60000 THEN '10-60s'
@@ -34,22 +35,35 @@ export function pgVisitStore(pool: pg.Pool): VisitStore {
   }
   return {
     async stats(now) {
-      // One statement means all periods and live figures share the same MVCC snapshot. No roll-up writes on reads.
-      const { rows } = await pool.query<Omit<VisitStatRow, 'value'> & { value: string }>(`WITH
+      // One statement means all periods, the daily series and the live figures share one MVCC snapshot. No roll-up writes on reads.
+      // `day` is the epoch day number of a series row; the `since` rows carry the earliest day of the totals and of the raw rows.
+      const { rows } = await pool.query<{ days: number; metric: VisitStatRow['metric'] | 'since'; key: string | null; value: string; day: string | null }>(`WITH
         periods(days, since) AS (VALUES (7, $2::bigint), (30, $3::bigint)),
         live AS (SELECT id FROM visits WHERE started_at <= $1 AND last_seen_at >= $4 AND last_seen_at <= $1),
         recent_visits AS (SELECT * FROM visits WHERE started_at >= $3 AND started_at <= $1),
         recent_events AS (SELECT * FROM visit_events WHERE at >= $3 AND at <= $1)
-        SELECT 0 AS days, 'visitors' AS metric, NULL::text AS key, count(*) AS value FROM live
-        UNION ALL SELECT 0, 'active', e.mode, count(*) FROM live JOIN LATERAL (
+        SELECT 0 AS days, 'visitors' AS metric, NULL::text AS key, count(*) AS value, NULL::bigint AS day FROM live
+        UNION ALL SELECT 0, 'active', e.mode, count(*), NULL FROM live JOIN LATERAL (
           SELECT kind, mode FROM visit_events WHERE visit_id = live.id AND at <= $1 AND kind IN ('match-start', 'match-end') ORDER BY seq DESC LIMIT 1
         ) e ON e.kind = 'match-start' GROUP BY e.mode
-        UNION ALL SELECT p.days, 'visits', NULL, count(*) FROM periods p JOIN recent_visits v ON v.started_at >= p.since GROUP BY p.days
-        UNION ALL SELECT p.days, 'referrer', v.referrer_host, count(*) FROM periods p JOIN recent_visits v ON v.started_at >= p.since GROUP BY p.days, v.referrer_host
-        UNION ALL SELECT p.days, 'matches', e.mode, count(*) FROM periods p JOIN recent_events e ON e.at >= p.since WHERE e.kind = 'match-start' GROUP BY p.days, e.mode
-        UNION ALL SELECT p.days, 'registrations', NULL, count(*) FROM periods p JOIN recent_events e ON e.at >= p.since WHERE e.kind = 'registered' GROUP BY p.days`,
-      [now, now - 7 * DAY, now - 30 * DAY, now - VISIT_LIVE_WINDOW_MS]);
-      return visitStatsFromRows(now, rows.map(r => ({ ...r, value: Number(r.value) })));
+        UNION ALL SELECT p.days, 'visits', NULL, count(*), NULL FROM periods p JOIN recent_visits v ON v.started_at >= p.since GROUP BY p.days
+        UNION ALL SELECT p.days, 'referrer', v.referrer_host, count(*), NULL FROM periods p JOIN recent_visits v ON v.started_at >= p.since GROUP BY p.days, v.referrer_host
+        UNION ALL SELECT p.days, 'matches', e.mode, count(*), NULL FROM periods p JOIN recent_events e ON e.at >= p.since WHERE e.kind = 'match-start' GROUP BY p.days, e.mode
+        UNION ALL SELECT p.days, 'registrations', NULL, count(*), NULL FROM periods p JOIN recent_events e ON e.at >= p.since WHERE e.kind = 'registered' GROUP BY p.days
+        UNION ALL SELECT $6::int, 'referrer', referrer_host, count(*), started_at / 86400000 FROM recent_visits WHERE started_at >= $5 GROUP BY referrer_host, started_at / 86400000
+        UNION ALL SELECT $6::int, CASE kind WHEN 'registered' THEN 'registrations' ELSE 'matches' END, mode, count(*), at / 86400000
+          FROM recent_events WHERE at >= $5 AND kind IN ('match-start', 'registered') GROUP BY kind, mode, at / 86400000
+        UNION ALL SELECT 0, 'since', (SELECT min(day) FROM visit_daily), 0, least(
+          (SELECT min(started_at) FROM visits WHERE started_at <= $1), (SELECT min(at) FROM visit_events WHERE at <= $1)) / 86400000`,
+      [now, now - 7 * DAY, now - 30 * DAY, now - VISIT_LIVE_WINDOW_MS, seriesStart(now), DAY_ROWS]);
+      const stats: VisitStatRow[] = [];
+      let since: string | null = null;
+      for (const r of rows) {
+        const day = r.day === null ? null : dayOf(Number(r.day) * DAY);
+        if (r.metric === 'since') { since = [r.key, day].filter((d): d is string => d !== null).sort()[0] ?? null; continue; }
+        stats.push({ days: r.days, metric: r.metric, key: r.key, value: Number(r.value), day });
+      }
+      return visitStatsFromRows(now, stats, since);
     },
     async persist(batch) {
       if (!batch.visits.length && !batch.seen.length && !batch.events.length) return;

@@ -102,12 +102,12 @@ it('949 shares the existing session rate limit with account reads', async () => 
 
 it('995 lists UUIDs and last-online in bounded cursor pages without changing aggregate privacy', async () => {
   const f = await fixture(), admin = await f.login('admin@example.com', true);
-  const expected: Array<{ accountId: string; lastOnlineAt: string | null }> = [{ accountId: admin.accountId, lastOnlineAt: null }];
+  const expected: Array<{ accountId: string; lastOnlineAt: string | null; deviceCount: number }> = [{ accountId: admin.accountId, lastOnlineAt: null, deviceCount: 0 }];
   for (let i = 0; i < 52; i++) {
     const a = await f.login(`player${i}@example.com`);
     const at = i < 3 ? null : f.now() - Math.floor(i / 3) * 1000;
     if (at !== null) await f.auth.touch(a.accountId, at);
-    expected.push({ accountId: a.accountId, lastOnlineAt: at === null ? null : new Date(at).toISOString() });
+    expected.push({ accountId: a.accountId, lastOnlineAt: at === null ? null : new Date(at).toISOString(), deviceCount: 0 });
   }
   await f.auth.issue({ hash: 'pending', email: 'pending@example.com', accountId: null, expiresAt: f.now() + 1000, requestHash: 'r' }, f.now());
   expected.sort((a, b) => a.lastOnlineAt === b.lastOnlineAt ? a.accountId.localeCompare(b.accountId) : a.lastOnlineAt === null ? 1 : b.lastOnlineAt === null ? -1 : b.lastOnlineAt.localeCompare(a.lastOnlineAt));
