@@ -5,6 +5,7 @@
 @import './board-overlay.css';
 @import './mode-icons.css';
 @import './components/rating-change.css';
+@import './components/rule-pills.css';
 @import './screens/main-menu.css';
 @import './screens/mode-select.css';
 @import './screens/match-setup.css';

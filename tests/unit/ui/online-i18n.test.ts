@@ -53,7 +53,7 @@ describe('Online-Texte folgen der Sprache', () => {
       pauseNote('online', view({}, { phase: 'reconnecting', reconnectLeft: 3 })),
       ...(['waiting', 'connecting', 'found'] as const).flatMap(phase => {
         const m = statusModel(view({ phase, role: 'guest', code: 'K7QD', pairType: 'host' }), true);
-        return [m.title, m.detail, ...m.rules];
+        return [m.title, m.detail, ...m.rules.map(r => r.label)];
       }),
       endModel('online', view({ rematch: { mine: true } }, { phase: 'ended' })).rematchLabel,
       endModel('online', view({ error: 'closed' }, { phase: 'ended' })).note,

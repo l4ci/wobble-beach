@@ -59,18 +59,13 @@
   /* Short portrait (320x568): no spare height (#1426); tighter gaps and 68 px tiles pay for the card's second row. */
   @media (max-height:600px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}.tiles{row-gap:var(--space-2)}.modebtn{height:68px}.online-card{row-gap:4px}}
 
-  .vs{position:absolute;left:0;right:0;top:7vh;text-align:center;font-size:clamp(34px,7vw,86px);transform:rotate(-3deg);pointer-events:none;padding:0 70px}
-  .vs i{font-style:normal;color:#fff}.vs em{font-style:normal;color:var(--o)}
 
   /* The complete header owns its row; only the remaining content row scrolls.
      Keep the existing viewport anchors, with clearance for the corner controls. */
-  :is(#m-sub,#m-online-status):not([hidden]){
+  #m-sub:not([hidden]){
     position:absolute;inset:0;display:grid;grid-template-rows:max-content minmax(0,1fr);
-    gap:16px;box-sizing:border-box;padding-top:max(9vh,calc(96px + env(safe-area-inset-top)));padding-bottom:calc(4vh + env(safe-area-inset-bottom));
-  }
-  #m-sub:not([hidden]){padding-top:max(9vh,calc(116px + env(safe-area-inset-top)));padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-  #m-online-status > .screentitle{
-    position:relative;left:auto;top:auto;justify-self:start;margin-left:5vw;
+    gap:16px;box-sizing:border-box;padding-top:max(9vh,calc(116px + env(safe-area-inset-top)));padding-bottom:calc(4vh + env(safe-area-inset-bottom));
+    padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);
   }
   #m-sub > .mode-heading{position:relative;left:auto;right:auto;top:auto;margin:0 5vw}
   @media (max-width:700px){

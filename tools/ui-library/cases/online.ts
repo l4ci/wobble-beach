@@ -9,7 +9,10 @@ import { click } from '../acts';
 import { specimen } from '../scaffold';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
 import { getLang, t, type TextKey } from '../../../src/i18n';
+import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
 import type { RatingRead } from '../../../src/ui/contracts/online';
+import { ruleChanges } from '../../../src/ui/components/rule-pills';
+import { eventRuleInputs } from '../../../src/config/weekly-event';
 
 type Conn = Record<string, unknown>;
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
@@ -20,6 +23,8 @@ const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
 // `signin` stays last: the failures case ends on it, and t4.spec.ts presses its sign-in button.
 const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'unreachable', 'signin'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
+/** The host's rules of a found match in these views: Turbo, Best of 3 (two pills, as in the mockup). */
+const FOUND_RULES = { rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } } };
 const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 };
 
 /** Replaces the whole conn block so a state never inherits a flag from the previous one. */
@@ -63,7 +68,7 @@ function customOn(): void {
 // ---------------------------------------------------------------- Status
 async function mountStatus(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions): Promise<void> {
   const [{ mountOnlineStatus }, svc] = await Promise.all([import('../../../src/ui/screens/online-status'), serviceModel(fixture, options)]);
-  const handle = mountOnlineStatus(menuRoot(), svc.ctx);
+  const handle = mountOnlineStatus(document.getElementById('cardwrap')!, svc.ctx);
   svc.ctx.router.register(handle.def, handle.el);
   svc.ctx.router.show('m-online-status');
   handle.render();
@@ -78,12 +83,26 @@ const status = (id: string, title: string, description: string, expectations: St
 });
 const relayCase = status('online-turn-unavailable', 'Online status · relay full', 'The relay credential pool is full; a direct STUN connection is still attempted.', [{ state: 'relay-unavailable', selector: '#os-detail', text: key('online.turn.unavailable') }], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: true } } });
 const statusCases: LibraryCase[] = [
-  status('online-status-phases', 'Online status · every connection phase', 'idle, waiting, connecting, found and failed.', [
+  status('online-status-phases', 'Online status · every connection phase', 'The board "Online" with its X (#1623): Ranked search with the ball spinner and clock, room with code, waiting, connecting, found with the rule pills, and failed.', [
     { state: 'idle', selector: '#os-title[hidden]', act: setConn({ phase: 'idle' }) },
+    { state: 'ranked-search', selector: '#cardwrap #m-online-status.cv > #os-back.pclose', act: () => ranked(42_000)() },
+    { state: 'ranked-search', selector: '#os-spinner:not([hidden]) .ws-ball' },
+    { state: 'ranked-search', selector: '#os-title', text: key('online.status.rankedSearching') },
+    { state: 'ranked-search', selector: '#os-detail', text: '0:4' },
+    { state: 'room-code', selector: '#os-code:not([hidden])', text: CODE, act: setConn({ phase: 'waiting', role: 'host', code: CODE }) },
+    { state: 'room-code', selector: '#os-spinner[hidden]' },
+    { state: 'room-code', selector: '#os-actions:not([hidden]) #os-share:not([hidden])' },
+    { state: 'room-code', selector: '#m-online-status', absent: '#m-online-status .screentitle, #m-online-status .olwrap' },
     { state: 'waiting', selector: '#os-title', text: key('online.status.waiting'), act: setConn({ phase: 'waiting', role: 'host' }) },
+    // #os-title carries the state; the rotating loading line is decoration here, never announced (no live region).
+    { state: 'waiting', selector: '#os-spinner:not([hidden]) .ws-msg[aria-hidden="true"]', absent: '#os-spinner .ws-msg[role], #os-spinner .ws-msg[aria-live]' },
     { state: 'connecting', selector: '#os-title', text: key('online.status.connecting'), act: setConn({ phase: 'connecting', role: 'host' }) },
-    { state: 'found', selector: '#os-title', text: key('online.status.found'), act: setConn({ phase: 'found', role: 'host', code: CODE }) },
+    { state: 'connecting', selector: '#os-spinner:not([hidden])' },
+    { state: 'found', selector: '#os-title', text: key('online.status.found'), act: setConn({ phase: 'found', role: 'host', code: CODE }, FOUND_RULES) },
+    { state: 'found', selector: '#os-rules.rule-pills .pill', text: key('online.rule.turbo') },
+    { state: 'found', selector: '#os-spinner[hidden]' },
     { state: 'failed', selector: '#os-title', text: key('online.err.other'), act: setConn({ phase: 'failed', error: null }) },
+    { state: 'failed', selector: '#os-actions[hidden]' },
   ]),
   status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure message; a version mismatch offers a reload, an unreachable server Retry (emits online.retry).',
     FAILURES.flatMap((error): StateExpectation[] => [
@@ -102,9 +121,9 @@ const statusCases: LibraryCase[] = [
       { state: 'host-waiting', selector: '#os-url:not([hidden]) input#os-url-box[readonly]' },
       { state: 'host-waiting', selector: '#os-url:not([hidden]) button#os-copy' },
       { state: 'guest-connecting', selector: '#os-detail', text: key('online.status.room', { code: CODE }), act: setConn({ phase: 'connecting', role: 'guest', code: CODE }) },
-      { state: 'found-host', selector: '#os-start:not([hidden])', act: setConn({ phase: 'found', role: 'host', code: CODE, pairType: 'host' }) },
+      { state: 'found-host', selector: '#os-start:not([hidden])', act: setConn({ phase: 'found', role: 'host', code: CODE, pairType: 'host' }, FOUND_RULES) },
       { state: 'found-host', selector: '#os-players .osp' }, { state: 'found-host', selector: '#os-players .osp .flag-icon img' }, { state: 'found-host', selector: '#os-rules .pill' }, { state: 'found-host', selector: '#os-link', text: key('online.link.lan') },
-      { state: 'found-guest', selector: '#os-detail', text: key('online.status.waitStart', { name: 'Ada' }), act: setConn({ phase: 'found', role: 'guest', code: CODE }) },
+      { state: 'found-guest', selector: '#os-detail', text: key('online.status.waitStart', { name: 'Ada' }), act: setConn({ phase: 'found', role: 'guest', code: CODE }, FOUND_RULES) },
       { state: 'found-guest', selector: '#os-start[hidden]' },
     ], { online: { phase: 'idle', conn: { phase: 'found', role: 'host', code: CODE, pairType: 'host' } } }),
 ];
@@ -264,6 +283,7 @@ void click;
 
 const EVENT = weeklyEventAt(Date.parse('2026-11-12T12:00:00Z'));
 const eventName = () => t(EVENT.nameKey);
+const eventPills = (): string[] => ruleChanges(eventRuleInputs(EVENT, 'online')).map(p => p.label);
 const eventCases: LibraryCase[] = [
   status('online-event-status', 'Online event · search, empty queue and found', 'Captured event identity remains visible while searching and after pairing; empty queues offer explicit Standard quick match and bot choices.', [
     { state: 'event-search', selector: '#os-title', text: eventName },
@@ -273,7 +293,9 @@ const eventCases: LibraryCase[] = [
     { state: 'event-no-opponent', selector: '#os-standard:not([hidden])', text: key('event.standardQuick') },
     { state: 'event-found', selector: '#os-title', text: eventName, act: () => patchOnline({}, { phase: 'found', role: 'host', quick: false }) },
     { state: 'event-found', selector: '#os-standard[hidden]' },
-    { state: 'event-found', selector: '#os-rules', text: () => t('online.rule.gravity', { n: EVENT.rules.gravity }) },
+    // One pill per event rule that differs from the default (#1623 AC-5); a factor of 1 has none.
+    { state: 'event-found', selector: '#os-rules .pill:first-child', text: () => eventPills()[0] },
+    { state: 'event-found', selector: '#os-rules .pill:last-child', text: () => eventPills().at(-1)!, absent: `#os-rules .pill:nth-child(${eventPills().length + 1})` },
   ], { online: { playlist: EVENT, conn: { phase: 'waiting', role: 'host', quick: true } } }),
   overlay('online-event-bar', 'Online event · background search and acceptance', 'The captured playlist name stays on the background search and opponent-acceptance bar.', ['bar'],
     { sessionMode: 'bot', online: { playlist: EVENT, conn: { phase: 'waiting', quick: true, background: true, role: 'host' } } }, [
@@ -325,7 +347,37 @@ const ratingCase: LibraryCase = {
   },
 };
 
-export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...afkOverlays, ...departureOverlays, ...eventCases, ratingCase];
+// ---------------------------------------------------------------- Rule pills (#1623)
+const PILL_RULES: Record<'none' | 'turbo' | 'best-of' | 'custom', RuleInputs> = {
+  none: QUICK_RULES, turbo: { ...QUICK_RULES, turbo: true }, 'best-of': { ...QUICK_RULES, setsMode: 5 },
+  custom: { ...QUICK_RULES, custom: { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99 } },
+};
+const rulePillsCase: LibraryCase = {
+  ...decl('rule-pills'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Rule pills · one per changed rule', group: 'Controls',
+  description: 'Display-only pills (24 px, no control) for the rules that differ from the default: none for the default rules, Turbo, Best of 5, and every custom rule changed at once. A rule with a menu drawing carries it.',
+  sources: [{ file: 'src/ui/components/rule-pills.ts', symbol: 'ruleChanges / rulePills', selector: '.rule-pills .pill' }], owners: ['rule-pills'],
+  obligations: ['The pills sit on the online status board; their place there is the online-status-phases case (found).'],
+  capabilities: 'Production ruleChanges() and rulePills() over each rule set; the caption above each row names the fixture.',
+  expectations: [
+    { state: 'none', selector: '[data-rules="none"] .rule-pills', absent: '[data-rules="none"] .pill' },
+    { state: 'turbo', selector: '[data-rules="turbo"] .pill', text: key('online.rule.turbo') },
+    { state: 'turbo', selector: '[data-rules="turbo"] .pill .inline-icon svg[aria-hidden="true"]' },
+    { state: 'best-of', selector: '[data-rules="best-of"] .pill', text: key('online.rule.bestOf', { n: 5 }) },
+    { state: 'custom', selector: '[data-rules="custom"] .pill:nth-child(7)', text: key('online.rule.touches', { n: '∞' }) },
+  ],
+  async mount({ card }) {
+    const { ruleChanges, rulePills } = await import('../../../src/ui/components/rule-pills');
+    const root = specimen(card, 'rulePills');
+    for (const [name, rules] of Object.entries(PILL_RULES)) {
+      const cell = document.createElement('div'); cell.dataset.rules = name; cell.style.margin = '10px 0';
+      const caption = document.createElement('small'); caption.textContent = name; caption.style.display = 'block';
+      const row = document.createElement('div'); row.className = 'rule-pills'; row.innerHTML = rulePills(ruleChanges(rules));
+      cell.append(caption, row); root.append(cell);
+    }
+  },
+};
+
+export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...afkOverlays, ...departureOverlays, ...eventCases, ratingCase, rulePillsCase];
 
 declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void } } }
 

@@ -8,15 +8,12 @@
   @keyframes fly{from{opacity:0;transform:translateX(60px) rotate(-4deg) scale(.9)}to{opacity:1}}
   .logo.fly,.menu-brand.fly{animation-name:flyL}
   @keyframes flyL{from{opacity:0;transform:translateX(-60px) rotate(-4deg) scale(.9)}to{opacity:1;transform:rotate(-4deg)}}
-  .vs.fly{animation-name:flyV}
-  @keyframes flyV{from{opacity:0;transform:translateY(-40px) rotate(-3deg) scale(.9)}to{opacity:1;transform:rotate(-3deg)}}
   @media (max-width:700px){
     .logo,.menu-brand{top:max(7vh,calc(env(safe-area-inset-top) + 56px));left:0;right:0;text-align:center;font-size:clamp(40px,12.5vw,64px)}
     .menu-brand .menu-subtitle{max-width:28ch;margin:20px auto 0}
     .mode-heading{top:max(9vh,94px)}
     .mode-heading .menu-subtitle{font-size:14px;max-width:34ch;margin-top:10px}
     .plist{right:auto;left:50%;transform:translateX(-50%);align-items:center}
-    .vs{top:10vh;padding:0 16px}
     .setup{top:26vh;justify-content:flex-start;padding-top:8px}
   }
   /* Short phone screens need the extra copy above the profile pill. */

@@ -218,6 +218,7 @@ replays-share-denied composition
 replays-share-too-large composition
 replays-share-try-later composition
 replays-verdict composition
+rule-pills single-sheet-atom
 save-conflict per-state-atom
 save-conflict-economy-live per-state-atom
 settings-admin composition
