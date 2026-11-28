@@ -1,5 +1,22 @@
 import type { VisitMode } from './src/protocol/visit';
 
+/** One UTC day of recorded visit activity. */
+export interface AdminVisitDay {
+  day: string;
+  visits: number;
+  directVisits: number;
+  matches: Record<VisitMode, number>;
+  registrations: number;
+}
+
+/** One UTC day of new records. `devices` counts every new device, `guestDevices` only those without an account. */
+export interface AdminGrowthDay {
+  day: string;
+  accounts: number;
+  devices: number;
+  guestDevices: number;
+}
+
 /** Server aggregates only. No account/device identifiers or private save contents. */
 export interface AdminStats {
   asOf: string;
@@ -35,12 +52,21 @@ export interface AdminStats {
       matches: Record<VisitMode, number>;
       registrations: number;
     }>;
+    /**
+     * Optional for older servers. The last 30 UTC days, oldest first; the last day is still running. These are calendar
+     * days, `periods` are rolling windows: a sum of rows leaves out the part of the window before its first day.
+     * `since` is the first day with recorded data (null: none); earlier rows are zero because nothing was recorded.
+     */
+    daily?: { window: 'utc-days'; since: string | null; days: AdminVisitDay[] };
   };
+  /** Optional for older servers. New records per UTC day, as `daily`; accounts of unknown creation date are in no day. */
+  growth?: { window: 'utc-days'; days: AdminGrowthDay[] };
 }
 
 /** Admin-only account activity. Separate from the aggregate-only AdminStats contract. */
 export interface AdminAccounts {
   asOf: string;
-  accounts: Array<{ accountId: string; lastOnlineAt: string | null }>;
+  /** `deviceCount`: linked devices that are not revoked or pending deletion. Optional for older servers. */
+  accounts: Array<{ accountId: string; lastOnlineAt: string | null; deviceCount?: number }>;
   nextCursor: string | null;
 }

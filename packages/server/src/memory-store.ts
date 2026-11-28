@@ -15,7 +15,7 @@ import { memoryBracketBook, memoryTournamentStore } from './tournaments';
 import { memoryEconomyCutover, serverWrittenBases } from './economy-cutover';
 import { profileViews } from './economy-fence';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
-import { inWindow } from './admin-store';
+import { inWindow, seriesStart, utcDay, type DeviceDay } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
 import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
 import { wins } from '@wobble/shared';
@@ -108,6 +108,17 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     tournaments,
     cutover,
     admin: {
+      linkedDevices:accountId=>[...memberships].filter(([id,owner])=>owner===accountId&&rows.has(id)&&!pendingDeletions.has(accountId)).length,
+      async devicesPerDay(at){
+        const days=new Map<string,DeviceDay>();
+        for(const id of rows.keys()){
+          const created=deviceCreatedAt.get(id)!;
+          if(pendingDeletions.has(memberships.get(id)??'')||created<seriesStart(at)||created>at)continue;
+          const day=utcDay(created),row=days.get(day)??{day,devices:0,guestDevices:0};
+          row.devices++;if(!memberships.has(id))row.guestDevices++;days.set(day,row);
+        }
+        return [...days.values()];
+      },
       async stats(at){
         const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));
         const docs=active.flatMap(([,mine])=>[...mine.values()].map(r=>r.doc));

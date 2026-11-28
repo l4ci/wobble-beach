@@ -69,6 +69,33 @@ export function visitStoreContract(name: string, make: () => Promise<VisitFixtur
       });
     });
 
+    describe('1630 daily series', () => {
+      const flat = (c: { visits: number; directVisits: number; registrations: number }) => [c.visits, c.directVisits, c.registrations];
+      it('counts each UTC day with its boundaries and keeps the first recorded day past raw retention', async () => {
+        const { store } = await make(), midnight = Date.UTC(2026, 10, 4), first = midnight - 29 * DAY;
+        await store.persist({
+          visits: [start('today', midnight), start('yesterday', midnight - 1, 'direct'), start('first', first), start('before', first - 1), start('future', NOW + 1)], seen: [],
+          events: [ev('today', 1, midnight, 'match-start', 'bots'), ev('yesterday', 1, midnight - 1, 'registered'), ev('yesterday', 2, midnight - 1, 'match-end'),
+            ev('before', 1, first - 1), ev('future', 1, NOW + 1)],
+        });
+        const daily = (await store.stats(NOW)).daily!;
+        expect(daily.since).toBe(new Date(first - DAY).toISOString().slice(0, 10));
+        expect(daily.days).toHaveLength(30);
+        expect(daily.days.map(flat).slice(-2)).toEqual([[1, 0, 1], [1, 1, 0]]);
+        expect(daily.days[29]!.matches).toEqual({ solo: 0, '2p': 0, bots: 1, tournament: 0, online: 0 });
+        expect(daily.days[28]!.matches).toEqual({ solo: 0, '2p': 0, bots: 0, tournament: 0, online: 0 });
+        expect(flat(daily.days[0]!)).toEqual([1, 1, 0]);
+        // Raw rows go after 90 days; the daily totals still name the first recorded day.
+        await store.rollUp(NOW + 100 * DAY);
+        expect((await store.stats(NOW + 100 * DAY)).daily!.since).toBe(daily.since);
+      });
+      it('names no first day for an empty store', async () => {
+        const { store } = await make(), daily = (await store.stats(NOW)).daily!;
+        expect(daily.since).toBeNull();
+        expect(daily.days.every(d => d.visits === 0 && d.registrations === 0)).toBe(true);
+      });
+    });
+
     describe('persist', () => {
       it('stores a new visit with last seen at its start', async () => {
         const { store, read } = await make();
