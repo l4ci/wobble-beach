@@ -36,3 +36,18 @@ import { verifyAdminAccounts } from './admin-accounts-contract';
 it('995 memory pages known and unknown timestamps consistently without reserved accounts', async () => {
   await verifyAdminAccounts(memoryAuthStore());
 });
+
+it('1631 memory stores share the linked device count where they are built, with no admin route registered',async()=>{
+ const store=memoryStore(()=>NOW);const auth=memoryAuthStore(id=>store.admin.linkedDevices(id));
+ store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
+ await auth.issue({hash:'owner',email:'owner@example.com',accountId:null,expiresAt:NOW+1000,requestHash:'r'},NOW);
+ const owner=(await auth.redeem('owner',{hash:'owner-session',csrfHash:'csrf',now:NOW,idleMs:60_000,absoluteMs:60_000,requestHash:'r'}))!;
+ const proof={accountId:owner.accountId,sessionHash:'owner-session',now:()=>NOW};
+ let revision=0;
+ for(const name of ['one','two']){
+  const device=await store.createDevice(`secret-${name}`);
+  revision=(await store.accounts.select(proof,device,{local:[],accountRevision:revision,deviceRevision:0,choice:'local'},{maxDocs:10,maxBytes:1000})).revision;
+ }
+ await store.createDevice('guest');
+ expect((await auth.accountsPage(null)).accounts.map(a=>a.deviceCount)).toEqual([2]);
+});

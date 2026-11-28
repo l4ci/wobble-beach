@@ -36,8 +36,6 @@ export interface AuthStore {
  stats(now:number):Promise<AdminStats['accounts']>;
  /** Activations per UTC day of the admin series up to `now`; days without one and unknown creation dates are absent. */
  accountsPerDay(now:number):Promise<Array<{day:string;accounts:number}>>;
- /** Memory adapter only: where the account list takes its device counts from. */
- bindDeviceCounts?(count:(accountId:string)=>number):void;
  isSessionLive?(hash:string,accountId:string,now:number):boolean;
  memoryDeletion?:MemoryDeletionAuth;
  issue(grant:LoginGrant,now:number):Promise<void>;
@@ -55,13 +53,13 @@ export interface AuthStore {
  setRole(accountId:string,isAdmin:boolean):Promise<boolean>;
  issueDeletion(hash:string,proof:AccountProof,expiresAt:number):Promise<string|null>;
 }
-export function memoryAuthStore():AuthStore {
+/** `deviceCount`: the linked devices of an account, as the memory doc store counts them (`memoryStore().admin.linkedDevices`). */
+export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0):AuthStore {
  const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number;codeAttempts:number}>();const activated=new Set<string>();const createdAt=new Map<string,number>();
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
  const deletionGrants=new Map<string,{accountId:string;sessionHash:string;epoch:number;expiresAt:number}>();
  const redeemed=new Map<string,{requestHash:string;accountId:string;sessionHash:string;until:number}>();
  const lastOnline=new Map<string,number>();const previousVisit=new Map<string,number>();const fenced=new Set<string>();let pending:Promise<void>|undefined;
- let deviceCount=(_accountId:string):number=>0;
  const accountOf=(id:string)=>[...accounts.values()].find(a=>a.accountId===id&&activated.has(id));
  const live=(hash:string,id:string,now:number)=>{const s=sessions.get(hash);return !!s&&s.accountId===id&&s.idleAt>now&&s.absoluteAt>now&&!!accountOf(id)&&!fenced.has(id);};
  function cleanup(now:number):void {
@@ -92,7 +90,6 @@ export function memoryAuthStore():AuthStore {
  };
  return {
   memoryDeletion,isSessionLive:live,
-  bindDeviceCounts(count){deviceCount=count;},
   async accountsPage(cursor){
    if(pending)await pending;
    const rows=[...activated].filter(id=>!fenced.has(id)).map(accountId=>({accountId,lastOnlineAt:lastOnline.has(accountId)?new Date(lastOnline.get(accountId)!).toISOString():null}));

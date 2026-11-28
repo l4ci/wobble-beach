@@ -5,8 +5,6 @@ export interface AdminStore {
  stats(now:number):Promise<StoredAdminStats>;
  /** New active devices per UTC day of the series up to `now`; days without one are absent. */
  devicesPerDay(now:number):Promise<DeviceDay[]>;
- /** Memory adapter only: the linked device count the account list shows. PostgreSQL joins it in the page query. */
- linkedDevices?(accountId:string):number;
 }
 export const DAY_MS = 86_400_000;
 /** Current records in the inclusive rolling window; future timestamps never count. */

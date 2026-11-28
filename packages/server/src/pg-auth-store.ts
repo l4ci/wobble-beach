@@ -13,16 +13,16 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
  const journalLock=async(c:pg.PoolClient)=>{await c.query("SELECT set_config('lock_timeout',$1,true)",[String(lockTimeoutMs)]);await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);};
  return {
   async accountsPage(cursor){
-   // The page is cut first, so devices are counted for at most one page of accounts, in the same statement.
+   // The page is cut first, so devices are counted for at most one page of accounts, in the same statement. The count is a
+   // subquery per page row, so each row is one probe of devices_account_id_idx (038); a join merges the whole index instead.
    const result=await pool.query<{id:string;last_online_at:Date|null;devices:string}>(`WITH page AS (SELECT id,last_online_at FROM accounts a
     WHERE activated AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=a.id)
     AND ($1::uuid IS NULL OR
       ($2::timestamptz IS NULL AND last_online_at IS NULL AND id>$1::uuid) OR
       ($2::timestamptz IS NOT NULL AND (last_online_at IS NULL OR last_online_at<$2 OR (last_online_at=$2 AND id>$1::uuid))))
     ORDER BY last_online_at DESC NULLS LAST,id ASC LIMIT $3)
-    SELECT page.id,page.last_online_at,count(d.id) AS devices FROM page
-    LEFT JOIN devices d ON d.account_id=page.id AND NOT EXISTS(SELECT 1 FROM revoked_device_tokens r WHERE r.token_hash=d.secret_hash)
-    GROUP BY page.id,page.last_online_at
+    SELECT page.id,page.last_online_at,(SELECT count(*) FROM devices d WHERE d.account_id=page.id
+      AND NOT EXISTS(SELECT 1 FROM revoked_device_tokens r WHERE r.token_hash=d.secret_hash)) AS devices FROM page
     ORDER BY page.last_online_at DESC NULLS LAST,page.id ASC`,[cursor?.accountId??null,cursor?.lastOnlineAt??null,ADMIN_ACCOUNT_PAGE_SIZE+1]);
    return adminAccountPage(result.rows.map(row=>({accountId:row.id,lastOnlineAt:row.last_online_at?.toISOString()??null,deviceCount:Number(row.devices)})));
   },

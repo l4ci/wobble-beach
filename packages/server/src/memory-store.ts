@@ -15,7 +15,7 @@ import { memoryBracketBook, memoryTournamentStore } from './tournaments';
 import { memoryEconomyCutover, serverWrittenBases } from './economy-cutover';
 import { profileViews } from './economy-fence';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
-import { inWindow, seriesStart, utcDay, type DeviceDay } from './admin-store';
+import { inWindow, seriesStart, utcDay, type AdminStore, type DeviceDay } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
 import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
 import { wins } from '@wobble/shared';
@@ -25,8 +25,11 @@ import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type Do
 
 interface Row { doc: SyncDoc; seq: number; base?: GrowthBase }
 
+/** The memory doc store; `admin.linkedDevices` feeds `memoryAuthStore`, since PostgreSQL joins the count in the page query. */
+export type MemoryDocStore = DocStore & { admin: AdminStore & { linkedDevices(accountId:string):number } };
+
 /** `ledger`: tests pass their own to fund balances through `post`. */
-export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()): DocStore {
+export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()): MemoryDocStore {
   const deviceCreatedAt=new Map<string,number>();
   const devices = new Map<string, string>(); // secretHash -> deviceId
   const rows = new Map<string, Map<DocKey, Row>>(); // deviceId -> key -> row

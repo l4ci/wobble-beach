@@ -96,3 +96,8 @@ it('1631 postgres counts new accounts and devices per UTC day and linked devices
   expect(await auth.accountsPerDay(NOW)).toEqual([{ day: '2026-11-02', accounts: 1 }]);
   expect((await store.admin.devicesPerDay(NOW)).map(d => d.day)).toEqual(['2026-11-02']);
 });
+
+it('1631 an index on devices.account_id backs the per-page device count join', async () => {
+  const defs = (await pool.query<{ indexdef: string }>("SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'devices'")).rows.map(r => r.indexdef);
+  expect(defs.filter(d => /\(account_id\)/.test(d))).toHaveLength(1);
+});

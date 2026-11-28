@@ -9,7 +9,7 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 /** An app on memory stores with a settable server clock; `signIn` activates the account at the current time. */
 export async function adminFixture(start: number) {
   let time = start;
-  const store = memoryStore(() => time), auth = memoryAuthStore(), visits = memoryVisitStore();
+  const store = memoryStore(() => time), auth = memoryAuthStore(id => store.admin.linkedDevices(id)), visits = memoryVisitStore();
   const app = await buildApp({
     store, hashSecret: hash, newSecret: () => 'unused', cloudReady: () => true, visits: { store: visits }, now: () => time,
     auth: { store: auth, policy: loadAuthPolicy({ AUTH_SESSION_PER_IP: '100', AUTH_SESSION_PER_SESSION: '100' }) },
