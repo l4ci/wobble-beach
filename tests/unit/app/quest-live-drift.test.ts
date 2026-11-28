@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ROUTES, type MatchTicket, type MatchVerdict } from '@wobble/shared/protocol';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import { activateQuests } from '../../../src/profile/quest-model';
+import { questEventAt } from '../../../src/profile/quest-catalogue';
 import { questInventory } from '../../../src/profile/quest-inventory';
 import { newProfileStats } from '../../../src/profile/model';
 import { decodeProfiles } from '../../../src/storage/profile-codec';
@@ -84,7 +85,8 @@ function clientOf(r: Rig, quests: QuestState, economy: EconomyService | null) {
 async function afterTheOpening(over: { economyLive?: boolean } = {}) {
   const live = over.economyLive ?? true;
   const r = await economyRig({ economyLive: live, startAt: THURSDAY, openLater: true });
-  const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+  // Drawn with the running event, as the client's quest service and the server draw (#1586).
+  const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false, event: questEventAt(r.now()) }).state;
   // A probe account learns what one recorded match moves on the server, before the switch (shadow).
   const probe = await holder(r, 'probe', fresh);
   await play(r, probe);
@@ -126,7 +128,8 @@ describe('1549 quest progress after the opening', () => {
 
   it('AC-4: a guest sees its own quests; no read, no visit', async () => {
     const r = await economyRig({ economyLive: true, startAt: THURSDAY });
-    const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+    // Drawn with the running event, as the client's quest service and the server draw (#1586).
+  const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false, event: questEventAt(r.now()) }).state;
     const a = await holder(r, 'guest-device', fresh);
     const economy = economyOf(r, a, { session: false }), quests = clientOf(r, fresh, economy);
     await economy.visit(PID);
@@ -138,7 +141,8 @@ describe('1549 quest progress after the opening', () => {
 
   it('while live, before the first read answers and offline without one, the quests show as loading', async () => {
     const r = await economyRig({ economyLive: true, startAt: THURSDAY });
-    const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+    // Drawn with the running event, as the client's quest service and the server draw (#1586).
+  const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false, event: questEventAt(r.now()) }).state;
     const a = await holder(r, 'waiting', fresh);
     const economy = economyOf(r, a, { online: () => false }), quests = clientOf(r, fresh, economy);
     await economy.visit(PID);
@@ -148,7 +152,8 @@ describe('1549 quest progress after the opening', () => {
 
   it('an intentional activation sends the visit: the server draws the periods then, and the client shows that draw', async () => {
     const r = await economyRig({ economyLive: true, startAt: THURSDAY });
-    const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+    // Drawn with the running event, as the client's quest service and the server draw (#1586).
+  const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false, event: questEventAt(r.now()) }).state;
     const a = await holder(r, 'visitor', fresh);
     expect(await r.store.quests.state(a.id, PID)).toBeNull();
     const economy = economyOf(r, a), quests = clientOf(r, fresh, economy);
@@ -250,7 +255,8 @@ describe('1549 re-review: device clock and server clock differ', () => {
   const beforeMidnight = (before: number) => Date.UTC(2026, 10, 19, 23) - before;
   async function skewed(name: string, skew: number, before: number) {
     const r = await economyRig({ economyLive: true, startAt: beforeMidnight(before) });
-    const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false }).state;
+    // Drawn with the running event, as the client's quest service and the server draw (#1586).
+  const fresh = activateQuests(undefined, { profileId: PID, now: r.now(), zone: ZONE, inventory, intentional: false, event: questEventAt(r.now()) }).state;
     const a = await holder(r, name, fresh);
     const visits: string[] = [], timers: { ms: number; run: () => void }[] = [];
     const economy = economyOf(r, a, { visits, timers, skew }), quests = clientOf(r, fresh, economy);

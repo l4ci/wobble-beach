@@ -11,6 +11,6 @@ export const caseDecls = [
   kase('quests-home', 'entry'),
   kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'claimable', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
-  ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names', 'countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red', 'claim-offline'].map(state => kase(`quests-${state}`, state))
+  ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names', 'countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red', 'claim-offline', 'event-open', 'event-claimable', 'event-credited', 'event-ended'].map(state => kase(`quests-${state}`, state))
 ];
 export const decl = caseDeclaration(caseDecls);

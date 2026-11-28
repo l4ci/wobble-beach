@@ -1,6 +1,6 @@
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type VerifiedResult } from '@wobble/shared';
 import {
-  activateQuests, calendarAt, claimQuest, decodeProfiles, decodeStats, parseQuestState, questInventory, settleQuestMatch,
+  activateQuests, calendarAt, claimQuest, decodeProfiles, decodeStats, parseQuestState, questEnded, questEventAt, questInventory, settleQuestMatch,
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
@@ -68,8 +68,9 @@ function retained(s: QuestState | null, at: number): string[] {
 function activate(previous: QuestState | null, profileId: string, docs: QuestDocs, now: number, intentional: boolean, keep: readonly string[] = []): QuestState | null {
   const zone = previous?.zone ?? docs.zone;
   if (!zone) return null;
+  // A new weekly board names the event running at server time (#1586), as the client's draw does.
   return activateQuests(previous ?? undefined, {
-    profileId, now, zone, inventory: docs.inventory ?? EMPTY_INVENTORY, intentional, inFlightInstanceIds: [...retained(previous, now), ...keep],
+    profileId, now, zone, inventory: docs.inventory ?? EMPTY_INVENTORY, intentional, inFlightInstanceIds: [...retained(previous, now), ...keep], event: questEventAt(now),
   }, CLAIM).state;
 }
 
@@ -139,6 +140,8 @@ export function questCreditOf(previous: QuestState | null, t: StoredTicket, side
       ball: inv.balls.includes(loadout.ball) ? loadout.ball : '',
     },
     ...(t.rules.mode === 'bot' ? { botLevel: t.rules.level } : {}),
+    // The event the server admitted the ticket to at issue (#1586); a ticket without one counts for no event quest.
+    ...(t.event ? { event: { weekId: t.event.weekId, eventId: t.event.eventId } } : {}),
     sequence: state.settlementSequence + 1, instanceIds,
   };
   return { state: settleQuestMatch(state, capture, questResultOf(result), CLAIM).state };
@@ -167,7 +170,8 @@ export interface QuestClaimState {
 /**
  * The decision, in this order: a repeat of a booked request id answers the booking (or `request-reused` for another profile or
  * quest, or a request id another command booked); then the profile; the quest, which must be one of the current daily or weekly
- * period at server time `at` in the state's pinned zone (a quest of a past period is lost at its reset, #1408 AC-4); a quest
+ * period at server time `at` in the state's pinned zone (a quest of a past period is lost at its reset, #1408 AC-4; an event quest
+ * at its event's end, #1586); a quest
  * claimed before; a quest the server's state does not show at its target. `state` is the state with the quest's receipt set.
  * Shared by both stores so they cannot disagree.
  */
@@ -180,7 +184,8 @@ export function decideQuestClaim(input: QuestClaimInput, s: QuestClaimState): { 
   const day = calendarAt(input.at, s.state.zone);
   const current = [...(s.state.daily.key === day.day ? s.state.daily.quests : []), ...(s.state.weekly.key === day.week ? s.state.weekly.quests : [])];
   const q = current.find(x => x.id === input.questId);
-  if (!q) return { result: { kind: 'unknown-quest' } };
+  // A W15 quest ends with its event (#1586), before its period may: like a quest of a past period, it is not one to claim.
+  if (!q || questEnded(q, input.at)) return { result: { kind: 'unknown-quest' } };
   if (s.booked || q.receipt) return { result: { kind: 'claimed' } };
   if (q.progress < q.target) return { result: { kind: 'unfinished' } };
   const paid = claimQuest(s.state, q.id, input.at);

@@ -11,6 +11,8 @@ export { questInventory } from '../profile/quest-inventory';
 export function questParticipants(s: Session, profileAt: (side: Side) => Profile | null): QuestCaptureInput[] {
   if (s.mode === 'bots' || s.replayPlayer) return [];
   const seen = new Set<string>(), result: QuestCaptureInput[] = [];
+  // only a weekly-event match counts toward the event quest (#1586)
+  const event = s.mode === 'bot' ? s.weeklyEvent : s.mode === 'online' ? s.online.playlist : null;
   for (const side of [0, 1] as const) {
     if ((s.mode === 'bot' && side === 1) || (s.mode === 'online' && side !== s.online.side)) continue;
     const profile = profileAt(side);
@@ -21,6 +23,7 @@ export function questParticipants(s: Session, profileAt: (side: Side) => Profile
     const tournamentColor = s.mode === 'tournament' ? (Object.keys(COLORS) as ColorName[]).find(c => COLORS[c][0] === s.match.blobs[side].color) : undefined;
     result.push({ profileId: profile.id, side, matchId: String(s.matchIdentity), rules: { ...rules, custom: { ...rules.custom } },
       ...(s.mode === 'bot' ? { botLevel: effectiveBotLevel(s) } : {}),
+      ...(event ? { event: { weekId: event.weekId, eventId: event.eventId } } : {}),
       loadout: { color: tournamentColor ?? s.resolvedColor[side] ?? profile.color, items: [skin.id, ...skin.parts], ball: s.ballBySide[side] } });
   }
   return result;

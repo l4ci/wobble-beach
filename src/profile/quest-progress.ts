@@ -1,3 +1,4 @@
+import { eventForWeek } from '@wobble/shared/protocol';
 import { customOn } from '../config/rules';
 import type { QuestInstance, QuestMatchCapture, QuestMatchResult } from '../config/quests';
 import { questDefinition } from './quest-catalogue';
@@ -15,6 +16,7 @@ export function questEligible(q: QuestInstance, match: QuestMatchCapture): boole
   const custom = customOn(match.rules);
   const bot = match.rules.mode === 'bot';
   const id = q.typeId;
+  if (def.restriction === 'event') return eventMatch(q, match);
   if (def.restriction === 'standard' && custom) {
     return false;
   }
@@ -47,6 +49,19 @@ export function questEligible(q: QuestInstance, match: QuestMatchCapture): boole
     return false;
   }
   return true;
+}
+
+/**
+ * W15 (#1586): a match the event the quest names admitted (the capture's `event`, never rules alone, so a Custom match with the
+ * same rules does not count), against a bot at any level or online, played under exactly that event's rules.
+ */
+function eventMatch(q: QuestInstance, match: QuestMatchCapture): boolean {
+  const e = match.event;
+  if (!e || e.weekId !== q.params.eventWeek || e.eventId !== q.params.eventId) return false;
+  if (match.rules.mode !== 'bot' && match.rules.mode !== 'online') return false;
+  const event = eventForWeek(e.weekId);
+  if (!event || event.eventId !== e.eventId || match.rules.turbo || match.rules.setsMode !== 1) return false;
+  return Object.entries(event.rules).every(([key, value]) => match.rules.custom[key as keyof typeof match.rules.custom] === value);
 }
 
 export function questIncrement(q: QuestInstance, match: QuestMatchCapture, result: QuestMatchResult): number | string {

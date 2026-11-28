@@ -240,7 +240,8 @@ describe('quest codec', () => {
       ['rows with different days left', t => { Object.assign(t.weekly.quests[1]!, oldWeeklyRow('p', t.weekly.key, 'W05', 3, 10)); }],
       ['bad key', t => { t.weekly.key = '2026-11-10'; }],
       ['bad kind', t => { t.weekly.kind = 'daily' as 'weekly'; }],
-      ['bad catalogue version', t => { t.weekly.catalogueVersion = 2 as 1; }],
+      // Version 2 (#1586) is a valid weekly version; 3 is no catalogue yet.
+      ['bad catalogue version', t => { t.weekly.catalogueVersion = 3 as 1; }],
     ];
     expect(parseQuestState(oldBoard())).not.toBeNull();
     for (const [name, mutate] of mutations) {

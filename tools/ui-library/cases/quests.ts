@@ -10,6 +10,7 @@ import { QUEST_ICONS, renderQuestIcon } from '../../../src/ui/components/quest-i
 import { calendarAt } from '../../../src/profile/quest-calendar';
 import { questLineRow } from '../../../src/ui/components/quests';
 import { QUEST_CATALOGUE, questDefinition } from '../../../src/profile/quest-catalogue';
+import { eventForWeek } from '@wobble/shared/protocol';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES, QUEST_HELP_KINDS } from '../quest-contract';
 
 const sources = [{ file: 'src/ui/components/quests.ts', symbol: 'mountQuestPanel / mountQuestList' }, { file: 'src/ui/screens/quests.ts', symbol: 'mountQuests / QUESTS_DEF' }];
@@ -23,6 +24,13 @@ const instance = (profile: string, typeId: QuestInstance['typeId'], slot: QuestI
 function board(profile: string): QuestState {
   return { schemaVersion: 1, settlementSequence: 0, zone: 'Pacific/Auckland', daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [instance(profile, 'D02', 'A', 15, 5), instance(profile, 'D13', 'B', 2, 10), instance(profile, 'D10', 'C', 3, 15)] }, weekly: { key: '2026-11-09', kind: 'weekly', catalogueVersion: 1, quests: [weekly(profile, 'W09', 'R'), weekly(profile, 'W03', 'S'), weekly(profile, 'W04', 'T'), weekly(profile, 'W05', 'U'), weekly(profile, 'W07', 'V')] }, archived: [] };
 }
+
+/** The weekly event quest (#1586): event of UTC week 2026-11-23, which ends Monday 2026-11-30 00:00 UTC, before a Los Angeles week resets. */
+const EVENT_WEEK = '2026-11-23';
+const eventQuest = (): QuestInstance => ({ ...instance('p-ada', 'W15', 'V', 3, 150), params: { eventWeek: EVENT_WEEK, eventId: eventForWeek(EVENT_WEEK)!.eventId } });
+/** Pinned clocks: 12 hours before the event ends, and six hours after it. */
+const EVENT_NOW = { open: Date.UTC(2026, 10, 29, 12), ended: Date.UTC(2026, 10, 30, 6) };
+const isEventPhase = (phase: string): boolean => phase.startsWith('event-') || phase === 'help-event';
 
 /** Expected fixed fixture durations in the active locale, independent of the production formatter. */
 function countdownLabel(phase: string): string {
@@ -38,6 +46,10 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   const ctx = model.ctx;
   // #1346 slice 4: the server pays this profile's quests and cannot be reached; the screen only reads the mode.
   if (phase === 'claim-offline') ctx.economy = { shown: () => null, mode: () => 'offline' };
+  if (isEventPhase(phase)) {
+    period = 'weekly';
+    (ctx as typeof ctx & { now?: () => number }).now = () => phase === 'event-ended' ? EVENT_NOW.ended : EVENT_NOW.open;
+  }
   if (phase.startsWith('countdown-')) {
     // Pinned clock: hours left before the daily or weekly reset, so the normal and red states are fixed.
     const left = { 'countdown-daily': 5.5, 'countdown-daily-red': 2.5, 'countdown-weekly': 154 + 55 / 60, 'countdown-weekly-red': 10.5 }[phase]!;
@@ -68,9 +80,16 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
       quest.receipt = `quest:${quest.id}`;
     }
   }
+  if (isEventPhase(phase)) {
+    state.zone = 'America/Los_Angeles';
+    const row = eventQuest();
+    row.progress = phase === 'event-open' || phase === 'help-event' ? 0 : row.target;
+    if (phase === 'event-credited') row.receipt = `quest:${row.id}`;
+    state.weekly.quests = [row];
+  }
   state.daily.quests[1].params = { rule: 'gravity', value: 1.4 };
-  state.weekly.quests[0].params = { rule: 'gravity', value: 1.4 };
-  if (phase.startsWith('help-')) {
+  if (!isEventPhase(phase)) state.weekly.quests[0].params = { rule: 'gravity', value: 1.4 };
+  if (phase.startsWith('help-') && phase !== 'help-event') {
     // One row per help case: a standard quest, a bot quest, a Custom-rules quest and a credited quest.
     const kind = phase.slice(5) as typeof QUEST_HELP_KINDS[number];
     const row: QuestInstance = kind === 'bot' ? { ...instance('p-ada', 'D04', 'A', 1, 5), params: { botLevel: 1 } }
@@ -208,6 +227,16 @@ async function mountIcons(fixture: FixtureContext): Promise<void> {
   fixture.card.append(root);
 }
 
+/** One row per event state: its status, plus the deadline countdown while it is live and the "Ended" text once it is over. */
+function eventExpectations(phase: string): LibraryCase['expectations'] {
+  const status = phase.slice(6), row = `#m-quests-screen [data-quest-row="p-ada:W15:V"][data-quest-status="${status}"]`;
+  const left = (): string => `12${t('quests.unit.hour')} 0${t('quests.unit.minute')}`;
+  return status === 'open' ? [{ state: phase, selector: `${row} [data-quest-ends]`, text: () => t('quests.eventEnds', { time: left() }) }]
+    : status === 'claimable' ? [{ state: phase, selector: `${row} button.ach-claim[data-quest-claim][aria-label]`, also: `${row} [data-quest-ends]` }]
+      : status === 'credited' ? [{ state: phase, selector: `${row} svg.quest-check`, absent: `${row} [data-quest-ends]` }]
+        : [{ state: phase, selector: `${row} .quest-gold`, text: () => t('quests.ended'), absent: `${row} [data-quest-claim]` }];
+}
+
 export const questCases: LibraryCase[] = [
   {
     ...decl('quests-saving-marks'), title: 'Quests · saving mark proposals', group: 'Controls', presentation: 'atom', cellHeight: 110,
@@ -241,7 +270,7 @@ export const questCases: LibraryCase[] = [
   ...QUEST_EXTRA_STATES.map((phase): LibraryCase => ({
     ...decl(`quests-${phase}`), title: `Quests · ${phase}`, group: 'Screens', sources, owners: ['m-quests-screen'], description: NOTE, capabilities: NOTE,
     obligations: ['Time and durable credit transitions belong to application-service tests.'],
-    expectations: phase === 'purist' ? [{ state: phase, selector: '#m-quests-screen[hidden]', absent: '#m-quests-screen:not([hidden])' }]
+    expectations: phase.startsWith('event-') ? eventExpectations(phase) : phase === 'purist' ? [{ state: phase, selector: '#m-quests-screen[hidden]', absent: '#m-quests-screen:not([hidden])' }]
       : phase === 'error-retry' ? [{ state: phase, selector: '[data-quest-retry]', act: () => {
           } }]
         : phase === 'participants' ? [{ state: phase, selector: '#quest-profile option[value="p-bo"]' }]
@@ -258,7 +287,7 @@ export const questCases: LibraryCase[] = [
     const panel = '[data-quest-row] .helppanel';
     const openPanel = (): void => { const button = document.querySelector<HTMLButtonElement>('[data-quest-row] .helpbtn'); if (button?.getAttribute('aria-expanded') !== 'true') button?.click(); };
     // The crossed modes and the Custom line differ per kind; each kind's open state names what its rules draw.
-    const drawn = { standard: `${panel}:not([hidden]) .hp-list li[data-mode="custom"] .mode-cross`, bot: `${panel}:not([hidden]) .hp-list li[data-mode="online"] .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li[data-mode="bots"] .mode-cross` }[kind];
+    const drawn = { event: `${panel}:not([hidden]) .hp-what`, standard: `${panel}:not([hidden]) .hp-list li[data-mode="custom"] .mode-cross`, bot: `${panel}:not([hidden]) .hp-list li[data-mode="online"] .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li[data-mode="bots"] .mode-cross` }[kind];
     return {
       ...decl(`quests-help-${kind}`), title: `Quests · help text · ${kind}`, group: 'Controls', presentation: 'atom', cellHeight: 420, sources, owners: ['quests'],
       description: `Quest row with its help button, closed and open, for a ${kind} quest. The tooltip is the shared mountRichHelpTip; the crossed modes come from questModeRules.`,
@@ -267,7 +296,7 @@ export const questCases: LibraryCase[] = [
         { state: 'closed', selector: `${panel}[hidden]`, also: '[data-quest-row] .helpbtn[aria-expanded="false"]' },
         { state: 'open', selector: drawn, also: '[data-quest-row] .helpbtn[aria-expanded="true"]', act: openPanel },
       ],
-      mount: fixture => mount(fixture, 'daily', `help-${kind}`, false),
+      mount: fixture => mount(fixture, kind === 'event' ? 'weekly' : 'daily', `help-${kind}`, false),
     };
   }),
 ];

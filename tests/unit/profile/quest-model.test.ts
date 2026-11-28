@@ -91,7 +91,8 @@ it('retains only captured old periods and credits their start equipment across r
 it('has the approved catalogue size and fixed full-week budget', async () => {
   const { QUEST_CATALOGUE } = await import('../../../src/profile/quest-catalogue');
   expect(QUEST_CATALOGUE.filter(q => q.id[0] === 'D')).toHaveLength(18);
-  expect(QUEST_CATALOGUE.filter(q => q.id[0] === 'W')).toHaveLength(14);
+  // W15, the event quest (#1586), is the fifteenth weekly type; the board keeps five slots and its 600 gold.
+  expect(QUEST_CATALOGUE.filter(q => q.id[0] === 'W')).toHaveLength(15);
   const monday = activateQuests(undefined, { ...input, now: Date.parse('2026-11-16T12:00:00Z') }).state;
   expect(monday.weekly.quests.reduce((n, q) => n + q.gold, 0)).toBe(600);
 });

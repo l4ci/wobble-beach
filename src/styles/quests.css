@@ -67,3 +67,9 @@
 #m-quests-screen .quest-updated{font-size:calc(12 * var(--qu))}
 #m-quests-screen .quest-error p{font-size:calc(16 * var(--qu))}
 }
+/* #1586: deadline of an event quest and the "ended" state */
+.quest-event-ends{margin:2px 0 0;font-size:12px;font-variant-numeric:tabular-nums}
+.quest-event-ends.quest-reset-urgent{color:#b3261e;font-weight:600}
+#m-quests-screen .quest-event-ends{font-size:calc(12 * var(--qu))}
+.quest-row[data-quest-status=ended] .quest-gold{font-weight:600;opacity:.6}
+.quest-line[data-quest-status=ended] .quest-name,.quest-line[data-quest-status=ended] .quest-ico{opacity:.6}

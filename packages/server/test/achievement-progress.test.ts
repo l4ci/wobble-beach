@@ -19,7 +19,7 @@ const ticketOf = (id: string, p: Play = {}): StoredTicket => {
     declared: { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } }, opponentDeclared: null,
     mode, rules: { mode, custom: p.custom ?? custom, turbo: p.turbo ?? false, setsMode: p.setsMode ?? 1, level: p.level ?? 1 }, seed: 5, initialFrame: 0, version: CANONICAL_VERSION,
     status: 'settled', digest0: null, digest1: null, pending: null, reason: null, detail: null, issuedAt, expiresAt: issuedAt + MATCH_TICKET_TTL_MS, closedAt: issuedAt + 50, result: null,
-    checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], evidenceAt: null, diverged: null, closing: null, bracketId: null,
+    checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], evidenceAt: null, diverged: null, closing: null, bracketId: null, event: null,
   };
 };
 const won = (over: Partial<VerifiedResult> = {}): VerifiedResult => ({

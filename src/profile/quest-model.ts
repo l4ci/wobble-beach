@@ -6,7 +6,9 @@ import type {
   QuestInventory, QuestCaptureInput, QuestMatchCapture, QuestMatchResult,
 } from '../config/quests';
 import { calendarAt } from './quest-calendar';
-import { DAILY_SLOTS, QUEST_CATALOGUE, QUEST_MODIFIERS, WEEKLY_SLOTS, questTier, type QuestDefinition } from './quest-catalogue';
+import {
+  DAILY_SLOTS, QUEST_CATALOGUE, QUEST_CATALOGUE_VERSION, QUEST_EVENT_MIN_MS, QUEST_MODIFIERS, WEEKLY_SLOTS, eventFitsWeek, questEnded, questTier, type QuestDefinition,
+} from './quest-catalogue';
 import { questIncrement } from './quest-progress';
 
 function randomFor(seed: string): () => number {
@@ -20,8 +22,14 @@ function randomFor(seed: string): () => number {
   };
 }
 
-function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, remaining: number, today?: QuestPeriod): QuestPeriod {
-  const rng = randomFor(`${input.profileId}:${kind}:${key}:1`);
+function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, remaining: number, today?: QuestPeriod, weekEnd = Infinity): QuestPeriod {
+  // #1586: a weekly board drawn with an event is version 2, with its own seed; W15 names that event, while it runs at `now`
+  // and at least QUEST_EVENT_MIN_MS remain before the earlier of event end and week end.
+  const event = kind === 'weekly' && input.event && input.event.startsAt <= input.now
+    && Math.min(input.event.endsAt, weekEnd) - input.now >= QUEST_EVENT_MIN_MS
+    && eventFitsWeek(input.event.weekId, key) ? input.event : null;
+  const version = event ? QUEST_CATALOGUE_VERSION : 1;
+  const rng = randomFor(`${input.profileId}:${kind}:${key}:${version}`);
   const pick = <T>(values: readonly T[]): T => values[Math.floor(rng() * values.length)]!;
   const inventory: QuestInventory = {
     colors: [...new Set(input.inventory.colors)].sort(),
@@ -36,7 +44,7 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
       : tier === 'R' ? (rng() < 0.75 ? 'ordinary' : 'custom') : 'ordinary';
     // One quest per type in a period; when the drawn family has nothing left, the other family fills the slot.
     const allowed = QUEST_CATALOGUE.filter(d =>
-      d.slot === tier && !quests.some(q => q.typeId === d.id)
+      d.slot === tier && d.since <= version && !quests.some(q => q.typeId === d.id)
       && !(d.id === 'W01' && remaining < 3)
       && !(d.id === 'D05' && !inventory.colors.length)
       && !(d.id === 'D06' && !inventory.items.length)
@@ -59,6 +67,10 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
     if (def.id === 'D05') params.color = pick(inventory.colors);
     if (def.id === 'D06') params.item = pick(inventory.items);
     if (def.id === 'D07') params.ball = pick(inventory.balls);
+    if (def.id === 'W15' && event) {
+      params.eventWeek = event.weekId;
+      params.eventId = event.eventId;
+    }
     if (def.family === 'custom') {
       const index = Number(def.id.slice(1)) - (kind === 'daily' ? 13 : 9);
       const [rule, value] = QUEST_MODIFIERS[index]!;
@@ -76,7 +88,7 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
       params,
     });
   }
-  return { key, kind, catalogueVersion: 1, quests };
+  return { key, kind, catalogueVersion: version, quests };
 }
 
 /**
@@ -105,7 +117,7 @@ export function activateQuests(previous: QuestState | undefined, input: QuestAct
   // An empty weekly list (a dropped old week) is redrawn under its stored key; the key never moves backward.
   if (!weekly || weekly.key < calendar.week || !weekly.quests.length) {
     if (weekly?.quests.some(q => retained.has(q.id))) archived.push(weekly);
-    weekly = period('weekly', weekly && weekly.key > calendar.week ? weekly.key : calendar.week, input, calendar.remainingDates, daily);
+    weekly = period('weekly', weekly && weekly.key > calendar.week ? weekly.key : calendar.week, input, calendar.remainingDates, daily, calendar.nextWeekly);
   }
   const state: QuestState = {
     schemaVersion: 1,
@@ -162,6 +174,7 @@ export function captureQuestMatch(state: QuestState, input: QuestCaptureInput): 
     sequence: state.settlementSequence + 1,
     rules: { ...input.rules, custom: { ...input.rules.custom } },
     loadout: { ...input.loadout, items: [...input.loadout.items] },
+    ...(input.event ? { event: { ...input.event } } : {}),
     instanceIds: [...state.daily.quests, ...state.weekly.quests].map(q => q.id),
   };
 }
@@ -177,7 +190,8 @@ export function claimQuest(previous: QuestState, instanceId: string, now: number
     ...(previous.weekly.key === calendar.week ? previous.weekly.quests : []),
   ];
   const q = current.find(quest => quest.id === instanceId);
-  if (!q || q.receipt || q.progress < q.target) return { state: previous, gold: 0 };
+  // A W15 quest ends with its event (#1586), which can be before its period does.
+  if (!q || q.receipt || q.progress < q.target || questEnded(q, now)) return { state: previous, gold: 0 };
   const state: QuestState = { ...previous, daily: copyPeriod(previous.daily), weekly: copyPeriod(previous.weekly), archived: previous.archived.map(copyPeriod) };
   const paid = [...state.daily.quests, ...state.weekly.quests].find(quest => quest.id === instanceId)!;
   paid.receipt = `quest:${paid.id}`;

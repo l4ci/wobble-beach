@@ -109,3 +109,17 @@ it('copies all finished set scores and each side statistic, preserving side winn
   expect(result.setScores[0]).toEqual([15, 10]);
   expect(result.touches).toEqual([22, 33]);
 });
+it('names the weekly event on a bot event match and on an online playlist, and on nothing else (#1586)', () => {
+  const p = profile(), event = weeklyEventAt(1767571200000), key = { weekId: event.weekId, eventId: event.eventId };
+  const bot = session();
+  selectWeeklyEvent(bot, event, 1);
+  expect(questParticipants(bot, () => p)[0]!.event).toEqual(key);
+  const online = session();
+  online.mode = 'online'; online.online.side = 0; online.online.playlist = event;
+  expect(questParticipants(online, () => p)[0]!.event).toEqual(key);
+  online.online.playlist = null;
+  expect(questParticipants(online, () => p)[0]).not.toHaveProperty('event');
+  expect(questParticipants(session(), () => p)[0]).not.toHaveProperty('event');
+  const two = session(); two.mode = '2p';
+  expect(questParticipants(two, () => p)[0]).not.toHaveProperty('event');
+});

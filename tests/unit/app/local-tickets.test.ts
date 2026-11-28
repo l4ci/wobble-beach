@@ -9,6 +9,8 @@ import { ruleInputs } from '../../../src/game/match-rules';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { failure } from './ticket-reply';
 import { seededRng } from '../../../src/sim/rng';
+import { weeklyEventAt } from '@wobble/shared/protocol';
+import { selectWeeklyEvent, clearWeeklyEvent } from '../../../src/game/weekly-event';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { newPlayerStats } from '../../../src/tournament/model';
@@ -165,6 +167,29 @@ describe('local bot match tickets (#1346 slice 1)', () => {
       expect(r.s.matchIdentity).toBe(2); expect(r.s.ticketLog).toBeNull();
       expect(r.requests[1]).toMatchObject({ rules: { turbo: ruleInputs(r.s).turbo } });
     }
+  });
+
+  it('#1586: an event bot start asks with the four event keys, an ordinary start with none', () => {
+    const event = weeklyEventAt(1767571200000);
+    const plain = rig(); plain.facade.startMatch();
+    expect(plain.requests[0]).not.toHaveProperty('event');
+    const r = rig(); selectWeeklyEvent(r.s, event, r.s.level); r.facade.startMatch();
+    expect(r.requests[0]).toMatchObject({ mode: 'bot', event: { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId } });
+    expect(Object.keys((r.requests[0] as { event: object }).event).sort()).toEqual(['catalogVersion', 'eventId', 'kind', 'weekId']);
+  });
+
+  it('#1586: a spare fetched for an ordinary match never serves an event match, and the other way round', async () => {
+    const event = weeklyEventAt(1767571200000);
+    const a = rig(); a.facade.startMatch(); await tick();
+    selectWeeklyEvent(a.s, event, a.s.level);
+    rematch(a);
+    expect(a.s.ticketLog).toBeNull();
+    expect(a.requests[1]).toMatchObject({ event: { weekId: event.weekId } });
+    const b = rig(); selectWeeklyEvent(b.s, event, b.s.level); b.facade.startMatch(); await tick();
+    clearWeeklyEvent(b.s); b.s.mode = 'bot';
+    rematch(b);
+    expect(b.s.ticketLog).toBeNull();
+    expect(b.requests[1]).not.toHaveProperty('event');
   });
 
   it('second review 1: a fetched ticket that declares another ball or another quest period is not used, and the next one is asked for with the new claim', async () => {

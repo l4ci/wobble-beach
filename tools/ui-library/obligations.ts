@@ -58,7 +58,7 @@ const U = 'src/ui/screens/', C = 'src/ui/components/';
 const RECORDS = 'src/data/cosmetic-records.ts';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
 /** Mirrors QUEST_HELP_KINDS in quest-contract.ts (Node scripts cannot import it); the case ids are `quests-help-<kind>`. */
-export const QUEST_HELP_KINDS = ['standard', 'bot', 'custom', 'completed'] as const;
+export const QUEST_HELP_KINDS = ['standard', 'bot', 'custom', 'completed', 'event'] as const;
 export const BINDING_STATES = ['default', 'arrows', 'pad-connected', 'pad-disconnected', 'pad-nonstandard', 'capture-key', 'capture-pad', 'conflict', 'conflict-multi', 'reserved', 'reset-confirm', 'not-saved', 'keyboard-focus', 'pad-focus'] as const;
 const QUEST_HELP_CASES = QUEST_HELP_KINDS.map(kind => `quests-help-${kind}`);
 /** One reviewed occurrence: candidate id (relative to its file) -> family -> required states -> cases that show them. */

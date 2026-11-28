@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, isMatchTicketRequest, isTournamentBracket, isTournamentBracketRequest, isTournamentRegistration } from '@wobble/shared/protocol';
+import { eventForWeek } from '@wobble/shared';
 import { ticketRequest } from './protocol-fixtures';
 
 // The wire shapes of the server bracket (#1497): the bracket request and reply, the registration that names it, and the ticket
@@ -35,6 +36,17 @@ describe('tournament bracket shapes', () => {
     expect(isMatchTicketRequest({ ...two, profiles: ['p1', null], bracketId: 'br-1' })).toBe(false);
     expect(isMatchTicketRequest({ ...bot })).toBe(true);
     expect(isMatchTicketRequest({ ...two, profiles: ['p1', null] })).toBe(true);
+  });
+
+  it('1586 a ticket request carries a weekly event for bot and online only, with exactly its four keys', () => {
+    const e = eventForWeek('2026-01-05')!, ev = { kind: 'event', catalogVersion: 1, weekId: e.weekId, eventId: e.eventId };
+    const bot = ticketRequest('bot'), online = { ...bot, mode: 'online', rules: { ...bot.rules, mode: 'online' } };
+    expect(isMatchTicketRequest({ ...bot, event: ev })).toBe(true);
+    expect(isMatchTicketRequest({ ...online, event: ev })).toBe(true);
+    expect(isMatchTicketRequest({ ...bot, event: { ...ev, extra: 1 } })).toBe(false);
+    expect(isMatchTicketRequest({ ...bot, event: { ...ev, eventId: e.eventId === 'moon' ? 'mini' : 'moon' } })).toBe(false);
+    expect(isMatchTicketRequest({ ...ticketRequest('2p'), profiles: ['p1', null], event: ev })).toBe(false);
+    expect(isMatchTicketRequest({ ...ticketRequest('tournament'), profiles: ['p1', null], bracketId: 'br-1', event: ev })).toBe(false);
   });
 
   it('the route table lists the bracket route with its guards', () => {

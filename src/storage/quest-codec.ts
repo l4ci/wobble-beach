@@ -1,6 +1,7 @@
+import { eventForWeek } from '@wobble/shared/protocol';
 import type { QuestInstance, QuestPeriod, QuestSlot, QuestState, QuestTypeId } from '../config/quests';
 import { civilDay, dayKey } from '../profile/quest-calendar';
-import { DAILY_SLOTS, LEGACY_WEEKLY_SLOTS, questDefinition, questTier, QUEST_MODIFIERS, WEEKLY_SLOTS } from '../profile/quest-catalogue';
+import { DAILY_SLOTS, LEGACY_WEEKLY_SLOTS, QUEST_CATALOGUE_VERSION, eventFitsWeek, questDefinition, questTier, QUEST_MODIFIERS, WEEKLY_SLOTS } from '../profile/quest-catalogue';
 
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -11,10 +12,15 @@ function date(v: unknown): number | null {
   const day = civilDay(y, m, d);
   return y >= 1 && dayKey(day) === v ? day : null;
 }
-function params(q: Record<string, unknown>): boolean {
+function params(q: Record<string, unknown>, key: string): boolean {
   if (!record(q.params)) return false;
   const p = q.params, id = q.typeId;
   const one = (key: string) => Object.keys(p).length === 1 && text(p[key]);
+  // W15 (#1586): exactly the scheduled event of one UTC week that can overlap this local week.
+  if (id === 'W15') {
+    return Object.keys(p).length === 2 && typeof p.eventWeek === 'string' && typeof p.eventId === 'string'
+      && eventForWeek(p.eventWeek)?.eventId === p.eventId && eventFitsWeek(p.eventWeek, key);
+  }
   if (id === 'D04') return Object.keys(p).length === 1 && integer(p.botLevel) && p.botLevel <= 2;
   if (id === 'D05') return one('color');
   if (id === 'D06') return one('item');
@@ -34,16 +40,18 @@ function params(q: Record<string, unknown>): boolean {
  * smallest old gold 30, so gold is at least 4 and a target at least 1 for every count.
  */
 const SCALED_WEEKLY_GOLD = { R: 30, V: 50 } as const;
-function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: QuestSlot, profile: { id?: string }, scaled?: number): raw is QuestInstance {
+function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: QuestSlot, profile: { id?: string }, version: number, scaled?: number): raw is QuestInstance {
   if (!record(raw) || typeof raw.typeId !== 'string' || !text(raw.id) || raw.slot !== slot) return false;
   const def = questDefinition(raw.typeId as QuestTypeId);
   if (!def || def.slot !== questTier(slot) || !raw.typeId.startsWith(kind === 'daily' ? 'D' : 'W')) return false;
+  // A type is valid only on a board of its catalogue version or later (W15: a version-2 weekly board, never a scaled old week).
+  if (def.since > version || (def.since > 1 && scaled !== undefined)) return false;
   const suffix = `:${kind}:${key}:${slot}`;
   if (!raw.id.endsWith(suffix)) return false;
   const owner = raw.id.slice(0, -suffix.length);
   if (!owner || (profile.id !== undefined && profile.id !== owner)) return false;
   profile.id = owner;
-  if (!integer(raw.target) || !integer(raw.progress) || !integer(raw.gold) || raw.target === 0 || raw.progress > raw.target || !params(raw)) return false;
+  if (!integer(raw.target) || !integer(raw.progress) || !integer(raw.gold) || raw.target === 0 || raw.progress > raw.target || !params(raw, key)) return false;
   if (raw.goalUpdated !== undefined && raw.goalUpdated !== true) return false;
   if (raw.goalUpdated && !['D08', 'W04'].includes(raw.typeId)) return false;
   if (kind === 'daily') {
@@ -79,9 +87,13 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: Qu
   // A finished quest is paid (its receipt) or waits for its claim (none, #1408); below the target it has no other receipt.
   return raw.progress === raw.target ? raw.receipt === undefined || raw.receipt === `quest:${raw.id}` : raw.receipt === undefined;
 }
-/** Frame of a period: kind, catalogue version, a quest list and a valid key (a Monday for a weekly one). */
+/**
+ * Frame of a period: kind, catalogue version, a quest list and a valid key (a Monday for a weekly one). Version 2 (#1586) is a
+ * weekly board only; the daily catalogue did not change.
+ */
 function frame(raw: unknown, kind: QuestPeriod['kind']): raw is Record<string, unknown> & { quests: unknown[] } {
-  if (!record(raw) || raw.kind !== kind || raw.catalogueVersion !== 1 || !Array.isArray(raw.quests)) return false;
+  if (!record(raw) || raw.kind !== kind || !Array.isArray(raw.quests)) return false;
+  if (raw.catalogueVersion !== 1 && !(kind === 'weekly' && raw.catalogueVersion === QUEST_CATALOGUE_VERSION)) return false;
   const day = date(raw.key);
   return day !== null && (kind === 'daily' || ((day + 3) % 7 + 7) % 7 === 0);
 }
@@ -92,9 +104,12 @@ function frame(raw: unknown, kind: QuestPeriod['kind']): raw is Record<string, u
 function rows(raw: Record<string, unknown> & { quests: unknown[] }, kind: QuestPeriod['kind'], profile: { id?: string }, scaled?: number): boolean {
   const layouts = kind === 'daily' ? [DAILY_SLOTS] : scaled === undefined ? [WEEKLY_SLOTS, LEGACY_WEEKLY_SLOTS] : [LEGACY_WEEKLY_SLOTS];
   const slots = layouts.find(l => l.length === raw.quests.length);
+  const version = raw.catalogueVersion as number;
+  // One quest per type, as every draw makes it; the event quest is the one type a later catalogue adds, so it is checked here.
+  if (raw.quests.filter(q => record(q) && q.typeId === 'W15').length > 1) return false;
   return !!slots && slots.every(slot => {
     const matches = raw.quests.filter(q => record(q) && q.slot === slot);
-    return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, scaled);
+    return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, version, scaled);
   });
 }
 const period = (raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string }): raw is QuestPeriod => frame(raw, kind) && rows(raw, kind, profile);

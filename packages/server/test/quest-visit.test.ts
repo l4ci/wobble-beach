@@ -6,6 +6,7 @@ import { memoryAuthStore } from '../src/auth-store';
 import { authDeps, login, type Account } from './match-http';
 import { ZONE, profileBody, questClient, statsBody } from './quest-fixtures';
 import { activateQuests } from '../../../src/profile/quest-model';
+import { questEventAt } from '../../../src/profile/quest-catalogue';
 import { questInventory } from '../../../src/profile/quest-inventory';
 import { decodeProfiles } from '../../../src/storage/profile-codec';
 import type { QuestState } from '../../../src/config/quests';
@@ -69,8 +70,8 @@ describe('server quests: the visit event', () => {
   it('ignores the W01 progress the client stored', async () => {
     const r = await setup();
     const inventory = questInventory(decodeProfiles(JSON.stringify([profileBody(pid)]), null, () => pid).profiles[0]!);
-    let client = activateQuests(undefined, { profileId: pid, now: MONDAY, zone: ZONE, inventory, intentional: true }).state;
-    for (let d = 1; d < 4; d++) client = activateQuests(client, { profileId: pid, now: MONDAY + d * DAY, zone: ZONE, inventory, intentional: true }).state;
+    let client = activateQuests(undefined, { profileId: pid, now: MONDAY, zone: ZONE, inventory, intentional: true, event: questEventAt(MONDAY) }).state;
+    for (let d = 1; d < 4; d++) client = activateQuests(client, { profileId: pid, now: MONDAY + d * DAY, zone: ZONE, inventory, intentional: true, event: questEventAt(MONDAY + d * DAY) }).state;
     expect(w01(client)!.progress).toBeGreaterThan(1);
     await r.addDocs(client);
     await r.visit(r.a);

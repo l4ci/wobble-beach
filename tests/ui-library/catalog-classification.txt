@@ -167,10 +167,15 @@ quests-daily-in-progress-mobile composition
 quests-daily-open-desktop per-state-atom
 quests-daily-open-mobile composition
 quests-error-retry composition
+quests-event-claimable composition
+quests-event-credited composition
+quests-event-ended composition
+quests-event-open composition
 quests-goal-updated composition
 quests-help-bot per-state-atom
 quests-help-completed per-state-atom
 quests-help-custom per-state-atom
+quests-help-event per-state-atom
 quests-help-standard per-state-atom
 quests-home composition
 quests-home-all-done composition
