@@ -7,9 +7,9 @@ import { openPlay } from './menu-entry';
 // #1096: headlines shrink on low screens through one shared rule; taller screens keep their size.
 const screens: { mode: string; root: string; title: string; content: string; phone: number; locale?: string }[] = [
   { mode: '', root: '#m-sub', title: '.mode-heading .screentitle', content: '.cards', phone: 30 },
-  { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', phone: 30 },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', phone: 30 },
-  // Match setup is a card (#1441): its headline is the shared ribbon of #cardwrap, a fixed 24px band.
+  // Match setup is a card (#1441) and the online lobby a board (#1204 T9): their headline is the shared ribbon of #cardwrap, a fixed 24px band.
+  { mode: 'online', root: '#cardwrap', title: '.ptitle', content: '#m-online', phone: 24 },
   { mode: 'bot', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
   { mode: '2p', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
   { mode: 'tournament', root: '#cardwrap', title: '.ptitle', content: '#m-tour', phone: 24, locale: 'de-DE' },
@@ -101,12 +101,13 @@ test('headline fit: running-tournament board ribbon stays inside 740x360 and is 
   expect(await fontOf(page, '#tour .ptitle')).toBeLessThanOrEqual(34);
 });
 
+// The lobby became a board with a fixed ribbon (#1204 T9); Quick-Match status keeps the scaled headline this rule caps.
 test('headline fit: boundary, the cap applies at 450px height and not at 451px @desktop', async ({ page }) => {
   await boot(page, 'player', 740, 450);
-  await openPlay(page); await page.click('#oc-friend');
+  await openPlay(page); await page.click('#oc-quick');
   await finishAnimations(page);
-  expect(await fontOf(page, '#m-online .screentitle')).toBeLessThanOrEqual(34);
+  expect(await fontOf(page, '#m-online-status .screentitle')).toBeLessThanOrEqual(34);
   await page.setViewportSize({ width: 740, height: 451 });
   await expect.poll(() => page.evaluate(() => { window.__tick(1); return document.body.clientHeight; })).toBe(451);
-  expect(await fontOf(page, '#m-online .screentitle')).toBeCloseTo(44.4, 1);
+  expect(await fontOf(page, '#m-online-status .screentitle')).toBeCloseTo(44.4, 1);
 });

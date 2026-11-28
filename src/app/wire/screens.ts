@@ -130,7 +130,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   h.routing.menuBrandSlot.bind(createMenuBrand($('m-brand'), menuEl));
   const modeSelect = mountModeSelect(menuEl, h.context.uiCtx);
   const matchSetup = mountMatchSetup($('cardwrap'), h.context.uiCtx);   // a card (#1441)
-  const onlineLobby = mountOnlineLobby(menuEl, h.context.uiCtx);
+  const onlineLobby = mountOnlineLobby($('cardwrap'), h.context.uiCtx);
   const onlineStatus = mountOnlineStatus(menuEl, h.context.uiCtx);
   const tournamentSetup = mountTournamentSetup($('cardwrap'), h.context.uiCtx);
   const pauseMenu = mountPause(menuEl, h.context.uiCtx);
