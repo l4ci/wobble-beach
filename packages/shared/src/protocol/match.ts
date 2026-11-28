@@ -4,6 +4,7 @@
  * the stored ticket. Dark until the server env `MATCH_VERIFY=1` is set.
  */
 import { isBracketId } from './tournament';
+import { isEventPlaylist, type EventPlaylist } from '../weekly-event';
 
 /** `bots` (bot against bot) is not a ticket mode: it settles nothing. */
 export const MATCH_TICKET_MODES = ['bot', '2p', 'tournament', 'online'] as const;
@@ -72,6 +73,11 @@ export interface MatchTicketRequest {
    * forbidden otherwise. It must be an unpaid bracket of the issuing account, else `400 unknown-bracket`.
    */
   bracketId?: string;
+  /**
+   * The weekly event the match plays (#1586), bot and online only: the server admits it only while it runs at server time and
+   * only with exactly its rules (Turbo off, one set), else `400 event-unavailable`. The event quest W15 counts only such a ticket.
+   */
+  event?: EventPlaylist;
 }
 export interface MatchTicket {
   id: string;
@@ -85,6 +91,8 @@ export interface MatchTicket {
   expiresAt: number;
   /** The requesting seat's own declared claim, as stored. */
   declared: MatchDeclared;
+  /** The event the server admitted the ticket to (#1586); absent for any other ticket and from servers before it. */
+  event?: EventPlaylist;
 }
 /**
  * The rules of every ranked ticket: what quick match plays online (the client's `QUICK_RULES` with the default custom rules).
@@ -201,12 +209,15 @@ const isCustom = (v: unknown): v is MatchCustomRules =>
 const isRequestRules = (v: unknown, mode: MatchTicketMode): v is MatchRequestRules =>
   isObj(v) && v.mode === mode && isCustom(v.custom) && typeof v.turbo === 'boolean' && (v.setsMode === 1 || v.setsMode === 3 || v.setsMode === 5);
 
+/** An event names only its schedule identity in a request; the server holds the rules and bounds (#1586). */
+const EVENT_KEYS = ['kind', 'catalogVersion', 'weekId', 'eventId'] as const;
 export const isMatchTicketRequest = (v: unknown): v is MatchTicketRequest =>
   isObj(v) && isVersion(v.version) && isMode(v.mode) && isRequestRules(v.rules, v.mode) && isMatchDeclared(v.declared)
   && (v.level === undefined || isInt(v.level, 0, 1000))
   && (v.initialFrame === undefined || isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME))
   && (v.profileId === undefined || isProfileId(v.profileId)) && localSidesOk(v)
-  && (v.mode === 'tournament' ? isBracketId(v.bracketId) : v.bracketId === undefined);
+  && (v.mode === 'tournament' ? isBracketId(v.bracketId) : v.bracketId === undefined)
+  && (v.event === undefined || (isEventPlaylist(v.event) && hasOnly(v.event as unknown as Record<string, unknown>, EVENT_KEYS) && (v.mode === 'bot' || v.mode === 'online')));
 
 const isSideProfile = (v: unknown): v is string | null => v === null || isProfileId(v);
 /** `profiles` and `declared1` of a ticket request: two-player and tournament only, never with `profileId`, two different profiles. */
@@ -230,7 +241,8 @@ const isStoredRules = (v: unknown): v is MatchStoredRules => isObj(v) && isMode(
 
 export const isMatchTicket = (v: unknown): v is MatchTicket =>
   isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && isInt(v.seed, 0, 2 ** 31 - 1)
-  && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && isMatchDeclared(v.declared);
+  && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && isMatchDeclared(v.declared)
+  && (v.event === undefined || isEventPlaylist(v.event));
 
 export const isMatchRankedPassRequest = (v: unknown): v is MatchRankedPassRequest =>
   isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId)) && isMatchDeclared(v.declared);

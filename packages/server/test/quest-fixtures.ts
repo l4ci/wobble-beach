@@ -1,6 +1,7 @@
-import type { MatchDeclared, MatchTicketMode, VerifiedResult } from '@wobble/shared';
+import { type MatchDeclared, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
 import type { QuestState } from '../../../src/config/quests';
 import { activateQuests, captureQuestMatch, settleQuestMatch } from '../../../src/profile/quest-model';
+import { questEventAt } from '../../../src/profile/quest-catalogue';
 import { questInventory } from '../../../src/profile/quest-inventory';
 import { newProfileStats } from '../../../src/profile/model';
 import { decodeProfiles } from '../../../src/storage/profile-codec';
@@ -20,7 +21,7 @@ const inventoryOf = (id: string, inventory: string[] = []) => questInventory(dec
 /** A stats document whose quest state pins `zone`, as the client writes it at its first assignment. */
 export function statsBody(id: string, zone: string, inventory: string[] = []): unknown {
   const st = newProfileStats();
-  st.quests = activateQuests(undefined, { profileId: id, now: 0, zone, inventory: inventoryOf(id, inventory), intentional: false }).state;
+  st.quests = activateQuests(undefined, { profileId: id, now: 0, zone, inventory: inventoryOf(id, inventory), intentional: false, event: questEventAt(0) }).state;
   return JSON.parse(encodeStats(st)) as unknown;
 }
 
@@ -37,14 +38,14 @@ export const finishedOf = (s: QuestState | null | undefined) =>
 /** The client's quest service steps for one match: reserve at start, keep that period through settlement, settle the result. */
 function step(previous: QuestState | undefined, id: string, inventory: string[], m: ClientMatch): { state: QuestState; gold: number } {
   const inv = inventoryOf(id, inventory), side = m.side ?? 0, r = m.result;
-  const start = activateQuests(previous, { profileId: id, now: m.issuedAt, zone: previous?.zone ?? ZONE, inventory: inv, intentional: false }).state;
+  const start = activateQuests(previous, { profileId: id, now: m.issuedAt, zone: previous?.zone ?? ZONE, inventory: inv, intentional: false, event: questEventAt(m.issuedAt) }).state;
   const custom = m.custom ?? { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
   const capture = captureQuestMatch(start, {
     matchId: r.ticketId, profileId: id, side, rules: { mode: m.mode, custom, turbo: false, setsMode: 1 },
     loadout: { color: m.declared.loadout.color, items: [m.declared.loadout.skin, ...m.declared.loadout.parts], ball: m.declared.loadout.ball },
     ...(m.mode === 'bot' ? { botLevel: m.level } : {}),
   });
-  const held = activateQuests(start, { profileId: id, now: m.settledAt, zone: start.zone, inventory: inv, intentional: false, inFlightInstanceIds: capture.instanceIds }).state;
+  const held = activateQuests(start, { profileId: id, now: m.settledAt, zone: start.zone, inventory: inv, intentional: false, inFlightInstanceIds: capture.instanceIds, event: questEventAt(m.settledAt) }).state;
   const endKind = r.ending === 'afk' ? 'afk' : r.ending === 'departure' ? 'abandoned' : 'normal';
   return settleQuestMatch(held, { ...capture, sequence: held.settlementSequence + 1 }, {
     endKind, winner: r.winner, setScores: r.setScores, touches: r.touches ?? [0, 0], smashes: r.smashes,
@@ -64,10 +65,19 @@ export const questClient = {
   visitingProfile(at: number): string {
     for (let n = 0; n < 400; n++) {
       const id = `v${n}`;
-      const week = activateQuests(undefined, { profileId: id, now: at, zone: ZONE, inventory: inventoryOf(id), intentional: false }).state.weekly;
+      const week = activateQuests(undefined, { profileId: id, now: at, zone: ZONE, inventory: inventoryOf(id), intentional: false, event: questEventAt(at) }).state.weekly;
       if (week.quests.some(q => q.typeId === 'W01')) return id;
     }
     throw new Error('no visiting profile');
+  },
+  /** The first profile id whose weekly board drawn at `at` with the running event holds the event quest W15 (#1586); `e0` when none does. */
+  eventProfile(at: number): string {
+    for (let n = 0; n < 400; n++) {
+      const id = `e${n}`;
+      const week = activateQuests(undefined, { profileId: id, now: at, zone: ZONE, inventory: inventoryOf(id), intentional: false, event: questEventAt(at) }).state.weekly;
+      if (week.quests.some(q => q.typeId === 'W15')) return id;
+    }
+    return 'e0';
   },
   /** The first profile id whose quests of 1970-01-01 a won default bot match finishes, so a test sees a claimable quest. */
   creditingProfile(): string {

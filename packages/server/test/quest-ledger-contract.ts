@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { MATCH_TICKET_TTL_MS, type MatchDeclared, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
+import { MATCH_TICKET_TTL_MS, weeklyEventAt, type MatchDeclared, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
 import { CANONICAL_VERSION } from '@wobble/shared/match';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
@@ -271,6 +271,61 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
       const kinds = (await Promise.all([claim(f, pid, q!.id, 'k1'), claim(f, pid, q!.id, 'k2')])).map(r => r.kind).sort();
       expect(kinds).toEqual(['claimed', 'ok']);
       expect(quests(await f.store.ledger.entries(me))).toHaveLength(1);
+    });
+  });
+
+  // #1586 tracer: a W15 quest the server drew for the running event, counted from an admitted event ticket, paid by one claim.
+  contractSuite(`1586 ${name} event quest contract`, () => {
+    /** Wednesday 2026-11-25 12:00 UTC (13:00 in Berlin): the event of the week of 2026-11-23 runs until Monday 00:00 UTC. */
+    const WED = Date.UTC(2026, 10, 25, 12), EVENT = weeklyEventAt(WED);
+    const playlist = { kind: 'event' as const, catalogVersion: 1 as const, weekId: EVENT.weekId, eventId: EVENT.eventId };
+    const eventTicket = (id: string, pid: string, event: typeof playlist | null = playlist): NewTicket =>
+      ({ ...ticket(id, 'bot', pid, WED), rules: { mode: 'bot', custom: { ...EVENT.rules }, turbo: false, setsMode: 1, level: 0 }, event } as NewTicket);
+    const claim = (f: Harness, pid: string, questId: string, requestId: string, at: number) => f.store.quests.claim(f.proof, f.device, { profileId: pid, questId, requestId, at });
+    const w15 = (s: QuestState | null) => s?.weekly.quests.find(q => q.typeId === 'W15');
+    /** Issues and commits one bot ticket per id, a minute apart; `event` null: the same rules without the admitted event. */
+    async function play(f: Harness, pid: string, ids: string[], event: typeof playlist | null = playlist): Promise<void> {
+      for (const [n, id] of ids.entries()) {
+        await f.store.matches.issue(f.proof, f.device, eventTicket(id, pid, event), limits);
+        await f.store.matches.commit(f.proof, f.device, id, input(n + 1, ok(id), WED + (n + 1) * 60_000));
+      }
+    }
+
+    it('draws W15 for the event, counts the admitted event ticket and books its 150 gold once at the claim after three matches', async () => {
+      const f = await make(), me = f.proof.accountId, pid = questClient.eventProfile(WED);
+      await withDocs(f, f.proof, f.device, pid);
+      await play(f, pid, ['ev1a', 'ev1b']);
+      expect(w15(await f.store.quests.state(me, pid))).toMatchObject({ progress: 2, target: 3 });
+      expect(await claim(f, pid, w15(await f.store.quests.state(me, pid))!.id, 'w0', WED + 150_000)).not.toMatchObject({ kind: 'ok' });
+      await play(f, pid, ['ev1c']);
+      const q = w15(await f.store.quests.state(me, pid));
+      expect(q, 'the server drew W15').toBeDefined();
+      expect(q).toMatchObject({ progress: 3, target: 3, gold: 150, params: { eventWeek: EVENT.weekId, eventId: EVENT.eventId } });
+      expect(await claim(f, pid, q!.id, 'w1', WED + 240_000)).toEqual({ kind: 'ok', claim: { requestId: 'w1', profileId: pid, questId: q!.id, gold: 150, bookedAt: WED + 240_000 } });
+      expect(await claim(f, pid, q!.id, 'w2', WED + 300_000)).toEqual({ kind: 'claimed' });
+      expect(quests(await f.store.ledger.entries(me)).map(e => [e.ticketId, e.gold])).toEqual([[`quest:${q!.id}`, 150]]);
+    });
+
+    it('does not count a ticket without the event, though it carries the same rules', async () => {
+      const f = await make(), me = f.proof.accountId, pid = questClient.eventProfile(WED);
+      await withDocs(f, f.proof, f.device, pid);
+      await play(f, pid, ['ev2a', 'ev2b', 'ev2c'], null);
+      const q = w15(await f.store.quests.state(me, pid));
+      expect(q, 'the server drew W15').toBeDefined();
+      expect(q!.progress).toBe(0);
+    });
+
+    it('refuses the claim once the event ended, also while the week runs on in a zone west of UTC', async () => {
+      const f = await make(), me = f.proof.accountId, pid = questClient.eventProfile(WED);
+      const deviceRevision = (await f.store.accounts.read(f.proof, f.device)).device.revision;
+      await f.store.accounts.select(f.proof, f.device, { local: [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, 'America/New_York'), updatedAt: 100 }], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+      await play(f, pid, ['ev3a', 'ev3b', 'ev3c']);
+      const q = w15(await f.store.quests.state(me, pid));
+      expect(q, 'the server drew W15').toBeDefined();
+      expect(q!.progress).toBe(3);
+      // Monday 02:00 UTC: Sunday 21:00 in New York, the same quest week; the event ended at 00:00 UTC.
+      expect(await claim(f, pid, q!.id, 'late', EVENT.endsAt + 2 * 3_600_000)).toEqual({ kind: 'unknown-quest' });
+      expect(quests(await f.store.ledger.entries(me))).toEqual([]);
     });
   });
 }

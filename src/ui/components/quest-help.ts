@@ -1,3 +1,4 @@
+import type { WeeklyEventNameKey } from '@wobble/shared/protocol';
 import type { QuestInstance } from '../../config/quests';
 import type { ColorName } from '../../data/colors';
 import type { GameMode } from '../../config/rules';
@@ -11,9 +12,10 @@ import { esc } from '../dom';
 import { itemLabel } from '../item-label';
 import { modeIcon, modeIconCrossed } from './mode-icons';
 
-/** Name of what the quest asks for (colour, item, ball or bot level); empty for quests without such a parameter. */
+/** Name of what the quest asks for (colour, item, ball, bot level or the weekly event); empty for quests without such a parameter. */
 export function questParamName(q: QuestInstance): string {
   const p = q.params;
+  if (q.typeId === 'W15' && p.eventId) return t(`event.name.${p.eventId}` as WeeklyEventNameKey);
   return p.color ? colorLabel(p.color as ColorName) : p.item ? itemLabel(p.item) : p.ball ? itemLabel(p.ball) : p.botLevel !== undefined ? botDifficultyName(p.botLevel) : '';
 }
 

@@ -17,6 +17,7 @@ export { axisUnits, dragUnits } from '../../src/sim/input-grid';
 // read a profile's stored documents, so the server assigns and credits exactly as the client does.
 export { activateQuests, claimQuest, settleQuestMatch } from '../../src/profile/quest-model';
 export { calendarAt } from '../../src/profile/quest-calendar';
+export { questEnded, questEventAt } from '../../src/profile/quest-catalogue';
 export { questInventory } from '../../src/profile/quest-inventory';
 export { parseQuestState } from '../../src/storage/quest-codec';
 export { decodeProfiles } from '../../src/storage/profile-codec';

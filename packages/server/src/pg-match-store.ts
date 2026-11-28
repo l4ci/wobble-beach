@@ -21,7 +21,7 @@ export interface Row {
   digest0: Buffer | null; digest1: Buffer | null; pending: VerifiedResult | null; reason: StoredTicket['reason']; detail: StoredTicket['detail'];
   issued_at: string; expires_at: string; closed_at: string | null; result_json: VerifiedResult | null;
   checkpoints: StoredTicket['checkpoints'] | null; ends: StoredTicket['ends'] | null; mutual: StoredTicket['mutual']; due_at: string | null;
-  bracket_id: string | null; joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
+  bracket_id: string | null; event: StoredTicket['event']; joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
 }
 export const rowTicket = (r: Row): StoredTicket => ({
   id: r.id, accountId: r.account_id, profileId: r.profile_id, opponentAccountId: r.opponent_account_id, ranked: r.ranked, opponentProfileId: r.opponent_profile_id,
@@ -32,7 +32,7 @@ export const rowTicket = (r: Row): StoredTicket => ({
   closedAt: r.closed_at === null ? null : Number(r.closed_at), result: r.result_json,
   checkpoints: r.checkpoints ?? [[], []], ends: r.ends ?? [null, null], mutual: r.mutual, dueAt: r.due_at === null ? null : Number(r.due_at),
   joinedAt: r.joined_at === null ? null : Number(r.joined_at), seen: r.seen ?? [null, null], received: r.received ?? [[], []], diverged: r.diverged, closing: r.closing,
-  evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at), bracketId: r.bracket_id,
+  evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at), bracketId: r.bracket_id, event: r.event ?? null,
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
 const seatAccounts = (r: { account_id: string; opponent_account_id: string | null }): string[] =>
@@ -200,10 +200,11 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         const seat = t.localSeat ? declaredCopy(t.localSeat.declared) : null;
         await client.query(
           `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,
-            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,bracket_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,bracket_id,event) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
           [t.id, proof.accountId, t.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt,
             JSON.stringify(declaredCopy(t.declared).loadout), JSON.stringify(declaredCopy(t.declared).questPeriod), t.ranked,
-            seat ? proof.accountId : null, t.localSeat?.profileId ?? null, seat && JSON.stringify(seat.loadout), seat && JSON.stringify(seat.questPeriod), t.bracketId ?? null]);
+            seat ? proof.accountId : null, t.localSeat?.profileId ?? null, seat && JSON.stringify(seat.loadout), seat && JSON.stringify(seat.questPeriod), t.bracketId ?? null,
+            t.event ? JSON.stringify({ kind: t.event.kind, catalogVersion: t.event.catalogVersion, weekId: t.event.weekId, eventId: t.event.eventId }) : null]);
         return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
       });
     },

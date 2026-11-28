@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { weeklyEventAt } from '@wobble/shared';
 import { CANONICAL_VERSION, ONLINE_LEVEL, startResimulation, MAX_TICKS } from '@wobble/shared/match';
 import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_MAX_INITIAL_FRAME, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES, type MatchVerdict } from '@wobble/shared/protocol';
 import { decodeFrames, IDLE, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
@@ -101,6 +102,65 @@ describe('match tickets: switch', () => {
 });
 
 describe('match tickets: issue', () => {
+  // #1586: an API request cannot prove which button was pressed; it proves admission to the running event with its exact rules.
+  describe('weekly event admission', () => {
+    const NOW = 10_000_000;
+    const identity = (e: { weekId: string; eventId: string }) => ({ kind: 'event', catalogVersion: 1, weekId: e.weekId, eventId: e.eventId });
+    const withEvent = (fx: ConformanceFixture, e = weeklyEventAt(NOW), over: Record<string, unknown> = {}) => {
+      const base = request(fx);
+      return { ...base, rules: { ...base.rules, custom: { ...e.rules }, turbo: false, setsMode: 1 }, event: identity(e), ...over };
+    };
+
+    it('admits a bot ticket with the running event and its exact rules and echoes the identity', async () => {
+      const r = await setup(), a = await r.account('ev1');
+      const ev = weeklyEventAt(NOW);
+      const res = await r.post(a, TICKETS, withEvent(fixtureOf('bot-hard-win')));
+      expect(res.statusCode).toBe(201);
+      expect(res.json().event).toEqual(identity(ev));
+    });
+
+    it('refuses the running event with default rules or with Turbo on: event-unavailable', async () => {
+      const r = await setup(), a = await r.account('ev2');
+      const fx = fixtureOf('bot-hard-win'), ev = weeklyEventAt(NOW);
+      const wrongRules = { ...request(fx), event: identity(ev) };
+      const turbo = withEvent(fx, ev, { rules: { ...withEvent(fx).rules, turbo: true } });
+      for (const body of [wrongRules, turbo]) {
+        const res = await r.post(a, TICKETS, body);
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toEqual({ error: 'event-unavailable' });
+      }
+    });
+
+    it('refuses last week\'s event: event-unavailable', async () => {
+      const r = await setup(), a = await r.account('ev3');
+      const last = weeklyEventAt(NOW - 604_800_000);
+      const res = await r.post(a, TICKETS, withEvent(fixtureOf('bot-hard-win'), last));
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: 'event-unavailable' });
+    });
+
+    it('refuses an event on a 2p ticket as invalid-ticket', async () => {
+      const r = await setup(), a = await r.account('ev4');
+      const fx = fixtureOf('2p-custom-short');
+      const res = await r.post(a, TICKETS, { ...request(fx), event: identity(weeklyEventAt(NOW)) });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: 'invalid-ticket' });
+    });
+
+    it('carries the event of an online ticket to the joiner and omits the key without one', async () => {
+      const r = await setup(), a = await r.account('ev5'), b = await r.account('ev6');
+      const ev = weeklyEventAt(NOW), fx = fixtureOf('online-turbo-bo3');
+      const issued = await r.post(a, TICKETS, withEvent(fx, ev));
+      expect(issued.statusCode).toBe(201);
+      expect(issued.json().event).toEqual(identity(ev));
+      const join = await r.post(b, joinUrl(issued.json().id), joinBody());
+      expect(join.statusCode).toBe(200);
+      expect(join.json().event).toEqual(identity(ev));
+      const plain = await r.post(a, TICKETS, request(fixtureOf('bot-hard-win')));
+      expect(plain.json()).not.toHaveProperty('event');
+    });
+  });
+
   it('issues a ticket with a server seed and the stored rules', async () => {
     const r = await setup();
     const a = await r.account('issue');

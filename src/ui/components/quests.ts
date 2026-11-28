@@ -5,6 +5,7 @@ import { onLangChange, t } from '../../i18n';
 import { questGoalKey } from '../text-keys';
 import { esc } from '../dom';
 import { calendarAt, questCountdown } from '../../profile/quest-calendar';
+import { questEnded, questEndsAt } from '../../profile/quest-catalogue';
 import { mountRichHelpTip } from './help-tip';
 import { QUEST_CHECK, QUEST_COIN, questIcon, questSavingMark, type QuestSavingMark } from './quest-icons';
 import { questHelpHtml, questParamName } from './quest-help';
@@ -38,29 +39,49 @@ function tickCountdown(root: HTMLElement, ctx: QuestPorts): void {
     el.classList.toggle('quest-reset-urgent', urgent);
   }
 }
+/** Same for an event quest's deadline: `data-quest-ends` is the event's end; a minute tick fills the text. */
+function tickEnds(root: HTMLElement, ctx: QuestPorts): void {
+  for (const el of root.querySelectorAll<HTMLElement>('[data-quest-ends]')) {
+    const { text, urgent } = questCountdown(Number(el.dataset.questEnds) - now(ctx), 'daily', {
+      day: t('quests.unit.day'), hour: t('quests.unit.hour'), minute: t('quests.unit.minute'),
+    });
+    const message = t('quests.eventEnds', { time: text });
+    if (el.textContent !== message) el.textContent = message;
+    el.classList.toggle('quest-reset-urgent', urgent);
+  }
+}
 function goal(q: QuestInstance): string {
   return t(questGoalKey(q.typeId), { name: questParamName(q) });
 }
-/** A finished quest without a receipt waits for its claim (#1408); a receipt still saving is `complete-pending`. */
-function questPhase(q: QuestInstance, pending: readonly string[]) {
+/** The clock a row needs for event quests (#1586): the time now and the next reset of its period. */
+export interface QuestRowClock { now: number; reset: number }
+/** A finished quest without a receipt waits for its claim (#1408); a receipt still saving is `complete-pending`. An event quest not paid when its event ends is `ended`. */
+function questPhase(q: QuestInstance, pending: readonly string[], at = Date.now()) {
+  if (!q.receipt && questEnded(q, at)) return 'ended';
   return q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress >= q.target ? 'claimable' : q.progress > 0 ? 'in-progress' : 'open';
 }
 /** The claim button of a finished quest (#1408): the achievement claim look (coin and amount); the aria-label names goal and gold. */
 function claimButton(q: QuestInstance, label: string, offline = false): string {
   return `<button type="button" class="ach-claim quest-claim" data-quest-claim="${esc(q.id)}"${offline ? ` disabled title="${esc(t('screens.shop.needsConnection'))}"` : ''} aria-label="${esc(t('quests.claimAria', { n: q.gold, name: label }) + (offline ? `. ${t('screens.shop.needsConnection')}` : ''))}">${GOLD_COIN}<span aria-hidden="true">${q.gold}</span></button>`;
 }
-function row(q: QuestInstance, pending: readonly string[], offline = false): string {
-  const phase = questPhase(q, pending);
+/** The deadline line of an event quest that stops paying before its period resets; empty for every other row. */
+function eventEnds(q: QuestInstance, phase: string, clock?: QuestRowClock): string {
+  const end = questEndsAt(q);
+  return end !== null && ['open', 'in-progress', 'claimable'].includes(phase) && clock && end < clock.reset ? `<p class="quest-event-ends" data-quest-ends="${end}"></p>` : '';
+}
+const endedText = (): string => esc(t('quests.ended'));
+function row(q: QuestInstance, pending: readonly string[], offline = false, clock?: QuestRowClock): string {
+  const phase = questPhase(q, pending, clock?.now);
   const label = goal(q);
-  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row"><div class="quest-goal"><strong>${esc(label)}</strong>${phase === 'claimable' ? claimButton(q, label, offline) : `<b class="quest-gold">${esc(t('quests.gold', { n: q.gold }))}</b>`}<span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div><div class="quest-progress-label"><span>${q.progress} / ${q.target}</span>${phase === 'credited' ? `<span class="quest-credit">✓ ${esc(t('quests.credited', { n: q.gold }))}</span>` : phase === 'complete-pending' ? `<span class="quest-pending">${esc(t('quests.pending'))}</span>` : ''}</div><div class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
+  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row"><div class="quest-goal"><strong>${esc(label)}</strong>${phase === 'claimable' ? claimButton(q, label, offline) : `<b class="quest-gold">${phase === 'ended' ? endedText() : esc(t('quests.gold', { n: q.gold }))}</b>`}<span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div><div class="quest-progress-label"><span>${q.progress} / ${q.target}</span>${phase === 'credited' ? `<span class="quest-credit">✓ ${esc(t('quests.credited', { n: q.gold }))}</span>` : phase === 'complete-pending' ? `<span class="quest-pending">${esc(t('quests.pending'))}</span>` : ''}</div><div class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}${eventEnds(q, phase, clock)}</li>`;
 }
 /** One line: icon, name, progress as numbers and a thin bar, gold, then the help button. Icon, coin and check are decoration; status and amount are text for screen readers. */
-export function questLineRow(q: QuestInstance, pending: readonly string[], savingMark: QuestSavingMark = 'clock', offline = false): string {
-  const phase = questPhase(q, pending);
+export function questLineRow(q: QuestInstance, pending: readonly string[], savingMark: QuestSavingMark = 'clock', offline = false, clock?: QuestRowClock): string {
+  const phase = questPhase(q, pending, clock?.now);
   const label = goal(q);
   const status = phase === 'credited' ? t('quests.credited', { n: q.gold }) : phase === 'complete-pending' ? t('quests.pending') : '';
   const gold = t('quests.gold', { n: q.gold });
-  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line"><div class="quest-main">${questIcon(q.typeId)}<strong class="quest-name" data-fit data-fit-min="12" title="${esc(label)}">${esc(label)}</strong><span class="quest-prog">${phase === 'credited' ? QUEST_CHECK : phase === 'complete-pending' ? questSavingMark(savingMark) : ''}<span class="quest-count">${q.progress} / ${q.target}</span><span class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></span>${status ? `<span class="sr-only quest-status">${esc(status)}</span>` : ''}</span>${phase === 'claimable' ? claimButton(q, label, offline) : `<b class="quest-gold">${QUEST_COIN}<span aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span></b>`}<span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
+  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line"><div class="quest-main">${questIcon(q.typeId)}<strong class="quest-name" data-fit data-fit-min="12" title="${esc(label)}">${esc(label)}</strong><span class="quest-prog">${phase === 'credited' ? QUEST_CHECK : phase === 'complete-pending' ? questSavingMark(savingMark) : ''}<span class="quest-count">${q.progress} / ${q.target}</span><span class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></span>${status ? `<span class="sr-only quest-status">${esc(status)}</span>` : ''}</span>${phase === 'claimable' ? claimButton(q, label, offline) : `<b class="quest-gold">${phase === 'ended' ? endedText() : `${QUEST_COIN}<span aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span>`}</b>`}<span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}${eventEnds(q, phase, clock)}</li>`;
 }
 function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boolean, scope: string, line: boolean): string {
   if (!id) return `<p data-quest-state="no-profile">${esc(t('quests.noProfile'))}</p>`;
@@ -74,7 +95,8 @@ function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boo
     return error || `<p role="status" data-quest-state="${status}">${esc(t(`quests.${status}`))}</p>`;
   }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, offline = ctx.economy?.mode?.(id) === 'offline';
-  return `${error}<div data-quest-tabs data-fit="--ctl-font" aria-label="${esc(t('quests.title'))}"></div><div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list${line ? ' quest-lines' : ''}" data-quest-period="${period}">${state[period].quests.map(q => (line ? questLineRow(q, view.pendingReceiptIds, 'clock', offline) : row(q, view.pendingReceiptIds, offline))).join('')}</ul></div><footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${calendarAt(now(ctx), state.zone)[period === 'daily' ? 'nextDaily' : 'nextWeekly']}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
+  const clock: QuestRowClock = { now: now(ctx), reset: calendarAt(now(ctx), state.zone)[period === 'daily' ? 'nextDaily' : 'nextWeekly'] };
+  return `${error}<div data-quest-tabs data-fit="--ctl-font" aria-label="${esc(t('quests.title'))}"></div><div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list${line ? ' quest-lines' : ''}" data-quest-period="${period}">${state[period].quests.map(q => (line ? questLineRow(q, view.pendingReceiptIds, 'clock', offline, clock) : row(q, view.pendingReceiptIds, offline, clock))).join('')}</ul></div><footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${clock.reset}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
 }
 // tabRow mounts its own buttons after the template, so compare the source markup rather than innerHTML.
 const markup = new WeakMap<HTMLElement, string>();
@@ -151,9 +173,10 @@ function mountList(root: HTMLElement, ctx: QuestPorts, options: PanelOptions, he
     const title = heading ? `<h2>${esc(t('quests.title'))}${profile ? ` <span>· ${esc(profile.name)}</span>` : ''}</h2>` : '';
     paint(root, `${title}${contents(ctx, options.profileId(), period, options.pause ?? false, scope, !heading)}`, period, value => { period = value; render(); });
     tickCountdown(root, ctx);
+    tickEnds(root, ctx);
   }
   // Quest cards are persistent or removed with their parent; stop once the root left the document.
-  const timer = setInterval(() => { if (root.isConnected === false) clearInterval(timer); else if (!root.hidden) tickCountdown(root, ctx); }, 10000);
+  const timer = setInterval(() => { if (root.isConnected === false) clearInterval(timer); else if (!root.hidden) { tickCountdown(root, ctx); tickEnds(root, ctx); } }, 10000);
   bind(root, ctx, options.profileId);
   return { render, setPeriod(value: Period): void { period = value; } };
 }
@@ -164,19 +187,19 @@ export function questSummary(state: QuestState | null, pending: readonly string[
   return t('quests.summary', { daily: count('daily'), weekly: count('weekly'), weeklyTotal: state?.weekly.quests.length ?? 0 });
 }
 
-/** Current daily and weekly goals still below target; null means the board is not available. */
-export function questOpenCount(state: QuestState | null): number | null {
+/** Current daily and weekly goals still below target; null means the board is not available. An event quest past its event is no longer open (#1586). */
+export function questOpenCount(state: QuestState | null, at = Date.now()): number | null {
   if (!state) return null;
-  return [...state.daily.quests, ...state.weekly.quests].filter(quest => quest.progress < quest.target).length;
+  return [...state.daily.quests, ...state.weekly.quests].filter(quest => quest.progress < quest.target && !questEnded(quest, at)).length;
 }
 
 /** Current daily and weekly quests that are finished and wait for their claim (#1408); null means the board is not available. */
-export function questClaimCount(state: QuestState | null): number | null {
+export function questClaimCount(state: QuestState | null, at = Date.now()): number | null {
   if (!state) return null;
-  return [...state.daily.quests, ...state.weekly.quests].filter(quest => quest.progress >= quest.target && !quest.receipt).length;
+  return [...state.daily.quests, ...state.weekly.quests].filter(quest => quest.progress >= quest.target && !quest.receipt && !questEnded(quest, at)).length;
 }
 
-/** Only persisted receipts count as credited; reaching the target alone can still be saving. */
-export function questsAllCredited(state: QuestState | null, pending: readonly string[]): boolean {
-  return state !== null && [...state.daily.quests, ...state.weekly.quests].every(q => questPhase(q, pending) === 'credited');
+/** Only persisted receipts count as credited; reaching the target alone can still be saving. An ended event quest never gets paid, so it does not block "all credited". */
+export function questsAllCredited(state: QuestState | null, pending: readonly string[], at = Date.now()): boolean {
+  return state !== null && [...state.daily.quests, ...state.weekly.quests].every(q => ['credited', 'ended'].includes(questPhase(q, pending, at)));
 }

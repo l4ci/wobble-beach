@@ -106,6 +106,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await openVerifiedFrame(page, 'pause-overview', 'custom-rules');
     await expect(page.locator('.pause-rules .inline-icon').first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    // panel-lift scales the card from .96 to 1 with an overshoot; a box read during it gives 24.9x px for a 25 px row.
+    await page.locator('.pause-rules').evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished)));
     const measurements = await page.locator('.pause-rules').evaluate(root => {
       const original = root.cloneNode(true) as HTMLElement;
       original.style.cssText = `position:absolute;left:-2000px;top:0;width:${root.getBoundingClientRect().width}px`;
