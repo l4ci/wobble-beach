@@ -1,3 +1,4 @@
+import type { ViewZoomUi } from './contracts/view-zoom';
 import type { FullscreenUi } from './contracts/fullscreen';
 import type { WeeklyEventPorts } from './contracts/weekly-event';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
@@ -237,6 +238,8 @@ export interface UiContext {
   quests?: QuestUi;
   weeklyEvent?: WeeklyEventPorts;
   replayViewer?: ReplayViewerUi;
+  /** In-game zoom-out (#1559); absent hides nothing but disables the zoom entry. */
+  viewZoom?: ViewZoomUi;
   replays: { share?(id: string): Promise<string>; list(): readonly ReplayDoc[]; /** Full re-simulation; only the final checksum decides, not the build stamp. */ verify(doc: ReplayDoc): ReplayVerdict; remove(id: string): boolean | Promise<boolean>; refresh?(): Promise<void>; source?(): 'account' | 'local'; signedIn?(): boolean; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ readonly refused?: boolean };
   admin?: AdminUi;
   /** Achievements reached this page session (memory only); the stats list shows them first from the pause menu. */

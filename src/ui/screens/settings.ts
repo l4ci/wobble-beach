@@ -1,3 +1,4 @@
+import { zoomPercent, type ZoomBarHandle } from './zoom-bar';
 import type { FullscreenUi } from '../contracts/fullscreen';
 import { effectiveInputs, type InputDevice } from '../../profile/input-selection';
 import type { Device } from '../../config/types';
@@ -78,6 +79,8 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row"><span class="rl" id="l-graphics" data-i18n="screens.settings.graphics"></span><span class="chips" id="c-fx" role="group" aria-labelledby="l-graphics"></span></div>
         <div class="row"><span class="rl" id="l-gimmicks" data-i18n="screens.settings.fx.gimmicks"></span><span class="swhost" id="c-gimmicks"></span></div>
         <div class="row"><span class="rl" id="l-fps" data-i18n="screens.settings.fx.fps"></span><span class="swhost" id="c-fps"></span></div>
+        <div class="row" id="r-zoom"><span class="rl" id="l-zoom" data-i18n="screens.settings.zoom"></span><output id="settings-zoom-value" for="settings-zoom"></output><button id="settings-zoom" type="button" class="btn" data-i18n="screens.settings.zoomSet" aria-haspopup="dialog" aria-describedby="settings-zoom-note"></button></div>
+        <p id="settings-zoom-note" class="hint" data-i18n="screens.settings.zoomNone" hidden></p>
       </div>
       <div class="sect" id="s-sound" role="tabpanel" aria-labelledby="settings-tab-sound" hidden>
         <div class="row"><span class="rl" id="l-sound" data-i18n="screens.settings.sound"></span><span class="swhost" id="c-sound"></span></div>
@@ -97,7 +100,7 @@ export interface SettingsHandle extends ScreenHandle {
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad'> {
+export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad' | 'viewZoom'> {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'openCredits' | 'returnFromSettings' | 'saveBindings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
@@ -110,7 +113,8 @@ export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad'
   languageChoices?: { options: readonly DropdownOption<string>[]; value(): string; select(code: string): Promise<boolean> };
 }
 
-export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHandle {
+/** `zoomBar` opens the zoom bar over the court (#1559); without it the zoom entry stays disabled. */
+export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: Pick<ZoomBarHandle, 'open'>): SettingsHandle {
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsReturnTarget | null = null;
@@ -260,6 +264,15 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     toggleSwitch($('c-fps'), fx.fps, value => {
       fx.fps = value; a.saveSettings(); renderSettingsKeepingPlace();
     }, { labelledBy: 'l-fps' });
+    renderZoom();
+  }
+  /** Zoom row (#1559): the shown court size in percent; no range in this window disables the entry with a note. */
+  function renderZoom(): void {
+    const zoom = ctx.viewZoom, floor = zoom ? zoom.floor() : 1;
+    const label = zoomPercent(Math.max(floor, zoom?.stored() ?? 1)), out = $('settings-zoom-value');
+    if (out.textContent !== label) out.textContent = label;
+    $<HTMLButtonElement>('settings-zoom').disabled = !zoomBar || floor >= 1;
+    $('settings-zoom-note').hidden = floor < 1;
   }
   function show(from: SettingsReturnTarget): void {
     settingsFrom = from;
@@ -280,6 +293,10 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);
   $('settings-credits').addEventListener('click', () => a.openCredits());
+  // The settings card closes so the court is visible; Save or Cancel brings it back on the same tab.
+  $('settings-zoom').addEventListener('click', () => zoomBar?.open(() => ctx.router.show('m-zoom'), () => {
+    ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-zoom').focus();
+  }));
   $('settings-admin').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin.open(); });
   return { el, def: SETTINGS_DEF, render: renderSettingsKeepingPlace, show,
     target: () => settingsFrom,

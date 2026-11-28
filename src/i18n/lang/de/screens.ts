@@ -179,6 +179,11 @@ export const deScreens = {
   'screens.settings.fx.shadows': 'Schatten',
   'screens.settings.fx.particles': 'Partikel',
   'screens.settings.fx.fps': 'FPS-Anzeige',
+  'screens.settings.zoom': 'Zoomstufe',
+  'screens.settings.zoomSet': 'Zoomstufe einstellen',
+  'screens.settings.zoomNone': 'Dieses Fenster ist zu klein zum Herauszoomen.',
+  'screens.settings.zoomValue': '{n} %',
+  'screens.zoom.save': 'Speichern',
 
   // ----- Profil -----
   'screens.profile.tabStats': 'Statistik',

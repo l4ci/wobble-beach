@@ -35,6 +35,8 @@ const SCREEN_META = {
   'm-credits': { path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
   'm-replays': { path: '/replays', backButton: 'm-replays-back', brand: true, zoom: true, rerender: true },
   'm-replay-viewer': { path: '/replays/view', backButton: 'replay-close', rerender: true },
+  // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.
+  'm-zoom': { backButton: 'zoom-cancel', directBack: true, rerender: true },
   'm-profile': { backButton: 'pf-back', brand: true, rerender: true },
   'm-quests-screen': { backButton: 'quest-close', directBack: true, brand: true, zoom: true, rerender: true },
   'm-stats': { backButton: 'st-back', brand: true, zoom: true, rerender: true },

@@ -106,6 +106,13 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       if (target && items.includes(target)) { target.click(); kbRefocus(v.id); }
       return;
     }
+    const active = document.activeElement as HTMLInputElement | null;
+    if ((action === 'left' || action === 'right') && active?.tagName === 'INPUT' && active.type === 'range' && active.hasAttribute('data-pad-adjust') && v.contains(active)) {
+      // A slider that opts in (the zoom bar, #1559) takes pad left/right like the arrow keys; other sliders keep spatial focus moves.
+      if (action === 'left') active.stepDown(); else active.stepUp();
+      active.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
     const dirs: Partial<Record<MenuAction, [number, number]>> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
     const d = dirs[action]; if (d) moveFocus(v, d);
   }

@@ -24,6 +24,7 @@
 
 @import './app-controls.css';
 
+@import './components/control-bar.css';
 @import './screens/replay-viewer.css';
 
 @import './quests.css';

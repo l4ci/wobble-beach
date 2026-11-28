@@ -43,6 +43,19 @@ describe('decodeSettings', () => {
     expect(decodeSettings(encodeSettings({ ...D, lang: 'en' }), D).lang).toBe('en');
     expect(decodeSettings(encodeSettings({ ...D, lang: 'es' }), D).lang).toBe('es');
   });
+  it('viewZoom (#1559): absent = Default, old saves keep their bytes, out-of-range values clamp to 0.5..1, junk falls back, a factor round-trips', () => {
+    expect(D.viewZoom).toBeUndefined();
+    expect(encodeSettings(D)).not.toContain('viewZoom');
+    expect(dec({ level: 1 }).viewZoom).toBeUndefined();
+    expect(dec({ viewZoom: 0.72 }).viewZoom).toBe(0.72);
+    expect(dec({ viewZoom: 0.5 }).viewZoom).toBe(0.5);
+    for (const low of [0.49, 0, -1]) expect(dec({ viewZoom: low }).viewZoom).toBe(0.5);
+    // Default (and anything above it) is stored as absent.
+    for (const high of [1, 1.01, 2]) expect(dec({ viewZoom: high }).viewZoom).toBeUndefined();
+    // JSON turns NaN and Infinity into null; strings and booleans are junk too.
+    for (const junk of [NaN, Infinity, '0.7', null, true]) expect(dec({ viewZoom: junk }).viewZoom).toBeUndefined();
+    expect(decodeSettings(encodeSettings({ ...D, viewZoom: 0.6 }), D).viewZoom).toBe(0.6);
+  });
   it('purist: Standard aus, alter Datensatz ohne Feld lädt aus, true überlebt Encode/Decode', () => {
     expect(D.purist).toBe(false);
     expect(dec({ level: 1 }).purist).toBe(false);

@@ -1,6 +1,6 @@
 import { decodeInputPreferences, emptyInputPreferences } from '../profile/input-selection';
 import { DIFF } from '../config/difficulty';
-import { DEFAULT_TILT_SENSITIVITY, MAX_VOLUME } from '../config/constants';
+import { DEFAULT_TILT_SENSITIVITY, MAX_VOLUME, VIEW_ZOOM_MIN } from '../config/constants';
 import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
 import { isLang } from '../i18n';
 import { BIND_SETS, DEFAULT_BINDINGS, KEY_ACTIONS, cloneBindings, type Bindings } from '../config/bindings';
@@ -31,6 +31,7 @@ export function defaultSettings(): Settings {
     custom: { ...CUSTOM_DEFAULT },
     accountNudgeLastShown: 0,
     fullscreenOffered: undefined, // participates in collect/apply; old encoded settings keep their bytes
+    viewZoom: undefined, // Default court size (#1559); absent like fullscreenOffered, so old saves keep their bytes
     newsRead: [],
     bindings: cloneBindings(DEFAULT_BINDINGS),
   };
@@ -94,6 +95,9 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   out.touchFixed = st.touchFixed !== false;
   out.touchAutoHide = st.touchAutoHide === true;
   out.tiltSensitivity = Number.isInteger(st.tiltSensitivity) && st.tiltSensitivity >= 1 && st.tiltSensitivity <= 10 ? st.tiltSensitivity : DEFAULT_TILT_SENSITIVITY;
+  // In-game zoom-out (#1559): a factor of Default below 1; Default, old saves and junk are absent.
+  const zoom = typeof st.viewZoom === 'number' && Number.isFinite(st.viewZoom) ? Math.max(VIEW_ZOOM_MIN, st.viewZoom) : 1;
+  out.viewZoom = zoom < 1 ? zoom : undefined;
   out.purist = st.purist === true;
   out.accountNudgeLastShown = Number.isSafeInteger(st.accountNudgeLastShown) && st.accountNudgeLastShown >= 0 && st.accountNudgeLastShown <= 8.64e15 ? st.accountNudgeLastShown : 0;
   out.fullscreenOffered = st.fullscreenOffered === true ? true : undefined;

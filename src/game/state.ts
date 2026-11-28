@@ -203,6 +203,8 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   /** The open server ticket of a signed-in bot match (#1346): its id and the frame pair of every tick that ran the sim. Null without a ticket. */
   ticketLog: { id: string; frames: [InputFrame, InputFrame][] } | null;
   replayPlayer: ReplayPlayer | null;
+  /** Live court zoom while the zoom bar is open (#1559), not yet saved; null = the bar is closed. Presentation only. */
+  viewZoomPreview: number | null;
   // Die gespeicherten Felder kommen aus `Settings`; `muted` und `volume` leben im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
   playerLevels: [number | null, number | null];
@@ -259,7 +261,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const session: Session = {
     ...saved,
     weeklyEvent: null, eventBotLevel: null,
-    matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null,
+    matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     playerCountries: [null, null],

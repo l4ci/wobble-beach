@@ -181,6 +181,11 @@ export const plScreens = {
   'screens.settings.fx.shadows': "Cienie",
   'screens.settings.fx.particles': "Cząsteczki",
   'screens.settings.fx.fps': "Licznik FPS",
+  'screens.settings.zoom': 'Poziom powiększenia',
+  'screens.settings.zoomSet': 'Ustaw powiększenie',
+  'screens.settings.zoomNone': 'Okno jest za małe, aby pomniejszyć widok.',
+  'screens.settings.zoomValue': '{n}%',
+  'screens.zoom.save': 'Zapisz',
 
   // ----- profile -----
   'screens.profile.tabStats': "Statystyki",
