@@ -3,10 +3,14 @@ import type { StateVerification } from '../../tools/ui-library/types';
 
 async function open(page: Page, id: string, state: string, locale = 'en', verify = true): Promise<void> {
   await page.addInitScript(() => window.addEventListener('message', event => {
-    if (event.source === window && event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') Reflect.set(window, '__rendered', event.data);
+    if (event.source === window && event.data?.channel === 'wb-ui-library' && (event.data.type === 'rendered' || event.data.type === 'error')) Reflect.set(window, '__rendered', event.data);
   }));
   await page.goto(`/tools/ui-library/frame.html?case=${id}&state=${state}&locale=${locale}&verify=${verify ? 'on' : 'off'}`);
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, '__rendered')?.type)).toBe('rendered');
+  // The frame boots by importing the unbundled Vite graph; under machine load that alone can pass 5 s. Wait for
+  // the boot within the test timeout, and fail at once with the frame's own error if it reports one.
+  const booted = await page.waitForFunction(() => Reflect.get(window, '__rendered'), undefined, { timeout: 0 }).then(handle => handle.jsonValue() as Promise<{ type: string; error?: string }>);
+  expect(booted.error, 'frame boot error').toBeUndefined();
+  expect(booted.type).toBe('rendered');
   if (verify) expect(await page.evaluate(() => Reflect.get(window, '__rendered').verification as StateVerification[])).toEqual([{ state, status: 'pass', failures: [] }]);
 }
 
