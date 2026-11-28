@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.21.0 — 2026-11-28
+
+A zoom level setting for big screens, a wardrobe that fits small phones, and more menus on the beach board look.
+
+### New
+
+- **Zoom level.** A bar at the bottom of the screen has a slider that makes the court smaller on big screens. You see the change live and can Cancel or Save. The level is stored per device. On a phone in portrait the court already fills the width, so the setting is off there.
+- **Help tips.** The leaderboard switch and the profile now have a help tip that explains what hiding does.
+
+### Improved
+
+- **Wardrobe on small phones.** The colours sit in one line beside the buttons. Gold and the rarity help show above the figure. A sideways swipe changes the category, and the sheet is taller on short screens.
+- **Beach board menus.** Tournament setup and the online pause use the beach board look. The buttons at the foot of the game over board match the other boards.
+- **Match setup.** Custom match choices use dropdowns.
+- **Display settings.** Graphics are grouped as chips (Clouds, Sun, Sea, Shadows, Particles). Gimmicks and the FPS counter have their own switches.
+- **Menu cards.** Popups no longer grow very tall on big desktop screens.
+- **Quests.** The quests screen scales with the screen on desktop, so it reads well at every size.
+- **Event popup.** The bot difficulty uses the same chips as the other settings.
+
+### Fixed
+
+- The bottom bar of the main menu is more compact on small and folded phones, so it takes less room.
+- Claiming a live achievement tier that pays no gold now works.
+- The bot difficulty in the event popup keeps its label when the popup refreshes.
+
+## Stats
+117 commits, 318 files changed, +7014 −1846 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.20.0...v0.21.0
+
 ## v0.20.0 — 2026-11-27
 
 A fullscreen offer, a ball marker at the top edge, new shop prices, and gold and XP booked on the server for signed-in players.
