@@ -56,7 +56,7 @@ export const QUEST_CATALOGUE: readonly QuestDefinition[] = [
   definition('W07', 'V', [150, 175, 200, 225], 'points', 'standard'),
   definition('W08', 'V', [8, 9, 10, 11, 12], 'sets', 'standard'),
   ...[9, 10, 11, 12, 13, 14].map(n => definition(`W${n.toString().padStart(2, '0')}`, 'R', [4, 5, 6], 'matches', 'custom')),
-  // #1586: one normally ended match of the event the board names, against a bot (any level) or online.
+  // #1586: three normally ended matches of the event the board names, against a bot (any level) or online; a win is not needed.
   definition('W15', 'V', [3], 'matches', 'event', 2),
 ];
 

@@ -7,7 +7,7 @@ import { activateQuests, captureQuestMatch, claimQuest, settleQuestMatch } from 
 import { questDefinition } from '../../../src/profile/quest-catalogue';
 import { parseQuestState } from '../../../src/storage/quest-codec';
 
-// #1586: the weekly quest W15 asks for one normally ended match of the event the board names.
+// #1586: the weekly quest W15 asks for three normally ended matches of the event the board names.
 /** Wednesday 2026-11-25 12:00 UTC: the event of the UTC week of 2026-11-23 runs. */
 const WED = Date.UTC(2026, 10, 25, 12);
 const EVENT = weeklyEventAt(WED);
