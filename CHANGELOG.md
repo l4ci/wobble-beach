@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.22.0 — 2026-11-28
+
+A weekly quest for the event of the week, a Play menu in three groups, and the online screens on the beach board look.
+
+### New
+
+- **Event quest.** A week with an event can bring a weekly quest for it: finish three event matches, against a bot or online, and claim 150 gold. You do not have to win. The quest ends when the event ends, so claim it before then.
+
+### Improved
+
+- **Play menu.** The modes sit in three groups: Solo, Local and Online. The event banner is smaller and shows a short countdown.
+- **Online lobby.** The lobby uses the beach board look, and the rule dropdowns line up in one column.
+- **Online status.** The screen that shows your connection and the search uses the beach board look.
+- **Online end screen.** The end of an online match shows on a beach board with the result, the score and the match stats.
+
+### Fixed
+
+- Security, performance and server optimisations.
+
+## Stats
+37 commits, 220 files changed, +3715 −623 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.21.0...v0.22.0
+
 ## v0.21.0 — 2026-11-28
 
 A zoom level setting for big screens, a wardrobe that fits small phones, and more menus on the beach board look.
