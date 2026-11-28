@@ -59,6 +59,9 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     write('[data-event-label]', t('event.title')); write('[data-event-name]', t(displayed.nameKey));
     write('[data-event-rules]', rules(displayed));
     write('[data-event-countdown]', eventRemainingShort(displayed.endsAt, ports.now()));
+    // The banner shows the short countdown; its accessible name keeps the full sentence, which no other text on the screen carries.
+    const name = `${t(displayed.nameKey)}, ${eventRemaining(displayed.endsAt, ports.now())}`;
+    if (q('#weekly-event-toggle').getAttribute('aria-label') !== name) q('#weekly-event-toggle').setAttribute('aria-label', name);
     const date = new Date(displayed.endsAt);
     write('[data-event-reset]', t('event.reset', { utc: date.toISOString().replace('T', ' ').slice(0, 16), local: date.toLocaleString(getLang(), { timeZoneName: 'short' }) }));
     write('[data-event-difficulty]', t('event.difficulty'));

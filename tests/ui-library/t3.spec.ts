@@ -215,20 +215,36 @@ for (const viewport of ['390x844', '375x667']) {
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       expect(await frame.locator('#m-sub').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      await frame.locator('.modebtn').first().evaluate(async el => {
-        await el.ownerDocument.fonts.ready;
-        for (const animation of el.ownerDocument.getAnimations()) {
-          if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
-        }
-      });
-      const fit = await frame.locator('#m-sub .cards').evaluate(cards => {
-        const area = cards.getBoundingClientRect();
-        const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
-        return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
-          usable: area.height > 0 && area.top >= 0 && area.bottom <= innerHeight + 1 && area.left >= 0 && area.right <= innerWidth + 1,
-          cut: tiles.some(b => b.width === 0 || b.height === 0 || b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
-      });
-      expect(fit, id).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false, usable: true });
+      expect(await modeFit(frame), id).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false, usable: true });
+    }
+  });
+}
+
+/** Whether the play menu fits its frame: every tile, the banner and the card inside the list, and the list does not scroll. */
+async function modeFit(frame: ReturnType<typeof preview>) {
+  await frame.locator('.modebtn').first().evaluate(async el => {
+    await el.ownerDocument.fonts.ready;
+    for (const animation of el.ownerDocument.getAnimations()) {
+      if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+    }
+  });
+  return frame.locator('#m-sub .cards').evaluate(cards => {
+    const area = cards.getBoundingClientRect();
+    const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
+    return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
+      usable: area.height > 0 && area.top >= 0 && area.bottom <= innerHeight + 1 && area.left >= 0 && area.right <= innerWidth + 1,
+      cut: tiles.some(b => b.width === 0 || b.height === 0 || b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
+  });
+}
+
+// #1439 review: 844x390 had 5 px to spare in one language; every language must fit there, with and without the event banner.
+for (const locale of LANGS) {
+  test(`mode select #1439: the play menu fits 844x390 without scrolling, with and without the banner (${locale})`, async ({ page }) => {
+    for (const id of ['mode-select', 'mode-select-two-player-locked']) {
+      const frame = await openCase(page, id, `&locale=${locale}&viewport=844x390`);
+      await expect(page.locator('#viewport')).toHaveValue('844x390');
+      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+      expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false, usable: true });
     }
   });
 }
@@ -250,6 +266,22 @@ for (const viewport of ['390x844', '1280x800']) {
     expect(Math.abs(height - 48), `banner height ${height}`).toBeLessThanOrEqual(1);
     await frame.locator('#weekly-event-toggle').click();
     await expect(frame.locator('#weekly-event-details')).toBeVisible();
+  });
+}
+
+// #1439 review: the banner shows the short countdown, so its accessible name carries the event name and the full sentence.
+for (const locale of LANGS) {
+  test(`mode select #1439: the event banner's accessible name keeps the full countdown sentence (${locale})`, async ({ page }) => {
+    const frame = await openCase(page, 'mode-select', `&locale=${locale}&viewport=390x844`);
+    await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+    const toggle = frame.locator('#weekly-event-toggle');
+    const expected = await toggle.evaluate(async el => {
+      const entryPath = '/src/ui/components/weekly-event-entry.ts', eventPath = '/packages/shared/src/weekly-event.ts';
+      const [{ eventRemaining }, { weeklyEventAt }] = await Promise.all([import(entryPath), import(eventPath)]);
+      const clock = Date.parse('2026-11-12T12:00:00Z');
+      return `${el.querySelector('[data-event-name]')!.textContent}, ${eventRemaining(weeklyEventAt(clock).endsAt, clock)}`;
+    });
+    await expect(toggle).toHaveAccessibleName(expected);
   });
 }
 
@@ -285,7 +317,12 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
     // The Online card's three buttons already wrap their labels in portrait on main (#1426: 107x43.5 px at 390x844, 83x39-53 px at 320x568);
     // the card is out of scope here (only its heading moves), so portrait leaves them out. In landscape they must stay on one line.
     const portrait = viewport !== '844x390';
-    const facts = await frame.locator('#m-sub').evaluate((root, portrait) => {
+    const forms3 = await frame.locator('#m-sub').evaluate(async () => {
+      const entryPath = '/src/ui/components/weekly-event-entry.ts';
+      const { eventRemainingShort } = await import(entryPath);
+      return [(6 * 24 + 23) * 3600000 + 59 * 60000, (23 * 60 + 59) * 60000, 59 * 60000].map(left => eventRemainingShort(left, 0) as string);
+    });
+    const facts = await frame.locator('#m-sub').evaluate((root, [portrait, forms3]) => {
       /** Line boxes of an element's text: one entry per distinct line, read from the text nodes only (the icons do not count). */
       const lines = (el: Element) => {
         const tops = new Set<number>();
@@ -300,14 +337,25 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
       const shown = [...root.querySelectorAll<HTMLElement>('button, h2')].filter(el => el.getClientRects().length && !el.closest('[hidden], #weekly-event-details') && !(portrait && el.closest('.oc-acts')));
       const toggle = root.querySelector('#weekly-event-toggle')!, name = toggle.querySelector('[data-event-name]')!, count = toggle.querySelector<HTMLElement>('[data-event-countdown]')!;
       const t = toggle.getBoundingClientRect(), n = name.getBoundingClientRect(), c = count.getBoundingClientRect();
+      // The case shows the widest of the three short forms (6 days, 23 h, 59 min); measure each in place to check that.
+      const shownForm = count.textContent!;
+      const forms = forms3.map(text => { count.textContent = text; return { text, width: count.getBoundingClientRect().width }; });
+      count.textContent = shownForm;
+      const style = getComputedStyle(toggle);
+      const slack = t.right - Number.parseFloat(style.paddingRight) - Number.parseFloat(style.borderRightWidth) - c.right;
       return {
+        widest: forms.every(f => f.width <= c.width + 0.5),
+        report: `${shownForm} ${c.width.toFixed(1)} px, slack ${slack.toFixed(1)} px; ${forms.map(f => `${f.text} ${f.width.toFixed(1)}`).join(', ')}`,
         wrapped: shown.filter(el => lines(el) > 1).map(el => el.id || el.dataset.mode || el.textContent),
         oneLine: n.top < c.bottom && c.top < n.bottom,
         nameInside: n.left >= t.left && n.right <= t.right - 8,
-        countdownWhole: count.scrollWidth <= count.clientWidth + 1 && c.right <= t.right,
+        countdownWhole: count.scrollWidth <= count.clientWidth + 1 && slack >= 0,
       };
-    }, portrait);
-    expect(facts).toEqual({ wrapped: [], oneLine: true, nameInside: true, countdownWhole: true });
+    }, [portrait, forms3] as const);
+    const { report, ...rest } = facts;
+    test.info().annotations.push({ type: 'countdown', description: `${viewport} ${locale}: ${report}` });
+    console.log(`COUNTDOWN ${viewport} ${locale}: ${report}`);
+    expect(rest).toEqual({ widest: true, wrapped: [], oneLine: true, nameInside: true, countdownWhole: true });
   });
 }
 

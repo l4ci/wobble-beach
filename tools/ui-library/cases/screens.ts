@@ -152,17 +152,22 @@ const homeCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Mode select
-/** The event week whose name is the longest in the current language, one minute after it starts: the longest name with the longest countdown. */
+/** The event week whose name is the longest in the current language, one minute after it starts. */
 function longestEventClock(): number {
   const weeks = Array.from({ length: 6 }, (_, i) => weeklyEventAt(Date.parse('2026-11-12T12:00:00Z') + i * 604800000));
   const longest = weeks.reduce((a, b) => t(b.nameKey).length > t(a.nameKey).length ? b : a);
   return longest.startsAt + 60000;
 }
+/** Clocks in that week for the widest form of each unit: "6 days", "23 h" and "59 min" (the short countdown shows only the largest unit). */
+function countdownClocks(start: number): number[] {
+  const end = weeklyEventAt(start).endsAt;
+  return [start, end - (23 * 60 + 59) * 60000, end - 59 * 60000];
+}
 async function mountModes(fixture: FixtureContext, options: ServiceOptions, event: false | 'default' | 'long-name' = false): Promise<void> {
   // The service model gives the Online card its online view and emitting online actions.
   const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
+  let clock = event === 'long-name' ? longestEventClock() : Date.parse('2026-11-12T12:00:00Z');
   if (event) {
-    const clock = event === 'long-name' ? longestEventClock() : Date.parse('2026-11-12T12:00:00Z');
     model.ctx.weeklyEvent = {
       now: () => clock, checkOnline: () => Promise.resolve(weeklyEventAt(clock)),
       startBot: (e, level) => fixture.emit({ name: 'event.bot', value: { event: e, level } }),
@@ -173,6 +178,13 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, even
   model.ctx.router.register(modes.def, modes.el);
   model.ctx.router.show('m-sub');
   modes.render();
+  if (event === 'long-name') {
+    // The widest countdown differs by language (de "23 Std." is wider than "6 Tage"): measure each form in the real banner and keep the widest.
+    await document.fonts.ready;
+    const countdown = modes.el.querySelector<HTMLElement>('#weekly-event-toggle [data-event-countdown]')!;
+    const widths = countdownClocks(clock).map(at => { clock = at; modes.render(); return { at, width: countdown.getBoundingClientRect().width }; });
+    clock = widths.reduce((a, b) => b.width > a.width ? b : a).at; modes.render();
+  }
 }
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
 const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
@@ -196,7 +208,7 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, {}, 'default'),
   },
   {
-    ...decl('mode-select-event-long-name'), title: 'Mode select · banner with the longest event name', group: 'Screens', description: `The 48 px event banner with the longest event name of the current language and the longest countdown, name and countdown on one line, the badge on its edge. Pick Portrait 320×568 in the viewport control. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-event-long-name'), title: 'Mode select · banner with the longest event name', group: 'Screens', description: `The 48 px event banner with the longest event name of the current language and its widest countdown (6 days, 23 h or 59 min, measured in the banner), name and countdown on one line, the badge on its edge. Pick Portrait 320×568 in the viewport control. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory with a fixture weekly event port set to the week of the longest name, one minute after its start.',
     expectations: [
       { state: 'banner-long-name', selector: '#weekly-event-toggle [data-event-name]', text: () => { const clock = longestEventClock(); return t(weeklyEventAt(clock).nameKey); } },

@@ -83,7 +83,7 @@
   #weekly-event-toggle strong{flex:none;font:400 15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
   #weekly-event-toggle small{flex:none;font-weight:700;font-size:13px;line-height:1.2}
   /* 320px: the badge names the banner, so the icon gives its room to the longest event name. */
-  @media (max-width:360px){#weekly-event-toggle{padding:0 var(--space-2)}#weekly-event-toggle .mode-icon{display:none}#weekly-event-toggle strong{font-size:14px}}
+  @media (max-width:360px){#weekly-event-toggle{padding:0 var(--space-2)}#weekly-event-toggle .mode-icon{display:none}#weekly-event-toggle strong{font-size:14px}#weekly-event-toggle small{font-size:12px}}
   .weekly-event:has(#weekly-event-toggle:hover){transform:translateY(-2px)}
   #weekly-event-toggle:hover{box-shadow:0 6px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}
   .weekly-event:has(#weekly-event-toggle:active){transform:translateY(3px)}
