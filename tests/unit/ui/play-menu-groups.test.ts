@@ -34,14 +34,17 @@ describe('play menu groups (#1439)', () => {
     expect(groupModes('mg-local')).toEqual(['2p', 'tournament']);
   });
 
-  it('the Online heading lives in the group, once; the card keeps aria-labelledby and its buttons', () => {
+  // #1663: the group alone takes its name from #oc-title. A card labelled by the same heading made a screen reader say Online twice.
+  it('the Online heading lives in the group, once, and names only the group; the card keeps its buttons', () => {
     const root = rootOf(playScreen());
     const online = root.querySelector('#mg-online');
     expect(online?.querySelector('.online-card'), 'the card sits in the Online group').toBeTruthy();
     const card = online!.querySelector('.online-card')!;
     expect(root.querySelectorAll('#oc-title')).toHaveLength(1);
     expect(card.querySelector('#oc-title')).toBeNull();
-    expect(card.getAttribute('aria-labelledby')).toBe('oc-title');
+    const tree = (n: Node): Node[] => [n, ...n.children.flatMap(tree)];
+    const named = tree(online!).filter(n => n.getAttribute('aria-labelledby')?.split(/\s+/).includes('oc-title'));
+    expect(named.map(label), 'one element announces Online').toEqual(['mg-online']);
     expect(ids(card.querySelectorAll('button'))).toEqual(['oc-quick', 'oc-ranked', 'oc-friend', 'oc-retry', 'oc-leaderboard']);
     expect(root.querySelector('#m-mode-subtitle')).toBeNull();
   });

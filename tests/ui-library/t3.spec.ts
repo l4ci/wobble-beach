@@ -342,8 +342,16 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
       const forms = forms3.map(text => { count.textContent = text; return { text, width: count.getBoundingClientRect().width }; });
       count.textContent = shownForm;
       const style = getComputedStyle(toggle);
-      const slack = t.right - Number.parseFloat(style.paddingRight) - Number.parseFloat(style.borderRightWidth) - c.right;
+      const contentRight = t.right - Number.parseFloat(style.paddingRight) - Number.parseFloat(style.borderRightWidth);
+      const slack = contentRight - c.right;
+      // #1663: a name longer than any in the schedule (or a wider fallback font) gives way; the text never runs into the padding.
+      const shownName = name.textContent!;
+      name.textContent = `${shownName} ${shownName}`;
+      const ln = name.getBoundingClientRect(), lc = count.getBoundingClientRect();
+      const longerName = { inside: ln.right <= lc.left + 0.5 && lc.right <= contentRight + 0.5, countdownWhole: count.scrollWidth <= count.clientWidth + 1 };
+      name.textContent = shownName;
       return {
+        longerName,
         widest: forms.every(f => f.width <= c.width + 0.5),
         report: `${shownForm} ${c.width.toFixed(1)} px, slack ${slack.toFixed(1)} px; ${forms.map(f => `${f.text} ${f.width.toFixed(1)}`).join(', ')}`,
         wrapped: shown.filter(el => lines(el) > 1).map(el => el.id || el.dataset.mode || el.textContent),
@@ -355,7 +363,7 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
     const { report, ...rest } = facts;
     test.info().annotations.push({ type: 'countdown', description: `${viewport} ${locale}: ${report}` });
     console.log(`COUNTDOWN ${viewport} ${locale}: ${report}`);
-    expect(rest).toEqual({ widest: true, wrapped: [], oneLine: true, nameInside: true, countdownWhole: true });
+    expect(rest).toEqual({ longerName: { inside: true, countdownWhole: true }, widest: true, wrapped: [], oneLine: true, nameInside: true, countdownWhole: true });
   });
 }
 

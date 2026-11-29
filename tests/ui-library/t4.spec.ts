@@ -182,6 +182,101 @@ test('online end: rematch asks once then waits', async ({ page }) => {
   await expect(frame.locator('#oe-rematch')).toBeDisabled();
 });
 
+// #1661: the end board holds the keyboard while it is open: focus on its first action, Tab and Shift+Tab cycle through it and the toolbar.
+async function phases(page: Page) {
+  const frame = await openCase(page, 'online-match-phases', pristine);
+  const fixture = page.frames().find(f => f.url().includes('frame.html'))!;
+  const phase = (name: string) => fixture.evaluate(n => window.__onlineOverlayFixture!.phase(n), name);
+  // A control outside the board stands in for whatever had the focus when the match ended.
+  await fixture.evaluate(() => { const b = document.createElement('button'); b.id = 'opener'; b.textContent = 'opener'; document.body.prepend(b); b.focus(); });
+  return { frame, fixture, phase };
+}
+
+test('online end (#1661): after keyboard input focus moves to the first action, Tab stays inside the board, and goes back to the opener on close', async ({ page }) => {
+  const { frame, fixture, phase } = await phases(page);
+  await page.keyboard.press('Shift');   // the player last used the keyboard
+  await phase('ended');
+  await expect(frame.locator('#online-end')).toBeVisible();
+  await expect(frame.locator('#oe-rematch')).toBeFocused();
+  // Rematch and Leave (New room is hidden): the ends wrap both ways.
+  await page.keyboard.press('Tab'); await expect(frame.locator('#oe-leave')).toBeFocused();
+  await page.keyboard.press('Tab'); await expect(frame.locator('#oe-rematch')).toBeFocused();
+  await page.keyboard.press('Shift+Tab'); await expect(frame.locator('#oe-leave')).toBeFocused();
+  // A tap on the court behind drops the focus; the next Tab comes back into the board, not to the control behind it.
+  await fixture.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('Tab'); await expect(frame.locator('#oe-rematch')).toBeFocused();
+  await phase('playing');
+  await expect(frame.locator('#online-end')).toBeHidden();
+  await expect(frame.locator('#opener')).toBeFocused();
+  // An opener that is gone by then: the focus leaves the hidden board for the page, never stays on a hidden button.
+  await phase('ended');
+  await expect(frame.locator('#oe-rematch')).toBeFocused();
+  await fixture.evaluate(() => document.getElementById('opener')!.remove());
+  await phase('playing');
+  expect(await fixture.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
+test('online end (#1661): pointer input gets no automatic focus; a Tab still enters the board', async ({ page }) => {
+  const { frame, fixture, phase } = await phases(page);
+  await page.keyboard.press('Shift');
+  // Then a pointer press (the fixture's backdrop covers the stand-in control, so the event is sent to it directly).
+  await fixture.evaluate(() => document.getElementById('opener')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  await phase('ended');
+  await expect(frame.locator('#online-end')).toBeVisible();
+  await expect(frame.locator('#opener')).toBeFocused();
+  // A tap on the court leaves the focus on the page; the first Tab goes into the board.
+  await fixture.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('Tab'); await expect(frame.locator('#oe-rematch')).toBeFocused();
+});
+
+test('online end (#1661): Tab reaches the toolbar gear and comes back into the board', async ({ page }) => {
+  const { frame, fixture, phase } = await phases(page);
+  // The production toolbar, mounted as the app mounts it over the court.
+  await fixture.evaluate(async () => {
+    const path = '/src/ui/components/app-controls.ts';
+    const { mountAppControls } = await import(path);
+    mountAppControls(document.body, { actions: { showSettings() {} } }).update({ visible: true });
+  });
+  await page.keyboard.press('Shift');
+  await phase('ended');
+  await expect(frame.locator('#oe-rematch')).toBeFocused();
+  await page.keyboard.press('Tab'); await expect(frame.locator('#oe-leave')).toBeFocused();
+  // After Leave the toolbar buttons (the pause button and the gear), then back to Rematch; Shift+Tab walks the same ring backwards.
+  const focused = () => fixture.evaluate(() => document.activeElement?.id ?? '');
+  const forward: string[] = [];
+  for (let i = 0; i < 6 && (forward.at(-1) ?? '') !== 'oe-rematch'; i++) { await page.keyboard.press('Tab'); forward.push(await focused()); }
+  expect(forward).toEqual(['menubtn', 'settings-button', 'oe-rematch']);
+  const back: string[] = [];
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('Shift+Tab'); back.push(await focused()); }
+  expect(back).toEqual(['settings-button', 'menubtn', 'oe-leave']);
+});
+
+test('online end (#1661): a menu layer over the ended board (settings, the pause card) keeps Tab; it never lands in the board', async ({ page }) => {
+  const { frame, fixture, phase } = await phases(page);
+  await page.keyboard.press('Shift');
+  await phase('ended');
+  await expect(frame.locator('#oe-rematch')).toBeFocused();
+  await fixture.evaluate(() => window.__onlineOverlayFixture!.menu(true));
+  const layer = frame.locator('#menu:not(.hidden) #m-pause:not([hidden])');
+  await expect(layer).toBeVisible();
+  await layer.locator('button:visible').first().focus();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    expect(await fixture.evaluate(() => !!document.activeElement?.closest('#online-end')), `Tab ${i + 1} stays out of the board`).toBe(false);
+  }
+  await page.keyboard.press('Shift+Tab');
+  expect(await fixture.evaluate(() => !!document.activeElement?.closest('#online-end'))).toBe(false);
+});
+
+test('online end (#1661): asking for a rematch disables the button and the focus moves on to Leave', async ({ page }) => {
+  const frame = await openCase(page, 'online-end', pristine);
+  await frame.locator('#oe-rematch').focus();
+  await page.keyboard.press('Enter');
+  await event(page, 'online.rematch');
+  await expect(frame.locator('#oe-rematch')).toBeDisabled();
+  await expect(frame.locator('#oe-leave')).toBeFocused();
+});
+
 test('online pause: an eligible remote pause can be ended', async ({ page }) => {
   const frame = await openCase(page, 'online-pause-remote', pristine);
   await expect(frame.locator('#op-end')).toBeEnabled();
@@ -411,4 +506,8 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
       expect(row.top < row.labelBottom && row.labelTop < row.bottom, `${at} shares the label's line`).toBe(true);
     }
   });
+}
+
+declare global {
+  interface Window { __onlineOverlayFixture?: { phase(name: string): void; menu(open: boolean): void } }
 }
