@@ -127,7 +127,7 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, wi
 /** Parts the footer-states case previews; set by its mount. */
 let footerParts = { cheap: '', dear: '' };
 function openVariantBar(): void {
-  if (document.getElementById('inv-vbar')!.hidden) {
+  if ((document.getElementById('inv-vbar')?.hidden ?? true)) {
     click('#inv-cats [data-chip="head-top"]');
     click('#inv-grid .inv-main[data-part="cap"]');
   }
@@ -163,7 +163,7 @@ function openCapStrip(): void { click('#inv-cats [data-chip="head-top"]'); openV
 /** One footer state: the worn cap colour, an owned colour, a colour with a price, a colour behind a level, or a part without colours. */
 function footState(kind: typeof FOOT_KINDS[number]): void {
   // A seasonal part with colours (#1556 review): the headband is a winter sample here, so its footer keeps the name and season line.
-  if (kind === 'seasonal') { click('#inv-cats [data-chip="head-top"]'); if (document.getElementById('inv-vbar')!.hidden) click('#inv-grid .inv-main[data-part="headband"]'); return; }
+  if (kind === 'seasonal') { click('#inv-cats [data-chip="head-top"]'); if ((document.getElementById('inv-vbar')?.hidden ?? true)) click('#inv-grid .inv-main[data-part="headband"]'); return; }
   if (kind === 'purchase') { click('#inv-cats [data-chip="head-top"]'); click('#inv-grid .inv-tile.locked:not(:has(.inv-dots.hint)) .inv-main'); return; }
   openCapStrip();
   if (kind === 'owned') click('#inv-vbar .inv-sw[data-id="cap"]');

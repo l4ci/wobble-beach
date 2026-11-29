@@ -13,10 +13,11 @@ import type { CosmeticCategory } from '../../profile/categories';
 import type { InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
 import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
+import type { ItemBarView } from '../item-foot';
 import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
 import { drawItemThumb } from '../../render/skins/thumbnail';
-import { $, closestTarget, esc } from '../dom';
-import { itemFootLineHtml, itemFootView, liveButton } from '../item-foot';
+import { $, $opt, closestTarget, esc } from '../dom';
+import { itemFootView, liveButton, renderItemBar } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
@@ -26,16 +27,15 @@ import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey } from '../text-keys';
 
+/** The wardrobe's element ids in the shared selected-item bar (#1683). */
+const BAR_IDS = { strip: 'inv-vbar', row: 'inv-buybar', line: 'inv-buy-line', name: 'inv-buy-name', price: 'inv-buy-price', buy: 'inv-buy', cancel: 'inv-no' } as const;
 const HTML = `<div id="m-inventory" class="cv" hidden>
       ${overlayHeadHtml('inv')}
       <div class="inv-body">
         <div class="chip-row inv-cats" id="inv-cats" data-i18n-aria-label="screens.inv.categories"></div>
         <div class="inv-grid" id="inv-grid" role="tabpanel"></div>
       </div>
-      <div class="inv-foot">
-        <div class="inv-vbar" id="inv-vbar" hidden></div>
-        <div class="inv-buybar" id="inv-buybar" hidden><div class="item-foot-line" id="inv-buy-line"></div><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
-      </div>
+      <div class="inv-foot item-bar" id="inv-foot" hidden></div>
       ${closeButton('inv-back', 'screens.inv.back')}
     </div>`;
 
@@ -182,14 +182,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const tileFocus = (button: HTMLElement) => ({ part: button.dataset.part, id: button.dataset.id, none: button.dataset.none });
   function focusTile(target: typeof previewOrigin): void {
     if (!target) return;
-    const button = [...$('inv-grid').querySelectorAll<HTMLButtonElement>('button'), ...$('inv-vbar').querySelectorAll<HTMLButtonElement>('button')].find(button =>
+    const button = [...$('inv-grid').querySelectorAll<HTMLButtonElement>('button'), ...$opt('inv-vbar')?.querySelectorAll<HTMLButtonElement>('button') ?? []].find(button =>
       button.dataset.part === target.part && button.dataset.id === target.id && button.dataset.none === target.none);
     button?.focus({ preventScroll: true });
   }
   function render(): void {
     const active = document.activeElement;
-    const focusedTile = active instanceof HTMLElement && ($('inv-grid').contains(active) || $('inv-vbar').contains(active)) ? tileFocus(active) : null;
-    const restoreOrigin = active === $('inv-buy') || active === $('inv-no');
+    const focusedTile = active instanceof HTMLElement && ($('inv-grid').contains(active) || !!$opt('inv-vbar')?.contains(active)) ? tileFocus(active) : null;
+    const restoreOrigin = active instanceof HTMLElement && (active.id === 'inv-buy' || active.id === 'inv-no');
     const gridScroll = $('inv-grid').scrollTop;
     title();
     const p = s.profile; if (!p) return;
@@ -198,11 +198,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (cat === SETS_TAB) {
       $('inv-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id]?.gold ?? 0);   // the server's balance while its economy is live (#1346)
       legend.render();
-      $('inv-buybar').hidden = true; footAction = null;
+      renderItemBar($('inv-foot'), null, BAR_IDS); footAction = null;
       renderChips(true);
       $('inv-grid').innerHTML = sets.map(setCardHtml).join('');
       $('inv-grid').scrollTop = gridScroll;
-      $('inv-vbar').hidden = true; $('inv-vbar').innerHTML = '';
       focusTile(focusedTile);
       sizeGrid();
       return;
@@ -212,30 +211,24 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const view = inventoryView({ profile: p, stats: serverGold === undefined ? s.stats[p.id] : { ...s.stats[p.id], gold: serverGold }, category: cat, picked, preview, seasons: ctx.query.itemSeasons?.(), catalog: ctx.catalog }, inventoryLabels());
     $('inv-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? view.gold);
     legend.render();
-    const { barTile, variants, buyBar: barView } = view;
-    const bar = $('inv-buybar'); bar.hidden = barView.hidden;
-    bar.classList.toggle('bare', barView.bare);
+    const { barTile, variants } = view;
     footAction = null;
-    if (barView.actionId && barView.status) {
-      const foot = itemFootView({ id: barView.actionId, status: barView.status, action: barView.action, price: barView.price, season: barView.season });
-      $('inv-buy-line').innerHTML = itemFootLineHtml(foot, { name: 'inv-buy-name', price: 'inv-buy-price' });
-      const buy = $<HTMLButtonElement>('inv-buy');
+    let barView: ItemBarView | null = null;
+    const b = view.buyBar;
+    if (!b.hidden && b.actionId && b.status) {
+      const foot = itemFootView({ id: b.actionId, status: b.status, action: b.action, price: b.price, season: b.season });
       // A buyable item while the server owns the economy: no connection, or a purchase in flight (#1346 slice 4).
-      const button = barView.action === 'buy' ? liveButton({ label: foot.label, disabled: barView.disabled }, ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false) : { label: foot.label, disabled: barView.disabled };
-      buy.textContent = button.label; buy.disabled = button.disabled;
-      $('inv-no').style.visibility = barView.cancelVisible ? '' : 'hidden';
-      footAction = { id: barView.actionId, action: barView.action };
+      const button = b.action === 'buy' ? liveButton({ label: foot.label, disabled: b.disabled }, ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false) : { label: foot.label, disabled: b.disabled };
+      barView = { strip: barTile && variants ? variantBarHtml(barTile, variants) : null, line: foot, button: { ...button, data: {} }, cancel: b.cancelVisible };
+      footAction = { id: b.actionId, action: b.action };
     }
+    renderItemBar($('inv-foot'), barView, BAR_IDS);
     renderChips(sets.length > 0);
     const none = view.none ?
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
     $('inv-grid').innerHTML = none + view.tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
-    const vbar = $('inv-vbar'), stripScroll = vbar.scrollLeft;
-    vbar.hidden = !(barTile && variants);
-    vbar.innerHTML = barTile && variants ? variantBarHtml(barTile, variants) : '';
-    vbar.scrollLeft = stripScroll;
-    revealPickedSwatch(vbar);
+    const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     sizeGrid();
   }
@@ -259,7 +252,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       let height = grid.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
       const gap = 12;
       // Opening variants must not feed their growing height back into their own scale.
-      height += $('inv-vbar').offsetHeight + $('inv-buybar').offsetHeight;
+      height += $('inv-foot').offsetHeight;
       const { columns, size } = fitCells(grid.querySelectorAll('.inv-tile').length,
         width, height, 64, portrait ? 112 : 128, gap, 22, 72);
       el.style.setProperty('--inv-columns', String(columns));
@@ -346,8 +339,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     focusTile(tileFocus(b));
   };
   $('inv-grid').addEventListener('click', onPick);
-  $('inv-vbar').addEventListener('click', onPick);
-  $('inv-buy').addEventListener('click', () => {
+  // The bar is rebuilt on every render (#1683): one listener on its box routes Equip/Buy, Cancel and the colour swatches.
+  $('inv-foot').addEventListener('click', e => {
+    const id = closestTarget(e, 'button')?.id;
+    if (id === 'inv-buy') onFoot();
+    else if (id === 'inv-no') { dropPreview(); render(); focusTile(previewOrigin); }
+    else if (closestTarget(e, '.item-bar-strip button')) onPick(e);
+  });
+  function onFoot(): void {
     const act = footAction; if (!act) return;
     if (act.action === 'equip') {
       // The only place an owned item is worn: selecting it before only previewed it (#1237).
@@ -368,8 +367,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const bought = a.buyItem(id);
     if (typeof bought === 'boolean') finish(bought);
     else { render(); void bought.then(finish); }   // the button shows "Buying…" until the server answers
-  });
-  $('inv-no').addEventListener('click', () => { dropPreview(); render(); focusTile(previewOrigin); });
+  }
   function close(): void {
     dropPreview(); a.focusMenuFigure(false); ctx.home.to('m-step1');
   }
