@@ -9,6 +9,7 @@ export const caseDecls = [
   kase('quests-icons', ...QUEST_ICON_NAMES),
   kase('quests-saving-marks', 'clock', 'hourglass', 'dots'),
   kase('quests-home', 'entry'),
+  kase('home-menu-badges', 'quests-gold', 'quests-red', 'quests-check', 'quests-saving', 'achievements-gold'),
   kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'claimable', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
   ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names', 'countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red', 'claim-offline', 'event-open', 'event-claimable', 'event-credited', 'event-ended'].map(state => kase(`quests-${state}`, state))

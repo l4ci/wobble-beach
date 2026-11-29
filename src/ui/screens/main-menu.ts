@@ -80,7 +80,7 @@ const HTML = `<div id="m-brand" hidden>
       <button class="home-go" id="m-playbig" type="button"><span class="go-icon">${NAV_ICONS.play}</span><span class="nav-label" data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
       <button id="m-quests" type="button" hidden><span id="m-quests-badge" hidden aria-hidden="true"></span></button>
-      <button id="m-ach1" type="button">${NAV_ICONS.achievements}<span class="nav-label" data-fit data-i18n="menu.main.achievements"></span><span id="m-ach1-badge" hidden aria-hidden="true"></span></button>
+      <button id="m-ach1" type="button">${NAV_ICONS.achievements}<span class="nav-label" data-fit data-i18n="menu.main.achievements"></span><span id="m-ach1-badge" class="gold" hidden aria-hidden="true"></span></button>
       </div>
     </nav>
     <span class="sr-only" id="m-inv1-reason"></span>
@@ -144,7 +144,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   // Compare source markup with source markup: the browser serializes SVG paths differently in innerHTML.
   const quickHtml: string[] = [];
   let questTriggerHtml = '';
-  /** The Quests entry: a count of open quests, or a check once all are done (#1099); the list opens from the entry (#1128). */
+  /** The Quests entry: a gold count of quests to claim, else a red count of open quests, or a check once all are done (#1099, #1680); the list opens from the entry (#1128). */
   function renderQuests(): void {
     const trigger = $('m-quests');
     trigger.hidden = !ctx.query.features.quests;
@@ -159,7 +159,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${count}`;
       trigger.setAttribute('aria-label', summary);
       const badge = claims > 0 ? claims : open;
-      const html = `${NAV_ICONS.quests}<span class="nav-label" data-fit>${esc(t('quests.title'))}</span><span id="m-quests-badge" aria-hidden="true"${badge === null ? ' hidden' : badge === 0 ? ` class="${saving ? 'saving' : 'done'}"` : ''}>${badge === 0 ? saving ? questSavingMark() : QUEST_CHECK : badge}</span>`;
+      const html = `${NAV_ICONS.quests}<span class="nav-label" data-fit>${esc(t('quests.title'))}</span><span id="m-quests-badge" aria-hidden="true"${badge === null ? ' hidden' : badge === 0 ? ` class="${saving ? 'saving' : 'done'}"` : claims > 0 ? ' class="gold"' : ''}>${badge === 0 ? saving ? questSavingMark() : QUEST_CHECK : badge}</span>`;
       if (questTriggerHtml !== html) {
         trigger.innerHTML = html;
         questTriggerHtml = html;

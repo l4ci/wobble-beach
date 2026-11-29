@@ -400,6 +400,30 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
   });
 }
 
+test('home badges carry their meaning in colour: gold to collect, red open, green check, yellow saving (#1680)', async ({ page }) => {
+  await openQuest(page, 'home-menu-badges');
+  const states = { 'quests-gold': '#m-quests-badge', 'quests-red': '#m-quests-badge', 'quests-check': '#m-quests-badge', 'quests-saving': '#m-quests-badge', 'achievements-gold': '#m-ach1-badge' } as const;
+  const paint: Record<string, { bg: string; fg: string; contrast: number }> = {};
+  for (const [state, selector] of Object.entries(states)) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    const badge = page.frameLocator(`iframe[aria-label$="· ${state}"]`).locator(selector);
+    await expect(badge).toBeVisible();
+    paint[state] = await badge.evaluate(el => {
+      const rgb = (c: string) => c.match(/\d+/g)!.slice(0, 3).map(Number);
+      const lum = (c: number[]) => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+      const s = getComputedStyle(el), a = lum(rgb(s.backgroundColor)), b = lum(rgb(s.color));
+      return { bg: s.backgroundColor, fg: s.color, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+    });
+  }
+  expect(paint['quests-gold']!.bg).toBe(paint['achievements-gold']!.bg);
+  const colours = ['quests-gold', 'quests-red', 'quests-check', 'quests-saving'].map(s => paint[s]!.bg);
+  expect(new Set(colours).size).toBe(4);
+  // The number on gold reads as well as body text (WCAG AA, 4.5:1).
+  expect(paint['quests-gold']!.contrast).toBeGreaterThanOrEqual(4.5);
+  await expect(page.frameLocator('iframe[aria-label$="· quests-gold"]').locator('#m-quests-badge')).toHaveText('2');
+  await expect(page.frameLocator('iframe[aria-label$="· quests-red"]').locator('#m-quests-badge')).toHaveText('6');
+});
+
 test('quest entry states distinguish open goals, complete-pending, missing data and Purist', async ({ page }) => {
   for (const state of ['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist']) {
     const frame = await openQuest(page, `quests-home-${state}`, '&viewport=390x844');
