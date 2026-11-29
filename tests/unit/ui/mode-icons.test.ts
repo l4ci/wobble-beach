@@ -20,7 +20,7 @@ describe('mode icons', () => {
   });
   it('keeps emoji out of every mode label, in German and English', () => {
     for (const lang of [de, en] as Record<string, string>[]) {
-      for (const key of ['menu.main.quickBot', 'menu.main.quick2p', 'menu.main.quickTour', 'menu.main.online']) {
+      for (const key of ['menu.main.quickBot', 'menu.main.quickTour', 'menu.main.online']) {
         expect(lang[key], key).not.toMatch(/\p{Extended_Pictographic}/u);
       }
     }

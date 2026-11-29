@@ -4,10 +4,8 @@ import type { Msg } from '../../types';
 export const esGame = {
   'hud.point.ground.named': 'Balón en el campo de {name}',
   'hud.point.ground.you': 'Balón en tu campo',
-  'hud.point.ground.bot': 'Balón en el campo del bot',
   'hud.point.touches.named': '{name} ha tocado el balón demasiadas veces',
   'hud.point.touches.you': 'Has tocado el balón demasiadas veces',
-  'hud.point.touches.bot': 'El bot ha tocado el balón demasiadas veces',
   'hud.setWin': '{name}\nGANA EL SET {n}',
   'hud.gameWin': '{name}\n¡GANA!',
   'hud.serve': '¡VAMOS!',
@@ -22,7 +20,6 @@ export const esGame = {
   'matchStatus.canvas': 'Partido de vóley playa',
   'matchStatus.point': 'Punto para el jugador {player}, {name}. Marcador {x}–{y}. Saca el jugador {server}, {servername}.',
   'matchStatus.over': 'Fin del partido. El jugador {player}, {name}, gana por {x}–{y} en sets.',
-  'hud.setLine': 'SET {n} · SETS {a} : {b}',
   'hud.stats.longest': 'Jugada más larga: {n} {n|toque|toques}',
   'hud.stats.smashFault': 'Remates {a} : {b}   ·   Cuatro toques {c} : {d}',
   'hud.stats.streak': 'Racha de victorias: {cur}   ·   Mejor: {best}   ({level})',

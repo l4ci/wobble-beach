@@ -4,10 +4,8 @@ import type { Msg } from '../../types';
 export const daGame = {
   'hud.point.ground.named': "Bolden landede hos {name}",
   'hud.point.ground.you': "Bolden landede hos dig",
-  'hud.point.ground.bot': "Bolden landede hos botten",
   'hud.point.touches.named': "{name} rørte bolden for mange gange",
   'hud.point.touches.you': "Du rørte bolden for mange gange",
-  'hud.point.touches.bot': "Botten rørte bolden for mange gange",
   'hud.setWin': "{name}\nVINDER SÆT {n}",
   'hud.gameWin': "{name}\nVINDER!",
   'hud.serve': "NU GÅR DET LOS!",
@@ -22,7 +20,6 @@ export const daGame = {
   'matchStatus.canvas': "Beachvolleyball-kamp",
   'matchStatus.point': "Point til spiller {player}, {name}. Stilling {x}:{y}. Spiller {server}, {servername}, serverer.",
   'matchStatus.over': "Kampen er slut. Spiller {player}, {name}, vinder {x}:{y} i sæt.",
-  'hud.setLine': "SÆT {n} · SÆT {a} : {b}",
   'hud.stats.longest': "Længste rally: {n} {n|berøring|berøringer}",
   'hud.stats.smashFault': "Smashes {a} : {b}   ·   4-berøringsfejl {c} : {d}",
   'hud.stats.streak': "Sejrsrække: {cur}   ·   Bedste: {best}   ({level})",

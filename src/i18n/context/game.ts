@@ -5,10 +5,8 @@ const ballName = 'Name of a selectable ball skin in the ball picker and settings
 export const ctxGame = {
   'hud.point.ground.named': 'Banner text in the match after a point: the ball hit the ground on the named player\'s side (so the other player scores). {name} is a player name. Keep under 36 characters.',
   'hud.point.ground.you': 'Same banner, local player\'s side (bot or online match, "you"). Keep under 36 characters.',
-  'hud.point.ground.bot': 'Same banner, the bot\'s side. "Bot" is the computer opponent. Keep under 36 characters.',
   'hud.point.touches.named': 'Banner after a point: the named player touched the ball too often in a row (more contacts than allowed), a fault. {name} is a player name. Keep under 44 characters.',
   'hud.point.touches.you': 'Same banner for the local player ("you"). Keep under 44 characters.',
-  'hud.point.touches.bot': 'Same banner for the bot. Keep under 44 characters.',
   'hud.setWin': 'Large in-match overlay (uppercase) when a set ends. Line break \\n is kept. {name} is the player name, {n} the set number. "Satz" = set of the match. Keep each line under 22 characters.',
   'hud.gameWin': 'Large in-match overlay (uppercase) when the whole match is won. Line break \\n is kept. {name} is the winner. Keep each line under 20 characters.',
   'hud.serve': 'Large in-match overlay (uppercase) shown just before a rally starts; a "let\'s go" shout, not the volleyball term serve. Keep under 16 characters.',
@@ -23,7 +21,6 @@ export const ctxGame = {
   'matchStatus.canvas': 'Accessible name (aria-label) of the game canvas. Keep under 40 characters.',
   'matchStatus.point': 'Screen-reader announcement after a point. {player}/{name} scorer, {x}:{y} score, {server}/{servername} the player who serves next ("schlägt auf" = serves the ball). Spoken text.',
   'matchStatus.over': 'Screen-reader announcement at match end. {player}/{name} winner, {x}:{y} sets won. Spoken text.',
-  'hud.setLine': 'In-match HUD line (uppercase): current set number {n} and sets won {a} : {b}. "SÄTZE" = sets won. Keep under 30 characters.',
   'hud.stats.longest': 'HUD stats line: longest rally measured in ball touches. {n} number; plural forms {n|one|other} for "touch(es)". Keep under 40 characters.',
   'hud.stats.smashFault': 'HUD stats line, two columns: smashes {a}:{b} (player 1 : player 2) and touch-limit faults {c}:{d} (one touch beyond the configured limit, three by default; the four-touch name refers only to the default rule). Keep the spacing. Keep under 60 characters.',
   'hud.stats.streak': 'HUD stats line in bot matches: current win streak {cur}, best streak {best}, {level} is the bot difficulty name in parentheses. Keep under 60 characters.',
