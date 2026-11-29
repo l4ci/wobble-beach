@@ -4,22 +4,19 @@ import { screensWhere, type ScreenId } from '../config/screens';
 import type { GameMode } from '../config/rules';
 import type { Profile } from '../config/types';
 import type { VisibleFeatures } from '../profile/features';
-import type { ScreenRouter } from '../ui/router';
-import type { ScreenHandle } from '../ui/screens/types';
+import type { HomeReturn, ScreenRouter } from '../ui/router';
 
 export interface ScreenNavDeps {
-  router: Pick<ScreenRouter, 'show'>;
-  mainMenu: Pick<ScreenHandle, 'render'>;
+  home: Pick<HomeReturn, 'to'>;
   shop: { open(): void };
   inventory: { show(): void };
   replays?: { open(): void };
   features(): Pick<VisibleFeatures, 'shop' | 'inventory'> & Partial<Pick<VisibleFeatures, 'replays'>>;
-  setMenuTitle(text: string): void;
 }
 
 /** Shop und Inventar sind im Puristen-Modus nicht erreichbar: ein direkter Aufruf führt ins Hauptmenü. */
 export function createScreenNav(d: ScreenNavDeps) {
-  const backToMainMenu = (): void => { d.router.show('m-step1'); d.mainMenu.render(); d.setMenuTitle('Wobble Beach'); };
+  const backToMainMenu = (): void => d.home.to('m-step1');
   return {
     openReplays(): void { if (d.features().replays) d.replays?.open(); else backToMainMenu(); },
     openShop(): void { if (d.features().shop) d.shop.open(); else backToMainMenu(); },

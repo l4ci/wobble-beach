@@ -15,6 +15,8 @@ export class ReplayService {
   private identity: ReplayIdentity | null = null;
   private generation = 0;
   private accountDocs: ReplayDoc[] | null = null;
+  /** Verified-shape account bodies of this sign-in by id: a replay never changes, so a list open downloads only new ids (#1655). */
+  private loaded = new Map<string, ReplayDoc>();
   private queue: Promise<void> = Promise.resolve();
   constructor(private readonly store: ReplayStore, private readonly now: () => number = Date.now, private cloud?: ReplayCloudPort) {}
 
@@ -24,7 +26,7 @@ export class ReplayService {
   open(doc: ReplayDoc): void { if (this.verify(doc) === 'ok') this.opener?.(doc); }
   setCloud(cloud: ReplayCloudPort): void { this.cloud = cloud; cloud.connect(this.identity); }
   connect(identity: ReplayIdentity | null): void {
-    this.identity = identity; this.generation++; this.accountDocs = null;
+    this.identity = identity; this.generation++; this.accountDocs = null; this.loaded = new Map();
     this.cloud?.connect(identity);
   }
   source(): 'account' | 'local' { return this.identity && this.accountDocs ? 'account' : 'local'; }
@@ -58,9 +60,13 @@ export class ReplayService {
       try {
         const rows = await this.cloud!.list();
         if (generation !== this.generation) return;
+        const loaded = this.loaded;
         const docs = await Promise.all(rows.slice(0, 20).map(async row => {
+          const held = loaded.get(row.id);
+          if (held) return { ...held, createdAt: row.createdAt };
           const doc = await this.cloud!.load(row.id);
           if (!validateReplayDoc(doc) || doc.id !== row.id) return unplayableSummary(row);
+          if (generation === this.generation) loaded.set(row.id, doc);
           return { ...doc, createdAt: row.createdAt };
         }));
         if (generation === this.generation) this.accountDocs = docs.sort((a, b) => b.createdAt - a.createdAt);
@@ -89,7 +95,7 @@ export class ReplayService {
       try {
         await this.cloud!.remove(id);
         if (generation !== this.generation) return false;
-        this.accountDocs = this.accountDocs?.filter(doc => doc.id !== id) ?? null;
+        this.accountDocs = this.accountDocs?.filter(doc => doc.id !== id) ?? null; this.loaded.delete(id);
         return this.store.remove(id);
       } catch { return false; }
     });

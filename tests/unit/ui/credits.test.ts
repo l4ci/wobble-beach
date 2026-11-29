@@ -4,9 +4,9 @@ import { stubDom } from '../../support/dom-stub';
 
 afterEach(() => vi.unstubAllGlobals());
 function ports(profile: CreditsPorts['session']['profile'], stats: CreditsPorts['session']['stats'] = {}) {
-  const show = vi.fn(), secret = vi.fn();
-  const ctx: CreditsPorts = { router: { show }, actions: { secret }, session: { profile, stats } };
-  return { ctx, show, secret };
+  const show = vi.fn(), secret = vi.fn(), to = vi.fn();
+  const ctx: CreditsPorts = { router: { show }, home: { to }, actions: { secret }, session: { profile, stats } };
+  return { ctx, show, secret, to };
 }
 const profile = { id: 'p1' } as NonNullable<CreditsPorts['session']['profile']>;
 
@@ -25,6 +25,5 @@ it('close returns to the menu start card', () => {
   const d = stubDom(), p = ports(null);
   mountCredits(d.root, p.ctx);
   d.get('m-credits-back').fire('click');
-  expect(p.show).toHaveBeenCalledWith('m-step1');
-  expect(d.get('m-title').textContent).toBe('Wobble Beach');
+  expect(p.to).toHaveBeenCalledExactlyOnceWith('m-step1');
 });

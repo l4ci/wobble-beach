@@ -1,6 +1,6 @@
 import { ruleLabel } from '../components/rule-icons';
 import type { ScreenRegistry, UiActions } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { DEUCE_MARGIN } from '../../config/constants';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
@@ -53,6 +53,7 @@ const pick = <T extends number | boolean>(options: readonly ChipOption<T>[], cur
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineLobbyPorts {
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'online'>;
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
 }
@@ -121,7 +122,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
     ctx.actions.online.join(code.value);
     showStatus();
   });
-  $('ol-back').addEventListener('click', () => { $('m-title').textContent = 'Wobble Beach'; ctx.router.show('m-sub'); replay($('m-sub'), true); });
+  $('ol-back').addEventListener('click', () => ctx.home.to('m-sub'));
   render();
   return { el, def: ONLINE_LOBBY_DEF, render: () => { render(); sync(); } };
 }

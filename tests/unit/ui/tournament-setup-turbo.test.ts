@@ -32,7 +32,7 @@ it.each(['de', 'en'] as const)('tournament Turbo has its approved decorative bol
     deviceEnv: () => ({ gamepads: 0, coarseOnly: false, shortSide: 800 }),
     query: { tiltDenied: false, inputSelection: () => ['arrows'], profileById: () => null },
     actions: { applyModeDefaults() {}, requestTilt: async () => false, saveSettings() {}, showProfile() {}, showTournament() {} },
-    router: { show() {}, hide() {} },
+    router: { show() {}, hide() {} }, home: { to() {} },
   };
   const handle = mountTournamentSetup(root, ports);
   handle.render();

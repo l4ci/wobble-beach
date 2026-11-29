@@ -40,9 +40,10 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
   const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats']) get(card).hidden = card !== id; });
   const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
   const setName = vi.fn((name: string) => { profile.name = name; });
+  const homeReturn = { to: vi.fn(), title: vi.fn() };
   const ctx = { session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
     statsPreview: opts.preview,
-    query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show },
+    query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show }, home: homeReturn,
     recentUnlocks: { ids: () => ['wins'] },
     account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
     actions: { applyProfileToPlayer1, applyColors, openLeaderboard: opts.openLeaderboard, showStats: (from: 'menu' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
@@ -52,7 +53,7 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
   const screen = mountProfile(node() as unknown as HTMLElement, ctx);
   const home = vi.fn(), pauseList = vi.fn();
   stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'pause') pauseList(); else home(); });
-  return { screen, stats, home, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
+  return { screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
 }
 
 describe('stats preview', () => {
@@ -102,7 +103,8 @@ describe('profile navigation lifecycle', () => {
     s.show.mockClear();
     expect(s.screen).toHaveProperty('leave', expect.any(Function));
     expect(() => { s.screen.leave(); s.screen.leave(); }).not.toThrow();
-    expect(s.show).not.toHaveBeenCalled(); expect(s.render).not.toHaveBeenCalled();
+    expect(s.show).not.toHaveBeenCalled(); expect(s.render).not.toHaveBeenCalled(); expect(s.homeReturn.to).not.toHaveBeenCalled();
+    expect(s.homeReturn.title).toHaveBeenCalled();
     expect(s.refreshButton).toHaveBeenCalledOnce(); expect(s.get('pf-del').hidden).toBe(false);
     expect(s.applyProfileToPlayer1).toHaveBeenCalledTimes(from === 'step2' ? 1 : 0);
     expect(s.applyColors).toHaveBeenCalledTimes(from === 'step2' ? 1 : 0);
@@ -207,7 +209,6 @@ describe('stats screen opened from the pause list', () => {
     expect(s.pauseList).toHaveBeenCalledOnce();
     expect(s.home).not.toHaveBeenCalled();
     expect(s.stats.from()).toBe('menu');
-    expect(s.get('m-title').textContent).toBe('Wobble Beach');
   });
 });
 

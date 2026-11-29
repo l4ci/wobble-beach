@@ -395,8 +395,9 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const reads: { signal: AbortSignal; answer(r: RatingRead): void }[] = [];
     const rating = { read: (signal: AbortSignal) => new Promise<RatingRead>(answer => { reads.push({ signal, answer }); }) };
     const leave = vi.fn(() => { online = view(); });
+    const home = { to: vi.fn(), title: vi.fn() };
     const ctx = {
-      router: { show: vi.fn() }, query: { get online() { return online; } }, session: { purist: false },
+      router: { show: vi.fn() }, home, query: { get online() { return online; } }, session: { purist: false },
       actions: { online: { leave, quick: vi.fn(), retry: vi.fn(), start: vi.fn(), playBotWhileWaiting: vi.fn() } },
       screens: { onlineLobby: { render: vi.fn() }, modeSelect: { render: vi.fn() } },
       ...(withRating ? { rating } : {}),
@@ -404,7 +405,7 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const handle = mountOnlineStatus(menu as unknown as HTMLElement, ctx);
     const line = () => doc.getElementById('os-rating')!;
     const show = (v: OnlineView) => { online = v; handle.render(); };
-    return { reads, line, show, back: () => doc.getElementById('os-back')!.click(), title: () => doc.getElementById('os-title')!.textContent, el: handle.el };
+    return { reads, line, show, home, back: () => doc.getElementById('os-back')!.click(), title: () => doc.getElementById('os-title')!.textContent, el: handle.el };
   }
 
   it('stops the spinner timer once the board is hidden or left; render starts it again (#1623)', () => {
@@ -468,6 +469,7 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const s = screen();
     s.show(rankedWaiting(1000));
     s.back();
+    expect(s.home.title).toHaveBeenCalledOnce(); expect(s.home.to).not.toHaveBeenCalled();   // back to the lobby, not to a home screen
     expect(s.reads[0].signal.aborted).toBe(true);
     s.reads[0].answer({ state: 'rated', rating: 1012, provisional: false });
     await flush();

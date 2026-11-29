@@ -38,7 +38,7 @@ async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: S
     showPendingRewards = offline => { tiers = null; disconnected = offline; handle!.show('menu', 'ach'); };
     showKnownRewards = offline => { tiers = rewardTiers; disconnected = offline; handle!.show('menu', 'ach'); };
   }
-  handle = mountStats(document.getElementById('cardwrap')!, ctx, origin => fixture.emit({ name: 'stats.back', value: origin }));
+  handle = mountStats(document.getElementById('cardwrap')!, ctx, origin => { fixture.emit({ name: 'stats.back', value: origin }); ctx.home.to(origin === 'pause' ? 'm-pause' : 'm-step1'); });
   model.ctx.router.register(handle.def, handle.el);
   handle.show(from, tab);
 }

@@ -14,7 +14,7 @@ function cogVisible(phase: string, screen: string, containerVisible: boolean): b
   router.register({ id: screen as ScreenId, group: 'menu' }, { hidden: false });
   const update = vi.fn();
   const view = { el: {} as HTMLElement, def: { id: 'm-step1' as const, group: 'menu' as const }, render() {} };
-  const ui = createSettingsUi({ app, router,
+  const ui = createSettingsUi({ app, router, home: { title() {} },
     settings: { ...view, def: { id: 'm-settings' as const, group: 'menu' as const }, target: () => null, clear() {}, retarget() {}, show() {} },
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => containerVisible },
     menuEl: { classList: { contains: () => !containerVisible } } as unknown as HTMLElement, menuButton: {} as HTMLElement,

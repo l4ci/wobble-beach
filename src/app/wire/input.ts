@@ -31,7 +31,7 @@ interface InputInputs {
   core: AppCore;
   match: Pick<MatchGroup, 'session' | 'seasons' | 'reducedMotion' | 'debug' | 'fxRng' | 'fxSeed' | 'sinks'>;
   menu: Pick<MenuGroup, 'menu'>;
-  routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera'>;
+  routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'home' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup'>;
   profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'zoomBar' | 'onboarding' | 'inventory'>;
   matchScreens: Pick<MatchScreens, 'controlHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'tiltHud'>;
@@ -73,7 +73,7 @@ export function buildInput(h: InputInputs): InputGroup {
     menuSceneClick: h.routing.scene.menuSceneClick,
   });
   const settingsUi = createSettingsUi({
-    app, router: h.routing.router, menu, menuEl, menuButton: menuBtn, settings: h.profileScreens.settingsScreen, mainMenu: h.menuScreens.mainMenu,
+    app, router: h.routing.router, home: h.routing.home, menu, menuEl, menuButton: menuBtn, settings: h.profileScreens.settingsScreen, mainMenu: h.menuScreens.mainMenu,
     onlineStatus: h.menuScreens.onlineStatus, renderScreen: id => h.routing.screenHandles.get(id)?.render(), tournament: h.matchScreens.tournamentOverlay, onlinePause: h.matchScreens.onlinePause, controls: h.matchScreens.appControls, pauseGame: session.pauseGame,
     releaseInputs: () => { releasePointerLock(); inputApi.resetAll(); },
   });

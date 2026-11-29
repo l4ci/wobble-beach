@@ -18,16 +18,17 @@ function fixture() {
   });
   const profile = { id: 'p1', name: 'Ada' };
   let sides = true;
+  const title = vi.fn();
   const ctx = {
     session: { profile, profiles: [profile] },
     query: { features: { quests: true }, profileAt: () => sides ? profile : null },
-    router: { show: () => { el.hidden = false; } },
+    router: { show: () => { el.hidden = false; } }, home: { title },
     quests: { view, subscribe },
   } as unknown as QuestsPorts;
   const back = vi.fn();
   const handle = mountQuests(dom.root, ctx, back);
   const opener = { isConnected: true, focus: vi.fn() };
-  return { noSides: () => { sides = false; }, dom, el, handle, opener, back, view, subscribe, update: () => listeners.forEach(listener => listener()) };
+  return { noSides: () => { sides = false; }, dom, el, handle, opener, back, title, view, subscribe, update: () => listeners.forEach(listener => listener()) };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -41,13 +42,13 @@ it('reads the embedded quest view once when opening and once per live update', (
   expect(f.view).toHaveBeenCalledOnce();
 });
 
-it('leave restores the title and clears a stale opener without navigating back', () => {
+it('leave restores the home title and clears a stale opener without navigating back', () => {
   const f = fixture();
   f.handle.open('pause', f.opener as unknown as HTMLElement);
   expect(f.dom.get('m-title').textContent).toBe('Quests');
   expect(f.handle).toHaveProperty('leave', expect.any(Function));
   f.handle.leave();
-  expect(f.dom.get('m-title').textContent).toBe('Wobble Beach');
+  expect(f.title).toHaveBeenCalledOnce();
   // A later Close after an external route switch must not resurrect the old pause origin.
   f.el.hidden = false;
   f.handle.close();

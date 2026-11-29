@@ -13,6 +13,12 @@ export const FOLLOW_POLL_MS = 1_000;
  * Most polls are revision-only (`accountSavesPoll`) and carry no collections. A hidden tab with nothing to push does not poll; `resume()` polls once when it is visible again.
  */
 export const IDLE_MS = 15_000, MAX_BACKOFF_MS = 300_000;
+/**
+ * Shortest time between two timer-driven refreshes. A refresh is one poll plus at most one push, so one tab sends at most
+ * 24 save requests a minute even when something writes the save every second: well below the 60/min per-session budget (#1655).
+ * A single write after a quiet gap still pushes after 300 ms; refreshes started directly (sign-in, a choice) are not delayed.
+ */
+export const AUTO_REFRESH_GAP_MS = 5_000;
 export const DEFAULT_RETRY_AFTER_MS = 60_000;
 
 export interface ScheduleState {
@@ -23,18 +29,21 @@ export interface ScheduleState {
   idlePaused: boolean;
   /** A deferred reload already has its follow poll scheduled. */
   followPolling: boolean;
+  /** When the last timer-driven refresh was due; the next one waits `AUTO_REFRESH_GAP_MS` after it. */
+  lastFiredAt: number;
 }
-export const initSchedule = (): ScheduleState => ({ timerId: 0, dueAt: 0, failures: 0, backoffUntil: 0, idlePaused: false, followPolling: false });
+export const initSchedule = (): ScheduleState => ({ timerId: 0, dueAt: 0, failures: 0, backoffUntil: 0, idlePaused: false, followPolling: false, lastFiredAt: Number.NEGATIVE_INFINITY });
 
 export interface ScheduleEffect { k: 'schedule'; id: number; delayMs: number }
 
 /**
  * An earlier request replaces a pending later timer (local writes must not wait for the idle interval); a backoff window is never undercut.
  * A hidden tab with nothing to push stops the idle poll; local writes and retries of a pending push still run.
+ * No timer is due sooner than `AUTO_REFRESH_GAP_MS` after the last one that fired.
  */
 export function arm(s: ScheduleState, a: { ms: number; now: number; hidden: boolean; pendingPush: boolean }): { state: ScheduleState; effects: ScheduleEffect[] } {
   if (a.ms === IDLE_MS && a.hidden && !a.pendingPush) return { state: { ...s, idlePaused: true }, effects: [] };
-  const due = Math.max(a.now + a.ms, s.backoffUntil);
+  const due = Math.max(a.now + a.ms, s.backoffUntil, s.lastFiredAt + AUTO_REFRESH_GAP_MS);
   if (s.timerId && s.dueAt <= due) return { state: s, effects: [] };
   const id = s.timerId + 1;
   return { state: { ...s, timerId: id, dueAt: due }, effects: [{ k: 'schedule', id, delayMs: due - a.now }] };
@@ -42,7 +51,7 @@ export function arm(s: ScheduleState, a: { ms: number; now: number; hidden: bool
 /** The timer `id` fired. Only the live timer refreshes. */
 export function fire(s: ScheduleState, id: number): { state: ScheduleState; refresh: boolean } {
   if (id !== s.timerId) return { state: s, refresh: false };
-  return { state: { ...s, timerId: 0 }, refresh: true };
+  return { state: { ...s, timerId: 0, lastFiredAt: s.dueAt }, refresh: true };
 }
 /** The tab is visible again: a stopped idle poll continues at once. */
 export function resume(s: ScheduleState): { state: ScheduleState; armNow: boolean } {

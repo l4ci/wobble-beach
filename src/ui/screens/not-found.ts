@@ -1,5 +1,5 @@
-import type { ScreenDef, ScreenRouter } from '../router';
-import { $, replay } from '../dom';
+import type { HomeReturn, ScreenDef } from '../router';
+import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -20,13 +20,13 @@ const HTML = `<div id="m-notfound" class="cv" hidden>
 export const NOT_FOUND_DEF: ScreenDef = { id: 'm-notfound', group: 'menu', primary: 'm-notfound-back' };
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface NotFoundPorts { router: Pick<ScreenRouter, 'show'> }
+export interface NotFoundPorts { home: Pick<HomeReturn, 'to'> }
 
 /** In-game "page not found": an unknown `#/…` route lands here; the button goes home like Shop's back button. */
 export function mountNotFound(root: HTMLElement, ctx: NotFoundPorts): ScreenHandle {
   const el = insertCard(root, NOT_FOUND_DEF.id, HTML);
   function title(): void { if (!el.hidden) $('m-title').textContent = '404'; }
-  $('m-notfound-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
+  $('m-notfound-back').addEventListener('click', () => ctx.home.to('m-step1'));
   bindLogoSpin(el, () => gameSounds.hitSound(0, false), () => { audioCtx(); }, 'm-nf-ball');
   applyI18n(el);
   return { el, def: NOT_FOUND_DEF, render: title };

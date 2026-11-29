@@ -8,12 +8,15 @@ const reply = (value: unknown = stats, status = 200) => replyOf(status, value);
 const SESSION_ONLY = { session: 'required', device: 'none' };
 /** The adapter answers from a queue: each request takes the next reply (or a promise the test settles later). */
 function setup(opts: { api?: boolean } = {}) {
+  const clock = { now: 1_000, timers: [] as { at: number; fn: () => void }[] };
   const account: { value: AccountView } = { value: { enabled: true, busy: false, pendingConfirmation: false, status: 'idle', session: { accountId: 'a', isAdmin: true, email: 'p@example.com', csrfToken: 'c' } } };
   const queue: (AccountReply | Promise<AccountReply>)[] = [], refreshAccount = vi.fn(async () => {});
   const mem = memoryAccount(() => queue.shift() ?? replyOf(0));
-  const service = createAdminService({ api: opts.api === false ? null : mem.api, account: () => account.value, refreshAccount, changed() {} });
+  const service = createAdminService({ api: opts.api === false ? null : mem.api, account: () => account.value, refreshAccount, changed() {},
+    now: () => clock.now, schedule: (ms, fn) => { clock.timers.push({ at: clock.now + ms, fn }); } });
+  const advance = (ms: number) => { clock.now += ms; for (const t of clock.timers.filter(t => t.at <= clock.now)) { clock.timers.splice(clock.timers.indexOf(t), 1); t.fn(); } };
   const later = () => { let resolve!: (r: AccountReply) => void; const promise = new Promise<AccountReply>(done => { resolve = done; }); return { promise, resolve }; };
-  return { service, queue, requests: mem.requests, account, refreshAccount, later };
+  return { service, queue, requests: mem.requests, account, refreshAccount, later, advance };
 }
 describe('224 authorized aggregate client', () => {
   it('requires confirmed admin and sends the session alone', async () => {
@@ -100,4 +103,27 @@ it('995 rejects malformed pages and a reply of status 0 leaves no rows', async (
   await service.loadAccounts(); expect(service.view.accountsStatus).toBe('error');
   queue.push(replyOf(0)); await service.loadAccounts();
   expect(service.view.accountsStatus).toBe('error'); expect(service.view.accounts).toBeNull();
+});
+
+describe('429 from the per-session budget (#1655)', () => {
+  it('shows too many requests and sends nothing more until Retry-After has passed', async () => {
+    const { service, queue, requests, advance } = setup();
+    queue.push(replyOf(429, { error: 'rate-limit' }, 60_000));
+    // One refusal holds both reads: the accounts list sends nothing while the stats wait.
+    await service.refresh(); await service.loadAccounts();
+    expect(service.view.status).toBe('rate-limited'); expect(service.view.accountsStatus).toBe('rate-limited');
+    for (let i = 0; i < 15; i++) { await service.refresh(); await service.loadAccounts(); }
+    expect(requests).toHaveLength(1);
+    advance(59_999); await service.refresh(); expect(requests).toHaveLength(1);
+    advance(1); expect(service.view.status).toBe('idle'); expect(service.view.accountsStatus).toBe('idle');
+    queue.push(reply(), replyOf(200, { asOf: stats.asOf, accounts: [], nextCursor: null }));
+    await service.refresh(); await service.loadAccounts();
+    expect(requests).toHaveLength(3); expect(service.view.stats).toEqual(stats); expect(service.view.accountsStatus).toBe('ready');
+  });
+  it('waits one minute when the 429 carries no Retry-After', async () => {
+    const { service, queue, requests, advance } = setup(); queue.push(replyOf(429, undefined, null));
+    await service.refresh(); advance(59_000); await service.refresh();
+    expect(requests).toHaveLength(1); expect(service.view.status).toBe('rate-limited');
+    advance(1_000); expect(service.view.status).toBe('idle');
+  });
 });

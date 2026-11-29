@@ -147,16 +147,10 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const profileScreen = mountProfile(cardwrap, uiCtx, () => h.navigation.closePlayer());
   const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict), guestImportNote: () => accountCloud?.guestImportNote() === true });
   const statsScreen = mountStats(cardwrap, uiCtx, from => {
-    if (from === 'pause') { h.routing.router.show('m-pause'); h.menuScreens.pauseMenu.render(); h.menu.menu.syncButton(); replay($('m-pause'), true); $('p-stats').focus(); }
-    else { h.routing.router.show('m-step1'); h.menuScreens.mainMenu.render(); replay($('m-step1'), true); }
+    uiCtx.home.to(from === 'pause' ? 'm-pause' : 'm-step1');
+    if (from === 'pause') $('p-stats').focus();
   });
-  const questScreen = mountQuests(cardwrap, uiCtx, from => {
-    const id = from === 'pause' ? 'm-pause' : 'm-step1';
-    h.routing.router.show(id);
-    (from === 'pause' ? h.menuScreens.pauseMenu : h.menuScreens.mainMenu).render();
-    h.menu.menu.syncButton();
-    replay($(id), true);
-  });
+  const questScreen = mountQuests(cardwrap, uiCtx, from => uiCtx.home.to(from === 'pause' ? 'm-pause' : 'm-step1'));
   const credits = mountCredits(cardwrap, uiCtx);
   const notFound = mountNotFound(cardwrap, uiCtx);
   const news = mountNews(cardwrap, uiCtx);
@@ -168,11 +162,11 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   replayService.setOpener(doc => { void openReplay(doc); });
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar);
-  const adminScreen = mountAdmin(cardwrap, uiCtx, () => { h.menuScreens.mainMenu.render(); h.routing.router.show('m-step1'); });
+  const adminScreen = mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'));
   // Back without a history entry to step onto (direct entry): the profile when opened from its header, the play screen from its Online card, else the lobby.
   const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, from => {
     if (from === 'profile') { profileScreen.reopen(); return; }
-    if (from === 'play') { h.routing.router.show('m-sub'); h.menuScreens.modeSelect.render(); replay($('m-sub'), true); return; }
+    if (from === 'play') { uiCtx.home.to('m-sub'); return; }
     h.routing.router.show('m-online'); h.menuScreens.onlineLobby.render(); replay($('m-online'), true);
   });
   onAccountCloudChange(() => {

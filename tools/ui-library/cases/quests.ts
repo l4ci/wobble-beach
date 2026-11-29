@@ -173,7 +173,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     ctx.session.purist = true;
     listeners.forEach(listener => listener());
   });
-  const surface = mountQuests(document.getElementById('cardwrap')!, ctx, from => ctx.router.show(from === 'pause' ? 'm-pause' : 'm-step1'));
+  const surface = mountQuests(document.getElementById('cardwrap')!, ctx, from => ctx.home.to(from === 'pause' ? 'm-pause' : 'm-step1'));
   ctx.router.register(surface.def, surface.el);
   model.rerender(surface.render);
   document.addEventListener('quest-fixture-language', () => { void ctx.actions.setLanguage('en'); });

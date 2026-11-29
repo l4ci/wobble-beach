@@ -215,14 +215,18 @@ const adminCases: LibraryCase[] = [
     { state: 'loading', selector: '#admin-account-list[aria-busy="true"]' },
     { state: 'denied', selector: '#admin-account-list:empty', act: setAdmin({ allowed: false, accounts: demoAdminAccounts() }) },
     { state: 'denied', selector: '#admin-accounts-next[hidden]' },
+    { state: 'rate-limited', selector: '#admin-accounts-status', text: key('admin.accountList.rate-limited'), act: setAdmin({ allowed: true, accounts: null, accountsStatus: 'rate-limited' }) },
+    { state: 'rate-limited', selector: '#admin-refresh:disabled' },
   ]),
-  adminCase('admin-status', 'Admin · every AdminView status', 'idle, loading (busy figures), ready, error and denied (role loss).', [
+  adminCase('admin-status', 'Admin · every AdminView status', 'idle, loading (busy figures), ready, error, denied (role loss) and rate-limited (429: Refresh off until Retry-After).', [
     { state: 'idle', selector: '#admin-status', text: key('admin.idle'), act: setAdmin({ allowed: true, status: 'idle', stats: null }) },
     { state: 'loading', selector: '#admin-figures[aria-busy="true"]', act: setAdmin({ allowed: true, status: 'loading' }) },
     { state: 'loading', selector: '#admin-refresh:disabled' },
     { state: 'ready', selector: '#admin-status:empty', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
     { state: 'error', selector: '#admin-status', text: key('admin.error'), act: setAdmin({ allowed: true, status: 'error' }) },
     { state: 'denied', selector: '#admin-status', text: key('admin.denied'), act: setAdmin({ allowed: false }) },
+    { state: 'rate-limited', selector: '#admin-status', text: key('admin.rate-limited'), act: setAdmin({ allowed: true, status: 'rate-limited', stats: null }) },
+    { state: 'rate-limited', selector: '#admin-refresh:disabled' },
   ]),
   adminCase('admin-figures', 'Admin · aggregates', 'Accounts, devices, storage and rooms sections; an unknown storage value renders as unavailable.', [
     { state: 'accounts', selector: '#admin-figures [data-admin-group="accounts"] h3', text: key('admin.accounts') },
