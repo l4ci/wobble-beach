@@ -1,7 +1,7 @@
 // Historical localStorage presets exercise the supported profile migration.
 // Legacy global ballChoice values are retained as input and ignored by current equipment.
 
-import { NEWS } from '../../src/data/news';
+import { NEWS, type NewsEntry } from '../../src/data/news';
 
 /**
  * The news badge in the menu shows the unread posts. A new entry in `src/data/news.ts` must not move the references, so
@@ -10,8 +10,10 @@ import { NEWS } from '../../src/data/news';
  * Only scenarios whose subject is the news itself (the news overlay) follow the list.
  */
 export const NEWS_UNREAD = 8;
-/** Ids the presets store as read: everything but the newest `NEWS_UNREAD` posts. */
-export const PRESET_NEWS_READ = NEWS.slice(0, Math.max(0, NEWS.length - NEWS_UNREAD)).map(e => e.id);
+/** Ids the presets store as read for a news list: everything but its newest `NEWS_UNREAD` posts. */
+export const presetNewsRead = (entries: readonly NewsEntry[]): string[] =>
+  entries.slice(0, Math.max(0, entries.length - NEWS_UNREAD)).map(e => e.id);
+export const PRESET_NEWS_READ = presetNewsRead(NEWS);
 
 const profile = {
   id: 'prof0001',
