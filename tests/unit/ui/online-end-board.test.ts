@@ -58,7 +58,7 @@ function mount(online: OnlineView, phase: string, sets: [number, number]) {
   const node = () => ({ hidden: true, disabled: false, textContent: '', innerHTML: '', dataset: {} as Record<string, string>, classList: { toggle: vi.fn() }, addEventListener: vi.fn(), removeAttribute: vi.fn(), replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn() });
   const nodes: Record<string, ReturnType<typeof node>> = {};
   const element = { hidden: true, classList: { toggle: vi.fn(), contains: () => false }, querySelectorAll: () => [], querySelector: (selector: string) => (nodes[selector] ??= node()) };
-  vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+  vi.stubGlobal('document', { activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
   const score = { sets, setScores: [[15, 11]], stats: { longest: 4, smashes: [1, 0], faults: [0, 2] } };
   const ctx = { session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online, phase, matchScore: score }, actions: { online: { rematch: vi.fn() } } } as unknown as UiContext;
   const screen = mountOnlineEnd(ctx);

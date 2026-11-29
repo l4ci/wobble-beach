@@ -141,10 +141,26 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     activationPlaylist = undefined;
     return m.playlist ? consent !== null && sameEventPlaylist(m.playlist, consent) : consent === null;
   }
+  /** The focus before the board opened, to go back to when it closes (#1661). */
+  let opener: HTMLElement | null = null;
+  /** The actions a keyboard reaches, in DOM order: Rematch or New room first, Leave last. */
+  const actions = (): HTMLButtonElement[] => [...el.querySelectorAll<HTMLButtonElement>('button')].filter(b => !b.disabled && !b.closest('[hidden]'));
+  const focusIn = (target: HTMLElement | undefined): void => target?.focus({ preventScroll: true });
+  // Modal for the keyboard (#1661): Tab and Shift+Tab wrap at the ends, and a Tab from outside (after a tap on the court) comes back in.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || el.hidden) return;
+    const list = actions(); if (!list.length) return;
+    const at = list.indexOf(document.activeElement as HTMLButtonElement);
+    if (at >= 0 && at !== (e.shiftKey ? 0 : list.length - 1)) return;   // inside, not at an end: the browser moves it
+    e.preventDefault();
+    focusIn(e.shiftKey ? list[list.length - 1] : list[0]);
+  });
   function render(): void {
     const m = model();
-    if (el.hidden === m.visible) el.hidden = !m.visible;
-    if (!m.visible) return;
+    const focused = document.activeElement as HTMLElement | null;
+    const opening = el.hidden && m.visible, holding = !el.hidden && !!focused && el.contains(focused);
+    if (!m.visible) { if (!el.hidden) close(holding); return; }
+    if (opening) { opener = focused && focused !== document.body ? focused : null; el.hidden = false; }
     shownPlaylist = m.playlist ?? null;
     if (m.title !== shownTitle) { shownTitle = m.title; setBoardTitle(el, m.title); }
     // The board covers the painted score and stats lines of the court, so a match played out repeats them (as the result board).
@@ -172,6 +188,17 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     if (newRoom.hidden === m.newRoom) newRoom.hidden = !m.newRoom;
     const roomLabel = t(m.playlist && ctx.query.online.playlist && m.playlist.weekId !== ctx.query.online.playlist.weekId ? 'event.playNew' : 'online.end.newRoom');
     if (newRoom.textContent !== roomLabel) newRoom.textContent = roomLabel;
+    // On open the first action takes the focus; a focused action that turned disabled or hidden (the rematch asked) hands it on.
+    const active = document.activeElement as HTMLButtonElement | null;
+    if (opening || (holding && (!active || !el.contains(active) || active.disabled || active.closest('[hidden]')))) focusIn(actions()[0]);
+  }
+  /** Hides the board; a focus still inside goes back to the opener, or leaves the board when the opener is gone or hidden. */
+  function close(holding: boolean): void {
+    el.hidden = true;
+    const back = opener; opener = null;
+    if (!holding) return;
+    if (back?.isConnected && !back.closest('[hidden], [inert]') && back.getClientRects().length) back.focus({ preventScroll: true });
+    else (document.activeElement as HTMLElement | null)?.blur();
   }
   const showStatus = (): void => ctx.screens.onlineStatus.open('again');
   rematch.addEventListener('click', () => {
