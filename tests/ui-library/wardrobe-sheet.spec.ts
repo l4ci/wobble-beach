@@ -162,6 +162,16 @@ test('the footer keeps one height with and without the colour strip; the strip s
   expect(strip.inView, 'the picked colour is in view').toBe(true);
 });
 
+// #1682: a part with colours names its item and rarity too, as a colour, a ball and a part without colours do.
+for (const kind of ['worn', 'owned', 'lock-price', 'level-lock', 'purchase', 'seasonal']) {
+  test(`${kind}: the footer shows the item name and its rarity`, async ({ page }) => {
+    await page.setViewportSize({ width: 386, height: 534 });
+    await openVerifiedFrame(page, 'wardrobe-foot-line', `${kind}-386x534`);
+    await expect(page.locator('#inv-buy-name .cosmetic-name > b'), 'the item name').toBeVisible();
+    await expect(page.locator('#inv-buy-name .rarity-pill'), 'the rarity badge').toBeVisible();
+  });
+}
+
 test('320x568 in German (long labels): every footer state keeps one height and unwrapped buttons inside the screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   for (const kind of ['worn', 'owned', 'lock-price', 'level-lock', 'purchase']) {
