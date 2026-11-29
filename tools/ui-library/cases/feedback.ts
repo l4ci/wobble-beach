@@ -14,7 +14,7 @@ const COMMAND_TOASTS = {
 export const feedback: LibraryCase[] = [
   {
     ...decl('feedback-toast'), presentation: 'atom', title: 'Toast · compact notification stack', group: 'Feedback',
-    description: 'Production toast() with an icon, title and optional second line. Three slots share one FIFO queue.',
+    description: 'Production toast() with an icon, title and optional second line. A gain toast shows the icon of the thing gained (achievement, quest, item category, set); a notice shows a warning or info mark. Three slots share one FIFO queue.',
     sources: [{ file: 'src/ui/components/toast.ts', symbol: 'toast', selector: '#toast / .toast-item' }, { file: 'src/styles/toast.css', symbol: 'production stylesheet', selector: '#toast' }],
     owners: ['global'],
     capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup. Geometry fixtures may request hold-toasts=1 and release the canonical queue with Resume notification timers.',
@@ -25,7 +25,7 @@ export const feedback: LibraryCase[] = [
       // #1406: an unlock that pays names its reward; a claim confirms the gold.
       { state: 'reward-toast', selector: '#toast.show .achtoast .tn', text: () => t('screens.ach.rewardReady', { gold: 50 }), act: () => click('button[data-toast="reward"]') },
       { state: 'claimed-toast', selector: '#toast.show .achtoast .tt', text: () => t('screens.ach.claimedTitle', { gold: 70 }), act: () => click('button[data-toast="claimed"]') },
-      ...(['warning', 'purchase', 'quest'] as const).map(kind => ({ state: `${kind}-toast`, selector: '#toast .achtoast .ic svg[aria-hidden="true"]', act: () => click(`button[data-toast="${kind}"]`) })),
+      ...(['warning', 'purchase', 'purchase-set', 'quest'] as const).map(kind => ({ state: `${kind}-toast`, selector: '#toast .achtoast .ic svg[aria-hidden="true"]', act: () => click(`button[data-toast="${kind}"]`) })),
       // #1346 slice 4: the messages of a shop or claim command the server did not book (shown by app/profile-service.ts).
       ...(['needs-connection', 'stale-quote', 'out-of-season', 'not-booked'] as const).map(kind => ({
         state: `${kind}-toast`, selector: '#toast.show .achtoast .tt', text: () => t(COMMAND_TOASTS[kind]), act: () => click(`button[data-toast="${kind}"]`),
@@ -40,20 +40,22 @@ export const feedback: LibraryCase[] = [
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
       let releaseHold: (() => void) | undefined;
-      for (const [kind, label] of [['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
+      for (const [kind, label] of [['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
           releaseHold?.(); releaseHold = undefined;
           for (let el = document.querySelector<HTMLButtonElement>('#toast .toast-item'); el; el = document.querySelector<HTMLButtonElement>('#toast .toast-item')) el.click();
           if (kind === 'text') toast('Wobble Beach · Your profile changes have been saved.');
-          else if (kind === 'achievement') toast({ ic: 'achievement:trophy', title: 'Achievement', sub: 'Fixture' });
-          else if (kind === 'reward') toast({ ic: 'achievement:trophy', title: 'Achievement', sub: 'Fixture', note: unlockToastNote(50) });
-          else if (kind === 'claimed') toast({ ic: 'achievement:trophy', title: t('screens.ach.claimedTitle', { gold: 70 }), sub: 'Fixture' });
-          else if (kind === 'warning') toast({ ic: 'mark:warning', title: 'Not enough gold', sub: 'Cap' });
-          else if (kind === 'purchase') toast({ ic: 'mark:shopping', title: 'Purchased', sub: 'Cap' });
-          else if (kind === 'quest') toast({ ic: 'quest:check', title: 'Quest complete', sub: 'Fixture' });
-          else if (kind in COMMAND_TOASTS) toast({ ic: 'mark:warning', title: t(COMMAND_TOASTS[kind as keyof typeof COMMAND_TOASTS]), sub: 'Cap' });
-          else for (const title of ['Achievement', 'Quest complete', 'Purchased', ...(kind === 'queue' ? ['Queued'] : [])]) toast({ ic: 'achievement:trophy', title, sub: 'Fixture' });
+          else if (kind === 'achievement') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture' });
+          else if (kind === 'reward') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture', note: unlockToastNote(50) });
+          else if (kind === 'claimed') toast({ gain: 'achievement:trophy', title: t('screens.ach.claimedTitle', { gold: 70 }), sub: 'Fixture' });
+          else if (kind === 'warning') toast({ notice: 'mark:warning', title: 'Not enough gold', sub: 'Cap' });
+          // #1715: a purchase shows the icon of the bought item's category; a set shows the shop's Sets icon.
+          else if (kind === 'purchase') toast({ gain: 'cosmetic:cap', title: 'Purchased', sub: 'Cap' });
+          else if (kind === 'purchase-set') toast({ gain: 'achievement:hat', title: 'Purchased', sub: 'Santa set' });
+          else if (kind === 'quest') toast({ gain: 'quest:wins', title: 'Quest complete', sub: 'Fixture' });
+          else if (kind in COMMAND_TOASTS) toast({ notice: 'mark:warning', title: t(COMMAND_TOASTS[kind as keyof typeof COMMAND_TOASTS]), sub: 'Cap' });
+          else for (const title of ['Achievement', 'Quest complete', 'Purchased', ...(kind === 'queue' ? ['Queued'] : [])]) toast({ gain: 'achievement:trophy', title, sub: 'Fixture' });
           if (held) releaseHold = holdToastTimers();
         }); row.append(button);
       }

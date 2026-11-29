@@ -1,5 +1,5 @@
 import type { ProfileStats } from '../config/types';
-import type { QuestInventory, QuestState, QuestCaptureInput, QuestMatchResult } from '../config/quests';
+import type { QuestInventory, QuestState, QuestCaptureInput, QuestMatchResult, QuestTypeId } from '../config/quests';
 import type { SaveResult } from '../storage/repository';
 import { parseQuestState } from '../storage/quest-codec';
 import { activateQuests, captureQuestMatch, claimQuest, settleQuestMatch } from '../profile/quest-model';
@@ -20,6 +20,8 @@ export interface QuestCreditEvent {
   profileId: string;
   gold: number;
   instanceIds: string[];
+  /** The type of each quest in `instanceIds`, same order: the toast shows its icon (#1715). */
+  typeIds: QuestTypeId[];
 }
 export interface QuestServiceDeps {
   getStats(profileId: string): ProfileStats | undefined;
@@ -239,7 +241,8 @@ export function createQuestService(deps: QuestServiceDeps) {
       kind,
       profileId: entry.id,
       gold: quests.reduce((n, q) => n + q.gold, 0),
-      instanceIds: quests.map(q => q.id)
+      instanceIds: quests.map(q => q.id),
+      typeIds: quests.map(q => q.typeId),
     });
     // While the server owns the quests, its state announces them (`serverChanged`), not the local count.
     if (newlyReady.length && deps.server?.(entry.id) === undefined) announce('ready', newlyReady);
@@ -508,7 +511,7 @@ export function createQuestService(deps: QuestServiceDeps) {
     const shown = serverShown(s), now = shown ? claimable(shown) : [], before = serverClaimable.get(id);
     serverClaimable.set(id, new Set(now.map(q => q.id)));
     const fresh = before ? now.filter(q => !before.has(q.id)) : [];
-    if (fresh.length) emit({ kind: 'ready', profileId: id, gold: fresh.reduce((n, q) => n + q.gold, 0), instanceIds: fresh.map(q => q.id) });
+    if (fresh.length) emit({ kind: 'ready', profileId: id, gold: fresh.reduce((n, q) => n + q.gold, 0), instanceIds: fresh.map(q => q.id), typeIds: fresh.map(q => q.typeId) });
     else emit();
   }
   function view(id: string): QuestView {

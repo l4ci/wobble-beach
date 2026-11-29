@@ -1,16 +1,29 @@
 import { icon } from './icon';
 import { registry as achievements } from '../../render/icons/achievement-registry';
+import { registry as cosmetics } from '../../render/icons/cosmetic-registry';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { registry as quests } from '../../render/icons/quest-registry';
+import { registry as quests, type QuestIconName } from '../../render/icons/quest-registry';
+import type { AchievementIconId } from '../../data/achievements';
+import type { COSMETIC_ICON_IDS } from '../../config/icon-ids';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
 
-const drawings = { ...achievements, ...marks, ...quests };
-export type ToastIconId = keyof typeof drawings;
+const drawings = { ...achievements, ...cosmetics, ...marks, ...quests };
+/** The icon of a thing the player can get (#1715): an achievement, a quest, or the category of a bought item or set. */
+export type GainIconId = AchievementIconId | `quest:${QuestIconName}` | typeof COSMETIC_ICON_IDS[number];
+/** The marks of a toast that reports no gain. A plain string toast shows `mark:info`. */
+export type NoticeIconId = 'mark:info' | 'mark:warning';
+export type ToastIconId = GainIconId | NoticeIconId;
 
 /** `show` is evaluated when a slot opens, and again when the UI context changes (Purist). */
 /** `note` is an optional third line, so a long `sub` never pushes it out of the fixed toast width (#1406 reward line). */
-export type ToastMsg = string | { ic: ToastIconId; title: string; sub: string; note?: string; show?: () => boolean };
+interface ToastCopy { title: string; sub: string; note?: string; show?: () => boolean }
+/** A toast about a thing the player just got (gold, an unlock, an item): always the icon of that thing, never a notice mark (#1715). */
+export interface GainToast extends ToastCopy { gain: GainIconId }
+/** A toast that reports no gain: an error, a warning or a plain notice. */
+export interface NoticeToast extends ToastCopy { notice: NoticeIconId }
+export type ToastMsg = string | GainToast | NoticeToast;
+export const toastIcon = (msg: ToastMsg): ToastIconId => typeof msg === 'string' ? 'mark:info' : 'gain' in msg ? msg.gain : msg.notice;
 export const TOAST_LIMIT = 3;
 export const TOAST_DURATION_MS = 4000;
 export const TOAST_PENDING_LIMIT = 6;
@@ -84,7 +97,7 @@ function mountQueue(): ToastPresenter {
     button.className = `toast-item${structured ? ' achtoast' : ''}`; button.dataset.title = title;
     button.title = [title, sub, note].filter(Boolean).join(' · ');
     button.setAttribute('aria-label', `${button.title}. ${t('screens.common.close')}`);
-    button.innerHTML = `<span class="ic" aria-hidden="true">${icon(structured ? msg.ic : 'mark:info', drawings)}</span><span class="toast-copy"><span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}${note ? `<span class="ts tn">${esc(note)}</span>` : ''}</span><span class="toast-close" aria-hidden="true">×</span>`;
+    button.innerHTML = `<span class="ic" aria-hidden="true">${icon(toastIcon(msg), drawings)}</span><span class="toast-copy"><span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}${note ? `<span class="ts tn">${esc(note)}</span>` : ''}</span><span class="toast-close" aria-hidden="true">×</span>`;
     // Native activation belongs to this button, not the menu primary action or the next round.
     button.addEventListener('keydown', event => {
       if (['Enter', 'NumpadEnter', 'Space'].includes(event.code)) event.stopPropagation();
