@@ -100,7 +100,7 @@ describe('mountOnlineEnd: Nochmal Ranked (#1425)', () => {
     const rematch = button('rematch');
     const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': button('leave'), '#oe-note': button('note'), '#oe-newroom': button('newroom'), '#oe-rating': { hidden: true, dataset: {}, innerHTML: '' }, '.awards': { replaceChildren: vi.fn() } };
     const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
-    vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    vi.stubGlobal('document', { activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     const calls: string[] = [];
     const note = (name: string) => () => { calls.push(name); };
     const ctx = {
@@ -288,7 +288,7 @@ describe('pauseNote', () => {
     const afkEl = { hidden: true, textContent: '' };
     const title = { textContent: '', removeAttribute() {} };   // the board ribbon (#1621)
     const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : selector.endsWith('h1') ? title : afkEl };
-    vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    vi.stubGlobal('document', { activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     try {
       const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause } } } as unknown as UiContext;
       const screen = mountOnlinePause(ctx);
@@ -315,7 +315,7 @@ describe('pauseNote', () => {
     const afkEl = { hidden: true, textContent: '' };
     const title = { textContent: '', removeAttribute() {} };   // the board ribbon (#1621)
     const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : selector.endsWith('h1') ? title : afkEl };
-    vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    vi.stubGlobal('document', { activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     try {
       const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause() {} } } } as unknown as UiContext;
       const screen = mountOnlinePause(ctx);

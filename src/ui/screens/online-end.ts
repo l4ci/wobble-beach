@@ -141,10 +141,36 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     activationPlaylist = undefined;
     return m.playlist ? consent !== null && sameEventPlaylist(m.playlist, consent) : consent === null;
   }
+  /** The focus before the board opened, to go back to when it closes (#1661). */
+  let opener: HTMLElement | null = null;
+  /** Pointer and touch input never get automatic focus (the `keyboard-nav.ts` rule); a key press since the last pointer press does. */
+  let keyboardInput = false;
+  document.addEventListener('pointerdown', () => { keyboardInput = false; }, true);
+  document.addEventListener('keydown', () => { keyboardInput = true; }, true);
+  const usable = (b: HTMLButtonElement): boolean => !b.disabled && !b.closest('[hidden], [inert]') && b.getClientRects().length > 0;
+  /** The actions a keyboard reaches, in DOM order: Rematch or New room first, Leave last. */
+  const actions = (): HTMLButtonElement[] => [...el.querySelectorAll<HTMLButtonElement>('button')].filter(usable);
+  /** The Tab ring: the board's actions, then the shared toolbar (`keyboard-nav.ts` counts it in every view). */
+  const ring = (): HTMLButtonElement[] => [...actions(), ...[...document.querySelectorAll<HTMLButtonElement>('#app-controls button')].filter(usable)];
+  /** A menu layer (settings over the ended match, the pause card) or another modal dialog above the board owns the keyboard. */
+  const coveredByLayer = (): boolean => !!document.querySelector('#menu:not(.hidden), [role="dialog"][aria-modal="true"]:not([hidden])');
+  const focusIn = (target: HTMLElement | undefined): void => target?.focus({ preventScroll: true });
+  // Modal for the keyboard (#1661): Tab and Shift+Tab cycle through the board and the toolbar, and a Tab from the body (after a tap on
+  // the court) comes back in. Focus anywhere else, or a layer above the board, keeps the browser's own Tab.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || el.hidden || coveredByLayer()) return;
+    const list = ring(); if (!list.length) return;
+    const active = document.activeElement, at = list.indexOf(active as HTMLButtonElement);
+    if (at < 0 && active && active !== document.body && active !== document.documentElement) return;
+    e.preventDefault();
+    focusIn(at < 0 ? list[e.shiftKey ? list.length - 1 : 0] : list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]);
+  });
   function render(): void {
     const m = model();
-    if (el.hidden === m.visible) el.hidden = !m.visible;
-    if (!m.visible) return;
+    const focused = document.activeElement as HTMLElement | null;
+    const opening = el.hidden && m.visible, holding = !el.hidden && !!focused && el.contains(focused);
+    if (!m.visible) { if (!el.hidden) close(holding); return; }
+    if (opening) { opener = focused && focused !== document.body ? focused : null; el.hidden = false; }
     shownPlaylist = m.playlist ?? null;
     if (m.title !== shownTitle) { shownTitle = m.title; setBoardTitle(el, m.title); }
     // The board covers the painted score and stats lines of the court, so a match played out repeats them (as the result board).
@@ -172,6 +198,18 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     if (newRoom.hidden === m.newRoom) newRoom.hidden = !m.newRoom;
     const roomLabel = t(m.playlist && ctx.query.online.playlist && m.playlist.weekId !== ctx.query.online.playlist.weekId ? 'event.playNew' : 'online.end.newRoom');
     if (newRoom.textContent !== roomLabel) newRoom.textContent = roomLabel;
+    // On open after keyboard input the first action takes the focus; a focused action that turned disabled or hidden (the rematch
+    // asked) hands it on.
+    const active = document.activeElement as HTMLButtonElement | null;
+    if ((opening && keyboardInput) || (holding && (!active || !el.contains(active) || active.disabled || active.closest('[hidden]')))) focusIn(actions()[0]);
+  }
+  /** Hides the board; a focus still inside goes back to the opener, or leaves the board when the opener is gone or hidden. */
+  function close(holding: boolean): void {
+    el.hidden = true;
+    const back = opener; opener = null;
+    if (!holding) return;
+    if (back?.isConnected && !back.closest('[hidden], [inert]') && back.getClientRects().length) back.focus({ preventScroll: true });
+    else (document.activeElement as HTMLElement | null)?.blur();
   }
   const showStatus = (): void => ctx.screens.onlineStatus.open('again');
   rematch.addEventListener('click', () => {

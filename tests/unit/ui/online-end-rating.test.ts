@@ -16,7 +16,7 @@ function mount(over: { ranked: boolean; rating?: OnlineRating | null }) {
   const awards = { replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn() };
   const nodes: Record<string, unknown> = { '#oe-rematch': button(), '#oe-leave': button(), '#oe-note': button(), '#oe-newroom': button(), '#oe-rating': rating, '.awards': awards };
   const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
-  vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+  vi.stubGlobal('document', { activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
   const online = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, phase: 'ended', message: '', connectionAlive: true, side: 0, rating: over.rating, conn: { rematch: { mine: false }, error: null, policy: over.ranked ? RANKED : UNRATED } };
   const ctx = { session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online }, actions: { online: { rematch: vi.fn() } } } as unknown as UiContext;
   const screen = mountOnlineEnd(ctx);

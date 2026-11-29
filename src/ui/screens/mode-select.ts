@@ -82,7 +82,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   /** A search started here returns here on cancel (origin `play`), with the focus on the button that started it. */
   const showSearch = (): void => ctx.screens.onlineStatus.open('play');
   // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.
-  // The card sits under the Online group's heading `#oc-title`, which also names the card.
+  // The card sits under the Online group's heading `#oc-title`, which names the group (and only the group, #1663).
   const onlineCard = mountOnlineCard(el.querySelector<HTMLElement>('#mg-online')!, {
     view: () => ({ online: ctx.query.online, account: ctx.account ?? null }),
     quick: () => { returnFocus('oc-quick'); ctx.actions.online.quick(); showSearch(); },

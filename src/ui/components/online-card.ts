@@ -93,11 +93,12 @@ const HTML = `<span class="oc-art" aria-hidden="true">${modeIcon('online')}</spa
 
 /**
  * The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Freund einladen opens the lobby, the link opens the leaderboard.
- * Its name is the heading `#oc-title` of the play screen's Online group (#1439), which the host renders above the card.
+ * The heading `#oc-title` of the play screen's Online group (#1439) sits above the card and names the group only: a card labelled
+ * by the same heading made a screen reader say Online twice on entering the group (#1663).
  */
 export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts): OnlineCardHandle {
   const el = document.createElement('section');
-  el.className = 'online-card'; el.setAttribute('aria-labelledby', 'oc-title');
+  el.className = 'online-card';
   el.innerHTML = HTML;
   container.append(el);
   const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
