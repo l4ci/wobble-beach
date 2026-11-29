@@ -108,7 +108,7 @@ describe('mountOnlineEnd: Nochmal Ranked (#1425)', () => {
       query: { features: { progression: true }, online: view({ policy: RANKED, quick: true }, { phase: 'ended', connectionAlive: true, reach }) },
       actions: { exitToMenu: note('exitToMenu'), online: { rematch: note('rematch'), ranked: note('ranked'), leave: note('leave'), host: note('host') } },
       router: { show: (id: string) => { calls.push(`show:${id}`); } },
-      screens: { onlineStatus: { render: note('status.render') } },
+      screens: { onlineStatus: { open: (how: string) => { calls.push(`status.open:${how}`); } } },
       account: { ready: account.ready ?? true, view: { enabled: account.enabled ?? true, session: account.signedIn ? SESSION : null } },
     } as unknown as UiContext;
     mountOnlineEnd(ctx).render();
@@ -118,7 +118,7 @@ describe('mountOnlineEnd: Nochmal Ranked (#1425)', () => {
     const { rematch, click, calls } = mount({ signedIn: true });
     expect(rematch).toMatchObject({ textContent: 'Nochmal Ranked', disabled: false, hidden: false });
     click();
-    expect(calls).toEqual(['leave', 'exitToMenu', 'ranked', 'show:m-online-status', 'status.render']);
+    expect(calls).toEqual(['leave', 'exitToMenu', 'ranked', 'status.open:again']);
   });
   it.each([
     ['signed out', { signedIn: false }, 'ok'],
@@ -395,11 +395,10 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const reads: { signal: AbortSignal; answer(r: RatingRead): void }[] = [];
     const rating = { read: (signal: AbortSignal) => new Promise<RatingRead>(answer => { reads.push({ signal, answer }); }) };
     const leave = vi.fn(() => { online = view(); });
-    const home = { to: vi.fn(), title: vi.fn() };
+    const home = { to: vi.fn(), title: vi.fn(), back: vi.fn() };
     const ctx = {
       router: { show: vi.fn() }, home, query: { get online() { return online; } }, session: { purist: false },
       actions: { online: { leave, quick: vi.fn(), retry: vi.fn(), start: vi.fn(), playBotWhileWaiting: vi.fn() } },
-      screens: { onlineLobby: { render: vi.fn() }, modeSelect: { render: vi.fn() } },
       ...(withRating ? { rating } : {}),
     } as unknown as OnlineStatusPorts;
     const handle = mountOnlineStatus(menu as unknown as HTMLElement, ctx);
@@ -469,7 +468,7 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const s = screen();
     s.show(rankedWaiting(1000));
     s.back();
-    expect(s.home.title).toHaveBeenCalledOnce(); expect(s.home.to).not.toHaveBeenCalled();   // back to the lobby, not to a home screen
+    expect(s.home.back).toHaveBeenCalledExactlyOnceWith('lobby');   // no start recorded: back to the lobby
     expect(s.reads[0].signal.aborted).toBe(true);
     s.reads[0].answer({ state: 'rated', rating: 1012, provisional: false });
     await flush();

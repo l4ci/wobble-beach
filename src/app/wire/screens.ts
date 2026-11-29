@@ -36,7 +36,7 @@ import { mountSettings } from '../../ui/screens/settings';
 import { NEWS, type NewsEntry } from '../../data/news';
 import { ReplayPlayer } from '../../game/replay-player';
 import { t } from '../../i18n';
-import { $, replay } from '../../ui/dom';
+import { $ } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
 import { mountSaveConflict } from '../../ui/components/save-conflict';
 import { menuEl } from '../../ui/device';
@@ -147,10 +147,10 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const profileScreen = mountProfile(cardwrap, uiCtx, () => h.navigation.closePlayer());
   const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict), guestImportNote: () => accountCloud?.guestImportNote() === true });
   const statsScreen = mountStats(cardwrap, uiCtx, from => {
-    uiCtx.home.to(from === 'pause' ? 'm-pause' : 'm-step1');
+    uiCtx.home.back(from);
     if (from === 'pause') $('p-stats').focus();
   });
-  const questScreen = mountQuests(cardwrap, uiCtx, from => uiCtx.home.to(from === 'pause' ? 'm-pause' : 'm-step1'));
+  const questScreen = mountQuests(cardwrap, uiCtx, from => uiCtx.home.back(from));
   const credits = mountCredits(cardwrap, uiCtx);
   const notFound = mountNotFound(cardwrap, uiCtx);
   const news = mountNews(cardwrap, uiCtx);
@@ -163,12 +163,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar);
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'));
-  // Back without a history entry to step onto (direct entry): the profile when opened from its header, the play screen from its Online card, else the lobby.
-  const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, from => {
-    if (from === 'profile') { profileScreen.reopen(); return; }
-    if (from === 'play') { uiCtx.home.to('m-sub'); return; }
-    h.routing.router.show('m-online'); h.menuScreens.onlineLobby.render(); replay($('m-online'), true);
-  });
+  // Back without a history entry to step onto: the profile as it was when opened from its header (not a home screen), else the origin's home screen.
+  const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, from => { if (from === 'profile') profileScreen.reopen(); else uiCtx.home.back(from); });
   onAccountCloudChange(() => {
     profileScreen.renderAccount();
     h.account.saveConflictGate.check();

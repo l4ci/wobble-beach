@@ -230,4 +230,20 @@ describe('account tab routes', () => {
     expect(f.menu.openMenu).toHaveBeenCalledWith('start');
     expect(f.profile.show).not.toHaveBeenCalled();
   });
+  it('restores the online status board as `address` or `history`, never as a new search (#1666)', () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) });
+    app.session.profile = {} as NonNullable<typeof app.session.profile>;
+    (app.session.online.conn as { phase: string }).phase = 'waiting';
+    const open = vi.fn(), replayScreen = vi.fn();
+    const routes = createScreenRoutes({
+      session: app.session, router: { visible: () => 'm-online', show: vi.fn() },
+      menu: { showContainer: vi.fn() }, render: vi.fn(), replayScreen, onlineStatus: { open },
+    } as unknown as Parameters<typeof createScreenRoutes>[0]);
+    routes.apply(new URL('https://game.test/de/#/play/online/status'), 'initial');
+    expect(open).toHaveBeenLastCalledWith('address');
+    routes.apply(new URL('https://game.test/de/#/play/online/status'), 'history');
+    expect(open).toHaveBeenLastCalledWith('history');
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(replayScreen).not.toHaveBeenCalled();   // the entry owns the animation
+  });
 });

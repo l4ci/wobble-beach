@@ -67,7 +67,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       h.menuScreens.modeSelect.render();
       h.menuScreens.modeSelect.openEvent?.();
     },
-    openOnline: () => { h.routing.router.show('m-online-status'); h.menuScreens.onlineStatus.render(); },
+    openOnline: from => h.menuScreens.onlineStatus.open(from),
   });
   h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
   const uiCtx: UiContext = {

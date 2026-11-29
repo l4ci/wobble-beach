@@ -109,7 +109,7 @@ describe('online card: Ranked, leaderboard and lobby (#1426)', () => {
     expect(t.$('oc-ranked').textContent).toBe(t$('menu.online.ranked'));
     t.$('oc-ranked').click();
     expect(t.ranked).toHaveBeenCalledTimes(1);
-    expect(t.openFrom).toHaveBeenCalledWith('play');
+    expect(t.open).toHaveBeenCalledWith('play');
     expect(t.router.visible()).toBe('m-online-status');
   });
   it('signed out: Ranked reads "Für Ranked anmelden" and opens sign-in, never the ranked search', () => {
@@ -140,9 +140,8 @@ describe('online card: Quick-Match and cancel (#1426)', () => {
     const t = setup();
     t.$('oc-quick').click();
     expect(t.quick).toHaveBeenCalledTimes(1);
-    expect(t.openFrom).toHaveBeenCalledWith('play');
+    expect(t.open).toHaveBeenCalledWith('play');
     expect(t.router.visible()).toBe('m-online-status');
-    expect(t.statusRender).toHaveBeenCalled();
   });
 
   it('Enter on Cancel returns to m-sub with the focus on #oc-quick, after the delayed Enter refocus', () => {

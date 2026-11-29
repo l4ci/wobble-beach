@@ -95,7 +95,9 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   status.innerHTML = '<button id="os-back"></button>'; menu.append(status);
   menu.insertAdjacentHTML('beforeend', '<div id="m-online" hidden></div>');
   const router = new ScreenRouter();
-  const quick = vi.fn(), ranked = vi.fn(), openLeaderboard = vi.fn(), signIn = vi.fn(), statusRender = vi.fn(), openFrom = vi.fn();
+  const quick = vi.fn(), ranked = vi.fn(), openLeaderboard = vi.fn(), signIn = vi.fn();
+  /** The status board's open entry (tested on its own in online-status-entry.test.ts): here it only shows the board. */
+  const open = vi.fn(() => { router.show('m-online-status'); });
   const online = { reach: opts.reach ?? 'ok', conn: { phase: opts.connPhase ?? 'idle' } };
   /** The app's Retry: the flag clears (the browser is online here). */
   const retryReach = vi.fn(() => { online.reach = 'ok'; });
@@ -103,7 +105,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const ctx = {
     session: { mode: 'bot', tour: { players: [] } }, query: { online }, router, deviceEnv: () => env,
     actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach }, openLeaderboard },
-    screens: { matchSetup: { render: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: statusRender, openFrom } },
+    screens: { matchSetup: { render: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: vi.fn(), open } },
     ...(opts.weeklyEvent ? { weeklyEvent: {} } : {}),
     ...(account ? { account: { ready: opts.ready ?? true, view: account, open: signIn } } : {}),
   } as unknown as UiContext;
@@ -117,5 +119,5 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const popTo = (id: ScreenId) => { router.show(id); modes.render(); };
   const $ = (id: string) => doc.getElementById(id)!;
   const enter = () => keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
-  return { doc, $, modes, router, keyboard, online, quick, ranked, retryReach, openLeaderboard, signIn, statusRender, openFrom, popTo, enter };
+  return { doc, $, modes, router, keyboard, online, quick, ranked, retryReach, openLeaderboard, signIn, open, popTo, enter };
 }

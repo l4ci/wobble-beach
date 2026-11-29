@@ -47,7 +47,7 @@ it('uses the registered back action for the board X and returns to Play', () => 
   const show = vi.fn(), to = vi.fn();
   mountOnlineLobby(root as unknown as HTMLElement, {
     router: { show }, home: { to }, actions: { online: { host: vi.fn(), join: vi.fn() } },
-    screens: { onlineStatus: { openFrom: vi.fn(), render: vi.fn() } },
+    screens: { onlineStatus: { open: vi.fn() } },
   } as unknown as OnlineLobbyPorts);
   expect(markup).toContain(`id="${screenMeta('m-online').backButton}" class="pclose"`);
   expect(markup).toContain('class="cv"');

@@ -1,7 +1,7 @@
 import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
-import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { SessionQuery, SessionView, UiActions } from '../context';
+import type { CardOrigin, HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { getLang, t } from '../../i18n';
 import { languageFromPath, langPath } from '../../i18n/registry';
 import { accessibleParticipantLabel, participantLabel, type Participant, type ParticipantLabel } from '../../profile/participant-label';
@@ -181,7 +181,6 @@ export interface OnlineStatusPorts {
   home: HomeReturn;
   actions: Pick<UiActions, 'online'>;
   query: Pick<SessionQuery, 'online'>;
-  screens: Pick<ScreenRegistry, 'onlineLobby' | 'modeSelect'>;
   session: SessionView;
   /** Ranked without an account: the way to the account screen. Absent where accounts are off. */
   account?: Pick<AccountUi, 'open'>;
@@ -199,12 +198,48 @@ export function ratingLine(r: RatingRead): string | null {
 /** The Ranked search a rating belongs to (its start time); null while no Ranked search waits. */
 const rankedSearch = (v: OnlineView): number | null => (v.conn.policy.rated && v.conn.phase === 'waiting' ? v.conn.searchSince : null);
 
-/** Where a search started: the play screen (`m-sub`: Online card, weekly event) or the lobby (`m-online`). */
-export type OnlineStatusOrigin = 'play' | 'lobby';
+/** Where a search started: the play screen (`m-sub`: Online card, weekly event) or the lobby (`m-online`: host, join, a room link). */
+export type OnlineStatusOrigin = Extract<CardOrigin, 'play' | 'lobby'>;
+
+/**
+ * How the board opens (#1666). `play` and `lobby` start a search there: the origin is recorded and the card flies in.
+ * `again` starts the next search from the online end overlay (Ranked again, new room): the card flies in, and the origin of
+ * the search that led to the match stays, so Back still lands where that search began.
+ * `resume` shows the board again over its search (Settings closed, the menu reopened): it was in place, so no animation.
+ * `address` and `history` are a route restore. They keep the router's rule for every screen: a typed or reloaded address
+ * flies the card in, a Back/Forward step plays the quick return. Neither records an origin; after a reload Back lands in the lobby.
+ */
+export type OnlineStatusEntry = OnlineStatusOrigin | 'again' | 'resume' | 'address' | 'history';
+
+export interface StatusEntryDeps {
+  router: Pick<ScreenRouter, 'show'>;
+  render(): void;
+  /** `replay(el, quick)` on the board. */
+  replay(quick: boolean): void;
+}
+
+export interface StatusEntry {
+  open(how: OnlineStatusEntry): void;
+  /** The origin of the search being left; it is spent, so the next Back without a new start goes to the lobby. */
+  leave(): OnlineStatusOrigin;
+}
+
+/** The one way onto the status board: the origin and the animation rule live here, not at each open site. */
+export function createStatusEntry(d: StatusEntryDeps): StatusEntry {
+  let origin: OnlineStatusOrigin = 'lobby';
+  return {
+    open(how) {
+      if (how === 'play' || how === 'lobby') origin = how;
+      d.router.show(ONLINE_STATUS_DEF.id); d.render();
+      if (how !== 'resume') d.replay(how === 'history');
+    },
+    leave() { const from = origin; origin = 'lobby'; return from; },
+  };
+}
 
 export interface OnlineStatusHandle extends ScreenHandle {
-  /** Records where the next search starts; the local Back returns there. Unset, Back returns to the lobby. */
-  openFrom(origin: OnlineStatusOrigin): void;
+  /** Shows and renders the board; see `OnlineStatusEntry` for the origin and the animation of each way in. */
+  open(how: OnlineStatusEntry): void;
 }
 
 /** Board card in #cardwrap (#1623): waiting, connecting, "Match found" with both looks and the host's rules, and the errors. Reads `query.online`, writes nothing. */
@@ -298,15 +333,13 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   $('os-bot').addEventListener('click', () => ctx.actions.online.playBotWhileWaiting());
   $('os-start').addEventListener('click', () => ctx.actions.online.start());
   $('os-reload').addEventListener('click', () => location.reload());
-  let origin: OnlineStatusOrigin = 'lobby';
+  const entry = createStatusEntry({ router: ctx.router, render, replay: quick => replay(el, quick) });
   // Without an earlier history entry the app runs this handler; with one, Back pops to the screen the search started from.
   $('os-back').addEventListener('click', () => {
     spinner.stop();
     ctx.actions.online.leave();
     syncRating();
-    const from = origin; origin = 'lobby';
-    if (from === 'play') ctx.home.to('m-sub');
-    else { ctx.home.title(); ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true); }
+    ctx.home.back(entry.leave());
   });
-  return { el, def: ONLINE_STATUS_DEF, render, openFrom: next => { origin = next; } };
+  return { el, def: ONLINE_STATUS_DEF, render, open: entry.open };
 }

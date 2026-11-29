@@ -18,7 +18,7 @@ function cogVisible(phase: string, screen: string, containerVisible: boolean): b
     settings: { ...view, def: { id: 'm-settings' as const, group: 'menu' as const }, target: () => null, clear() {}, retarget() {}, show() {} },
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => containerVisible },
     menuEl: { classList: { contains: () => !containerVisible } } as unknown as HTMLElement, menuButton: {} as HTMLElement,
-    mainMenu: view, onlineStatus: view, renderScreen() {}, tournament: { ...view, host: { hidden: true }, show() {} }, onlinePause: view,
+    mainMenu: view, onlineStatus: { open() {} }, renderScreen() {}, tournament: { ...view, host: { hidden: true }, show() {} }, onlinePause: view,
     controls: { update }, pauseGame() {}, releaseInputs() {},
     doc: { getElementById: () => ({ textContent: '' }), body: { classList: { toggle() {} } } } as unknown as Document,
   });

@@ -6,6 +6,7 @@ import { replay } from '../ui/dom';
 import type { SettingsHandle } from '../ui/screens/settings';
 import type { ScreenHandle } from '../ui/screens/types';
 import type { TournamentOverlayHandle } from '../ui/screens/tournament-overlay';
+import type { OnlineStatusHandle } from '../ui/screens/online-status';
 import type { Menu } from './menu';
 import { createSettingsNavigation } from './navigation/settings-navigation';
 import { inMatch } from './in-match';
@@ -24,7 +25,7 @@ interface SettingsUiDeps {
   menuButton: HTMLElement;
   settings: SettingsHandle;
   mainMenu: ScreenHandle;
-  onlineStatus: ScreenHandle;
+  onlineStatus: Pick<OnlineStatusHandle, 'open'>;
   renderScreen(screen: ScreenId): void;
   tournament: TournamentOverlayHandle;
   onlinePause: ScreenHandle;
@@ -74,7 +75,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
       else if (s.match.phase === 'menu') {
         if (!s.profile) { d.menu.openMenu('start'); return; }
         d.menu.showContainer();
-        if (s.online.conn.phase !== 'idle') { d.router.show('m-online-status'); d.onlineStatus.render(); }
+        if (s.online.conn.phase !== 'idle') d.onlineStatus.open('resume');
         else { d.router.show('m-step1'); d.mainMenu.render(); title(); }
       } else if (s.match.phase === 'tourney') {
         d.menu.closeMenu(); d.menuButton.classList.add('hidden'); d.router.show('tour'); d.tournament.render();

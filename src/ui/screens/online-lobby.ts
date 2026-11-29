@@ -4,7 +4,7 @@ import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { DEUCE_MARGIN } from '../../config/constants';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
-import { $, replay } from '../dom';
+import { $ } from '../dom';
 import { renderChipLabel, chips, type ChipOption } from '../components/chips';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
@@ -112,7 +112,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const sync = (): void => { code.value = normalizeCode(code.value); join.disabled = !isCompleteCode(code.value); };
   code.addEventListener('input', sync);
   code.addEventListener('keydown', e => { if (e.key === 'Enter' && !join.disabled) join.click(); });
-  const showStatus = (): void => { ctx.screens.onlineStatus.openFrom('lobby'); ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
+  const showStatus = (): void => ctx.screens.onlineStatus.open('lobby');
   $('ol-create').addEventListener('click', () => {
     ctx.actions.online.host({ ...rules, custom: { ...custom } });
     showStatus();
