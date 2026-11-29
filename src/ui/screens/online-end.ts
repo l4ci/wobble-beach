@@ -173,7 +173,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     const roomLabel = t(m.playlist && ctx.query.online.playlist && m.playlist.weekId !== ctx.query.online.playlist.weekId ? 'event.playNew' : 'online.end.newRoom');
     if (newRoom.textContent !== roomLabel) newRoom.textContent = roomLabel;
   }
-  const showStatus = (): void => ctx.screens.onlineStatus.open('lobby');
+  const showStatus = (): void => ctx.screens.onlineStatus.open('again');
   rematch.addEventListener('click', () => {
     const m = model();
     if (!confirmed(m)) { render(); return; }

@@ -15,6 +15,7 @@ describe('online status open entry (#1666)', () => {
   it.each<[OnlineStatusEntry, string[]]>([
     ['play', ['show:m-online-status', 'render', 'replay:full']],
     ['lobby', ['show:m-online-status', 'render', 'replay:full']],
+    ['again', ['show:m-online-status', 'render', 'replay:full']],
     ['resume', ['show:m-online-status', 'render']],
     ['address', ['show:m-online-status', 'render', 'replay:full']],
     ['history', ['show:m-online-status', 'render', 'replay:quick']],
@@ -34,8 +35,17 @@ describe('online status open entry (#1666)', () => {
   it('a return to the search in progress keeps its origin', () => {
     const { entry } = fake();
     entry.open('play');
-    for (const how of ['resume', 'address', 'history'] as const) entry.open(how);
+    for (const how of ['again', 'resume', 'address', 'history'] as const) entry.open(how);
     expect(entry.leave()).toBe('play');
+  });
+
+  it.each<'play' | 'lobby'>(['play', 'lobby'])('a search from %s, its match, then Ranked again or a new room: Back still lands on %s', from => {
+    const { entry, log } = fake();
+    entry.open(from);
+    log.length = 0;
+    entry.open('again');
+    expect(log).toEqual(['show:m-online-status', 'render', 'replay:full']);
+    expect(entry.leave()).toBe(from);
   });
 
   it('without a recorded start (a reload onto the board) Back lands in the lobby', () => {

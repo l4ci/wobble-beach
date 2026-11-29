@@ -1,4 +1,5 @@
 import { eventForWeek, isEventPlaylist, sameEventPlaylist, weeklyEventAt, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import type { OnlineStatusOrigin } from '../ui/screens/online-status';
 import { eventRuleInputs } from '../config/weekly-event';
 import type { RuleInputs } from '../config/rules';
 import type { Session } from '../game/state';
@@ -18,7 +19,8 @@ export function createWeeklyEventPorts(d: {
   online: EventActions;
   startMatch(): void;
   openEvent(): void;
-  openOnline(): void;
+  /** Opens the status board for an event search; the event card sits on the play screen, so both pass `play` (#1666). */
+  openOnline(from: OnlineStatusOrigin): void;
 }) {
   let supported: WeeklyEventDescriptor | null = null;
   function current(event: EventPlaylist): WeeklyEventDescriptor | null {
@@ -51,13 +53,13 @@ export function createWeeklyEventPorts(d: {
     quick(event) {
       const active = onlineEvent(event);
       if (!active) return;
-      d.openOnline();
+      d.openOnline('play');
       d.online.quick(active);
     },
     host(event) {
       const active = onlineEvent(event);
       if (!active) return;
-      d.openOnline();
+      d.openOnline('play');
       d.online.host(eventRuleInputs(active, 'online'), active);
     },
   };

@@ -203,11 +203,13 @@ export type OnlineStatusOrigin = Extract<CardOrigin, 'play' | 'lobby'>;
 
 /**
  * How the board opens (#1666). `play` and `lobby` start a search there: the origin is recorded and the card flies in.
+ * `again` starts the next search from the online end overlay (Ranked again, new room): the card flies in, and the origin of
+ * the search that led to the match stays, so Back still lands where that search began.
  * `resume` shows the board again over its search (Settings closed, the menu reopened): it was in place, so no animation.
  * `address` and `history` are a route restore. They keep the router's rule for every screen: a typed or reloaded address
  * flies the card in, a Back/Forward step plays the quick return. Neither records an origin; after a reload Back lands in the lobby.
  */
-export type OnlineStatusEntry = OnlineStatusOrigin | 'resume' | 'address' | 'history';
+export type OnlineStatusEntry = OnlineStatusOrigin | 'again' | 'resume' | 'address' | 'history';
 
 export interface StatusEntryDeps {
   router: Pick<ScreenRouter, 'show'>;

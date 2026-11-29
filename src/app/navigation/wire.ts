@@ -7,7 +7,9 @@ import { takeAccountLinks } from '../account-service';
 import { isSameRoom, leavesRoomOnNavigation } from '../match-phase';
 import { onlineView } from '../../game/online-match';
 import { mountNavigationLeave } from '../../ui/components/navigation-leave';
-import { roomFromSearch } from '../../ui/screens/online-status';
+import { roomFromSearch, type OnlineStatusHandle } from '../../ui/screens/online-status';
+import type { Session } from '../../game/state';
+import type { Menu } from '../menu';
 import { $, replay } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
 import { historyBackSelector } from '../../config/screens';
@@ -196,9 +198,7 @@ function applyDestination(h: NavigationContext, url: URL, intakeSource: Navigati
   const code = roomFromSearch(url.search), conn = onlineView(S).conn;
   const sameRoom = isSameRoom(code, conn);
   if (code && source === 'initial' && !sameRoom) {
-    dest.offeredRoom = null;
-    // A room link joins from the lobby's side: Back without a history entry lands there.
-    h.onlineStatus.open('lobby'); h.uiCtx.actions.online.join(code, true);
+    joinRoomLink({ dest, onlineStatus: h.onlineStatus, join: h.uiCtx.actions.online.join }, code);
     return;
   }
   const path = url.hash.replace(/^#/, '');
@@ -265,6 +265,19 @@ function onBackClick(h: NavigationContext, event: MouseEvent, backButtons: strin
   navigation.back(() => { dest.discardRoomOnBack = false; button.click(); }, parent);
 }
 
+/** A room link on first load joins from the lobby's side: Back without a history entry lands in the lobby (#1666). */
+export function joinRoomLink(d: { dest: Pick<DestinationState, 'offeredRoom'>; onlineStatus: Pick<OnlineStatusHandle, 'open'>; join(code: string, viaLink: boolean): void }, code: string): void {
+  d.dest.offeredRoom = null;
+  d.onlineStatus.open('lobby'); d.join(code, true);
+}
+
+/** Where a shared-replay link hands back: the pause menu before a live departure, the board over a search in progress (`resume`: its origin stays), else the start menu. */
+export function showAfterReplayLink(d: { session: Session; leaves: boolean; menu: Pick<Menu, 'openMenu' | 'showContainer'>; onlineStatus: Pick<OnlineStatusHandle, 'open'> }): void {
+  if (d.leaves) d.menu.openMenu('pause');
+  else if (onlineView(d.session).conn.phase !== 'idle' && !d.session.online.runner) { d.menu.showContainer(); d.onlineStatus.open('resume'); }
+  else d.menu.openMenu('start');
+}
+
 function createReplayLinks(h: NavigationContext): ReturnType<typeof bindReplayLinks> {
   const { S, replayService } = h.core.host;
   const destination = (): URL => { const url = new URL(location.href); url.hash = '/replays/view'; return url; };
@@ -276,11 +289,7 @@ function createReplayLinks(h: NavigationContext): ReturnType<typeof bindReplayLi
       h.dest.pendingSharedReplay = doc;
       history.replaceState(history.state, '', destination()); h.navigation.intake();
     },
-    router: { show: () => {
-      if (h.routes.requiresLeave(destination())) h.menu.openMenu('pause');
-      else if (onlineView(S).conn.phase !== 'idle' && !S.online.runner) { h.menu.showContainer(); h.onlineStatus.open('resume'); }
-      else h.menu.openMenu('start');
-    } },
+    router: { show: () => showAfterReplayLink({ session: S, leaves: h.routes.requiresLeave(destination()), menu: h.menu, onlineStatus: h.onlineStatus }) },
     notify: key => toast(t(key)),
   });
 }

@@ -118,7 +118,7 @@ describe('mountOnlineEnd: Nochmal Ranked (#1425)', () => {
     const { rematch, click, calls } = mount({ signedIn: true });
     expect(rematch).toMatchObject({ textContent: 'Nochmal Ranked', disabled: false, hidden: false });
     click();
-    expect(calls).toEqual(['leave', 'exitToMenu', 'ranked', 'status.open:lobby']);
+    expect(calls).toEqual(['leave', 'exitToMenu', 'ranked', 'status.open:again']);
   });
   it.each([
     ['signed out', { signedIn: false }, 'ok'],

@@ -106,3 +106,27 @@ it('marks the online pause card and measures the corner note so the card can end
   ui.update();
   expect(toggle).toHaveBeenLastCalledWith('pause-online-note', false);
 });
+
+it('Settings yields to the search in progress: the board opens as `resume`, so the search keeps its origin (#1666)', () => {
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  app.session.profile = {} as NonNullable<typeof app.session.profile>; app.session.match.phase = 'menu';
+  (app.session.online.conn as { phase: string }).phase = 'waiting';
+  const router = new ScreenRouter();
+  const hosts = Object.fromEntries(['m-settings', 'm-step1'].map(id => [id, { hidden: id !== 'm-settings' }]));
+  for (const [id, host] of Object.entries(hosts)) router.register({ id: id as ScreenId, group: 'menu' }, host);
+  let token: SettingsReturnTarget | null = { kind: 'screen', screen: 'm-step1', profileIdentity: {} };
+  const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
+    target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show() {} };
+  const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
+  const open = vi.fn();
+  const ui = createSettingsUi({ app, router, home: { title() {} }, settings,
+    menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
+    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: { open }, renderScreen() {},
+    tournament: { ...screen, host: { hidden: true }, show() {} }, onlinePause: screen,
+    controls: { update() {} }, pauseGame() {}, releaseInputs() {},
+    doc: { getElementById: () => ({ textContent: '' }) } as unknown as Document,
+  });
+  ui.syncLifecycle();
+  expect(token).toBeNull();
+  expect(open).toHaveBeenCalledExactlyOnceWith('resume');
+});
