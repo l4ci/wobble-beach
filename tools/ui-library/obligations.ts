@@ -230,6 +230,9 @@ export const obligations: readonly Obligation[] = [
   at(`${U}quests.ts`, 'state:QuestsFrom.pause', 'quest pause origin', ['open', 'closed'], ['quests-pause']),
   at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
   at(`${C}toast.ts`, 'control:create:button@mountQueue', 'dismiss a notification', ['text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'three-stacked', 'queue-draining', 'dismissed'], ['feedback-toast']),
+  // #1715: a toast that reports no gain shows a notice mark; gain toasts show the icon of the thing (one state each in feedback-toast).
+  at(`${C}toast.ts`, 'state:NoticeIconId.mark:info', 'plain notice mark', ['text-toast'], ['feedback-toast']),
+  at(`${C}toast.ts`, 'state:NoticeIconId.mark:warning', 'warning notice mark', ['warning-toast', 'needs-connection-toast'], ['feedback-toast']),
   ...['ui-module', 'control:button#weekly-event-toggle', 'control:button#weekly-event-close', 'control:button#weekly-event-bot', 'control:button#weekly-event-quick', 'control:button#weekly-event-host', 'control:button#weekly-event-retry'].map(id => at(`${C}weekly-event-entry.ts`, id, 'weekly event admission', ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'], ['weekly-event-supported', 'weekly-event-unsupported', 'weekly-event-probing', 'weekly-event-error', 'weekly-event-compound', 'weekly-event-boundary', 'weekly-event-no-profile', 'weekly-event-purist', 'weekly-event-mismatch'])),
 
   at(`${U}online-status.ts`, 'ui-module', 'online status module', ['idle', 'event-search', 'event-no-opponent', 'event-found'], ['online-status-phases', 'online-event-status']),
@@ -499,6 +502,7 @@ export const obligations: readonly Obligation[] = [
   at('src/data/economy.ts', 'registry:ACH_TIER_GOLD.*computed', 'achievement tier gold', ['row-claimable', 'tier-gold'], ['stats-achievement-claim']),
   at('src/data/economy.ts', 'registry:ACH_UNPAID.goldearned', 'unpaid achievement', ['unpaid'], ['stats-achievement-claim']),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'achievement claim badge', ['claims-open', 'claims-none'], ['home-ach-claims', 'home-ach-claims-none']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'home badge colours (#1680)', ['quests-gold', 'quests-red', 'quests-check', 'quests-saving', 'achievements-gold'], ['home-menu-badges']),
   at(`${C}achievement-icons.ts`, 'ui-module', 'achievement glyphs', [...ACHIEVEMENTS], ['registry-achievements']),
   at(`${U}stats.ts`, 'state:StatsTab.stats', 'stats tab', ['stats'], ['stats-stats']),
   at(`${U}stats.ts`, 'state:StatsTab.ach', 'stats tab', ['achievements'], ['stats-achievements']),

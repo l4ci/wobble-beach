@@ -2,7 +2,7 @@ import { decl } from './quests.decl';
 export { order } from './quests.decl';
 import { t } from '../../../src/i18n';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
-import type { FixtureContext, LibraryCase } from '../types';
+import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { QuestEvent } from '../../../src/ui/contracts/quests';
 import { screenModel, demoProfile } from '../screen-fixture';
 import { click } from '../acts';
@@ -42,7 +42,7 @@ function countdownLabel(phase: string): string {
 }
 
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
-  const [{ mountQuestPanel }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
+  const [{ mountQuestPanel }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', openClaims: phase === 'home-badges', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
   // #1346 slice 4: the server pays this profile's quests and cannot be reached; the screen only reads the mode.
   if (phase === 'claim-offline') ctx.economy = { shown: () => null, mode: () => 'offline' };
@@ -60,26 +60,30 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   if (phase === 'home-long-name' && ctx.session.profile) ctx.session.profile.name = 'Alexandria von Volleyballstrand';
   const state = board('p-ada');
   const profileStates = new Map<string, QuestState>([['p-ada', state]]);
-  for (const p of [state.daily, state.weekly]) {
-    for (const q of p.quests) {
-      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['claimable', 'claim-offline', 'complete-pending', 'credited', 'home-all-done', 'home-pending', 'help-completed'].includes(phase) ? q.target : 0;
-      // A claimable quest (#1408) is finished without a receipt; every other finished fixture row is paid.
-      if (q.progress === q.target && phase !== 'claimable' && phase !== 'claim-offline') {
-        q.receipt = `quest:${q.id}`;
+  const seed = (): void => {
+    for (const p of [state.daily, state.weekly]) {
+      for (const q of p.quests) {
+        q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['claimable', 'claim-offline', 'complete-pending', 'credited', 'home-all-done', 'home-pending', 'help-completed'].includes(phase) ? q.target : 0;
+        // A claimable quest (#1408) is finished without a receipt; every other finished fixture row is paid.
+        delete q.receipt;
+        if (q.progress === q.target && phase !== 'claimable' && phase !== 'claim-offline') {
+          q.receipt = `quest:${q.id}`;
+        }
       }
     }
-  }
-  if (phase === 'home-claims') {
-    // Two finished quests wait for their claim and one is paid: the badge counts the two claims, not the five open quests.
-    for (const quest of [state.daily.quests[0], state.weekly.quests[0], state.daily.quests[1]]) quest.progress = quest.target;
-    state.daily.quests[1].receipt = `quest:${state.daily.quests[1].id}`;
-  }
-  if (phase === 'home-badge') {
-    for (const quest of [state.daily.quests[0], state.weekly.quests[0]]) {
-      quest.progress = quest.target;
-      quest.receipt = `quest:${quest.id}`;
+    if (phase === 'home-claims') {
+      // Two finished quests wait for their claim and one is paid: the badge counts the two claims, not the five open quests.
+      for (const quest of [state.daily.quests[0], state.weekly.quests[0], state.daily.quests[1]]) quest.progress = quest.target;
+      state.daily.quests[1].receipt = `quest:${state.daily.quests[1].id}`;
     }
-  }
+    if (phase === 'home-badge') {
+      for (const quest of [state.daily.quests[0], state.weekly.quests[0]]) {
+        quest.progress = quest.target;
+        quest.receipt = `quest:${quest.id}`;
+      }
+    }
+  };
+  seed();
   if (isEventPhase(phase)) {
     state.zone = 'America/Los_Angeles';
     const row = eventQuest();
@@ -148,7 +152,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
       const quest = [...current.daily.quests, ...current.weekly.quests].find(q => q.id === instanceId);
       if (!quest || quest.receipt || quest.progress < quest.target) return 0;
       quest.receipt = `quest:${quest.id}`;
-      listeners.forEach(listener => listener({ kind: 'credit', profileId: id, gold: quest.gold, instanceIds: [quest.id] }));
+      listeners.forEach(listener => listener({ kind: 'credit', profileId: id, gold: quest.gold, instanceIds: [quest.id], typeIds: [quest.typeId] }));
       return quest.gold;
     },
   };
@@ -166,8 +170,15 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     status = 'saved';
     listeners.forEach(listener => listener());
   });
+  // #1680: the badge atom puts the home entry into one colour state before its state frame reads it.
+  document.addEventListener('quest-fixture-badge', event => {
+    phase = (event as CustomEvent<string>).detail;
+    seed();
+    status = phase === 'home-pending' ? 'saving' : 'saved';
+    listeners.forEach(listener => listener());
+  });
   document.addEventListener('quest-fixture-credit', () => {
-    listeners.forEach(listener => listener({ kind: 'credit', profileId: 'p-ada', gold: 5, instanceIds: ['fixture-credit'] }));
+    listeners.forEach(listener => listener({ kind: 'credit', profileId: 'p-ada', gold: 5, instanceIds: ['fixture-credit'], typeIds: ['D02'] }));
   });
   document.addEventListener('quest-fixture-purist', () => {
     ctx.session.purist = true;
@@ -259,6 +270,16 @@ export const questCases: LibraryCase[] = [
     mount: fixture => mount(fixture, 'daily', `home-${state}`, false, 'home'),
   })),
 
+  {
+    ...decl('home-menu-badges'), title: 'Home · quest and achievement badges by colour', group: 'Feedback', presentation: 'atom', cellHeight: 110,
+    sources: [{ file: 'src/ui/screens/main-menu.ts', symbol: 'renderQuests / renderAchClaims' }, { file: 'src/styles/quests.css', symbol: '#m-quests-badge / #m-ach1-badge' }], owners: ['m-step1'],
+    description: 'The real home entries, one state per frame (#1680): gold counts gold to collect, red counts open quests when nothing is collectable, the green check shows all quests paid, yellow marks quests still saving.', capabilities: NOTE,
+    expectations: [...([['quests-gold', 'home-claims', '2'], ['quests-red', 'home-badge', '6'], ['quests-check', 'home-all-done', ''], ['quests-saving', 'home-pending', '']] as const).map(([state, phase, text]) => ({
+      state, selector: `#m-quests-badge${state === 'quests-gold' ? '.gold' : state === 'quests-red' ? ':not([class])' : state === 'quests-check' ? '.done:has(svg.quest-check)' : '.saving:has(svg.quest-saving)'}`, ...(text ? { text } : {}),
+      act: () => { document.dispatchEvent(new CustomEvent('quest-fixture-badge', { detail: phase })); },
+    } satisfies StateExpectation)), { state: 'achievements-gold', selector: '#m-ach1-badge.gold:not([hidden])', text: '16' }],
+    mount: fixture => mount(fixture, 'daily', 'home-badges', false, 'home'),
+  },
   { ...decl('quests-home'), title: 'Quests · bottom-bar entry', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, capabilities: NOTE, expectations: [{ state: 'entry', selector: '#m-quests:not([hidden])' }], mount: fixture => mount(fixture, 'daily', 'in-progress', false, 'home') },
   { ...decl('quests-pause'), title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#m-quests-screen:not([hidden]) .quest-durable', act: () => click('#p-quests') }, { state: 'period-tabs', selector: '#m-quests-screen .tabrow[role=tablist]' }, { state: 'corner-close', selector: '#m-quests-screen > #quest-close.pclose' }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#m-quests-screen:not([hidden])', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
   ...QUEST_MATRIX.map(({ id, period, phase, size }): LibraryCase => ({

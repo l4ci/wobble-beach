@@ -5,7 +5,7 @@ import { compareRelease, releaseOf } from '../data/releases';
 import type { Profile, ProfileStats } from '../config/types';
 import { cosmeticSetById, type CosmeticSet } from '../data/cosmetic-sets';
 import { setOffer, type SetOffer } from './cosmetic-sets';
-import { categoryOfSlot, type CosmeticCategory } from './categories';
+import { categoryOfItem as categoryOf, type CosmeticCategory } from './categories';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
 
@@ -75,7 +75,6 @@ export function setsShop(owned: readonly string[], seasons: readonly SeasonId[] 
 /** Shop tabs besides Featured: the wardrobe categories in wardrobe order (head shapes sit under hair). */
 export const SHOP_CATEGORIES: readonly CosmeticCategory[] = ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 
-const categoryOf = (item: CosmeticItem): CosmeticCategory => 'kind' in item ? item.kind : categoryOfSlot(item.slot);
 const seasonal = (item: CosmeticItem): boolean => 'season' in item && item.season !== undefined;
 
 /** Everything the shop sells today: paid colours, then `shopItems`. */

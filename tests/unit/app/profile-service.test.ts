@@ -64,7 +64,7 @@ const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], 
 /** Achievement toasts of one achievement: icon alone is ambiguous (wardrobe and sets share the hat), so match the name in the sub line too. */
 const achToasts = (id: string) => {
   const a = ACH.find(x => x.id === id)!;
-  return vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === a.ic && c.sub?.startsWith(`${a.name} · `) ? [c] : []);
+  return vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && 'gain' in c && c.gain === a.ic && c.sub?.startsWith(`${a.name} · `) ? [c] : []);
 };
 /** Lets the 600 ms toast timers run. */
 const afterToasts = () => vi.advanceTimersByTimeAsync(700);
@@ -188,7 +188,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     await afterToasts();
     const calls = vi.mocked(toast).mock.calls.map(c => c[0]);
     expect(calls.length).toBeGreaterThan(0);
-    expect(calls[0]).toMatchObject({ ic: expect.any(String), title: expect.any(String), sub: expect.stringContaining('·') });
+    expect(calls[0]).toMatchObject({ gain: expect.any(String), title: expect.any(String), sub: expect.stringContaining('·') });
     expect(calls.some(c => typeof c === 'object' && 'sub' in c && String(c.sub).includes('1'))).toBe(true);
 
     // profile list saved, settings round-trip through the same repository
@@ -241,7 +241,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     await afterToasts();
     const granted = achToasts('wardrobe');
     expect(granted).toHaveLength(1);
-    expect(granted[0]).toMatchObject({ ic: bought[0].ic, title: bought[0].title, sub: bought[0].sub });
+    expect(granted[0]).toMatchObject({ gain: bought[0].gain, title: bought[0].title, sub: bought[0].sub });
   });
 
   describe('1282 buying and wearing a cosmetic set through the service', () => {
@@ -268,7 +268,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
       const sets = achToasts('sets');
       expect(sets).toHaveLength(1);   // the snapshot before the purchase saw no complete set
       expect(sets[0]).toMatchObject({ title: ACH.find(a => a.id === 'sets')!.tiers[0]![1] });
-      expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ ic: 'mark:shopping', title: t('screens.shop.toastBought'), sub: t(cosmeticSetKey('santa')) }));
+      expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ gain: 'achievement:hat', title: t('screens.shop.toastBought'), sub: t(cosmeticSetKey('santa')) }));
       expect(profileService.recentUnlocks.ids(p.id)).toContain('sets');
     });
 
@@ -278,7 +278,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
       expect(buySet('santa')).toBe(false);
       expect(S.stats[p.id].gold).toBe(10);
       expect(p.inventory).toEqual(before);
-      expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ ic: 'mark:warning', title: t('screens.shop.toastShort'), sub: t(cosmeticSetKey('santa')) }));
+      expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ notice: 'mark:warning', title: t('screens.shop.toastShort'), sub: t(cosmeticSetKey('santa')) }));
       vi.setSystemTime(new Date(2026, 10, 15));   // November: Santa is not on sale
       S.stats[p.id].gold = 100000;
       expect(buySet('santa')).toBe(false);
@@ -574,7 +574,7 @@ describe('Level-Aufstieg (#73 AC-4): die Belohnungskarte ist die einzige Ankünd
     const [award] = S.lastAwards.filter(a => a !== null);
     expect(award!.xpBefore).toBe(99);
     expect(award!.xpAfter).toBeGreaterThanOrEqual(100);
-    expect(vi.mocked(toast).mock.calls.map(c => c[0]).some(m => typeof m === 'object' && m.ic === 'achievement:star')).toBe(false);
+    expect(vi.mocked(toast).mock.calls.map(c => c[0]).some(m => typeof m === 'object' && 'gain' in m && m.gain === 'achievement:star')).toBe(false);
   });
 });
 
@@ -646,7 +646,10 @@ describe('profile write protocol (save count and order via the service interface
     S.stats[p.id].gold = 160; S.stats[p.id].goldEarned = S.stats[p.id].gold;
     equipItem('color:Gold');
     expect(S.profile!.color).toBe('Blau');
+    vi.mocked(toast).mockClear();
     expect(buyItem('color:Pink')).toBe(true);
+    // #1715: the purchase toast shows the icon of the item's category, here the colour palette.
+    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ gain: 'cosmetic:palette', title: t('screens.shop.toastBought') }));
     expect(S.stats[p.id].gold).toBe(40);
     expect(S.profile).toMatchObject({ color: 'Pink' });
     expect(S.profile!.inventory).toContain('color:Pink');
@@ -765,7 +768,10 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
   });
   it('buyItem wirft nicht bei zu wenig Gold oder Besitz, sondern meldet false ohne Änderung', () => {
     const p = setup();
+    vi.mocked(toast).mockClear();
     expect(buyItem('cap:rot')).toBe(true);
+    // #1715: a bought cap shows the head-top category icon, not a generic shopping mark.
+    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ gain: 'cosmetic:cap', title: t('screens.shop.toastBought') }));
     expect(buyItem('cap:rot')).toBe(false);   // schon besessen
     const other = ITEMS.find(i => i.price > 0 && !p.inventory.includes(i.id))!;
     S.stats[p.id].gold = 0;
@@ -1306,7 +1312,7 @@ describe('1406 achievement claim through the profile service', () => {
     expect(profileActions.claimAchievement('wins')).toBe(70);
     expect(S.stats[p.id]).toMatchObject({ gold: 170, goldEarned: 170, achClaims: { wins: 2 } });
     expect(await repo.loadStats(p.id)).toMatchObject({ gold: 170, achClaims: { wins: 2 } });
-    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ ic: 'achievement:medal', title: t('screens.ach.claimedTitle', { gold: 70 }) }));
+    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ gain: 'achievement:medal', title: t('screens.ach.claimedTitle', { gold: 70 }) }));
     expect(profileActions.claimAchievement('wins')).toBe(0);
     expect(S.stats[p.id].gold).toBe(170);
   });
@@ -1327,7 +1333,7 @@ describe('1406 achievement claim through the profile service', () => {
     const p = claimer(0, 0);   // the unlock path is the shared announceUnlocks; a hidden secret drives it
     profileService.secret('sun', 10);
     await afterToasts();
-    const sun = () => vi.mocked(toast).mock.calls.map(([c]) => c).filter(c => typeof c !== 'string' && c.ic === ACH.find(a => a.id === 'sun')!.ic);
+    const sun = () => vi.mocked(toast).mock.calls.map(([c]) => c).filter(c => typeof c !== 'string' && 'gain' in c && c.gain === ACH.find(a => a.id === 'sun')!.ic);
     expect(sun().at(-1)).toMatchObject({ note: t('screens.ach.rewardReady', { gold: 50 }) });
     vi.mocked(toast).mockClear();
     S.purist = true;

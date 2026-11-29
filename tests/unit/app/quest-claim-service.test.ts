@@ -61,7 +61,7 @@ describe('quest claim service (#1408)', () => {
     expect(q.progress).toBe(20);
     expect(q.receipt).toBeUndefined();
     expect(f.persisted.p!.gold).toBe(100);
-    expect(f.events).toEqual([{ kind: 'ready', profileId: 'p', gold: 5, instanceIds: [f.id] }]);
+    expect(f.events).toEqual([{ kind: 'ready', profileId: 'p', gold: 5, instanceIds: [f.id], typeIds: ['D02'] }]);
   });
 
   it('pays the claim once, durably, and confirms it', async () => {
@@ -71,7 +71,7 @@ describe('quest claim service (#1408)', () => {
     expect(f.persisted.p!.gold).toBe(105);
     expect(f.persisted.p!.goldEarned).toBe(5);
     expect((f.persisted.p!.quests as QuestState).daily.quests[0]!.receipt).toBe(`quest:${f.id}`);
-    expect(f.events.at(-1)).toEqual({ kind: 'credit', profileId: 'p', gold: 5, instanceIds: [f.id] });
+    expect(f.events.at(-1)).toEqual({ kind: 'credit', profileId: 'p', gold: 5, instanceIds: [f.id], typeIds: ['D02'] });
     expect(await f.service.claim('p', f.id)).toBe(0);
     expect(f.persisted.p!.gold).toBe(105);
   });
@@ -96,7 +96,7 @@ describe('quest claim service (#1408)', () => {
     expect(f.events.some(e => e.kind === 'credit')).toBe(false);
     await f.service.retry('p');
     expect(f.persisted.p!.gold).toBe(105);
-    expect(f.events.filter(e => e.kind === 'credit')).toEqual([{ kind: 'credit', profileId: 'p', gold: 5, instanceIds: [f.id] }]);
+    expect(f.events.filter(e => e.kind === 'credit')).toEqual([{ kind: 'credit', profileId: 'p', gold: 5, instanceIds: [f.id], typeIds: ['D02'] }]);
     expect(await f.service.claim('p', f.id)).toBe(0);
   });
 
