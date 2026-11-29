@@ -961,3 +961,21 @@ describe('migration 035 (reconciliation report baselines, #1513)', () => {
     expect((await one(pool, 'SELECT count(*)::int AS n FROM economy_report_baselines')).n).toBe(0);
   });
 });
+
+describe('migration 040 (devices created_at index, #1658)', () => {
+  it('only adds an index on devices(created_at): device rows stay, and a second run applies nothing', async () => {
+    const files = await realFiles();
+    expect(files).toContain('040_devices_created_at_index.sql');
+    const pool = await schemas.fresh();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo(files[files.indexOf('040_devices_created_at_index.sql') - 1]!);
+    await pool.query("INSERT INTO devices(secret_hash, created_at) VALUES('d1', '2026-11-02T08:00:00Z')");
+
+    expect(await upTo('040_devices_created_at_index.sql')).toEqual(['040_devices_created_at_index.sql']);
+    const index = await one(pool, "SELECT indexdef FROM pg_indexes WHERE schemaname=current_schema() AND tablename='devices' AND indexname='devices_created_at_idx'");
+    expect(index?.indexdef).toMatch(/USING btree \(created_at\)$/);
+    expect(await one(pool, "SELECT secret_hash, created_at FROM devices")).toEqual({ secret_hash: 'd1', created_at: new Date('2026-11-02T08:00:00Z') });
+    expect(await upTo('040_devices_created_at_index.sql')).toEqual([]);
+    expect(await migrate(pool)).toEqual(files.slice(files.indexOf('040_devices_created_at_index.sql') + 1));
+  });
+});

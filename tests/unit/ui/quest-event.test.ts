@@ -5,6 +5,8 @@ import { calendarAt } from '../../../src/profile/quest-calendar';
 import { questClaimCount, questLineRow, questOpenCount, questsAllCredited } from '../../../src/ui/components/quests';
 import { questHelpWhat, questParamName } from '../../../src/ui/components/quest-help';
 
+// One feature file, not the per-component quest suites (#1662): the W15 text, help and event-end cases share the event
+// clock below and cross the quest list and the quest help; split by component, each suite would copy it.
 // The event of UTC week 2026-11-23 (Jupiter) ends Monday 2026-11-30 00:00 UTC.
 const EVENT_END = Date.UTC(2026, 10, 30);
 const w15 = (extra: Partial<QuestInstance> = {}): QuestInstance =>
