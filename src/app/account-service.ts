@@ -22,10 +22,6 @@ export function takeReplayLink(page: Pick<Location, 'href'>, history: Pick<Histo
   history.replaceState(history.state ?? null, '', `${url.pathname}${url.search}${url.hash}`);
   return token;
 }
-export function takeAccountToken(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'> & Partial<Pick<History, 'state'>>): string | null {
-
-  return takeAccountLinks(page, history).login;
-}
 
 /** True when a save reply says the server owns the economy: the save choice then says guest gold and items are not imported. */
 export function guestImportNoteOf(reply: unknown): boolean {

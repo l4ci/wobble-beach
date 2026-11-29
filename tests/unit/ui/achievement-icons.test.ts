@@ -1,5 +1,5 @@
 import { ACH_STAR } from '../../../src/ui/components/achievement-icons';
-import { glyphs as markGlyphs } from '../../../src/ui/components/mark-glyphs';
+import { glyphs as markGlyphs } from '../../../src/render/icons/mark-registry';
 import { describe, expect, it } from 'vitest';
 import { ACH } from '../../../src/data/achievements';
 import { achievementGlyph } from '../../../src/ui/components/achievement-icons';

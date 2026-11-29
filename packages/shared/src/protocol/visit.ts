@@ -9,7 +9,6 @@ export const VISIT_MODES = ['solo', '2p', 'bots', 'tournament', 'online'] as con
 export const VISIT_MAX_EVENTS_PER_MESSAGE = 8;
 /** Highest `seq` the server accepts for one visit. */
 export const VISIT_MAX_SEQ = 200;
-export const VISIT_MAX_HOST = 253;
 export const VISIT_MAX_PATH = 200;
 /** Longest path the guard accepts on the wire; the server shortens it to `VISIT_MAX_PATH` after dropping query and fragment. */
 export const VISIT_MAX_WIRE_PATH = 512;
