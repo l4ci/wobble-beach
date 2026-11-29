@@ -350,8 +350,11 @@ const setupCases: LibraryCase[] = [
      [
       { state: 'input-conflict', selector: '#m-input-conflict:not([hidden])', also: '#m-input-conflict .ic svg' }, { state: 'play-disabled', selector: '#m-play:disabled' },
     ]),
-  setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows.', { mode: 'tournament' },
-    [{ state: 'tournament-match', selector: '#m-vs' }], ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
+  setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows. In a run that started with Custom rules (#1667) the step shows the run\'s copy of the seven rules, locked, never Sets and Tempo from the settings.', { mode: 'tournament' },
+    [{ state: 'tournament-match', selector: '#m-vs' },
+      { state: 'custom-run-locked', selector: '#cu-points [role=combobox]:disabled', text: () => t('menu.setup.to', { n: 21 }), also: '#l-cu-points .lockmark svg', absent: '#r-sets:not([style*="none"])',
+        act: () => { const api = setupApi(), s = api.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.55 }); Object.assign(s, { setsMode: 3, turbo: true }); s.custom.on = false; api.render(); } }],
+    ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two-option rules stay chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
       { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]' },
@@ -385,9 +388,17 @@ const tourSetup = async (fixture: FixtureContext): Promise<void> => {
   const handle = mountTournamentSetup(cardRoot(), model.ctx);
   model.ctx.router.register(handle.def, handle.el);
   model.ctx.router.show('m-tour');
+  // As in the game: a pick saves and redraws the owning screen (the rules popup's controls too).
+  const { configureChips } = await import('../../../src/ui/components/chips');
+  configureChips({ afterPick: () => { model.ctx.actions.saveSettings(); handle.render(); } });
   handle.render();
   window.__wbSetup = { ctx: model.ctx, render: () => handle.render() };
 };
+/** Custom on with two changed rules (points 21, Moon gravity), as the solo setup left them. */
+const customTour = (points = 21): void => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points, gravity: 0.55 }); api.render(); };
+const openRules = (): void => { if (document.getElementById('t-rules-pop')!.hidden) click('#t-rules-edit'); };
+/** The language with the longest rule labels and popup texts (measured over the 8 languages, #1667 T2). */
+const LONG_LOCALE = 'fr';
 const tournamentCases: LibraryCase[] = [{
   ...decl('tournament-setup'), title: 'Tournament setup · board, players and dropdowns', group: 'Screens',
   description: `Two, four and eight players, long names and open rule/input dropdowns on the production board. The Rules row (#1667) switches to the solo setup's Custom set: its pill line, changed rules marked, stands in for Sets and Tempo. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
@@ -407,6 +418,24 @@ const tournamentCases: LibraryCase[] = [{
     { state: 'rules-standard', selector: '#t-rules .chip.on', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([style*="none"]) #t-speed', absent: '#t-pills:not([hidden])' },
     { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[style*="none"]',
       act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.55 }); api.render(); } },
+  ],
+  mount: tourSetup,
+}, {
+  ...decl('tournament-rules-popup'), title: 'Tournament setup · Custom rules popup', group: 'Screens',
+  description: `"Change rules" under the pill line opens a popup with the seven rule controls of the solo setup (one implementation, custom-rule-controls.ts). A pick shows at once in the pill line; below 15 points the setup says the run pays no tournament prize. The popup traps focus, closes on Escape, the X or a tap on the dim, and gives the focus back to "Change rules". ${FIXTURE_NOTE}`,
+  sources: [src('tournament-setup.ts', 'mountTournamentSetup / openRules', '#m-tour > #t-rules-pop'), { file: 'src/ui/components/custom-rule-controls.ts', symbol: 'customRuleRowsHtml / renderCustomRuleControls', selector: '#t-rules-pop .sect' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'rulePills', selector: '#t-pills' }],
+  owners: ['m-tour'], obligations: [], capabilities: 'Real tournament-setup factory and rule controls; the rule set lives in the fixture session.',
+  expectations: [
+    { state: 'open', selector: '#t-rules-pop:not([hidden]) #tcu-points [role=combobox]', text: () => t('menu.setup.to', { n: 21 }), also: '#t-rules-edit[aria-expanded="true"]', act: () => { customTour(); openRules(); } },
+    { state: 'changed', selector: '#t-pills .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 10 }), also: '#t-pills .pill.changed .pill-mark',
+      act: () => { customTour(10); openRules(); } },
+    { state: 'no-prize-hint', selector: '#t-noprize:not([hidden])', text: () => t('menu.tsetup.noPrize', { n: 15 }), act: () => customTour(10) },
+    { state: 'long-locale', selector: '#t-rules-pop:not([hidden]) #l-tcu-ball', text: () => t('menu.setup.ballSize'),
+      act: async () => {
+        const [{ loadLangWithFallback, setLang }, { applyI18n }] = await Promise.all([import('../../../src/i18n'), import('../../../src/ui/i18n-dom')]);
+        await loadLangWithFallback(LONG_LOCALE); setLang(LONG_LOCALE); document.documentElement.lang = LONG_LOCALE; applyI18n(document);
+        customTour(10); openRules();
+      } },
   ],
   mount: tourSetup,
 }];

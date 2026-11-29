@@ -140,6 +140,9 @@ export const plMenu = {
   'menu.tsetup.addPlayer': "+ Gracz",
   'menu.tsetup.minPlayers': "CO NAJMNIEJ 3 GRACZY",
   'menu.tsetup.start': "ROZPOCZNIJ TURNIEJ",
+  'menu.tsetup.changeRules': 'Zmień zasady',
+  'menu.tsetup.noPrize': 'Poniżej {n} punktów nie ma nagrody turniejowej.',
+  'menu.tsetup.ruleChanged': 'zmieniona',
 
   // tournament overview
   'menu.tour.abort': "Anuluj",
