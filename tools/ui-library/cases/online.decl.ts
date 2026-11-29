@@ -19,6 +19,8 @@ export const caseDecls = [
   kase('rating-change', 'gain', 'loss', 'first', 'provisional', 'pending', 'unrated', 'unknown'),
   kase('online-quick-bar', 'searching', 'found'),
   kase('online-quick-bar-home', 'searching', 'found'),
+  kase('online-quick-bar-game-over', 'searching', 'found'),
+  kase('online-quick-bar-card', 'searching', 'found'),
   kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
   kase('online-turn-unavailable', 'relay-unavailable'),
   kase('online-end-ranked', 'ranked-again'),

@@ -255,16 +255,39 @@ const overlayCases: LibraryCase[] = [
     ], 'online-end.ts'),
 ];
 // ---------------------------------------------------------------- Search indicator (#1719): one pill over every screen
-/** The indicator over a settled match (the real HUD and toolbar of canvas-hud) or over the real home screen with its toolbar. */
-async function mountQuickBar(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions, backdrop: 'match' | 'home'): Promise<void> {
+type QuickBarBackdrop = 'match' | 'game-over' | 'home' | 'card';
+/**
+ * The indicator over a settled match (the real HUD and toolbar of canvas-hud), over the real result board of that match,
+ * over the real home screen with its toolbar, or over a real menu card (settings) with its title ribbon.
+ */
+async function mountQuickBar(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions, backdrop: QuickBarBackdrop): Promise<void> {
   const [barMod, svc, { scoreBlockBox }, { fitView }] = await Promise.all([
     import('../../../src/ui/screens/online-quick-bar'), serviceModel(fixture, options), import('../../../src/render/hud'), import('../../../src/render/view'),
   ]);
   let scoreBox: (() => ReturnType<typeof scoreBlockBox>) | undefined;
-  if (backdrop === 'match') {
+  if (backdrop === 'match' || backdrop === 'game-over') {
     const { toolbar, sets } = await (await import('./canvas')).mountMatchBackdrop(fixture);
     // The backdrop draws the full-size HUD (no hudSize), as the box does with `undefined`.
     scoreBox = () => scoreBlockBox(fitView, undefined, sets, toolbar.bounds());
+    if (backdrop === 'game-over') {
+      // The bot match just ended: the real result board; the pill and the toast stack keep its ribbon clear (#1719).
+      const { mountGameOver } = await import('../../../src/ui/screens/game-over');
+      const query = svc.ctx.query as { -readonly [K in keyof typeof svc.ctx.query]: (typeof svc.ctx.query)[K] };
+      query.phase = 'over';
+      query.matchScore = { sets: [1, 0], setScores: [[15, 11]], stats: { longest: 4, smashes: [2, 0], faults: [0, 1] } } as typeof query.matchScore;
+      mountGameOver(svc.ctx).render();
+    }
+  } else if (backdrop === 'card') {
+    // A menu card with its title ribbon: the card starts under the pill while it shows (#1719).
+    const [{ mountSettings }, { settingsFixture }, { mountAppControls }] = await Promise.all([
+      import('../../../src/ui/screens/settings'), import('../fixtures'), import('../../../src/ui/components/app-controls'),
+    ]);
+    const model = settingsFixture(fixture, 'default');
+    const settings = mountSettings(fixture.card, model.ctx);
+    model.ctx.router.register(settings.def, settings.el);
+    model.rerender(settings.render);
+    mountAppControls(document.body, model.ctx).update({ visible: true });
+    settings.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null });
   } else {
     const [{ mountMainMenu }, { updateProfileButton }, { mountAppControls }] = await Promise.all([
       import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), import('../../../src/ui/components/app-controls'),
@@ -294,12 +317,17 @@ const barStates: StateExpectation[] = [
   { state: 'found', selector: '#oq-play:not([hidden])', text: key('online.bar.play'), act: () => patchOnline({}, { acceptLeft: 12 }) },
   { state: 'found', selector: '#oq-text', text: key('online.bar.found', { name: 'Bo', n: 12 }) },
 ];
-const quickBar = (id: string, where: string, description: string, options: ServiceOptions, backdrop: 'match' | 'home'): LibraryCase => ({
+const quickBar = (id: string, where: string, description: string, options: ServiceOptions, backdrop: QuickBarBackdrop): LibraryCase => ({
   ...decl(id), title: `Search indicator · ${where}`, group: 'Screens', description: `${description} ${NOTE}`,
   sources: [src('online-quick-bar.ts', 'mountOnlineQuickBar / quickBarDock', '#online-quick-bar'), { file: 'src/render/hud.ts', symbol: 'scoreBlockBox' }],
   owners: ['online-quick-bar'], expectations: barStates,
   obligations: [...obligations, 'The search itself and the wait before the bot offer are the online-status cases.'],
-  capabilities: backdrop === 'match' ? 'Real indicator over the settled canvas-hud match (score, names, set diamonds, in-match toolbar).' : 'Real indicator over the real home screen and its toolbar; the scene backdrop is the frozen noon fixture.',
+  capabilities: {
+    match: 'Real indicator over the settled canvas-hud match (score, names, set diamonds, in-match toolbar).',
+    'game-over': 'Real indicator over the real game-over board on the settled canvas-hud match.',
+    home: 'Real indicator over the real home screen and its toolbar; the scene backdrop is the frozen noon fixture.',
+    card: 'Real indicator over the real settings card and its toolbar; the scene backdrop is the frozen noon fixture.',
+  }[backdrop],
   mount: fixture => mountQuickBar(fixture, options, backdrop),
 });
 const quickBarCases: LibraryCase[] = [
@@ -307,6 +335,10 @@ const quickBarCases: LibraryCase[] = [
     { sessionMode: 'bot', online: { conn: QUICK } }, 'match'),
   quickBar('online-quick-bar-home', 'over the home screen', 'The same pill in front of the home screen and every menu: centred under the top control row, clear of the profile pill, the gold, the settings and the news icons. A toast starts under it while it shows.',
     { profile: true, sessionMode: 'bot', online: { conn: QUICK } }, 'home'),
+  quickBar('online-quick-bar-game-over', 'over the game-over board', 'The bot match has ended while the search runs. Docked under the score (portrait), the result board and the toast stack start under the pill, so its ribbon stays readable; docked in the corner (landscape) nothing moves.',
+    { profile: true, sessionMode: 'bot', online: { conn: QUICK } }, 'game-over'),
+  quickBar('online-quick-bar-card', 'over a menu card', 'The pill in front of a menu card (here settings): the card starts under the pill, so its title ribbon stays clear; the toasts start under it too.',
+    { profile: true, sessionMode: 'bot', online: { conn: QUICK } }, 'card'),
 ];
 
 /** Every way a session ends, over a court the simulation already played out (fixture 2:1 for the local side): only a settled `over` counts it. */

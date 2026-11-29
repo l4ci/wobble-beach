@@ -45,6 +45,8 @@ export const REQUIRED_ACCOUNT_CASES: Readonly<Record<string, readonly string[]>>
   'rating-change': ['gain', 'loss', 'first', 'provisional', 'pending', 'unrated', 'unknown'],
   'online-quick-bar': ['searching', 'found'],
   'online-quick-bar-home': ['searching', 'found'],
+  'online-quick-bar-game-over': ['searching', 'found'],
+  'online-quick-bar-card': ['searching', 'found'],
 };
 /** Exported domains whose every scanned member must be mapped (prefix of the candidate key after the file). */
 export const STATUS_DOMAIN_PREFIXES = [
