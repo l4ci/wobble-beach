@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => { (globalThis as { matchMedia?: unknown }).matchMedia = () => ({ matches: false }); });
 vi.mock('virtual:ui-library-scaffold', () => ({ default: '' }));
 
-import { loadCaseDeclarations } from '../../../tools/ui-library/case-declarations';
+import { loadCaseCatalog } from '../../../tools/ui-library/case-declarations';
 import { caseDeclDrift } from '../../../tools/ui-library/reconcile';
 import { cases } from '../../../tools/ui-library/manifest';
 
@@ -16,7 +16,7 @@ const groups = readdirSync(directory).filter(name => name.endsWith('.ts') && !na
 
 describe('case group declarations', () => {
   it('shares canonical state arrays with the executable manifest', async () => {
-    const declarations = await loadCaseDeclarations();
+    const declarations = (await loadCaseCatalog()).caseDecls;
     expect(caseDeclDrift(declarations, cases)).toEqual([]);
     for (const entry of declarations) expect(cases.find(c => c.id === entry.id)?.states, entry.id).toBe(entry.states);
   });

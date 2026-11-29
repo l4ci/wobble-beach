@@ -10,7 +10,7 @@ const PINK = '#f48fb8', PINK_EDGE = '#b8517c', BLUE = '#8cc8f0', BLUE_EDGE = '#3
  * Bruchrand bleibt unter dem Gesicht.
  */
 export const eastereggcostume: SkinPart = {
-  id: 'eastereggcostume', anchor: 'body', clipToBody: true,
+  id: 'eastereggcostume', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);

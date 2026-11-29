@@ -4,7 +4,7 @@ import type { SkinPart } from '../types';
 
 /** 70s stage jumpsuit: high collar, rhinestone rows, wide belt. Symmetric, no `facing`. */
 export const jumpsuit: SkinPart = {
-  id: 'jumpsuit', anchor: 'body', clipToBody: true,
+  id: 'jumpsuit', anchor: 'body', swatch: '#f6f4ee', clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     const fill = f.tint?.fill ?? '#f6f4ee', edge = f.tint?.edge ?? '#8a8576';

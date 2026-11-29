@@ -4,7 +4,7 @@ import { fillStroke } from './hat';
 /** Rote Clownsnase am Augenlinien-Anker: glänzende Kugel unter und zwischen den Augen, leicht zur Blickseite versetzt (`PartFrame.facing`). */
 export const clownnose: SkinPart = {
   id: 'clownnose',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: '#e8262e',
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineWidth = 1.2;

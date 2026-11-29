@@ -11,7 +11,7 @@ function lens(ctx: CanvasRenderingContext2D, cx: number, ink: string, glass: str
 /** Sonnenbrille am Augenlinien-Anker; zwei dunkle Gläser, Steg, Bügel, grauer Glanzstrich. Bügel zeigt über `PartFrame.facing` nach hinten (−x auf Seite 0, +x auf Seite 1). */
 export const sunglasses: SkinPart = {
   id: 'sunglasses',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: LENS,
   draw(ctx, f) {
     const ink = f.tint?.edge ?? f.palette.line, glass = f.tint?.fill ?? LENS;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);

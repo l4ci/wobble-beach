@@ -552,4 +552,3 @@ export function createQuestService(deps: QuestServiceDeps) {
     dispose
   };
 }
-export type QuestService = ReturnType<typeof createQuestService>;

@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 /** Inflatable ring around the belly. It follows the wobbling edges and may poke out past the body. */
 export const swimring: SkinPart = {
-  id: 'swimring', anchor: 'body',
+  id: 'swimring', anchor: 'body', swatch: '#f4d03f',
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     const e = f.bodyEdgesAt?.(12) ?? { left: -24, right: 24 };

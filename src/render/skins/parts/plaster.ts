@@ -6,7 +6,7 @@ const FILL = '#e6b98a', EDGE = '#9c6b3e', PAD = '#f7e7cf';
 /** Pflaster am Augenlinien-Anker: schräg auf der hinteren Wange unter dem Auge (vorn liegt das Auge am Kopfrand), Mullkissen in der Mitte, Luftlöcher an den Enden. Gerichtet über `PartFrame.facing`; lässt die Augen frei. */
 export const plaster: SkinPart = {
   id: 'plaster',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);

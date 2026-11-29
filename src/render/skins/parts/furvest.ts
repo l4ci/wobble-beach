@@ -5,7 +5,7 @@ const FILL = '#8a5a32', EDGE = '#3f2410', TRIM = '#efe3cc', TRIM_EDGE = '#9c8a6c
 
 /** Offene Fellweste: zwei Vorderteile mit zottigem Saum, heller Fellbesatz an der Öffnung und Fellstriche; symmetrisch, die Körpermitte bleibt frei. */
 export const furvest: SkinPart = {
-  id: 'furvest', anchor: 'body', clipToBody: true,
+  id: 'furvest', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

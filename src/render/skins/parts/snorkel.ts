@@ -7,7 +7,7 @@ const FILL = '#ffd23f', EDGE = '#1b1b22', RUBBER = '#2a2d3a';
 // das Rohr läuft unter der Wange nach hinten und an der Wange hoch, hinter dem hinteren Auge vorbei. Der Mund bleibt geschlossen (face.ts).
 export const snorkel: SkinPart = {
   id: 'snorkel',
-  anchor: 'mouth',
+  anchor: 'mouth', swatch: FILL,
   draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

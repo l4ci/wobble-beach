@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountReply } from '../../../src/app/account-request';
-import { accountApiOrigin, createAccountService, guestImportNoteOf, takeAccountToken, takeAccountLinks, takeReplayLink } from '../../../src/app/account-service';
+import { accountApiOrigin, createAccountService, guestImportNoteOf, takeAccountLinks, takeReplayLink } from '../../../src/app/account-service';
 import { memoryAccount, replyOf } from './memory-account';
 
 const identity = { accountId: 'server-account', isAdmin: false, email: 'player@example.com', csrfToken: 'server-csrf' };
@@ -158,7 +158,7 @@ describe('223 account identity service', () => {
 describe('223 email link intake and API origin', () => {
   it('removes just the link token immediately while preserving room/search/hash navigation', () => {
     const replaceState = vi.fn();
-    expect(takeAccountToken({ href: 'https://game.test/play?room=ABCD#account-token=a%2Bb&other=x' }, { replaceState })).toBe('a+b');
+    expect(takeAccountLinks({ href: 'https://game.test/play?room=ABCD#account-token=a%2Bb&other=x' }, { replaceState }).login).toBe('a+b');
     expect(replaceState).toHaveBeenCalledWith(null, '', '/play?room=ABCD#other=x');
   });
   it('reads the masked address the link names and scrubs it with the token', () => {
@@ -168,10 +168,10 @@ describe('223 email link intake and API origin', () => {
   });
   it('removes empty tokens and leaves ordinary navigation untouched', () => {
     const replaceState = vi.fn();
-    expect(takeAccountToken({ href: 'https://game.test/#account-token=' }, { replaceState })).toBeNull();
+    expect(takeAccountLinks({ href: 'https://game.test/#account-token=' }, { replaceState }).login).toBeNull();
     expect(replaceState).toHaveBeenCalledWith(null, '', '/');
     replaceState.mockClear();
-    expect(takeAccountToken({ href: 'https://game.test/#other=x' }, { replaceState })).toBeNull();
+    expect(takeAccountLinks({ href: 'https://game.test/#other=x' }, { replaceState }).login).toBeNull();
     expect(replaceState).not.toHaveBeenCalled();
   });
   it.each([[undefined, null], ['', null], ['/api/', '/api'], ['https://game.test/api', '/api'], ['https://other.test/api', null], ['//other.test/api', null], ['/api?secret=x', null]])('accepts only configured same-origin API %s', (config, expected) => {
@@ -212,7 +212,7 @@ describe('223 startup account identity ordering', () => {
 describe('223 deletion link intake', () => {
   it('removes a deletion secret from the URL before any request without consuming it', () => {
     const replaceState = vi.fn();
-    expect(takeAccountToken({ href: 'https://game.test/?room=ABCD#account-delete-token=delete-secret&other=x' }, { replaceState })).toBeNull();
+    expect(takeAccountLinks({ href: 'https://game.test/?room=ABCD#account-delete-token=delete-secret&other=x' }, { replaceState }).login).toBeNull();
     expect(replaceState).toHaveBeenCalledWith(null, '', '/?room=ABCD#other=x');
   });
 });

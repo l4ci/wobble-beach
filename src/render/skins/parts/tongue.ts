@@ -6,7 +6,7 @@ export const TONGUE_BASE = { fill: '#ff5a7a', edge: '#a8213f' } as const;
 
 export const tongue: SkinPart = {
   id: 'tongue',
-  anchor: 'mouth',
+  anchor: 'mouth', swatch: TONGUE_BASE.fill,
   draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
     if (f.expression === 'smash') return;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);

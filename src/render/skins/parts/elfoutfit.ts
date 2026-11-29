@@ -1,7 +1,7 @@
 import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
 export const elfoutfit: SkinPart = {
-  id: 'elfoutfit', anchor: 'body', clipToBody: true,
+  id: 'elfoutfit', anchor: 'body', swatch: '#279655', clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.fillStyle = f.tint?.fill ?? '#279655'; ctx.strokeStyle = f.tint?.edge ?? '#155c39'; ctx.lineWidth = 1.2;

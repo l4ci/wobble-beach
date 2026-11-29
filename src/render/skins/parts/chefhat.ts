@@ -10,7 +10,7 @@ const FILL = '#fbfaf6', EDGE = '#8f969e', SHADE = '#dfe2e6';
  */
 export const chefhat: SkinPart = {
   id: 'chefhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

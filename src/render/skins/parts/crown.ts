@@ -7,7 +7,7 @@ const FILL = '#ffc83d', EDGE = '#a8741a';
 /** Krone mit fünf Zacken; symmetrisch, spiegelt sich nicht mit der Blickrichtung. */
 export const crown: SkinPart = {
   id: 'crown',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, false);

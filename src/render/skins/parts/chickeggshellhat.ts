@@ -11,7 +11,7 @@ const CHICK = '#ffd93b', CHICK_EDGE = '#b88a10', BEAK = '#f58a22', BEAK_EDGE = '
  */
 export const chickeggshellhat: SkinPart = {
   id: 'chickeggshellhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: CHICK,
   draw(ctx, f) {
     const shell = f.tint?.fill ?? SHELL, shellEdge = f.tint?.edge ?? SHELL_EDGE;
     beginHat(ctx, f, true, 1.6);

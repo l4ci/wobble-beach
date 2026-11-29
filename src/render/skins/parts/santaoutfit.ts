@@ -1,7 +1,7 @@
 import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
 export const santaoutfit: SkinPart = {
-  id: 'santaoutfit', anchor: 'body', clipToBody: true,
+  id: 'santaoutfit', anchor: 'body', swatch: '#dc3545', clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.fillStyle = f.tint?.fill ?? '#dc3545'; ctx.strokeStyle = f.tint?.edge ?? '#942331'; ctx.lineWidth = 1.2;

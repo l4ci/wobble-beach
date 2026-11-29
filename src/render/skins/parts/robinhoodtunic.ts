@@ -5,7 +5,7 @@ const FILL = '#3f7a2e', EDGE = '#1d3d14', BELT = '#6b4423', BELT_EDGE = '#2e1c0c
 
 /** Grüne Tunika mit geschnürtem V-Ausschnitt, braunem Gürtel und gezacktem Saum; symmetrisch, tiefer Ausschnitt lässt das Gesicht frei. */
 export const robinhoodtunic: SkinPart = {
-  id: 'robinhoodtunic', anchor: 'body', clipToBody: true,
+  id: 'robinhoodtunic', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

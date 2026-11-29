@@ -9,8 +9,6 @@ export interface AccountSave { collection: AccountCollection; revision: number }
  */
 export type SaveEconomy = 'live' | 'shadow';
 export interface AccountSaveReply extends AccountSave { economy: SaveEconomy }
-/** Reply of a read and of a poll that found a change: the candidates and the same `economy`. */
-export interface AccountSaveCandidatesReply extends AccountSaveCandidates { economy: SaveEconomy }
 /**
  * The profile fields the server owns while the economy is live: `inventory` of `profile:<id>`, the rest of `stats:<id>`. A
  * save write stores the server's values of them, whatever the client sent.
@@ -29,7 +27,6 @@ export type AccountSavePoll = AccountSaveCandidates | AccountSaveUnchanged;
 /** The save that stays: the one on this device or the one in the account. The other one is deleted, never archived. */
 export type AccountSaveChoice = 'local' | 'account';
 export interface AccountSelection { local: AccountCollection; accountRevision: number; deviceRevision: number; choice: AccountSaveChoice }
-export interface AccountWrite { collection: AccountCollection; revision: number }
 export type AccountSaveErrorCode = 'conflict' | 'account-linked' | 'device-unlinked' | 'unauthorized' | 'invalid-choice' | 'implausible';
 
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;

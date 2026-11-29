@@ -4,14 +4,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ICON_GLYPH_GROUPS } from '../../../tools/ui-library/obligations';
 import { COUNTRY_CODES } from '../../../src/data/countries';
-import { glyphDrawing } from '../../../src/ui/components/glyph-drawing';
+import { glyphDrawing } from '../../../src/render/icons/glyph-drawing';
 
-const modules = import.meta.glob('../../../src/ui/components/*-glyphs.ts', { eager: true }) as Record<string, { glyphs?: readonly { id: string; svg: string }[] }>;
+const modules = import.meta.glob('../../../src/render/icons/*-registry.ts', { eager: true }) as Record<string, { glyphs?: readonly { id: string; svg: string }[] }>;
 const groups = Object.entries(ICON_GLYPH_GROUPS).filter(([group]) => group !== 'flag');
 
 describe('contact-sheet inventory', () => {
   for (const [group, ids] of groups) it(`${group} supplies every inventory glyph as a distinct 32-grid drawing`, () => {
-    const found = modules[`../../../src/ui/components/${group}-glyphs.ts`]?.glyphs ?? [];
+    const found = modules[`../../../src/render/icons/${group}-registry.ts`]?.glyphs ?? [];
     expect(found.map(g => g.id)).toEqual(ids);
     expect(new Set(found.map(g => g.svg)).size).toBe(ids.length);
     for (const glyph of found) {
@@ -23,7 +23,7 @@ describe('contact-sheet inventory', () => {
 });
 
 it('covers the 33 country codes plus neutral fallback with self-contained licensed SVGs', () => {
-  const flags = modules['../../../src/ui/components/flag-glyphs.ts']?.glyphs ?? [];
+  const flags = modules['../../../src/render/icons/flag-registry.ts']?.glyphs ?? [];
   expect(flags.map(f => f.id)).toEqual([...COUNTRY_CODES]);
   for (const flag of flags) {
     expect(flag.svg).toMatch(/viewBox="0 0 640 480"/);

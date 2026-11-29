@@ -10,7 +10,7 @@ const FILL = '#3f7a2e', EDGE = '#1d3d14', FEATHER = '#d23a3a', FEATHER_EDGE = '#
  */
 export const robinhoodhat: SkinPart = {
   id: 'robinhoodhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

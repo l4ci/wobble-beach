@@ -6,7 +6,7 @@ const FILL = '#2f3340', EDGE = '#111318', METAL = '#dce3ec', METAL_EDGE = '#6675
 /** Stethoskop um den Hals: Schlauch (Variantenfarbe), Ohrbügel auf der Rückseite, Bruststück auf der Blickseite (über `facing`). */
 export const stethoscope: SkinPart = {
   id: 'stethoscope',
-  anchor: 'neck',
+  anchor: 'neck', swatch: FILL,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.scale(f.facing, 1);

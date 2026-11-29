@@ -5,7 +5,7 @@ const FILL = '#26262e', EDGE = '#5c6070', SHIRT = '#fbfaf6', SHIRT_EDGE = '#b9bc
 
 /** Anzugjacke mit Revers und weißer Hemdbrust; Einstecktuch gerichtet über `facing`; der Ausschnitt lässt Platz für die Fliege am Hals. */
 export const blacksuit: SkinPart = {
-  id: 'blacksuit', anchor: 'body', clipToBody: true,
+  id: 'blacksuit', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

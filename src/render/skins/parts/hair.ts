@@ -12,7 +12,7 @@ type Draw = (ctx: CanvasRenderingContext2D, fill: string, edge: string) => void;
 function hair(id: string, directed: boolean, shape: Draw): SkinPart {
   return {
     id,
-    anchor: 'hair',
+    anchor: 'hair', swatch: HAIR_BASE.fill,
     draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
       beginHat(ctx, f, directed, 1.6);
       shape(ctx, f.tint?.fill ?? HAIR_BASE.fill, f.tint?.edge ?? HAIR_BASE.edge);

@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 /** Astronaut torso: the shared pass clips the fill at the deformed body path. Symmetric, no `facing`. */
 export const spacesuit: SkinPart = {
-  id: 'spacesuit', anchor: 'body', clipToBody: true,
+  id: 'spacesuit', anchor: 'body', swatch: '#f1f3f7', clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.fillStyle = f.tint?.fill ?? '#f1f3f7'; ctx.strokeStyle = f.tint?.edge ?? '#5d6778';
