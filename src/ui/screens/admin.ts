@@ -5,8 +5,8 @@ import { tabRow } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
-import { CHART_STYLES, lineChart, mountLineChart, type ChartStyle, type LineChartSpec, type LineSeries } from '../components/line-chart';
-import { mountPieChart, pieChart, type PieChartSpec } from '../components/pie-chart';
+import { CHART_STYLES, mountLineChart, type ChartStyle, type LineChartSpec, type LineSeries } from '../components/line-chart';
+import { mountPieChart, type PieChartSpec } from '../components/pie-chart';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { ADMIN_FIELDS, adminFieldKey, visitModeKey, type AdminGroup } from '../text-keys';
@@ -90,10 +90,11 @@ export function adminCharts(stats: AdminStats, tab: AdminTab, period: 7 | 30 = 7
         ...VISIT_MODES.map((m): SeriesOf<AdminVisitDay> => ({ id: m, label: t(visitModeKey(m)), style: MODE_STYLES[m], toggle: true, hidden: !modes.has(m), pick: r => r.matches?.[m] }))]),
       lineOf('admin-chart-registrations', t('admin.chart.registrations'), days, rows, [
         { id: 'registrations', label: t('admin.tracking.registrations'), style: CHART_STYLES.blue, pick: r => r.registrations }]),
-      { kind: 'pie', spec: { id: 'admin-chart-match-types', title: t('admin.chart.matchTypes'), slices: p ? VISIT_MODES.map(m => ({ id: m, label: t(visitModeKey(m)), value: p.matches[m], color: MODE_STYLES[m].color })) : null } },
+      { kind: 'pie', spec: { id: 'admin-chart-match-types', title: t('admin.chart.matchTypes'), slices: p ? VISIT_MODES.map(m => ({ id: m, label: t(visitModeKey(m)), value: p.matches?.[m] ?? NaN, color: MODE_STYLES[m].color })) : null } },
       { kind: 'pie', spec: { id: 'admin-chart-visit-types', title: t('admin.chart.visitTypes'), slices: p ? [
         { id: 'direct', label: t('admin.tracking.direct'), value: p.directVisits, color: CHART_STYLES.blue.color },
-        { id: 'referred', label: t('admin.chart.referred'), value: Math.max(0, p.visits - p.directVisits), color: '#ffd21f' }] : null } },
+        // A malformed or inconsistent period (more direct visits than visits) gives NaN or a negative share: Unavailable, not 0.
+        { id: 'referred', label: t('admin.chart.referred'), value: (count(p.visits) ?? NaN) - (count(p.directVisits) ?? NaN), color: 'var(--sun)' }] : null } },
     ];
   }
   if (tab === 'accounts') {
@@ -111,7 +112,8 @@ export function adminCharts(stats: AdminStats, tab: AdminTab, period: 7 | 30 = 7
   }
   return [];
 }
-const chartHost = (c: ChartSpec) => c.kind === 'line' ? lineChart(c.spec) : pieChart(c.spec);
+/** An empty chart host: `mountCharts` paints it once, at its measured width (#1660). */
+const chartHost = (c: ChartSpec) => `<div class="chart" id="${esc(c.spec.id)}" data-chart-kind="${c.kind}"></div>`;
 const chartCard = (c: ChartSpec, meta = '') => `<figure class="admin-chart" data-chart-card="${esc(c.spec.id)}"><figcaption>${esc(c.spec.title)}</figcaption>${meta ? `<p>${esc(meta)}</p>` : ''}${chartHost(c)}</figure>`;
 const chartsOf = (specs: ChartSpec[], id: string) => specs.find(c => c.spec.id === id);
 
@@ -169,7 +171,7 @@ function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: b
     <h4>${esc(t('admin.rooms.created'))}</h4>
     <p>${esc(rooms.since ? t('admin.rooms.since', { time: new Date(rooms.since).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : t('admin.rooms.noSince'))}</p>
     <p>${esc(t(`admin.rooms.coverage.${rooms.coverage}`))}</p>
-    <button id="admin-rooms-switch" class="btn" type="button" aria-pressed="${asTable}">${esc(t(asTable ? 'admin.chart.showChart' : 'admin.chart.showTable'))}</button>
+    <button id="admin-rooms-switch" class="btn" type="button">${esc(t(asTable ? 'admin.chart.showChart' : 'admin.chart.showTable'))}</button>
     ${asTable ? `<table style="width:100%;table-layout:fixed;font-size:13px;border-spacing:0 6px;font-variant-numeric:tabular-nums">
       <caption style="text-align:left">${esc(t('admin.rooms.caption'))}</caption>
       <thead><tr><th scope="col" style="text-align:left;width:32%">${esc(t('admin.rooms.day'))}</th><th scope="col" style="width:14%">${esc(t('admin.rooms.code'))}</th><th scope="col" style="width:14%">${esc(t('admin.rooms.quick'))}</th><th scope="col" style="width:40%">${esc(t('admin.rooms.status'))}</th></tr></thead>

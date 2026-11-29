@@ -1,6 +1,6 @@
 import { esc } from '../dom';
 import { getLang, t } from '../../i18n';
-import { chartNumber, chartState, CHART_DEFAULT_WIDTH, hostWidth, observeWidth } from './line-chart';
+import { chartNumber, chartState, hostWidth, paintAtWidth } from './line-chart';
 
 /**
  * Donut chart with a direct label (name, value, percent) beside every slice, drawn as inline SVG (no chart library).
@@ -12,7 +12,7 @@ export interface PieChartSpec {
   id: string;
   /** Accessible name and the caption of the value table. */
   title: string;
-  /** null: the server did not deliver this data. */
+  /** null: the server did not deliver this data. A value that is not a finite non-negative number also shows Unavailable. */
   slices: readonly PieSlice[] | null;
 }
 
@@ -20,8 +20,10 @@ export interface PieChartSpec {
 export const PIE_LABEL_CHAR = 6.6;
 const LINE = 13;
 
-const percent = (share: number) => share.toLocaleString(getLang(), { style: 'percent', maximumFractionDigits: 0 });
-const amount = (v: number) => Number.isFinite(v) && v > 0 ? v : 0;
+const wholePercent = (share: number) => share.toLocaleString(getLang(), { style: 'percent', maximumFractionDigits: 0 });
+/** A share as a whole percent, each rounded on its own (shares need not sum to 100); a non-zero share below 0.5% reads <1%, never 0%. */
+export const piePercent = (share: number): string => share > 0 && share < 0.005 ? `<${wholePercent(0.01)}` : wholePercent(share);
+const valid = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 /** Words to lines of at most `max` characters; breaks after a hyphen first, then hard with a hyphen. */
 export function wrapLabel(text: string, max: number): string[] {
@@ -48,8 +50,9 @@ interface Label { slice: PieSlice; mid: number; right: boolean; y: number; lines
 
 /** The inner markup of a pie chart host at `width` CSS pixels. */
 export function pieChartHtml(spec: PieChartSpec, width: number): string {
-  if (!spec.slices) return chartState('unavailable');
-  const total = spec.slices.reduce((sum, s) => sum + amount(s.value), 0);
+  // A malformed value is no data, not a zero slice (#1660).
+  if (!spec.slices || !spec.slices.every(s => valid(s.value))) return chartState('unavailable');
+  const total = spec.slices.reduce((sum, s) => sum + s.value, 0);
   if (!total) return chartState('empty') + table(spec, total);
   const narrow = width < 420, base = narrow ? 190 : 210, cx = width / 2, cy = base / 2;
   const r = Math.max(40, Math.min(64, (width - (narrow ? 200 : 236)) / 2)), ri = r * 0.55, f = (v: number) => v.toFixed(1);
@@ -58,7 +61,7 @@ export function pieChartHtml(spec: PieChartSpec, width: number): string {
   let a0 = -Math.PI / 2, wedges = '';
   const labels: Label[] = [];
   for (const slice of spec.slices) {
-    const v = amount(slice.value);
+    const v = slice.value;
     if (!v) continue;
     const a1 = a0 + v / total * 2 * Math.PI, mid = (a0 + a1) / 2, big = a1 - a0 > Math.PI ? 1 : 0;
     const [x1, y1] = point(a0, r), [x2, y2] = point(a1 - 1e-4, r), [x3, y3] = point(a1 - 1e-4, ri), [x4, y4] = point(a0, ri);
@@ -79,7 +82,7 @@ export function pieChartHtml(spec: PieChartSpec, width: number): string {
       const [sx, sy] = point(l.mid, r + 2), ex = cx + (side ? 1 : -1) * (r + 10), tx = ex + (side ? 9 : -9), anchor = side ? 'start' : 'end';
       text += `<polyline class="chart-leader" fill="none" stroke-width="1.2" points="${f(sx)},${f(sy)} ${f(ex)},${f(l.y - 4)} ${f(ex + (side ? 5 : -5))},${f(l.y - 4)}"/>`;
       text += l.lines.map((line, k) => `<text class="chart-label" x="${f(tx)}" y="${f(l.y + k * LINE)}" text-anchor="${anchor}">${esc(line)}</text>`).join('');
-      text += `<text class="chart-value" x="${f(tx)}" y="${f(l.y + l.lines.length * LINE)}" text-anchor="${anchor}">${esc(`${chartNumber(amount(l.slice.value))} · ${percent(amount(l.slice.value) / total)}`)}</text>`;
+      text += `<text class="chart-value" x="${f(tx)}" y="${f(l.y + l.lines.length * LINE)}" text-anchor="${anchor}">${esc(`${chartNumber(l.slice.value)} · ${piePercent(l.slice.value / total)}`)}</text>`;
       bottom = Math.max(bottom, l.y + l.lines.length * LINE + 8);
     }
   }
@@ -90,16 +93,12 @@ export function pieChartHtml(spec: PieChartSpec, width: number): string {
 }
 
 function table(spec: PieChartSpec, total: number): string {
-  const rows = (spec.slices ?? []).map(s => `<tr><th scope="row">${esc(s.label)}</th><td>${esc(chartNumber(amount(s.value)))}</td><td>${esc(total ? percent(amount(s.value) / total) : t('admin.chart.noData'))}</td></tr>`).join('');
+  const rows = (spec.slices ?? []).map(s => `<tr><th scope="row">${esc(s.label)}</th><td>${esc(chartNumber(s.value))}</td><td>${esc(total ? piePercent(s.value / total) : t('admin.chart.noData'))}</td></tr>`).join('');
   return `<div class="sr-only"><table><caption>${esc(spec.title)}</caption><thead><tr><th scope="col">${esc(t('admin.chart.type'))}</th><th scope="col">${esc(t('admin.chart.count'))}</th><th scope="col">${esc(t('admin.chart.share'))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
-
-/** A pie chart host: the markup at the default width until `mountPieChart` measures it. */
-export const pieChart = (spec: PieChartSpec): string => `<div class="chart" id="${esc(spec.id)}" data-chart-kind="pie">${pieChartHtml(spec, CHART_DEFAULT_WIDTH)}</div>`;
 
 /** Draws the chart at the host's width and redraws it when the width changes. */
 export function mountPieChart(host: HTMLElement, spec: PieChartSpec): void {
   const draw = (): void => { host.innerHTML = pieChartHtml(spec, hostWidth(host)); };
-  draw();
-  observeWidth(host, draw);
+  paintAtWidth(host, draw);
 }

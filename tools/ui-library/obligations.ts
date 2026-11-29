@@ -2,14 +2,16 @@ import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups.ts';
 export { ICON_GLYPH_GROUPS };
 import { COSMETICS, recordItemIds, type CosmeticRecord } from '../../src/data/cosmetic-records.ts';
 import { MILESTONE_ITEMS } from '../../src/data/level-rewards.ts';
+import { NEWS, newestFirst } from '../../src/data/news.ts';
 import type { Obligation } from './types';
 
 /**
  * Lists of the live registries the catalog enumerates (colours, balls, items, item slots, countries, achievements,
  * input devices). Node scripts cannot import most of src/ (extensionless specifiers), so the other lists are committed
  * snapshots, and tests/unit/ui-library/t3-contract.test.ts compares every list with the live registry.
- * Cosmetics and icon groups come from Node-compatible production leaves imported above instead of a snapshot:
- * colours, balls and items in catalogue order from their records (`src/data/cosmetic-records.ts`, #1431).
+ * Cosmetics, icon groups and news posts come from Node-compatible production leaves imported above instead of a snapshot:
+ * colours, balls and items in catalogue order from their records (`src/data/cosmetic-records.ts`, #1431), posts from
+ * `src/data/news.ts` (#1675).
  */
 const recordsOf = <K extends CosmeticRecord['kind']>(...kinds: K[]): Extract<CosmeticRecord, { kind: K }>[] =>
   COSMETICS.filter((r): r is Extract<CosmeticRecord, { kind: K }> => (kinds as string[]).includes(r.kind));
@@ -56,6 +58,8 @@ export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [
 export const ICON_SHEET_STATES = ['night-panel', 'night-text', 'night-chip', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 const U = 'src/ui/screens/', C = 'src/ui/components/';
 const RECORDS = 'src/data/cosmetic-records.ts';
+/** Every post is an `oldest-post` entry of the `news` case except the newest, which `news-newest` shows (#1675). */
+const NEWEST_NEWS_ID = newestFirst(NEWS)[0].id;
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
 /** Mirrors QUEST_HELP_KINDS in quest-contract.ts (Node scripts cannot import it); the case ids are `quests-help-<kind>`. */
 export const QUEST_HELP_KINDS = ['standard', 'bot', 'custom', 'completed', 'event'] as const;
@@ -428,20 +432,9 @@ export const obligations: readonly Obligation[] = [
   at(`${U}news.ts`, 'screen:m-news', 'news screen', ['default', 'newest-post', 'long-post', 'short-post'], ['news', 'news-newest', 'news-long', 'news-short']),
   at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['prev-disabled', 'default'], ['news', 'news-steps']),
   at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled', 'default'], ['news', 'news-newest', 'news-steps']),
-  at('src/data/news.ts', 'registry:NEWS.hello-world', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-11-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-12-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-13-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-14-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-15-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-16-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.gold-moves-to-server', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-17-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-18-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-19-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-20-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-21-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-22-0', 'news entry', ['newest-post'], ['news-newest']),
+  ...NEWS.map(({ id }) => id === NEWEST_NEWS_ID
+    ? at('src/data/news.ts', `registry:NEWS.${id}`, 'news entry', ['newest-post'], ['news-newest'])
+    : at('src/data/news.ts', `registry:NEWS.${id}`, 'news entry', ['oldest-post'], ['news'])),
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
   // --- Wardrobe and shop ---

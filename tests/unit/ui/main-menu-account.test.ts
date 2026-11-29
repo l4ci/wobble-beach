@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { UiContext } from '../../../src/ui/context';
 import { newProfileStats } from '../../../src/profile/model';
+import { NEWS } from '../../../src/data/news';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -48,7 +49,7 @@ it('942 hides the news badge until identity resolves, then uses the account visi
   account.view.session = { accountId: 'a', previousVisit: '2026-11-11T23:59:59Z' };
   account.ready = true;
   m.handle.render();
-  expect(badge.textContent).toBe('11');
+  expect(badge.textContent).toBe(String(NEWS.filter(e => e.date >= '2026-11-11').length));
   expect(badge.hidden).toBe(false);
 });
 
