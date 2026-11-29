@@ -393,8 +393,12 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
       const box = row.querySelector('[role="combobox"]');
       if (!box) return [];
       const label = row.querySelector('.rl')!.getBoundingClientRect(), control = box.getBoundingClientRect();
+      // The value starts where its first painted part starts: an icon, else the text (#1659).
+      const val = box.querySelector('.dd-val')!, range = document.createRange();
+      range.selectNodeContents(val.querySelector('.dd-txt') ?? val);
+      const valueLeft = (val.querySelector('.dd-ic[data-icon]') ?? range).getBoundingClientRect().left;
       return [{ label: row.querySelector('.rl')!.textContent, labelRight: label.right, labelTop: label.top, labelBottom: label.bottom,
-        left: control.left, width: control.width, top: control.top, bottom: control.bottom }];
+        left: control.left, width: control.width, top: control.top, bottom: control.bottom, valueLeft }];
     }));
     console.log('LOBBY-DROPDOWNS', locale, viewport, JSON.stringify(rows.map(r => ({ label: r.label, left: r.left, width: r.width }))));
     expect(rows.map(r => r.label)).toHaveLength(6);
@@ -402,6 +406,7 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
       const at = `${locale} ${viewport} ${row.label}`;
       expect(row.left, `${at} left edge`).toBeCloseTo(rows[0].left, 0);
       expect(row.width, `${at} width`).toBeCloseTo(rows[0].width, 0);
+      expect(row.valueLeft, `${at} value starts with the others`).toBeCloseTo(rows[0].valueLeft, 0);
       expect(row.left, `${at} after its label`).toBeGreaterThan(row.labelRight);
       expect(row.top < row.labelBottom && row.labelTop < row.bottom, `${at} shares the label's line`).toBe(true);
     }

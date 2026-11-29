@@ -22,6 +22,12 @@
   #m-online :is(#ol-sets,.ol-choice) > .dd{display:block;width:min(180px,100%)}
   #m-online :is(#ol-sets,.ol-choice) .dd-btn{width:100%}
   #m-online #ol-custom[hidden]{display:none}
+  /* Without subgrid (Chromium 105-116, Safari 15.4-15.6; the menu card needs :has() anyway) the custom box and each dropdown
+     row hand their children to the card grid, so label and dropdown still share its two columns (#1659). */
+  @supports not (grid-template-columns:subgrid){
+    #m-online #ol-custom:not([hidden]),#m-online .row:not([hidden]):has(> :is(#ol-sets,.ol-choice) > .dd){display:contents}
+    #m-online .row:has(> :is(#ol-sets,.ol-choice) > .dd) > *{align-self:center}
+  }
   #m-online .btn.primary{align-self:flex-start;justify-self:start;background:linear-gradient(#fff09a,var(--sun))}
   #m-online .ol-code-row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
   #m-online #ol-code{flex:1 1 110px;min-width:0;width:110px;height:var(--ctl-h);padding:0 10px;border-radius:var(--radius-pill);font:700 var(--ctl-font) Fredoka,system-ui,sans-serif;letter-spacing:.2em;background:var(--surface-fill);color:var(--ink)}
