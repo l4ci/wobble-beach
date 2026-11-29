@@ -22,7 +22,7 @@ describe('server quests: the verified result of a played log', () => {
   it('carries the ball touches of the game over, which the touches quest counts', async () => {
     let now = 10_000_000;
     const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now), fx = fixtureOf('bot-hard-win');
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
     closers.push(() => app.close());
     const a = await login(app, store, auth.token, 'quest-touches');
     const post = (url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });

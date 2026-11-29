@@ -19,7 +19,7 @@ const CLAIMS = ROUTES.achievementClaim.path;
 async function setup(enabled = true, limits: { claimsPerMinute?: number } = {}) {
   const now = AT;
   const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled, now: () => now, sweepMs: 0, claims: limits } } as AppDeps);
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled, sweepMs: 0, claims: limits } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, payload: unknown) => app.inject({ method: 'POST', url: CLAIMS, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   const account = async (name: string, frozen = true): Promise<Account & { id: string }> => {

@@ -62,7 +62,7 @@ const statusUrl = (id: string): string => `/account/matches/tickets/${id}`;
 async function setup(matches: Partial<NonNullable<AppDeps['matches']>> = {}, ticket: Record<string, unknown> = request(fx)) {
   let now = 10_000_000;
   const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, newSeed: () => fx.seed, sweepMs: 0, ...matches } } as AppDeps);
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0, ...matches } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   const get = (a: Account, url: string) => app.inject({ method: 'GET', url, headers: a.headers });
@@ -82,12 +82,12 @@ async function setup(matches: Partial<NonNullable<AppDeps['matches']>> = {}, tic
     status: (who: Account) => get(who, statusUrl(id)),
     /** The status read of another server on the same store: a deploy with another canonical version. */
     statusOn: async (version: string, who: Account) => {
-      const other = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, newSeed: () => fx.seed, sweepMs: 0, version } } as AppDeps);
+      const other = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0, version } } as AppDeps);
       closers.push(() => other.close());
       return other.inject({ method: 'GET', url: statusUrl(id), headers: who.headers });
     },
     disabled: async (sweepMs: number) => {
-      const off = await buildApp({ store, ...auth.deps, matches: { enabled: false, now: () => now, sweepMs } } as AppDeps);
+      const off = await buildApp({ store, ...auth.deps, matches: { enabled: false, sweepMs } } as AppDeps);
       closers.push(() => off.close());
       return off;
     },

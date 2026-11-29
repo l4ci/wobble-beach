@@ -15,7 +15,7 @@ const PURCHASES = ROUTES.shopPurchase.path;
 
 async function setup(enabled = true, limits: { purchasesPerMinute?: number } = {}, now = SUMMER) {
   const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger), auth = authDeps(memoryAuthStore(), () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled, now: () => now, sweepMs: 0, shop: limits } } as AppDeps);
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled, sweepMs: 0, shop: limits } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, payload: unknown) => app.inject({ method: 'POST', url: PURCHASES, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   const account = async (name: string): Promise<Account & { id: string }> => {

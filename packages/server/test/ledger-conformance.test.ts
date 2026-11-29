@@ -90,7 +90,7 @@ describe('shadow ledger conformance through the match route', () => {
   async function setup() {
     let now = 10_000_000, seed = 1;
     const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, newSeed: () => seed, sweepMs: 0, limits: { issueJoinPerMinute: 1000, issueJoinPerHour: 10_000, submitPerMinute: 1000, submitPerHour: 10_000 } } } as AppDeps);
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, sweepMs: 0, limits: { issueJoinPerMinute: 1000, issueJoinPerHour: 10_000, submitPerMinute: 1000, submitPerHour: 10_000 } } } as AppDeps);
     closers.push(() => app.close());
     const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
     const account = async (name: string, profileId: string) => {

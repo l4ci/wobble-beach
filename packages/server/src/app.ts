@@ -52,7 +52,7 @@ export interface AppDeps {
   turn?: TurnConfig;
   /** Proxy addresses or CIDRs whose X-Forwarded-For is believed (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
   trustProxy?: string[] | false;
-  /** The one server clock (#1506): sessions, sync, visits, admin, signalling and room metrics read it. Absent: `Date.now`. Tests pass a fake clock. */
+  /** The one server clock (#1506, #1672): every route, sessions, signalling and room metrics read it (`app.now`). Absent: `Date.now`. Tests pass a fake clock. */
   now?: () => number;
   /** Signaling rooms: the idle lifetime of a room with one member. */
   signal?: { idleMs?: number; pingMs?: number; /** Build ids that may use quick match; unset accepts any well-formed one. */ buildIds?: readonly string[] };
@@ -62,8 +62,8 @@ export interface AppDeps {
   version?: string;
   /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency). Absent: no request log. */
   requestLog?: (line: string) => void;
-  /** Match tickets and verified results (#1078, slice 2). Dark: the routes are registered only with `enabled`; tests inject clock, seed, id and the re-simulation. */
-  matches?: { enabled: boolean; limits?: Partial<MatchLimits>; now?: () => number; newSeed?: () => number; newId?: () => string; resimulate?: StartResimulation; /** Tests count log expansions through it. */ digest?: typeof matchDigest; /** The canonical version of this server; tests only. */ version?: string;
+  /** Match tickets and verified results (#1078, slice 2). Dark: the routes are registered only with `enabled`; tests inject seed, id and the re-simulation (the clock is `now`). */
+  matches?: { enabled: boolean; limits?: Partial<MatchLimits>; newSeed?: () => number; newId?: () => string; resimulate?: StartResimulation; /** Tests count log expansions through it. */ digest?: typeof matchDigest; /** The canonical version of this server; tests only. */ version?: string;
     /** Bounds of the online endings (slice 3); tests override single values. */ endings?: Partial<EndingLimits>;
     /** How often due online tickets are decided without a request; 0 = no timer (tests call `settleDue`). Default 30 s. */ sweepMs?: number;
     /** Purchase budgets of the shop route (#1344), registered with the match routes; tests lower them. */ shop?: Partial<ShopLimits>;
@@ -84,12 +84,10 @@ function decodedPath(url: string): string {
 
 declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number } }
 
-export async function buildApp(appDeps: AppDeps): Promise<FastifyInstance> {
-  // A clock under `auth` would be replaced below without a word: refuse it, so a caller moves it to `now`.
-  if (appDeps.auth?.now) throw new Error('buildApp: set the clock as AppDeps.now, not auth.now (#1506)');
-  const now = appDeps.now ?? Date.now;
-  // The routes left out of #1506 (matches, tournaments, quest and achievement claims) still read `auth.now`: give them the same clock.
-  const deps: AppDeps = appDeps.auth ? { ...appDeps, auth: { ...appDeps.auth, now } } : appDeps;
+export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  // A clock under `auth` would be ignored without a word: refuse it, so a caller moves it to `now`.
+  if (deps.auth?.now) throw new Error('buildApp: set the clock as AppDeps.now, not auth.now (#1506)');
+  const now = deps.now ?? Date.now;
   const limits = deps.limits ?? DEFAULT_LIMITS;
   const app = Fastify({ bodyLimit: limits.bodyBytes, trustProxy: deps.trustProxy ?? false });
   app.decorate('now', now);
