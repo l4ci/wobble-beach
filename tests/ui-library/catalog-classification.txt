@@ -273,6 +273,7 @@ shop-rarity-help composition
 shop-seasonal-in-season composition
 shop-selected composition
 shop-sets composition
+shop-sets-all-complete composition
 shop-sets-complete composition
 shop-sets-out-of-season composition
 shop-sets-too-expensive composition
