@@ -128,7 +128,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     // Eigener Modus (Lokal Coop und Bot); im Turnier-Match die Regeln des Laufs, gesperrt
     const custom = s.custom, rules = runRules ?? custom;
     $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';
-    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], rules.on, v => { if (!rulesLocked) custom.on = v; }, rulesLocked);
+    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], rules.on, v => custom.on = v, rulesLocked);
     const cuOn = layout.customRows;
     document.querySelectorAll<HTMLElement>('#m-step2 .row.cu').forEach(r => r.style.display = cuOn ? '' : 'none');
     $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';

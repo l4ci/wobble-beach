@@ -45,7 +45,7 @@ export function customRulePills(c: CustomRules): RulePill[] {
 
 /**
  * The pills as markup (empty for no pill): 24 px, display only, never a control. Labels are escaped; drawings are decoration.
- * A changed pill is marked twice besides its colour (#1667 T2, WCAG 1.4.1): a dot before it and a word for screen readers.
+ * A changed pill is marked twice besides its colour (#1667, WCAG 1.4.1): a dot before it and a word for screen readers.
  */
 export function rulePills(pills: readonly RulePill[]): string {
   return pills.map(p => `<span class="pill${p.changed ? ' changed' : ''}">${p.changed ? '<span class="pill-mark" aria-hidden="true"></span>' : ''}${p.icon ? `<span class="inline-icon" data-icon="${p.icon.id}">${icon(p.icon.id, p.icon.registry)}</span> ` : ''}${esc(p.label)}${p.changed ? `<span class="sr-only">, ${esc(t('menu.tsetup.ruleChanged'))}</span>` : ''}</span>`).join('');

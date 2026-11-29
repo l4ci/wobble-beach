@@ -109,7 +109,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     const pills = $('t-pills');
     pills.hidden = !custom.on;
     pills.innerHTML = custom.on ? rulePills(customRulePills(custom)) : '';
-    // "Change rules" opens the popup with the seven controls of the solo setup (T2); below 15 points the setup says the run pays no prize (AC-11).
+    // "Change rules" opens the popup with the seven controls of the solo setup; below 15 points the setup says the run pays no prize.
     $('t-rules-more').hidden = !custom.on;
     $('t-rules-edit').textContent = t('menu.tsetup.changeRules');
     const noPrize = custom.on && custom.points < PRIZE_MIN_POINTS;
@@ -176,7 +176,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     $('t-start').textContent = t(n < 3 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }
 
-  // The rules popup (#1667 T2): everything else on the setup is inert while it is open, Tab wraps inside it, Escape and the X
+  // The rules popup (#1667): everything else on the setup is inert while it is open, Tab wraps inside it, Escape and the X
   // close it and the focus goes back to "Change rules". Its own element owns the trap, never the document.
   const pop = $('t-rules-pop'), edit = $('t-rules-edit');
   const background = () => [...el.children].filter(child => child !== pop) as HTMLElement[];

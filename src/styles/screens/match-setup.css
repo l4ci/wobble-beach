@@ -76,7 +76,7 @@
 #m-tour .slot .rm{margin:0;align-self:auto;opacity:1;font:700 14px Fredoka,sans-serif;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
 #m-tour .slot.add{min-height:120px;align-self:stretch;font-size:22px}
 #m-tour .actions{justify-content:flex-end}
-/* With Custom on (#1667 T2): "Change rules" under the pill line, and the hint that a short run pays no tournament prize. */
+/* With Custom on (#1667): "Change rules" under the pill line, and the hint that a short run pays no tournament prize. */
 #m-tour .t-rules-more{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:var(--space-2) 0 0}
 #m-tour .t-rules-more[hidden]{display:none}
 #m-tour .t-rules-more #t-noprize{flex:1 1 12em;margin:0;text-align:left}

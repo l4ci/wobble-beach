@@ -9,7 +9,7 @@ import { t, type TextKey } from '../../i18n';
 import { $, esc } from '../dom';
 
 /**
- * The seven Custom rule controls (#1667 T2): one implementation for the solo match setup and the tournament rules popup.
+ * The seven Custom rule controls (#1667): one implementation for the solo match setup and the tournament rules popup.
  * Each screen places the rows with `customRuleRowsHtml(prefix)` and fills them with `renderCustomRuleControls`; the prefix
  * keeps the ids apart while both screens sit in #cardwrap (solo `cu-`, tournament popup `tcu-`). Row `r-<prefix><key>`,
  * label `l-<prefix><key>`, control host `<prefix><key>`.
@@ -42,14 +42,13 @@ export function customRuleRowsHtml(prefix: string, separator = '\n      '): stri
  */
 export function renderCustomRuleControls(prefix: string, rules: CustomRules, locked: boolean): void {
   for (const [key, label] of RULE_ROWS) $(`l-${prefix}${key}`).innerHTML = esc(t(label)) + (locked ? LOCK_MARK : '');
-  const set = (write: () => void): void => { if (!locked) write(); };
   const ruleDropdown = (key: string, options: readonly DropdownOption<number>[], value: number, pick: (v: number) => void): void => {
-    dropdown($(prefix + key), options, value, v => set(() => pick(v)), { labelledBy: `l-${prefix}${key}`, disabled: locked });
+    dropdown($(prefix + key), options, value, pick, { labelledBy: `l-${prefix}${key}`, disabled: locked });
   };
   ruleDropdown('speed', labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), rules.speed, v => rules.speed = v);
   ruleDropdown('sets', labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), rules.sets, v => rules.sets = v);
   ruleDropdown('points', CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), rules.points, v => rules.points = v);
-  chips($(prefix + 'deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), rules.deuce, v => set(() => rules.deuce = v), locked);
+  chips($(prefix + 'deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), rules.deuce, v => rules.deuce = v, locked);
   ruleDropdown('grav', labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), rules.gravity, v => rules.gravity = v);
   ruleDropdown('ball', labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), rules.ball, v => rules.ball = v);
   ruleDropdown('touch', labeled(CC.touches, ['1', '2', '3', '∞']), rules.touches, v => rules.touches = v);

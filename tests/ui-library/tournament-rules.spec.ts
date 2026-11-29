@@ -49,8 +49,9 @@ test('the popup traps focus, closes on Escape and the X, and returns focus to th
   await expect(dialog).toBeVisible();
   await expect(page.locator('#t-rules-close')).toBeFocused();
   // Everything else on the setup is inert while the popup is open.
-  await expect(page.locator('#t-start')).toHaveJSProperty('inert', false);
+  // Everything behind it, Start tournament included, sits in an inert subtree.
   expect(await page.locator('#m-tour > :not(#t-rules-pop)').evaluateAll(els => els.every(el => (el as HTMLElement).inert))).toBe(true);
+  expect(await page.locator('#t-start').evaluate(el => el.closest('[inert]') !== null)).toBe(true);
   // Tab cycles inside the popup in both directions.
   const inside = () => page.evaluate(() => document.getElementById('t-rules-pop')!.contains(document.activeElement));
   for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); expect(await inside(), `Tab ${i + 1} stays inside`).toBe(true); }
@@ -60,6 +61,8 @@ test('the popup traps focus, closes on Escape and the X, and returns focus to th
   await page.keyboard.press('Enter');
   await expect(page.locator('#tcu-grav [role=listbox]')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.locator('#tcu-grav [role=listbox]')).toBeHidden();
+  await expect(page.locator('#tcu-grav [role=combobox]')).toHaveAttribute('aria-expanded', 'false');
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -130,6 +133,35 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
     expect(await page.locator('#t-rules-pop-title').evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${where}: popup title not cut`).toBe(true);
     for (const label of await page.locator('#t-rules-pop .rl').all()) {
       expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${where}: rule label not cut`).toBe(true);
+    }
+  }
+});
+
+// A locked rule chip (the pause, a running bracket) takes the keyboard focus but never writes: pointer-events:none only stops the
+// mouse, so Enter and Space reached the pick handler before.
+test('Enter and Space on a locked rule chip in the pause leave the rules unchanged', async ({ page }) => {
+  await openVerifiedFrame(page, 'setup-paused', 'custom-locked');
+  type Api = { ctx: { session: { custom: { on: boolean }; setsMode: number; turbo: boolean; level: number } } };
+  const rules = () => page.evaluate(() => { const s = (Reflect.get(window, '__wbSetup') as Api).ctx.session; return JSON.stringify([s.custom, s.setsMode, s.turbo, s.level]); });
+  const before = await rules();
+  for (const host of ['#c-rules', '#cu-deuce']) {
+    const chips = page.locator(`${host}.locked .chip`);
+    await expect(chips).toHaveCount(2);
+    for (const key of ['Enter', 'Space']) {
+      for (let i = 0; i < 2; i++) { await chips.nth(i).focus(); await page.keyboard.press(key); }
+      expect(await rules(), `${host} ${key}`).toBe(before);
+    }
+  }
+  // Sets, Tempo and the bot level are locked chips of the same kind (shown with Custom off).
+  await page.evaluate(() => { const api = Reflect.get(window, '__wbSetup') as Api & { render(): void }; api.ctx.session.custom.on = false; api.render(); });
+  const standard = await rules();
+  for (const host of ['#c-sets', '#c-speed', '#c-diff']) {
+    const chips = page.locator(`${host}.locked .chip`);
+    const n = await chips.count();
+    expect(n, host).toBeGreaterThan(1);
+    for (const key of ['Enter', 'Space']) {
+      for (let i = 0; i < n; i++) { await chips.nth(i).focus(); await page.keyboard.press(key); }
+      expect(await rules(), `${host} ${key}`).toBe(standard);
     }
   }
 });
