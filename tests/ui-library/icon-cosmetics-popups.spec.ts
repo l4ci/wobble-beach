@@ -21,7 +21,7 @@ const cases = [
   ['wardrobe-variant-bar', 'bar-level-lock', '#inv-vbar small svg'],
   ['shop-featured-in-season', 'featured-tab', '#shop-cats .ci svg'],
   ['game-over-awards', 'streak', '.awline.streak svg'],
-  ...['text', 'achievement', 'warning', 'purchase', 'quest', 'needs-connection', 'stale-quote', 'out-of-season', 'not-booked'].map(kind => ['feedback-toast', `${kind}-toast`, '#toast .ic svg']),
+  ...['text', 'achievement', 'warning', 'purchase', 'purchase-set', 'quest', 'needs-connection', 'stale-quote', 'out-of-season', 'not-booked'].map(kind => ['feedback-toast', `${kind}-toast`, '#toast .ic svg']),
 ];
 for (const width of [1280, 390]) for (const daytime of ['noon', 'night'] as const) {
   for (const [id, state, selector] of cases) test(`${id} ${state} ${width} ${daytime}`, async ({ page }) => {
@@ -60,7 +60,7 @@ test('rendered verification survives later fixture events', async ({ page }) => 
 test('held toast geometry survives its reading deadline for every icon variant', async ({ page }) => {
   await page.clock.install();
   await openVerifiedFrame(page, 'feedback-toast', 'text-toast', 'noon', { holdToasts: true });
-  for (const kind of ['text', 'achievement', 'warning', 'purchase', 'quest']) {
+  for (const kind of ['text', 'achievement', 'warning', 'purchase', 'purchase-set', 'quest']) {
     await page.locator(`button[data-toast="${kind}"]`).click();
     // Deliberately cross the real queue's ordinary deadline before reading any geometry.
     await page.clock.fastForward(4001);
