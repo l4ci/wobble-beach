@@ -49,7 +49,7 @@ interface RoutingInputs {
   core: AppCore;
   match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation' | 'deps'>;
   menu: Pick<MenuGroup, 'menu'>;
-  menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
   profileScreens: Pick<ProfileScreens, 'shop' | 'inventory' | 'replays' | 'onboarding' | 'questScreen'>;
 }
 
@@ -74,7 +74,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const scene = createSceneInteraction({ view, fx, fxState, rng: h.match.fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => h.menu.menu.menuOpen(), secret,
     postVisible: () => !(match.phase === 'menu' && router.visible() === 'm-step1'),
     menuBallAt: () => menuBallVisible(match.phase, router.visible()) ? menuSceneLayout.ball('m-step1', HOME_BLOB_X) : undefined, rerollPicks: rerollRandomPicks });
-  const homeScreens = { 'm-step1': () => h.menuScreens.mainMenu, 'm-sub': () => h.menuScreens.modeSelect, 'm-pause': () => h.menuScreens.pauseMenu } as const;
+  const homeScreens = { 'm-step1': () => h.menuScreens.mainMenu, 'm-sub': () => h.menuScreens.modeSelect, 'm-pause': () => h.menuScreens.pauseMenu, 'm-online': () => h.menuScreens.onlineLobby } as const;
   const home = createHomeReturn({
     router, render: id => homeScreens[id]().render(),
     setTitle: text => { $('m-title').textContent = text; }, replay: id => replay($(id), true),

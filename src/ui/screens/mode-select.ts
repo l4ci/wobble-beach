@@ -72,22 +72,21 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   const returnFocus = (id: string): void => { el.dataset.returnFocus = id; };
   // Any later click on this screen starts something else: a stale target must not win the next return.
   el.addEventListener('click', () => { delete el.dataset.returnFocus; }, true);
-  /** A search started here returns here on cancel, with the focus on the button that started it. */
-  const searchFrom = (id: string): void => { returnFocus(id); ctx.screens.onlineStatus.openFrom('play'); };
   const cards = el.querySelector<HTMLElement>('.cards')!;
   const events = ctx.weeklyEvent;
   const weeklyEvent = events ? mountWeeklyEventEntry(cards, {
     ...events,
-    quick: event => { searchFrom('weekly-event-toggle'); events.quick(event); },
-    host: event => { searchFrom('weekly-event-toggle'); events.host(event); },
+    quick: event => { returnFocus('weekly-event-toggle'); events.quick(event); },
+    host: event => { returnFocus('weekly-event-toggle'); events.host(event); },
   }, el) : null;
-  const showSearch = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
+  /** A search started here returns here on cancel (origin `play`), with the focus on the button that started it. */
+  const showSearch = (): void => ctx.screens.onlineStatus.open('play');
   // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.
   // The card sits under the Online group's heading `#oc-title`, which also names the card.
   const onlineCard = mountOnlineCard(el.querySelector<HTMLElement>('#mg-online')!, {
     view: () => ({ online: ctx.query.online, account: ctx.account ?? null }),
-    quick: () => { searchFrom('oc-quick'); ctx.actions.online.quick(); showSearch(); },
-    ranked: () => { searchFrom('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },
+    quick: () => { returnFocus('oc-quick'); ctx.actions.online.quick(); showSearch(); },
+    ranked: () => { returnFocus('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },
     signIn: () => { ctx.account?.open(); },
     friend: () => { returnFocus('oc-friend'); select('online'); },
     leaderboard: () => { returnFocus('oc-leaderboard'); ctx.actions.openLeaderboard('play'); },

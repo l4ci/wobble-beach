@@ -10,6 +10,7 @@ import type { LeaderboardFrom } from '../../ui/context';
 import type { QuestsHandle } from '../../ui/screens/quests';
 import type { StatsHandle } from '../../ui/screens/stats';
 import type { SettingsHandle } from '../../ui/screens/settings';
+import type { OnlineStatusHandle } from '../../ui/screens/online-status';
 import type { NavigationSource } from './url-navigation';
 import type { Menu } from '../menu';
 import { screenMeta, type ScreenId } from '../../config/screens';
@@ -29,6 +30,7 @@ interface RouteDeps {
   selectMode(mode: GameMode): boolean;
   render(id: ScreenId): void;
   replayScreen(id: ScreenId, returning: boolean): void;
+  onlineStatus: Pick<OnlineStatusHandle, 'open'>;
   openInventory(): void;
   openReplays(): void;
   openAdmin(): void;
@@ -110,7 +112,7 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path === '/play') { show('m-sub'); return; }
     if (path === '/play/online/status') {
-      if (onlineView(s).conn.phase !== 'idle') show('m-online-status');
+      if (onlineView(s).conn.phase !== 'idle') { d.menu.showContainer(); d.onlineStatus.open(returning ? 'history' : 'address'); }
       else { show('m-online'); d.notice(t('screens.navigation.sessionExpired')); }
       return;
     }

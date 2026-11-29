@@ -67,7 +67,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       h.menuScreens.modeSelect.render();
       h.menuScreens.modeSelect.openEvent?.();
     },
-    openOnline: () => { h.routing.router.show('m-online-status'); h.menuScreens.onlineStatus.render(); },
+    // The weekly event card sits on the play screen: a search started there returns there.
+    openOnline: () => h.menuScreens.onlineStatus.open('play'),
   });
   h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
   const uiCtx: UiContext = {

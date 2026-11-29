@@ -67,11 +67,18 @@ export class ScreenRouter {
   }
 }
 
-/** The screens a Back returns to: the main menu, the play screen and the pause menu (#1664). */
-export type HomeScreenId = Extract<ScreenId, 'm-step1' | 'm-sub' | 'm-pause'>;
+/** The screens a Back returns to: the main menu, the play screen, the pause menu (#1664) and the online lobby (#1666). */
+export type HomeScreenId = Extract<ScreenId, 'm-step1' | 'm-sub' | 'm-pause' | 'm-online'>;
 
 /** The ribbon title of every home screen; a card sets its own while it is open. */
 const HOME_TITLE = 'Wobble Beach';
+
+/**
+ * Where a card was opened from, and the home screen its Back lands on when no history entry is there to pop (#1666).
+ * Stats, quests, leaderboard and online status share this one table: `direct` is an address typed or reloaded onto the card.
+ */
+export const ORIGIN_HOME = { menu: 'm-step1', pause: 'm-pause', play: 'm-sub', lobby: 'm-online', direct: 'm-online' } as const satisfies Record<string, HomeScreenId>;
+export type CardOrigin = keyof typeof ORIGIN_HOME;
 
 /** The one way back to a home screen: the order and the title rule live here, not in each Back handler. */
 export interface HomeReturn {
@@ -79,6 +86,8 @@ export interface HomeReturn {
   to(id: HomeScreenId): void;
   /** Restores the home title alone: a card's leave(), or a return whose target renders and shows itself. */
   title(): void;
+  /** Returns to the home screen of a card's origin (`ORIGIN_HOME`), as `to` does. */
+  back(from: CardOrigin): void;
 }
 
 export interface HomeReturnDeps {
@@ -92,5 +101,6 @@ export interface HomeReturnDeps {
 export function createHomeReturn(d: HomeReturnDeps): HomeReturn {
   const title = (): void => d.setTitle(HOME_TITLE);
   // Title first: the panel close keeps the title seen while the card was open (#1116), and the target renders with the home ribbon.
-  return { title, to(id) { title(); d.router.show(id); d.render(id); d.replay(id); } };
+  const to = (id: HomeScreenId): void => { title(); d.router.show(id); d.render(id); d.replay(id); };
+  return { title, to, back: from => to(ORIGIN_HOME[from]) };
 }

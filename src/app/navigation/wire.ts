@@ -97,6 +97,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
       if (id === 'm-step1') h.uiCtx.home.title();
     },
     replayScreen: (id, returning) => replay($(id), returning),
+    onlineStatus: h.onlineStatus,
     openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
@@ -196,8 +197,8 @@ function applyDestination(h: NavigationContext, url: URL, intakeSource: Navigati
   const sameRoom = isSameRoom(code, conn);
   if (code && source === 'initial' && !sameRoom) {
     dest.offeredRoom = null;
-    h.router.show('m-online-status'); h.uiCtx.actions.online.join(code, true);
-    h.onlineStatus.render(); replay($('m-online-status'));
+    // A room link joins from the lobby's side: Back without a history entry lands there.
+    h.onlineStatus.open('lobby'); h.uiCtx.actions.online.join(code, true);
     return;
   }
   const path = url.hash.replace(/^#/, '');
@@ -277,7 +278,7 @@ function createReplayLinks(h: NavigationContext): ReturnType<typeof bindReplayLi
     },
     router: { show: () => {
       if (h.routes.requiresLeave(destination())) h.menu.openMenu('pause');
-      else if (onlineView(S).conn.phase !== 'idle' && !S.online.runner) { h.menu.showContainer(); h.router.show('m-online-status'); h.onlineStatus.render(); }
+      else if (onlineView(S).conn.phase !== 'idle' && !S.online.runner) { h.menu.showContainer(); h.onlineStatus.open('resume'); }
       else h.menu.openMenu('start');
     } },
     notify: key => toast(t(key)),

@@ -3,7 +3,6 @@ import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineView } from '../../config/online-view';
 import type { ScreenRouter } from '../router';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
-import { $, replay } from '../dom';
 import { getLang, t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { onlineErrorText, ruleLabels } from './online-status';
@@ -174,7 +173,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     const roomLabel = t(m.playlist && ctx.query.online.playlist && m.playlist.weekId !== ctx.query.online.playlist.weekId ? 'event.playNew' : 'online.end.newRoom');
     if (newRoom.textContent !== roomLabel) newRoom.textContent = roomLabel;
   }
-  const showStatus = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
+  const showStatus = (): void => ctx.screens.onlineStatus.open('lobby');
   rematch.addEventListener('click', () => {
     const m = model();
     if (!confirmed(m)) { render(); return; }
