@@ -4,22 +4,23 @@ import { getLang, t } from '../../i18n';
 /**
  * Line chart for per-day counts, drawn as inline SVG (no chart library). Series differ by colour, dash and marker;
  * a day without data (null) breaks the line instead of drawing a zero. The SVG is hidden from screen readers, which
- * read the same numbers from a table. `lineChartHtml` is pure (unit tests, first paint); `mountLineChart` redraws at
+ * read the same numbers from a table. `lineChartHtml` is pure (unit tests); `mountLineChart` paints it at
  * the host's width and adds the pointer readout and the legend toggles.
  */
 export type ChartMarker = 'circle' | 'square' | 'triangle' | 'diamond' | 'cross';
 export interface ChartStyle { color: string; dash: string; marker: ChartMarker; width?: number }
 
-/** The series looks of the admin prototype: every entry differs from every other in dash or marker, not only in colour. */
+/** The series looks of the admin prototype: every entry differs from every other in dash or marker, not only in colour.
+ * A colour with a design token uses the token (#1660); SVG presentation attributes resolve `var()`. */
 export const CHART_STYLES = {
-  blue: { color: '#2775d6', dash: '', marker: 'circle' },
+  blue: { color: 'var(--o-fill)', dash: '', marker: 'circle' },
   orange: { color: '#d9480f', dash: '7 4', marker: 'square' },
-  ink: { color: '#1d2340', dash: '', marker: 'diamond', width: 2.6 },
+  ink: { color: 'var(--ink)', dash: '', marker: 'diamond', width: 2.6 },
   green: { color: '#2f9e6b', dash: '2 3', marker: 'triangle' },
   purple: { color: '#8a4fd0', dash: '9 3 2 3', marker: 'cross' },
   amber: { color: '#c98500', dash: '12 4', marker: 'circle' },
   pink: { color: '#d6336c', dash: '4 4', marker: 'square' },
-  sky: { color: '#2775d6', dash: '', marker: 'triangle' },
+  sky: { color: 'var(--o-fill)', dash: '', marker: 'triangle' },
 } as const satisfies Record<string, ChartStyle>;
 
 export interface LineSeries {
@@ -59,7 +60,7 @@ function niceStep(max: number): number {
 }
 
 function marker(m: ChartMarker, x: number, y: number, color: string, r = 3.6): string {
-  const a = `class="chart-marker" fill="${color}" stroke="#fff" stroke-width="1"`, f = (v: number) => v.toFixed(1);
+  const a = `class="chart-marker" fill="${color}" stroke="var(--surface-fill)" stroke-width="1"`, f = (v: number) => v.toFixed(1);
   if (m === 'circle') return `<circle ${a} cx="${f(x)}" cy="${f(y)}" r="${r}"/>`;
   if (m === 'square') return `<rect ${a} x="${f(x - r)}" y="${f(y - r)}" width="${2 * r}" height="${2 * r}"/>`;
   if (m === 'triangle') return `<path ${a} d="M${f(x)} ${f(y - r - 1)}L${f(x + r + 1)} ${f(y + r)}L${f(x - r - 1)} ${f(y + r)}Z"/>`;
@@ -131,13 +132,10 @@ export function lineChartHtml(spec: LineChartSpec, width: number): string {
     + `<div class="chart-tip" aria-hidden="true" hidden></div>${legend(spec)}${table(spec)}`;
 }
 
-/** A line chart host: the markup at the default width until `mountLineChart` measures it. */
-export const lineChart = (spec: LineChartSpec): string => `<div class="chart" id="${esc(spec.id)}" data-chart-kind="line">${lineChartHtml(spec, CHART_DEFAULT_WIDTH)}</div>`;
-
 interface Mounted { draw(): void; width: number }
 const mounted = new WeakMap<HTMLElement, Mounted>();
 let resizes: ResizeObserver | undefined;
-/** Redraws a chart host when its width changes; a host that left the document is dropped. */
+/** Redraws a chart host when its width changes; a hidden host (width 0) is not redrawn, a host that left the document is dropped. */
 export function observeWidth(host: HTMLElement, draw: () => void): void {
   const known = mounted.get(host);
   mounted.set(host, { draw, width: known?.width ?? host.clientWidth });
@@ -146,12 +144,21 @@ export function observeWidth(host: HTMLElement, draw: () => void): void {
     for (const entry of entries) {
       const el = entry.target as HTMLElement, m = mounted.get(el);
       if (!el.isConnected || !m) { resizes?.unobserve(el); continue; }
-      if (Math.round(el.clientWidth) !== Math.round(m.width)) { m.width = el.clientWidth; m.draw(); }
+      const width = el.clientWidth;
+      if (width && Math.round(width) !== Math.round(m.width)) { m.width = width; m.draw(); }
     }
   });
   resizes.observe(host);
 }
 export const hostWidth = (host: HTMLElement): number => Math.max(240, Math.floor(host.clientWidth || CHART_DEFAULT_WIDTH));
+/**
+ * Paints a chart host once at its measured width and again only when that width changes (#1660). A hidden host waits
+ * for its first width instead of painting at a guess; without ResizeObserver (unit tests) it paints at once.
+ */
+export function paintAtWidth(host: HTMLElement, draw: () => void): void {
+  if (host.clientWidth || typeof ResizeObserver === 'undefined') draw();
+  observeWidth(host, draw);
+}
 
 /** Draws the chart at the host's width and wires the day readout (pointer or tap) and the legend toggles. */
 export function mountLineChart(host: HTMLElement, spec: LineChartSpec, onToggle?: (id: string) => void): void {
@@ -179,6 +186,5 @@ export function mountLineChart(host: HTMLElement, spec: LineChartSpec, onToggle?
     svg.addEventListener('pointerdown', show);
     svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
   };
-  draw();
-  observeWidth(host, draw);
+  paintAtWidth(host, draw);
 }

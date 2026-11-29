@@ -200,9 +200,9 @@ const adminCases: LibraryCase[] = [
     { state: 'unavailable', selector: '#admin-figures', text: key('admin.unavailable'), act: setAdmin({ allowed: true, status: 'ready', stats: { ...demoStatsAdmin(), tracking: { coverage: 'unavailable' }, rooms: undefined } }) },
     ...(id === 'admin-system' ? [
       { state: 'rooms-chart', selector: '#admin-chart-rooms path.chart-line', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
-      { state: 'rooms-chart', selector: '#admin-rooms-switch[aria-pressed="false"]', text: key('admin.chart.showTable') },
+      { state: 'rooms-chart', selector: '#admin-rooms-switch:not([aria-pressed])', text: key('admin.chart.showTable') },
       { state: 'rooms-table', selector: '#admin-figures table caption', text: key('admin.rooms.caption'), act: () => click('#admin-rooms-switch') },
-      { state: 'rooms-table', selector: '#admin-rooms-switch[aria-pressed="true"]', text: key('admin.chart.showChart'), focused: true },
+      { state: 'rooms-table', selector: '#admin-rooms-switch:not([aria-pressed])', text: key('admin.chart.showChart'), focused: true },
     ] : []),
   ])),
   adminCase('admin-accounts', 'Admin · last-online per account', 'UUID labels, recorded timestamps, unknown values and cursor paging; no email.', [

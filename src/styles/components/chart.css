@@ -9,7 +9,7 @@
 .chart .chart-label{fill:var(--ink);font-weight:700}
 .chart .chart-value{fill:var(--ink);font-weight:500}
 .chart .chart-total{fill:var(--ink);font-size:15px;font-weight:700}
-.chart-tip{position:absolute;z-index:5;top:6px;pointer-events:none;padding:5px 8px;border-radius:8px;background:var(--ink);color:#fff;font:600 12px/1.35 Fredoka,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.chart-tip{position:absolute;z-index:5;top:6px;pointer-events:none;padding:5px 8px;border-radius:8px;background:var(--ink);color:var(--surface-fill);font:600 12px/1.35 Fredoka,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .chart-tip[hidden]{display:none}
 .chart-tip b,.chart-tip span{display:block}
 .chart-tip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
