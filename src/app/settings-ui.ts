@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { screensWhere, type ScreenId } from '../config/screens';
 import type { AppState } from '../game/state';
-import type { ScreenRouter } from '../ui/router';
+import type { HomeReturn, ScreenRouter } from '../ui/router';
 import { replay } from '../ui/dom';
 import type { SettingsHandle } from '../ui/screens/settings';
 import type { ScreenHandle } from '../ui/screens/types';
@@ -18,6 +18,7 @@ const ONLINE_PAUSE_PHASES: readonly string[] = ['paused-local', 'paused-remote',
 interface SettingsUiDeps {
   app: AppState;
   router: ScreenRouter;
+  home: Pick<HomeReturn, 'title'>;
   menu: Pick<Menu, 'showContainer' | 'openMenu' | 'closeMenu' | 'menuOpen'>;
   menuEl: HTMLElement;
   menuButton: HTMLElement;
@@ -38,7 +39,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
   const doc = d.doc ?? document, s = d.app.session;
   const tourVisible = () => !d.tournament.host.hidden;
   const menuVisible = () => !d.menuEl.classList.contains('hidden');
-  const title = () => { doc.getElementById('m-title')!.textContent = 'Wobble Beach'; };
+  const title = (): void => d.home.title();
   const nav = createSettingsNavigation({
     state: () => ({
       menuVisible: menuVisible(), visibleScreen: d.router.visible(), tournamentVisible: tourVisible(),

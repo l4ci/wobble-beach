@@ -10,8 +10,8 @@ import { menuBallVisible } from '../match-phase';
 import { assignMenuSkins, assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
 import { view } from '../../render/view';
-import { ScreenRouter } from '../../ui/router';
-import { $, clearQuickReturn } from '../../ui/dom';
+import { ScreenRouter, createHomeReturn, type HomeReturn } from '../../ui/router';
+import { $, clearQuickReturn, replay } from '../../ui/dom';
 import { withPanelClose } from '../../ui/panel-close';
 import { toast } from '../../ui/components/toast';
 import type { ScreenId } from '../../config/screens';
@@ -33,6 +33,8 @@ export interface RoutingGroup {
   wardrobe: ReturnType<typeof createWardrobeCamera>;
   homeCamera: ReturnType<typeof createHomeCamera>;
   scene: ReturnType<typeof createSceneInteraction>;
+  /** The one return to a home screen (#1664); the screens reach it as `UiContext.home`. */
+  home: HomeReturn;
   screenNav: ReturnType<typeof createScreenNav>;
   setPurist: ReturnType<typeof createSetPurist>;
   screenHandles: Map<ScreenId, { render(): void }>;
@@ -47,7 +49,7 @@ interface RoutingInputs {
   core: AppCore;
   match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation' | 'deps'>;
   menu: Pick<MenuGroup, 'menu'>;
-  menuScreens: Pick<MenuScreens, 'mainMenu'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu'>;
   profileScreens: Pick<ProfileScreens, 'shop' | 'inventory' | 'replays' | 'onboarding' | 'questScreen'>;
 }
 
@@ -72,7 +74,12 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const scene = createSceneInteraction({ view, fx, fxState, rng: h.match.fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => h.menu.menu.menuOpen(), secret,
     postVisible: () => !(match.phase === 'menu' && router.visible() === 'm-step1'),
     menuBallAt: () => menuBallVisible(match.phase, router.visible()) ? menuSceneLayout.ball('m-step1', HOME_BLOB_X) : undefined, rerollPicks: rerollRandomPicks });
-  const screenNav = createScreenNav({ router, mainMenu: { render: () => h.menuScreens.mainMenu.render() }, shop: { open: () => h.profileScreens.shop.open() }, inventory: { show: () => h.profileScreens.inventory.show() }, replays: { open: () => h.profileScreens.replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
+  const homeScreens = { 'm-step1': () => h.menuScreens.mainMenu, 'm-sub': () => h.menuScreens.modeSelect, 'm-pause': () => h.menuScreens.pauseMenu } as const;
+  const home = createHomeReturn({
+    router, render: id => homeScreens[id]().render(),
+    setTitle: text => { $('m-title').textContent = text; }, replay: id => replay($(id), true),
+  });
+  const screenNav = createScreenNav({ home, shop: { open: () => h.profileScreens.shop.open() }, inventory: { show: () => h.profileScreens.inventory.show() }, replays: { open: () => h.profileScreens.replays.open() }, features: () => visibleFeatures(S) });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
@@ -94,7 +101,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
   });
-  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, scene, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract };
+  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract };
 }
 
 function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'attract'>, id: ScreenId): void {

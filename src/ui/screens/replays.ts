@@ -1,7 +1,7 @@
 import type { ReplayDoc, ReplayVerdict } from '../../storage/replay-codec';
 import type { UiContext } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
-import { $, closestTarget, esc, replay } from '../dom';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { setupConfirm, resetConfirmIdle } from '../components/confirm';
@@ -51,6 +51,7 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ReplaysPorts {
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
   replays: UiContext['replays'];
 }
 
@@ -111,11 +112,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     const doc = ctx.replays.list().find(doc => doc.id === id);
     if (doc && verdictOf(doc) === 'ok') ctx.replays.open?.(doc);
   });
-  $('m-replays-back').addEventListener('click', () => {
-    ctx.router.show('m-step1');
-    $('m-title').textContent = 'Wobble Beach';
-    replay($('m-step1'), true);
-  });
+  $('m-replays-back').addEventListener('click', () => ctx.home.to('m-step1'));
   render();
   return { el, def: REPLAYS_DEF, render, open };
 }

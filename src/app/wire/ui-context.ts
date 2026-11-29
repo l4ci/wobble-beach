@@ -35,7 +35,7 @@ interface UiContextInputs {
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
-  routing: Pick<RoutingGroup, 'router' | 'screenNav' | 'wardrobe' | 'setPurist'>;
+  routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
   profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'shop' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'news' | 'leaderboardScreen'>;
   matchScreens: Pick<MatchScreens, 'gameOver'>;
@@ -83,7 +83,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     }),
     weeklyEvent: weeklyEvent.ports,
     achievementRewards: h.account.achievementRewards,
-    router: h.routing.router, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
+    router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
     replayViewer: replayViewerContext(h.core, replayState),
     viewZoom: {
       stored: () => S.viewZoom ?? 1, floor: currentCourtZoomFloor,

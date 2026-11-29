@@ -94,7 +94,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     render: id => {
       const screens = [h.mainMenu, h.modeSelect, h.matchSetup, h.tournamentSetup, h.onlineLobby, h.onlineStatus, h.credits, h.notFound, h.replayViewer, h.tournamentOverlay];
       screens.find(screen => screen.def.id === id)?.render();
-      if (id === 'm-step1') $('m-title').textContent = 'Wobble Beach';
+      if (id === 'm-step1') h.uiCtx.home.title();
     },
     replayScreen: (id, returning) => replay($(id), returning),
     openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,

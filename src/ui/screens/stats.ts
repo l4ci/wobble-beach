@@ -1,6 +1,6 @@
 import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../context';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { ACH, ownedCounts } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
@@ -51,6 +51,7 @@ export interface StatsPorts {
   /** The server's economy (#1346): offline, the claim buttons are disabled. */
   economy?: Pick<EconomyPorts, 'mode'>;
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'title'>;
   query: Pick<SessionQuery, 'features'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
   /** Achievements reached this page session; absent means the fixed order. */
@@ -152,11 +153,10 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   $('st-back').addEventListener('click', () => {
     const from = statsFrom;
     statsFrom = 'menu';
-    $('m-title').textContent = 'Wobble Beach';
     back(from);
   });
   applyI18n(el);
   const handle: StatsHandle = { el, def: STATS_DEF, render, show, setTab, tab: () => tab, from: () => statsFrom,
-    leave: () => { rewardRead++; rewardTiers = null; statsFrom = 'menu'; $('m-title').textContent = 'Wobble Beach'; } };
+    leave: () => { rewardRead++; rewardTiers = null; statsFrom = 'menu'; ctx.home.title(); } };
   return handle;
 }

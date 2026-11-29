@@ -2,7 +2,7 @@ import { dropdown, type DropdownOption } from '../components/dropdown';
 import { ruleLabel } from '../components/rule-icons';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { DIFF } from '../../config/difficulty';
 import { DEUCE_MARGIN } from '../../config/constants';
 import { CUSTOM_CHOICES as CC } from '../../config/rules';
@@ -11,7 +11,7 @@ import { randomName } from '../../data/names';
 import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
 import { accessibleParticipantLabel, participantLabel, participantLines, type Participant, type ParticipantLines } from '../../profile/participant-label';
 import { setupConflict, setupSides, setupView } from './match-setup-model';
-import { $, esc, replay } from '../dom';
+import { $, esc } from '../dom';
 import { chips, type ChipOption } from '../components/chips';
 import { ownedColors } from '../../profile/colors';
 import { colorOptions } from '../components/color-options';
@@ -84,6 +84,7 @@ export const MATCH_SETUP_DEF: ScreenDef = { id: 'm-step2', group: 'menu', primar
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MatchSetupPorts extends DevicePorts {
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyColors' | 'applyCoopProfiles' | 'requestTilt' | 'resumeGame' | 'saveSettings' | 'showProfile' | 'startMatch' | 'toMainMenu'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
   query: Pick<SessionQuery, 'blobColor' | 'botName' | 'inputSelection' | 'menuMode' | 'phase' | 'profileAt' | 'profileById' | 'tiltDenied' | 'twoHumans'>;
@@ -242,7 +243,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
   }
 
   // The ribbon belongs to the open card: leaving clears it, as credits and shop do, so the pause or mode list never shows the setup title.
-  $('m-back').addEventListener('click', () => { $('m-title').textContent = 'Wobble Beach'; if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); } else { ctx.router.show('m-sub'); replay($('m-sub'), true); } });
+  $('m-back').addEventListener('click', () => ctx.home.to(ctx.query.phase === 'paused' ? 'm-pause' : 'm-sub'));
   $('m-play').addEventListener('click', () => {
     if (s.mode === '2p' && inputConflict(s.devs, inputEnv())) { renderStep2(); return; }
     a.startMatch();

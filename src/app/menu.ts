@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { menuEl, menuBtn, deviceEnv, localInputCapabilities } from '../ui/device';
 import { bindOutsideTap, menuBack as uiMenuBack, redrawAfterChipPick } from '../ui/menu-nav';
 import { applyModeDefaults as uiApplyModeDefaults, renderControlHelp } from '../ui/mode-defaults';
-import type { ScreenRouter } from '../ui/router';
+import type { HomeReturn, ScreenRouter } from '../ui/router';
 import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
 import { installScrollFade } from '../ui/components/scroll-fade';
 import { installTextFit } from '../ui/components/text-fit';
@@ -16,6 +16,7 @@ import type { AppCore } from './core';
 export interface MenuDeps {
   core: AppCore;
   router: ScreenRouter;
+  home: Pick<HomeReturn, 'title'>;
   screens: () => {
     onboarding: ScreenHandle; mainMenu: ScreenHandle; pauseMenu: ScreenHandle; profile: ScreenHandle;
     tournamentSetup: ScreenHandle; settings: ScreenHandle; matchSetup: ScreenHandle; onlineLobby: ScreenHandle;
@@ -87,7 +88,7 @@ export function createMenu(d: MenuDeps): Menu {
     const s = d.screens();
     app.ui.menuMode = kind; showContainer();
     router.show(kind === 'pause' ? 'm-pause' : !S.profile ? 'm-onboard' : 'm-step1');
-    if (kind !== 'pause') { s.mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; if (!S.profile) s.onboarding.render(); replay($('m-step1')); replay($('m-brand')); } else { s.pauseMenu.render(); replay($('m-pause')); }
+    if (kind !== 'pause') { s.mainMenu.render(); d.home.title(); if (!S.profile) s.onboarding.render(); replay($('m-step1')); replay($('m-brand')); } else { s.pauseMenu.render(); replay($('m-pause')); }
     d.releasePointerLock();
     d.resetInput();
     if (kind === 'start') d.menuEntered?.();

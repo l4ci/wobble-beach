@@ -1,5 +1,5 @@
 import type { DevicePorts, SessionQuery, SessionView, UiActions } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import { effectiveDevice, resolveActiveRef } from '../../profile/player-slots';
 import type { TourPlayer } from '../../tournament/model';
@@ -10,7 +10,7 @@ import { startRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
 import { COLORS, colorLabel, fallbackColor } from '../../data/colors';
 import { randomName } from '../../data/names';
-import { $, replay } from '../dom';
+import { $ } from '../dom';
 import { chips } from '../components/chips';
 import { registry as questIcons } from '../../render/icons/quest-registry';
 import { registry as marks } from '../../render/icons/mark-registry';
@@ -49,6 +49,7 @@ export interface TournamentSetupHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface TournamentSetupPorts extends DevicePorts {
   router: Pick<ScreenRouter, 'show' | 'hide'>;
+  home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyModeDefaults' | 'requestTilt' | 'saveSettings' | 'showProfile' | 'showTournament'>;
   query: Pick<SessionQuery, 'inputSelection' | 'profileById' | 'tiltDenied'>;
   session: SessionView;
@@ -144,7 +145,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     $('t-start').textContent = t(n < 3 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }
 
-  $('t-back').addEventListener('click', () => { $('m-title').textContent = 'Wobble Beach'; ctx.router.show('m-sub'); replay($('m-sub'), true); });
+  $('t-back').addEventListener('click', () => ctx.home.to('m-sub'));
   $('t-start').addEventListener('click', () => {
     if (tour.players.length < 3) return;
     ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); startRun(tour, mathRng); ctx.actions.showTournament();

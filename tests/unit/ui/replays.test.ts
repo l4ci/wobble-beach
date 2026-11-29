@@ -27,10 +27,10 @@ function dom() {
   return { get, markup: () => markup, root: node() as unknown as HTMLElement };
 }
 function context(purist = false) {
-  const openReplays = vi.fn(), show = vi.fn();
-  const ctx = { router: { show }, session: { profile: null, stats: {} }, query: { features: visibleFeatures({ purist }) },
+  const openReplays = vi.fn(), show = vi.fn(), to = vi.fn();
+  const ctx = { router: { show }, home: { to }, session: { profile: null, stats: {} }, query: { features: visibleFeatures({ purist }) },
     actions: { openReplays }, replays: { list: () => [], verify: () => 'ok', remove: () => true }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) } as unknown as UiContext;
-  return { ctx, openReplays, show };
+  return { ctx, openReplays, show, to };
 }
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 describe('local replay list (#377)', () => {
@@ -90,8 +90,7 @@ it('refreshes on open, handles an empty list and returns to the main menu', () =
   screen.open(); expect(c.show).toHaveBeenCalledWith('m-replays');
   expect(d.get('replays-list').innerHTML).toContain('Latest');
   expect(d.get('m-title').textContent).toBe('Replays');
-  d.get('m-replays-back').fire('click'); expect(c.show).toHaveBeenLastCalledWith('m-step1');
-  expect(d.get('m-title').textContent).toBe('Wobble Beach');
+  d.get('m-replays-back').fire('click'); expect(c.to).toHaveBeenCalledExactlyOnceWith('m-step1');
   expect(screen.def.primary).toBe('m-replays-back');
 });
 

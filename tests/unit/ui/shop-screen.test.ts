@@ -10,12 +10,12 @@ vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await 
 afterEach(() => vi.unstubAllGlobals());
 type Profile = NonNullable<ShopPorts['session']['profile']>;
 function mount(profile: Profile | null, gold = 1000) {
-  const d = stubDom(), show = vi.fn();
+  const d = stubDom(), show = vi.fn(), to = vi.fn();
   const stats = { gold } as never;
   // A purchase moves the item into the inventory and takes its price, like the real action.
   const buyItem = vi.fn((id: string) => { profile?.inventory.push(id); return true; });
-  const ctx: ShopPorts = { router: { show }, actions: { buyItem }, session: { profile, stats: { p1: stats } } };
-  return { d, show, buyItem, screen: mountShop(d.root, ctx) };
+  const ctx: ShopPorts = { router: { show }, home: { to }, actions: { buyItem }, session: { profile, stats: { p1: stats } } };
+  return { d, show, to, buyItem, screen: mountShop(d.root, ctx) };
 }
 type M = ReturnType<typeof mount>;
 const owning = (...inventory: string[]) => ({ id: 'p1', inventory }) as unknown as Profile;
@@ -59,7 +59,7 @@ it('renders nothing without a profile', () => {
 it('back returns to the start card', () => {
   const m = mount(owning());
   m.d.get('shop-back').fire('click');
-  expect(m.show).toHaveBeenCalledWith('m-step1');
+  expect(m.to).toHaveBeenCalledExactlyOnceWith('m-step1');
 });
 
 it('selecting a tile shows the footer with the item, its price and Kaufen; a second click unselects', () => {
@@ -253,7 +253,7 @@ describe('Sets tab (#1282)', () => {
       if (setBuyStatus(profile, stats as never, COSMETIC_SETS.find(s => s.id === id)!, winter).kind !== 'buyable') return false;
       buySet(profile, stats as never, id, winter); return true;
     });
-    const ctx: ShopPorts = { router: { show: vi.fn() }, actions: { buyItem: vi.fn(() => true) }, session: { profile, stats: { p1: stats as never } },
+    const ctx: ShopPorts = { router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn(() => true) }, session: { profile, stats: { p1: stats as never } },
       query: { itemSeasons: () => winter }, ...withPort ? { sets: { list: COSMETIC_SETS, buySet: buySetPort } } : {} };
     return { d, profile, stats, buySetPort, screen: mountShop(d.root, ctx) };
   }

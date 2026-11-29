@@ -1,6 +1,6 @@
 import type { SessionView, UiActions } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
-import { $, replay } from '../dom';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -26,6 +26,7 @@ export interface CreditsHandle extends ScreenHandle { open(): void }
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface CreditsPorts {
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'secret'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
 }
@@ -44,7 +45,7 @@ export function mountCredits(root: HTMLElement, ctx: CreditsPorts): CreditsHandl
     ctx.router.show('m-credits'); title();
     if (s.profile && !((s.stats[s.profile.id] || {}).secret || {}).credits) ctx.actions.secret('credits');
   }
-  $('m-credits-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
+  $('m-credits-back').addEventListener('click', () => ctx.home.to('m-step1'));
   applyI18n(el); tribute();
   return { el, def: CREDITS_DEF, render: title, open };
 }

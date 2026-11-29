@@ -3,7 +3,7 @@ import type { FullscreenUi } from './contracts/fullscreen';
 import type { WeeklyEventPorts } from './contracts/weekly-event';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { InputSelection } from '../profile/input-selection';
-import type { ScreenRouter } from './router';
+import type { HomeReturn, ScreenRouter } from './router';
 import type { SettingsReturnTarget } from './settings-return';
 import type { Lang } from '../i18n';
 import type { CustomRules } from '../config/rules';
@@ -258,6 +258,8 @@ export interface UiContext {
   statsPreview?: { running(profileId: string): ProfileStats | null };
   accountNudge?: { readonly due: boolean; shown(): void };
   router: ScreenRouter;
+  /** Back to the main menu, the play screen or the pause menu; the home title is restored only here (#1664). */
+  home: HomeReturn;
   session: SessionView;
   query: SessionQuery;
   actions: UiActions;

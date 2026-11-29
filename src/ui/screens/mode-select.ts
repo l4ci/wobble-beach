@@ -1,7 +1,7 @@
 import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
 import { t, type TextKey } from '../../i18n';
 import { $, replay } from '../dom';
@@ -56,6 +56,7 @@ export interface ModeSelectHandle extends ScreenHandle {
 export interface ModeSelectPorts {
   weeklyEvent?: WeeklyEventPorts;
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openLeaderboard'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
@@ -116,7 +117,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     return true;
   }
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); }));
-  $('m-sub-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1'), true); });
+  $('m-sub-back').addEventListener('click', () => ctx.home.to('m-step1'));
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
     weeklyEvent?.render();

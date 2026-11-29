@@ -1,6 +1,6 @@
 import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { EconomyPorts } from '../contracts/economy';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import type { BoardUi } from '../contracts/board';
 import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
@@ -146,6 +146,7 @@ export interface ProfilePorts extends AccountPorts {
   board?: BoardUi;
   leaderboard?: LeaderboardUi;
   router: Pick<ScreenRouter, 'show'>;
+  home: HomeReturn;
   actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard'>;
   profileActions: Pick<ProfileActions, 'create' | 'deleteActive' | 'refreshButton' | 'setCountry' | 'setName' | 'switchTo'>;
   query: Pick<SessionQuery, 'features' | 'phase'>;
@@ -253,7 +254,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     leaveProfile();
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'), true); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.render(); replay($('m-tour'), true); }
-    else { ctx.router.show('m-step1'); replay($('m-step1'), true); }
+    else ctx.home.to('m-step1');
   }
 
   $('pf-back').addEventListener('click', () => (close ?? closeProfile)());
@@ -263,7 +264,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     resetConfirmIdle('pf-del');
     if (pfDirty) toast(t('screens.profile.toastSaved'));
     pfDirty = false;
-    $('m-title').textContent = 'Wobble Beach';
+    ctx.home.title();
     if (profileFrom === 'step2') { if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); }
     else if (profileFrom === 'tour') ctx.screens.tournamentSetup.syncProfiles();
     ctx.profileActions.refreshButton();
@@ -282,7 +283,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     if (ctx.query.phase === 'paused' || !s.profile) return;
     const gone = ctx.profileActions.deleteActive();
     if (!s.profile) {
-      $('m-title').textContent = 'Wobble Beach';
+      ctx.home.title();
       ctx.router.show('m-onboard'); ctx.screens.onboarding.render();
       return;
     }

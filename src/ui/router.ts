@@ -66,3 +66,31 @@ export class ScreenRouter {
     return this.find(id)?.def.primary ?? null;
   }
 }
+
+/** The screens a Back returns to: the main menu, the play screen and the pause menu (#1664). */
+export type HomeScreenId = Extract<ScreenId, 'm-step1' | 'm-sub' | 'm-pause'>;
+
+/** The ribbon title of every home screen; a card sets its own while it is open. */
+const HOME_TITLE = 'Wobble Beach';
+
+/** The one way back to a home screen: the order and the title rule live here, not in each Back handler. */
+export interface HomeReturn {
+  /** Restores the home title, shows `id`, renders it and plays the quick return. */
+  to(id: HomeScreenId): void;
+  /** Restores the home title alone: a card's leave(), or a return whose target renders and shows itself. */
+  title(): void;
+}
+
+export interface HomeReturnDeps {
+  router: Pick<ScreenRouter, 'show'>;
+  render(id: HomeScreenId): void;
+  setTitle(text: string): void;
+  /** The quick return animation (`replay(el, true)`); it must run right after the show. */
+  replay(id: HomeScreenId): void;
+}
+
+export function createHomeReturn(d: HomeReturnDeps): HomeReturn {
+  const title = (): void => d.setTitle(HOME_TITLE);
+  // Title first: the panel close keeps the title seen while the card was open (#1116), and the target renders with the home ribbon.
+  return { title, to(id) { title(); d.router.show(id); d.render(id); d.replay(id); } };
+}

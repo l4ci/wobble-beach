@@ -12,13 +12,13 @@ vi.mock('../../../src/ui/screens/profile', () => ({ renderCountrySelect: () => {
 
 /** Only the members `OnboardingPorts` declares. */
 function ports(account?: OnboardingPorts['account']) {
-  const createFromDraft = vi.fn(() => ({ name: 'Zed' })), show = vi.fn(), refreshButton = vi.fn(), render = vi.fn(), setLanguage = vi.fn();
+  const createFromDraft = vi.fn(() => ({ name: 'Zed' })), show = vi.fn(), refreshButton = vi.fn(), render = vi.fn(), setLanguage = vi.fn(), title = vi.fn();
   const ctx = {
     hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
-    router: { show }, actions: { requestTilt: vi.fn(), setLanguage }, profileActions: { createFromDraft, refreshButton },
+    router: { show }, home: { title }, actions: { requestTilt: vi.fn(), setLanguage }, profileActions: { createFromDraft, refreshButton },
     query: { tiltDenied: false }, screens: { mainMenu: { render } }, account,
   } as unknown as OnboardingPorts;
-  return { ctx, createFromDraft, show, refreshButton, render, setLanguage };
+  return { ctx, createFromDraft, show, refreshButton, render, setLanguage, title };
 }
 
 /** Both language selects take their options through `add`, which the generic double lacks. */
@@ -50,6 +50,7 @@ describe('onboarding mount', () => {
     d.get('ob-go').fire('click');
     expect(p.createFromDraft).toHaveBeenCalledWith(expect.objectContaining({ name: 'Zed', color: 'Orange', country: 'DE' }));
     expect(p.show).toHaveBeenCalledWith('m-step1');
+    expect(p.title).toHaveBeenCalledOnce();
     expect(p.refreshButton).toHaveBeenCalledOnce();
     expect(p.render).toHaveBeenCalledOnce();
     expect(screen.previewColor).toBeNull();
