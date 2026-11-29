@@ -64,6 +64,8 @@
   .dd-opt[aria-disabled=true]{opacity:.4;cursor:default}
   /* With an icon per option (#1204): icon and name in the control and in every row, a check on the current row. Text-only dropdowns keep the rules above. */
   .dd-icons .dd-val{display:flex;align-items:center;gap:6px}
+  /* The list keeps an empty icon slot so its names line up; the closed control drops it, so every value starts at the left (#1659). */
+  .dd-val > .dd-ic:not([data-icon]){display:none}
   .dd-icons .dd-opt{display:flex;align-items:center;gap:8px;line-height:1.2}
   .dd-txt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .dd-check{flex:none;margin-left:auto}
