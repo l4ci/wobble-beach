@@ -7,7 +7,7 @@ const FILL = '#2f8cff', EDGE = '#143f85';
 /** Kappe am Kopfscheitel; der Schirm zeigt über `PartFrame.facing` zum Netz (+x auf Seite 0, −x auf Seite 1). */
 export const cap: SkinPart = {
   id: 'cap',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     ctx.save(); hatTransform(ctx, f, true);

@@ -6,7 +6,7 @@ const FILL = '#2a2d3a', EDGE = '#0e0f16', TRIM = '#ffc83d';
 /** Zweispitz quer über dem Kopf; die Kokarde sitzt vorn (+x auf Seite 0, −x auf Seite 1 über `PartFrame.facing`). */
 export const napoleon: SkinPart = {
   id: 'napoleon',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);

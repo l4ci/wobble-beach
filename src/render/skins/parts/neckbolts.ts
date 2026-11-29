@@ -7,7 +7,7 @@ const FILL = '#a3acb6', EDGE = '#454d57', SHINE = '#dfe4ea', NUT = '#7d8691';
 /** Frankenstein-Halsschrauben zu Halloween: links und rechts am Hals je eine Sechskantmutter mit kurzem Bolzen und Kopf, x ±30, y −3…7; symmetrisch. */
 export const neckbolts: SkinPart = {
   id: 'neckbolts',
-  anchor: 'neck',
+  anchor: 'neck', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

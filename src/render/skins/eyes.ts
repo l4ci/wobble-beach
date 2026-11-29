@@ -11,8 +11,9 @@ function stroke(ctx: Ctx, color: string, width: number): void {
 }
 
 /** Gold als Basis unterscheidet sich von allen vier benannten Varianten. */
+const BASE = { fill: PALETTES.Gold.base, edge: PALETTES.Gold.line };
 function colors(f: PartFrame): { fill: string; edge: string } {
-  return f.tint ?? { fill: PALETTES.Gold.base, edge: PALETTES.Gold.line };
+  return f.tint ?? BASE;
 }
 
 function brow(ctx: Ctx, kind: FaceKind, side: number, ink: string): void {
@@ -148,10 +149,12 @@ function cyclops(ctx: Ctx, kind: FaceKind, _side: number, gx: number, gy: number
   ctx.restore();
 }
 
+const CHARCOAL = { fill: '#282c31', edge: '#101419' };
+
 /** Irregular charcoal lumps, with faceted highlights instead of coloured irises. */
 function charcoal(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
   ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing;
-  const c = f.tint ?? { fill: '#282c31', edge: '#101419' };
+  const c = f.tint ?? CHARCOAL;
   const height = kind === 'jump' ? 1.12 : kind === 'lost' ? 0.8 : kind === 'smash' ? 0.9 : 1;
   ctx.translate(gx * 0.5, gy * 0.5); ctx.scale(1, height);
   ctx.beginPath(); ctx.moveTo(-5, -2); ctx.lineTo(-3, -5); ctx.lineTo(2, -4.5); ctx.lineTo(5, -1);
@@ -190,11 +193,11 @@ function googly(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
 }
 
 export const EYE_STYLES: Record<string, EyeStyle> = {
-  charcoaleyes: { id: 'charcoaleyes', draw: charcoal },
-  roundeyes: { id: 'roundeyes', draw: round },
-  cateyes: { id: 'cateyes', draw: cat },
-  buttoneyes: { id: 'buttoneyes', draw: button },
-  sleepyeyes: { id: 'sleepyeyes', draw: sleepy },
-  cyclops: { id: 'cyclops', single: true, draw: cyclops },
-  googlyeyes: { id: 'googlyeyes', draw: googly },
+  charcoaleyes: { id: 'charcoaleyes', swatch: CHARCOAL.fill, draw: charcoal },
+  roundeyes: { id: 'roundeyes', swatch: BASE.fill, draw: round },
+  cateyes: { id: 'cateyes', swatch: BASE.fill, draw: cat },
+  buttoneyes: { id: 'buttoneyes', swatch: BASE.fill, draw: button },
+  sleepyeyes: { id: 'sleepyeyes', swatch: BASE.fill, draw: sleepy },
+  cyclops: { id: 'cyclops', swatch: BASE.fill, single: true, draw: cyclops },
+  googlyeyes: { id: 'googlyeyes', swatch: BASE.fill, draw: googly },
 };

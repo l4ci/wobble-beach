@@ -17,7 +17,7 @@ const onVine = (t: number): readonly [number, number] => {
  */
 export const flowercrown: SkinPart = {
   id: 'flowercrown',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.2);

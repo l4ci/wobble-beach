@@ -39,7 +39,7 @@ function band(ctx: CanvasRenderingContext2D, a0: number, a1: number): void {
  */
 export const earmuffs: SkinPart = {
   id: 'earmuffs',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   drawBehind(ctx, f) {
     beginHat(ctx, f, true, 1.4);
     band(ctx, FRONT_BEND, Math.atan2(FRONT.y - HEAD_Y, FRONT.x) + 2 * Math.PI);

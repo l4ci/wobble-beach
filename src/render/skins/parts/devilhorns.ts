@@ -11,7 +11,7 @@ const FILL = '#d8322f', EDGE = '#6e1210', BAND = '#2a2630';
  */
 export const devilhorns: SkinPart = {
   id: 'devilhorns',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

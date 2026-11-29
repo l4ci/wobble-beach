@@ -11,7 +11,7 @@ const TIPS: readonly (readonly [number, number])[] = [[40, -14], [42, 10], [34, 
  * innerhalb des Körperrahmens (x ±42); vorne zwei schmale Gurte über der Brust. Symmetrisch.
  */
 export const batwings: SkinPart = {
-  id: 'batwings', anchor: 'body',
+  id: 'batwings', anchor: 'body', swatch: FILL,
   drawBehind(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

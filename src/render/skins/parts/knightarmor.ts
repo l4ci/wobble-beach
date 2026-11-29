@@ -5,7 +5,7 @@ const FILL = '#9aa5b1', EDGE = '#46505c', SHINE = '#eef2f6';
 
 /** Brustpanzer aus Stahl: gewölbte Platte mit Mittelgrat, Halsrand, Nieten und Bauchreifen; symmetrisch, tiefer Halsrand lässt das Gesicht frei. */
 export const knightarmor: SkinPart = {
-  id: 'knightarmor', anchor: 'body', clipToBody: true,
+  id: 'knightarmor', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

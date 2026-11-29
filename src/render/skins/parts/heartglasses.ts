@@ -19,7 +19,7 @@ function heart(ctx: CanvasRenderingContext2D, cx: number, frame: string): void {
 /** Herzbrille am Augenlinien-Anker; zwei helle Herzgläser mit Rahmen in Variantenfarbe, Steg, Bügel nach hinten über `facing`. */
 export const heartglasses: SkinPart = {
   id: 'heartglasses',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: FRAME,
   draw(ctx, f) {
     const frame = f.tint?.fill ?? FRAME, edge = frame;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);

@@ -1,7 +1,7 @@
 import type { SkinPart } from '../types';
 /** Nose sits below the paired eyes in the existing glasses frame. */
 export const carrotnose: SkinPart = {
-  id: 'carrotnose', anchor: 'eye-line',
+  id: 'carrotnose', anchor: 'eye-line', swatch: '#f58a22',
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.fillStyle = f.tint?.fill ?? '#f58a22'; ctx.strokeStyle = f.tint?.edge ?? '#a9440b'; ctx.lineWidth = 1.1; ctx.lineJoin = 'round';

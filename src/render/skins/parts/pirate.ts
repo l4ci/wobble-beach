@@ -6,7 +6,7 @@ const FILL = '#26262e', EDGE = '#0c0c10';
 /** Piratenhut mit hochgeschlagener Krempe; der Totenkopf sitzt vorn (über `PartFrame.facing`). */
 export const pirate: SkinPart = {
   id: 'pirate',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);

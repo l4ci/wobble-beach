@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 /** Schal am Hals: Wickelband quer über den Hals, hinten ein Zipfel, der auf der abgewandten Seite herunterhängt. */
 export const scarf: SkinPart = {
   id: 'scarf',
-  anchor: 'neck',
+  anchor: 'neck', swatch: '#d9475f',
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.2;

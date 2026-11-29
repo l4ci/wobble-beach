@@ -5,7 +5,7 @@ const STRAP = '#e8452c', LENS = '#ffb54a', GLINT = '#ffffff';
 /** Skibrille am Augenlinien-Anker; breite getönte Scheibe, Rahmen und Band in Variantenfarbe, Band läuft nach hinten über `facing`. */
 export const skigoggles: SkinPart = {
   id: 'skigoggles',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: STRAP,
   draw(ctx, f) {
     const frame = f.tint?.fill ?? STRAP, edge = f.tint?.edge ?? f.palette.line;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);

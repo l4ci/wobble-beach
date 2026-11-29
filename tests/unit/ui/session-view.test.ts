@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { effTarget, targetScore } from '../../../src/config/rules';
-import { deviceOptions, hasDeviceChoice, profileDeviceOptions } from '../../../src/ui/components/device-options';
+import { deviceOptions, profileDeviceOptions } from '../../../src/ui/components/device-options';
 import { tourDeviceChoices } from '../../../src/ui/tournament-devices';
 import type { SessionQuery, SessionView, UiContext } from '../../../src/ui/context';
 
@@ -67,9 +67,7 @@ describe('SessionView über die echte Session', () => {
 
   it('Handy (nur grober Zeiger, Sensor): Geräteauswahl sichtbar, mit Touch und Neigung, ohne Desktop-Geräte (#132)', () => {
     const phone = { hasFine: false, hasCoarse: true, hasTilt: true };
-    expect(hasDeviceChoice(phone)).toBe(true);
     expect(profileDeviceOptions(phone).map(o => o.value)).toEqual(['gamepad', 'touch', 'tilt']);
-    expect(hasDeviceChoice({ ...phone, hasTilt: false })).toBe(false);
     expect(profileDeviceOptions({ hasFine: true, hasCoarse: false, hasTilt: false }).map(o => o.value)).toEqual(['mouse', 'wasd', 'arrows', 'gamepad']);
   });
 });

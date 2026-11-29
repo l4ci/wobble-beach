@@ -71,8 +71,6 @@ export interface DocStore {
   since(deviceId: string, cursor: number, limit: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
 }
 
-/** Reserved irreversible cloud denial response for account deletion; never retry as guest registration. */
-export interface CloudDeletedResponse { error: 'cloud-deleted' }
-
+/** Irreversible cloud denial for account deletion (`{ error: 'cloud-deleted' }`); never retry as guest registration. */
 export class CloudDeletedError extends Error { constructor(){super('cloud-deleted');} }
 export class CloudUnavailableError extends Error { constructor(){super('cloud-unavailable');} }

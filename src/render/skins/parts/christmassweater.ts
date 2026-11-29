@@ -9,7 +9,7 @@ const FILL = '#c8263a', EDGE = '#7c1322', GREEN = '#1f7a3e', WHITE = '#fbf7ee', 
  * damit beide Seiten Spiegelbilder sind; der Ausschnitt bleibt unter dem Gesicht.
  */
 export const christmassweater: SkinPart = {
-  id: 'christmassweater', anchor: 'body', clipToBody: true,
+  id: 'christmassweater', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);

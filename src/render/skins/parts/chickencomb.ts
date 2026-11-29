@@ -15,7 +15,7 @@ const LOBES: readonly (readonly [number, number, number, number, number])[] = [
  */
 export const chickencomb: SkinPart = {
   id: 'chickencomb',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 3.2);

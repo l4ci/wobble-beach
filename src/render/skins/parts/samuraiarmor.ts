@@ -23,7 +23,7 @@ function knot(ctx: CanvasRenderingContext2D, x: number, y: number): void {
  * und ein Schurz aus einzelnen Platten (Kusazuri). Symmetrisch; der tiefe Halsrand lässt das Gesicht frei.
  */
 export const samuraiarmor: SkinPart = {
-  id: 'samuraiarmor', anchor: 'body', clipToBody: true,
+  id: 'samuraiarmor', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE, shine = sheen(fill, 0.28);
     ctx.save(); applyBodyTransform(ctx, f);

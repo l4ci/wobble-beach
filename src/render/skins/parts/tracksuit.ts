@@ -5,7 +5,7 @@ const FILL = '#d6303c', EDGE = '#7a1520', STRIPE = '#fbfaf6', ZIP = '#c9ced4', Z
 
 /** Trainingsjacke: Stehkragen, Reißverschluss mit Zipper, je zwei weiße Seitenstreifen entlang der Rundung, Rippbund am Saum. Symmetrisch, kein `facing`. */
 export const tracksuit: SkinPart = {
-  id: 'tracksuit', anchor: 'body', clipToBody: true,
+  id: 'tracksuit', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

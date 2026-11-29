@@ -5,7 +5,7 @@ const FILL = '#efe6cf', EDGE = '#8f8266', SHADE = '#d8ccb0';
 
 /** Mumienbinden um den Körper: schräg gewickelte Leinenlagen mit Schattenkante und ein loses Ende, das vorne herabhängt (über `PartFrame.facing`, +x = vorne); tiefer Halsrand lässt das Gesicht frei. */
 export const mummybody: SkinPart = {
-  id: 'mummybody', anchor: 'body', clipToBody: true,
+  id: 'mummybody', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);

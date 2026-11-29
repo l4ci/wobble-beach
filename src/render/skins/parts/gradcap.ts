@@ -11,7 +11,7 @@ const FILL = '#2a2630', EDGE = '#0d0b12', TASSEL = '#f4c64e', TASSEL_EDGE = '#8a
  */
 export const gradcap: SkinPart = {
   id: 'gradcap',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

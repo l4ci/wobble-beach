@@ -12,7 +12,7 @@ const BAND = '#8a3fc4', BAND_EDGE = '#4a1d70', BUCKLE = '#f2c23a', BUCKLE_EDGE =
  */
 export const witchhat: SkinPart = {
   id: 'witchhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     beginHat(ctx, f, true, 1.6);
     // Kegel mit eingeknickter Spitze nach hinten

@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 /** Denim fills the lower belly; the shared pass clips it at the deformed body path. */
 export const overalls: SkinPart = {
-  id: 'overalls', anchor: 'body', clipToBody: true,
+  id: 'overalls', anchor: 'body', swatch: '#397ba8', clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.fillStyle = f.tint?.fill ?? '#397ba8'; ctx.strokeStyle = f.tint?.edge ?? '#183b59';

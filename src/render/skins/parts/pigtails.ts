@@ -21,7 +21,7 @@ const SIDES = [[-1, 1, 0]] as const;
  */
 export const pigtails: SkinPart = {
   id: 'pigtails',
-  anchor: 'hair',
+  anchor: 'hair', swatch: HAIR_BASE.fill,
   drawBehind(ctx, f) {
     const fill = f.tint?.fill ?? HAIR_BASE.fill, edge = f.tint?.edge ?? HAIR_BASE.edge;
     beginHat(ctx, f, true, 1.6);

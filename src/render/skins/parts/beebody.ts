@@ -5,7 +5,7 @@ const FILL = '#ffd21f', EDGE = '#9a7a00', STRIPE = '#26221c', WING = '#e6f3ff', 
 
 /** Bienenkostüm: gelb-schwarz geringelter Körper, zwei kleine Flügel auf dem Rücken (über `PartFrame.facing`, +x = vorne); tiefer Halsrand lässt das Gesicht frei. */
 export const beebody: SkinPart = {
-  id: 'beebody', anchor: 'body', clipToBody: true,
+  id: 'beebody', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';

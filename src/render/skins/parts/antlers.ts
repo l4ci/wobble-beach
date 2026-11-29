@@ -1,7 +1,7 @@
 import type { SkinPart } from '../types';
 import { hatTransform } from './hat';
 export const antlers: SkinPart = {
-  id: 'antlers', anchor: 'head-top',
+  id: 'antlers', anchor: 'head-top', swatch: '#a77545',
   draw(ctx, f) {
     ctx.save(); hatTransform(ctx, f, true);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

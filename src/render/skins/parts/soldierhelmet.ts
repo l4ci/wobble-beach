@@ -6,7 +6,7 @@ const FILL = '#6b7a2a', EDGE = '#333b10';
 /** Stahlhelm mit umlaufender Krempe; der Nackenschutz hängt hinten (−x auf Seite 0, +x auf Seite 1 über `PartFrame.facing`). */
 export const soldierhelmet: SkinPart = {
   id: 'soldierhelmet',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);

@@ -5,7 +5,7 @@ import type { SkinPart } from '../types';
 /** Ledergürtel an der Taille mit schlichter, mittiger Schnalle. Symmetrisch, braucht kein `facing`. */
 export const leatherbelt: SkinPart = {
   id: 'leatherbelt',
-  anchor: 'body',
+  anchor: 'body', swatch: '#c58b4a',
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineWidth = 1.2; ctx.lineJoin = 'round';
