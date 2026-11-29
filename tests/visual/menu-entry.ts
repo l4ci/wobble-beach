@@ -16,10 +16,20 @@ export async function openPlay(page: Page): Promise<void> {
   await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await dismissFullscreenOffer(page);
-  const play = page.locator('#m-playbig');
-  await expect.poll(() => play.evaluate(el => el.closest('.fly')!.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
-  await play.click();
+  await clickHomeEntry(page, '#m-playbig');
   await expect(page.locator('#m-sub')).toBeVisible();
+}
+
+/**
+ * Clicks an entry of the home nav once its fly-in has finished. A press before the slide and a release during it land on
+ * different elements, so the click goes to their common ancestor and the entry's handler never runs (#1313, #1738: after
+ * onboarding the home screen shows and the nav flies in again). Wait for the home screen first: a hidden nav has no animations.
+ */
+export async function clickHomeEntry(page: Page, selector: string): Promise<void> {
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  const entry = page.locator(selector);
+  await expect.poll(() => entry.evaluate(el => el.closest('.fly')!.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
+  await entry.click();
 }
 
 
