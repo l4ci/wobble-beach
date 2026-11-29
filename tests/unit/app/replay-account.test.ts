@@ -106,6 +106,8 @@ it('unpins a body after a permanent 4xx but keeps it for transient errors', asyn
 });
 it('downloads each account replay once per sign-in and only new ones on the next list open (#1655)', async () => {
   const f = setup();
+  // The server lists newest first (replay-store.ts).
+  f.cloud.list.mockImplementation(async () => [...f.remote.values()].sort((a, b) => b.createdAt - a.createdAt).map(d => ({ id: d.id, createdAt: d.createdAt, summary: {} })));
   for (let i = 21; i <= 40; i++) f.remote.set(String(i), make(String(i)));
   await f.service.refresh();
   expect(f.cloud.load).toHaveBeenCalledTimes(20);
