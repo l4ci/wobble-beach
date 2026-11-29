@@ -1,0 +1,55 @@
+import { expect, test, type Page } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
+import { ITEM_BAR_CONTENTS, ITEM_BAR_SHOP_STATES, ITEM_BAR_WARDROBE_STATES } from '../../tools/ui-library/cases/profile.decl';
+
+// #1683: one selected-item bar for shop and wardrobe. Every state of the item-bar case verifies in its own frame, and (AC-1) the
+// two bars of one content type have the same height, the same order of elements and the same type and colours.
+test.describe.configure({ mode: 'parallel' });
+
+for (const content of ITEM_BAR_CONTENTS) {
+  test(`${content}: every shop and wardrobe state of the item bar verifies in its own frame`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const state of [...ITEM_BAR_SHOP_STATES.map(s => `shop-${content}-${s}`), ...ITEM_BAR_WARDROBE_STATES.map(s => `wardrobe-${content}-${s}`)]) {
+      await openVerifiedFrame(page, 'item-bar', state);
+    }
+  });
+}
+
+type Look = { size: string; weight: string; family: string; color: string; background: string; image: string; opacity: string };
+type BarFacts = { height: number; dom: string[]; visual: string[]; name: Look; pill: Look; price: Look; primary: Look };
+async function barFacts(page: Page, screen: 'shop' | 'wardrobe', state: string): Promise<BarFacts> {
+  await openVerifiedFrame(page, 'item-bar', `${screen}-${state}`);
+  return page.evaluate(box => {
+    const bar = document.querySelector<HTMLElement>(box)!;
+    const key = (e: Element) => e.classList.contains('item-bar-strip') ? 'strip' : e.classList.contains('item-foot-line') ? 'name line' : 'primary';
+    const shown = [...bar.querySelectorAll<HTMLElement>('.item-bar-strip, .item-foot-line, .item-bar-buy')].filter(e => !e.hidden && e.getClientRects().length > 0);
+    const visual = [...shown].sort((a, b) => {
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      return Math.round(ra.top) - Math.round(rb.top) || ra.left - rb.left;
+    });
+    const look = (selector: string): Look => {
+      const s = getComputedStyle(bar.querySelector(selector)!);
+      return { size: s.fontSize, weight: s.fontWeight, family: s.fontFamily, color: s.color, background: s.backgroundColor, image: s.backgroundImage, opacity: s.opacity };
+    };
+    return { height: Math.round(bar.getBoundingClientRect().height), dom: shown.map(key), visual: visual.map(key),
+      name: look('.item-foot-name .cosmetic-name > b'), pill: look('.item-foot-name .rarity-pill'), price: look('.item-foot-price'), primary: look('.item-bar-buy') };
+  }, screen === 'shop' ? '#shop-foot.item-bar' : '#inv-foot.item-bar');
+}
+
+for (const [width, height] of [[390, 844], [1280, 800]] as const) {
+  for (const content of ITEM_BAR_CONTENTS) {
+    test(`AC-1 ${width}x${height} ${content}: shop and wardrobe bars share height, element order, type and colours`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const strip = content === 'part-colours';
+      for (const state of ITEM_BAR_SHOP_STATES) {
+        const shop = await barFacts(page, 'shop', `${content}-${state}`), wardrobe = await barFacts(page, 'wardrobe', `${content}-${state}`);
+        expect.soft(shop.height, `${state}: one height per content type (#1683)`).toBe(strip ? 82 : 64);
+        expect.soft(wardrobe.height, `${state}: the wardrobe bar has the shop's height`).toBe(shop.height);
+        expect.soft(shop.dom, `${state}: element order`).toEqual(strip ? ['strip', 'name line', 'primary'] : ['name line', 'primary']);
+        expect.soft(wardrobe.dom, `${state}: the wardrobe has the shop's element order`).toEqual(shop.dom);
+        expect.soft(wardrobe.visual, `${state}: the wardrobe has the shop's visual order`).toEqual(shop.visual);
+        for (const part of ['name', 'pill', 'price', 'primary'] as const) expect.soft(wardrobe[part], `${state}: ${part} font and colours`).toEqual(shop[part]);
+      }
+    });
+  }
+}

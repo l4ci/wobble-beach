@@ -132,8 +132,8 @@ test('menu controls are 32px and nested surfaces follow their contents @desktop 
   await page.click('#m-inv1');
   await page.click('[data-chip="body"]');
   await page.click('.inv-main[data-part="vampirecape"]');
-  await expect(page.locator('.inv-buybar')).toBeVisible();
-  const buyButtons = await page.locator('.inv-buybar').evaluate(el =>
+  await expect(page.locator('#inv-buybar')).toBeVisible();
+  const buyButtons = await page.locator('#inv-buybar').evaluate(el =>
     [...el.querySelectorAll('button')].filter(b => !b.hidden).map(b => ({
       height: b.getBoundingClientRect().height,
       radius: parseFloat(getComputedStyle(b).borderRadius),

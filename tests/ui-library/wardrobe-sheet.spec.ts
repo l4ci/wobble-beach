@@ -125,15 +125,27 @@ for (const size of SIZES) {
   });
 }
 
-test('the footer keeps one height with and without the colour strip; the strip scrolls and shows the picked colour', async ({ page }) => {
+// #1683 (replaces the one-height rule of #1556): one footer height per content type, the same in shop and wardrobe.
+const STRIP_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'seasonal'] as const;
+const footHeight = async (page: Page, selector: string) => Math.round((await box(page, selector)).h);
+test('one footer height per content type: one with the colour strip, one without, the same in the shop; the strip scrolls and shows the picked colour', async ({ page }) => {
   await page.setViewportSize({ width: 386, height: 534 });
-  const heights: number[] = [];
-  for (const state of ['owned-386x534', 'lock-price-386x534', 'level-lock-386x534', 'worn-386x534', 'purchase-386x534']) {
-    await openVerifiedFrame(page, 'wardrobe-foot-line', state);
-    heights.push(Math.round((await box(page, '.inv-foot')).h));
+  const withStrip: number[] = [];
+  for (const kind of STRIP_KINDS) {
+    await openVerifiedFrame(page, 'wardrobe-foot-line', `${kind}-386x534`);
+    withStrip.push(await footHeight(page, '.inv-foot'));
   }
-  expect(new Set(heights).size, `footer heights ${heights.join(', ')}`).toBe(1);
-  // A seasonal part with colours adds its price and season as a caption above the one row; one full row of items still shows.
+  expect(new Set(withStrip).size, `strip footer heights ${STRIP_KINDS.map((k, i) => `${k} ${withStrip[i]}`).join(', ')}`).toBe(1);
+  expect(withStrip[0], 'with the strip: caption plus one row').toBe(82);
+  await openVerifiedFrame(page, 'wardrobe-foot-line', 'purchase-386x534');
+  const plain = await footHeight(page, '.inv-foot');
+  expect(plain, 'without the strip: one row').toBe(64);
+  // The shop's bar of the same content has the wardrobe's height (item-bar case: a part with colours, a part without).
+  for (const [state, height] of [['shop-part-colours-buyable', withStrip[0]], ['shop-part-plain-buyable', plain]] as const) {
+    await openVerifiedFrame(page, 'item-bar', state);
+    expect(await footHeight(page, '#shop-foot'), state).toBe(height);
+  }
+  // A seasonal part with colours adds its season to the caption above the one row; one full row of items still shows.
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'seasonal-386x534');
   const seasonal = await page.evaluate(() => {
     const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
@@ -168,11 +180,13 @@ for (const kind of ['worn', 'owned', 'lock-price', 'level-lock', 'purchase', 'se
     await page.setViewportSize({ width: 386, height: 534 });
     await openVerifiedFrame(page, 'wardrobe-foot-line', `${kind}-386x534`);
     await expect(page.locator('#inv-buy-name .cosmetic-name > b'), 'the item name').toBeVisible();
-    await expect(page.locator('#inv-buy-name .rarity-pill'), 'the rarity badge').toBeVisible();
+    // The gold level item (cap:gold) is never sold, so it has no rarity tier (src/data/rarity.ts) and no badge (#1683).
+    if (kind === 'level-lock') await expect(page.locator('#inv-buy-name .rarity-pill'), 'no badge for an unsold level item').toHaveCount(0);
+    else await expect(page.locator('#inv-buy-name .rarity-pill'), 'the rarity badge').toBeVisible();
   });
 }
 
-test('320x568 in German (long labels): every footer state keeps one height and unwrapped buttons inside the screen', async ({ page }) => {
+test('320x568 in German (long labels): every footer state keeps its content height and unwrapped buttons inside the screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   for (const kind of ['worn', 'owned', 'lock-price', 'level-lock', 'purchase']) {
     await openVerifiedFrame(page, 'wardrobe-foot-line', `${kind}-386x534`, 'noon', { locale: 'de' });
@@ -183,7 +197,7 @@ test('320x568 in German (long labels): every footer state keeps one height and u
         return { one: r.height <= 36 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
       }),
     }));
-    expect(f.foot, `${kind}: footer height`).toBe(64);
+    expect(f.foot, `${kind}: footer height`).toBe(kind === 'purchase' ? 64 : 82);
     expect(f.buttons, `${kind}: buttons in one line and on screen`).toEqual([{ one: true, inside: true }, { one: true, inside: true }]);
   }
 });
