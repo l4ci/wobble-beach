@@ -127,6 +127,7 @@ online-lobby composition
 online-match-phases composition
 online-pause-remote composition
 online-quick-bar composition
+online-quick-bar-home composition
 online-status-failures composition
 online-status-phases composition
 online-status-ranked composition

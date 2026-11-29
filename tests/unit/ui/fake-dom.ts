@@ -9,7 +9,8 @@ export function fakeDom() {
     const classes = new Set<string>();
     const self = {
       hidden: false, textContent: '', innerHTML: '', value: '', title: '', className: '', onclick: null as null | (() => void),
-      style: {} as Record<string, string>,
+      style: { setProperty(name: string, value: string) { (this as Record<string, unknown>)[name] = value; } } as Record<string, string> & { setProperty(name: string, value: string): void },
+      dataset: {} as Record<string, string>,
       classList: {
         toggle: (c: string, on?: boolean) => { if (on ?? !classes.has(c)) classes.add(c); else classes.delete(c); },
         contains: (c: string) => classes.has(c), add: (c: string) => { classes.add(c); }, remove: (c: string) => { classes.delete(c); },

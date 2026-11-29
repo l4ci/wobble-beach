@@ -1226,6 +1226,113 @@ test.describe('online duel in the app', () => {
       });
     }
 
+    test('one search indicator at the top of the bot match and of the home screen; Cancel by keyboard ends the search there (#1719)', async ({ browser }) => {
+      test.setTimeout(150_000);
+      const a = await openApp(browser, 'Anna', 0, { hasTouch: true });
+      const sizes = [[320, 568], [844, 390], [1280, 720]] as const;
+      const resize = async (width: number, height: number) => {
+        await a.page.setViewportSize({ width, height });
+        await expect.poll(() => a.page.locator('#c').evaluate(c => c.getBoundingClientRect().width)).toBe(width);
+        // The bar reads the new fit in its next frame render.
+        await a.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      };
+      const box = (sel: string) => a.page.locator(sel).evaluate(e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
+      type Box = Awaited<ReturnType<typeof box>>;
+      /** Free space between two boxes: the larger of the horizontal and vertical gaps; negative when they overlap. */
+      const gap = (p: Box, q: Box) => Math.max(q.left - p.right, p.left - q.right, q.top - p.bottom, p.top - q.bottom);
+      /** Each visible button of the indicator is the topmost element at its centre: nothing covers it. */
+      const topmost = () => a.page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#online-quick-bar button')]
+        .filter(b => !b.hidden).map(b => {
+          const r = b.getBoundingClientRect();
+          return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }));
+      const shoot = async (name: string) => {
+        const path = test.info().outputPath(`${name}.png`);
+        await a.page.screenshot({ path });
+        await test.info().attach(name, { path, contentType: 'image/png' });
+      };
+
+      await quick(a.page);
+      await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+      await a.page.click('#os-bot');
+      await expect(a.page.locator('#menu')).toHaveClass(/hidden/);
+      await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
+      await inPlay(a.page);
+      // In the match: at the top, clear of the score block (the box the HUD draws, passed to the bar) and of the menu button.
+      for (const [width, height] of sizes) {
+        await resize(width, height);
+        const bar = await box('#online-quick-bar');
+        const score = await a.page.locator('#online-quick-bar').evaluate(e => ({ left: parseFloat(e.style.getPropertyValue('--oq-score-left')), bottom: parseFloat(e.style.getPropertyValue('--oq-score-bottom')) }));
+        const dock = await a.page.locator('#online-quick-bar').getAttribute('data-dock');
+        const scoreBox = { left: score.left, right: width - score.left, top: 0, bottom: score.bottom };
+        const gaps = { score: gap(bar, scoreBox), menu: gap(bar, await box('#menubtn')) };
+        console.log(JSON.stringify({ where: 'match', width, height, dock, bar, gaps }));
+        await shoot(`match-${width}x${height}`);
+        expect.soft(bar.top, `${width}x${height} match: at the top`).toBeLessThan(height / 3);
+        expect.soft(bar.bottom - bar.top, `${width}x${height} match: small`).toBeLessThanOrEqual(40);
+        expect.soft(gaps.score, `${width}x${height} match: gap to the score`).toBeGreaterThanOrEqual(8);
+        expect.soft(gaps.menu, `${width}x${height} match: gap to the menu button`).toBeGreaterThanOrEqual(8);
+        expect.soft(await topmost(), `${width}x${height} match: buttons on top`).toEqual([true]);
+      }
+      await resize(1280, 720);
+
+      // The bot wins at once: the idle player loses the next point. Then leave to the home screen.
+      await a.page.evaluate(() => window.__wbDebug!.setScore([0, 14]));
+      await expect(a.page.locator('#go-exit')).toBeVisible({ timeout: 30_000 });
+      await a.page.click('#go-exit');
+      await shown(a.page, '#m-step1');
+      await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
+      // On the home screen: in front of it, clear of the profile pill, the gold, the settings, the news and replays icons and the quick-play row.
+      const controls = ['#m-profile1', '#m-gold', '#settings-button', '#m-news-icon', '#m-replays1', '.home-quick'];
+      for (const [width, height] of sizes) {
+        await resize(width, height);
+        const bar = await box('#online-quick-bar');
+        const gaps: Record<string, number> = {};
+        for (const sel of controls) if (await a.page.locator(sel).isVisible()) gaps[sel] = gap(bar, await box(sel));
+        console.log(JSON.stringify({ where: 'home', width, height, bar, gaps }));
+        await shoot(`home-${width}x${height}`);
+        expect.soft(bar.top, `${width}x${height} home: at the top`).toBeLessThan(height / 3);
+        for (const [sel, g] of Object.entries(gaps)) expect.soft(g, `${width}x${height} home: gap to ${sel}`).toBeGreaterThanOrEqual(8);
+        expect.soft(await topmost(), `${width}x${height} home: buttons in front of the screen`).toEqual([true]);
+      }
+      await resize(1280, 720);
+      expect(await topmost()).toEqual([true]);
+      // Keyboard: Tab reaches Cancel on the home screen, Enter ends the search.
+      let reached = false;
+      for (let i = 0; i < 40 && !reached; i++) {
+        await a.page.keyboard.press('Tab');
+        reached = await a.page.evaluate(() => document.activeElement?.id === 'oq-cancel');
+      }
+      expect(reached, 'Tab reaches #oq-cancel on the home screen').toBe(true);
+      await a.page.keyboard.press('Enter');
+      await expect(a.page.locator('#online-quick-bar')).toBeHidden();
+      await shown(a.page, '#m-step1');
+      expect(await phase(a.page)).toBe('idle');
+      expect(a.errors).toEqual([]);
+    });
+
+    test('a match found while the player is on the home screen: the indicator shows the seconds and Play starts the online match (#1719)', async ({ browser }) => {
+      test.setTimeout(150_000);
+      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      await quick(a.page);
+      await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+      await a.page.click('#os-bot');
+      await expect(a.page.locator('#menu')).toHaveClass(/hidden/);
+      // Escape opens the pause menu over the bot match; Leave goes to the home screen with the search still running.
+      await a.page.keyboard.press('Escape');
+      await shown(a.page, '#m-pause');
+      await a.page.click('#p-main');
+      await shown(a.page, '#m-step1');
+      await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
+      await quick(b.page);
+      await expect(a.page.locator('#oq-text')).toHaveText(/^Ben · \d+ s$/, { timeout: 20_000 });
+      await a.page.locator('#oq-play').click();
+      for (const p of [a.page, b.page]) await expect.poll(() => phase(p), { timeout: 20_000 }).toBe('playing');
+      await expect(a.page.locator('#menu')).toHaveClass(/hidden/);
+      await expect(a.page.locator('#online-quick-bar')).toBeHidden();
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+
     test('two strangers find each other without a code or a kickoff, play, record the result and rematch', async ({ browser }) => {
       // The app clock is driven, so both sides apply the score at the same tick. Set in real time on two pages, the writes land
       // on different ticks under load, the next checkpoint differs and the match ends as a desync (no result, 0:0 stored).
