@@ -10,7 +10,7 @@ const FILL = '#8a5a2b', EDGE = '#3e2612', STRAP = '#3a2a1c', RIM = '#c9a14a', RI
  */
 export const aviatorcap: SkinPart = {
   id: 'aviatorcap',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

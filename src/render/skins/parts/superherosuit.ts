@@ -6,7 +6,7 @@ const FILL = '#2a5bd7', EDGE = '#14306e', TRUNKS = '#e0303d', TRUNKS_EDGE = '#7a
 
 /** Superheldenanzug: Stoff in Variantenfarbe, rote Hose mit Goldgürtel, Rautenwappen mit Stern auf der Brust. Symmetrisch, kein `facing`; passt zu `herocape`. */
 export const superherosuit: SkinPart = {
-  id: 'superherosuit', anchor: 'body', clipToBody: true,
+  id: 'superherosuit', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

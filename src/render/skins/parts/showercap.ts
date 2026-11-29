@@ -21,7 +21,7 @@ function hem(t: number): [number, number] {
  */
 export const showercap: SkinPart = {
   id: 'showercap',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

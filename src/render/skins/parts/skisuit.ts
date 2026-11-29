@@ -10,7 +10,7 @@ const ZIP = '#e9edf2', PASS = '#ffd23b', PASS_EDGE = '#8a6414';
  * (`facing`), damit beide Seiten Spiegelbilder sind; der Kragen bleibt unter dem Gesicht.
  */
 export const skisuit: SkinPart = {
-  id: 'skisuit', anchor: 'body', clipToBody: true,
+  id: 'skisuit', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);

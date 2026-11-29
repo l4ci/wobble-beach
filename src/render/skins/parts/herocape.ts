@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 /** Superhero cape: flowing sheet behind the body (may exceed the collision circle), clasps at the chest. */
 export const herocape: SkinPart = {
-  id: 'herocape', anchor: 'body',
+  id: 'herocape', anchor: 'body', swatch: '#d62f3f',
   drawBehind(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineJoin = 'round'; ctx.lineWidth = 1.5;

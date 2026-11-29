@@ -25,7 +25,7 @@ const CLAWS = [
  */
 export const crabclawhat: SkinPart = {
   id: 'crabclawhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

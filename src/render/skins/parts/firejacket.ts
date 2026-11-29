@@ -11,7 +11,7 @@ function stripe(ctx: CanvasRenderingContext2D, y: number): void {
 
 /** Feuerwehrjacke mit zwei umlaufenden Leuchtstreifen, Stehkragen und Verschlussklammern; symmetrisch, der Kragen bleibt unter dem Gesicht. */
 export const firejacket: SkinPart = {
-  id: 'firejacket', anchor: 'body', clipToBody: true,
+  id: 'firejacket', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

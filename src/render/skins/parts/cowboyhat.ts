@@ -10,7 +10,7 @@ const FILL = '#a8743f', EDGE = '#4f3010', BAND = '#4a2c14', BAND_EDGE = '#20120a
  */
 export const cowboyhat: SkinPart = {
   id: 'cowboyhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 2);

@@ -49,8 +49,6 @@ export interface ShopSetPurchaseRequest {
 }
 /** A booked set purchase: the parts it added and the set price it charged; also the answer to every repeat of its request id. */
 export interface ShopSetPurchaseReply { requestId: string; profileId: string; setId: string; items: string[]; price: number }
-/** The refusals of the item purchase, same codes. */
-export type ShopSetPurchaseRefusal = ShopPurchaseRefusal;
 
 const SET_ID = /^[a-z0-9_-]{1,32}$/;
 
@@ -78,7 +76,6 @@ export interface AchievementClaimRequest {
 }
 /** A booked claim: also the answer to every repeat of its request id. */
 export interface AchievementClaimReply { requestId: string; profileId: string; id: string; tier: number; gold: number }
-export type AchievementClaimRefusal = { error: 'invalid-claim' | 'unknown-profile' | 'unknown-tier' | 'unpaid' | 'unreached' | 'claimed' | 'request-reused' };
 
 /** Body limit of the claim route: four short fields. */
 export const ACHIEVEMENT_CLAIM_BODY_LIMIT = 1024;
@@ -106,7 +103,6 @@ export interface QuestClaimRequest {
 }
 /** A booked quest claim: also the answer to every repeat of its request id. */
 export interface QuestClaimReply { requestId: string; profileId: string; questId: string; gold: number }
-export type QuestClaimRefusal = { error: 'invalid-claim' | 'unknown-profile' | 'unknown-quest' | 'unfinished' | 'claimed' | 'request-reused' };
 
 /** Body limit of the quest claim route: three short fields. */
 export const QUEST_CLAIM_BODY_LIMIT = 1024;

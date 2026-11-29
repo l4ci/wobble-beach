@@ -7,7 +7,7 @@ const FILL = '#ff3b6b', EDGE = '#a81e45';
 /** Stirnband am Kopfscheitel, folgt der Kopfwölbung; Knoten hinten über `PartFrame.facing` (−x auf Seite 0, +x auf Seite 1). */
 export const headband: SkinPart = {
   id: 'headband',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     ctx.save(); hatTransform(ctx, f, true);

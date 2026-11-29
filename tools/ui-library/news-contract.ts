@@ -12,6 +12,3 @@ export const NEWS_CLOCK = Date.parse(`${NEWEST_NEWS.date}T12:00:00Z`) + 86_400_0
 
 /** Guest badge count of the `home-news` case at `NEWS_CLOCK`. Derived, so a new post needs no edit here, in the case or in t3.spec. */
 export const HOME_NEWS_UNREAD = String(unreadCount(NEWS, [], NEWS_CLOCK));
-
-/** Id of the newest post, the one the `home-news` case checks. */
-export const NEWEST_NEWS_ID = NEWEST_NEWS.id;

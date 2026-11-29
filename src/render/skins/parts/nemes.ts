@@ -10,7 +10,7 @@ const FILL = '#2c4fa8', EDGE = '#13275e', GOLD = '#e8b730', GOLD_EDGE = '#7a5a10
  */
 export const nemes: SkinPart = {
   id: 'nemes',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

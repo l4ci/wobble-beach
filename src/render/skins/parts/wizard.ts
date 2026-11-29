@@ -7,7 +7,7 @@ const FILL = '#5b3fd0', EDGE = '#2a1a7a';
 /** Zauberhut mit nach hinten abgeknickter Spitze (−x auf Seite 0, +x auf Seite 1 über `PartFrame.facing`). */
 export const wizard: SkinPart = {
   id: 'wizard',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);

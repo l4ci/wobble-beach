@@ -27,8 +27,6 @@ export function gamepadOption(connected: number, selected: boolean): ChipOption<
   if (connected > 0) return { value: 'gamepad', icon: deviceIcon('gamepad'), label };
   return { value: 'gamepad', icon: deviceIcon('gamepad'), label, tip: t('screens.device.gamepad.hint'), disabled: !selected };
 }
-/** Gibt es auf diesem Gerät überhaupt eine Wahl (Maus/Tastatur oder Touch+Neigung)? */
-export function hasDeviceChoice(ctx: Pick<UiContext, 'hasFine' | 'hasTilt'>): boolean { return ctx.hasFine || ctx.hasTilt; }
 
 export function deviceOptions(ctx: DevicePorts & { session: Pick<SessionView, 'devs' | 'mode'> }, _i: number): ChipOption<Device>[] {
   const opts: ChipOption<Device>[] = [];

@@ -5,7 +5,7 @@ const FILL = '#cdbb8e', EDGE = '#6f603e', BRASS = '#c9963e', BRASS_EDGE = '#6b4a
 
 /** Taucheranzug aus Segeltuch: Messing-Schulterplatte mit Bolzen, Nähte und Bleigürtel; symmetrisch, tiefer Halsrand lässt das Gesicht frei. */
 export const divingsuit: SkinPart = {
-  id: 'divingsuit', anchor: 'body', clipToBody: true,
+  id: 'divingsuit', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

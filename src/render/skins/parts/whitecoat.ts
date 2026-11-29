@@ -5,7 +5,7 @@ const FILL = '#f7f8fa', EDGE = '#8d97a3', SHIRT = '#a9d0ec', PEN = '#2c4fa8';
 
 /** Weißer Arztkittel: offen über hellblauem Hemd, Revers, Hüfttaschen und Brusttasche mit Stift auf der Blickseite (über `facing`). */
 export const whitecoat: SkinPart = {
-  id: 'whitecoat', anchor: 'body', clipToBody: true,
+  id: 'whitecoat', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';

@@ -11,7 +11,7 @@ const BAND = '#f27aa6', BAND_EDGE = '#a83c66';
  */
 export const bunnyears: SkinPart = {
   id: 'bunnyears',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

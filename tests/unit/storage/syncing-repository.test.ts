@@ -2405,3 +2405,32 @@ describe('SyncingRepository claim reconciliation', () => {
     expect(transport.server.get('stats:p1')?.body).toMatchObject({ gold: 23, goldEarned: 120 });
   });
 });
+
+describe('SyncingRepository write lock', () => {
+  type Writer = Parameters<Parameters<SyncingRepository['withWriteLock']>[0]>[0];
+  const guardedWrites: [string, (w: Writer) => Promise<unknown>, string][] = [
+    ['saveStats', w => w.saveStats('p1', { ...newProfileStats(), wins: 2 }), 'stats:p1'],
+    ['deleteStats', w => w.deleteStats('p1'), 'stats:p1'],
+    ['saveStreak', w => w.saveStreak(3, { cur: 2, best: 4 }), 'streak:3'],
+  ];
+  for (const [name, write, key] of guardedWrites) {
+    it(`${name} under the write lock marks the outbox exactly like a direct save`, async () => {
+      const direct = setup();
+      const locked = setup();
+      await write(direct.repo);
+      await locked.repo.withWriteLock(w => write(w));
+      expect(direct.dirty()).toEqual([key]);
+      expect(locked.meta.m.get('bv.sync')).toEqual(direct.meta.m.get('bv.sync'));
+      await direct.repo.flush();
+      await locked.repo.flush();
+      expect(locked.transport.pushes).toEqual(direct.transport.pushes);
+    });
+  }
+
+  it('a settings write under the write lock stays unmarked', async () => {
+    const { repo, dirty } = setup();
+    const { defaultSettings } = await import('../../../src/storage/settings-codec');
+    await repo.withWriteLock(async w => w.saveSettings((await w.loadSettings()) ?? defaultSettings(), []));
+    expect(dirty()).toEqual([]);
+  });
+});

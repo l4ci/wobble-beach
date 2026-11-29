@@ -14,7 +14,7 @@ const q = (a: number, c: number, b: number, t: number): number => (1 - t) * (1 -
  */
 export const bobblebeanie: SkinPart = {
   id: 'bobblebeanie',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

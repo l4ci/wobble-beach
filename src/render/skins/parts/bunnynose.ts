@@ -8,7 +8,7 @@ const FILL = '#f7739f', EDGE = '#8f2f57', WHISKER = '#2e2428';
  * Sitzt wie die Karottennase im Brillen-Rahmen und folgt der Blickrichtung (`facing`); die Augen bleiben frei.
  */
 export const bunnynose: SkinPart = {
-  id: 'bunnynose', anchor: 'eye-line',
+  id: 'bunnynose', anchor: 'eye-line', swatch: FILL,
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

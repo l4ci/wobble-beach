@@ -10,7 +10,7 @@ const FILL = '#f7f6fb', EDGE = '#8e8aa3', FOLD = '#d3d0e0';
  * beide Seiten Spiegelbilder sind.
  */
 export const ghostsheet: SkinPart = {
-  id: 'ghostsheet', anchor: 'body', clipToBody: true,
+  id: 'ghostsheet', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);

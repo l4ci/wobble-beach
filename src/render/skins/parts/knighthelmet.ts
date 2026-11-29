@@ -10,7 +10,7 @@ const FILL = '#9aa5b1', EDGE = '#46505c', PLUME = '#c8323c', PLUME_EDGE = '#6e15
  */
 export const knighthelmet: SkinPart = {
   id: 'knighthelmet',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

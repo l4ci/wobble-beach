@@ -11,7 +11,7 @@ const FILL = '#f4f1e8', EDGE = '#7d8794', TRIM = '#2fa36b', TRIM_EDGE = '#17603d
  */
 export const visor: SkinPart = {
   id: 'visor',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

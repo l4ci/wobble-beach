@@ -3,7 +3,7 @@ import { applyBeardFrame } from '../beard-frame';
 /** Full costume-white beard, independent of hair dye. The opening keeps expression
  * and moustache readable; broad scalloped fur hangs from the cheeks onto the chest. */
 export const santabeard: SkinPart = {
-  id: 'santabeard', anchor: 'mouth', clipToBody: true,
+  id: 'santabeard', anchor: 'mouth', swatch: '#fff8ee', clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBeardFrame(ctx, f);
     const opening = f.expression === 'cheer' || f.expression === 'jump' || f.expression === 'smash' ? 10 : 8;

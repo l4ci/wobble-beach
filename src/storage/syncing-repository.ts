@@ -62,6 +62,8 @@ const MAX_PAGES = 1000;
  */
 export class SyncingRepository implements LockableSaveRepository {
   private readonly outbox: SyncOutbox;
+  /** `writerOver(this.inner)`: the public methods run it; see there. */
+  private readonly direct: SaveRepository;
   private known: Map<string, string> | null = null; // profile id -> serialized profile, as of the last save/load
   private running: Promise<void> | null = null;
   private rerun = false;
@@ -80,6 +82,7 @@ export class SyncingRepository implements LockableSaveRepository {
     private readonly env: SyncEnv,
     private readonly onStatus: (s: SyncStatus) => void = () => {},
   ) {
+    this.direct = this.writerOver(inner);
     this.outbox = new SyncOutbox(meta, { readRaw: keys => this.readRaw(keys), bump: () => this.bump(), report: e => this.dispatch(e) });
     this.outbox.load();
     this.dispatch({ type: 'check' });
@@ -87,7 +90,15 @@ export class SyncingRepository implements LockableSaveRepository {
 
   /** Keep outbox marks and the caller's known profiles in this instance; only lock acquisition is skipped. */
   withWriteLock<T>(run: (writer: SaveRepository) => Promise<T>): Promise<T> {
-    return this.serial(() => this.inner.withWriteLock(inner => run({
+    return this.serial(() => this.inner.withWriteLock(inner => run(this.writerOver(inner))));
+  }
+
+  /**
+   * The one list of writes over `inner`: which document kind marks the outbox (`guarded`) and which does not. The write
+   * lock hands it out over its locked store; the public methods below run it over `this.inner` in the serial queue.
+   */
+  private writerOver(inner: KvRepository): SaveRepository {
+    return {
       loadSettings: defaults => inner.loadSettings(defaults),
       loadTourPlayers: () => inner.loadTourPlayers(),
       saveSettings: (settings, players) => inner.saveSettings(settings, players),
@@ -101,27 +112,23 @@ export class SyncingRepository implements LockableSaveRepository {
       deleteStats: id => this.guarded([{ key: docKey.stats(id), h: DEL }], () => inner.deleteStats(id)),
       loadStreak: level => inner.loadStreak(level),
       saveStreak: (level, streak) => this.guarded([{ key: docKey.streak(level), h: docHash(docKey.streak(level), streak) }], () => inner.saveStreak(level, streak)),
-    })));
+    };
   }
 
-  loadSettings(defaults?: Settings): Promise<Settings | null> { return this.inner.loadSettings(defaults); }
-  loadTourPlayers(): Promise<TourPlayerSeed[] | null> { return this.inner.loadTourPlayers(); }
-  saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<SaveResult> { return this.serial(() => this.inner.saveSettings(s, tourPlayers)); }
-  initializeInputs(caps: InputCapabilities): Promise<SaveResult> {
-    return this.serial(() => this.inner.initializeInputs(caps));
-  }
-  setInputSelection(id: string | null, selection: InputSelection): Promise<SaveResult> {
-    return this.serial(() => this.inner.setInputSelection(id, selection));
-  }
-  deleteInputSelection(id: string): Promise<SaveResult> {
-    return this.serial(() => this.inner.deleteInputSelection(id));
-  }
-  loadStats(profileId: string): Promise<ProfileStats> { return this.inner.loadStats(profileId); }
-  loadStreak(level: number): Promise<Streak> { return this.inner.loadStreak(level); }
-
-  loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
-    return this.serial(() => this.loadProfilesUnlocked());
-  }
+  // Loads skip the serial queue; writes and the profile load wait in it.
+  loadSettings(defaults?: Settings): Promise<Settings | null> { return this.direct.loadSettings(defaults); }
+  loadTourPlayers(): Promise<TourPlayerSeed[] | null> { return this.direct.loadTourPlayers(); }
+  saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<SaveResult> { return this.serial(() => this.direct.saveSettings(s, tourPlayers)); }
+  initializeInputs(caps: InputCapabilities): Promise<SaveResult> { return this.serial(() => this.direct.initializeInputs(caps)); }
+  setInputSelection(id: string | null, selection: InputSelection): Promise<SaveResult> { return this.serial(() => this.direct.setInputSelection(id, selection)); }
+  deleteInputSelection(id: string): Promise<SaveResult> { return this.serial(() => this.direct.deleteInputSelection(id)); }
+  loadStats(profileId: string): Promise<ProfileStats> { return this.direct.loadStats(profileId); }
+  loadStreak(level: number): Promise<Streak> { return this.direct.loadStreak(level); }
+  loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> { return this.serial(() => this.direct.loadProfiles()); }
+  saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> { return this.serial(() => this.direct.saveProfiles(profiles, activeId)); }
+  saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> { return this.serial(() => this.direct.saveStats(profileId, s)); }
+  deleteStats(profileId: string): Promise<SaveResult> { return this.serial(() => this.direct.deleteStats(profileId)); }
+  saveStreak(level: number, s: Streak): Promise<SaveResult> { return this.serial(() => this.direct.saveStreak(level, s)); }
 
   private async loadProfilesUnlocked(inner: KvRepository = this.inner): Promise<{ profiles: Profile[]; activeId: string | null }> {
     const r = await inner.loadProfiles();
@@ -137,10 +144,6 @@ export class SyncingRepository implements LockableSaveRepository {
     }
     this.known = snapshot(r.profiles);
     return r;
-  }
-
-  saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
-    return this.serial(() => this.saveProfilesUnlocked(profiles, activeId));
   }
 
   private async saveProfilesUnlocked(profiles: Profile[], activeId: string | null, inner: KvRepository = this.inner): Promise<SaveResult> {
@@ -160,18 +163,6 @@ export class SyncingRepository implements LockableSaveRepository {
     const r = await this.guarded(changed, () => inner.saveProfiles(write, active, stored === 'corrupt' ? [] : stored.map(p => p.id)));
     if (r.ok) this.known = after; // what the caller has seen, not what is stored
     return r;
-  }
-
-  saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: docKey.stats(profileId), h: docHash(docKey.stats(profileId), s) }], () => this.inner.saveStats(profileId, s)));
-  }
-
-  deleteStats(profileId: string): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: docKey.stats(profileId), h: DEL }], () => this.inner.deleteStats(profileId)));
-  }
-
-  saveStreak(level: number, s: Streak): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: docKey.streak(level), h: docHash(docKey.streak(level), s) }], () => this.inner.saveStreak(level, s)));
   }
 
   /**

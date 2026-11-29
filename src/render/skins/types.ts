@@ -23,6 +23,8 @@ export interface SkinPart {
   id: string;
   /** Variantenfarbe; wird beim Zeichnen als `PartFrame.tint` weitergereicht. */
   tint?: Tint;
+  /** Colour of the dot that stands for the untinted part in wardrobe and shop swatches: its main fill (#1674). */
+  swatch: string;
   anchor: Anchor;
   /** Render underlay for sparse hair; the stored head selection is unchanged. */
   headShape?: HeadShape;
@@ -43,6 +45,8 @@ export interface HeadShape {
 export interface EyeStyle {
   id: string;
   tint?: Tint;
+  /** Colour of the dot that stands for the untinted part in wardrobe and shop swatches: its main fill (#1674). */
+  swatch: string;
   /** Ein einziges Auge in der Gesichtsmitte (x = 0) statt eines Paars bei ±EYE_X; `draw` bekommt dann side = 1. */
   single?: boolean;
   /** Lokale Koordinaten eines Auges; Blickversatz wie beim Standardgesicht. */
