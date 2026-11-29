@@ -1,7 +1,7 @@
-import type { QuestState } from '../../config/quests';
+import type { QuestState, QuestTypeId } from '../../config/quests';
 
-/** `ready`: a finished quest's gold waits for its claim; `credit`: a claim was paid and saved (#1408). */
-export interface QuestEvent { kind: 'ready' | 'credit'; profileId: string; gold: number; instanceIds: string[] }
+/** `ready`: a finished quest's gold waits for its claim; `credit`: a claim was paid and saved (#1408). `typeIds` match `instanceIds` (the toast icon, #1715). */
+export interface QuestEvent { kind: 'ready' | 'credit'; profileId: string; gold: number; instanceIds: string[]; typeIds: QuestTypeId[] }
 
 /** Quest presentation boundary. Activation and settlement belong to app; the UI only asks to retry a save or claim a finished quest. */
 export interface QuestUi {

@@ -1,7 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { fakeDom } from './fake-dom';
 import { mountQuests, type QuestsPorts } from '../../../src/ui/screens/quests';
-import type { QuestUi } from '../../../src/ui/contracts/quests';
+import type { QuestEvent, QuestUi } from '../../../src/ui/contracts/quests';
+import { toast } from '../../../src/ui/components/toast';
+
+vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 
 function fixture() {
   const dom = fakeDom();
@@ -28,7 +31,7 @@ function fixture() {
   const back = vi.fn();
   const handle = mountQuests(dom.root, ctx, back);
   const opener = { isConnected: true, focus: vi.fn() };
-  return { noSides: () => { sides = false; }, dom, el, handle, opener, back, title, view, subscribe, update: () => listeners.forEach(listener => listener()) };
+  return { noSides: () => { sides = false; }, dom, el, handle, opener, back, title, view, subscribe, update: () => listeners.forEach(listener => listener()), emit: (event: QuestEvent) => listeners.forEach(listener => listener(event)) };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -61,4 +64,13 @@ it('falls back to the active profile when the match has no profile on either sid
   f.noSides();
   f.handle.open('pause', f.opener as unknown as HTMLElement);
   expect(f.view).toHaveBeenCalledWith('p1');
+});
+
+it('a quest toast shows the icon of that quest (#1715)', () => {
+  const f = fixture();
+  vi.mocked(toast).mockClear();
+  f.emit({ kind: 'ready', profileId: 'p1', gold: 5, instanceIds: ['d-1'], typeIds: ['D09'] });
+  f.emit({ kind: 'credit', profileId: 'p1', gold: 5, instanceIds: ['d-2'], typeIds: ['D02'] });
+  expect(vi.mocked(toast).mock.calls.map(([msg]) => typeof msg === 'string' ? msg : 'gain' in msg ? msg.gain : msg.notice))
+    .toEqual(['quest:wins', 'quest:points']);
 });
