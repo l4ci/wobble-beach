@@ -2,10 +2,8 @@
 export const deGame = {
   'hud.point.ground.named': 'Ball auf der Seite von {name}',
   'hud.point.ground.you': 'Ball auf deiner Seite',
-  'hud.point.ground.bot': 'Ball auf Bot-Seite',
   'hud.point.touches.named': '{name} hat den Ball zu oft berührt',
   'hud.point.touches.you': 'Du hast den Ball zu oft berührt',
-  'hud.point.touches.bot': 'Bot hat den Ball zu oft berührt',
   'hud.setWin': '{name}\nGEWINNT SATZ {n}',
   'hud.gameWin': '{name}\nGEWINNT!',
   'hud.serve': 'LOS GEHT\'S!',
@@ -20,7 +18,6 @@ export const deGame = {
   'matchStatus.canvas': 'Beachvolleyball-Match',
   'matchStatus.point': 'Punkt für Spieler {player}, {name}. Stand {x}:{y}. Spieler {server}, {servername}, schlägt auf.',
   'matchStatus.over': 'Spielende. Spieler {player}, {name}, gewinnt {x}:{y} nach Sätzen.',
-  'hud.setLine': 'SATZ {n} · SÄTZE {a} : {b}',
   'hud.stats.longest': 'Längster Ballwechsel: {n} {n|Berührung|Berührungen}',
   'hud.stats.smashFault': 'Schmetterbälle {a} : {b}   ·   Vierfach-Fehler {c} : {d}',
   'hud.stats.streak': 'Siegesserie: {cur}   ·   Beste: {best}   ({level})',

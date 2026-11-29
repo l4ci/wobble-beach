@@ -4,10 +4,8 @@ import type { Msg } from '../../types';
 export const trGame = {
   "hud.point.ground.named": "Top {name} tarafında",
   "hud.point.ground.you": "Top senin tarafında",
-  "hud.point.ground.bot": "Top bot tarafında",
   "hud.point.touches.named": "{name} topa çok fazla vurdu",
   "hud.point.touches.you": "Topa çok fazla vurdun",
-  "hud.point.touches.bot": "Bot topa çok fazla vurdu",
   "hud.setWin": "{name}\n{n}. SETİ KAZANDI",
   "hud.gameWin": "{name}\nKAZANDI!",
   "hud.serve": "HADİ BAKALIM!",
@@ -22,7 +20,6 @@ export const trGame = {
   "matchStatus.canvas": "Plaj voleybolu maçı",
   "matchStatus.point": "Puan: Oyuncu {player}, {name}. Skor {x}:{y}. Servis atan: Oyuncu {server}, {servername}.",
   "matchStatus.over": "Maç bitti. Oyuncu {player}, {name}, setlerde {x}:{y} kazandı.",
-  "hud.setLine": "SET {n} · SETLER {a} : {b}",
   "hud.stats.longest": "En uzun ralli: {n}{n||} vuruş",
   "hud.stats.smashFault": "Smaç {a} : {b}   ·   4 vuruş faulü {c} : {d}",
   "hud.stats.streak": "Seri: {cur}   ·   En iyi: {best}   ({level})",

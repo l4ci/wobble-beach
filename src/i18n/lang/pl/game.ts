@@ -4,10 +4,8 @@ import type { Msg } from '../../types';
 export const plGame = {
   'hud.point.ground.named': "Piłka spada po stronie gracza {name}",
   'hud.point.ground.you': "Piłka spada po twojej stronie",
-  'hud.point.ground.bot': "Piłka spada po stronie bota",
   'hud.point.touches.named': "{name}: za dużo odbić piłki",
   'hud.point.touches.you': "Przekraczasz limit odbić piłki",
-  'hud.point.touches.bot': "Bot przekracza limit odbić piłki",
   'hud.setWin': "{name}\nWYGRYWA SET {n}",
   'hud.gameWin': "{name}\nWYGRYWA!",
   'hud.serve': "ZACZYNAMY!",
@@ -22,7 +20,6 @@ export const plGame = {
   'matchStatus.canvas': "Mecz siatkówki plażowej",
   'matchStatus.point': "Punkt dla gracza {player}, {name}. Wynik {x}–{y}. Zagrywka: gracz {server}, {servername}.",
   'matchStatus.over': "Koniec meczu. Gracz {player}, {name}, wygrywa {x}–{y} w setach.",
-  'hud.setLine': "SET {n} · SETY {a} : {b}",
   'hud.stats.longest': "Najdłuższa wymiana – odbicia: {n}{n||}",
   'hud.stats.smashFault': "Ataki {a} : {b}   ·   Błędy czterech odbić {c} : {d}",
   'hud.stats.streak': "Seria zwycięstw: {cur}   ·   Rekord: {best}   ({level})",
