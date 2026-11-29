@@ -7,6 +7,7 @@ import { creditQuests } from './pg-quest-ledger';
 import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
+import { liveAccount } from './pg-read-fence';
 import type { HeldSeats } from './ending-counts';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
@@ -295,7 +296,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       // so are the tickets the sweep gave up (`sweepFailures`).
       const due = await pool.query<{ id: string }>(
         `SELECT t.id FROM match_tickets t WHERE t.status='open' AND t.due_at IS NOT NULL AND t.due_at<=$1
-          AND NOT EXISTS (SELECT 1 FROM pending_account_deletions p WHERE p.account_id = t.account_id OR p.account_id = t.opponent_account_id)
+          AND ${liveAccount('t.account_id')} AND ${liveAccount('t.opponent_account_id')}
           AND t.id <> ALL($3::text[])
           ORDER BY t.due_at LIMIT $2`, [now, max, failures.givenUp()]);
       // One ticket's failed settlement (rolled back, the ticket stays open) never stops the run: it is logged and the run goes

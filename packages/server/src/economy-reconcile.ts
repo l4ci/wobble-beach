@@ -2,6 +2,7 @@ import type pg from 'pg';
 import type { AccountCollection } from '@wobble/shared';
 import { ACH_TIERS, achTierGold, levelFor, levelRewards, parseQuestState, type QuestState } from '@wobble/shared/match';
 import type { LedgerSource } from './ledger';
+import { liveAccount } from './pg-read-fence';
 
 /**
  * The reconciliation report before the cutover (#1513, task T4 of the #1347 plan). `takeBaseline` stores each synced profile's
@@ -150,7 +151,7 @@ async function inSnapshot<T>(db: pg.Pool, readOnly: boolean, run: (c: pg.PoolCli
 /** The saves of every account that is not being deleted, parsed; an unreadable body reads as empty. */
 async function collections(c: pg.PoolClient): Promise<{ accountId: string; collection: AccountCollection }[]> {
   const rows = (await c.query<{ account_id: string; body: string }>(
-    'SELECT account_id, body FROM account_collections c WHERE NOT EXISTS (SELECT 1 FROM pending_account_deletions p WHERE p.account_id=c.account_id) ORDER BY account_id')).rows;
+    `SELECT account_id, body FROM account_collections c WHERE ${liveAccount('c.account_id')} ORDER BY account_id`)).rows;
   return rows.map(r => {
     let collection: AccountCollection = [];
     try { const v: unknown = JSON.parse(r.body); if (Array.isArray(v)) collection = (v as unknown[]).filter(record) as unknown as AccountCollection; } catch { /* unreadable: no profiles */ }

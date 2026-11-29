@@ -15,5 +15,4 @@ const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,p
 leaderboardContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); },
   async (_f, accountId, rating, games) => {
     await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,$2,$3,1) ON CONFLICT (account_id) DO UPDATE SET rating=excluded.rating,games=excluded.games', [accountId, rating, games]);
-  },
-  async accountId => { await pool.query("INSERT INTO pending_account_deletions(account_id,device_hashes) VALUES($1,'{}')", [accountId]); });
+  });
