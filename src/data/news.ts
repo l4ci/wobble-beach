@@ -1,4 +1,4 @@
-import { fallbackValue } from '../i18n/registry';
+import { fallbackValue } from '../i18n/registry.ts';
 /** Static news and changelog posts (#509). Edited by commit; texts are Markdown-subset (rendered by `ui/markdown`). */
 export interface NewsText { headline: string; extract: string; body: string }
 export interface NewsEntry {

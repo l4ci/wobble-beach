@@ -131,6 +131,16 @@ describe('match tickets: issue', () => {
       }
     });
 
+    it('refuses the running event with its exact rules but sets mode 3 or 5: event-unavailable', async () => {
+      const r = await setup(), a = await r.account('ev7');
+      const fx = fixtureOf('bot-hard-win'), ev = weeklyEventAt(NOW);
+      for (const setsMode of [3, 5]) {
+        const res = await r.post(a, TICKETS, withEvent(fx, ev, { rules: { ...withEvent(fx, ev).rules, setsMode } }));
+        expect(res.statusCode, `setsMode ${setsMode}`).toBe(400);
+        expect(res.json()).toEqual({ error: 'event-unavailable' });
+      }
+    });
+
     it('refuses last week\'s event: event-unavailable', async () => {
       const r = await setup(), a = await r.account('ev3');
       const last = weeklyEventAt(NOW - 604_800_000);
