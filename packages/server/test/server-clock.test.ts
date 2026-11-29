@@ -69,8 +69,20 @@ describe('1506 one injected server clock', () => {
     }
     expect((visits as MemoryVisitStore).dump().visits[0]).toMatchObject({ startedAt: T0 + 5 * IDLE_MS });
   });
+  it('#1672 the match sweep reads AppDeps.now, also without auth deps', async () => {
+    const store = memoryStore(), swept: number[] = [];
+    store.matches.settleDue = async (at: number) => { swept.push(at); return 0; };
+    const app = await buildApp({ store, hashSecret: hash, newSecret: () => 'unused', now: () => T0, matches: { enabled: true, sweepMs: 5 } });
+    try {
+      await new Promise(resolve => { setTimeout(resolve, 40); });
+    } finally {
+      await app.close();
+    }
+    expect(swept.length).toBeGreaterThan(0);
+    expect(new Set(swept)).toEqual(new Set([T0]));
+  });
   it('refuses a clock under auth: it would be dropped for the app clock', async () => {
-    const deps: AppDeps = { store: memoryStore(), hashSecret: hash, newSecret: () => 'unused', auth: { store: memoryAuthStore(), policy: loadAuthPolicy({}), now: () => T0 } };
+    const deps: AppDeps = { store: memoryStore(), hashSecret: hash, newSecret: () => 'unused', auth: { store: memoryAuthStore(), policy: loadAuthPolicy({}), now: (() => T0) as never } };
     const outcome = await buildApp(deps).then(async app => { await app.close(); return 'built'; }, (e: Error) => e.message);
     expect(outcome).toMatch(/AppDeps\.now/);
   });

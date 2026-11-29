@@ -19,7 +19,7 @@ const STANDARD_RULES = { mode: 'online', turbo: false, setsMode: 1, level: ONLIN
 async function setup(matches: Partial<NonNullable<AppDeps['matches']>> | null = {}) {
   let now = 10_000_000, n = 0;
   const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
-  const app = await buildApp({ store, ...auth.deps, ...(matches === null ? {} : { matches: { enabled: true, now: () => now, newId: () => `ranked-ticket-${++n}`, sweepMs: 0, ...matches } }) } as AppDeps);
+  const app = await buildApp({ store, ...auth.deps, ...(matches === null ? {} : { matches: { enabled: true, newId: () => `ranked-ticket-${++n}`, sweepMs: 0, ...matches } }) } as AppDeps);
   await app.ready();
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });

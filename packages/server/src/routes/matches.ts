@@ -108,7 +108,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   const cfg = deps.matches;
   if (!cfg?.enabled) return undefined;
   const limits: MatchLimits = { ...DEFAULT_MATCH_LIMITS, ...cfg.limits };
-  const now = cfg.now ?? deps.auth?.now ?? Date.now;
+  const now = app.now;
   const serverVersion = cfg.version ?? CANONICAL_VERSION;
   const newId = cfg.newId ?? (() => randomBytes(16).toString('base64url'));
   const newSeed = cfg.newSeed ?? (() => randomInt(1, 2 ** 31));

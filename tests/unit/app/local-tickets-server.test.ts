@@ -45,7 +45,7 @@ describe('a signed-in bot match on a server ticket', () => {
     let now = 10_000_000;
     const ledger = memoryLedgerStore();
     const store = memoryStore(() => now, ledger), auth = authDeps(memoryAuthStore(), () => now);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, sweepMs: 0 } } as AppDeps);
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } } as AppDeps);
     closers.push(() => app.close());
     const a = await login(app, store, auth.token, 'solo');
     const read = await app.inject({ method: 'GET', url: ROUTES.accountSavesRead.path, headers: a.headers });

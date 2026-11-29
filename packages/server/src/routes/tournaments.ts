@@ -25,7 +25,7 @@ export function tournamentRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: 
   const cfg = deps.matches;
   if (!cfg?.enabled) return;
   const limits: TournamentLimits = { ...DEFAULT_TOURNAMENT_LIMITS, ...cfg.tournaments };
-  const now = cfg.now ?? deps.auth?.now ?? Date.now;
+  const now = app.now;
   const budgets = new AuthBudgets(BUDGET_BUCKETS);
   const store = deps.store.tournaments;
   const newId = (): string => randomBytes(16).toString('base64url');

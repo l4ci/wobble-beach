@@ -17,7 +17,7 @@ let n = 0;
 economyRouteContract('memory', async ({ economyLive, epoch = economyLive }) => {
   const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger), auth = authDeps(memoryAuthStore(), () => NOW);
   if (epoch) await store.cutover.open(NOW);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive, now: () => NOW, sweepMs: 0 } });
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive, sweepMs: 0 } });
   closers.push(() => app.close());
   return {
     app,
@@ -37,7 +37,7 @@ describe('1346 economy read: budget and bounded read (review)', () => {
   async function live() {
     const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger), auth = authDeps(memoryAuthStore(), () => NOW);
     await store.cutover.open(NOW);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: true, now: () => NOW, sweepMs: 0 } });
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: true, sweepMs: 0 } });
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, `econ-budget-${++n}`, ['p1'], NOW);
     return { app, store, a };
@@ -81,7 +81,7 @@ describe('1485 achievement reward view', () => {
   it('exposes server reached tiers, including baseline-only tiers, without paying anything', async () => {
     const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger), auth = authDeps(memoryAuthStore(), () => NOW);
     await store.cutover.open(NOW);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: true, now: () => NOW, sweepMs: 0 } });
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: true, sweepMs: 0 } });
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, `ach-view-${++n}`, ['p1'], NOW);
     const { newProfileStats } = await import('@wobble/shared/match');
@@ -102,7 +102,7 @@ describe('1485 achievement reward view', () => {
   });
   it('does not expose shadow progress while the economy is off', async () => {
     const store = memoryStore(() => NOW, memoryLedgerStore()), auth = authDeps(memoryAuthStore(), () => NOW);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: false, now: () => NOW, sweepMs: 0 } });
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive: false, sweepMs: 0 } });
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, `ach-dark-${++n}`, ['p1'], NOW);
     const res = await app.inject({ method: 'GET', url: '/account/achievements/p1', headers: a.headers });

@@ -18,7 +18,7 @@ const MATCH_MS = Math.ceil(decodeFrames(fx.frames).length / 60 * 1000) + 60_000;
 async function setup() {
   let now = 10_000_000;
   const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   const a = await login(app, store, auth.token, 'bracket-red');
