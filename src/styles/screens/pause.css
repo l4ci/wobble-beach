@@ -102,23 +102,12 @@
 .navigation-leave-actions { display: flex; justify-content: flex-end; gap: var(--ctl-gap); flex-wrap: wrap; }
 .navigation-leave-actions button { min-height: var(--ctl-h); }
 
-#save-conflict {
-  max-width: min(560px, calc(100vw - 32px));
-  box-sizing: border-box;
-  border: 1px solid #ffffff30;
-  border-radius: 18px;
-  padding: 28px;
-  background: #102f43;
-  color: #fff;
-  box-shadow: 0 16px 64px #0006;
-}
-#save-conflict::backdrop { background: #071d2bbd; }
-#save-conflict h2 { margin: 0 0 12px; font-size: 24px; }
-#save-conflict p { margin: 0 0 16px; line-height: 1.5; }
-#save-conflict .sc-note { margin-top: -8px; font-size: 14px; color: #ffffffcc; }
-.sc-cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 20px; }
-.sc-card { flex: 1 1 200px; min-width: 0; padding: 14px; border: 1px solid #ffffff30; border-radius: 12px; background: #ffffff10; }
+/* Save choice on the beach board (#1720): the two saves as light cards side by side, one above the other on a narrow phone. */
+#save-conflict .board-body > p { margin: 0 0 var(--space-3); line-height: 1.4; }
+#save-conflict .sc-note { margin-top: calc(-1 * var(--space-2)); font-size: 14px; }
+.sc-cards { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.sc-card { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; box-sizing: border-box; padding: var(--space-3); background: var(--panel-light); border: var(--edge-w) solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink); color: var(--ink); }
 .sc-card .sc-place { margin: 0 0 6px; }
-.sc-card .sc-sum { margin: 0 0 12px; font-size: 14px; overflow-wrap: anywhere; }
-.sc-actions { display: flex; justify-content: flex-end; gap: var(--ctl-gap); flex-wrap: wrap; }
-#save-conflict button { min-height: var(--ctl-h); }
+.sc-card .sc-sum { flex: 1 0 auto; margin: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.sc-card > .actions > .btn { flex: 1 1 auto; }
+#save-conflict button:disabled { opacity: .45; cursor: default; }
