@@ -173,7 +173,8 @@ async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], optio
   render();
   setCurrent({ ...svc, render });
   // The match phase from outside, as the session moves it: the end board opens on `ended` and closes on any other phase (#1661).
-  window.__onlineOverlayFixture = { phase: name => { svc.online.phase = name as typeof svc.online.phase; render(); } };
+  // `menu` opens the menu layer over the match as the app does (`card`): settings over an ended match uses the same layer.
+  window.__onlineOverlayFixture = { phase: name => { svc.online.phase = name as typeof svc.online.phase; render(); }, menu: open => card(open)() };
   window.__onlineEventFixture = { rollover: (refresh = true) => {
     options.eventClock = svc.online.playlist?.endsAt ?? 0;
     if (refresh) render();
@@ -429,7 +430,7 @@ const rulePillsCase: LibraryCase = {
 
 export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...afkOverlays, ...departureOverlays, ...reasonOverlays, ...eventCases, ratingCase, rulePillsCase];
 
-declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void }; __onlineOverlayFixture?: { phase(name: string): void } } }
+declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void }; __onlineOverlayFixture?: { phase(name: string): void; menu(open: boolean): void } } }
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = online;
