@@ -9,9 +9,8 @@ import { timingSafeEqual } from 'node:crypto';
 import { isLoginCode, newLoginCode } from '../login-code';
 import { SESSION_COOKIE as COOKIE, LOGIN_COOKIE, cookieSecret, loginRequestSecret } from '../http/auth';
 export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer;
-  /** Never set by callers: `buildApp` refuses it and fills it with the server clock (`AppDeps.now`) for the routes #1506
-   *  left out (matches, tournaments, quest and achievement claims). Removed with their follow-up. */
-  now?: () => number;
+  /** Refused by `buildApp`: the server clock is `AppDeps.now` (#1506). */
+  now?: never;
   /** The 6-digit sign-in code; tests inject fixed values. Defaults to a uniform CSPRNG draw. */
   newCode?: () => string }
 /** `p***@example.com`: enough for a recipient to recognise the address, not enough to harvest it. */

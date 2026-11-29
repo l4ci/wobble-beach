@@ -22,7 +22,7 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 async function setup(enabled = true, limits: { claimsPerMinute?: number } = {}) {
   let now = MONDAY;
   const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled, now: () => now, sweepMs: 0, claims: limits } } as AppDeps);
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled, sweepMs: 0, claims: limits } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, payload: unknown) => app.inject({ method: 'POST', url: CLAIMS, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   /** An account whose profile `pid` holds a finished W01 quest by the server's own visits (`finish: false` stops one day short). */
