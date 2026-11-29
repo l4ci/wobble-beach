@@ -213,22 +213,34 @@ test('menu actions (gamepad, Escape) move inside the open popup and Back closes 
   await expect(frame.locator('#m-sub > .cards')).toHaveJSProperty('inert', false);
 });
 
-test('play screen: banner, tiles and Online card, nothing scrolls and nothing is cut off in portrait and landscape', async ({ page }) => {
+// #1439 Q3 (maintainer): below 667 px height the play screen may scroll. A narrow short screen (320x568) only has to keep every control
+// reachable by scroll and nothing cut at the sides (#1663); the other sizes, the short landscape row included, still show everything at once.
+test('play screen: banner, tiles and Online card fit in portrait and landscape; below 667 px height a narrow screen may scroll, every control stays reachable', async ({ page }) => {
   for (const [locale, size] of [['en', '390x844'], ['de', '390x844'], ['en', '844x390'], ['de', '844x390'], ['de', '320x568'], ['en', '320x568']] as const) {
+    const [width, height] = size.split('x').map(Number);
+    const mayScroll = height < 667 && width < 640;
     await page.goto(`/tools/ui-library/index.html?case=mode-select&locale=${locale}&viewport=${size}&verify=off`);
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await expect(frame.locator('#weekly-event-toggle')).toBeVisible();
     await expect(frame.locator('#weekly-event-details')).toBeHidden();
     await frame.locator('.online-card').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // the tiles and the card slide in
-    const facts = await frame.locator('#m-sub').evaluate(root => {
+    const facts = await frame.locator('#m-sub').evaluate((root, mayScroll) => {
       const cards = root.querySelector<HTMLElement>('.cards')!, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
       const boxes = [...root.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
-      return { scrolls: cards.scrollHeight > cards.clientHeight + 1, cut: boxes.some(b => b.left < 0 || b.right > vw || b.top < 0 || b.bottom > vh), pics: root.querySelectorAll('.modebtn canvas, .modebtn .pic').length, tiles: root.querySelectorAll('.modebtn').length,
+      // Where scrolling is allowed, every control scrolled into view lies whole inside the scroll area.
+      const unreachable = mayScroll ? [...cards.querySelectorAll<HTMLElement>('button:not([hidden])')].filter(el => {
+        el.scrollIntoView({ block: 'nearest' });
+        const a = cards.getBoundingClientRect(), b = el.getBoundingClientRect();
+        return b.top < a.top - 1 || b.bottom > a.bottom + 1;
+      }).map(el => el.id || el.dataset.mode) : [];
+      cards.scrollTop = 0;
+      return { scrolls: mayScroll ? 'allowed' : cards.scrollHeight > cards.clientHeight + 1, unreachable,
+        cut: boxes.some(b => b.left < 0 || b.right > vw || (!mayScroll && (b.top < 0 || b.bottom > vh))), pics: root.querySelectorAll('.modebtn canvas, .modebtn .pic').length, tiles: root.querySelectorAll('.modebtn').length,
         // every tile name stays inside its tile
         nameOutside: [...root.querySelectorAll<HTMLElement>('.modebtn')].filter(tile => { const n = tile.querySelector<HTMLElement>('.mode-name')!, t = tile.getBoundingClientRect(), r = n.getBoundingClientRect(); return n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1 || r.bottom > t.bottom || r.top < t.top || r.left < t.left || r.right > t.right; }).length };
-    });
-    expect(facts, `${locale} ${size}`).toEqual({ scrolls: false, cut: false, pics: 0, tiles: 4, nameOutside: 0 });
+    }, mayScroll);
+    expect(facts, `${locale} ${size}`).toEqual({ scrolls: mayScroll ? 'allowed' : false, unreachable: [], cut: false, pics: 0, tiles: 4, nameOutside: 0 });
   }
 });
 

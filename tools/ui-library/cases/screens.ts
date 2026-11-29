@@ -198,7 +198,7 @@ const modeCases: LibraryCase[] = [
       { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-solo + #mg-local + #mg-online:last-child' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
-      { state: 'online-card', selector: '#mg-online > #oc-title + .online-card[aria-labelledby="oc-title"] #oc-quick', role: 'button' },
+      { state: 'online-card', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby]) #oc-quick', role: 'button' },
       ...([['group-solo', 'mg-solo', 'mg-solo-title', 'menu.mode.groupSolo', ['bot', 'bots']], ['group-local', 'mg-local', 'mg-local-title', 'menu.mode.groupLocal', ['2p', 'tournament']]] as const).flatMap(([state, id, heading, key, modes]) => [
         { state, selector: `#${id}[role="group"][aria-labelledby="${heading}"] > h2#${heading}.mode-group-title:first-child`, text: () => t(key) },
         { state, selector: `#${id} > .tiles > .modebtn[data-mode="${modes[0]}"]:first-child + .modebtn[data-mode="${modes[1]}"]:last-child`, role: 'button' },
@@ -221,7 +221,7 @@ const modeCases: LibraryCase[] = [
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
     expectations: [
-      { state: 'default', selector: '#mg-online > #oc-title + .online-card[aria-labelledby="oc-title"]' },
+      { state: 'default', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby])' },
       { state: 'default', selector: '#mg-online > #oc-title', text: () => t('menu.online.title') },
       { state: 'default', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
       { state: 'default', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.ranked') },
