@@ -24,7 +24,7 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 async function setup() {
   let now = MONDAY;
   const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, sweepMs: 0 } } as AppDeps);
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
   const a = await login(app, store, auth.token, 'quest-visit');
   const id = ((await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json() as { accountId: string }).accountId;
