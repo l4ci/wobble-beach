@@ -401,27 +401,38 @@ const PILL_RULES: Record<'none' | 'turbo' | 'best-of' | 'custom', RuleInputs> = 
   custom: { ...QUICK_RULES, custom: { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99 } },
 };
 const rulePillsCase: LibraryCase = {
-  ...decl('rule-pills'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Rule pills · one per changed rule', group: 'Controls',
-  description: 'Display-only pills (24 px, no control) for the rules that differ from the default: none for the default rules, Turbo, Best of 5, and every custom rule changed at once. A rule with a menu drawing carries it.',
-  sources: [{ file: 'src/ui/components/rule-pills.ts', symbol: 'ruleChanges / rulePills', selector: '.rule-pills .pill' }], owners: ['rule-pills'],
-  obligations: ['The pills sit on the online status board; their place there is the online-status-phases case (found).'],
-  capabilities: 'Production ruleChanges() and rulePills() over each rule set; the caption above each row names the fixture.',
+  ...decl('rule-pills'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Rule pills · changed rules and the tournament rule line', group: 'Controls',
+  description: 'Display-only pills (24 px, no control) for the rules that differ from the default: none for the default rules, Turbo, Best of 5, and every custom rule changed at once. A rule with a menu drawing carries it. The tournament rule line (#1667) shows all seven Custom rules and marks the changed ones: all Standard, two changed, and every rule changed in German at a phone board width.',
+  sources: [{ file: 'src/ui/components/rule-pills.ts', symbol: 'ruleChanges / customRulePills / rulePills', selector: '.rule-pills .pill' }], owners: ['rule-pills'],
+  obligations: ['The pills sit on the online status board; their place there is the online-status-phases case (found). The tournament line sits on the tournament setup (rules-custom) and the bracket (custom-rules).'],
+  capabilities: 'Production ruleChanges(), customRulePills() and rulePills() over each rule set; the caption above each row names the fixture.',
   expectations: [
     { state: 'none', selector: '[data-rules="none"] .rule-pills', absent: '[data-rules="none"] .pill' },
     { state: 'turbo', selector: '[data-rules="turbo"] .pill', text: key('online.rule.turbo') },
     { state: 'turbo', selector: '[data-rules="turbo"] .pill .inline-icon svg[aria-hidden="true"]' },
     { state: 'best-of', selector: '[data-rules="best-of"] .pill', text: key('online.rule.bestOf', { n: 5 }) },
     { state: 'custom', selector: '[data-rules="custom"] .pill:nth-child(7)', text: key('online.rule.touches', { n: '∞' }) },
+    { state: 'all-standard', selector: '[data-rules="all-standard"] .pill:nth-child(7)', absent: '[data-rules="all-standard"] .pill.changed' },
+    { state: 'some-changed', selector: '[data-rules="some-changed"] .pill:nth-child(3).changed', text: key('menu.setup.to', { n: 21 }) },
+    { state: 'some-changed', selector: '[data-rules="some-changed"] .pill:nth-child(2):not(.changed)' },
+    { state: 'long-locale', selector: '[data-rules="long-locale"] .pill:nth-child(7).changed', text: 'Berührungen ∞' },
   ],
   async mount({ card }) {
-    const { ruleChanges, rulePills } = await import('../../../src/ui/components/rule-pills');
+    const [{ customRulePills, ruleChanges, rulePills }, { setLang }] = await Promise.all([import('../../../src/ui/components/rule-pills'), import('../../../src/i18n')]);
     const root = specimen(card, 'rulePills');
-    for (const [name, rules] of Object.entries(PILL_RULES)) {
-      const cell = document.createElement('div'); cell.dataset.rules = name; cell.style.margin = '10px 0';
+    const cell = (name: string, html: string, width?: string): void => {
+      const box = document.createElement('div'); box.dataset.rules = name; box.style.margin = '10px 0';
       const caption = document.createElement('small'); caption.textContent = name; caption.style.display = 'block';
-      const row = document.createElement('div'); row.className = 'rule-pills'; row.innerHTML = rulePills(ruleChanges(rules));
-      cell.append(caption, row); root.append(cell);
-    }
+      const row = document.createElement('div'); row.className = 'rule-pills'; row.innerHTML = html;
+      if (width) Object.assign(row.style, { width, justifyContent: 'flex-start' });
+      box.append(caption, row); root.append(box);
+    };
+    for (const [name, rules] of Object.entries(PILL_RULES)) cell(name, rulePills(ruleChanges(rules)));
+    // The tournament rule line (#1667): all seven Custom rules, changed ones marked; German at the 320 px phone's board width.
+    cell('all-standard', rulePills(customRulePills(CUSTOM_DEFAULT)));
+    cell('some-changed', rulePills(customRulePills({ ...CUSTOM_DEFAULT, on: true, points: 21, gravity: 0.55 })));
+    const lang = getLang();
+    setLang('de'); cell('long-locale', rulePills(customRulePills(PILL_RULES.custom.custom)), '272px'); setLang(lang);
   },
 };
 

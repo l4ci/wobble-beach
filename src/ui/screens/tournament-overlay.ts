@@ -2,7 +2,7 @@ import type { DevicePorts, SessionQuery, SessionView, UiActions } from '../conte
 import type { HiddenHost, ScreenDef, ScreenRouter } from '../router';
 import type { Match } from '../../tournament/model';
 import { isEliminated, nextMatch as upcomingMatch, podium, relabel, roundName } from '../../tournament/bracket';
-import { nextMatch, startRun } from '../../tournament/run';
+import { nextMatch, restartRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
 import { COLORS } from '../../data/colors';
 import { $, esc, replay } from '../dom';
@@ -16,6 +16,7 @@ import { deviceSelectionChips } from '../components/input-selection';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { boardHtml, setBoardTitle } from '../components/board';
+import { customRulePills, rulePills } from '../components/rule-pills';
 import { openConfirm, resetConfirmIdle, wireConfirm } from '../components/confirm';
 
 // The bracket board (#1204 T7, mockup section E): wide board on the game overlay host, no X (no neutral "go back" exists).
@@ -30,6 +31,7 @@ const HTML = boardHtml({
         <button id="t-abort-go" class="danger big" type="button" disabled data-i18n="menu.tour.abortGo"></button>
       </div>`,
   body: `<p class="hint" id="t-sub"></p>
+      <div class="rule-pills" id="t-rule-pills" hidden></div>
       <div id="t-podium"></div>
       <div id="t-next"></div>
       <div id="t-input-conflict" role="status" aria-live="polite"></div>
@@ -95,6 +97,10 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
         tour.lb.map((rd, r) => `<div class="round"><h4>${t('tour.round.n', { n: r + 1 })}</h4>` + rd.map(m => matchHtml(m, m === nm)).join('') + '</div>').join('') + '</div>';
     } else html = `<div class="label">${t('menu.tour.bracket')}</div><div class="bracket">${html}</div>`;
     $('t-bracket').innerHTML = html;
+    // The rules this run plays by (#1667): the copy taken at its start, shown only for Custom.
+    const rules = $('t-rule-pills');
+    rules.hidden = !tour.rules.on;
+    rules.innerHTML = tour.rules.on ? rulePills(customRulePills(tour.rules)) : '';
     const out = tour.players.map((_p, i) => i).filter(i => isEliminated(tour, i));
     const played = tour.players.reduce((x, p) => x + p.stats.games, 0) / 2;
     $('t-podium').innerHTML = ''; $('t-statsbox').innerHTML = '';
@@ -114,7 +120,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
         rows.map(p => `<tr><td><i class="dot" style="background:${COLORS[p.color][0]}"></i>${esc(p.name)}</td><td>${p.stats.games}</td><td>${p.stats.wins}</td><td>${p.stats.points}</td><td>${p.stats.touches}</td><td>${p.stats.smashes}</td><td>${p.stats.faults}</td></tr>`).join('') + '</table></div>';
       $('t-next').innerHTML = '';
       go.textContent = t('menu.tour.again'); go.title = t('menu.tour.againTitle'); go.disabled = false;
-      go.onclick = () => { startRun(tour, mathRng); renderTournament(); replay($('tour')); };
+      go.onclick = () => { restartRun(tour, mathRng); renderTournament(); replay($('tour')); };
       abort.textContent = t('menu.tour.toMenu'); abort.onclick = leave;
       return;
     }

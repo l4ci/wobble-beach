@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, nextMilestone, thresholdFor, tournamentAward } from '../../../src/profile/economy';
+import { afkAward, awardFor, fullMatchOf, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, nextMilestone, thresholdFor, tournamentAward } from '../../../src/profile/economy';
 import { tournamentAwards } from '../../../src/profile/tournament-awards';
 import { itemById } from '../../../src/data/items';
 import { seededRng } from '../../../src/sim/rng';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
 
@@ -294,5 +295,13 @@ describe('gameAwards idle side (#1048)', () => {
   });
   it('pays both sides without an idle flag', () => {
     expect(gameAwards(r, [true, true])[1]!.xp).toBeGreaterThan(0);
+  });
+});
+
+describe('fullMatchOf in a Custom tournament (#1667)', () => {
+  it.each([[10, false], [21, true]] as const)('a tournament to %i points is as full as a 2 Players match: %s', (points, full) => {
+    const rules = (mode: '2p' | 'tournament') => ({ mode, turbo: true, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT, on: true, points } });
+    expect(fullMatchOf(rules('tournament'))).toBe(full);
+    expect(fullMatchOf(rules('2p'))).toBe(full);
   });
 });

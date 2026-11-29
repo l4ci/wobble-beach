@@ -1,4 +1,5 @@
 import type { TourPlayerSeed } from '../config/types';
+import { CUSTOM_DEFAULT, type CustomRules } from '../config/rules';
 
 export interface TourPlayerStats { games: number; wins: number; points: number; touches: number; smashes: number; faults: number }
 export interface TourPlayer extends TourPlayerSeed { stats: TourPlayerStats }
@@ -50,8 +51,10 @@ export interface Tournament {
   lastResult: LastResult | null;
   /** The server bracket of the running tournament (#1497): the tickets of its matches name it. Set by the session when a signed-in run starts; cleared by `buildBracket`. Not persisted. */
   bracketId?: string;
+  /** The Custom rules this run plays by (#1667): a copy taken by `startRun`, kept by the rematch. Not persisted. */
+  rules: CustomRules;
 }
 
 export function newTournament(format: TourFormat = 'single'): Tournament {
-  return { players: [], rounds: [], lb: [], gf: [], third: null, order: [], format, stage: 'setup', cur: null, lastResult: null };
+  return { players: [], rounds: [], lb: [], gf: [], third: null, order: [], format, stage: 'setup', cur: null, lastResult: null, rules: { ...CUSTOM_DEFAULT } };
 }

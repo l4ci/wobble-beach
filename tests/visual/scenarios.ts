@@ -649,6 +649,12 @@ export const SCENARIOS: Scenario[] = [
   { ...setup('setup-2p-inputs', '2p'), compare: 'ref', sameAs: 'setup-2p' },
   { ...setup('setup-bots', 'bots'), compare: 'ref' },
   { ...setup('setup-tournament', 'tournament'), compare: 'ref' },
+  // The Rules row on Custom (#1667): the pill line of the solo setup's Custom set stands in for Sets and Tempo.
+  { ...setup('setup-tournament-custom', 'tournament'), compare: 'ref', run: async page => {
+    await openSetup(page, 'tournament');
+    await click(page, '#t-rules > :nth-child(2)');
+    await tick(page, 2);
+  } },
   {
     name: 'settings',
     preset: 'player',

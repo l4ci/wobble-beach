@@ -147,7 +147,7 @@ const tourMeta = { group: 'Screens', owners: ['tour'], sources: [src(`${U}tourna
 const FOUR = ['Ada', 'Bo', 'Cy', 'Di'];
 const tourRunning: LibraryCase = {
   ...tourMeta, ...decl('tournament-running'), title: 'Tournament overlay · running bracket',
-  description: `A four-player single-elimination bracket after the first semi-final, built by the real bracket and run modules: a finished match with winner and loser, the next match with the device chips, a pending final slot, the last result and the eliminated list. ${NOTE}`,
+  description: `A four-player single-elimination bracket after the first semi-final, built by the real bracket and run modules: a finished match with winner and loser, the next match with the device chips, a pending final slot, the last result and the eliminated list. A Custom run (#1667) shows its rule line under the subtitle; a Standard run shows none. ${NOTE}`,
 
   obligations: ['The play loop that records each real result is covered by the tournament unit tests; the overlay is shown with a recorded bracket.'],
   capabilities: 'Real overlay and tournament modules with a seeded bracket; Start emits match.newGame, Abort emits tournament.leave.',
@@ -164,6 +164,9 @@ const tourRunning: LibraryCase = {
     { state: 'abort', selector: '#tour .board-foot-start > #t-abort', role: 'button', text: key('menu.tour.abort') },
     { state: 'start', selector: '#tour .board-foot > #t-go:not(:disabled)', role: 'button', text: key('menu.tour.startGame') },
     { state: 'pad-focus', selector: '#t-go', focused: true, act: () => { document.getElementById('tour')!.dispatchEvent(new Event('fixture-pad-down')); } },
+    { state: 'standard-rules', selector: '#t-sub.hint', absent: '#t-rule-pills:not([hidden])' },
+    { state: 'custom-rules', selector: '#t-rule-pills:not([hidden]) .pill:nth-child(5).changed', text: key('online.rule.gravity', { n: 0.55 }),
+      act: () => { const s = live!.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.55 }); live!.render(); } },
   ],
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 1 }),
 };

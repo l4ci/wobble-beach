@@ -3,6 +3,7 @@
   #tour{z-index:21;font-family:Fredoka,system-ui,sans-serif;color:var(--ink)}
   #tour.hidden{display:none}
   #tour .board-body > .hint{margin:0 0 var(--space-2);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,system-ui,sans-serif}
+  #tour #t-rule-pills{margin:0 0 var(--space-3)}
   #tour .label{font-size:20px;margin:var(--space-4) 0 var(--space-2)}
   #tour .tnote{margin:0 0 var(--space-3);font-size:14.5px;font-weight:600;line-height:1.4}
   #tour .tnote + .label{margin-top:var(--space-3)}

@@ -82,7 +82,7 @@ describe('weekly bot event lifecycle', () => {
     expect(ruleInputs(session)).toBe(session.online.rules);
     for (const mode of ['2p', 'bots', 'tournament'] as const) {
       session.mode = mode;
-      expect(ruleInputs(session)).toEqual({ mode, custom: session.custom, turbo: true, setsMode: 5 });
+      expect(ruleInputs(session)).toEqual({ mode, custom: mode === 'tournament' ? session.tour.rules : session.custom, turbo: true, setsMode: 5 });
       expect(matchConfig(app).level).toBe(1);
     }
   });
