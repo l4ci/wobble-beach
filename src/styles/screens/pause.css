@@ -76,7 +76,7 @@
   .award .lvnum b{grid-area:1/1;display:inline-block}
   .award .lvnum .old{opacity:0}
 
-#navigation-leave, #fullscreen-offer {
+#navigation-leave {
   max-width: min(440px, calc(100vw - 32px));
   box-sizing: border-box;
   border: 1px solid #ffffff30;
@@ -86,9 +86,19 @@
   color: #fff;
   box-shadow: 0 16px 64px #0006;
 }
-#navigation-leave::backdrop, #fullscreen-offer::backdrop { background: #071d2bbd; }
-#navigation-leave h2, #fullscreen-offer h2 { margin: 0 0 12px; font-size: 24px; }
-#navigation-leave p, #fullscreen-offer p { margin: 0 0 24px; line-height: 1.5; }
+#navigation-leave::backdrop { background: #071d2bbd; }
+#navigation-leave h2 { margin: 0 0 12px; font-size: 24px; }
+#navigation-leave p { margin: 0 0 24px; line-height: 1.5; }
+/* Fullscreen offer on the beach board (#1721): a large drawing above the text; beside it on a short landscape phone. */
+#fullscreen-offer .board-body { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; }
+#fullscreen-offer .board-body > p { margin: 0; line-height: 1.4; }
+.fullscreen-offer-icon { display: grid; place-items: center; flex: none; width: 96px; height: 96px; border: var(--edge-w) solid var(--ink); border-radius: 24px; box-sizing: border-box; background: var(--panel-light); color: var(--ink); }
+.fullscreen-offer-icon > svg { width: 64px; height: 64px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #fullscreen-offer .board-body { flex-direction: row; text-align: start; }
+  .fullscreen-offer-icon { width: 72px; height: 72px; border-radius: 18px; }
+  .fullscreen-offer-icon > svg { width: 48px; height: 48px; }
+}
 .navigation-leave-actions { display: flex; justify-content: flex-end; gap: var(--ctl-gap); flex-wrap: wrap; }
 .navigation-leave-actions button { min-height: var(--ctl-h); }
 
