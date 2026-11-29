@@ -23,20 +23,16 @@ it('224 postgres activation boundaries exclude reservations and preserve histori
  await auth.issue({hash:'again',email:'historical@example.com',accountId:null,expiresAt:NOW+1000,requestHash:'r'},NOW);
  await auth.redeem('again',{hash:'historical-session',csrfHash:'csrf',now:NOW,idleMs:1000,absoluteMs:1000,requestHash:'r'});
  expect((await auth.stats(NOW)).unknownCreatedAt).toBe(1);
- const historical=(await auth.accountByEmail('historical@example.com'))!;
- await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])',[historical.accountId]);
- expect((await auth.stats(NOW)).total).toBe(4);
 });
 
-it('224 postgres matches memory storage aggregates and excludes deletion fences and denial markers',async()=>{
+// The deletion fence of these reads is the read-fence contract's (read-fence-contract.ts, #1665).
+it('224 postgres matches memory storage aggregates and ignores detached denial markers',async()=>{
  const store=pgStore(pool),auth=pgAuthStore(pool);
  const {a}=await verifyStorage(store,auth,()=>{},async(id,at)=>{await pool.query('UPDATE devices SET created_at=$2 WHERE id=$1',[id,new Date(at)]);});
  expect((await store.admin.stats(NOW)).storage.databaseBytes).toBeGreaterThan(0);
  // Detached denial tokens carry no device and must not create phantom guests.
  await pool.query("INSERT INTO revoked_device_tokens VALUES('denied')");
- await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])',[a.accountId]);
- expect((await store.admin.stats(NOW)).devices).toEqual({guests:4,new7Days:1,new30Days:2});
- expect((await store.admin.stats(NOW)).storage).toMatchObject({documents:1,tombstones:1,accountDocuments:0,accountDocumentBytes:0});
+ expect((await store.admin.stats(NOW)).devices).toEqual({guests:4,new7Days:2,new30Days:3});
  await pool.query('DELETE FROM accounts WHERE id=$1',[a.accountId]);
  expect((await auth.stats(NOW)).total).toBe(0);
  expect((await store.admin.stats(NOW)).devices.guests).toBe(4);
@@ -61,14 +57,11 @@ it('224 migration preserves old installs and SQL, reruns, and never fabricates h
 
 import { verifyAdminAccounts } from './admin-accounts-contract';
 import { parseAdminAccountCursor } from '../src/admin-accounts';
-it('995 postgres pages known and unknown timestamps consistently and skips deletion fences', async () => {
+it('995 postgres pages known and unknown timestamps consistently', async () => {
   const auth = pgAuthStore(pool);
   const { rows, first } = await verifyAdminAccounts(auth);
   await pool.query('DELETE FROM accounts WHERE id=$1', [rows[49]!.accountId]);
   expect((await auth.accountsPage(parseAdminAccountCursor(first.nextCursor!))).accounts).toEqual(rows.slice(50, 100));
-  await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])', [rows[0]!.accountId]);
-  const page = await auth.accountsPage(null);
-  expect(page.accounts.map(a => a.accountId)).not.toContain(rows[0]!.accountId);
 });
 
 it('1631 postgres counts new accounts and devices per UTC day and linked devices per account', async () => {
@@ -92,9 +85,6 @@ it('1631 postgres counts new accounts and devices per UTC day and linked devices
   const counts = (await auth.accountsPage(null)).accounts.map(a => a.deviceCount);
   expect(counts.reduce<number>((n, c) => n + c!, 0)).toBe(1);
   expect((await auth.accountsPage(null)).accounts.find(a => a.accountId === owner.accountId)!.deviceCount).toBe(1);
-  await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])', [owner.accountId]);
-  expect(await auth.accountsPerDay(NOW)).toEqual([{ day: '2026-11-02', accounts: 1 }]);
-  expect((await store.admin.devicesPerDay(NOW)).map(d => d.day)).toEqual(['2026-11-02']);
 });
 
 it('1631 an index on devices.account_id backs the per-page device count join', async () => {

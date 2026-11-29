@@ -7,6 +7,8 @@ export interface MemoryDeletionAuth {
   run(proof:AccountProof,grantHash:string,work:(email:string)=>Promise<void>):Promise<void>;
   purge(accountId:string):void;
   wait():Promise<void>|undefined;
+  /** The in-memory deletion fence (#1665): the account is inside a pending deletion. The one fence every memory store reads. */
+  fenced(accountId:string):boolean;
 }
 export interface AccountDeletionStore {
   bindAuth?(auth:MemoryDeletionAuth):void;

@@ -78,7 +78,7 @@ export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0):Au
   if(email!==undefined)accounts.delete(email);epochs.delete(id);activated.delete(id);createdAt.delete(id);lastOnline.delete(id);previousVisit.delete(id);fenced.delete(id);
  }
  const memoryDeletion:MemoryDeletionAuth={
-  wait:()=>pending,purge,
+  wait:()=>pending,purge,fenced:id=>fenced.has(id),
   async run(proof,grantHash,work){
    if(pending)await pending;
    const entry=[...accounts].find(([,a])=>a.accountId===proof.accountId);const grant=deletionGrants.get(grantHash);

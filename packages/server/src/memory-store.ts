@@ -35,7 +35,10 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   const rows = new Map<string, Map<DocKey, Row>>(); // deviceId -> key -> row
   let seq = 0;let deviceSerial=0;
   const revokedHashes=new Set<string>();const revokedDevices=new Set<string>();
-  const pendingDeletions=new Map<string,DeletionIntent>();let deletionAuth:MemoryDeletionAuth|undefined;
+  // The intents of deletions not yet purged, for `reconcile` to journal again; the fence is `fenced`, never this map.
+  const unpurged=new Map<string,DeletionIntent>();let deletionAuth:MemoryDeletionAuth|undefined;
+  /** The read-side deletion fence (#1665): the auth store's, bound through `bindAuth`; nothing is fenced before that. */
+  const fenced=(accountId:string|undefined):boolean=>accountId!==undefined&&!!deletionAuth?.fenced(accountId);
   const memberships = new Map<string,string>();
   const revisions = new Map<string,number>();
   const collections = new Map<string,AccountSave>();const growthBases = new Map<string,AccountBases>();
@@ -45,7 +48,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   // The order of test/store-authorization-contract.ts, as the PostgreSQL store checks it (#1509). A revoked device has
   // no rows and answers `unauthorized`; HTTP answers 410 for it before any store call.
   function authorize(proof:AccountProof, device:string, linked=false):void {
-    if(pendingDeletions.has(proof.accountId))throw new CloudUnavailableError();
+    if(fenced(proof.accountId))throw new CloudUnavailableError();
     if(!sessionIsLive(proof.sessionHash,proof.accountId,proof.now())) throw new AccountSaveError('unauthorized');
     if(!rows.has(device)) throw new AccountSaveError('unauthorized');
     const owner=memberships.get(device);
@@ -60,7 +63,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
   const boardEntries=memoryBoardEntryStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   const ratings=memoryRatingStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   const endings=memoryEndingCounts();
-  const leaderboard=memoryLeaderboardStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced:id=>pendingDeletions.has(id)});
+  const leaderboard=memoryLeaderboardStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   // A ticket issued before the open epoch's opening books `preopen` and counts nothing: no quest credit, no progress (#1530).
   const uncounted=(t:StoredTicket,held:HeldSeats|null):HeldSeats|null=>{const e=ledger.cutover.epoch();return e&&t.issuedAt<e.openedAt?[true,true]:held;};
@@ -95,7 +98,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
       revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);
     }
     for(const hash of intent.deviceHashes)revokedHashes.add(hash);
-    collections.delete(intent.accountId);growthBases.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
+    collections.delete(intent.accountId);growthBases.delete(intent.accountId);unpurged.delete(intent.accountId);
   }
   return {
     replays,
@@ -111,26 +114,26 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     tournaments,
     cutover,
     admin: {
-      linkedDevices:accountId=>[...memberships].filter(([id,owner])=>owner===accountId&&rows.has(id)&&!pendingDeletions.has(accountId)).length,
+      linkedDevices:accountId=>[...memberships].filter(([id,owner])=>owner===accountId&&rows.has(id)&&!fenced(accountId)).length,
       async devicesPerDay(at){
         const days=new Map<string,DeviceDay>();
         for(const id of rows.keys()){
           const created=deviceCreatedAt.get(id)!;
-          if(pendingDeletions.has(memberships.get(id)??'')||created<seriesStart(at)||created>at)continue;
+          if(fenced(memberships.get(id))||created<seriesStart(at)||created>at)continue;
           const day=utcDay(created),row=days.get(day)??{day,devices:0,guestDevices:0};
           row.devices++;if(!memberships.has(id))row.guestDevices++;days.set(day,row);
         }
         return [...days.values()];
       },
       async stats(at){
-        const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));
+        const active=[...rows].filter(([id])=>!fenced(memberships.get(id)));
         const docs=active.flatMap(([,mine])=>[...mine.values()].map(r=>r.doc));
-        const accountDocs=[...collections].filter(([id])=>!pendingDeletions.has(id)).flatMap(([,a])=>a.collection);
+        const accountDocs=[...collections].filter(([id])=>!fenced(id)).flatMap(([,a])=>a.collection);
         return {devices:{guests:active.filter(([id])=>!memberships.has(id)).length,
           new7Days:active.filter(([id])=>inWindow(deviceCreatedAt.get(id)!,at,7)).length,
           new30Days:active.filter(([id])=>inWindow(deviceCreatedAt.get(id)!,at,30)).length},
           storage:{databaseBytes:null,documents:docs.filter(d=>d.body!==null).length,tombstones:docs.filter(d=>d.body===null).length,
-          documentBytes:docs.reduce((n,d)=>n+docBytes(d),0),accountDocuments:accountDocs.filter(d=>d.body!==null).length,accountDocumentBytes:[...collections].filter(([id])=>!pendingDeletions.has(id)).reduce((n,[,a])=>n+Buffer.byteLength(JSON.stringify(a.collection)),0)}};
+          documentBytes:docs.reduce((n,d)=>n+docBytes(d),0),accountDocuments:accountDocs.filter(d=>d.body!==null).length,accountDocumentBytes:[...collections].filter(([id])=>!fenced(id)).reduce((n,[,a])=>n+Buffer.byteLength(JSON.stringify(a.collection)),0)}};
       },
     },
     deletions: {
@@ -139,14 +142,14 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
         if(!deletionAuth)throw new AccountSaveError('unauthorized');let authorized=false;
         try{await deletionAuth.run(proof,grantHash,async()=>{
           const intent={accountId:proof.accountId,deviceHashes:[...devices].filter(([,id])=>memberships.get(id)===proof.accountId).map(([hash])=>hash).sort()};
-          pendingDeletions.set(proof.accountId,intent);authorized=true;
+          unpurged.set(proof.accountId,intent);authorized=true;
           await journal.append(intent);await hooks.beforePurge?.();await hooks.beforePurgeCommit?.();await purgeOwned(intent);
         });await hooks.afterCommit?.();}
         catch(error){if(authorized)throw new DeletionPendingError(error);throw error;}
       },
       async reconcile(journal){
         const wait=deletionAuth?.wait();if(wait)await wait;
-        const intents=await journal.read();for(const intent of pendingDeletions.values()){await journal.append(intent);intents.push(intent);}
+        const intents=await journal.read();for(const intent of unpurged.values()){await journal.append(intent);intents.push(intent);}
         for(const intent of intents){await purgeOwned(intent);deletionAuth?.purge(intent.accountId);}
       },
     },
@@ -207,11 +210,11 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     },
     async deviceBySecretHash(hash) {
       if(revokedHashes.has(hash))throw new CloudDeletedError();const id=devices.get(hash);
-      if(id&&pendingDeletions.has(memberships.get(id)??''))throw new CloudUnavailableError();return id??null;
+      if(id&&fenced(memberships.get(id)))throw new CloudUnavailableError();return id??null;
     },
     async upsert(deviceId, docs, quota, guard): Promise<StoreResult> {
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();
-      if(pendingDeletions.has(memberships.get(deviceId)??''))throw new CloudUnavailableError();
+      if(fenced(memberships.get(deviceId)))throw new CloudUnavailableError();
       if(memberships.has(deviceId))throw new AccountSaveError('account-linked');
       const mine = rows.get(deviceId)!;
       const res: StoreResult = { accepted: [], rejected: [] };
@@ -238,7 +241,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     },
     async since(deviceId, cursor, limit) {
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();
-      if(pendingDeletions.has(memberships.get(deviceId)??''))throw new CloudUnavailableError();
+      if(fenced(memberships.get(deviceId)))throw new CloudUnavailableError();
       if(memberships.has(deviceId))throw new AccountSaveError('account-linked');
       const hits = [...rows.get(deviceId)!.values()].filter(r => r.seq > cursor).sort((a, b) => a.seq - b.seq).slice(0, limit);
       return { docs: hits.map(r => storedDoc(r.doc)), cursor: hits.length ? hits[hits.length - 1]!.seq : cursor };

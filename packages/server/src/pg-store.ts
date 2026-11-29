@@ -16,6 +16,7 @@ import { wins } from '@wobble/shared';
 import type pg from 'pg';
 import { pgAccountSaves, type AccountTransactionOptions } from './pg-account-saves';
 import { pgDeletions } from './pg-deletion-store';
+import { liveAccount, liveDevice } from './pg-read-fence';
 import { AccountSaveError } from './account-save-store';
 import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type GrowthBase, type GrowthGuard, type StoreResult, type SyncDoc } from './store';
 
@@ -85,8 +86,8 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
       // One MVCC snapshot: deletion cannot fall between a deny lookup and a missing-device lookup.
       const r=await pool.query<{id:string|null;revoked:boolean;pending:boolean}>(`SELECT
         (SELECT id FROM devices WHERE secret_hash=$1) AS id,
-        EXISTS(SELECT 1 FROM revoked_device_tokens WHERE token_hash=$1) AS revoked,
-        EXISTS(SELECT 1 FROM pending_account_deletions p JOIN devices d ON d.account_id=p.account_id WHERE d.secret_hash=$1) AS pending`,[hash]);
+        NOT ${liveDevice('$1')} AS revoked,
+        EXISTS(SELECT 1 FROM devices d WHERE d.secret_hash=$1 AND NOT ${liveAccount('d.account_id')}) AS pending`,[hash]);
       const row=r.rows[0];if(!row)throw new Error('device lookup returned no row');if(row.revoked)throw new CloudDeletedError();if(row.pending)throw new CloudUnavailableError();return row.id;
     },
 

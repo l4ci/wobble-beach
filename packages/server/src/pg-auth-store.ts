@@ -5,6 +5,7 @@ import { LAST_ONLINE_WRITE_MS, VISIT_GAP_MS, type AuthStore, type CodeAttempt } 
 import { DEFAULT_POOL_CONFIG } from './config';
 import { DELETION_JOURNAL_LOCK } from './deletion-store';
 import { assertAccountNotFenced } from './pg-account-transaction';
+import { liveAccount, liveDevice } from './pg-read-fence';
 import { CloudUnavailableError } from './store';
 export interface PgAuthStoreOptions { /** Runs inside the transaction; tests hold a real login/issuance commit. */ beforeCommit?:(operation:'issue'|'redeem')=>Promise<void>; /** Longest wait for the deletion-journal lock before the request fails (503). */ lockTimeoutMs?:number }
 export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStore {
@@ -16,13 +17,13 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
    // The page is cut first, so devices are counted for at most one page of accounts, in the same statement. The count is a
    // subquery per page row, so each row is one probe of devices_account_id_idx (038); a join merges the whole index instead.
    const result=await pool.query<{id:string;last_online_at:Date|null;devices:string}>(`WITH page AS (SELECT id,last_online_at FROM accounts a
-    WHERE activated AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=a.id)
+    WHERE activated AND ${liveAccount('a.id')}
     AND ($1::uuid IS NULL OR
       ($2::timestamptz IS NULL AND last_online_at IS NULL AND id>$1::uuid) OR
       ($2::timestamptz IS NOT NULL AND (last_online_at IS NULL OR last_online_at<$2 OR (last_online_at=$2 AND id>$1::uuid))))
     ORDER BY last_online_at DESC NULLS LAST,id ASC LIMIT $3)
     SELECT page.id,page.last_online_at,(SELECT count(*) FROM devices d WHERE d.account_id=page.id
-      AND NOT EXISTS(SELECT 1 FROM revoked_device_tokens r WHERE r.token_hash=d.secret_hash)) AS devices FROM page
+      AND ${liveDevice('d.secret_hash')}) AS devices FROM page
     ORDER BY page.last_online_at DESC NULLS LAST,page.id ASC`,[cursor?.accountId??null,cursor?.lastOnlineAt??null,ADMIN_ACCOUNT_PAGE_SIZE+1]);
    return adminAccountPage(result.rows.map(row=>({accountId:row.id,lastOnlineAt:row.last_online_at?.toISOString()??null,deviceCount:Number(row.devices)})));
   },
@@ -31,12 +32,12 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
     count(*) FILTER(WHERE created_at >= $1 AND created_at <= $3) AS week,
     count(*) FILTER(WHERE created_at >= $2 AND created_at <= $3) AS month,
     count(*) FILTER(WHERE created_at IS NULL) AS unknown FROM accounts a
-    WHERE activated AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=a.id)`,[new Date(now-7*DAY_MS),new Date(now-30*DAY_MS),new Date(now)]);
+    WHERE activated AND ${liveAccount('a.id')}`,[new Date(now-7*DAY_MS),new Date(now-30*DAY_MS),new Date(now)]);
    const a=r.rows[0];if(!a)throw new Error('account stats query returned no row');return {total:Number(a.total),new7Days:Number(a.week),new30Days:Number(a.month),unknownCreatedAt:Number(a.unknown)};
   },
   async accountsPerDay(now){
    const r=await pool.query<{day:string;accounts:string}>(`SELECT to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD') AS day,count(*) AS accounts FROM accounts a
-    WHERE activated AND created_at >= $1 AND created_at <= $2 AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=a.id)
+    WHERE activated AND created_at >= $1 AND created_at <= $2 AND ${liveAccount('a.id')}
     GROUP BY 1`,[new Date(seriesStart(now)),new Date(now)]);
    return r.rows.map(row=>({day:row.day,accounts:Number(row.accounts)}));
   },
@@ -105,11 +106,11 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
    const upd=await pool.query<{last_online_at:Date;previous_visit_at:Date|null}>(`UPDATE accounts SET
     previous_visit_at=CASE WHEN last_online_at IS NOT NULL AND last_online_at<=$2::timestamptz-make_interval(secs=>$4) THEN last_online_at ELSE previous_visit_at END,
     last_online_at=$2
-    WHERE id=$1 AND activated AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=accounts.id)
+    WHERE id=$1 AND activated AND ${liveAccount('accounts.id')}
     AND (last_online_at IS NULL OR last_online_at<=$2::timestamptz-make_interval(secs=>$3))
     RETURNING last_online_at,previous_visit_at`,[id,new Date(at),LAST_ONLINE_WRITE_MS/1000,VISIT_GAP_MS/1000]);
    const row=upd.rows[0]??(await pool.query<{last_online_at:Date;previous_visit_at:Date|null}>(`SELECT last_online_at,previous_visit_at FROM accounts a WHERE id=$1 AND activated AND last_online_at IS NOT NULL
-    AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=a.id)`,[id])).rows[0];
+    AND ${liveAccount('a.id')}`,[id])).rows[0];
    return row?{lastOnline:row.last_online_at.getTime(),previousVisit:row.previous_visit_at?.getTime()??null}:null;
   },
   async revoke(hash){await pool.query('DELETE FROM account_sessions WHERE token_hash=$1',[hash]);},

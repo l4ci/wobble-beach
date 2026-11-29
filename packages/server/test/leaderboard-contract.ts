@@ -13,13 +13,11 @@ interface Seat { proof: Proof; device: string; email: string; profileId: string 
 
 /** Writes an account's rating directly (memory: the store's seed; PostgreSQL: the row), the way a settled ranked game leaves it. */
 export type SeedRating = (f: Harness, accountId: string, rating: number, games: number) => Promise<void>;
-/** Marks an account's deletion as pending, as the deletion store does before it purges. */
-export type FenceAccount = (accountId: string) => Promise<void>;
 
 const write = (s: Seat, name: string, country = 'DE'): BoardEntryWrite => ({ profileId: s.profileId, name, country, chosen: false });
 const harnessSeat = (f: Harness): Seat => ({ proof: f.proof, device: f.device, email: 'one@example.com', profileId: 'prof-one' });
 
-export function leaderboardContract(name: string, make: () => Promise<Harness>, seed: SeedRating, fence?: FenceAccount): void {
+export function leaderboardContract(name: string, make: () => Promise<Harness>, seed: SeedRating): void {
   contractSuite(`1333 ${name} leaderboard contract`, () => {
     /** Another signed-in account `tag` with its own device; its session lives as long as the harness's. */
     async function account(f: Harness, tag: string): Promise<Seat> {
@@ -156,14 +154,6 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       expect((await read(f, me)).top).toEqual([{ rank: 1, name: 'Second', country: 'JP', rating: 1100, games: 6, provisional: true, you: false }]);
     });
 
-    it.runIf(!!fence)('does not list an account whose deletion is pending', async () => {
-      const f = await make(), me = harnessSeat(f);
-      const gone = await rated(f, 'gone', 1100, 3);
-      await rated(f, 'stays', 1000, 3);
-      await fence!(gone.proof.accountId);
-      expect((await read(f, me)).top.map(r => [r.rank, r.name])).toEqual([[1, 'stays']]);
-    });
-
     it('refuses a caller without a live session, like every account read', async () => {
       const f = await make();
       const c = counted(f.store.leaderboard);
@@ -192,7 +182,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       expect(await view()).toEqual([[1, 'gone', 1200], [2, 'hider', 1100], [3, 'climber', 1000]]);
       await seed(f, climber.proof.accountId, 1300, 4);
       await f.store.boardEntries.setHidden(hider.proof, hider.device, true);
-      if (fence) await fence(gone.proof.accountId); else await f.store.boardEntries.deleteAllForAccount(gone.proof.accountId);
+      await f.store.boardEntries.deleteAllForAccount(gone.proof.accountId);
       f.advance(LEADERBOARD_CACHE_MS - 1);
       expect(await view()).toEqual([[1, 'gone', 1200], [2, 'hider', 1100], [3, 'climber', 1000]]);
       f.advance(1);
