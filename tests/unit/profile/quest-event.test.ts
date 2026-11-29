@@ -8,6 +8,8 @@ import { questDefinition } from '../../../src/profile/quest-catalogue';
 import { parseQuestState } from '../../../src/storage/quest-codec';
 
 // #1586: the weekly quest W15 asks for three normally ended matches of the event the board names.
+// One feature file, not the per-module quest suites (#1662): W15 crosses activation, capture, settlement, claim and the codec,
+// and every case needs the same event clock and the profile whose board holds W15. Split by module, each suite would copy them.
 /** Wednesday 2026-11-25 12:00 UTC: the event of the UTC week of 2026-11-23 runs. */
 const WED = Date.UTC(2026, 10, 25, 12);
 const EVENT = weeklyEventAt(WED);
