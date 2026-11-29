@@ -165,6 +165,63 @@ for (const mode of ['standalone', 'fullscreen', 'ios-standalone']) {
   });
 }
 
+/** The home screen under a closed offer takes input again: the settings gear opens its screen. */
+async function expectHomeUsable(page: Page, touch: boolean) {
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#fullscreen-offer')).toHaveAttribute('data-offer-state', 'settled');
+  if (touch) await page.locator('#settings-button').tap(); else await page.locator('#settings-button').click();
+  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+}
+
+// #1722: the offer sits outside the menu, and the touch guard of the game input swallowed its taps.
+for (const supported of [true, false]) {
+  const variant = supported ? 'offer' : 'home-screen hint';
+  const buttons = supported ? ['#fullscreen-decline', '#fullscreen-accept'] : ['#fullscreen-decline'];
+  for (const button of buttons) {
+    test(`the fullscreen ${variant} closes with a tap or click on ${button} @desktop @mobile`, async ({ page }, info) => {
+      const touch = info.project.use.hasTouch === true;
+      await emulateFullscreen(page, supported);
+      await seed(page, false);
+      await expect(page.locator('#fullscreen-offer')).toBeVisible();
+      if (touch) await page.locator(button).tap(); else await page.locator(button).click();
+      await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+      expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(button === '#fullscreen-accept');
+      await expectHomeUsable(page, touch);
+    });
+    for (const key of ['Enter', 'Space']) test(`the fullscreen ${variant} closes with ${key} on ${button} @desktop @mobile`, async ({ page }, info) => {
+      await emulateFullscreen(page, supported);
+      await seed(page, false);
+      await expect(page.locator('#fullscreen-decline')).toBeFocused();
+      // WebKit's Tab skips buttons unless the user turns on full keyboard access; focus the button as the trap would.
+      if (button !== '#fullscreen-decline') await page.locator(button).focus();
+      await expect(page.locator(button)).toBeFocused();
+      await page.keyboard.press(key);
+      await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+      await expectHomeUsable(page, info.project.use.hasTouch === true);
+    });
+  }
+  test(`the fullscreen ${variant} closes with Escape @desktop @mobile`, async ({ page }, info) => {
+    await emulateFullscreen(page, supported);
+    await seed(page, false);
+    await expect(page.locator('#fullscreen-offer')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+    expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+    await expectHomeUsable(page, info.project.use.hasTouch === true);
+  });
+}
+
+test('a refused fullscreen request from the offer still closes it and leaves the home screen usable @desktop @mobile', async ({ page }, info) => {
+  const touch = info.project.use.hasTouch === true;
+  await emulateFullscreen(page, true, true);
+  await seed(page, false);
+  if (touch) await page.locator('#fullscreen-accept').tap(); else await page.locator('#fullscreen-accept').click();
+  await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+  await expect(page.locator('#toast')).toContainText(/fullscreen/i);
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await expectHomeUsable(page, touch);
+});
+
 test('a refused fullscreen request keeps the control off and usable @desktop @mobile', async ({ page }) => {
   await emulateFullscreen(page, true, true);
   await seed(page, true);
