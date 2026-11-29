@@ -22,6 +22,11 @@ export interface BoardOptions {
   footStart?: string;
   /** Board width: `narrow` 520px (pause), default 720px, `wide` 980px (bracket). */
   size?: 'narrow' | 'wide';
+  /**
+   * The host is a native `<dialog>` the caller opens with `showModal()` instead of a routed `<div hidden>`: the browser
+   * traps focus, sends Escape as `cancel` and draws it in the top layer, over every other screen (fullscreen offer, #1721).
+   */
+  modal?: boolean;
 }
 
 /**
@@ -30,16 +35,16 @@ export interface BoardOptions {
  * controls.css share their rules between `.cardwrap` and `.board`) wherever an overlay sits today, over a dim.
  */
 export function boardHtml(o: BoardOptions): string {
-  const titleId = `${o.id}-title`;
-  return `<div id="${o.id}" class="board-host" hidden>
-    <section class="board${o.size ? ` ${o.size}` : ''}" role="dialog" aria-labelledby="${titleId}">
+  const titleId = `${o.id}-title`, labelled = `aria-labelledby="${titleId}"`;
+  return `${o.modal ? `<dialog id="${o.id}" class="board-host" ${labelled}>` : `<div id="${o.id}" class="board-host" hidden>`}
+    <section class="board${o.size ? ` ${o.size}` : ''}"${o.modal ? '' : ` role="dialog" ${labelled}`}>
       <div class="ptitle"><h1 id="${titleId}" data-i18n="${o.titleKey}"></h1></div>
       ${o.footStart === undefined ? '' : `<div class="actions board-foot-start">${o.footStart}</div>`}
       <div class="board-body">${o.body}</div>
       ${o.close ? closeButton(o.close.id, o.close.labelKey) : ''}
       ${o.foot === undefined ? '' : `<div class="actions board-foot">${o.foot}</div>`}
     </section>
-  </div>`;
+  ${o.modal ? '</dialog>' : '</div>'}`;
 }
 
 /**

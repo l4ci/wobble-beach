@@ -26,7 +26,9 @@ import type { Profile, ProfileRef, ProfileStats } from '../config/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
 import type { ProfileActions } from '../ui/context';
 import { localInputCapabilities } from '../ui/device';
-import { toast } from '../ui/components/toast';
+import { toast, type GainIconId } from '../ui/components/toast';
+import { SETS_ICON, categoryIcon } from '../ui/cosmetic-tiles';
+import { categoryOfItem } from '../profile/categories';
 import { unlockToastNote } from '../ui/components/achievement-row';
 import { t } from '../i18n';
 import { cosmeticSetKey, seasonKey } from '../ui/text-keys';
@@ -37,7 +39,7 @@ import { departureCounts, onlineProfileAt } from '../game/online-match';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
-import { colorOfItem, type ItemSlot } from '../data/items';
+import { colorOfItem, cosmeticById, type ItemSlot } from '../data/items';
 import { ACH, ownedCounts } from '../data/achievements';
 import { MILESTONE_ITEMS } from '../data/level-rewards';
 import { cosmeticSetById } from '../data/cosmetic-sets';
@@ -285,25 +287,25 @@ export function createProfileService(d: ProfileServiceDeps) {
     recentUnlocks.record(profileId, unlocks.map(u => u.id));
     const show = () => visibleFeatures(S).achievements;
     // A paying tier names its reward (#1406); the text is read when the toast fires, so purist mode drops it then.
-    for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show }), 600);
+    for (const u of unlocks) setTimeout(() => toast({ gain: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show }), 600);
   }
 
   /** A command the server did not book, as the player reads it. Gold stays as it was. */
   function notBooked(sub: string, title = t('screens.shop.notBooked')): void {
-    toast({ ic: 'mark:warning', title, sub, show: () => visibleFeatures(S).inventory });
+    toast({ notice: 'mark:warning', title, sub, show: () => visibleFeatures(S).inventory });
   }
   const needsConnection = (sub = ''): void => notBooked(sub, t('screens.shop.needsConnection'));
 
   /** Claim button (#1406): pays every open tier of `id` through the economy port and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */
   function claimAchievement(id: string, rewardTier?: number): number | Promise<number> {
-    const p = S.profile; if (!p) return 0;
+    // An unknown achievement has no tier to pay (and no icon for its toast, #1715).
+    const p = S.profile, ac = ACH.find(a => a.id === id); if (!p || !ac) return 0;
     return after(d.economy.claimTier(p, id, rewardTier), out => {
       if (out.kind === 'offline') { needsConnection(); return 0; }
       if (out.kind === 'none') return 0;
-      const ac = ACH.find(a => a.id === id);
       // A live claim stops at the first tier the server did not book and says why; the tiers before it stay paid.
-      if (out.stopped?.kind === 'offline') needsConnection(ac?.name); else if (out.stopped) notBooked(ac?.name ?? '');
-      if (out.gold > 0) toast({ ic: ac?.ic ?? 'mark:info', title: t('screens.ach.claimedTitle', { gold: out.gold }), sub: ac?.name ?? '', show: () => visibleFeatures(S).achievements });
+      if (out.stopped?.kind === 'offline') needsConnection(ac.name); else if (out.stopped) notBooked(ac.name);
+      if (out.gold > 0) toast({ gain: ac.ic, title: t('screens.ach.claimedTitle', { gold: out.gold }), sub: ac.name, show: () => visibleFeatures(S).achievements });
       announceUnlocks(p.id, out.unlocks);
       refreshProfileButton();
       return out.gold;
@@ -346,7 +348,7 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /** A refused purchase: `buy`/`buySet` would throw here; the screen gets a toast instead of an error. */
   function refusePurchase(status: Exclude<BuyStatus, { kind: 'buyable' }>, sub: string): false {
-    toast({ ic: 'mark:warning', title: status.kind === 'season' ? t(seasonKey(status.season)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub, show: () => visibleFeatures(S).inventory });
+    toast({ notice: 'mark:warning', title: status.kind === 'season' ? t(seasonKey(status.season)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub, show: () => visibleFeatures(S).inventory });
     return false;
   }
   /** The message of a shop command the server did not book: the same for an item and a set (#1523). */
@@ -359,27 +361,28 @@ export function createProfileService(d: ProfileServiceDeps) {
     else if (res.kind === 'refused' && res.error === 'stale-quote') title('screens.shop.staleQuote');
     else title('screens.shop.notBooked');
   }
-  /** The player's feedback of a purchase, the same for an item and a set: tiers the write crossed, then the refusal or the confirmation. */
-  function purchaseFeedback(p: Profile, out: BuyOutcome, sub: string, bought?: () => void): boolean {
+  /** The player's feedback of a purchase, the same for an item and a set: tiers the write crossed, then the refusal or the confirmation with the icon of what was bought (`gain`, #1715). */
+  function purchaseFeedback(p: Profile, out: BuyOutcome, sub: string, gain: GainIconId, bought?: () => void): boolean {
     if (out.kind === 'offline') { needsConnection(sub); return false; }
     announceUnlocks(p.id, out.unlocks);
     if (out.kind === 'refused') return refusePurchase(out.status, sub);
     if (out.kind === 'not-booked') { shopNotBooked(out.result, sub); return false; }
     bought?.();
-    toast({ ic: 'mark:shopping', title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory });
+    toast({ gain, title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory });
     return true;
   }
   /** Kauf im Shop: Gold abziehen (oder der Server bucht), Item ins Inventar, Profil UND Statistik speichern, toasten. Eine gekaufte Farbe wird getragen. */
   function buyItem(id: string): boolean | Promise<boolean> {
-    const p = S.profile; if (!p) return false;
+    // The shop sells only known items; the toast shows the icon of the item's category (#1715).
+    const p = S.profile, item = cosmeticById(id); if (!p || !item) return false;
     const sub = itemLabel(id);
-    return after(d.economy.buyItem(p, id), out => purchaseFeedback(p, out, sub, () => { if (colorOfItem(id)) equipItem(id); }));
+    return after(d.economy.buyItem(p, id), out => purchaseFeedback(p, out, sub, categoryIcon(categoryOfItem(item)), () => { if (colorOfItem(id)) equipItem(id); }));
   }
   /** Set purchase (#1282): one status check, the set price deducted once (or booked by the server), every missing part added, one save; feedback like `buyItem`. */
   function buySet(id: string): boolean | Promise<boolean> {
     const p = S.profile, set = cosmeticSetById(id); if (!p || !set) return false;
     const name = t(cosmeticSetKey(id));
-    return after(d.economy.buySet(p, set), out => purchaseFeedback(p, out, name));
+    return after(d.economy.buySet(p, set), out => purchaseFeedback(p, out, name, SETS_ICON));
   }
 
   /** XP des Profils; Level und Ringfüllung werden daraus abgeleitet. */

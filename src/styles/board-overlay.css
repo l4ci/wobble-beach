@@ -6,6 +6,10 @@
    Clipped like #menu: a fixed host escapes the menu's clip, and the scroll-fade edges keep their old size for a frame after a resize. */
 .board-host{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:calc(72px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));overflow:hidden;overflow:clip;background:rgba(var(--overlay-rgb),var(--overlay-alpha));animation:dim-in var(--motion-panel) ease}
 .board-host[hidden]{display:none}
+/* The native modal host (boardHtml modal): the board host's own box replaces the dialog's UA frame; the host dims, not ::backdrop. */
+dialog.board-host{width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;color:inherit}
+dialog.board-host:not([open]){display:none}
+dialog.board-host::backdrop{background:none}
 .board{display:flex;width:min(var(--board-w,720px),100%);max-height:100%}
 .board.narrow{--board-w:520px}
 .board.wide{--board-w:980px}

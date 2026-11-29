@@ -10,7 +10,7 @@ import { $, closestTarget, esc } from '../dom';
 import { FEATURED_TAB, SEASONAL_TAB, SETS_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, seasonalShop, setBuyStatus, setsShop, shopCategoryItems, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import type { SetOffer } from '../../profile/cosmetic-sets';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
-import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
@@ -203,7 +203,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const cats = $('shop-cats');
     cats.hidden = visible.length === 0;
     cats.innerHTML = chipRowHtml(visible.map((id): ChipSpec => ({
-      id, icon: id === FEATURED ? 'achievement:star' : id === SEASONAL_TAB ? 'achievement:clock' : id === SETS_TAB ? 'achievement:hat' : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
+      id, icon: id === FEATURED ? 'achievement:star' : id === SEASONAL_TAB ? 'achievement:clock' : id === SETS_TAB ? SETS_ICON : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
       label: id === FEATURED ? t('screens.shop.featured') : id === SEASONAL_TAB ? t('screens.shop.seasonal') : id === SETS_TAB ? t('screens.shop.sets') : t(inventoryCategoryKey(id)),
     })), tab, 'shop-grid');
     if (visible.length) $('shop-grid').setAttribute('aria-labelledby', chipId('shop-grid', tab)); else $('shop-grid').removeAttribute('aria-labelledby');

@@ -152,7 +152,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
       const quest = [...current.daily.quests, ...current.weekly.quests].find(q => q.id === instanceId);
       if (!quest || quest.receipt || quest.progress < quest.target) return 0;
       quest.receipt = `quest:${quest.id}`;
-      listeners.forEach(listener => listener({ kind: 'credit', profileId: id, gold: quest.gold, instanceIds: [quest.id] }));
+      listeners.forEach(listener => listener({ kind: 'credit', profileId: id, gold: quest.gold, instanceIds: [quest.id], typeIds: [quest.typeId] }));
       return quest.gold;
     },
   };
@@ -178,7 +178,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     listeners.forEach(listener => listener());
   });
   document.addEventListener('quest-fixture-credit', () => {
-    listeners.forEach(listener => listener({ kind: 'credit', profileId: 'p-ada', gold: 5, instanceIds: ['fixture-credit'] }));
+    listeners.forEach(listener => listener({ kind: 'credit', profileId: 'p-ada', gold: 5, instanceIds: ['fixture-credit'], typeIds: ['D02'] }));
   });
   document.addEventListener('quest-fixture-purist', () => {
     ctx.session.purist = true;
