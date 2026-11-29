@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { PIE_LABEL_CHAR, pieChartHtml, type PieChartSpec, type PieSlice } from '../../../src/ui/components/pie-chart';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountPieChart, PIE_LABEL_CHAR, pieChartHtml, piePercent, type PieChartSpec, type PieSlice } from '../../../src/ui/components/pie-chart';
 import { getLang, setLang, t } from '../../../src/i18n';
 
-afterEach(() => setLang('de'));
+afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 const slice = (id: string, value: number, label = `Label ${id}`): PieSlice => ({ id, label, value, color: '#2775d6' });
 const spec = (slices: PieSlice[] | null): PieChartSpec => ({ id: 'p1', title: 'Match types', slices });
 const wedges = (html: string) => html.match(/<path class="chart-slice"/g) ?? [];
@@ -59,5 +59,45 @@ describe('pieChartHtml', () => {
     expect(table).toContain('<caption>Match types</caption>');
     expect(table.match(/<tr>/g)).toHaveLength(4);
     expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
+  });
+
+  it('1660 shows Unavailable, not a zero slice, when a value is not a finite non-negative number', () => {
+    for (const bad of [NaN, Infinity, -1, '3' as unknown as number, undefined as unknown as number]) {
+      const html = pieChartHtml(spec([slice('a', 3), slice('b', bad)]), 400);
+      expect(html, String(bad)).toContain('data-chart-unavailable');
+      expect(html, String(bad)).not.toContain('<svg');
+    }
+  });
+
+  it('1660 rounds each share on its own and shows a non-zero share below one percent as <1%', () => {
+    expect(piePercent(0)).toBe(percent(0));
+    expect(piePercent(1 / 201)).toBe(`<${percent(0.01)}`);
+    expect(piePercent(0.005)).toBe(percent(0.01));
+    expect(piePercent(0.015)).toBe(percent(0.02));
+    expect(piePercent(0.996)).toBe(percent(1));
+    // Shares are not forced to sum to 100: three equal thirds read 33% each.
+    expect(piePercent(1 / 3)).toBe(percent(0.33));
+    const html = pieChartHtml(spec([slice('a', 1), slice('b', 400)]), 400);
+    expect(html).toContain(`1 · &lt;${percent(0.01)}`);
+    const table = html.slice(html.indexOf('<table'));
+    expect(table).toContain(`<td>&lt;${percent(0.01)}</td>`);
+    expect(table).not.toContain(`<td>${percent(0)}</td>`);
+  });
+});
+
+describe('mountPieChart', () => {
+  it('1660 paints a hidden host only once it has a width, and not again when it is hidden', () => {
+    let notify: (() => void) | undefined;
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: (entries: { target: unknown }[]) => void) { notify = () => cb([{ target: host }]); } observe() {} unobserve() {} });
+    let paints = 0, html = '';
+    const host = { clientWidth: 0, isConnected: true, get innerHTML() { return html; }, set innerHTML(v: string) { paints++; html = v; } } as unknown as HTMLElement & { clientWidth: number };
+    mountPieChart(host, spec([slice('a', 3), slice('b', 1)]));
+    expect(paints).toBe(0);
+    (host as { clientWidth: number }).clientWidth = 333; notify!();
+    expect(paints).toBe(1);
+    expect(html).toContain('viewBox="0 0 333 ');
+    (host as { clientWidth: number }).clientWidth = 0; notify!();
+    (host as { clientWidth: number }).clientWidth = 333; notify!();
+    expect(paints).toBe(1);
   });
 });

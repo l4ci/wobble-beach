@@ -65,3 +65,16 @@ test('admin charts stack in one column at phone width and keep their labels insi
   });
   expect(facts).toEqual({ cards: 5, lefts: 1, out: [] });
 });
+
+// Focus stays on the control the user pressed after the screen redraws (#1660): a legend mode and the rooms switch.
+test('a legend mode toggle and the rooms switch keep the focus after the redraw', async ({ page }) => {
+  await openVerifiedFrame(page, 'admin-tracking', 'mode-line');
+  const legend = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    return { toggle: el?.dataset.chartToggle, pressed: el?.getAttribute('aria-pressed'), chart: el?.closest('.chart')?.id };
+  });
+  expect(legend).toEqual({ toggle: 'solo', pressed: 'true', chart: 'admin-chart-matches' });
+  await openVerifiedFrame(page, 'admin-system', 'rooms-table');
+  const rooms = await page.evaluate(() => ({ id: document.activeElement?.id, pressed: document.activeElement?.getAttribute('aria-pressed') ?? null, table: !!document.querySelector('#admin-figures table caption') }));
+  expect(rooms).toEqual({ id: 'admin-rooms-switch', pressed: null, table: true });
+});
