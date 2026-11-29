@@ -11,7 +11,7 @@ const LEAF = '#5cb85c', LEAF_EDGE = '#2f7a34';
  */
 export const sunflowerhat: SkinPart = {
   id: 'sunflowerhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: PETAL,
   draw(ctx, f) {
     const petal = f.tint?.fill ?? PETAL, petalEdge = f.tint?.edge ?? PETAL_EDGE;
     beginHat(ctx, f, true, 1.6);

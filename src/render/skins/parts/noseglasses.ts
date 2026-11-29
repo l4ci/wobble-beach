@@ -6,7 +6,7 @@ const FRAME = '#1b1b22', BROW = '#2a2420', NOSE = '#f59aa2', NOSE_EDGE = '#a84a5
 /** Scherzbrille am Augenlinien-Anker: runde klare Gläser mit dickem Rahmen, buschige Brauen, große Nase und Schnurrbart darunter, Bügel nach hinten. Die Nase zeigt über `PartFrame.facing` zur Blickseite. */
 export const noseglasses: SkinPart = {
   id: 'noseglasses',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: NOSE,
   draw(ctx, f) {
     const frame = f.tint?.fill ?? FRAME;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);

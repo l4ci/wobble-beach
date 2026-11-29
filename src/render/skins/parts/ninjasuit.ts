@@ -5,7 +5,7 @@ const FILL = '#26232c', EDGE = '#6a6577', INNER = '#141218';
 
 /** Ninja-Anzug: dunkle Wickeljacke mit gekreuztem Kragen und Gürtelschärpe; der Knoten sitzt hinten über `facing`, das Gesicht bleibt frei. */
 export const ninjasuit: SkinPart = {
-  id: 'ninjasuit', anchor: 'body', clipToBody: true,
+  id: 'ninjasuit', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

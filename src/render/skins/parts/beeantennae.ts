@@ -10,7 +10,7 @@ const FILL = '#ffd21f', EDGE = '#5c4a00', STALK = '#26221c';
  */
 export const beeantennae: SkinPart = {
   id: 'beeantennae',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 2.6);

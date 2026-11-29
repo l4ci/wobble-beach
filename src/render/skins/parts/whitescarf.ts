@@ -9,7 +9,7 @@ const FILL = '#f7f4ec', EDGE = '#8e8a80', SHADE = '#d9d4c8';
  */
 export const whitescarf: SkinPart = {
   id: 'whitescarf',
-  anchor: 'neck',
+  anchor: 'neck', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);

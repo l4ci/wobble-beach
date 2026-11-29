@@ -4,7 +4,7 @@ import type { SkinPart } from '../types';
 
 /** Loud shirt with flower print and an open collar; the print is clipped to the body. */
 export const hawaiishirt: SkinPart = {
-  id: 'hawaiishirt', anchor: 'body', clipToBody: true,
+  id: 'hawaiishirt', anchor: 'body', swatch: '#2f9bb5', clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.fillStyle = f.tint?.fill ?? '#2f9bb5'; ctx.fillRect(-42, 0, 84, 43);

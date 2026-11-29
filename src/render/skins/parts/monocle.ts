@@ -6,7 +6,7 @@ const RIM = '#d9a400', RIM_EDGE = '#7a5a00', GLINT = '#ffffff';
 /** Monokel am Augenlinien-Anker; ein Glas vor dem vorderen Auge, Metallrand in Variantenfarbe, Kettchen nach unten. Sitzt über `PartFrame.facing` immer auf der Blickseite. */
 export const monocle: SkinPart = {
   id: 'monocle',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: RIM,
   draw(ctx, f) {
     const rim = f.tint?.fill ?? RIM, edge = f.tint?.edge ?? RIM_EDGE;
     const center = f.frontEye ?? frontEyeCenter();

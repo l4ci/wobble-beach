@@ -5,7 +5,7 @@ import type { SkinPart } from '../types';
 /** Piratengürtel an der Taille: breite Schärpe (Variantenfarbe), darüber ein Ledergurt mit großer, mittiger Schnalle. Symmetrisch, braucht kein `facing`. */
 export const piratebelt: SkinPart = {
   id: 'piratebelt',
-  anchor: 'body',
+  anchor: 'body', swatch: '#d63a3a',
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineWidth = 1.2; ctx.lineJoin = 'round';

@@ -11,7 +11,7 @@ const PETAL_RED = '#f2557a', PETAL_WHITE = '#fffaf0', PETAL_EDGE = '#9c3550', HE
  */
 export const strawsunhat: SkinPart = {
   id: 'strawsunhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

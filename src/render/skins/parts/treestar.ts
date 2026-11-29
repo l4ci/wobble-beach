@@ -11,7 +11,7 @@ const BAND = '#c8102e', BAND_EDGE = '#7a0a1c';
  */
 export const treestar: SkinPart = {
   id: 'treestar',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.4);

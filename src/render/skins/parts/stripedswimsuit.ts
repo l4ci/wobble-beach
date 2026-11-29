@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 /** Retro striped swimsuit: clipped to the deformed body, so it follows the contour. */
 export const stripedswimsuit: SkinPart = {
-  id: 'stripedswimsuit', anchor: 'body', clipToBody: true,
+  id: 'stripedswimsuit', anchor: 'body', swatch: '#d94a4a', clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.fillStyle = '#fff8ee'; ctx.fillRect(-42, -2, 84, 45);

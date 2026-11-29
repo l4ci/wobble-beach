@@ -20,7 +20,7 @@ function star(ctx: CanvasRenderingContext2D, cx: number, fill: string, edge: str
 /** Sternbrille am Augenlinien-Anker; zwei fünfzackige Sterngläser in Variantenfarbe, Steg, Bügel nach hinten über `facing`. */
 export const starglasses: SkinPart = {
   id: 'starglasses',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? '#a8741a';
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);

@@ -5,7 +5,7 @@ const FILL = '#23262d', EDGE = '#5a616d', PANEL = '#1fb8c4', PANEL_EDGE = '#0d5f
 
 /** Neopren-Surfanzug: Anzug in Variantenfarbe, feste türkise Seitenteile mit Flachnaht, Halsmanschette und Brustreißverschluss. Symmetrisch, kein `facing`. */
 export const wetsuit: SkinPart = {
-  id: 'wetsuit', anchor: 'body', clipToBody: true,
+  id: 'wetsuit', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

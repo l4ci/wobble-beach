@@ -5,7 +5,7 @@ import { fillStroke } from './hat';
 /** Fliege am Hals: zwei Flügel um einen Knoten, um 4 Einheiten zur Blickseite versetzt, x ±12, y −2…8. */
 export const bowtie: SkinPart = {
   id: 'bowtie',
-  anchor: 'neck',
+  anchor: 'neck', swatch: '#d9475f',
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f); ctx.translate(f.facing * 4, 0);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.2;

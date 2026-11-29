@@ -4,7 +4,7 @@ import type { SkinPart } from '../types';
 /** Goldmedaille am roten Band: V-Band reicht fest bis ±17 (der Hals-Frame hat kein bodyEdgesAt), Scheibe sitzt 5 Einheiten zur Blickseite versetzt (y 4…14). Nur Gold, keine Varianten. */
 export const goldmedal: SkinPart = {
   id: 'goldmedal',
-  anchor: 'neck',
+  anchor: 'neck', swatch: '#f4c64e',
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

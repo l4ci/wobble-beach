@@ -10,7 +10,7 @@ const FILL = '#9aa5b1', EDGE = '#46505c', HORN = '#efe2c2', HORN_EDGE = '#7d6a45
  */
 export const vikinghelmet: SkinPart = {
   id: 'vikinghelmet',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

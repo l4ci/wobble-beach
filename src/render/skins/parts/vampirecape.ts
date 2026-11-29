@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 /** One body item: velvet behind the silhouette, folded collar in front. */
 export const vampirecape: SkinPart = {
-  id: 'vampirecape', anchor: 'body',
+  id: 'vampirecape', anchor: 'body', swatch: '#6e2449',
   drawBehind(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineJoin = 'round'; ctx.lineWidth = 1.5;

@@ -68,7 +68,7 @@ describe('drawBlob', () => {
     } as BlobState;
     const ball = { x: 400, y: 200, vx: 0, vy: 0, ang: 0, lastHitBy: 0, grounded: false };
     const order: string[] = [];
-    const mk = (id: string, anchor: Anchor): SkinPart => ({ id, anchor, draw: () => { order.push(id); } });
+    const mk = (id: string, anchor: Anchor): SkinPart => ({ id, anchor, swatch: '#000000', draw: () => { order.push(id); } });
     const base = resolveSkin(DEFAULT_SKIN_REF);
     // Absichtlich in umgekehrter Reihenfolge der Slots, damit nur PART_ORDER sortiert
     const skin = { ...base, parts: [mk('brille', 'eye-line'), mk('bart', 'mouth'), mk('kette', 'neck'), mk('gürtel', 'body'), mk('hut', 'head-top'), mk('haar', 'hair')] };

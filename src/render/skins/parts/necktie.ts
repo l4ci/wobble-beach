@@ -7,7 +7,7 @@ const FILL = '#2f4a8a', EDGE = '#16264f', STRIPE = '#e8e2d2', COLLAR = '#ffffff'
 /** Krawatte am Hals: weiße Kragenspitzen, Knoten und lange Klinge mit Schrägstreifen, um 4 Einheiten zur Blickseite versetzt, x ±7, y −1…14; der Kragen bleibt unter dem Mund. */
 export const necktie: SkinPart = {
   id: 'necktie',
-  anchor: 'neck',
+  anchor: 'neck', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f); ctx.translate(f.facing * 4, 0);

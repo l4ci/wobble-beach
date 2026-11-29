@@ -7,7 +7,7 @@ const FILL = '#8a5428', EDGE = '#3d2210', STEM = '#2a2226', EMBER = '#3a2a22';
 // der Stiel läuft nach vorn unten, der Kopf steht aufrecht davor. Der Mund bleibt geschlossen (face.ts).
 export const pipe: SkinPart = {
   id: 'pipe',
-  anchor: 'mouth',
+  anchor: 'mouth', swatch: FILL,
   draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

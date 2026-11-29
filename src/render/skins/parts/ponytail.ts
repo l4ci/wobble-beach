@@ -9,7 +9,7 @@ import { beginHat, fillStroke } from './hat';
  */
 export const ponytail: SkinPart = {
   id: 'ponytail',
-  anchor: 'hair',
+  anchor: 'hair', swatch: HAIR_BASE.fill,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? HAIR_BASE.fill, edge = f.tint?.edge ?? HAIR_BASE.edge;
     beginHat(ctx, f, true, 1.6);
