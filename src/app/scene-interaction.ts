@@ -10,7 +10,7 @@ import type { Gimmick } from '../fx/gimmicks';
 import type { FxState } from '../fx/state';
 import type { Rng } from '../sim/rng';
 import { naturalAnchor } from '../render/view';
-import { setCameraTarget, retargetWardrobe, wardrobeTarget, homeTarget, HOME_BLOB_X, HOME_TWEEN_MS, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type HomeViewport, type WardrobeFocus, type WardrobeViewport } from '../game/camera';
+import { isIdentity, setCameraTarget, retargetWardrobe, wardrobeTarget, homeTarget, HOME_BLOB_X, HOME_TWEEN_MS, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type HomeViewport, type WardrobeFocus, type WardrobeViewport } from '../game/camera';
 
 /** Was Klicks in die Szene brauchen. Alles Lesende ist ein Live-Objekt oder Thunk; die Sim bleibt unberührt. */
 export interface SceneInteractionDeps {
@@ -111,7 +111,7 @@ export function createWardrobeCamera(d: WardrobeCameraDeps): WardrobeCamera {
       const natural: Camera = { x, y: headY, zoom: 1, ...naturalAnchor(x, headY) };
       const to = on ? wardrobeTarget(d.isPortrait(), x, headY, focus, d.isCompact(), d.layout?.()) : d.home?.() ?? natural;
       if (Object.keys(to).every(key => to[key as keyof Camera] === cam.to[key as keyof Camera])) return;
-      setCameraTarget(cam, to, d.reducedMotion() ? 0 : WARDROBE_TWEEN_MS, cam.cur.zoom === 1 ? natural : cam.cur);
+      setCameraTarget(cam, to, d.reducedMotion() ? 0 : WARDROBE_TWEEN_MS, isIdentity(cam.cur) ? natural : cam.cur);
     },
     reorient() { retargetWardrobe(d.camera, d.isPortrait(), d.blobX(), headY, focus, d.isCompact(), d.layout?.()); },
   };
@@ -144,7 +144,7 @@ export function createHomeCamera(d: HomeCameraDeps): HomeCamera {
       if (same(to, cam.to) && cam.t >= cam.dur) return;
       // From the natural view the scene zooms in; from an already zoomed view (wardrobe) the running tween continues.
       const natural: Camera = { x: to.x, y: to.y, zoom: 1, ...naturalAnchor(to.x, to.y) };
-      setCameraTarget(cam, to, d.reducedMotion() ? 0 : HOME_TWEEN_MS, cam.cur.zoom === 1 ? natural : cam.cur);
+      setCameraTarget(cam, to, d.reducedMotion() ? 0 : HOME_TWEEN_MS, isIdentity(cam.cur) ? natural : cam.cur);
     },
     reorient() {
       const cam = d.camera, to = target();
