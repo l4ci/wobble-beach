@@ -225,7 +225,9 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     $('admin-accounts-asof').textContent = page ? t('admin.accountList.asOf', { time: new Date(page.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
     $('admin-accounts-next').hidden = !page?.nextCursor;
     $<HTMLButtonElement>('admin-accounts-next').disabled = !allowed || accountStatus === 'loading';
-    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || view?.status === 'loading' || accountStatus === 'loading';
+    // A 429 waits out its Retry-After: Refresh stays off until the service ends the wait (#1655).
+    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || [view?.status, accountStatus].some(st => st === 'loading' || st === 'rate-limited');
+    $<HTMLButtonElement>('admin-accounts-next').disabled ||= accountStatus === 'rate-limited';
   }
   function mountCharts(charts: ChartSpec[]): void {
     for (const c of charts) {

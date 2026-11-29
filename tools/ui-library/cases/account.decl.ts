@@ -15,12 +15,12 @@ export const caseDecls = [
   kase('account-save-status', 'disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),
   kase('save-conflict', 'selection', 'confirm', 'tab'),
   kase('save-conflict-economy-live', 'selection', 'confirm'),
-  kase('admin-accounts', 'ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'),
+  kase('admin-accounts', 'ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied', 'rate-limited'),
   kase('admin-tile', 'number', 'zero', 'unavailable', 'size'),
   kase('admin-home', 'ready', 'loading', 'error', 'denied', 'unavailable'),
   kase('admin-system', 'ready', 'loading', 'error', 'denied', 'unavailable', 'rooms-chart', 'rooms-table'),
   kase('admin-tracking', 'recorded', 'period-30', 'zero', 'unavailable', 'older-server', 'loading', 'error', 'denied', 'charts', 'mode-line'),
-  kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'),
+  kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'),
   kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value', 'growth')
 ];
 export const decl = caseDeclaration(caseDecls);
