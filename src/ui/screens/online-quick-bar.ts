@@ -82,9 +82,11 @@ export function mountOnlineQuickBar(ctx: OnlineQuickBarPorts): ScreenHandle {
       if (play.hidden === m.canPlay) play.hidden = !m.canPlay;
       const score = ctx.scoreBox?.() ?? null, dock = quickBarDock(score) ?? '';
       if (dock !== shownDock) { shownDock = dock; if (dock) el.dataset.dock = dock; else delete el.dataset.dock; }
+      // On the root, not the pill: the toast stack and the game boards make room under the pill from the same box (online.css).
       const left = score ? `${Math.round(score.left)}px` : '', bottom = score ? `${Math.round(score.bottom)}px` : '';
-      if (left !== shownLeft) { shownLeft = left; el.style.setProperty('--oq-score-left', left); }
-      if (bottom !== shownBottom) { shownBottom = bottom; el.style.setProperty('--oq-score-bottom', bottom); }
+      const root = document.documentElement.style;
+      if (left !== shownLeft) { shownLeft = left; root.setProperty('--oq-score-left', left); }
+      if (bottom !== shownBottom) { shownBottom = bottom; root.setProperty('--oq-score-bottom', bottom); }
     },
   };
 }

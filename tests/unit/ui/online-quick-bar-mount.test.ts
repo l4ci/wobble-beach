@@ -52,14 +52,14 @@ describe('online quick bar mount', () => {
   it('docks beside the score of a match, under it where the corner is too narrow, and keeps its menu place without a match (#1719)', () => {
     let score: ScoreBox | null = { left: 337, right: 507, top: 24, bottom: 96 };
     const d = fakeDom(), bar = mountOnlineQuickBar(ports('bot', () => score).ctx);
-    const el = bar.el as unknown as { dataset: Record<string, string>; style: Record<string, string> };
+    const el = bar.el as unknown as { dataset: Record<string, string> }, root = d.get(':root').style;
     bar.render();
     expect(el.dataset.dock).toBe('corner');
-    expect(el.style['--oq-score-left']).toBe('337px');
+    expect(root['--oq-score-left']).toBe('337px');
     score = { left: 72, right: 248, top: 30, bottom: 111 };
     bar.render();
     expect(el.dataset.dock).toBe('below');
-    expect(el.style['--oq-score-bottom']).toBe('111px');
+    expect(root['--oq-score-bottom']).toBe('111px');
     score = null;
     bar.render();
     expect(el.dataset.dock).toBeUndefined();

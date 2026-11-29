@@ -25,6 +25,6 @@ export function fakeDom() {
     return self;
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  vi.stubGlobal('document', { getElementById: get, querySelector: () => null, createElement: node });
+  vi.stubGlobal('document', { getElementById: get, querySelector: () => null, createElement: node, documentElement: get(':root') });
   return { get, root: node() as unknown as HTMLElement };
 }

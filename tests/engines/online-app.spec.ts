@@ -1262,7 +1262,7 @@ test.describe('online duel in the app', () => {
       for (const [width, height] of sizes) {
         await resize(width, height);
         const bar = await box('#online-quick-bar');
-        const score = await a.page.locator('#online-quick-bar').evaluate(e => ({ left: parseFloat(e.style.getPropertyValue('--oq-score-left')), bottom: parseFloat(e.style.getPropertyValue('--oq-score-bottom')) }));
+        const score = await a.page.evaluate(() => { const s = document.documentElement.style; return { left: parseFloat(s.getPropertyValue('--oq-score-left')), bottom: parseFloat(s.getPropertyValue('--oq-score-bottom')) }; });
         const dock = await a.page.locator('#online-quick-bar').getAttribute('data-dock');
         const scoreBox = { left: score.left, right: width - score.left, top: 0, bottom: score.bottom };
         const gaps = { score: gap(bar, scoreBox), menu: gap(bar, await box('#menubtn')) };
@@ -1308,6 +1308,59 @@ test.describe('online duel in the app', () => {
       await expect(a.page.locator('#online-quick-bar')).toBeHidden();
       await shown(a.page, '#m-step1');
       expect(await phase(a.page)).toBe('idle');
+      expect(a.errors).toEqual([]);
+    });
+
+    test('the search indicator keeps clear of the game-over ribbon, the card ribbon and the toasts (#1719)', async ({ browser }) => {
+      test.setTimeout(150_000);
+      const a = await openApp(browser, 'Anna', 0);
+      const sizes = [[320, 568], [844, 390]] as const;
+      const resize = async (width: number, height: number) => {
+        await a.page.setViewportSize({ width, height });
+        await expect.poll(() => a.page.locator('#c').evaluate(c => c.getBoundingClientRect().width)).toBe(width);
+        await a.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        // A panel that just opened still grows in; the pill's dot pulses for ever and is not waited for.
+        await a.page.evaluate(() => Promise.all(document.getAnimations().filter(an => an.effect?.getTiming().iterations !== Infinity).map(an => an.finished)));
+      };
+      /** The pill, the title ribbon of the open panel and where the toast stack starts (its `top`, also while it shows no toast). */
+      const measure = (ribbon: string) => a.page.evaluate(sel => {
+        const rect = (e: Element) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+        const bar = rect(document.querySelector('#online-quick-bar')!), title = rect(document.querySelector(sel)!);
+        // Toasts stack downwards from the top of #toast: it must start under the pill, or the first toast covers it.
+        // Award notices (.achtoast) have their own place on narrow screens; read both kinds and keep the higher one.
+        const toast = document.querySelector<HTMLElement>('#toast')!, award = toast.classList.contains('achtoast');
+        const topOf = (on: boolean) => { toast.classList.toggle('achtoast', on); return parseFloat(getComputedStyle(toast).top); };
+        const toastTop = Math.min(topOf(false), topOf(true));
+        toast.classList.toggle('achtoast', award);
+        const gap = (p: typeof bar, q: typeof bar) => Math.max(q.left - p.right, p.left - q.right, q.top - p.bottom, p.top - q.bottom);
+        const cancel = document.querySelector('#oq-cancel')!.getBoundingClientRect();
+        return { bar, title, toastTop, gaps: { title: gap(bar, title), toast: toastTop - bar.bottom },
+          cancelOnTop: document.querySelector('#oq-cancel')!.contains(document.elementFromPoint(cancel.x + cancel.width / 2, cancel.y + cancel.height / 2)) };
+      }, ribbon);
+      const check = async (where: string, ribbon: string) => {
+        for (const [width, height] of sizes) {
+          await resize(width, height);
+          const m = await measure(ribbon);
+          console.log(JSON.stringify({ where, width, height, ...m }));
+          expect.soft(m.gaps.title, `${where} ${width}x${height}: gap to the title ribbon`).toBeGreaterThanOrEqual(8);
+          expect.soft(m.gaps.toast, `${where} ${width}x${height}: gap to the toast stack`).toBeGreaterThanOrEqual(8);
+          expect.soft(m.cancelOnTop, `${where} ${width}x${height}: Cancel on top`).toBe(true);
+        }
+      };
+
+      await quick(a.page);
+      await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+      await a.page.click('#os-bot');
+      await inPlay(a.page);
+      await resize(320, 568);
+      await a.page.evaluate(() => window.__wbDebug!.setScore([0, 14]));
+      await expect(a.page.locator('#go-exit')).toBeVisible({ timeout: 30_000 });
+      await check('game over', '#gameover .ptitle');
+      await a.page.click('#go-exit');
+      await shown(a.page, '#m-step1');
+      await a.page.click('#settings-button');
+      await shown(a.page, '#m-settings');
+      await check('settings card', '#cardwrap > .ptitle');
       expect(a.errors).toEqual([]);
     });
 

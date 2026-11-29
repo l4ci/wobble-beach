@@ -63,8 +63,15 @@
      corner beside the score, or centred under the score where the corner is too narrow (data-dock, online-quick-bar.ts). */
   #online-quick-bar{position:fixed;z-index:21;top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 12px);left:env(safe-area-inset-left);right:env(safe-area-inset-right);width:fit-content;margin-inline:auto;display:flex;align-items:center;gap:4px;box-sizing:border-box;max-width:calc(100% - 2 * (12px + var(--ctl-h) + 8px) - env(safe-area-inset-left) - env(safe-area-inset-right));padding:0 0 0 10px;border:3px solid var(--ink);border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 3px 0 var(--ink);font:700 14px/1 Fredoka,system-ui,sans-serif;color:var(--ink);pointer-events:auto}
   #online-quick-bar[hidden]{display:none}
-  /* While the indicator holds the menu slot, toasts start under it: 3px borders around the control height, then the 8px gap. */
-  body:has(#menu:not(.hidden)):has(#online-quick-bar:not([hidden])) #toast{top:calc(max(12px,env(safe-area-inset-top)) + 2 * var(--ctl-h) + 26px)}
+  /* --oq-end: the first free line under the pill (its bottom plus the 8px gap; the pill is the control height plus 3px borders).
+     Menu slot: under the top control row. Match, docked below: under the score. Docked in the corner it is unset: the pill ends
+     above the toast stack (68px) and beside the centred boards, so nothing has to move. */
+  body:has(#online-quick-bar:not([hidden])){--oq-end:calc(max(12px,env(safe-area-inset-top)) + 2 * var(--ctl-h) + 26px)}
+  body:has(#menu.hidden):has(#online-quick-bar[data-dock="below"]:not([hidden])){--oq-end:calc(var(--oq-score-bottom) + var(--ctl-h) + 22px)}
+  body:has(#menu.hidden):has(#online-quick-bar[data-dock="corner"]:not([hidden])){--oq-end:initial}
+  /* Toasts stack downwards from there (toast.css, app-controls.css), and a panel's title ribbon (18px above the panel's edge) starts there. */
+  body:has(#online-quick-bar:not([hidden])) #menu{--panel-floor:calc(var(--oq-end,0px) + 18px)}
+  body:has(#online-quick-bar:not([hidden])) .board-host{padding-top:max(calc(72px + env(safe-area-inset-top)),calc(var(--oq-end,0px) + 18px))}
   body:has(#menu.hidden) #online-quick-bar[data-dock="corner"]{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:auto;margin:0;max-width:calc(var(--oq-score-left) - 8px - max(12px,env(safe-area-inset-left)))}
   body:has(#menu.hidden) #online-quick-bar[data-dock="below"]{top:calc(var(--oq-score-bottom) + 8px);max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
   #online-quick-bar .oq-dot{flex:none;width:8px;height:8px;margin-right:2px;border-radius:50%;background:var(--o);animation:oq-pulse 1.2s ease-in-out infinite}
