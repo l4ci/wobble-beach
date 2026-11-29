@@ -54,3 +54,14 @@ test('Save stores the moved value; Save without a move keeps the stored value; E
   await expect(page.locator('#settings-zoom-value')).toHaveText(/^70\s?%$/);
   await expect.poll(async () => zoomEvents(await events()).filter(e => e.name === 'zoom.save')).toEqual([{ name: 'zoom.save', value: 0.7 }]);
 });
+
+/** #1723: a primary button of the shared control bar has the yellow primary look; a plain button keeps the plain fill. */
+const YELLOW = /^linear-gradient\(rgb\(255, 240, 154\), rgb\(/;
+const backgroundImage = (page: Page, selector: string) => page.locator(selector).evaluate(el => getComputedStyle(el).backgroundImage);
+test('the primary button of the control bar is yellow; Cancel keeps the plain look', async ({ page }) => {
+  await openVerifiedFrame(page, 'zoom-bar', 'default');
+  expect(await backgroundImage(page, '#zoom-save')).toMatch(YELLOW);
+  expect(await backgroundImage(page, '#zoom-cancel')).toBe('none');
+  await openVerifiedFrame(page, 'control-bar', 'replay');
+  expect(await backgroundImage(page, '#replay-toggle')).toMatch(YELLOW);
+});
