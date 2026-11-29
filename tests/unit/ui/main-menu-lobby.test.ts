@@ -125,6 +125,31 @@ describe('1126 Lobby home', () => {
     expect(m.d.get('m-quests').innerHTML).toContain('class="quest-check"');
     expect(m.d.get('m-quests').innerHTML).not.toContain('class="quest-saving"');
   });
+  it('colours the quests badge by meaning: gold for gold to collect, red for open quests, the check when all are paid (#1680)', () => {
+    const quest = (id: string, progress: number, receipt?: string) => ({ id, typeId: 'D02' as const, slot: 'A' as const, progress, target: 10, gold: 5, distinct: [], params: {}, ...(receipt ? { receipt } : {}) });
+    const state: QuestState = {
+      schemaVersion: 1, settlementSequence: 0, zone: 'UTC', archived: [],
+      daily: { key: '2026-11-18', kind: 'daily', catalogueVersion: 1, quests: [quest('a', 10), quest('b', 0)] },
+      weekly: { key: '2026-11-16', kind: 'weekly', catalogueVersion: 1, quests: [] },
+    };
+    let update = () => {};
+    const m = mount({ id: 'p', inventory: [] }, {
+      view: () => ({ state, status: 'saved', pendingReceiptIds: [] }),
+      subscribe: listener => { update = () => listener(); return () => {}; },
+      refresh: async () => {}, retry: async () => {}, claim: async () => 0,
+    });
+    const badge = () => /<span id="m-quests-badge"[^>]*>[^<]*/.exec(m.d.get('m-quests').innerHTML)![0];
+    // One quest to collect while another is still open: gold, counting the claim.
+    expect(badge()).toMatch(/class="gold"[^>]*>1$/);
+    state.daily.quests[0] = quest('a', 10, 'quest:a');
+    update();
+    // Nothing to collect, one quest open: red (no class), counting the open quest.
+    expect(badge()).not.toContain('class=');
+    expect(badge()).toMatch(/>1$/);
+    state.daily.quests[1] = quest('b', 10, 'quest:b');
+    update();
+    expect(badge()).toContain('class="done"');
+  });
 });
 
 
@@ -147,6 +172,8 @@ describe('1406 achievement claims on the home entry', () => {
     m.handle.render();
     expect(badge.hidden).toBe(false);
     expect(badge.textContent).toBe('2');
+    // The count is gold to collect, so the badge is gold (#1680).
+    expect(m.d.html()).toMatch(/<span id="m-ach1-badge" class="gold"/);
     expect(entry.attrs.get('aria-label')).toBe(`${t('menu.main.achievements')} · ${t('screens.ach.openClaims', { n: 2 })}`);
     st.achClaims = { wins: 2 };
     m.handle.render();
