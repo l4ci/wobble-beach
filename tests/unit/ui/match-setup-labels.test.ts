@@ -72,7 +72,7 @@ function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: 
   s.stats = { p1: { ...newProfileStats(), xp: 1600 } };
   const ctx = {
     session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
-    router: { show: (id: string) => { shown.push(id); } },
+    router: { show: (id: string) => { shown.push(id); } }, home: { to: (id: string) => { shown.push(`home:${id}`); } },
     query: { phase: menuMode === 'pause' ? 'paused' : 'menu', twoHumans: () => twoHumans(app), menuMode, tiltDenied: false, profileAt: (i: number) => (i === 0 ? profile : null), profileById: () => null, inputSelection: () => ['wasd'], botName: () => 'Bob', blobColor: (i: number) => s.match.blobs[i].color },
     actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
   } as unknown as UiContext;
@@ -110,14 +110,13 @@ describe('Match-Setup als Board', () => {
     expect(dom.get('m-locked-hint')?.hidden).toBe(false);
     expect(dom.get('m-locked-hint')?.textContent).toBe('Regeln lassen sich im laufenden Spiel nicht ändern.');
   });
-  it('setzt beim Schließen das Band zurück, auch zurück in die Pause', () => {
+  it('kehrt beim Schließen über den Heimweg zurück, auch in die Pause', () => {
     for (const mode of ['pause', 'start'] as const) {
       const shown: string[] = [];
       const dom = mounted(false, mode, shown);
       expect(dom.get('m-title').textContent).not.toBe('Wobble Beach');
       dom.get('m-back').click();
-      expect(shown).toEqual([mode === 'pause' ? 'm-pause' : 'm-sub']);
-      expect(dom.get('m-title').textContent).toBe('Wobble Beach');
+      expect(shown).toEqual([mode === 'pause' ? 'home:m-pause' : 'home:m-sub']);
     }
   });
   it('zeigt vor dem Spiel weder Schloss noch Hinweis', () => {

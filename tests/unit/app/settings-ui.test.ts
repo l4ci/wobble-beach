@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { createSettingsUi } from '../../../src/app/settings-ui';
-import { ScreenRouter } from '../../../src/ui/router';
+import { ScreenRouter, createHomeReturn } from '../../../src/ui/router';
 import type { SettingsReturnTarget } from '../../../src/ui/settings-return';
 import type { ScreenId } from '../../../src/config/screens';
 
@@ -18,7 +18,7 @@ it('yields an invalidated profile to the established onboarding presentation', (
     target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show() {} };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const openMenu = vi.fn(() => router.show('m-onboard'));
-  const ui = createSettingsUi({ app, router, settings,
+  const ui = createSettingsUi({ app, router, home: { title() {} }, settings,
     menu: { openMenu, closeMenu() {}, showContainer() {}, menuOpen: () => true },
     menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: screen, renderScreen() {},
     tournament: { ...screen, host: { hidden: true }, show() {} }, onlinePause: screen,
@@ -45,7 +45,8 @@ function playerBackFixture(token: SettingsReturnTarget | null) {
     target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show };
   const mainMenu = { el: {} as HTMLElement, def: { id: 'm-step1' as const, group: 'menu' as const }, render: vi.fn() };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
-  const ui = createSettingsUi({ app, router, settings,
+  const home = createHomeReturn({ router, render: () => {}, setTitle: t => { title.textContent = t; }, replay: () => {} });
+  const ui = createSettingsUi({ app, router, home, settings,
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
     menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu, onlineStatus: screen, renderScreen() {},
     tournament: { ...screen, host: { hidden: true }, show() {} }, onlinePause: screen,
@@ -89,7 +90,7 @@ it('marks the online pause card and measures the corner note so the card can end
   const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
     target: () => null, clear() {}, retarget() {}, show() {} };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
-  const ui = createSettingsUi({ app, router, settings,
+  const ui = createSettingsUi({ app, router, home: { title() {} }, settings,
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
     menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: screen, renderScreen() {},
     tournament: { ...screen, host: { hidden: true }, show() {} },

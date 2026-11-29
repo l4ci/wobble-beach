@@ -1,5 +1,6 @@
 import type { UiContext, SessionView, SessionQuery, UiActions, ProfileActions, ScreenRegistry } from '../../src/ui/context';
-import { ScreenRouter } from '../../src/ui/router';
+import { ScreenRouter, createHomeReturn } from '../../src/ui/router';
+import { replay } from '../../src/ui/dom';
 import { newTournament } from '../../src/tournament/model';
 import { emptyInputPreferences, type InputSelection } from '../../src/profile/input-selection';
 import { visibleFeatures } from '../../src/profile/features';
@@ -22,6 +23,12 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
   let selection: InputSelection = tilt ? ['tilt'] : ['mouse', 'wasd', 'arrows'];
   let render = () => {};
   const router = new ScreenRouter();
+  // The production return port; only the home screen's render is a fixture event, since no case mounts all three home screens.
+  const home = createHomeReturn({
+    router, render: id => emit('home.render', id),
+    setTitle: text => { const title = document.getElementById('m-title'); if (title) title.textContent = text; },
+    replay: id => { const el = document.getElementById(id); if (el) replay(el, true); },
+  });
   const session: SessionView = {
     profile: null, profiles: [], stats: {}, mode: paused ? '2p' : 'bot', level: 1, setsMode: 3, turbo: false,
     playerColor: 'Orange', botColorChoice: 'Blau', devs: ['wasd', 'arrows'], playerNames: ['Ada', 'Bo'], coopProf: [null, null],
@@ -66,7 +73,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     clearPreview: unsupported('profile.clearPreview'), unequip: unsupported('profile.unequip'), claimAchievement: unsupported('profile.claimAchievement'),
   };
   return {
-    ctx: { session, query, actions, profileActions, router,
+    ctx: { session, query, actions, profileActions, router, home,
       screens: unavailable<ScreenRegistry>('screens'), replays: unavailable<UiContext['replays']>('replays'),
       hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt, hasGamepadApi: true,
       // No pad in the frame: the gamepad set shows its saved buttons, locked; a capture never reports.

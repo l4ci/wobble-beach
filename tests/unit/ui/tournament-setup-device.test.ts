@@ -95,7 +95,7 @@ function renderedSetup() {
   const ctx = { session, hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true,
     deviceEnv: () => ({ gamepads: 1 }),
     query: { tiltDenied: false, inputSelection: () => ['wasd'], profileById: () => null },
-    actions: { saveSettings() {} }, router: { show(id: string) { shown.push(id); } },
+    actions: { saveSettings() {} }, router: { show(id: string) { shown.push(id); } }, home: { to(id: string) { shown.push(`home:${id}`); } },
   } as unknown as UiContext;
   const handle = mountTournamentSetup(root, ctx); handle.render();
   return { element, markup, shown, session };
@@ -116,6 +116,6 @@ describe('tournament setup board', () => {
     expect(markup).toContain('id="t-back" class="pclose"');
     expect(markup).not.toContain('class="back btn"');
     element('t-back').click();
-    expect(shown).toEqual(['m-sub']);
+    expect(shown).toEqual(['home:m-sub']);
   });
 });

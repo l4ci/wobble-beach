@@ -9,10 +9,10 @@ function mount() {
   vi.stubGlobal('document', { ...(document as object), activeElement: null, getElementById: d.get });
   const scrollTo = vi.fn();
   (d.get('m-news') as unknown as { scrollTo: typeof scrollTo }).scrollTo = scrollTo;
-  const show = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), secret = vi.fn(), newsRead: string[] = [];
+  const show = vi.fn(), to = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), secret = vi.fn(), newsRead: string[] = [];
   const session = { newsRead, profile: { id: 'p1' }, stats: {} } as unknown as NewsPorts['session'];
-  const ctx: NewsPorts = { router: { show }, actions: { saveSettings, secret }, screens: { mainMenu: { render } as never }, session };
-  return { d, scrollTo, show, saveSettings, render, secret, newsRead, session, screen: mountNews(d.root, ctx) };
+  const ctx: NewsPorts = { router: { show }, home: { to }, actions: { saveSettings, secret }, screens: { mainMenu: { render } as never }, session };
+  return { d, scrollTo, show, to, saveSettings, render, secret, newsRead, session, screen: mountNews(d.root, ctx) };
 }
 
 it('opens the newest entry, marks it read and refreshes the badge', () => {
@@ -33,10 +33,10 @@ it('an unknown id opens nothing', () => {
   expect(m.screen.open('no-such-entry')).toBe(false);
   expect(m.show).not.toHaveBeenCalled(); expect(m.newsRead).toEqual([]);
 });
-it('close returns to the start card and re-renders the menu', () => {
+it('close returns to the start card', () => {
   const m = mount();
   m.d.get('m-news-back').fire('click');
-  expect(m.show).toHaveBeenCalledWith('m-step1'); expect(m.render).toHaveBeenCalled();
+  expect(m.to).toHaveBeenCalledExactlyOnceWith('m-step1');
 });
 it('opening and paging reset the card scroll to the top', () => {
   const m = mount(), older = newestFirst(NEWS)[1];

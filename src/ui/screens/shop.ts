@@ -5,8 +5,8 @@ import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { paletteFor } from '../../data/colors';
 import type { CosmeticSetUi, SessionQuery, SessionView, UiActions } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
-import { $, closestTarget, esc, replay } from '../dom';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import { $, closestTarget, esc } from '../dom';
 import { FEATURED_TAB, SEASONAL_TAB, SETS_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, seasonalShop, setBuyStatus, setsShop, shopCategoryItems, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import type { SetOffer } from '../../profile/cosmetic-sets';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
@@ -72,6 +72,7 @@ export interface ShopPorts {
   /** Optional catalog context for library samples; production uses ITEMS. */
   catalog?: readonly Item[];
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'buyItem'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
   /** Cosmetic sets (#1282). Without this port the shop has no Sets tab. */
@@ -318,7 +319,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const sw = closestTarget(e, 'button.inv-sw')?.dataset;
     if (sw?.part && sw.id && sel?.part === sw.part) { sel.id = sw.id; render({ foot: sw.id }); }
   });
-  $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
+  $('shop-back').addEventListener('click', () => ctx.home.to('m-step1'));
   function open(next: ShopTab = FEATURED): void { tab = next; sel = null; ctx.router.show('m-shop'); render(null); el.scrollTop = 0; }
   applyI18n(el);
   return { el, def: SHOP_DEF, render, open };

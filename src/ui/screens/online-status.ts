@@ -1,7 +1,7 @@
 import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { getLang, t } from '../../i18n';
 import { languageFromPath, langPath } from '../../i18n/registry';
 import { accessibleParticipantLabel, participantLabel, type Participant, type ParticipantLabel } from '../../profile/participant-label';
@@ -178,6 +178,7 @@ export const ONLINE_STATUS_DEF: ScreenDef = { id: 'm-online-status', group: 'men
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineStatusPorts {
   router: Pick<ScreenRouter, 'show'>;
+  home: HomeReturn;
   actions: Pick<UiActions, 'online'>;
   query: Pick<SessionQuery, 'online'>;
   screens: Pick<ScreenRegistry, 'onlineLobby' | 'modeSelect'>;
@@ -304,9 +305,8 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     ctx.actions.online.leave();
     syncRating();
     const from = origin; origin = 'lobby';
-    $('m-title').textContent = 'Wobble Beach';
-    if (from === 'play') { ctx.router.show('m-sub'); ctx.screens.modeSelect.render(); replay($('m-sub'), true); }
-    else { ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true); }
+    if (from === 'play') ctx.home.to('m-sub');
+    else { ctx.home.title(); ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true); }
   });
   return { el, def: ONLINE_STATUS_DEF, render, openFrom: next => { origin = next; } };
 }

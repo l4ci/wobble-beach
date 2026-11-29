@@ -1,5 +1,5 @@
 import type { DevicePorts, ProfileActions, ScreenRegistry, SessionQuery, UiActions } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { FREE_COLORS, type ColorName } from '../../data/colors';
 import { defaultInputs, type InputSelection } from '../../profile/input-selection';
 import { inputSelectionChips } from '../components/input-selection';
@@ -79,6 +79,7 @@ export interface OnboardingHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnboardingPorts extends DevicePorts {
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'title'>;
   actions: Pick<UiActions, 'requestTilt' | 'setLanguage'>;
   profileActions: Pick<ProfileActions, 'createFromDraft' | 'refreshButton'>;
   query: Pick<SessionQuery, 'tiltDenied'>;
@@ -204,7 +205,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     if (!completed) return;
     showView('start');
     const profile = ctx.profileActions.createFromDraft({ ...completed, name: completed.name.trim() });
-    ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
+    ctx.router.show('m-step1'); ctx.home.title(); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
     toast(t('screens.onboard.toast', { name: profile.name }));
   });
   applyI18n(el);

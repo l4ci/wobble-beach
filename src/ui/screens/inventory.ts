@@ -5,7 +5,7 @@ import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rar
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
 import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
@@ -15,7 +15,7 @@ import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
 import { drawItemThumb } from '../../render/skins/thumbnail';
-import { $, closestTarget, esc, replay } from '../dom';
+import { $, closestTarget, esc } from '../dom';
 import { itemFootLineHtml, itemFootView, liveButton } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
@@ -99,6 +99,7 @@ export interface InventoryPorts {
   /** Optional catalog context for canonical UI-library samples. */
   catalog?: readonly Item[];
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'buyItem' | 'focusMenuFigure'>;
   profileActions: Pick<ProfileActions, 'equip' | 'equipRandom' | 'preview' | 'clearPreview' | 'unequip'>;
   query: Pick<SessionQuery, 'blobColor' | 'itemSeasons'>;
@@ -370,7 +371,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   });
   $('inv-no').addEventListener('click', () => { dropPreview(); render(); focusTile(previewOrigin); });
   function close(): void {
-    dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true);
+    dropPreview(); a.focusMenuFigure(false); ctx.home.to('m-step1');
   }
   $('inv-back').addEventListener('click', close);
   // The drawer owns gestures that start in it. Close only after an outside tap

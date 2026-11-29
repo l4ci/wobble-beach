@@ -1,6 +1,6 @@
 import type { ScreenRegistry, SessionView, UiActions } from '../context';
-import type { ScreenDef, ScreenRouter } from '../router';
-import { $, replay } from '../dom';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -35,6 +35,7 @@ export interface NewsHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface NewsPorts {
   router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'saveSettings' | 'secret'>;
   screens: Pick<ScreenRegistry, 'mainMenu'>;
   session: Pick<SessionView, 'newsRead' | 'profile' | 'stats'>;
@@ -88,7 +89,7 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
     // A disabled button takes no key presses (the browser may already have moved focus to the body): move it to the headline so a keyboard user keeps their place.
     if (hadFocus && pager.some(b => (b as HTMLButtonElement).disabled && b.contains(document.activeElement) || !el.contains(document.activeElement))) $('m-news-headline').focus();
   }
-  $('m-news-back').addEventListener('click', () => { id = null; ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; ctx.screens.mainMenu.render(); replay($('m-step1'), true); });
+  $('m-news-back').addEventListener('click', () => { id = null; ctx.home.to('m-step1'); });
   $('m-news-prev').addEventListener('click', () => step('prev'));
   $('m-news-next').addEventListener('click', () => step('next'));
   // Focus stays inside the overlay while it is open: Tab wraps between its first and last control.

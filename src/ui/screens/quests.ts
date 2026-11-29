@@ -1,6 +1,6 @@
 import type { Profile } from '../../config/types';
 import type { QuestPorts } from '../components/quests';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { insertCard } from './types';
@@ -23,7 +23,7 @@ export interface QuestsHandle extends ScreenHandle {
   /** Cleanup when a route or match transition hides this screen. Does not navigate or focus. */
   leave(): void;
 }
-export interface QuestsPorts extends QuestPorts { router: Pick<ScreenRouter, 'show'> }
+export interface QuestsPorts extends QuestPorts { router: Pick<ScreenRouter, 'show'>; home: Pick<HomeReturn, 'title'> }
 
 /** The same card/title/close-X topology as Stats. Opening this view keeps its existing menu or pause route. */
 export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: QuestsFrom) => void): QuestsHandle {
@@ -52,7 +52,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
     from = 'menu';
     selectedId = null;
     list.setPeriod('daily');
-    $('m-title').textContent = 'Wobble Beach';
+    ctx.home.title();
   }
   function close(): void {
     if (!active || el.hidden) return;

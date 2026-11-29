@@ -19,7 +19,7 @@ export interface MenuGroup {
 
 interface MenuInputs {
   core: AppCore;
-  routing: Pick<RoutingGroup, 'router' | 'screenHandles' | 'rerenderAllVisible'>;
+  routing: Pick<RoutingGroup, 'router' | 'home' | 'screenHandles' | 'rerenderAllVisible'>;
   account: Pick<AccountGroup, 'saveConflictGate'>;
   match: Pick<MatchGroup, 'session'>;
   menuScreens: Pick<MenuScreens, 'matchStatus' | 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'matchSetup' | 'tournamentSetup' | 'onlineLobby' | 'onlineStatus'>;
@@ -39,7 +39,7 @@ export function buildMenu(h: MenuInputs): MenuGroup {
   registerScreens(h);
   const menu = createMenu({
     core: h.core,
-    router: h.routing.router,
+    router: h.routing.router, home: h.routing.home,
     screens: () => ({ onboarding: h.profileScreens.onboarding, mainMenu: h.menuScreens.mainMenu, pauseMenu: h.menuScreens.pauseMenu, profile: h.profileScreens.profileScreen, tournamentSetup: h.menuScreens.tournamentSetup, settings: h.profileScreens.settingsScreen, matchSetup: h.menuScreens.matchSetup, onlineLobby: h.menuScreens.onlineLobby }),
     pauseGame: h.match.session.pauseGame, releasePointerLock, resetInput: () => h.input.inputApi.resetAll(),
     tiltDenied: () => h.input.inputApi.tilt.permission() === 'denied',
