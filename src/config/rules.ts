@@ -1,6 +1,6 @@
 import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, TOUCHES_UNLIMITED, TICK_HZ } from './constants';
 
-// Eigener Modus (Lokal Coop, Bot und Online): Regeln frei wählbar
+// Eigener Modus (Lokal Coop, Bot, Turnier und Online): Regeln frei wählbar
 export interface CustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number }
 export type GameMode = 'bot' | '2p' | 'bots' | 'tournament' | 'online';
 export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5 }
@@ -37,7 +37,7 @@ export const QUICK_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode:
 /** Bot level of an online match: only bots read it, so any fixed value keeps both sides' `MatchConfig` equal. */
 export const ONLINE_LEVEL = 1;
 
-export function customOn(r: RuleInputs): boolean { return (r.mode === '2p' || r.mode === 'online' || r.mode === 'bot') && r.custom.on; }
+export function customOn(r: RuleInputs): boolean { return (r.mode === '2p' || r.mode === 'online' || r.mode === 'bot' || r.mode === 'tournament') && r.custom.on; }
 export function speedFactor(r: RuleInputs): number { return customOn(r) ? r.custom.speed : (r.turbo ? 1.25 : 1); }
 /** Punkte bis zum Satzgewinn; aus `turbo` abgeleitet, nie gespeichert. */
 export function targetScore(turbo: boolean): number { return turbo ? 10 : 15; }

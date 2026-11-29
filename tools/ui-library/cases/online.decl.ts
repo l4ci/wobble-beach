@@ -15,7 +15,7 @@ export const caseDecls = [
   kase('online-match-phases', 'idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'),
   kase('online-pause-remote', 'menu', 'focus', 'held', 'can-end'),
   kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'match-lost', 'aborted', 'ranked-rated'),
-  kase('rule-pills', 'none', 'turbo', 'best-of', 'custom'),
+  kase('rule-pills', 'none', 'turbo', 'best-of', 'custom', 'all-standard', 'some-changed', 'long-locale'),
   kase('rating-change', 'gain', 'loss', 'first', 'provisional', 'pending', 'unrated', 'unknown'),
   kase('online-quick-bar', 'searching', 'found'),
   kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),

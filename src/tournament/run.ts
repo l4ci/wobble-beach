@@ -2,6 +2,7 @@ import { fallbackColor, type ColorName } from '../data/colors';
 import type { Rng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import type { Device } from '../config/types';
+import { CUSTOM_DEFAULT, type CustomRules } from '../config/rules';
 import { buildBracket, nextMatch as upcomingMatch, resolveBracket, tourRandomColors, type ColorPoolOf } from './bracket';
 import type { CurrentMatch, Tournament } from './model';
 
@@ -23,8 +24,13 @@ export interface MatchResult {
 /** What the next game needs from the current match: blob colours and input devices per side. */
 export interface MatchParams { colors: [ColorName, ColorName]; devices: [Device, Device] }
 
-/** Starts a run (also the rematch): seeds a fresh bracket for the current players and resets all stats. */
-export function startRun(tour: Tournament, rng: Rng): void { buildBracket(tour, rng); }
+/**
+ * Starts a run: seeds a fresh bracket for the current players, resets all stats and takes a copy of the Custom rules (#1667),
+ * so every match of the run plays by them even when the shared rule set changes meanwhile. Standard unless given.
+ */
+export function startRun(tour: Tournament, rng: Rng, rules: CustomRules = CUSTOM_DEFAULT): void { tour.rules = { ...rules }; buildBracket(tour, rng); }
+/** The rematch: a fresh bracket for the same players, with the rules the run started with. */
+export function restartRun(tour: Tournament, rng: Rng): void { buildBracket(tour, rng); }
 
 /** Makes the upcoming bracket match the current one (`tour.cur`); null (and `cur` cleared) when none is left. */
 export function nextMatch(tour: Tournament): CurrentMatch | null {

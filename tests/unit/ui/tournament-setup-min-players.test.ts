@@ -14,7 +14,7 @@ function setup(playerCount: number) {
   const make = (): Record<string, any> => {
     const handlers: Record<string, () => void> = {};
     return {
-      handlers, children: [], disabled: false, textContent: '', hidden: false, className: '', innerHTML: '',
+      handlers, children: [], disabled: false, textContent: '', hidden: false, className: '', innerHTML: '', style: {},
       addEventListener(type: string, fn: () => void) { handlers[type] = fn; },
       setAttribute() {}, removeAttribute() {}, replaceChildren() {}, appendChild() {}, append() {},
       querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {},

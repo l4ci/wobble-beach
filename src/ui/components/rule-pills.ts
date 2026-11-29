@@ -1,4 +1,4 @@
-import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, customOn, type RuleInputs } from '../../config/rules';
+import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, customOn, type CustomRules, type RuleInputs } from '../../config/rules';
 import { TOUCHES_UNLIMITED } from '../../config/constants';
 import { t, type TextKey } from '../../i18n';
 import type { ChipOption } from './chips';
@@ -6,8 +6,8 @@ import { icon } from './icon';
 import { ruleLabel } from './rule-icons';
 import { esc } from '../dom';
 
-/** One display-only rule pill: plain text plus an optional drawing. */
-export type RulePill = Pick<ChipOption<unknown>, 'label' | 'icon'>;
+/** One display-only rule pill: plain text plus an optional drawing; `changed` marks a rule that differs from Standard. */
+export type RulePill = Pick<ChipOption<unknown>, 'label' | 'icon'> & { changed?: boolean };
 
 /** `label` with the drawing the rule's menu choice carries (`choiceKey`), if it has one. */
 const pill = (label: string, choiceKey?: TextKey): RulePill => ({ label, ...(choiceKey ? { icon: ruleLabel(choiceKey).icon } : {}) });
@@ -15,24 +15,35 @@ const pill = (label: string, choiceKey?: TextKey): RulePill => ({ label, ...(cho
 const choiceKey = (choices: readonly number[], value: number, keys: readonly TextKey[]): TextKey | undefined => keys[choices.indexOf(value)];
 const sets = (n: number): RulePill => pill(n === 1 ? t('menu.setup.oneSet') : t('online.rule.bestOf', { n }));
 
+/** The seven Custom rules in menu order, each worded as a pill and paired with whether it differs from `CUSTOM_DEFAULT`. */
+function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
+  const d = CUSTOM_DEFAULT;
+  return [
+    [pill(t('online.rule.speed', { n: c.speed }), choiceKey(CC.speed, c.speed, ['menu.setup.speed.0', 'menu.setup.speed.1', 'menu.setup.speed.2', 'menu.setup.speed.3'])), c.speed !== d.speed],
+    [sets(c.sets), c.sets !== d.sets],
+    [pill(t('menu.setup.to', { n: c.points })), c.points !== d.points],
+    [pill(t(c.deuce ? 'online.rule.leadOn' : 'online.rule.leadOff')), c.deuce !== d.deuce],
+    [pill(t('online.rule.gravity', { n: c.gravity }), choiceKey(CC.gravity, c.gravity, ['menu.setup.gravity.normal', 'menu.setup.gravity.moon', 'menu.setup.gravity.jupiter'])), c.gravity !== d.gravity],
+    [pill(t('online.rule.ball', { n: c.ball }), choiceKey(CC.ball, c.ball, ['menu.setup.ball.normal', 'menu.setup.ball.huge', 'menu.setup.ball.mini'])), c.ball !== d.ball],
+    [pill(t('online.rule.touches', { n: c.touches >= TOUCHES_UNLIMITED ? '∞' : c.touches })), c.touches !== d.touches],
+  ];
+}
+
 /** One pill per rule that differs from the default online rules (Normal speed, one set, default custom values), in menu order. */
 export function ruleChanges(r: RuleInputs): RulePill[] {
   if (!customOn(r)) return [
     ...(r.turbo ? [pill(t('online.rule.turbo'), 'menu.setup.speedTurbo')] : []),
     ...(r.setsMode !== 1 ? [sets(r.setsMode)] : []),
   ];
-  const c = r.custom, d = CUSTOM_DEFAULT, out: RulePill[] = [];
-  if (c.speed !== d.speed) out.push(pill(t('online.rule.speed', { n: c.speed }), choiceKey(CC.speed, c.speed, ['menu.setup.speed.0', 'menu.setup.speed.1', 'menu.setup.speed.2', 'menu.setup.speed.3'])));
-  if (c.sets !== d.sets) out.push(sets(c.sets));
-  if (c.points !== d.points) out.push(pill(t('menu.setup.to', { n: c.points })));
-  if (c.deuce !== d.deuce) out.push(pill(t(c.deuce ? 'online.rule.leadOn' : 'online.rule.leadOff')));
-  if (c.gravity !== d.gravity) out.push(pill(t('online.rule.gravity', { n: c.gravity }), choiceKey(CC.gravity, c.gravity, ['menu.setup.gravity.normal', 'menu.setup.gravity.moon', 'menu.setup.gravity.jupiter'])));
-  if (c.ball !== d.ball) out.push(pill(t('online.rule.ball', { n: c.ball }), choiceKey(CC.ball, c.ball, ['menu.setup.ball.normal', 'menu.setup.ball.huge', 'menu.setup.ball.mini'])));
-  if (c.touches !== d.touches) out.push(pill(t('online.rule.touches', { n: c.touches >= TOUCHES_UNLIMITED ? '∞' : c.touches })));
-  return out;
+  return customPills(r.custom).filter(([, changed]) => changed).map(([p]) => p);
+}
+
+/** Every Custom rule as a pill (#1667: the tournament's rule line), a rule that differs from Standard marked `changed`. */
+export function customRulePills(c: CustomRules): RulePill[] {
+  return customPills(c).map(([p, changed]) => ({ ...p, changed }));
 }
 
 /** The pills as markup (empty for no pill): 24 px, display only, never a control. Labels are escaped; drawings are decoration. */
 export function rulePills(pills: readonly RulePill[]): string {
-  return pills.map(p => `<span class="pill">${p.icon ? `<span class="inline-icon" data-icon="${p.icon.id}">${icon(p.icon.id, p.icon.registry)}</span> ` : ''}${esc(p.label)}</span>`).join('');
+  return pills.map(p => `<span class="pill${p.changed ? ' changed' : ''}">${p.icon ? `<span class="inline-icon" data-icon="${p.icon.id}">${icon(p.icon.id, p.icon.registry)}</span> ` : ''}${esc(p.label)}</span>`).join('');
 }

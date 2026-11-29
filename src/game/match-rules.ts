@@ -13,6 +13,8 @@ import { effectiveBotLevel } from './weekly-event';
 export function ruleInputs(s: Session): R.RuleInputs {
   if (s.mode === 'online') return s.online.rules;
   if (s.mode === 'bot' && s.weeklyEvent) return eventRuleInputs(s.weeklyEvent, 'bot');
+  // A tournament plays by the copy its run took at the start (#1667), never the live shared set.
+  if (s.mode === 'tournament') return { mode: s.mode, custom: s.tour.rules, turbo: s.turbo, setsMode: s.setsMode };
   return { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode };
 }
 export function customRulesOn(app: AppState): boolean { return R.customOn(ruleInputs(app.session)); }

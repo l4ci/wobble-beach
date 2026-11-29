@@ -24,24 +24,33 @@ describe('rules', () => {
     const custom = { ...CUSTOM_DEFAULT, on: true, points: 7 };
     expect(effTarget(base({ mode: '2p', custom }))).toBe(7);
   });
-  it('effTarget ignores custom when mode is tournament', () => {
-    const custom = { ...CUSTOM_DEFAULT, on: true, points: 7 };
-    expect(effTarget(base({ mode: 'tournament', custom }))).toBe(15);
+  it('effTarget returns custom.points in a Custom tournament (#1667)', () => {
+    const custom = { ...CUSTOM_DEFAULT, on: true, points: 21 };
+    expect(effTarget(base({ mode: 'tournament', custom }))).toBe(21);
+    expect(effTarget(base({ mode: 'tournament', custom: { ...custom, on: false } }))).toBe(15);
   });
-  it('customOn is true for bot with custom.on, false for tournament, bots and custom off', () => {
+  it('a Custom tournament takes speed and points from Custom only, also with Turbo on (#1667)', () => {
+    const r = base({ mode: 'tournament', turbo: true, custom: { ...CUSTOM_DEFAULT, on: true, speed: 1.5, points: 21 } });
+    expect(speedFactor(r)).toBe(1.5);
+    expect(effTarget(r)).toBe(21);
+    expect(speedFactor(base({ mode: 'tournament', turbo: true }))).toBe(1.25);
+  });
+  it('customOn is true for bot and tournament with custom.on, false for bots and custom off', () => {
     const custom = { ...CUSTOM_DEFAULT, on: true };
     expect(customOn(base({ mode: 'bot', custom }))).toBe(true);
-    expect(customOn(base({ mode: 'tournament', custom }))).toBe(false);
+    expect(customOn(base({ mode: 'tournament', custom }))).toBe(true);
+    expect(customOn(base({ mode: 'tournament' }))).toBe(false);
     expect(customOn(base({ mode: 'bots', custom }))).toBe(false);
     expect(customOn(base({ mode: 'bot' }))).toBe(false);
   });
   it('effTarget returns custom.points in a bot match', () => {
     expect(effTarget(base({ mode: 'bot', custom: { ...CUSTOM_DEFAULT, on: true, points: 7 } }))).toBe(7);
   });
-  it('effBallR scales BALL_R0 by custom.ball except in tournament', () => {
+  it('effBallR scales BALL_R0 by custom.ball, also in a Custom tournament, never in bots', () => {
     const custom = { ...CUSTOM_DEFAULT, on: true, ball: 1.5 };
     expect(effBallR(base({ mode: '2p', custom }))).toBe(BALL_R0 * 1.5);
-    expect(effBallR(base({ mode: 'tournament', custom }))).toBe(BALL_R0);
+    expect(effBallR(base({ mode: 'tournament', custom }))).toBe(BALL_R0 * 1.5);
+    expect(effBallR(base({ mode: 'bots', custom }))).toBe(BALL_R0);
   });
 
   it('effMaxTouches uses custom.touches only in custom 2p', () => {

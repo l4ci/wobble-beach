@@ -13,7 +13,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); setLang('de'); });
 it.each(['de', 'en'] as const)('tournament Turbo has its approved decorative bolt (%s)', lang => {
   setLang(lang);
   const element = () => ({
-    addEventListener() {}, appendChild() {}, querySelectorAll: () => [],
+    addEventListener() {}, appendChild() {}, querySelectorAll: () => [], style: {},
   }) as unknown as HTMLElement;
   const nodes = new Map<string, HTMLElement>();
   vi.stubGlobal('document', {

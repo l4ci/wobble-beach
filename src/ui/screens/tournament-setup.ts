@@ -15,6 +15,7 @@ import { chips } from '../components/chips';
 import { registry as questIcons } from '../../render/icons/quest-registry';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { ruleLabel } from '../components/rule-icons';
+import { customRulePills, rulePills } from '../components/rule-pills';
 import { renderSlot } from '../components/slot';
 import { tourDeviceOptions } from '../tournament-devices';
 import { deviceSelectionChips } from '../components/input-selection';
@@ -27,10 +28,12 @@ import { insertCard, type ScreenHandle } from './types';
 const HTML = `<div id="m-tour" class="cv" hidden>
     <p class="hint" id="t-head"></p>
     <div class="tour-rules">
-      <div class="row"><span class="rl" id="t-sets-label" data-i18n="menu.setup.sets"></span><span id="t-sets"></span></div>
-      <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="t-speed"></span></div>
-      <div class="row"><span class="rl" data-i18n="menu.tsetup.format"></span><span class="chips" id="t-format"></span></div>
+      <div class="row" id="t-rules-row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="t-rules"></span></div>
+      <div class="row" id="t-sets-row"><span class="rl" id="t-sets-label" data-i18n="menu.setup.sets"></span><span id="t-sets"></span></div>
+      <div class="row" id="t-speed-row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="t-speed"></span></div>
+      <div class="row" id="t-format-row"><span class="rl" data-i18n="menu.tsetup.format"></span><span class="chips" id="t-format"></span></div>
     </div>
+    <div class="rule-pills" id="t-pills" hidden></div>
     <div class="label" data-i18n="menu.setup.players"></div>
     <div class="slots" id="t-players"></div>
     <div class="actions"><button class="btn primary big" id="t-start"></button></div>
@@ -89,6 +92,13 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     const n = tour.players.length;
     if (!el.hidden) $('m-title').textContent = t('menu.tsetup.title');
     $('t-head').textContent = t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' });
+    // Rules (#1667): the one Custom set of the solo setup; with Custom on, its pill line stands in for Sets and Tempo.
+    const custom = s.custom;
+    chips($('t-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], custom.on, v => custom.on = v);
+    $('t-sets-row').style.display = custom.on ? 'none' : ''; $('t-speed-row').style.display = custom.on ? 'none' : '';
+    const pills = $('t-pills');
+    pills.hidden = !custom.on;
+    pills.innerHTML = custom.on ? rulePills(customRulePills(custom)) : '';
     dropdown($('t-sets'), ([{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }] as const).map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => s.setsMode = v, { labelledBy: 't-sets-label' });
     chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v);
     chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => tour.format = v);
@@ -148,7 +158,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
   $('t-back').addEventListener('click', () => ctx.home.to('m-sub'));
   $('t-start').addEventListener('click', () => {
     if (tour.players.length < 3) return;
-    ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); startRun(tour, mathRng); ctx.actions.showTournament();
+    ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); startRun(tour, mathRng, s.custom); ctx.actions.showTournament();
   });
 
   applyI18n(el);

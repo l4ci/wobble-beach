@@ -78,7 +78,7 @@ describe('questEligible', () => {
     const jupiter = q('D13', { rule: 'gravity', value: 1.4 });
     expect(questEligible(jupiter, inMode('2p', { on: true, points: 15, gravity: 1.4 }))).toBe(true);
     expect(questEligible(jupiter, inMode('2p', { on: true, points: 15 }))).toBe(false);
-    expect(questEligible(jupiter, inMode('tournament', { on: true, points: 15, gravity: 1.4 }))).toBe(false);
+    expect(questEligible(jupiter, inMode('tournament', { on: true, points: 15, gravity: 1.4 }))).toBe(true);   // #1667: as in 2 Players
   });
 
   it('the visit quest counts in no game, and an unknown type never counts', () => {
@@ -92,5 +92,16 @@ describe('questEligible', () => {
     expect(questIncrement(quest, capture, result)).toBe(1);
     expect(questIncrement(quest, capture, { ...result, replay: true })).toBe(0);
     for (const endKind of ['afk', 'forfeit', 'abandoned'] as const) expect(questIncrement(quest, capture, { ...result, endKind })).toBe(0);
+  });
+});
+
+describe('a Custom tournament match counts as a Custom local match (#1667)', () => {
+  it.each([10, 21])('every quest row gives the tournament the answer of 2 Players at %i points', points => {
+    const params = { color: 'Blau', item: 'bumps', ball: 'ball:logo', botLevel: 1, rule: 'gravity' as const, value: 0.55 };
+    const at = (mode: '2p' | 'tournament'): QuestMatchCapture => ({ ...capture, rules: { ...capture.rules, mode, custom: { ...CUSTOM_DEFAULT, on: true, points, gravity: 0.55 } } });
+    for (const def of QUEST_CATALOGUE) {
+      const q: QuestInstance = { id: 'q', typeId: def.id, slot: def.slot, target: 99, gold: def.gold, progress: 0, distinct: [], params };
+      expect(questEligible(q, at('tournament')), def.id).toBe(questEligible(q, at('2p')));
+    }
   });
 });

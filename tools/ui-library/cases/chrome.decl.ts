@@ -6,7 +6,7 @@ export const caseDecls = [
   kase('pause-overview', 'bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'),
   kase('pause-actions', 'give-up', 'leave', 'end-game', 'resume', 'close', 'settings', 'stats'),
   kase('pause-online', 'online-leave'),
-  kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start', 'pad-focus'),
+  kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start', 'pad-focus', 'standard-rules', 'custom-rules'),
   kase('tournament-conflict', 'input-conflict', 'start-disabled'),
   kase('tournament-finished', 'finished', 'podium', 'stats-box', 'again', 'to-menu'),
   kase('tournament-abort-confirm', 'ask', 'countdown', 'back', 'start-hidden'),

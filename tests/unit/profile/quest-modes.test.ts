@@ -33,7 +33,7 @@ function counts(q: QuestInstance, mode: GameMode, custom: 'off' | 'low' | 'ok'):
 const STANDARD = { crossed: ['bots'], custom: 'crossed' } as const;
 const GUARDED = { crossed: ['bots'], custom: 'min-points' } as const;
 const BOT = { crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' } as const;
-const CUSTOM = { crossed: ['tournament', 'bots'], custom: 'required' } as const;
+const CUSTOM = { crossed: ['bots'], custom: 'required' } as const;   // #1667: a Custom tournament counts as a Custom 2 Players match
 /** Written out per quest on purpose: the expectation must not be computed the way quest-modes.ts computes it. */
 const EXPECTED: Record<string, { crossed: readonly string[]; custom: string }> = {
   D01: STANDARD, D02: STANDARD, D03: STANDARD, D04: BOT, D05: GUARDED, D06: GUARDED, D07: GUARDED, D08: STANDARD,
@@ -83,7 +83,7 @@ describe('quest help rules follow the progress rules', () => {
     expect(questModeRules(instance('D04'))).toEqual({ crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' });
     expect(questModeRules(instance('D08'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
     expect(questModeRules(instance('D12'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
-    expect(questModeRules(instance('W09'))).toEqual({ crossed: ['tournament', 'bots'], custom: 'required' });
+    expect(questModeRules(instance('W09'))).toEqual({ crossed: ['bots'], custom: 'required' });
     expect(Object.keys(EXPECTED)).toHaveLength(QUEST_CATALOGUE.length - 2);
   });
 });
