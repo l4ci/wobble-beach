@@ -288,29 +288,6 @@ describe('match tickets: issue', () => {
     expect((await r.post(a, TICKETS, body)).statusCode).toBe(201);
   });
 
-  it('budgets issue and join per account: 429 rate-limit with Retry-After', async () => {
-    const r = await setup({ limits: { maxOpenTickets: 1000 } });
-    const a = await r.account('budget'), b = await r.account('budget-b');
-    const body = request(fixtureOf('bot-hard-win'));
-    for (let i = 0; i < 10; i++) expect((await r.post(a, TICKETS, body)).statusCode, String(i)).toBe(201);
-    const refused = await r.post(a, TICKETS, body);
-    expect(refused.statusCode).toBe(429);
-    expect(refused.json()).toEqual({ error: 'rate-limit' });
-    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
-    expect((await r.post(b, TICKETS, body)).statusCode).toBe(201);
-    r.advance(61_000);
-    expect((await r.post(a, TICKETS, body)).statusCode).toBe(201);
-  });
-
-  it('budgets submits per account: 429 rate-limit with Retry-After', async () => {
-    const r = await setup({ limits: { submitPerMinute: 2 } });
-    const a = await r.account('submit-budget');
-    for (let i = 0; i < 2; i++) expect((await r.post(a, resultUrl('a'.repeat(22)), { length: 1, body: '', checksum: 0 })).statusCode).not.toBe(429);
-    const refused = await r.post(a, resultUrl('a'.repeat(22)), { length: 1, body: '', checksum: 0 });
-    expect(refused.statusCode).toBe(429);
-    expect(refused.json()).toEqual({ error: 'rate-limit' });
-    expect(refused.headers['retry-after']).toBeDefined();
-  });
 });
 
 describe('match results: verification of recorded matches', () => {

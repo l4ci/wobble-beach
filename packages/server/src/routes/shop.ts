@@ -1,15 +1,12 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ROUTES, SHOP_PURCHASE_BODY_LIMIT, isShopPurchaseRequest, isShopSetPurchaseRequest, type ShopPurchaseReply, type ShopSetPurchaseReply } from '@wobble/shared';
 import type { AppDeps } from '../app';
-import { authenticate } from '../http/auth';
 import type { Purchase, PurchaseResult, SetPurchase } from '../shop';
-import { AuthBudgets } from '../http/auth-budgets';
+import { commandAdmission } from '../http/command-admission';
 
-const MINUTE = 60_000, HOUR = 3_600_000;
 /** Purchases per account: a shopping spree fits, a script does not. Tests lower them. */
 export interface ShopLimits { purchasesPerMinute: number; purchasesPerHour: number }
 export const DEFAULT_SHOP_LIMITS: ShopLimits = { purchasesPerMinute: 30, purchasesPerHour: 300 };
-const BUDGET_BUCKETS = 100_000;
 
 const replyOf = (p: Purchase): ShopPurchaseReply => ({ requestId: p.requestId, profileId: p.profileId, itemId: p.itemId, price: p.price });
 const setReplyOf = (p: SetPurchase): ShopSetPurchaseReply => ({ requestId: p.requestId, profileId: p.profileId, setId: p.setId, items: p.items, price: p.price });
@@ -34,24 +31,13 @@ export function shopRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: 
   if (!cfg?.enabled) return;
   const limits: ShopLimits = { ...DEFAULT_SHOP_LIMITS, ...cfg.shop };
   const now = app.now;
-  const budgets = new AuthBudgets(BUDGET_BUCKETS);
+  const admit = commandAdmission(app, deps, deviceOf);
+  /** One count over the item and the set purchase. */
+  const budget = { family: 's:p', perMinute: limits.purchasesPerMinute, perHour: limits.purchasesPerHour };
   const store = deps.store.shop;
 
-  /** Authenticates and takes one purchase from the account's budget; null once the reply is sent. */
-  async function admit(req: FastifyRequest, reply: FastifyReply) {
-    reply.header('Cache-Control', 'no-store');
-    const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    const id = proof.accountId;
-    if (!budgets.take([[`s:p:m:${id}`, limits.purchasesPerMinute, MINUTE], [`s:p:h:${id}`, limits.purchasesPerHour, HOUR]], now())) {
-      await reply.code(429).header('Retry-After', '60').send({ error: 'rate-limit' });
-      return null;
-    }
-    return { proof, device };
-  }
-
   app.post(ROUTES.shopPurchase.path, { bodyLimit: SHOP_PURCHASE_BODY_LIMIT, config: { surface: 'matches' } }, async (req, reply) => {
-    const who = await admit(req, reply);
-    if (!who) return reply;
+    const who = await admit(req, reply, budget);
     if (!isShopPurchaseRequest(req.body)) return reply.code(400).send({ error: 'invalid-purchase' });
     const res = await store.purchase(who.proof, who.device, { ...req.body, at: now() });
     if (res.kind === 'ok') return reply.code(200).send(replyOf(res.purchase));
@@ -60,8 +46,7 @@ export function shopRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: 
   });
 
   app.post(ROUTES.shopSetPurchase.path, { bodyLimit: SHOP_PURCHASE_BODY_LIMIT, config: { surface: 'matches' } }, async (req, reply) => {
-    const who = await admit(req, reply);
-    if (!who) return reply;
+    const who = await admit(req, reply, budget);
     if (!isShopSetPurchaseRequest(req.body)) return reply.code(400).send({ error: 'invalid-purchase' });
     const res = await store.purchaseSet(who.proof, who.device, { ...req.body, at: now() });
     if (res.kind === 'ok') return reply.code(200).send(setReplyOf(res.purchase));

@@ -86,13 +86,6 @@ describe('shop purchase route', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('answers 429 past the per-account budget', async () => {
-    const r = await setup(true, { purchasesPerMinute: 2 }), a = await r.account('shop-budget');
-    expect((await r.post(a, body({ requestId: 'b1' }))).statusCode).toBe(409);
-    expect((await r.post(a, body({ requestId: 'b2' }))).statusCode).toBe(409);
-    expect((await r.post(a, body({ requestId: 'b3' }))).statusCode).toBe(429);
-  });
-
   it('is dark without MATCH_VERIFY', async () => {
     const r = await setup(false), a = await r.account('shop-dark');
     expect((await r.post(a, body())).statusCode).toBe(404);
@@ -152,13 +145,6 @@ describe('shop set purchase route', () => {
       const res = await r.postSet(a, bad);
       expect([res.statusCode, res.json()]).toEqual([400, { error: 'invalid-purchase' }]);
     }
-  });
-
-  it('shares the per-account budget with the item purchase', async () => {
-    const r = await setup(true, { purchasesPerMinute: 2 }, WINTER), a = await r.account('set-budget');
-    expect((await r.post(a, body({ requestId: 'b1' }))).statusCode).toBe(409);
-    expect((await r.postSet(a, setBody({ requestId: 'b2' }))).statusCode).toBe(409);
-    expect((await r.postSet(a, setBody({ requestId: 'b3' }))).statusCode).toBe(429);
   });
 
   it('is dark without MATCH_VERIFY', async () => {

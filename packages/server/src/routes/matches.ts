@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, RATING_PROVISIONAL_GAMES, ROUTES,
   isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
@@ -8,15 +8,13 @@ import {
 import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
 import type { AccountProof } from '../account-save-store';
-import { authenticate } from '../http/auth';
 import { matchChain, matchDigest } from '../match-digest';
 import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
 import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
 import { storedVerdict, ticketOf, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
 import { createRanked, type Ranked } from '../ranked';
-import { AuthBudgets } from '../http/auth-budgets';
+import { commandAdmission } from '../http/command-admission';
 
-const MINUTE = 60_000, HOUR = 3_600_000;
 const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level. Online forces its level. */
@@ -114,7 +112,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   const newSeed = cfg.newSeed ?? (() => randomInt(1, 2 ** 31));
   const verifier = createVerifier(limits, now, cfg.resimulate);
   const digestOf = cfg.digest ?? matchDigest;
-  const budgets = new AuthBudgets(MATCH_BUDGET_BUCKETS);
+  const admit = commandAdmission(app, deps, deviceOf, MATCH_BUDGET_BUCKETS);
   const store = deps.store.matches;
   const endings: EndingLimits = { ...DEFAULT_ENDINGS, ...cfg.endings };
   // Due online tickets are decided without waiting for a request (slice 3). Only with MATCH_VERIFY on, like the routes.
@@ -132,22 +130,15 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     app.addHook('onClose', async () => { clearInterval(timer); });
   }
 
-  const rateLimited = (reply: FastifyReply): FastifyReply => reply.code(429).header('Retry-After', '60').send({ error: 'rate-limit' });
-  const issueJoinBudget = (accountId: string): boolean =>
-    budgets.take([[`m:ij:m:${accountId}`, limits.issueJoinPerMinute, MINUTE], [`m:ij:h:${accountId}`, limits.issueJoinPerHour, HOUR]], now());
-  const checkpointBudget = (accountId: string): boolean =>
-    budgets.take([[`m:c:m:${accountId}`, limits.checkpointPerMinute, MINUTE], [`m:c:h:${accountId}`, limits.checkpointPerHour, HOUR]], now());
-  const statusBudget = (accountId: string): boolean =>
-    budgets.take([[`m:st:m:${accountId}`, limits.statusPerMinute, MINUTE], [`m:st:h:${accountId}`, limits.statusPerHour, HOUR]], now());
-  const submitBudget = (accountId: string): boolean =>
-    budgets.take([[`m:s:m:${accountId}`, limits.submitPerMinute, MINUTE], [`m:s:h:${accountId}`, limits.submitPerHour, HOUR]], now());
+  const issueJoinBudget = { family: 'm:ij', perMinute: limits.issueJoinPerMinute, perHour: limits.issueJoinPerHour };
+  const checkpointBudget = { family: 'm:c', perMinute: limits.checkpointPerMinute, perHour: limits.checkpointPerHour };
+  const statusBudget = { family: 'm:st', perMinute: limits.statusPerMinute, perHour: limits.statusPerHour };
+  const submitBudget = { family: 'm:s', perMinute: limits.submitPerMinute, perHour: limits.submitPerHour };
   const config = { surface: 'matches' as const };
   const small = { bodyLimit: MATCH_TICKET_BODY_LIMIT, config }, large = { bodyLimit: MATCH_BODY_LIMIT, config };
 
   app.post(ROUTES.matchTicket.path, small, async (req, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    if (!issueJoinBudget(proof.accountId)) return rateLimited(reply);
+    const { proof, device } = await admit(req, reply, issueJoinBudget);
     if (!isMatchTicketRequest(req.body)) return reply.code(400).send({ error: 'invalid-ticket' });
     const body = req.body;
     if (body.version !== serverVersion) return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
@@ -183,9 +174,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   const ranked = createRanked({ now, store, newId, newSeed, serverVersion, maxOpen: limits.maxOpenTickets, log: line => { app.log.warn(line); } });
   // The pass is how an account tells the signal socket (which carries none) who it is: single use, 60 s, one live per account.
   app.post(ROUTES.matchRankedPass.path, small, async (req, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    if (!issueJoinBudget(proof.accountId)) return rateLimited(reply);
+    const { proof, device } = await admit(req, reply, issueJoinBudget);
     if (!isMatchRankedPassRequest(req.body)) return reply.code(400).send({ error: 'invalid-pass-request' });
     const body = req.body;
     if (body.version !== serverVersion) return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
@@ -197,18 +186,14 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   // Server quests (#1345), shadow: the W01 visit event. The day is the server's, in the profile's stored zone; the body names
   // only the profile. Budget: the status read's, a cheap per-account write.
   app.post(ROUTES.questVisit.path, small, async (req, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    if (!statusBudget(proof.accountId)) return rateLimited(reply);
+    const { proof, device } = await admit(req, reply, statusBudget);
     if (!isQuestVisitRequest(req.body)) return reply.code(400).send({ error: 'invalid-visit' });
     const res = await deps.store.quests.visit(proof, device, req.body.profileId, now());
     return res === 'ok' ? reply.code(204).send() : reply.code(400).send({ error: 'unknown-profile' });
   });
 
   app.post<{ Params: { id: string } }>(ROUTES.matchJoin.path, small, async (req, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    if (!issueJoinBudget(proof.accountId)) return rateLimited(reply);
+    const { proof, device } = await admit(req, reply, issueJoinBudget);
     if (!isMatchJoinRequest(req.body)) return reply.code(400).send({ error: 'invalid-join' });
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
     const res = await store.join(proof, device, req.params.id, { now: now(), version: req.body.version, serverVersion, profileId: req.body.profileId ?? null, declared: req.body.declared });
@@ -225,9 +210,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   });
 
   app.post<{ Params: { id: string } }>(ROUTES.matchResult.path, large, async (req, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    if (!submitBudget(proof.accountId)) return rateLimited(reply);
+    const { proof, device } = await admit(req, reply, submitBudget);
     // The log counts from here: a local log is bounded by the wall time to its arrival (`judge`), never by the verifier's queue.
     const arrivedAt = now();
     // 1. Shape, bytes, frames and a structural scan of the text against the live input ranges: nothing is expanded yet.
@@ -290,9 +273,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   });
 
   app.post<{ Params: { id: string } }>(ROUTES.matchCheckpoint.path, small, async (req, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    if (!checkpointBudget(proof.accountId)) return rateLimited(reply);
+    const { proof, device } = await admit(req, reply, checkpointBudget);
     if (!isMatchCheckpoint(req.body)) return reply.code(400).send({ error: 'invalid-checkpoint' });
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
     const res = await store.checkpoint(proof, device, req.params.id, { tick: req.body.tick, digest: req.body.digest, now: now(), serverVersion, clock: now }, endings);
@@ -315,9 +296,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   // A status read is a write: it voids an open ticket of another version, records the seat's presence on an open online
   // ticket and runs the decision table (the sweep does the same at each `due_at`), so a seat never reads a stale `pending`.
   app.get<{ Params: { id: string } }>(ROUTES.matchStatus.path, { config }, async (req, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    if (!statusBudget(proof.accountId)) return rateLimited(reply);
+    const { proof, device } = await admit(req, reply, statusBudget);
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
     // The time the store read under the lock also derives `expired`, so that answer is final for every later request.
     let at = now();
