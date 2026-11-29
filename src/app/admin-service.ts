@@ -10,10 +10,15 @@ interface AdminDeps {
   account(): AccountView;
   refreshAccount(): Promise<void>;
   changed(): void;
+  /** Clock and timer of the rate-limit wait; default `Date.now` and `setTimeout`. */
+  now?(): number;
+  schedule?(ms: number, fn: () => void): void;
 }
 /** The admin routes carry the session cookie alone: no device secret, and no CSRF token on these reads. */
 const SESSION_ONLY = { session: 'required', device: 'none' } as const;
 const statusOf = (res: AccountReply): number => res.kind === 'signed-out' ? 0 : res.status;
+/** Wait after a 429 without Retry-After: the server's per-session window is one minute. */
+export const ADMIN_RATE_LIMIT_WAIT_MS = 60_000;
 
 /** Uses the existing account cookie and identity; aggregates never enter persisted saves. */
 export function createAdminService(d: AdminDeps) {
@@ -23,6 +28,22 @@ export function createAdminService(d: AdminDeps) {
   let status: AdminView['status'] = 'idle';
   let previousSession = d.account().session, previousKey = authKey();
   let deniedSession: AccountView['session'] | undefined;
+  /** A 429 holds both admin reads until this time: refusals are shown, never retried in a loop (#1655). */
+  let waitUntil = 0, waitTimer = 0;
+  const now = d.now ?? Date.now, schedule = d.schedule ?? ((ms: number, fn: () => void) => { setTimeout(fn, ms); });
+  const waiting = (): boolean => now() < waitUntil;
+  function rateLimited(reply: AccountReply): boolean {
+    if (reply.kind === 'ok' || reply.kind === 'signed-out' || reply.status !== 429) return false;
+    const ms = reply.retryAfterMs ?? ADMIN_RATE_LIMIT_WAIT_MS, timer = ++waitTimer;
+    waitUntil = Math.max(waitUntil, now() + ms);
+    schedule(waitUntil - now(), () => {
+      if (timer !== waitTimer) return;
+      if (status === 'rate-limited') status = 'idle';
+      if (accountsStatus === 'rate-limited') accountsStatus = 'idle';
+      d.changed();
+    });
+    return true;
+  }
   function authKey(): string {
     const a = d.account(), s = a.session;
     return JSON.stringify([s?.accountId, s?.isAdmin, s?.csrfToken, a.busy, a.pendingConfirmation, a.pendingDeletion, a.status]);
@@ -49,6 +70,7 @@ export function createAdminService(d: AdminDeps) {
   };
   async function refresh(): Promise<void> {
     if (!allowed()) { stats = null; d.changed(); return; }
+    if (waiting()) { status = 'rate-limited'; d.changed(); return; }
     const auth = generation, current = ++request;
     stats = null; status = 'loading'; d.changed();
     const currentRequest = () => { sync(); return auth === generation && current === request && allowed(); };
@@ -60,6 +82,7 @@ export function createAdminService(d: AdminDeps) {
         deniedSession = d.account().session; stats = null; accounts = null; status = 'denied'; accountsStatus = 'denied'; generation++; d.changed();
         await d.refreshAccount(); sync(); return;
       }
+      if (rateLimited(reply)) { stats = null; status = 'rate-limited'; return; }
       if (!res.ok || !ROUTES.adminStats.res(data)) throw new Error('bad reply');
       stats = data; status = 'ready';
     } catch { if (currentRequest()) { stats = null; status = 'error'; } }
@@ -67,6 +90,7 @@ export function createAdminService(d: AdminDeps) {
   }
   async function loadAccounts(cursor?: string): Promise<void> {
     if (!allowed()) { accounts = null; d.changed(); return; }
+    if (waiting()) { accountsStatus = 'rate-limited'; d.changed(); return; }
     const auth = generation, current = ++pageRequest;
     accounts = null; accountsStatus = 'loading'; d.changed();
     const currentRequest = () => { sync(); return auth === generation && current === pageRequest && allowed(); };
@@ -79,6 +103,7 @@ export function createAdminService(d: AdminDeps) {
         deniedSession = d.account().session; stats = null; accounts = null; status = 'denied'; accountsStatus = 'denied'; generation++; d.changed();
         await d.refreshAccount(); sync(); return;
       }
+      if (rateLimited(reply)) { accounts = null; accountsStatus = 'rate-limited'; return; }
       if (!res.ok || !ROUTES.adminAccounts.res(data)) throw new Error('bad reply');
       accounts = data; accountsStatus = 'ready';
     } catch { if (currentRequest()) { accounts = null; accountsStatus = 'error'; } }
