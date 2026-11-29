@@ -1,4 +1,5 @@
 import { ROUTES } from '@wobble/shared';
+import { createHmac, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { clientKey } from '../client-ip';
@@ -22,6 +23,8 @@ export interface AccountGuard {
   requireOrigin(req:FastifyRequest):void;
   /** A login's prior session cookie is client-supplied: charges the per-session bucket only when it names a live session, else the per-IP failure bucket. */
   chargePriorSession(req:FastifyRequest,secret:string):Promise<void>;
+  /** The request log's session field (#1655): a short keyed hash of the live session `requireSession` found (also when its budget then refused the request), else undefined. */
+  logSession(req:FastifyRequest):string|undefined;
 }
 declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuard } }
 const HOUR = 3600000, DAY = 86400000;
@@ -43,6 +46,10 @@ export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void 
   const sessionKey = (secret: string): [string,number] => ['session:'+hash(secret),policy.sessionPerSession];
   const unauthorized=async(req:FastifyRequest):Promise<never>=>{await revokedBearerCheck(req,deps);throw new AuthError(401,'unauthorized');};
   const authenticated = new WeakMap<FastifyRequest, AuthSession>();
+  // No server-side secret exists (`hashSecret` is a plain SHA-256), so the log key is random per process: the hash cannot be
+  // matched to the store's session hash or recomputed from a cookie, and it changes on restart (#1655).
+  const logKey = randomBytes(32);
+  const logged = new WeakMap<FastifyRequest, string>();
   const guard: AccountGuard = {
     allowMail(req,email,known=true){
       // One call: a refused request charges no bucket, so refused traffic cannot drain the shared global caps.
@@ -62,6 +69,7 @@ export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void 
     allowConfirmIp(req){limit([['confirm-ip:'+hash(clientKey(req.ip)),policy.confirmPerIp]]);},
     allowKnownToken(token){limit([['confirm-token:'+hash(token),policy.confirmPerToken]]);},
     requireOrigin:origin,
+    logSession:req=>logged.get(req),
     async chargePriorSession(req,secret){
       if (await auth!.store.session(hash(secret),now(),policy.idleMs,now)) limit([sessionKey(secret)]); else limit([sessionFailKey(req)]);
     },
@@ -75,6 +83,8 @@ export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void 
     const refreshIdle=req.routeOptions.url!==ROUTES.accountHeartbeat.path;
     const session=await auth.store.session(hash(secret),now(),policy.idleMs,now,refreshIdle);
     if (!session) { limit([sessionFailKey(req)]); return unauthorized(req); }
+    // Before the budget check: a live session's refused requests (429) count for that session in the log too.
+    logged.set(req,createHmac('sha256',logKey).update(secret).digest('hex').slice(0,10));
     limit([sessionKey(secret)]);
     const csrf=req.headers['x-csrf-token'];
     if (mutation && (typeof csrf!=='string' || hash(csrf)!==session.csrfHash)) throw new AuthError(403,'csrf');

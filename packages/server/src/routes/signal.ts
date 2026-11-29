@@ -2,6 +2,7 @@ import { parseClientMsg, weeklyEventAt, SIGNAL_MAX_BYTES, type ServerMsg } from 
 import type { FastifyInstance } from 'fastify';
 import { SIGNAL_MAX_BUFFERED_BYTES, type Limits, type TurnConfig } from '../config';
 import { clientKey } from '../client-ip';
+import { CLIENT_BUILD_ID } from '../client-build';
 import { createRooms, type Member, type Rooms } from '../rooms';
 import type { Ranked, RankedEntry } from '../ranked';
 import { createBudget, sendBounded } from '../signal-budget';
@@ -9,7 +10,6 @@ import { createBudget, sendBounded } from '../signal-budget';
 const SWEEP_EVERY_MS = 10_000;
 
 /** The build id the client sends: `buildId` in vite.config.ts, 12 lowercase hex. Anything else cannot match a real player and would only fill the quick queue. */
-const CLIENT_BUILD_ID = /^[0-9a-f]{12}$/;
 
 /**
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two

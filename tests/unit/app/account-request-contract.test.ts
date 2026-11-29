@@ -13,6 +13,7 @@ import { createAccountCloud } from '../../../src/app/account-cloud';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { KEYS } from '../../../src/storage/keys';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
+import { BUILD_ID } from '../../../src/config/build';
 
 /**
  * #1435: the requests the signed-in account services send, pinned end to end (real service, recording `fetch`). Written
@@ -47,7 +48,7 @@ function rig(answers: Answer[] = [{ status: 200, body: {} }], who: { session: Ac
 }
 type Rig = ReturnType<typeof rig>;
 
-const api = (r: Rig) => createAccountRequests({ origin: ORIGIN, fetch: r.fetch, identity: () => r.who.session, deviceToken: () => r.who.device });
+const api = (r: Rig) => createAccountRequests({ origin: ORIGIN, fetch: r.fetch, build: BUILD_ID, identity: () => r.who.session, deviceToken: () => r.who.device });
 const make = {
   leaderboard: (r: Rig) => createLeaderboard({
     api: api(r), changed: () => {},
@@ -61,9 +62,12 @@ const make = {
   tickets: (r: Rig) => createTicketClient({ api: api(r) }),
 };
 
+/** The client build goes on every request (#1655); its own test below pins it, so the shapes here leave it out. */
+const BUILD_HEADER = 'X-Wobble-Build';
+const withoutBuild = (headers: Record<string, string>): Record<string, string> => { const { [BUILD_HEADER]: _build, ...rest } = headers; return rest; };
 /** The exact `RequestInit` of one request, with the header keys in the order they are sent. */
 function shape(s: Sent) {
-  const headers = s.init.headers as Record<string, string>;
+  const headers = withoutBuild(s.init.headers as Record<string, string>);
   return { url: s.url, method: s.init.method, credentials: s.init.credentials, cache: s.init.cache, body: s.init.body, signal: s.init.signal instanceof AbortSignal, keys: Object.keys(s.init), headers: Object.entries(headers) };
 }
 const GET_KEYS = ['method', 'credentials', 'cache', 'signal', 'headers'];
@@ -286,6 +290,15 @@ describe('the credential modes (#1505)', () => {
     expect(sent[0].url).toBe(`${ORIGIN}/x?a=1`);
     expect(sent[0].headers).toEqual([['Authorization', 'Bearer dev-1'], ['X-CSRF-Token', 'csrf-1'], ['X-Wobble-Confirm', '1']]);
   });
+  it('every request carries the client build, in every credential mode, and a caller cannot replace it (#1655)', async () => {
+    const modes = [undefined, { session: 'required', device: 'none' }, { session: 'if-held', device: 'if-held' }, { session: 'none', device: 'none' }, 'public'] as const;
+    for (const auth of modes) for (const route of [get, post]) {
+      const r = rig();
+      await api(r).send(route, { ...(auth ? { auth } : {}), headers: { [BUILD_HEADER]: 'forged' } });
+      expect((r.sent[0]!.init.headers as Record<string, string>)[BUILD_HEADER]).toBe(BUILD_ID);
+    }
+    expect(BUILD_ID).toMatch(/^[0-9a-f]{12}$/);
+  });
   it('the caller\'s abort settles the reply at once as a failure and aborts the request', async () => {
     const r = rig(['hang']), caller = new AbortController();
     const reply = api(r).send(get, { signal: caller.signal });
@@ -305,11 +318,11 @@ describe('the credential modes (#1505)', () => {
  * empty. Only `wire` below knows how the modules are built.
  */
 function wireShape(s: Sent) {
-  const headers = Object.entries((s.init.headers ?? {}) as Record<string, string>).sort(([a], [b]) => a.localeCompare(b));
+  const headers = Object.entries(withoutBuild((s.init.headers ?? {}) as Record<string, string>)).sort(([a], [b]) => a.localeCompare(b));
   return { url: s.url, method: s.init.method, credentials: s.init.credentials, cache: s.init.cache, body: s.init.body, signal: s.init.signal instanceof AbortSignal, headers };
 }
 const ADMIN_VIEW = { enabled: true, busy: false, pendingConfirmation: false, pendingDeletion: false, status: 'idle', session: { ...SESSION, isAdmin: true } } as const;
-const requests = (r: Rig) => accountRequestsFor({ origin: ORIGIN, fetch: r.fetch });
+const requests = (r: Rig) => accountRequestsFor({ origin: ORIGIN, fetch: r.fetch, build: BUILD_ID });
 const wire = {
   accountService: (r: Rig, token: string | null = null) => createAccountService({ requests: requests(r), token, language: () => 'de', deviceToken: () => r.who.device, beforeDelete: async () => true, changed: () => {} }),
   admin: (r: Rig) => createAdminService({ api: api(r), account: () => ADMIN_VIEW, refreshAccount: async () => {}, changed: () => {} }),

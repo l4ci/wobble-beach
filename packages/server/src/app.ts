@@ -4,6 +4,7 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, SIGNAL_PING_MS, type Limits, type TurnConfig } from './config';
 import { clientKey } from './client-ip';
+import { clientBuild } from './client-build';
 import { iceRoutes } from './routes/ice';
 import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
@@ -60,7 +61,7 @@ export interface AppDeps {
   ping?: () => Promise<void>;
   /** Release version shown by `/healthz`. */
   version?: string;
-  /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency). Absent: no request log. */
+  /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency, session hash, client build). Absent: no request log. */
   requestLog?: (line: string) => void;
   /** Match tickets and verified results (#1078, slice 2). Dark: the routes are registered only with `enabled`; tests inject seed, id and the re-simulation (the clock is `now`). */
   matches?: { enabled: boolean; limits?: Partial<MatchLimits>; newSeed?: () => number; newId?: () => string; resimulate?: StartResimulation; /** Tests count log expansions through it. */ digest?: typeof matchDigest; /** The canonical version of this server; tests only. */ version?: string;
@@ -123,10 +124,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // route-level rateLimit get a separate child store, which would double the budget. Callers without a valid
   // secret share their IP's bucket. POST /devices sets its own per-IP window.
   app.addHook('onResponse', async (req, reply) => {
-    // Never the URL, headers, body or address: the route pattern carries no ids, tokens or addresses.
+    // Never the URL, headers, body or address: the route pattern carries no ids, tokens or addresses. `session` is a keyed
+    // hash of a live session and `build` a validated build id (#1655); each is absent when there is none.
     const route = req.routeOptions.url;
     if (!deps.requestLog || route === HEALTH_PATH) return;
-    deps.requestLog(JSON.stringify({ event: 'request', id: req.id, method: req.method, route: route ?? 'unmatched', status: reply.statusCode, ms: Math.round(reply.elapsedTime) }));
+    const session = app.accountGuard.logSession(req), build = clientBuild(req.headers['x-wobble-build']);
+    deps.requestLog(JSON.stringify({ event: 'request', id: req.id, method: req.method, route: route ?? 'unmatched', status: reply.statusCode, ms: Math.round(reply.elapsedTime),
+      ...(session ? { session } : {}), ...(build ? { build } : {}) }));
   });
   await app.register(rateLimit, {
     global: true,

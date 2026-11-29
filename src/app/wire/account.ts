@@ -1,4 +1,5 @@
 import { ROUTES } from '@wobble/shared/protocol';
+import { BUILD_ID } from '../../config/build';
 import type { UiContext } from '../../ui/context';
 import { getLang, t } from '../../i18n';
 import { createAccountNudge } from '../account-nudge';
@@ -76,10 +77,10 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const { saveSettings } = h.core.persistence;
   const accountLinks = takeAccountLinks(location, history);
   const account = { ready: false };
-  const http = { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: ((...args) => fetch(...args)) as typeof fetch };
+  const http = { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: ((...args) => fetch(...args)) as typeof fetch, build: BUILD_ID };
   // The one account request (#1435, #1505). Without an API origin there is no account API: the identity is unavailable, the
   // services get no adapter and the board's scope() stays null, so nothing is sent.
-  const requests = http.origin === null ? null : accountRequestsFor({ origin: http.origin, fetch: http.fetch });
+  const requests = http.origin === null ? null : accountRequestsFor({ origin: http.origin, fetch: http.fetch, build: http.build });
   const identity = createIdentity({
     requests, language: getLang, token: accountLinks.login, deletionToken: accountLinks.deletion,
     cloud: accountCloud,
@@ -87,7 +88,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   });
   // Signed in as the identity, with the device secret of the account cloud.
   const credentials = { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null };
-  const api = createAccountRequests({ origin: http.origin ?? '', fetch: http.fetch, ...credentials });
+  const api = createAccountRequests({ origin: http.origin ?? '', fetch: http.fetch, build: http.build, ...credentials });
   const board = createBoardEntry({
     api, session: () => identity.view.session,
     scope: () => accountCloud?.view.scope ?? null, profiles: () => S.profiles, active: () => S.profile,
@@ -104,7 +105,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => clearInterval(id),
   });
   // The ranked search waits RATING_DEADLINE_MS for the rating.
-  const rating = createRating({ api: http.origin === null ? null : createAccountRequests({ origin: http.origin, fetch: http.fetch, timeoutMs: RATING_DEADLINE_MS, ...credentials }), session: () => identity.view.session });
+  const rating = createRating({ api: http.origin === null ? null : createAccountRequests({ origin: http.origin, fetch: http.fetch, build: http.build, timeoutMs: RATING_DEADLINE_MS, ...credentials }), session: () => identity.view.session });
   // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).
   identity.subscribe(who => { leaderboard.connect(who); if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh(); });
   // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
@@ -145,7 +146,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       if (S.profile) h.core.quests.quests.serverChanged(S.profile.id);
     };
     // The economy's own adapter: a hung request counts as no connection after ECONOMY_DEADLINE_MS.
-    const economyApi = createAccountRequests({ origin: http.origin, fetch: http.fetch, timeoutMs: ECONOMY_DEADLINE_MS, ...credentials });
+    const economyApi = createAccountRequests({ origin: http.origin, fetch: http.fetch, build: http.build, timeoutMs: ECONOMY_DEADLINE_MS, ...credentials });
     achievementRewards = { scope: () => session()?.accountId ?? null, async read(profileId) {
       const accountId = session()?.accountId;
       const res = await economyApi.send(ROUTES.achievementRewards, { params: { profileId } });

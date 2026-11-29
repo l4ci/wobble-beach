@@ -20,6 +20,19 @@ Nutzen mehrere Tabs dieselbe ausstehende Wahl, entfernt eine abgewiesene Servera
 
 Die ausstehende Wahl ist ein optionales zusätzliches Feld im lokalen Kontospeicher der Version 1. Bestehende Daten benötigen deshalb keine Migration. Ältere Programmstände ignorieren dieses Feld und bieten die Wiederherstellung nicht; während einer ausstehenden Wahl nicht auf einen älteren Build zurückgehen.
 
+## Anfragen je Sitzung zählen
+
+Das Anfrage-Log der API (Format in `docs/deploy.md`) trägt seit #1655 zwei Felder. `session` sind 10 Hexziffern eines HMAC-SHA256 der Sitzung. `build` ist die Build-ID des Clients. Anfragen ohne angemeldete Sitzung haben kein `session`; fehlt oder ist der Header ungültig, fehlt `build`. Der HMAC-Schlüssel entsteht bei jedem Start des API-Prozesses neu und wird nirgends gespeichert. Deshalb gilt: derselbe Wert bedeutet dieselbe Sitzung nur innerhalb eines Containerlaufs. Nach einem Neustart oder Neuerstellen der API hat dieselbe Sitzung einen anderen Wert. Zählungen nur innerhalb eines Laufs vergleichen. Aus dem Wert lassen sich weder Sitzung noch Konto bestimmen.
+
+```sh
+# Save-Polls (aktuelles und vorheriges Präfix, /v4 und /v3) je Sitzung und Build im gewählten Zeitfenster; nur Zählwerte, session und build.
+docker compose -f /srv/wobble-beach/repo/deploy/docker-compose.yml logs --no-log-prefix --since 2026-12-01T20:00:00Z --until 2026-12-01T20:01:00Z api \
+  | grep '"event":"request"' | grep -E '"route":"/v[34]/account/saves/poll"' \
+  | jq -r '[.session // "-", .build // "-"] | join(" ")' | sort | uniq -c | sort -rn | head
+```
+
+Die Zeile hat keinen Zeitstempel; das Zeitfenster bestimmen allein `--since` und `--until` (Beispiel: eine Minute). Ohne beide zählt der Befehl das ganze Log seit dem Containerstart. Abgewiesene Anfragen (429) einer angemeldeten Sitzung tragen deren `session`-Wert ebenfalls.
+
 ## Separates Löschjournal und Wiederherstellung
 
 Der API-Container benötigt `DELETION_JOURNAL_PATH` auf einem eigenen dauerhaften Volume. Die Beispiel-Compose mountet `deletions` unter `/var/lib/wobble-deletions`, getrennt von `pgdata`. Das Journal enthält ausschließlich interne Konto-IDs und widerrufene Geräte-Tokenhashes, keine E-Mail-Adressen oder Spielstände. Ein Löschintent wird vor der Datenbanklöschung angehängt und per `fsync` gesichert. Beim Start wird das aktuelle Journal erneut auf die Datenbank angewandt, bevor Cloud/Auth erreichbar werden. Die Wiederholung löscht dieselben Daten wie die Kontolöschung, auch die Match-Tickets und das Schattenbuch für Gold und XP (`ledger_entries`, `ledger_balances`, siehe `docs/accounts.md`).

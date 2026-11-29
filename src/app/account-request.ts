@@ -3,7 +3,8 @@ import { requestDeadline } from './request-deadline';
 
 /**
  * The one request to the account API (#1435, #1505): the session cookie (same-origin), the device secret as Bearer, the
- * CSRF token on every non-GET that carries a session, never cached, bounded by one deadline. Every module in `src/app`
+ * CSRF token on every non-GET that carries a session, the client build (`X-Wobble-Build`, for the request log, #1655), never
+ * cached, bounded by one deadline. Every module in `src/app`
  * that talks to the account API sends through it and keeps only its own state machine and reply mapping. Apart on
  * purpose: `cloud-transport.ts` (guest sync, device secret alone, `credentials: 'omit'`) and the anonymous visit and
  * connect-failure reports.
@@ -58,6 +59,8 @@ export interface AccountRequestDeps extends AccountCredentials {
   origin: string;
   fetch: typeof fetch;
   timeoutMs?: number;
+  /** This client's build id, sent as `X-Wobble-Build` for the server's request log (#1655). Absent: no such header. */
+  build?: string;
 }
 
 const TIMEOUT_MS = 15_000;
@@ -93,6 +96,7 @@ export function createAccountRequests(deps: AccountRequestDeps): AccountRequests
                 ...(device ? { Authorization: `Bearer ${device}` } : {}),
                 ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
                 ...(session && route.method !== 'GET' ? { 'X-CSRF-Token': session.csrfToken } : {}),
+                ...(deps.build ? { 'X-Wobble-Build': deps.build } : {}),
               },
               ...(body === undefined ? {} : { body: JSON.stringify(body) }),
             });
