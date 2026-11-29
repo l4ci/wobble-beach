@@ -39,7 +39,7 @@ export const fullscreenCases: LibraryCase[] = [{
   },
 }, {
   ...decl('fullscreen-offer'), presentation: 'atom', cellHeight: 480, title: 'Fullscreen · one-time offer', group: 'Feedback', owners: ['fullscreen-offer'],
-  description: 'Canonical modal offer, safe No focus, direct user-gesture request, remembered dismissal, and an unconsumed offer deferred during a room-link flow.',
+  description: 'Beach-board modal offer with a large fullscreen icon (#1721) in both variants, safe No focus, direct user-gesture request, remembered dismissal, and an unconsumed offer deferred during a room-link flow.',
   sources: [{ file: 'src/ui/components/fullscreen-offer.ts', symbol: 'mountFullscreenOffer', selector: '#fullscreen-offer' }],
    capabilities: 'Safe fullscreen fixture records requests and offers. No real browser fullscreen.',
   expectations: [

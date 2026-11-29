@@ -1,4 +1,4 @@
-import { dismissFullscreenOffer } from './menu-entry';
+import { clickHomeEntry, dismissFullscreenOffer } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
@@ -95,7 +95,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
-  await page.click('#m-ach1');
+  await clickHomeEntry(page, '#m-ach1');
   await page.click('#st-tabs [data-tab="stats"]');
   await expect(page.locator('#pf-stats .stat').first().locator('b')).toHaveText('0');
   await page.reload();

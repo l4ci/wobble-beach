@@ -62,7 +62,8 @@ const emojiLabels: Record<string, Record<string, string>> = {
     "warning": "⚠️",
     "shopping": "🛍️",
     "left": "◀",
-    "right": "▶"
+    "right": "▶",
+    "fullscreen": "⛶"
   },
   "reaction": {
     "thumbs": "👍",
