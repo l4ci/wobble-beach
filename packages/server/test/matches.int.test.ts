@@ -23,9 +23,9 @@ matchStoreContract('postgres', async () => { await clean(); return accountHarnes
 async function rig() {
   await clean();
   let seed = 1, skew = 0;
-  const store = pgStore(pool), auth = authDeps(pgAuthStore(pool));
-  // The route clock runs ahead of the real one by `skew`: a local log is bounded by the wall time since its ticket (#1497).
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, now: () => Date.now() + skew } });
+  const store = pgStore(pool), auth = authDeps(pgAuthStore(pool), () => Date.now() + skew);
+  // The server clock runs ahead of the real one by `skew`: a local log is bounded by the wall time since its ticket (#1497).
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed } });
   apps.push(app);
   const account = async (name: string): Promise<Account & { id: string }> => {
     const a = await login(app, store, auth.token, name);

@@ -26,7 +26,7 @@ async function setup(matches: Partial<Matches> | null = {}) {
   };
   const digest: NonNullable<Matches['digest']> = (...args) => { digestCalls++; return matchDigest(...args); };
   const build = async (m: Partial<Matches> | null) => {
-    const app = await buildApp({ store, ...auth.deps, ...(m === null ? {} : { matches: { enabled: true, now: () => now, newSeed: () => seed, resimulate, digest, ...m } }) } as AppDeps);
+    const app = await buildApp({ store, ...auth.deps, ...(m === null ? {} : { matches: { enabled: true, newSeed: () => seed, resimulate, digest, ...m } }) } as AppDeps);
     closers.push(() => app.close());
     return app;
   };
