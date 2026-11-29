@@ -43,6 +43,7 @@ export const ICON_GROUPS = {
     { id: 'shopping', iconId: 'mark:shopping' },
     { id: 'left', iconId: 'mark:left' },
     { id: 'right', iconId: 'mark:right' },
+    { id: 'fullscreen', iconId: 'mark:fullscreen' },
   ],
   reaction: [
     { id: 'thumbs', iconId: 'reaction:thumbs' },
