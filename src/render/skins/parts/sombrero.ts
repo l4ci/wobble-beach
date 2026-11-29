@@ -11,7 +11,7 @@ const FILL = '#e6c27a', EDGE = '#8a6528', TRIM = '#d6423a', TRIM_EDGE = '#7a1d18
  */
 export const sombrero: SkinPart = {
   id: 'sombrero',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 2);

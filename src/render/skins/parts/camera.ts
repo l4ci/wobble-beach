@@ -7,7 +7,7 @@ const FILL = '#2c2c33', EDGE = '#0e0e12', METAL = '#d6dbe2', METAL_EDGE = '#6b73
 /** Kamera am Tragegurt: V-Gurt um den Hals, Gehäuse in Variantenfarbe mit silberner Deckkappe, großes Objektiv, Auslöser und Blitzfenster. Gerichtet über `facing` (Auslöser vorn), um 3 Einheiten zur Blickseite versetzt, y −3…14. */
 export const camera: SkinPart = {
   id: 'camera',
-  anchor: 'neck',
+  anchor: 'neck', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

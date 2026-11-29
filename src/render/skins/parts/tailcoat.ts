@@ -7,7 +7,7 @@ const FILL = '#1b1b22', EDGE = '#6a6f80', SATIN = '#3a3c48', TROUSERS = '#4b4e5c
  * Satinrevers. Gerichtet über `facing`: +x ist die Blickseite. Die Schöße liegen auf dem Körper, weil der Rahmen unter und
  * neben der Silhouette keinen Platz für Stoff dahinter lässt. */
 export const tailcoat: SkinPart = {
-  id: 'tailcoat', anchor: 'body', clipToBody: true,
+  id: 'tailcoat', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';

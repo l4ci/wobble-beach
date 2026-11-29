@@ -4,7 +4,7 @@ import { buttonLabel, keyLabel } from '../../config/binding-labels';
 import { escapeHtml } from '@wobble/shared/text';
 import { t } from '../../i18n';
 import { icon } from './icon';
-import { registry as marks } from './mark-glyphs';
+import { registry as marks } from '../../render/icons/mark-registry';
 
 /** The touch opener's drawing, named like the button, so the hint points at what the player sees (#1107). */
 export const reactionButtonIcon = (label?: string): string =>

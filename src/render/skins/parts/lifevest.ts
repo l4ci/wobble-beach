@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 /** Buoyant vest: two front panels, centre zip, cross strap and a buckle. */
 export const lifevest: SkinPart = {
-  id: 'lifevest', anchor: 'body', clipToBody: true,
+  id: 'lifevest', anchor: 'body', swatch: '#f08a24', clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.fillStyle = f.tint?.fill ?? '#f08a24'; ctx.strokeStyle = f.tint?.edge ?? '#8a3f00';

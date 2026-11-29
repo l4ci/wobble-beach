@@ -6,7 +6,7 @@ const FILL = '#f4c64e', EDGE = '#8a6015', SHINE = '#fff3b8', GLOW_EDGE = '#e8c45
 /** Heiligenschein: goldener Ring, der knapp und flach über dem Scheitel schwebt (gestreckt nicht höher als nötig); flaches Gold mit Glanzlicht vorne, ohne Farbvarianten; symmetrisch (über `facing` registriert gespiegelt). */
 export const halo: SkinPart = {
   id: 'halo',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.4);

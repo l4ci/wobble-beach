@@ -14,7 +14,7 @@ const q = (a: number, c: number, b: number, t: number): number => (1 - t) * (1 -
  */
 export const partyhat: SkinPart = {
   id: 'partyhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

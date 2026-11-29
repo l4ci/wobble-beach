@@ -13,7 +13,7 @@ function lens(ctx: CanvasRenderingContext2D, cx: number, frame: string): void {
 /** Nerd-Brille am Augenlinien-Anker; große eckige helle Gläser, dicker Rahmen in Variantenfarbe, Klebeband am Steg, ein Bügel nach hinten. */
 export const nerdglasses: SkinPart = {
   id: 'nerdglasses',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: FRAME,
   draw(ctx, f) {
     const frame = f.tint?.fill ?? FRAME, edge = f.tint?.edge ?? f.palette.line;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);

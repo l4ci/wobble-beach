@@ -1,7 +1,7 @@
 import { REACTION_IDS, type ReactionId } from '../../config/reactions';
 import { t, type TextKey } from '../../i18n';
 import { icon } from './icon';
-import { glyphs, registry } from './reaction-glyphs';
+import { glyphs, registry } from '../../render/icons/reaction-registry';
 
 /** Accessible name of each reaction; the slot shows only its drawing. */
 const NAMES: Readonly<Record<ReactionId, TextKey>> = {

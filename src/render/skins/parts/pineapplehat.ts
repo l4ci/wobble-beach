@@ -11,7 +11,7 @@ const LEAF = '#4f9e3a', LEAF_LIGHT = '#7cc35a', LEAF_EDGE = '#24561a';
  */
 export const pineapplehat: SkinPart = {
   id: 'pineapplehat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

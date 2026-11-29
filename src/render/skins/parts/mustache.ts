@@ -12,7 +12,7 @@ type Half = (ctx: CanvasRenderingContext2D) => void;
 function mustache(id: string, half: Half): SkinPart {
   return {
     id,
-    anchor: 'mouth',
+    anchor: 'mouth', swatch: HAIR_BASE.fill,
     clipToBody: true,
     draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
       ctx.save(); applyBeardFrame(ctx, f);

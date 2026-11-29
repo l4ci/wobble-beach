@@ -10,7 +10,7 @@ const FILL = '#26262e', EDGE = '#0b0b10', BAND = '#b8323f', BAND_EDGE = '#5e1219
  */
 export const tophat: SkinPart = {
   id: 'tophat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);

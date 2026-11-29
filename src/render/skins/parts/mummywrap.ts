@@ -10,7 +10,7 @@ const FILL = '#efe6cf', EDGE = '#8f8266', SHADE = '#c9bc9c';
  */
 export const mummywrap: SkinPart = {
   id: 'mummywrap',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

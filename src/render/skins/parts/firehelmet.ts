@@ -10,7 +10,7 @@ const FILL = '#d6342c', EDGE = '#6e1712', SHIELD = '#f4c64e', SHIELD_EDGE = '#8a
  */
 export const firehelmet: SkinPart = {
   id: 'firehelmet',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);

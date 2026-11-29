@@ -5,7 +5,7 @@ const FILL = '#f7f4ec', EDGE = '#9a9182', FOLD = '#ddd6c6', CLASP = '#e2b33c', C
 
 /** Weiße Toga: über die vordere Schulter gelegt, hintere Schulter frei, schräge Faltenbahnen und goldene Fibel (über `PartFrame.facing`, +x = vorne). */
 export const toga: SkinPart = {
-  id: 'toga', anchor: 'body', clipToBody: true,
+  id: 'toga', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';

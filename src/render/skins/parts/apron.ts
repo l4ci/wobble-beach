@@ -5,7 +5,7 @@ const FILL = '#fbfaf6', EDGE = '#8f969e';
 
 /** Latzschürze: Halsbänder, Latz mit Tasche, Taillenband zu den Seiten und weiter Rock; symmetrisch, das Gesicht bleibt frei. */
 export const apron: SkinPart = {
-  id: 'apron', anchor: 'body', clipToBody: true,
+  id: 'apron', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

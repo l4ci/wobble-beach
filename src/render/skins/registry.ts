@@ -278,6 +278,11 @@ const ITEM_PARTS: Record<string, SkinPart> = Object.fromEntries(
   ]),
 );
 
+/** Base colour of a part or eye style for its untinted swatch dot; undefined for an unknown id. */
+export function partSwatch(part: string): string | undefined {
+  return (PARTS[part] as SkinPart | undefined)?.swatch ?? (EYE_STYLES[part] as EyeStyle | undefined)?.swatch;
+}
+
 /** Overlay-Teil eines Items (mit Variantenfarbe); Kopfformen, Augen und unbekannte IDs haben keins. */
 export function partForItem(id: string): SkinPart | undefined { return ITEM_PARTS[id]; }
 

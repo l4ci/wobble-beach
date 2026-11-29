@@ -21,7 +21,7 @@ function checks(ctx: CanvasRenderingContext2D, edge: string, y0: number, y1: num
 
 /** Karierter Detektivmantel mit kurzem Schulterumhang, Kragen und doppelter Knopfreihe; symmetrisch, der Ausschnitt hält das Gesicht frei. */
 export const checkedcoat: SkinPart = {
-  id: 'checkedcoat', anchor: 'body', clipToBody: true,
+  id: 'checkedcoat', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

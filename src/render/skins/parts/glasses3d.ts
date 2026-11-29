@@ -13,7 +13,7 @@ function lens(ctx: CanvasRenderingContext2D, cx: number, color: string): void {
 /** 3D-Brille am Augenlinien-Anker; Pappgestell, linkes Glas rot, rechtes cyan, feste Farben ohne Varianten. */
 export const glasses3d: SkinPart = {
   id: 'glasses3d',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: RED,
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

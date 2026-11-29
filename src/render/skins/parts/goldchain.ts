@@ -8,7 +8,7 @@ const LINKS: ReadonlyArray<readonly [number, number, number]> = [
 
 export const goldchain: SkinPart = {
   id: 'goldchain',
-  anchor: 'neck',
+  anchor: 'neck', swatch: '#f4c64e',
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
     const fill = f.tint?.fill ?? '#f4c64e', edge = f.tint?.edge ?? '#8a6015';

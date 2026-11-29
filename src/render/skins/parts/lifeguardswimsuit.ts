@@ -5,7 +5,7 @@ const FILL = '#e0323c', EDGE = '#8a1820', CROSS = '#fbfaf6';
 
 /** Rettungsschwimmer-Badeanzug: einfarbiger Einteiler mit Trägern, hohem Beinausschnitt und weißem Kreuz auf der Brust; symmetrisch. */
 export const lifeguardswimsuit: SkinPart = {
-  id: 'lifeguardswimsuit', anchor: 'body', clipToBody: true,
+  id: 'lifeguardswimsuit', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

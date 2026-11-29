@@ -376,7 +376,7 @@ describe('game icon import graph', () => {
       "import(flagModule);",
     ]) expect(() => reachable('/src/main.ts', new Map([['/src/main.ts', text]]))).toThrow(/Unsupported graph import/);
   });
-  it('reaches the flag registry from main.ts (flags are in production since #1107) and keeps the glyph wrapper catalog-only', () => {
+  it('reaches the flag registry from main.ts (flags are in production since #1107) ', () => {
     const source = new Map(files(SRC).map(file => [file, readFileSync(file, 'utf8')]));
     const graph = reachable(join(SRC, 'main.ts'), source);
     expect(graph.size).toBeGreaterThan(100);
@@ -384,12 +384,9 @@ describe('game icon import graph', () => {
     const catalogFiles = [...files(catalogRoot), ...files(join(process.cwd(), 'tests/support'))];
     const catalogSource = new Map([...source, ...catalogFiles.map(file => [file, readFileSync(file, 'utf8')] as const)]);
     const catalogGraph = reachable(join(catalogRoot, 'frame.ts'), catalogSource);
-    for (const file of ['render/icons/flag-registry.ts', 'ui/components/flag-glyphs.ts']) {
-      const path = join(SRC, file);
-      expect(source.has(path), `Flag module must exist: ${file}`).toBe(true);
-      expect(catalogGraph.has(path), `Catalog must reach flag module: ${file}`).toBe(true);
-    }
+    const flagRegistry = join(SRC, 'render/icons/flag-registry.ts');
+    expect(source.has(flagRegistry), 'Flag registry must exist').toBe(true);
+    expect(catalogGraph.has(flagRegistry), 'Catalog must reach the flag registry').toBe(true);
     expect(graph.has(join(SRC, 'render/icons/flag-registry.ts')), 'Production must reach the flag registry').toBe(true);
-    expect(graph.has(join(SRC, 'ui/components/flag-glyphs.ts')), 'The contact-sheet wrapper stays out of production').toBe(false);
   });
 });

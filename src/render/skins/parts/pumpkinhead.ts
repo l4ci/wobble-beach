@@ -11,7 +11,7 @@ const GLOW = '#ffd23b', CARVE_EDGE = '#7a3606';
  */
 export const pumpkinhead: SkinPart = {
   id: 'pumpkinhead',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     beginHat(ctx, f, true, 1.6);
     // Kürbis

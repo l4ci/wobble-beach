@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 /** Halstuch: Dreieck mit Spitze nach unten, am Nacken verknotet; die Knotenzipfel zeigen auf die abgewandte Seite. */
 export const bandana: SkinPart = {
   id: 'bandana',
-  anchor: 'neck',
+  anchor: 'neck', swatch: '#2f8cff',
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.2;

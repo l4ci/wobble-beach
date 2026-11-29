@@ -10,7 +10,7 @@ const BAND = '#3a3f4a', BAND_EDGE = '#15181e', RIM = '#9aa5b1', RIM_EDGE = '#465
  */
 export const headmirror: SkinPart = {
   id: 'headmirror',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: RIM,
   draw(ctx, f) {
     beginHat(ctx, f, true, 1.8);
     // Stirnband

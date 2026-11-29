@@ -8,7 +8,7 @@ const BEADS: ReadonlyArray<readonly [number, number, string]> = [
 /** Blumenkette am Hals, fünf Blüten auf flachem Bogen. Mit Variantenfarbe sind alle Blüten einfarbig. */
 export const lei: SkinPart = {
   id: 'lei',
-  anchor: 'neck',
+  anchor: 'neck', swatch: '#ff9f43', // chosen dot: the lei strings several bead colours
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.strokeStyle = f.tint?.edge ?? f.palette.line; ctx.lineWidth = 1.2;

@@ -5,7 +5,7 @@ import { fillStroke } from './hat';
 // dunklen Mundöffnung (x 2,5), der Stiel ragt von der Scheibenmitte nach außen unten. Der Stiel läuft hinter der Scheibe.
 export const lollipop: SkinPart = {
   id: 'lollipop',
-  anchor: 'mouth',
+  anchor: 'mouth', swatch: '#ff7ab8',
   draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

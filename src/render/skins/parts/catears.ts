@@ -11,7 +11,7 @@ const FILL = '#2a2630', EDGE = '#0d0b12', INNER = '#f39ab8', INNER_EDGE = '#a850
  */
 export const catears: SkinPart = {
   id: 'catears',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

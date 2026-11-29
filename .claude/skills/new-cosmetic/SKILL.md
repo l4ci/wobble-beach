@@ -27,9 +27,10 @@ Die Zahlen sind die Hülle der vorhandenen Teile; der neue Körperrahmen reservi
 
 ## 2. Teil schreiben
 
-- `export const <id>: SkinPart = { id, anchor, draw(ctx, f) { … } }`.
+- `export const <id>: SkinPart = { id, anchor, swatch, draw(ctx, f) { … } }`.
 - Beginne mit `ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);` und ende mit `ctx.restore()`. Nur so folgt das Teil der Verformung.
 - Farben: `f.tint?.fill ?? <Standardfarbe>`, `f.tint?.edge ?? <Standardkante>`. Kein `globalAlpha`.
+- `swatch`: Punktfarbe der Basisvariante in Umkleide und Shop, die Standardfarbe aus derselben Konstante wie in `draw` (`const FILL = '#…'`, dann `swatch: FILL`). `tests/unit/ui/cosmetic-swatch.test.ts` prüft, dass das Teil diese Farbe zeichnet. Augen setzen `swatch` in `EYE_STYLES`.
 - Gerichtete Teile spiegeln mit `f.facing` (+1 Blick rechts, −1 links); symmetrische Teile brauchen es nicht.
 - Teile dürfen über die Kollisionskreise ragen. `sim/` kennt Skins nicht, importiere nichts aus `sim` oder `game`.
 
@@ -48,8 +49,7 @@ Alle Katalogdaten eines Items stehen in einem Datensatz (#1431). Ein neues Teil 
    - `season` nur für saisonale Items. `release`: die nächste Version (siehe `CHANGELOG.md`).
    - Bälle (`kind: 'ball'`) und Farben (`kind: 'color'`) haben auch einen Datensatz; ihre Reihenfolge folgt `BALL_IDS` (`src/config/balls.ts`) und `COLORS` (`src/data/colors.ts`).
 3. Im selben Modul `CATALOGUE_VERSION` erhöhen, sobald sich ändert, was der Shop verkauft (neues verkauftes Item, Preis, Saison), und in `tests/unit/profile/catalogue-version.test.ts` die Prüfsumme der neuen Version ergänzen (der Fehlschlag nennt sie; alte nie ändern).
-4. `src/ui/cosmetic-tiles.ts`: `BASE_DOT` (Punktfarbe der Basisvariante, die Standardfarbe des Teils).
-5. Namen in allen Sprachen unter `src/i18n/lang/*/screens.ts` (`screens.item.*`, gegebenenfalls `screens.variant.*`) und der Kontext in `src/i18n/context/screens.ts`.
+4. Namen in allen Sprachen unter `src/i18n/lang/*/screens.ts` (`screens.item.*`, gegebenenfalls `screens.variant.*`) und der Kontext in `src/i18n/context/screens.ts`.
 
 Keine Testliste und keine Zeile in `tools/ui-library/obligations.ts`: `tests/unit/data/cosmetic-records.test.ts` prüft Datensätze, Zeichnungen und Anker, und der UI-Library-Katalog liest die Liste direkt. Augen bleiben außerhalb der `PARTS`-Prüfung; `items.test.ts` und `tests/assets/eyes.test.mjs` prüfen ihre Auflösung und echte Ausdrucks-/Farbpixel. Neue Augenfamilien zur Formenmatrix des Canvas-Tests hinzufügen.
 

@@ -11,7 +11,7 @@ const FILL = '#ecbf52', EDGE = '#7a5418', KNOB = '#6b3f1d', SPOT = '#b86e2a', IN
  */
 export const giraffehorns: SkinPart = {
   id: 'giraffehorns',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

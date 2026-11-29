@@ -12,7 +12,7 @@ const BLADE_A = '#2f8cff', BLADE_B = '#22b45a', BLADE_EDGE = '#143f85', HUB = '#
  */
 export const propellercap: SkinPart = {
   id: 'propellercap',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
