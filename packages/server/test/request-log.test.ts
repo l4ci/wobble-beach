@@ -48,6 +48,19 @@ describe('request log: session hash and client build (#1655)', () => {
     await f.app.close();
   });
 
+  it('logs the session hash on a request the per-session budget refuses, the same as on its admitted requests', async () => {
+    const f = await fixture();
+    const a = await f.login('a@example.com');
+    const seen = new Map<number, Set<unknown>>();
+    for (let i = 0; i < 62; i++) { const r = await f.get(a.cookie); const s = seen.get(r.statusCode) ?? new Set(); s.add(f.last().session); seen.set(r.statusCode, s); }
+    expect([...seen.keys()].sort()).toEqual([200, 429]);
+    const [admitted] = [...seen.get(200)!];
+    expect(seen.get(200)!.size).toBe(1);
+    expect([...seen.get(429)!]).toEqual([admitted]);
+    expect(admitted).toMatch(/^[0-9a-f]{10}$/);
+    await f.app.close();
+  });
+
   it('logs no session hash for a request without a live session', async () => {
     const f = await fixture();
     await f.get(); expect(f.last()).not.toHaveProperty('session');

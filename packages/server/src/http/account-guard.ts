@@ -23,7 +23,7 @@ export interface AccountGuard {
   requireOrigin(req:FastifyRequest):void;
   /** A login's prior session cookie is client-supplied: charges the per-session bucket only when it names a live session, else the per-IP failure bucket. */
   chargePriorSession(req:FastifyRequest,secret:string):Promise<void>;
-  /** The request log's session field (#1655): a short keyed hash of the session `requireSession` let in, else undefined. */
+  /** The request log's session field (#1655): a short keyed hash of the live session `requireSession` found (also when its budget then refused the request), else undefined. */
   logSession(req:FastifyRequest):string|undefined;
 }
 declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuard } }
@@ -83,10 +83,12 @@ export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void 
     const refreshIdle=req.routeOptions.url!==ROUTES.accountHeartbeat.path;
     const session=await auth.store.session(hash(secret),now(),policy.idleMs,now,refreshIdle);
     if (!session) { limit([sessionFailKey(req)]); return unauthorized(req); }
+    // Before the budget check: a live session's refused requests (429) count for that session in the log too.
+    logged.set(req,createHmac('sha256',logKey).update(secret).digest('hex').slice(0,10));
     limit([sessionKey(secret)]);
     const csrf=req.headers['x-csrf-token'];
     if (mutation && (typeof csrf!=='string' || hash(csrf)!==session.csrfHash)) throw new AuthError(403,'csrf');
-    authenticated.set(req,session); logged.set(req,createHmac('sha256',logKey).update(secret).digest('hex').slice(0,10)); return session;
+    authenticated.set(req,session); return session;
   }};
   app.decorate('accountGuard',guard);
   // T2/T3 routes use app.accountGuard.requireSession; successful preHandler checks are cached per request.
