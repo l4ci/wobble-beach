@@ -76,8 +76,6 @@ export type ServerMsg =
   | { t: 'signal'; data: SignalPayload }
   | { t: 'error'; code: SignalErrorCode };
 
-export type SignalMsg = ClientMsg | ServerMsg;
-
 const SIGNAL_PAYLOAD = tagged<SignalPayload, 'kind'>('kind', {
   offer: (v): v is Extract<SignalPayload, { kind: 'offer' }> => isObj(v) && typeof v.sdp === 'string' && (v.listener === undefined || typeof v.listener === 'number'),
   answer: (v): v is Extract<SignalPayload, { kind: 'answer' }> => isObj(v) && typeof v.sdp === 'string',

@@ -13,6 +13,3 @@ export async function loadCaseCatalog(directory = new URL('./cases/', import.met
     obligations: [...sourceObligations, ...groups.flatMap(group => group.obligations ?? [])],
   };
 }
-export async function loadCaseDeclarations(directory?: URL): Promise<CaseDecl[]> {
-  return (await loadCaseCatalog(directory)).caseDecls;
-}
