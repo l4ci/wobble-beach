@@ -80,7 +80,9 @@
     border:var(--edge-w-card) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:box-shadow .1s}
   #weekly-event-toggle .mode-icon{box-sizing:content-box;width:22px;height:22px;padding:2px;border:2px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink)}
   #weekly-event-toggle .event-text{display:flex;align-items:baseline;gap:var(--space-2);min-width:0;white-space:nowrap}
-  #weekly-event-toggle strong{flex:none;font:400 15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+  /* The countdown stays whole; a name longer than any in the schedule, or a wider fallback font, ends in an ellipsis instead of
+     running into the padding (#1663). `clip` cuts only the inline axis, so the display face keeps its glyph tops. */
+  #weekly-event-toggle strong{flex:0 1 auto;min-width:0;overflow-x:clip;text-overflow:ellipsis;font:400 15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
   #weekly-event-toggle small{flex:none;font-weight:700;font-size:13px;line-height:1.2}
   /* 320px: the badge names the banner, so the icon gives its room to the longest event name. */
   @media (max-width:360px){#weekly-event-toggle{padding:0 var(--space-2)}#weekly-event-toggle .mode-icon{display:none}#weekly-event-toggle strong{font-size:14px}#weekly-event-toggle small{font-size:12px}}
@@ -123,11 +125,6 @@
   @media (max-height:520px){
     #m-sub:not([hidden]){padding-top:max(8vh,calc(84px + env(safe-area-inset-top)))}
     #m-sub .mode-heading .screentitle{font-size:28px}   /* the mockup's 26 px; the saved height keeps a clear gap between the rows */
-    /* The groups become a wrapping row at most 820 px wide: the banner and the Online group take the full width, Allein and Zu zweit sit side by side. */
-    #m-sub > .cards{flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:10px;padding-inline:max(var(--space-3),calc((100% - 820px) / 2))}
-    #m-sub > .cards > *{width:auto;flex:1 1 30%}
-    #m-sub > .cards > :is(.weekly-event,#mg-online){flex-basis:100%}
-    .mode-group{gap:5px}
     .modebtn{height:68px}
     .modebtn .mode-art{font-size:26px}
     /* The popup widens so the rules take fewer lines and the three start buttons sit in one row. */
@@ -138,4 +135,12 @@
     .event-body .event-reset{margin-bottom:var(--space-2)}
     .event-body fieldset{margin-bottom:var(--space-2)}
     .event-foot{margin-top:var(--space-1);padding-top:var(--space-2);padding-bottom:var(--space-3)}
+  }
+  /* Short and wide enough for two groups side by side (#1663): the groups become a wrapping row at most 820 px wide. The banner and
+     the Online group take the full width, Allein and Zu zweit sit side by side. A narrow short window keeps the column and may scroll (#1439 Q3). */
+  @media (max-height:520px) and (min-width:640px){
+    #m-sub > .cards{flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:var(--space-2);padding-inline:max(var(--space-3),calc((100% - 820px) / 2))}
+    #m-sub > .cards > *{width:auto;flex:1 1 30%}
+    #m-sub > .cards > :is(.weekly-event,#mg-online){flex-basis:100%}
+    .mode-group{gap:var(--space-1)}
   }
