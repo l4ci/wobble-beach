@@ -135,7 +135,8 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   function footView(group: ShopGroup): ItemBarView {
     const p = s.profile!, open = unbought(group), item = open.find(i => i.id === sel!.id)!;
     const status = buyStatus(p, statsOf(p), item.id, seasons(), ctx.catalog);
-    const foot = liveOf(p, itemFootView({ id: item.id, status, action: footAction(status, false), price: item.price }));
+    // A seasonal item names its season on the price line, as in the wardrobe (#1683).
+    const foot = liveOf(p, itemFootView({ id: item.id, status, action: footAction(status, false), price: item.price, ...('season' in item && item.season ? { season: item.season } : {}) }));
     const strip = open.length > 1 ? open.map(i => variantSwatchHtml({
       part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i.id === item.id, dim: false, label: `${itemLabel(i.id)}${rarityLabel(i.id) ? `, ${rarityLabel(i.id)}` : ''}, ${t('screens.common.gold', { n: i.price })}`,
     })).join('') : null;
