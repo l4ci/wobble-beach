@@ -345,6 +345,13 @@ describe('auth budgets under unauthenticated traffic (#812)',()=>{
     expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(200);
     expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(429);await f.app.close();
   });
+  it('stops a session that floods with the default budget of 60 a minute, and lets it in again a minute later (#1655)',async()=>{
+    const f=await fixture({AUTH_SESSION_PER_IP:'1000'});const s=await f.login();const get=()=>f.app.inject({url:'/account',headers:{cookie:s.cookie}});
+    for(let i=0;i<60;i++)expect((await get()).statusCode).toBe(200);
+    const hit=await get();expect(hit.statusCode).toBe(429);expect(hit.json()).toEqual({error:'rate-limit'});expect(hit.headers['retry-after']).toBe('60');
+    for(let i=0;i<20;i++)expect((await get()).statusCode).toBe(429);
+    f.advance(60000);expect((await get()).statusCode).toBe(200);await f.app.close();
+  });
 });
 describe('mail to unknown addresses has its own global budget (#813)',()=>{
   const ok=(r:{statusCode:number})=>r.statusCode;

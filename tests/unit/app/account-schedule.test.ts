@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arm, fire, FOLLOW_POLL_MS, followPolled, followWait, IDLE_MS, initSchedule, MAX_BACKOFF_MS, refreshFailureStatus, resume, settle } from '../../../src/app/account-schedule';
+import { arm, AUTO_REFRESH_GAP_MS, fire, FOLLOW_POLL_MS, followPolled, followWait, IDLE_MS, initSchedule, MAX_BACKOFF_MS, refreshFailureStatus, resume, settle } from '../../../src/app/account-schedule';
 
 const visible = { hidden: false, pendingPush: false };
 
@@ -33,6 +33,34 @@ describe('account schedule: arm', () => {
   it('a hidden tab still runs a pending push and a local write', () => {
     expect(arm(initSchedule(), { ms: IDLE_MS, now: 0, hidden: true, pendingPush: true }).effects).toHaveLength(1);
     expect(arm(initSchedule(), { ms: 300, now: 0, hidden: true, pendingPush: false }).effects).toHaveLength(1);
+  });
+});
+
+describe('account schedule: per-session budget (#1655)', () => {
+  /** Runs the timers in time order; each fired timer is one refresh (poll, plus a push when dirty). */
+  function simulate(writesEveryMs: number, minutes: number): number[] {
+    let s = initSchedule(); const fired: number[] = []; let timers: { at: number; id: number }[] = [];
+    const run = (ms: number, now: number) => { const r = arm(s, { ms, now, ...visible }); s = r.state; for (const fx of r.effects) timers.push({ at: now + fx.delayMs, id: fx.id }); };
+    run(IDLE_MS, 0);
+    for (let now = 0; now <= minutes * 60_000; now += 100) {
+      if (now % writesEveryMs === 0) run(300, now);
+      for (const t of timers.filter(t => t.at <= now)) {
+        timers = timers.filter(x => x !== t);
+        const due = fire(s, t.id); s = due.state;
+        if (due.refresh) { fired.push(now); s = settle(s, { failed: false, retryAfterMs: null, now }); run(IDLE_MS, now); }
+      }
+    }
+    return fired;
+  }
+  it('a save write every second starts at most one refresh per gap, so one session stays far below 60 requests a minute', () => {
+    const fired = simulate(1_000, 3);
+    // Two requests per refresh at most (poll and push): 12 refreshes a minute are 24 requests.
+    expect(Math.max(...[0, 1, 2].map(m => fired.filter(t => t >= m * 60_000 && t < (m + 1) * 60_000).length))).toBeLessThanOrEqual(60_000 / AUTO_REFRESH_GAP_MS);
+    expect(fired.slice(1).every((t, i) => t - fired[i]! >= AUTO_REFRESH_GAP_MS)).toBe(true);
+  });
+  it('a single write after a quiet minute still pushes within 300 ms', () => {
+    const r = arm({ ...initSchedule(), lastFiredAt: 0 }, { ms: 300, now: 60_000, ...visible });
+    expect(r.effects).toEqual([{ k: 'schedule', id: 1, delayMs: 300 }]);
   });
 });
 
