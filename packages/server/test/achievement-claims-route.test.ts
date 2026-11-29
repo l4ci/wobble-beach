@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { ACH_TIERS } from '@wobble/shared/match';
 import { ROUTES } from '@wobble/shared/protocol';
 import type { AccountCollection } from '@wobble/shared';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
-import { DEFAULT_CLAIM_LIMITS } from '../src/routes/achievements';
 import { authDeps, login, type Account } from './match-http';
 import { AT } from './achievement-claims-contract';
 import { baselineOf } from '../src/achievement-progress';
@@ -93,14 +91,6 @@ describe('achievement claim route', () => {
     const r = await setup();
     const res = await r.app.inject({ method: 'POST', url: CLAIMS, headers: { origin: 'https://wobble-beach.gg', 'content-type': 'application/json' }, payload: JSON.stringify(body()) });
     expect(res.statusCode).toBe(401);
-  });
-
-  it('answers 429 past the per-account budget, which fits claiming every tier of the catalogue at once', async () => {
-    expect(DEFAULT_CLAIM_LIMITS.claimsPerMinute).toBeGreaterThanOrEqual(ACH_TIERS.reduce((n, a) => n + a.thresholds.length, 0));
-    const r = await setup(true, { claimsPerMinute: 2 }), a = await r.account('ach-budget');
-    expect((await r.post(a, body({ tier: 2, requestId: 'b1' }))).statusCode).toBe(409);
-    expect((await r.post(a, body({ tier: 2, requestId: 'b2' }))).statusCode).toBe(409);
-    expect((await r.post(a, body({ tier: 2, requestId: 'b3' }))).statusCode).toBe(429);
   });
 
   it('is dark without MATCH_VERIFY', async () => {

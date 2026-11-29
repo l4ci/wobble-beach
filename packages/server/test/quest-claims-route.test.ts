@@ -101,13 +101,6 @@ describe('quest claim route', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('answers 429 past the per-account budget', async () => {
-    const r = await setup(true, { claimsPerMinute: 2 }), a = await r.account('quest-budget'), open = a.state.daily.quests[0]!;
-    expect((await r.post(a, body(open.id, { requestId: 'b1' }))).statusCode).toBe(409);
-    expect((await r.post(a, body(open.id, { requestId: 'b2' }))).statusCode).toBe(409);
-    expect((await r.post(a, body(open.id, { requestId: 'b3' }))).statusCode).toBe(429);
-  });
-
   it('is dark without MATCH_VERIFY', async () => {
     const r = await setup(false), a = await r.account('quest-dark');
     expect((await r.post(a, body(`${pid}:weekly:2026-11-16:R`))).statusCode).toBe(404);

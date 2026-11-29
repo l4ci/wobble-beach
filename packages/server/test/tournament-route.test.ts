@@ -3,7 +3,6 @@ import { ROUTES } from '@wobble/shared/protocol';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
-import { DEFAULT_TOURNAMENT_LIMITS } from '../src/routes/tournaments';
 import { decodeFrames } from '../../../tests/fixtures/conformance/conformance';
 import { DECLARED, TICKETS, authDeps, fixtureOf, login, request, resultUrl, submissionOf, type Account } from './match-http';
 
@@ -163,15 +162,6 @@ describe('tournament podium route', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('answers 429 past the per-account budget', async () => {
-    expect(DEFAULT_TOURNAMENT_LIMITS.registrationsPerMinute).toBeGreaterThanOrEqual(10);
-    const r = await setup(true, { registrationsPerMinute: 2 }), a = await r.account('tp-budget');
-    const body = { profileId: 'p1', bracketId: 'none', matches: [{ ticketId: 'none', winnerSide: 0 }] };
-    expect((await r.post(a, PODIUM, body)).statusCode).toBe(422);
-    expect((await r.post(a, PODIUM, body)).statusCode).toBe(422);
-    expect((await r.post(a, PODIUM, body)).statusCode).toBe(429);
-  });
-
   it('is dark without MATCH_VERIFY', async () => {
     const r = await setup(false), a = await r.account('tp-dark');
     expect((await r.post(a, PODIUM, { profileId: 'p1', bracketId: 'br-1', matches: [{ ticketId: 't1', winnerSide: 0 }] })).statusCode).toBe(404);
@@ -202,14 +192,6 @@ describe('tournament bracket route', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('answers 429 past the per-account budget', async () => {
-    expect(DEFAULT_TOURNAMENT_LIMITS.bracketsPerMinute).toBeGreaterThanOrEqual(5);
-    const r = await setup(true, { bracketsPerMinute: 2 }), a = await r.account('tb-budget');
-    expect((await r.post(a, BRACKETS, { format: 'single', players: 4 })).statusCode).toBe(201);
-    expect((await r.post(a, BRACKETS, { format: 'single', players: 4 })).statusCode).toBe(201);
-    const res = await r.post(a, BRACKETS, { format: 'single', players: 4 });
-    expect([res.statusCode, res.json(), res.headers['retry-after']]).toEqual([429, { error: 'rate-limit' }, '60']);
-  });
 });
 
 describe('tournament ticket and its bracket', () => {

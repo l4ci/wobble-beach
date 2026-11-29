@@ -8,13 +8,11 @@ import { ACHIEVEMENT_CLAIM_BODY_LIMIT, ROUTES, isAchievementClaimRequest, type A
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
 import type { Claim } from '../achievement-claims';
-import { AuthBudgets } from '../http/auth-budgets';
+import { commandAdmission } from '../http/command-admission';
 
-const MINUTE = 60_000, HOUR = 3_600_000;
 /** Claims per account: every tier of the catalogue claimed at once fits (one claim per tier), a script does not. Tests lower them. */
 export interface ClaimLimits { claimsPerMinute: number; claimsPerHour: number }
 export const DEFAULT_CLAIM_LIMITS: ClaimLimits = { claimsPerMinute: 120, claimsPerHour: 600 };
-const BUDGET_BUCKETS = 100_000;
 
 const replyOf = (c: Claim): AchievementClaimReply => ({ requestId: c.requestId, profileId: c.profileId, id: c.id, tier: c.tier, gold: c.gold });
 
@@ -27,7 +25,8 @@ export function achievementRoutes(app: FastifyInstance, deps: AppDeps, deviceOf:
   if (!cfg?.enabled) return;
   const limits: ClaimLimits = { ...DEFAULT_CLAIM_LIMITS, ...cfg.claims };
   const now = app.now;
-  const budgets = new AuthBudgets(BUDGET_BUCKETS);
+  const admit = commandAdmission(app, deps, deviceOf);
+  const budget = { family: 'a:c', perMinute: limits.claimsPerMinute, perHour: limits.claimsPerHour };
   const store = deps.store.achievements;
 
   // Read-only eligibility from server progress and current-epoch ownership, never uploaded client progress.
@@ -51,12 +50,7 @@ export function achievementRoutes(app: FastifyInstance, deps: AppDeps, deviceOf:
   });
 
   app.post(ROUTES.achievementClaim.path, { bodyLimit: ACHIEVEMENT_CLAIM_BODY_LIMIT, config: { surface: 'matches' } }, async (req, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    const id = proof.accountId;
-    if (!budgets.take([[`a:c:m:${id}`, limits.claimsPerMinute, MINUTE], [`a:c:h:${id}`, limits.claimsPerHour, HOUR]], now())) {
-      return reply.code(429).header('Retry-After', '60').send({ error: 'rate-limit' });
-    }
+    const { proof, device } = await admit(req, reply, budget);
     if (!isAchievementClaimRequest(req.body)) return reply.code(400).send({ error: 'invalid-claim' });
     const res = await store.claim(proof, device, { ...req.body, at: now() });
     switch (res.kind) {
