@@ -41,10 +41,12 @@ for (const locale of ['de-DE', 'en-US']) {
   });
 }
 
-// #1439 Q3 (maintainer): below 667 px height the content may scroll. 320x568 then only has to keep every control
-// reachable by scroll, inside the width, with 44 px tiles and banner; the other sizes still show everything at once.
-for (const [width, height] of [[390, 844], [375, 667], [320, 568], [844, 390]] as const) {
-  const mayScroll = width === 320;
+// #1439 Q3 (maintainer): below 667 px height the content may scroll. A narrow short window (320x568, 360x500) then only has
+// to keep every control reachable by scroll, inside the width, with 44 px tiles and banner; the other sizes still show everything at once.
+// #1663: Allein and Zu zweit sit side by side only in a short window wide enough for two groups (640 px); a narrow one keeps the column.
+for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [844, 390]] as const) {
+  const mayScroll = height < 667 && width < 640;
+  const sideBySide = height <= 520 && width >= 640;
   test(`play screen at ${width}x${height}: banner, three groups and the Online card ${mayScroll ? 'reachable by scroll' : 'fit, nothing scrolls'} @desktop @mobile`, async ({ page }) => {
     await page.addInitScript(preset => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
@@ -60,9 +62,10 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [844, 390]] a
       const back = root.querySelector('.back')!.getBoundingClientRect();
       return { count: boxes.length, sideCut: boxes.some(b => b.left < 0 || b.right > innerWidth), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom,
         smallTarget: [...root.querySelectorAll('.modebtn, #weekly-event-toggle')].some(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 44; }),
-        groups: [...cards.children].map(c => c.id || c.className) };
+        groups: [...cards.children].map(c => c.id || c.className),
+        sideBySide: (() => { const solo = root.querySelector('#mg-solo')!.getBoundingClientRect(), local = root.querySelector('#mg-local')!.getBoundingClientRect(); return local.top < solo.bottom && local.left >= solo.right; })() };
     });
-    expect(facts).toEqual({ count: 6, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-solo', 'mg-local', 'mg-online'] });
+    expect(facts).toEqual({ count: 6, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-solo', 'mg-local', 'mg-online'], sideBySide });
     const geometry = await page.locator('#m-sub .cards').evaluate(cards => {
       const area = cards.getBoundingClientRect();
       const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
