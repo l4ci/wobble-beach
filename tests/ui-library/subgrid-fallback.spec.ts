@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
 
 // Supported browsers (#1657, #1659): the menu card needs :has() (base.css `#menu:has(.cv:not([hidden])) .cardwrap`), so
 // the game runs in Chromium 105+, Safari 15.4+ and Firefox 121+. Of these, Chromium 105-116 and Safari 15.4-15.6 have no
@@ -68,6 +69,24 @@ for (const locale of ['de', 'en', 'fr']) for (const viewport of ['1280x800', '32
       expect(gone.every(k => / div(#ol-custom)?\.(row)?$/.test(k)), `only the wrappers lose their box: ${gone.join(', ')}`).toBe(true);
       expect(without, `${custom ? 'custom' : 'standard'} rules`).toEqual(Object.fromEntries(Object.entries(modern).filter(([k]) => k in without)));
     }
+  });
+}
+
+for (const state of ['seasonal-386x534', 'seasonal-382x678']) {
+  test(`wardrobe: without subgrid the seasonal footer with colours keeps its layout (${state})`, async ({ page }) => {
+    await openVerifiedFrame(page, 'wardrobe-foot-line', state);
+    const foot = page.locator('.inv-foot');
+    const modern = await boxes(foot);
+    expect(await actWithout(page.locator('html'), 'subgrid')).toBeGreaterThan(0);
+    const without = await boxes(foot);
+    // #inv-buybar has no box of its own without subgrid; every element it holds keeps its place.
+    const bar = Object.keys(modern).find(k => k.includes('#inv-buybar'))!;
+    expect(without).toEqual(Object.fromEntries(Object.entries(modern).filter(([k]) => k !== bar)));
+    const sw = await page.locator('#inv-vbar .inv-sw').first().evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.inv-sw') === el;
+    });
+    expect(sw, 'a tap on a swatch reaches it').toBe(true);
   });
 }
 
