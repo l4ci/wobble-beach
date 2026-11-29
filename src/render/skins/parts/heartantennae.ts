@@ -17,7 +17,7 @@ function heart(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): 
  */
 export const heartantennae: SkinPart = {
   id: 'heartantennae',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 2);

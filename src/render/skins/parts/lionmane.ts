@@ -20,7 +20,7 @@ const pt = (a: number, k: number): [number, number] => [CX + RX * k * se(Math.co
  */
 export const lionmane: SkinPart = {
   id: 'lionmane',
-  anchor: 'hair',
+  anchor: 'hair', swatch: LIONMANE_BASE.fill,
   drawBehind(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);

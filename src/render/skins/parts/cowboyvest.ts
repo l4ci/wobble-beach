@@ -5,7 +5,7 @@ const FILL = '#9c6534', EDGE = '#45270e', STITCH = '#e3c08a';
 
 /** Offene Lederweste: zwei spitz zulaufende Vorderteile mit V-Öffnung, Ziernaht, Brusttaschen und Fransensaum; symmetrisch, die Körpermitte bleibt frei. */
 export const cowboyvest: SkinPart = {
-  id: 'cowboyvest', anchor: 'body', clipToBody: true,
+  id: 'cowboyvest', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

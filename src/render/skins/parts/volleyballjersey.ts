@@ -7,7 +7,7 @@ const FILL = '#1d5fc4', EDGE = '#0d2f66', TRIM = '#fbfaf6', SHORTS = '#1c2540', 
  * Die Ziffer wird bewusst nicht mit `facing` gespiegelt, damit sie in beiden Blickrichtungen lesbar bleibt; sie liegt in der
  * Füllfläche, die Teilmaske bleibt symmetrisch. */
 export const volleyballjersey: SkinPart = {
-  id: 'volleyballjersey', anchor: 'body', clipToBody: true,
+  id: 'volleyballjersey', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

@@ -9,7 +9,7 @@ const FILL = '#262a35', EDGE = '#555c6e', FLIPPER = '#4a5468', FLIPPER_EDGE = '#
  * das Muster folgt der Blickrichtung, damit beide Seiten Spiegelbilder sind.
  */
 export const penguincostume: SkinPart = {
-  id: 'penguincostume', anchor: 'body', clipToBody: true,
+  id: 'penguincostume', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);

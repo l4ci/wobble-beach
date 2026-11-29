@@ -6,7 +6,7 @@ const FILL = '#3ddc84', EDGE = '#1b7f47';
 /** Fahrradhelm: Kuppel mit Lüftungsschlitzen; der Schirm zeigt nach vorn (über `PartFrame.facing`). */
 export const bikehelmet: SkinPart = {
   id: 'bikehelmet',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);

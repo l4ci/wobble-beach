@@ -14,7 +14,7 @@ const EYES = [[-7, -13, 6.5], [11, -12.5, 7.5]] as const;
  */
 export const froghood: SkinPart = {
   id: 'froghood',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

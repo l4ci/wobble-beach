@@ -10,7 +10,7 @@ const FUR = '#f6f4ef', FUR_EDGE = '#5c5a60', BLACK = '#26242a', SHINE = '#ffffff
  */
 export const pandahood: SkinPart = {
   id: 'pandahood',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FUR,
   draw(ctx, f) {
     beginHat(ctx, f, true, 1.8);
     ctx.translate(0, 4);

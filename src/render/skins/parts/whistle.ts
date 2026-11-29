@@ -4,7 +4,7 @@ import type { SkinPart } from '../types';
 /** Schiedsrichterpfeife am Band: V-förmiges Band (Variantenfarbe), silberne Pfeife mit Mundstück, gerichtet über `facing` (Mundstück zeigt nach vorn). */
 export const whistle: SkinPart = {
   id: 'whistle',
-  anchor: 'neck',
+  anchor: 'neck', swatch: '#2a2d3a',
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

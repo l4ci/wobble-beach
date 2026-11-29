@@ -21,7 +21,7 @@ function sparkle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
  */
 export const glittertophat: SkinPart = {
   id: 'glittertophat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);

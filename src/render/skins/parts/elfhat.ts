@@ -1,7 +1,7 @@
 import type { SkinPart } from '../types';
 import { hatTransform } from './hat';
 export const elfhat: SkinPart = {
-  id: 'elfhat', anchor: 'head-top',
+  id: 'elfhat', anchor: 'head-top', swatch: '#279655',
   draw(ctx, f) {
     ctx.save(); hatTransform(ctx, f, true);
     ctx.lineJoin = 'round'; ctx.lineWidth = 1.6; ctx.strokeStyle = f.tint?.edge ?? '#155c39'; ctx.fillStyle = f.tint?.fill ?? '#279655';

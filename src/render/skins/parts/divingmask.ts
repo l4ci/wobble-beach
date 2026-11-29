@@ -5,7 +5,7 @@ const SKIRT = '#2f8cff', GLASS = '#cfeeff', GLINT = '#ffffff', INK = '#1b1b22';
 /** Taucherbrille mit Schnorchel am Augenlinien-Anker; eine breite Scheibe, Dichtung in Variantenfarbe, Band nach hinten, kurzer Schnorchel am hinteren Rand (bleibt unter der Oberkante des Rahmens, damit er nicht in Hüte oder Haare ragt). */
 export const divingmask: SkinPart = {
   id: 'divingmask',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: SKIRT,
   draw(ctx, f) {
     const skirt = f.tint?.fill ?? SKIRT, edge = INK;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);

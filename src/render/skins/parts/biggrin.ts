@@ -9,7 +9,7 @@ const TEETH = '#ffffff';
 
 export const biggrin: SkinPart = {
   id: 'biggrin',
-  anchor: 'mouth',
+  anchor: 'mouth', swatch: LIPSTICK_BASE.fill,
   draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.2;

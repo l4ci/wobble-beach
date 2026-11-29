@@ -11,7 +11,7 @@ const FILL = '#c9963e', EDGE = '#6b4a14', SHINE = '#f3d58c', GLASS = '#bfe3ef';
 const WIN_X = 10, WIN_Y = 20, WIN_R = 17, WIN_A = 0.237;
 export const divinghelmet: SkinPart = {
   id: 'divinghelmet',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

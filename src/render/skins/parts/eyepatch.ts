@@ -7,7 +7,7 @@ const FILL = '#1f1d22', EDGE = '#09080a', STRAP = '#141216';
 /** Piraten-Augenklappe am Augenlinien-Anker: Klappe über dem vorderen Auge, Band schräg über die Stirn nach hinten. Gerichtet über `PartFrame.facing`. */
 export const eyepatch: SkinPart = {
   id: 'eyepatch',
-  anchor: 'eye-line',
+  anchor: 'eye-line', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     const c = f.frontEye ?? frontEyeCenter();

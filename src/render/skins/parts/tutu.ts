@@ -4,7 +4,7 @@ import type { SkinPart } from '../types';
 
 /** The skirt deliberately extends beyond the belly; only the bow changes facing. */
 export const tutu: SkinPart = {
-  id: 'tutu', anchor: 'body',
+  id: 'tutu', anchor: 'body', swatch: '#f4a3ca',
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.fillStyle = f.tint?.fill ?? '#f4a3ca'; ctx.strokeStyle = f.tint?.edge ?? '#99466f';

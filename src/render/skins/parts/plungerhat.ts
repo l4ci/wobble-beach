@@ -11,7 +11,7 @@ const FILL = '#d8322f', EDGE = '#6e1210', WOOD = '#c98b4a', WOOD_EDGE = '#6b4220
  */
 export const plungerhat: SkinPart = {
   id: 'plungerhat',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

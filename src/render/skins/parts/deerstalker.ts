@@ -26,7 +26,7 @@ function checks(ctx: CanvasRenderingContext2D, edge: string, x0: number, y0: num
  */
 export const deerstalker: SkinPart = {
   id: 'deerstalker',
-  anchor: 'head-top',
+  anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);

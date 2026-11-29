@@ -9,7 +9,7 @@ const GOLD = '#f2c53d', GOLD_EDGE = '#8a6512', BELT = '#24211f';
  * Goldschnalle; das Kleeblatt sitzt auf dem Revers zur Blickrichtung (`facing`). Der tiefe Ausschnitt hält das Gesicht frei.
  */
 export const leprechaunsuit: SkinPart = {
-  id: 'leprechaunsuit', anchor: 'body', clipToBody: true,
+  id: 'leprechaunsuit', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);

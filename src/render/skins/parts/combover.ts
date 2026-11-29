@@ -14,7 +14,7 @@ const STRANDS = [[24, -1.05, 0.85], [20.5, -1.08, 0.88], [17, -1.1, 0.88]] as co
  */
 export const combover: SkinPart = {
   id: 'combover',
-  anchor: 'hair',
+  anchor: 'hair', swatch: HAIR_BASE.fill,
   headShape: HEAD_SHAPES.plain,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? HAIR_BASE.fill, edge = f.tint?.edge ?? HAIR_BASE.edge;

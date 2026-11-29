@@ -10,7 +10,7 @@ const onArc = (x: number, y0: number, c: number, t: number): [number, number] =>
 /** Breiter ägyptischer Halskragen (Usech) als Goldsichel mit einer Reihe farbiger Steine; symmetrisch. */
 export const goldcollar: SkinPart = {
   id: 'goldcollar',
-  anchor: 'neck',
+  anchor: 'neck', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);
