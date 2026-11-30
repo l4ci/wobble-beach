@@ -53,7 +53,7 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
   const screen = mountProfile(node() as unknown as HTMLElement, ctx);
   const home = vi.fn(), pauseList = vi.fn();
   stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'pause') pauseList(); else home(); });
-  return { screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
+  return { ctx, screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
 }
 
 describe('stats preview', () => {
@@ -80,6 +80,22 @@ describe('stats preview', () => {
 });
 
 describe('profile navigation lifecycle', () => {
+  it('updates the visible account tag when a delayed board read selects another profile', () => {
+    const s = setup({ account: true });
+    Object.assign(s.ctx.account!.view, { session: { accountId: 'a', isAdmin: false, csrfToken: 'c', tag: 4821 } });
+    s.ctx.session.profiles.push({ ...s.ctx.session.profile!, id: 'p2', name: 'Bo' });
+    const view = { status: 'ready' as const, hidden: false, boardProfileId: 'p1', saving: false };
+    s.screen.show('step1', 'account');
+    expect(s.get('account-tag-value').textContent).toBe('Valid#4821');
+    s.ctx.board = { view: () => view, setHidden: async () => {}, choose: async () => {} };
+    view.boardProfileId = 'p2';
+    s.screen.renderBoard();
+    expect(s.get('account-tag-value').textContent).toBe('Bo#4821');
+    s.get('m-profile').hidden = true;
+    view.boardProfileId = 'p1'; s.screen.renderBoard();
+    expect(s.get('account-tag-value').textContent).toBe('Bo#4821');
+  });
+
   it('restores the saved valid name on fresh entry even when the input retained focus', () => {
     const s = setup(); s.screen.show('step1');
     s.get('pf-name').value = ''; s.document.activeElement = s.get('pf-name');

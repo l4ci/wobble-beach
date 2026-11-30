@@ -66,7 +66,8 @@ describe('decodeSettings', () => {
   it('preserves historical settings while discarding the obsolete global ball override', () => {
     const raw = fixture('settings-current.json');
     const { ballChoice: _obsolete, ...retained } = JSON.parse(raw);
-    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings });   // the fixture predates #838: today's keys
+    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings,
+      custom: { ...retained.custom, net: 1, bounce: 1, blob: 1 } });   // the fixture predates #838 and #1691 to #1693: today's keys
   });
   it('coopUseProfile:false without coopProf keeps the default (legacy 2552)', () => {
     expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual(D.coopProf);

@@ -1,10 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
+import type { TagDraw } from '../src/account-numbers';
 import type { AuthStore, SessionInput } from '../src/auth-store';
 import type { AccountDeletionStore } from '../src/deletion-store';
-export function authStoreContract(name:string,make:()=>Promise<AuthStore>,deletions:(store:AuthStore)=>AccountDeletionStore):void {
+export function authStoreContract(name:string,make:(draw?:TagDraw)=>Promise<AuthStore>,deletions:(store:AuthStore)=>AccountDeletionStore):void {
  contractSuite(`223 ${name} auth store parity`,()=>{
   const s=(hash:string,now=100):SessionInput=>({hash,now,csrfHash:'csrfhash',idleMs:100,absoluteMs:250,requestHash:'r'});
+  it('ensures one immutable number for activated accounts across parallel loads and later sign-ins',async()=>{
+   const store=await make();
+   expect(await store.ensureTag('00000000-0000-4000-8000-000000000000')).toBeNull();
+   await store.issue({hash:'tag-first',email:'tag@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
+   const account=(await store.redeem('tag-first',s('tag-session')))!;
+   // Activation can precede the new API: ensure on reply repairs a missing row.
+   const tags=await Promise.all([store.ensureTag(account.accountId),store.ensureTag(account.accountId)]);
+   expect(tags[0]).toEqual(expect.any(Number));expect(tags[0]).toBeGreaterThanOrEqual(1000);expect(tags[0]).toBeLessThanOrEqual(9999);expect(tags[1]).toBe(tags[0]);
+   await store.issue({hash:'tag-later',email:account.email,accountId:account.accountId,expiresAt:200,requestHash:'r'},100);
+   await store.redeem('tag-later',s('tag-later-session'));
+   expect(await store.ensureTag(account.accountId)).toBe(tags[0]);
+  });
+  it('does not reuse a deleted account number, including when the draw collides with it',async()=>{
+   const draws=[4821,4821,5923];const store=await make(()=>draws.shift()!);
+   const activate=async(email:string)=>{
+    await store.issue({hash:email,email,accountId:null,expiresAt:200,requestHash:'r'},100);
+    return (await store.redeem(email,s(email)))!;
+   };
+   const first=await activate('tag-old@example.com');expect(await store.ensureTag(first.accountId)).toBe(4821);
+   const proof={accountId:first.accountId,sessionHash:first.email,now:()=>100};
+   await store.issueDeletion('tag-delete',proof,200);
+   await deletions(store).delete(proof,'tag-delete',{read:async()=>[],append:async()=>{}});
+   expect(await store.ensureTag(first.accountId)).toBeNull();
+   const second=await activate('tag-old@example.com');expect(await store.ensureTag(second.accountId)).toBe(5923);
+  });
   it('signals first activation once across concurrent grants, retries and later sign-ins',async()=>{
    const store=await make();
    for(const hash of ['g1','g2'])await store.issue({hash,email:'new@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);

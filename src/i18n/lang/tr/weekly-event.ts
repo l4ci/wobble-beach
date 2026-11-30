@@ -16,6 +16,7 @@ export const trWeeklyEvent = {
   "event.remainingMinutes": "{minutes}{minutes||} dakika kaldı",
   "event.bannerDays": "{days}{days||} gün", "event.bannerHours": "{hours} sa", "event.bannerMinutes": "{minutes} dk",
   "event.gravity": "Yerçekimi: {value}×",
+  'event.net': "File yüksekliği: {value}×", 'event.bounce': "Sekme: {value}×", 'event.blob': "Wobble boyutu: {value}×",
   "event.ball": "Top boyutu: {value}×",
   "event.speed": "Hız: {value}×",
   "event.format": "1 set 15'e kadar · 2 puan fark · en fazla 3 vuruş",

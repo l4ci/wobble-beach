@@ -20,14 +20,6 @@ describe('PARTS', () => {
     palette: { line: '#222222', base: '#ff8a3d', shade: '#cc5f1f', patch: '#ffffff' },
   } as unknown as PartFrame;
 
-  // Which parts exist, and that each anchor matches its item slot, is checked against the item records in tests/unit/data/cosmetic-records.test.ts (#1431).
-  it('jedes Accessoire trägt seine ID und einen gültigen Anker', () => {
-    for (const [id, part] of Object.entries(PARTS)) {
-      expect(part.id).toBe(id);
-      expect(['hair', 'head-top', 'eye-line', 'mouth', 'neck', 'body']).toContain(part.anchor);
-    }
-  });
-
   for (const id of Object.keys(PARTS)) {
     it(`${id} zeichnet balanciert und ohne Transparenz`, () => {
       const names: string[] = [];

@@ -19,7 +19,7 @@ import type { MatchResult } from './stats';
  * `ECONOMY_VERSION` when the same finished match can pay differently (rates, streaks, level rewards, settlement). A server ticket pins
  * `CANONICAL_VERSION`; the conformance fixtures in `tests/fixtures/conformance` are recorded under it and fail under any other.
  */
-export const SIM_VERSION = 2;   // 2: a Custom tournament plays by its Custom rules (#1667)
+export const SIM_VERSION = 3;   // 3: net height, ball bounce and wobble size rules (#1691, #1692, #1693)
 export const ECONOMY_VERSION = 1;
 export const CANONICAL_VERSION = `sim-${SIM_VERSION}.economy-${ECONOMY_VERSION}`;
 

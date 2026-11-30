@@ -19,20 +19,24 @@ export interface BlobEnv {
   /** False in Purist mode: ordinary flat colour paint, without material effects or gloss. */
   colorEffects?: boolean;
   palette: Palette; skin: Skin; face: FaceKind;
+  /** Wobble size factor (#1693), 1 by default. */
+  size?: number;
 }
 
 export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: number, env: BlobEnv): void {
-  const { shadow, frame, phase, ball, look, palette, skin } = env;
+  const { shadow, frame, phase, ball, look, palette, skin } = env, k = env.size ?? 1;
   // Schatten
   if (shadow) { const span = shadowSpan(shadow); ctx.fillStyle = 'rgba(0,0,0,.18)';
-  ctx.beginPath(); ctx.ellipse(b.x + span.off, GROUND + 4, 26 * span.scale * (1 - (GROUND - b.y) / 600), 5.5, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.beginPath(); ctx.ellipse(b.x + span.off, GROUND + 4, 26 * k * span.scale * (1 - (GROUND - b.y) / 600), 5.5 * k, 0, 0, Math.PI * 2); ctx.fill(); }
 
   const g = blobGeometry(b.cos, idx, frame);
   const target = phase === 'menu' ? look : ball;
-  const gaze = Math.atan2(target.y - (b.y + g.uy), target.x - b.x);
+  const gaze = Math.atan2(target.y - (b.y + g.uy * k), target.x - b.x);
   const frames = anchorFrames(g, b.x, b.y, idx, palette, gaze, env.face);
   frames['eye-line'].frontEye = frontEyeCenter(skin.eyes);
   const body = { g, shape: skin.headShape, x: b.x, y: b.y };
+  // A sized wobble scales about its foot point, so body, face and every cosmetic follow without knowing the size
+  if (k !== 1) { ctx.save(); ctx.translate(b.x, b.y); ctx.scale(k, k); ctx.translate(-b.x, -b.y); }
   for (const part of skin.parts) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   ctx.save();
   ctx.translate(b.x, b.y);
@@ -69,4 +73,5 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   // Augen schauen zum Ball (im Menü zum Zeiger)
   drawFace(ctx, frames['eye-line'], env.face, idx, skin.eyes, skin.parts.find(p => p.anchor === 'mouth')?.id);
   for (const anchor of PART_ORDER) for (const part of skin.parts) if (part.anchor === anchor) drawPartPass(ctx, part, frames[anchor], 'front', body);
+  if (k !== 1) ctx.restore();
 }

@@ -33,6 +33,7 @@ export function ruleLabels(r: RuleInputs): string[] {
     t('online.rule.custom'), t('online.rule.speed', { n: c.speed }), sets, t('menu.setup.to', { n: effTarget(r) }),
     t(effDeuce(r) ? 'online.rule.leadOn' : 'online.rule.leadOff'),
     t('online.rule.gravity', { n: c.gravity }), t('online.rule.ball', { n: c.ball }), t('online.rule.touches', { n: c.touches >= 99 ? '∞' : c.touches }),
+    ...(['net', 'bounce', 'blob'] as const).filter(k => c[k] !== 1).map(k => t(`online.rule.${k === 'blob' ? 'wobble' : k}`, { n: c[k] })),
   ];
 }
 

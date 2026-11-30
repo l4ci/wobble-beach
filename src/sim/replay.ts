@@ -22,6 +22,7 @@ export function configFromRules(r: ReplayRules, names: [string, string] = ['P1',
     mode: r.mode, level: r.level ?? 1,
     setBreakTicks: R.setBreakTicks(r), targetScore: R.effTarget(r), sets: R.effSets(r), deuce: R.effDeuce(r), gravityK: R.gravK(r),
     ballR: r.ballR ?? R.effBallR(r), maxTouches: r.maxTouches ?? R.effMaxTouches(r),
+    netTop: R.netTop(r), bounceK: R.bounceK(r), blobK: R.blobK(r),
     isBot: [isBot(0), isBot(1)], difficulty: DIFF, names,
   };
 }

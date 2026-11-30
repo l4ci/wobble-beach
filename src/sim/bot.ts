@@ -27,7 +27,8 @@ function rollIdle(bt: BotState, mood: Mood, rng: Rng): boolean {
 }
 
 export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): Control {
-  const d = difficultyOf(cfg), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR;
+  const d = difficultyOf(cfg), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR, k = cfg.blobK;
+  const reach = (BLOB_R_UP * k + BALL_R) / (BLOB_R_UP + BALL_R);   // 1 at the default size: offsets follow the wobble (#1693)
   const sg = idx === 0 ? -1 : 1;              // Seite: -1 = links, +1 = rechts
   const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
   const afterPoint = m.phase === 'point' || m.phase === 'setend';
@@ -46,14 +47,14 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
 
   const onMySide = (x: number) => sg > 0 ? x > NET_X : x < NET_X;
   if (!afterPoint && (m.frame + idx * 3) % d.react === 0) {
-    const p = predict(m, cfg, GROUND - BLOB_UP_Y - BLOB_R_UP - BALL_R + 10);
+    const p = predict(m, cfg, GROUND - BLOB_UP_Y * k - BLOB_R_UP * k - BALL_R + 10);
     const comingToMe = (sg > 0 ? p.x > NET_X + 20 : p.x < NET_X - 20) || (onMySide(ball.x) && ball.vx * sg <= 0 && onMySide(p.x));
     bt.waiting = !comingToMe;
     if (comingToMe) {
       // Auf der netzabgewandten Seite des Balls stehen, damit der Schlag zum Gegner geht
       let off = PLAN_OFF[bt.plan];
       if (Math.abs(p.x - NET_X) < 90) off = 34;   // nah am Netz: steiler drüber
-      bt.target = p.x + sg * off + bt.noise;
+      bt.target = p.x + sg * off * reach + bt.noise;
     } else {
       bt.target = home + bt.wig;
     }
@@ -62,9 +63,9 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   if (Math.abs(dx) > 4) { if (dx < 0) ctl.left = true; else ctl.right = true; }
 
   // Springen, wenn der Ball in Reichweite von oben kommt
-  const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y);
+  const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y * k);
   if (hop && b.onGround && bt.hitCd <= 0) ctl.jump = true;
-  if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 && by < -40 && by > -230 && b.onGround) {
+  if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 && b.onGround) {
     const jp = d.jumpP * Math.max(0.7, Math.min(1.15, 1 - 0.03 * (m.score[idx] - m.score[opp(idx)])));
     if (bt.hitCd <= 0 && rng.next() < jp) { ctl.jump = true; bt.hitCd = 25; }
   }
