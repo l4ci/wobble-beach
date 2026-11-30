@@ -76,6 +76,18 @@ describe('legal pages', () => {
     expect(html).toContain('href="/datenschutz/"');
   });
 
+  it.each(['de', 'en'] as const)('names the random player number and its unlinked retention in %s', lang => {
+    const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
+    const stored = section(5), deleted = section(10);
+    if (lang === 'de') {
+      expect(stored).toContain('zufällig vergebene Spielernummer');
+      expect(deleted).toMatch(/bloße Spielernummer[\s\S]*ohne Verknüpfung[\s\S]*nicht erneut vergeben/);
+    } else {
+      expect(stored).toContain('randomly assigned player number');
+      expect(deleted).toMatch(/bare player number[\s\S]*linked to nothing[\s\S]*so that it is not issued again/);
+    }
+  });
+
   it('name what the game stores in the privacy text', () => {
     for (const lang of ['de', 'en'] as const) {
       const text = LEGAL_PAGES[lang].privacy.source;

@@ -9,12 +9,13 @@ import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { initializeDeletionJournal, readDeletionJournal } from '../src/deletion-journal';
 import { fileDeletionJournal } from '../src/deletion-store';
+import { prepareCloud } from '../src/cloud-startup';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { collection } from './account-saves-contract';
 import { accountColumns, accountRows, leftoverRows, seedEconomyRows, unseededTables } from './deletion-coverage';
 
 // #1512 (plan #1347 T3): every table with an account column either cascades from accounts or is deleted by a line in
-// purge(). The guard seeds a row of the account in every such table, deletes the account through the production path
+// purge(), or unlinks retained number rows. The guard seeds a row of the account in every such table, deletes the account through the production path
 // and counts what is left. A throwaway schema, not a throwaway database (#1493); the journal is a test file of its own.
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 let admin: pg.Pool; let db: pg.Pool; let schema: string; const dirs: string[] = [];
@@ -42,6 +43,7 @@ async function seededAccount() {
     return (await auth.redeem(hash(name + '-link'), { hash: hash(name + '-session'), csrfHash: hash('c'), now, idleMs: 100000, absoluteMs: 200000, requestHash: 'r', retryMs: 60000 }))!;
   };
   const account = await redeem('account', 'p@example.com'); const bystander = await redeem('bystander', 'q@example.com');
+  await db.query('INSERT INTO account_numbers(number,account_id) VALUES(4821,$1)', [account.accountId]);
   const proof: AccountProof = { accountId: account.accountId, sessionHash: hash('account-session'), now: () => now };
   const device = await store.createDevice(hash('device-one')); await store.upsert(device, collection(1));
   await store.accounts.select(proof, device, { local: collection(2), accountRevision: 0, deviceRevision: 1, choice: 'local' }, limits);
@@ -61,10 +63,10 @@ async function deleteAccount(f: Awaited<ReturnType<typeof seededAccount>>): Prom
 }
 
 describe('#1512 deletion coverage guard', () => {
-  it('finds the account columns: all cascade from accounts except accounts.id and the pending row purge() deletes', async () => {
+  it('finds account columns: cascade, the pending row purge() deletes, and retained numbers the FK unlinks', async () => {
     const columns = await accountColumns(db);
     expect(columns.length).toBeGreaterThan(20);
-    expect(columns.filter(c => !c.cascade).map(c => `${c.table}.${c.column}`)).toEqual(['accounts.id', 'pending_account_deletions.account_id']);
+    expect(columns.filter(c => !c.cascade).map(c => `${c.table}.${c.column}`)).toEqual(['account_numbers.account_id', 'accounts.id', 'pending_account_deletions.account_id']);
   });
 
   it('leaves no row of a deleted account in any table with an account column, and keeps the bystander rows', async () => {
@@ -72,6 +74,7 @@ describe('#1512 deletion coverage guard', () => {
     const bystanderBefore = await accountRows(db, f.bystander);
     expect(await deleteAccount(f)).toEqual([]);
     expect(await leftoverRows(db, f.id)).toEqual([]);
+    expect((await db.query('SELECT * FROM account_numbers WHERE number=4821')).rows).toEqual([{ number: 4821, account_id: null }]);
     // Ledger, quest, achievement, held, tournament and purchase rows, results and ending counts: none left.
     expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id IN ('cov-own','cov-seat')")).rows[0].n).toBe(0);
     expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='cov-bystander'")).rows[0].n).toBe(1);
@@ -79,6 +82,21 @@ describe('#1512 deletion coverage guard', () => {
     const expected = new Map([...bystanderBefore].map(([table, n]) => [table, table === 'match_tickets' || table === 'pair_endings' ? n - 1 : n]));
     expect(await accountRows(db, f.bystander)).toEqual(expected);
     expect(await readDeletionJournal(f.path)).toEqual([{ accountId: f.id, deviceHashes: [hash('device-one')] }]);
+  });
+
+  it('journal replay retains the bare number and unlinks its account, also when replayed again', async () => {
+    const f = await seededAccount();
+    await expect(f.store.deletions.delete(f.proof, hash('delete-token'), fileDeletionJournal(f.path), {
+      beforePurge: async () => { throw new Error('crash after journal fsync'); },
+    })).rejects.toThrow('deletion requires reconciliation');
+    expect((await db.query('SELECT * FROM account_numbers WHERE number=4821')).rows).toEqual([{ number: 4821, account_id: f.id }]);
+    expect(await prepareCloud(pgStore(db), f.path)).toBe(true);
+    expect(await leftoverRows(db, f.id)).toEqual([]);
+    expect((await db.query('SELECT * FROM account_numbers WHERE number=4821')).rows).toEqual([{ number: 4821, account_id: null }]);
+    expect(await prepareCloud(pgStore(db), f.path)).toBe(true);
+    expect((await db.query('SELECT * FROM account_numbers WHERE number=4821')).rows).toEqual([{ number: 4821, account_id: null }]);
+    const intent = { accountId: f.id, deviceHashes: [hash('device-one')] };
+    expect(await readDeletionJournal(f.path)).toEqual([intent]);
   });
 
   it('is red on a probe table with an account column but neither a cascade nor a line in purge()', async () => {

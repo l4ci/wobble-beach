@@ -81,7 +81,7 @@ function sessionOf(value: unknown, onRegistered?: () => void): AccountSession {
   if (value.firstActivation === true) {
     try { onRegistered?.(); } catch { /* Telemetry never fails a sign-in. */ }
   }
-  return { accountId: value.accountId, isAdmin: value.isAdmin, email: typeof value.email === 'string' && value.email ? value.email : undefined, csrfToken: value.csrfToken, previousVisit: value.previousVisit };
+  return { accountId: value.accountId, isAdmin: value.isAdmin, email: typeof value.email === 'string' && value.email ? value.email : undefined, csrfToken: value.csrfToken, previousVisit: value.previousVisit, tag: value.tag };
 }
 
 /** Identity only: this service has no repository or device-token dependency. */

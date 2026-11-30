@@ -1,3 +1,4 @@
+import { memoryAccountNumbers, type TagDraw } from './account-numbers';
 import type { AdminStats } from '@wobble/shared';
 import { adminAccountPage, compareAdminAccounts, type AdminAccountCursor } from './admin-accounts';
 import type { AdminAccounts } from '@wobble/shared';
@@ -32,6 +33,8 @@ export const LAST_ONLINE_WRITE_MS=5*60_000;
 /** What the server keeps of an account's use. `previousVisit` is `null` until a second visit begins. */
 export interface Activity { lastOnline:number; previousVisit:number|null }
 export interface AuthStore {
+ /** Assigns a fixed number to an activated account only; null when missing or inactive. */
+ ensureTag(accountId:string):Promise<number|null>;
  accountsPage(cursor:AdminAccountCursor|null):Promise<Omit<AdminAccounts,'asOf'>>;
  stats(now:number):Promise<AdminStats['accounts']>;
  /** Activations per UTC day of the admin series up to `now`; days without one and unknown creation dates are absent. */
@@ -54,7 +57,8 @@ export interface AuthStore {
  issueDeletion(hash:string,proof:AccountProof,expiresAt:number):Promise<string|null>;
 }
 /** `deviceCount`: the linked devices of an account, as the memory doc store counts them (`memoryStore().admin.linkedDevices`). */
-export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0):AuthStore {
+export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0,drawTag?:TagDraw):AuthStore {
+ const numbers=memoryAccountNumbers(drawTag);
  const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number;codeAttempts:number}>();const activated=new Set<string>();const createdAt=new Map<string,number>();
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
  const deletionGrants=new Map<string,{accountId:string;sessionHash:string;epoch:number;expiresAt:number}>();
@@ -75,6 +79,7 @@ export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0):Au
   for(const [k,s] of sessions)if(s.accountId===id)sessions.delete(k);
   for(const [k,r] of redeemed)if(r.accountId===id)redeemed.delete(k);
   for(const [k,g] of deletionGrants)if(g.accountId===id)deletionGrants.delete(k);
+  numbers.retire(id);
   if(email!==undefined)accounts.delete(email);epochs.delete(id);activated.delete(id);createdAt.delete(id);lastOnline.delete(id);previousVisit.delete(id);fenced.delete(id);
  }
  const memoryDeletion:MemoryDeletionAuth={
@@ -90,6 +95,7 @@ export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0):Au
  };
  return {
   memoryDeletion,isSessionLive:live,
+  async ensureTag(id){if(pending)await pending;return !fenced.has(id)&&accountOf(id)?numbers.ensure(id):null;},
   async accountsPage(cursor){
    if(pending)await pending;
    const rows=[...activated].filter(id=>!fenced.has(id)).map(accountId=>({accountId,lastOnlineAt:lastOnline.has(accountId)?new Date(lastOnline.get(accountId)!).toISOString():null}));

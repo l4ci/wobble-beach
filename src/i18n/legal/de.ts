@@ -86,13 +86,14 @@ Ein Konto ist freiwillig. Wenn du eines anlegst, speichere ich:
 
 - deine E-Mail-Adresse,
 - eine interne Konto-ID und die Rolle des Kontos,
+- eine zufällig vergebene Spielernummer, die sich auch bei einem Namenswechsel nicht ändert,
 - Metadaten zu Anmeldelinks und Sitzungen,
 - den Zeitpunkt deiner letzten Nutzung und den des Besuchs davor,
 - den mit dem Konto synchronisierten Spielstand und deine Sammlung,
 - je Profil die Spielwährung auf dem Server: Kontostand, Buchungen, Käufe mit Spielwährung und den Stand deiner Quests,
 - deine Partieergebnisse und deine Wertung.
 
-All diese Daten werden mit dem Konto gelöscht.
+Diese Daten werden mit dem Konto gelöscht; die Spielernummer bleibt ohne Verbindung zum Konto erhalten (Abschnitt 10).
 
 Zur Anmeldung schicke ich dir eine E-Mail mit einem Link und einem Code. Beide gelten 15 Minuten und nur einmal. Die E-Mail-Adresse nutze ich nur für die Anmeldung und für Nachrichten, die dein Konto betreffen. Einen Newsletter gibt es nicht.
 
@@ -136,6 +137,8 @@ Bist du angemeldet, speichert der Server außerdem bis zu 20 Wiederholungen in d
 ## 10. Konto löschen
 
 Du kannst dein Konto im Spiel selbst löschen. Dafür bestätigst du die Löschung über einen frischen Anmeldelink. Gelöscht werden das Konto, alle Sitzungen, offene Anmeldelinks und die verknüpften Spieldaten. Die Wiederholungen in deinem Konto werden mit gelöscht. Ein geteilter Link hängt an keinem Konto. Er bleibt bis zum Ende seiner 30 Tage abrufbar, auch nach der Kontolöschung. Auf Anfrage entferne ich ihn früher. Ich führe ein Löschprotokoll, damit eine eingespielte Sicherung gelöschte Konten nicht wiederherstellt. Es enthält die interne Konto-ID und Hashwerte der Geräteschlüssel, keine E-Mail-Adresse und keine Spieldaten. Außerdem behält die Datenbank ohne Frist die Hashwerte gesperrter Geräteschlüssel, damit ein gelöschtes Gerät nicht zurückkommt. Auch darin stehen keine E-Mail-Adresse und keine Spieldaten.
+
+Nach der Löschung bleibt die bloße Spielernummer ohne Verknüpfung zu einem Konto oder anderen Daten ohne Frist in der Datenbank, damit sie nicht erneut vergeben wird.
 
 ## 11. Empfänger
 

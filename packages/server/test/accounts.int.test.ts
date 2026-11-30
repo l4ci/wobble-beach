@@ -9,7 +9,7 @@ const schemas=throwawaySchemas();
 let pool:pg.Pool;
 beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
 afterAll(async()=>{await pool.end();});
-authStoreContract('postgres',async()=>{await pool.query('TRUNCATE accounts CASCADE');return pgAuthStore(pool);},()=>pgStore(pool).deletions);
+authStoreContract('postgres',async draw=>{await pool.query('TRUNCATE accounts CASCADE');return pgAuthStore(pool,{drawTag:draw});},()=>pgStore(pool).deletions);
 describe('223 additive ownership and token lifecycle',()=>{
  it('invalidates ownerless grants when upgrading an old SQL backup while preserving activated account roles',async()=>{
   // A throwaway schema (throwaway-schema.ts): migrate() and the stores see nothing of the suite's own tables.
