@@ -1,7 +1,7 @@
 import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups.ts';
 export { ICON_GLYPH_GROUPS };
 import { COSMETICS, recordItemIds, type CosmeticRecord } from '../../src/data/cosmetic-records.ts';
-import { COSMETIC_SETS } from '../../src/data/cosmetic-sets.ts';
+import { COSMETIC_SETS, SET_CATEGORIES } from '../../src/data/cosmetic-sets.ts';
 import { MILESTONE_ITEMS } from '../../src/data/level-rewards.ts';
 import { NEWS, newestFirst } from '../../src/data/news.ts';
 import type { Obligation } from './types';
@@ -462,6 +462,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}shop.ts`, 'control:button#shop-buy@2', 'set buy button in the footer', ['set-selected', 'set-bought', 'set-too-expensive', 'set-buy-pending'], ['shop-sets', 'shop-sets-too-expensive', 'shop-sets-buy-pending']),
   // Every set renders through the one set card; the December case shows the winter and permanent sets (#1686).
   ...COSMETIC_SETS.map(({ id }) => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set', ['set-cards', 'set-price'], ['shop-sets'])),
+  // #1734: every category has a heading in the December case, where a set of each is on sale.
+  ...SET_CATEGORIES.map(id => at('src/data/cosmetic-sets.ts', `registry:SET_CATEGORIES.${id}`, 'set category heading', ['set-categories'], ['shop-sets'])),
 
   // --- Registries: one state per member in the registry case ---
   at('src/data/colors.ts', 'state:Palette.material.gold', 'body material', ['Gold', 'Gold-purist'], ['canvas-gold']),
@@ -549,7 +551,7 @@ export const obligations: readonly Obligation[] = [
   ...['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'].map(flag => at('src/ui/text-keys.ts', `registry:FX_FLAG_ORDER.${flag}`, flag === 'gimmicks' || flag === 'fps' ? 'settings effect switch' : 'settings graphics chip', ['tab-display'], ['settings-default'])),
   ...['bot', 'quick', 'host'].map(action => at('src/ui/text-keys.ts', `registry:EVENT_ACTIONS.${action}`, 'weekly event start button', ['supported'], ['weekly-event-supported'])),
   at('src/ui/text-keys.ts', 'registry:EVENT_ACTIONS.retry', 'weekly event start button', ['unsupported'], ['weekly-event-unsupported']),
-  ...['rarity', 'season', 'cosmeticSet', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'setupSpeed', 'fxFlag', '*computed', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']
+  ...['rarity', 'season', 'cosmeticSet', 'setCategory', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'setupSpeed', 'fxFlag', '*computed', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']
     .map(name => exclusion(`src/ui/text-keys.ts#registry:TEXT_KEY_FAMILIES.${name}`, 'Test-only list of runtime-built text key families read by tests/unit/i18n/dynamic-keys.test.ts; it renders nothing, and each key is shown by the case of the screen that calls its builder.')),
   // Wardrobe Sets tab (#1282): the chip, the set card and its Wear set button.
   at(`${U}inventory.ts`, 'control:button[data-part=set: ]', 'wear set button (#1282)', ['set-worn'], ['wardrobe-sets']),

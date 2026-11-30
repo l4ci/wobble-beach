@@ -4,7 +4,7 @@ import { setLang } from '../../../src/i18n';
 import type { Profile } from '../../../src/config/types';
 import { newProfileStats } from '../../../src/profile/model';
 import type { InventoryFacts, InventoryLabels } from '../../../src/ui/contracts/inventory';
-import { inventoryPreviewSkin, inventoryView, wardrobeSets } from '../../../src/ui/screens/inventory-model';
+import { inventoryPreviewSkin, inventoryView, wardrobeSetSections, wardrobeSets } from '../../../src/ui/screens/inventory-model';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 
 const labels: InventoryLabels = {
@@ -149,5 +149,16 @@ describe('wardrobeSets (#1282)', () => {
   it('calls a set worn once every owned part is worn, even when parts are missing', () => {
     const [santa] = wardrobeSets({ skin: { id: 'bumps', parts: ['santahat', 'santabeard'] }, inventory: ['bumps', 'santahat', 'santabeard'] }, COSMETIC_SETS);
     expect(santa).toMatchObject({ id: 'santa', worn: true, complete: false });
+  });
+});
+
+describe('wardrobeSetSections (#1734)', () => {
+  const p = { skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'knighthelmet', 'santahat', 'chefhat', 'apron', 'earmuffs'] };
+  const shape = (seasons: Parameters<typeof wardrobeSetSections>[2]) => wardrobeSetSections(p, COSMETIC_SETS, seasons).map(s => [s.category, s.entries.map(w => w.id)]);
+  it('groups the owned sets by the shop categories, Holidays in its fixed place out of season', () => {
+    expect(shape([])).toEqual([['jobs', ['chef']], ['heroes', ['knight']], ['sport', ['ski']], ['holidays', ['santa']]]);
+  });
+  it('puts Holidays first while its season is active, as the shop does', () => {
+    expect(shape(['winter'])[0]).toEqual(['holidays', ['santa']]);
   });
 });

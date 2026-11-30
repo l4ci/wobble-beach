@@ -387,7 +387,7 @@ const featuredOwnership = [
 ];
 interface ShopCaseOptions { /** The server owns the profile's economy (#1346 slice 4): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopCat | 'seasonal' | 'sets'; gold?: number;
   /** Catalogue cut at this release: Featured then lists that release, a fixed long sample whose states need variants (#1729). */
-  featuredUpTo?: string; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[]; ownAll?: boolean } }
+  featuredUpTo?: string; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[]; ownAll?: boolean; /** Only these sets in the port (#1734 one-category sample). */ only?: readonly string[] } }
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
 const setOffers = new Map<string, { price: number; fullPrice: number }>();
 async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, options: ShopCaseOptions = {}): Promise<void> {
@@ -411,7 +411,7 @@ async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopM
     query: { itemSeasons: () => seasons, itemSeasonRemaining: () => SHOP_REMAINING_MS, blobColor: i => model.ctx.query.blobColor(i) },
     ...catalog ? { catalog } : {},
     // The sets port calls the real buySet on the fixture profile (#1282); the game passes app/profile-service.ts `buySet` through UiContext.sets.
-    ...options.sets ? { sets: { list: COSMETIC_SETS, buySet(id: string) {
+    ...options.sets ? { sets: { list: options.sets.only ? COSMETIC_SETS.filter(s => options.sets!.only!.includes(s.id)) : COSMETIC_SETS, buySet(id: string) {
       const set = cosmeticSetById(id), stats = model.ctx.session.stats[p.id];
       if (!set || setBuyStatus(p, stats, set, seasons).kind !== 'buyable') return false;
       buySet(p, stats, id, seasons); fixture.emit({ name: 'profile.buySet', value: id }); return true;
@@ -573,8 +573,25 @@ const shopSets: LibraryCase[] = [
       { state: 'set-bought', selector: `${setCard('elf')}.complete .shop-set-done`, text: () => t('screens.shop.owned'), act: () => { click(setCard('elf')); click('#shop-buy[data-buy-set="elf"]'); } },
       { state: 'set-bought', selector: `${setCard('elf')} .shop-set-mark`, absent: `${setCard('elf')} .shop-price, #shop-foot:not([hidden])` },
       { state: 'set-bought', selector: '#shop-gold', text: () => String(500 - setOffers.get('elf')!.price) },
+      // #1734: one heading per category in the fixed order, Holidays first while winter runs; a jump chip per category.
+      { state: 'set-categories', selector: '#shop-grid > h2.shop-sec:first-child#shop-setsec-holidays', text: () => t('screens.setCategory.holidays') },
+      { state: 'set-categories', selector: '#shop-setsec-holidays ~ #shop-setsec-jobs ~ #shop-setsec-heroes', text: () => t('screens.setCategory.heroes') },
+      { state: 'set-categories', selector: '#shop-setsec-holidays + .shop-set[data-part="set:santa"]' },
+      { state: 'set-jump', selector: '#shop-setcats:not([hidden]) [data-chip="holidays"]:first-child', text: () => t('screens.setCategory.holidays') },
+      { state: 'set-jump', selector: '#shop-setcats [data-chip="style"].on[aria-selected="true"]', text: () => t('screens.setCategory.style'), act: () => click('#shop-setcats [data-chip="style"]') },
+      { state: 'set-season-mark', selector: `${setCard('ski')} .shop-season`, text: () => t('screens.shop.season.winter'), absent: `${setCard('santa')} .shop-season, ${setCard('knight')} .shop-season` },
     ],
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { own: ['santabeard'] } }),
+  },
+  {
+    ...setsMeta, ...decl('shop-sets-one-category'), title: 'Shop · Sets tab · one category on offer',
+    description: `Only the Santa and Elf sets are in the port: the view shows the Holidays heading and no jump row, since one category needs no control (#1734). ${NOTE}`,
+
+    expectations: [
+      { state: 'set-one-category', selector: '#shop-grid > h2.shop-sec#shop-setsec-holidays', text: () => t('screens.setCategory.holidays'), absent: '#shop-setcats:not([hidden]), #shop-setcats .chip' },
+      { state: 'set-one-category', selector: setCard('elf'), text: () => t('screens.cosmeticSet.elf') },
+    ],
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { only: ['santa', 'elf'] } }),
   },
   {
     ...setsMeta, ...decl('shop-sets-complete'), title: 'Shop · Sets tab · one set complete',
@@ -768,6 +785,10 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'set-complete-mark', selector: invSet('elf', '.complete .inv-set-done'), text: () => t('screens.inv.setComplete'), absent: invSet('santa', ' .inv-set-done') },
       { state: 'set-worn', selector: invSet('santa', '.on .inv-check'), absent: invSet('elf', '.on'), act: () => click(`${invSet('santa')} button[data-wear-set="santa"]`) },
       { state: 'set-worn', selector: `${invSet('santa')} button.inv-set-wear`, text: () => t('screens.inv.wearSet') },
+      // #1734: the shop's categories, one heading per category with an owned set.
+      { state: 'wardrobe-set-sections', selector: '#inv-grid > h2.shop-sec#inv-setsec-holidays', text: () => t('screens.setCategory.holidays') },
+      { state: 'wardrobe-set-sections', selector: '#inv-setsec-holidays + .inv-set[data-set="santa"]' },
+      { state: 'wardrobe-set-sections', selector: '#inv-grid > h2.shop-sec#inv-setsec-beach', text: () => t('screens.setCategory.beach') },
     ],
     mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'elfhat', 'elfoutfit']),
   },

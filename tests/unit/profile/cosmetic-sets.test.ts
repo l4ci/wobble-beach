@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itemById, type Item } from '../../../src/data/items';
 import { SEASON_IDS, activeSeasons } from '../../../src/data/seasons';
 import { COSMETIC_SETS, cosmeticSetById, completeSets } from '../../../src/data/cosmetic-sets';
-import { setOffer, setPrice } from '../../../src/profile/cosmetic-sets';
+import { setOffer, setPrice, setSeason, setSections } from '../../../src/profile/cosmetic-sets';
 import { buy, buySet, buyStatus, setBuyStatus } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
@@ -48,7 +48,7 @@ describe('setOffer', () => {
 
   it('a level reward in a set is never offered', () => {
     const catalog: Item[] = [{ id: 'a', slot: 'head-top', part: 'a', price: 0, level: 5 }, { id: 'b', slot: 'body', part: 'b', price: 100 }];
-    expect(setOffer([], { id: 't', items: ['a', 'b'] }, [], catalog).offered).toBe(false);
+    expect(setOffer([], { id: 't', category: 'style', items: ['a', 'b'] }, [], catalog).offered).toBe(false);
   });
 });
 
@@ -115,5 +115,21 @@ describe('a set names one colour', () => {
     expect(setOffer([], cosmeticSetById('snowman')!, july).offered).toBe(false);
     expect(setOffer([], cosmeticSetById('snowman')!, winter).offered).toBe(true);   // a permanent part does not make it permanent
     expect(setOffer([], cosmeticSetById('halloweenghost')!, winter).offered).toBe(false);
+  });
+});
+
+// #1734: the Sets view by category.
+describe('setSections', () => {
+  const sets = ['knight', 'santa', 'chef', 'ski', 'elf'].map(id => cosmeticSetById(id)!);
+  const ids = (sections: ReturnType<typeof setSections<typeof sets[number]>>) => sections.map(s => [s.category, s.entries.map(e => e.id)]);
+
+  it('groups in the fixed category order, keeps list order inside a category and drops empty categories', () => {
+    expect(ids(setSections(sets, s => s, july))).toEqual([['jobs', ['chef']], ['heroes', ['knight']], ['sport', ['ski']], ['holidays', ['santa', 'elf']]]);
+  });
+  it('puts Holidays first while one of its sets is in season', () => {
+    expect(ids(setSections(sets, s => s, winter))[0]).toEqual(['holidays', ['santa', 'elf']]);
+  });
+  it('names the season of a seasonal set, none for a permanent one', () => {
+    expect([setSeason(santa), setSeason(cosmeticSetById('ski')!), setSeason(cosmeticSetById('knight')!)]).toEqual(['winter', 'winter', undefined]);
   });
 });

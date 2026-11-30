@@ -73,6 +73,9 @@
   .shop-more{font-size:11px;font-weight:700;color:var(--text-hint);font-variant-numeric:tabular-nums}
   .shop-sec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
   .shop-sec:first-child{margin-top:0}
+  /* #1734: the Sets view's jump row stays under the tabs while the sections scroll; text chips without icons. */
+  .shop-setcats{position:sticky;top:0;z-index:1;background:var(--panel-shade)}
+  .shop-setcats .chip .ci:empty{display:none}
   .shop-empty{grid-column:1/-1;margin:24px 0;text-align:center;font-weight:800;font-size:1.1rem;color:var(--text-hint)}
   /* Set cards (#1282): one full-width card per set; parts side by side, owned parts carry a check mark. */
   .shopitem.shop-set{grid-column:1/-1;gap:4px}

@@ -8,7 +8,7 @@ import { slotsInCategory, type CosmeticCategory } from '../../profile/categories
 import { footAction } from '../item-foot-model';
 import { buyStatus, type BuyStatus } from '../../profile/shop';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
-import { setOffer } from '../../profile/cosmetic-sets';
+import { setOffer, setSections, type SetSection } from '../../profile/cosmetic-sets';
 import type { BuyBar, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, TapTarget, Tile, WardrobeSet } from '../contracts/inventory';
 
 const RANDOM_PART = 'random';
@@ -89,6 +89,12 @@ export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory'>, sets: reado
     });
     return { id: o.set.id, parts, complete: o.complete, worn: parts.every(part => !part.owned || part.worn) };
   });
+}
+
+/** The wardrobe's Sets tab by the shop's categories (#1734): same order, Holidays first while one of its sets is in season. */
+export function wardrobeSetSections(p: Pick<Profile, 'skin' | 'inventory'>, sets: readonly CosmeticSet[], seasons: readonly SeasonId[] = []): SetSection<WardrobeSet>[] {
+  const byId = new Map(sets.map(set => [set.id, set]));
+  return setSections(wardrobeSets(p, sets), w => byId.get(w.id)!, seasons);
 }
 
 /** Ownership as the tiles see it: free colours need no inventory entry. */

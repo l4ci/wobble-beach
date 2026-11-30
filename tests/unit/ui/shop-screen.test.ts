@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { focusCandidates, itemLabel, mountShop, type ShopPorts } from '../../../src/ui/screens/shop';
-import { SHOP_CATEGORIES, buySet, featuredShop, setBuyStatus, shopCategoryItems, shopGroups } from '../../../src/profile/shop';
+import { SHOP_CATEGORIES, buySet, featuredShop, setBuyStatus, setsShop, shopCategoryItems, shopGroups } from '../../../src/profile/shop';
 import { stubDom } from '../../support/dom-stub';
 import { activeSeasons } from '../../../src/data/seasons';
-import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
-import { setOffer } from '../../../src/profile/cosmetic-sets';
+import { COSMETIC_SETS, cosmeticSetById, type CosmeticSet } from '../../../src/data/cosmetic-sets';
+import { setOffer, setSections } from '../../../src/profile/cosmetic-sets';
 
 vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await importOriginal<object>()), ballThumb: () => 'thumb' }));
 afterEach(() => vi.unstubAllGlobals());
@@ -246,7 +246,7 @@ it('after the very last purchase, focus moves to the back button', () => {
 
 describe('Sets tab (#1282)', () => {
   const winter = activeSeasons(2026, 12, 1);
-  function mountSets(inventory: string[], gold = 1000, withPort = true) {
+  function mountSets(inventory: string[], gold = 1000, withPort = true, list: readonly CosmeticSet[] = COSMETIC_SETS) {
     const d = stubDom(), profile = owning(...inventory), stats = { gold } as { gold: number };
     // Like the game action: a status check first, so a disabled purchase changes nothing.
     const buySetPort = vi.fn((id: string) => {
@@ -254,7 +254,7 @@ describe('Sets tab (#1282)', () => {
       buySet(profile, stats as never, id, winter); return true;
     });
     const ctx: ShopPorts = { router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn(() => true) }, session: { profile, stats: { p1: stats as never } },
-      query: { itemSeasons: () => winter }, ...withPort ? { sets: { list: COSMETIC_SETS, buySet: buySetPort } } : {} };
+      query: { itemSeasons: () => winter }, ...withPort ? { sets: { list, buySet: buySetPort } } : {} };
     return { d, profile, stats, buySetPort, screen: mountShop(d.root, ctx) };
   }
   const buySetClick = (m: { d: ReturnType<typeof stubDom> }, id: string) => m.d.get('shop-foot').fire('click', { target: { closest: () => ({ dataset: { buySet: id } }) } });
@@ -286,6 +286,34 @@ describe('Sets tab (#1282)', () => {
     expect(m.d.get('shop-foot').hidden).toBe(true);
     expect(m.d.get('shop-grid').innerHTML).toMatch(/<div class="shopitem shop-set complete" data-part="set:elf">/);
     expect(m.d.get('shop-grid').innerHTML).not.toMatch(/<button[^>]*data-part="set:elf"/);
+  });
+
+  // #1734: sections by category; a jump row reaches each one without scrolling through the others.
+  const headings = (m: { d: ReturnType<typeof stubDom> }) => [...m.d.get('shop-grid').innerHTML.matchAll(/<h2 class="shop-sec" id="shop-setsec-([^"]+)"/g)].map(x => x[1]);
+  const jumps = (m: { d: ReturnType<typeof stubDom> }) => [...m.d.get('shop-setcats').innerHTML.matchAll(/data-chip="([^"]+)"/g)].map(x => x[1]);
+  it('shows the sets under one heading per category, Holidays first in winter, with a jump chip per category', () => {
+    const m = mountSets([]); m.screen.open('sets');
+    const expected = setSections(setsShop([], winter, COSMETIC_SETS), o => o.set, winter).map(s => s.category);
+    expect(expected.length).toBeGreaterThan(1);
+    expect(headings(m)).toEqual(expected);
+    expect(expected[0]).toBe('holidays');
+    expect(jumps(m)).toEqual(expected);
+    expect(m.d.get('shop-setcats').hidden).toBe(false);
+  });
+  it('a seasonal set outside Holidays carries its season mark', () => {
+    const m = mountSets([]); m.screen.open('sets');
+    expect(m.d.get('shop-grid').innerHTML).toMatch(/data-part="set:ski"[^]*?<small class="shop-season">[^<]+<\/small>[^]*?<\/button>/);
+    expect(m.d.get('shop-grid').innerHTML).not.toMatch(/data-part="set:knight"(?:(?!<\/button>)[^])*shop-season/);
+  });
+  it('one category on offer: its heading, no jump row', () => {
+    const m = mountSets([], 1000, true, [cosmeticSetById('santa')!, cosmeticSetById('elf')!]); m.screen.open('sets');
+    expect(headings(m)).toEqual(['holidays']);
+    expect(m.d.get('shop-setcats').hidden).toBe(true);
+    expect(jumps(m)).toEqual([]);
+  });
+  it('other tabs hide the jump row', () => {
+    const m = mountSets([]); m.screen.open('sets'); m.screen.open('ball');
+    expect(m.d.get('shop-setcats').hidden).toBe(true);
   });
 
   it('too little gold: the footer warns and disables the button with the missing amount', () => {

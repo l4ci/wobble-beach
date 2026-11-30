@@ -3,50 +3,58 @@
  * buying it buys the missing parts, so ownership, save and sync stay per item. "Cosmetic set" in code, because
  * "set" already means a volleyball set; the visible label is `screens.cosmeticSet.<id>`.
  */
-export interface CosmeticSet { id: string; items: readonly string[] }
+/**
+ * The categories of the Sets view (#1734), in their fixed display order. Holidays moves to the front while one of its sets is in
+ * season (`setSections`); seasonal sets outside Holidays (Ski, Penguin, Halloween ghost) keep their theme and show a season mark.
+ */
+export const SET_CATEGORIES = ['beach', 'jobs', 'heroes', 'animals', 'spooky', 'sport', 'style', 'holidays'] as const;
+export type SetCategory = typeof SET_CATEGORIES[number];
+
+/** `category` is required: a set without one does not compile (#1734). */
+export interface CosmeticSet { id: string; category: SetCategory; items: readonly string[] }
 
 export const COSMETIC_SETS: readonly CosmeticSet[] = [
-  { id: 'santa', items: ['santahat', 'santabeard', 'santaoutfit'] },
-  { id: 'elf', items: ['elfhat', 'elfoutfit'] },
+  { id: 'santa', category: 'holidays', items: ['santahat', 'santabeard', 'santaoutfit'] },
+  { id: 'elf', category: 'holidays', items: ['elfhat', 'elfoutfit'] },
   // #1686: sets from items already in the catalogue. Permanent first, then seasonal: a set with one seasonal part sells only in
   // that season, and holds seasonal parts of one season only. An item belongs to one set, in one colour: `cap:rot` is the red cap.
-  { id: 'knight', items: ['knighthelmet', 'knightarmor'] },
-  { id: 'robinhood', items: ['robinhoodhat', 'robinhoodtunic'] },
-  { id: 'gentleman', items: ['tophat', 'blacksuit', 'bowtie'] },
-  { id: 'cowboy', items: ['cowboyhat', 'cowboyvest'] },
-  { id: 'viking', items: ['vikinghelmet', 'furvest'] },
-  { id: 'olddiver', items: ['divinghelmet', 'divingsuit'] },
-  { id: 'chef', items: ['chefhat', 'apron'] },
-  { id: 'lifeguard', items: ['cap:rot', 'lifeguardswimsuit', 'whistle'] },
-  { id: 'ninja', items: ['headband', 'ninjasuit'] },
-  { id: 'detective', items: ['deerstalker', 'checkedcoat', 'pipe'] },
-  { id: 'pharaoh', items: ['nemes', 'goldcollar'] },
-  { id: 'firefighter', items: ['firehelmet', 'firejacket'] },
-  { id: 'doctor', items: ['headmirror', 'whitecoat', 'stethoscope'] },
-  { id: 'samurai', items: ['kabuto', 'samuraiarmor'] },
-  { id: 'mummy', items: ['mummywrap', 'mummybody'] },
-  { id: 'pilot', items: ['aviatorcap', 'whitescarf'] },
-  { id: 'roman', items: ['laurelwreath', 'toga'] },
-  { id: 'bee', items: ['beeantennae', 'beebody'] },
-  { id: 'pirate', items: ['pirate', 'eyepatch', 'piratebelt'] },
-  { id: 'vampire', items: ['vampirecape', 'fangs'] },
-  { id: 'snorkeller', items: ['divingmask', 'snorkel', 'wetsuit'] },
-  { id: 'hawaii', items: ['pineapplehat', 'lei', 'hawaiishirt'] },
-  { id: 'champion', items: ['visor', 'goldmedal', 'volleyballjersey'] },
+  { id: 'knight', category: 'heroes', items: ['knighthelmet', 'knightarmor'] },
+  { id: 'robinhood', category: 'heroes', items: ['robinhoodhat', 'robinhoodtunic'] },
+  { id: 'gentleman', category: 'style', items: ['tophat', 'blacksuit', 'bowtie'] },
+  { id: 'cowboy', category: 'heroes', items: ['cowboyhat', 'cowboyvest'] },
+  { id: 'viking', category: 'heroes', items: ['vikinghelmet', 'furvest'] },
+  { id: 'olddiver', category: 'beach', items: ['divinghelmet', 'divingsuit'] },
+  { id: 'chef', category: 'jobs', items: ['chefhat', 'apron'] },
+  { id: 'lifeguard', category: 'jobs', items: ['cap:rot', 'lifeguardswimsuit', 'whistle'] },
+  { id: 'ninja', category: 'heroes', items: ['headband', 'ninjasuit'] },
+  { id: 'detective', category: 'jobs', items: ['deerstalker', 'checkedcoat', 'pipe'] },
+  { id: 'pharaoh', category: 'heroes', items: ['nemes', 'goldcollar'] },
+  { id: 'firefighter', category: 'jobs', items: ['firehelmet', 'firejacket'] },
+  { id: 'doctor', category: 'jobs', items: ['headmirror', 'whitecoat', 'stethoscope'] },
+  { id: 'samurai', category: 'heroes', items: ['kabuto', 'samuraiarmor'] },
+  { id: 'mummy', category: 'spooky', items: ['mummywrap', 'mummybody'] },
+  { id: 'pilot', category: 'jobs', items: ['aviatorcap', 'whitescarf'] },
+  { id: 'roman', category: 'heroes', items: ['laurelwreath', 'toga'] },
+  { id: 'bee', category: 'animals', items: ['beeantennae', 'beebody'] },
+  { id: 'pirate', category: 'heroes', items: ['pirate', 'eyepatch', 'piratebelt'] },
+  { id: 'vampire', category: 'spooky', items: ['vampirecape', 'fangs'] },
+  { id: 'snorkeller', category: 'beach', items: ['divingmask', 'snorkel', 'wetsuit'] },
+  { id: 'hawaii', category: 'beach', items: ['pineapplehat', 'lei', 'hawaiishirt'] },
+  { id: 'champion', category: 'sport', items: ['visor', 'goldmedal', 'volleyballjersey'] },
   // #1742: the six sets of the #1686 scope comment, each item in its default colour.
-  { id: 'ballerina', items: ['bun', 'tutu'] },
-  { id: 'rockstar', items: ['pompadour', 'starglasses', 'jumpsuit'] },
-  { id: 'nerd', items: ['combover', 'nerdglasses', 'necktie'] },
-  { id: 'rapper', items: ['sunglasses', 'goldchain', 'tracksuit'] },
-  { id: 'tourist', items: ['camera', 'heartglasses', 'stripedswimsuit'] },
-  { id: 'leprechaun', items: ['leprechaunhat', 'leprechaunsuit'] },
-  { id: 'easterbunny', items: ['bunnyears', 'bunnynose', 'eastereggcostume'] },
-  { id: 'halloweenghost', items: ['witchhat', 'ghostsheet'] },
-  { id: 'snowman', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
-  { id: 'ski', items: ['earmuffs', 'skigoggles', 'skisuit'] },
-  { id: 'penguin', items: ['penguincostume', 'scarf'] },
-  // #1729: beach sets of new items; permanent, the category "Beach" (#1734) groups them later.
-  { id: 'shark', items: ['sharkhood', 'sharkbody'] },
+  { id: 'ballerina', category: 'style', items: ['bun', 'tutu'] },
+  { id: 'rockstar', category: 'style', items: ['pompadour', 'starglasses', 'jumpsuit'] },
+  { id: 'nerd', category: 'style', items: ['combover', 'nerdglasses', 'necktie'] },
+  { id: 'rapper', category: 'style', items: ['sunglasses', 'goldchain', 'tracksuit'] },
+  { id: 'tourist', category: 'beach', items: ['camera', 'heartglasses', 'stripedswimsuit'] },
+  { id: 'leprechaun', category: 'holidays', items: ['leprechaunhat', 'leprechaunsuit'] },
+  { id: 'easterbunny', category: 'holidays', items: ['bunnyears', 'bunnynose', 'eastereggcostume'] },
+  { id: 'halloweenghost', category: 'spooky', items: ['witchhat', 'ghostsheet'] },
+  { id: 'snowman', category: 'holidays', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
+  { id: 'ski', category: 'sport', items: ['earmuffs', 'skigoggles', 'skisuit'] },
+  { id: 'penguin', category: 'animals', items: ['penguincostume', 'scarf'] },
+  // #1729: beach sets of new items; permanent. Shark and Seagull are beach animals and sit in Animals (#1734 ruling).
+  { id: 'shark', category: 'animals', items: ['sharkhood', 'sharkbody'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */
