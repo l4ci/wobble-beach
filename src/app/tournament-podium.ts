@@ -1,16 +1,18 @@
 import type { TournamentRegistration } from '@wobble/shared/protocol';
+import { podiumCounts } from '../config/rules';
 import { podium } from '../tournament/bracket';
 import type { Tournament } from '../tournament/model';
 
 /**
  * The podium registration of a finished local tournament (#1346 AC-7): the winner's profile and the matches it played, each
  * with the ticket it played on, in play order (the final, or the decider after a grand final, last). Null while the tournament
- * runs, when the winner has no profile, or when any match it played has no ticket (a match without a verified log cannot count).
+ * runs, when the winner has no profile, when any match it played has no ticket (a match without a verified log cannot count), or
+ * when the run's rules pay no podium (#1667 D1: the server would refuse it).
  * `tour.order` lists the bracket in dependency order and holds the grand final and the decider, so a player's own matches
  * appear in it in the order they were played. A bye is no match: it has no second player.
  */
 export function podiumClaim(tour: Tournament): TournamentRegistration | null {
-  if (tour.stage !== 'done' || tour.rounds.length === 0) return null;
+  if (tour.stage !== 'done' || tour.rounds.length === 0 || !podiumCounts(tour.rules)) return null;
   const first = podium(tour).first;
   const profileId = first === null ? null : tour.players[first]?.profileId ?? null;
   if (first === null || !profileId || !tour.bracketId) return null;

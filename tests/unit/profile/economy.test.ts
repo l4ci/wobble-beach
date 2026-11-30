@@ -81,6 +81,22 @@ describe('tournamentAwards', () => {
     const awards = tournamentAwards(t);
     expect(awards.map(a => a.gold).sort((a, b) => b - a)).toEqual([60, 0, 0, 0]);
   });
+
+  // #1667 D1: a Custom tournament pays first-place gold from a points target of 15; below, place 1 is paid like every other place.
+  it.each([
+    ['Custom 15', { points: 15 }, 60],
+    ['Custom 21 with one set', { points: 21, sets: 1 }, 60],
+    ['Custom 10', { points: 10 }, 0],
+    ['Custom 5', { points: 5 }, 0],
+  ] as const)('%s pays first place %i gold', (_, over, gold) => {
+    const t = newTournament('single');
+    for (let i = 0; i < 4; i++) t.players.push({ name: 'P' + i, color: 'Orange', device: 'wasd', profileId: 'x' + i, stats: newPlayerStats() });
+    startRun(t, seededRng(1), { ...CUSTOM_DEFAULT, on: true, ...over });
+    let guard = 0;
+    while (nextMatch(t) && guard++ < 20) recordResult(t, { winIdx: 0, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
+    expect(t.stage).toBe('done');
+    expect(Math.max(...tournamentAwards(t).map(a => a.gold)), `expected gold ${gold} for a custom tournament to ${over.points} points`).toBe(gold);
+  });
 });
 
 describe('levelProgress (#73 AC-6)', () => {
