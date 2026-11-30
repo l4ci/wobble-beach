@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountDeleteModel, kontoModel, mountAccountTab } from '../../../src/ui/screens/account';
+import { toast } from '../../../src/ui/components/toast';
 import { loginCodeHtml } from '../../../src/ui/components/login-code';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
@@ -9,12 +10,14 @@ import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/acc
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
+vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+
 // Screen behavior uses the same small DOM seam as other screen unit tests.
 
 const guest: AccountView = { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false };
 const session = { accountId: 'a1', isAdmin: false, email: 'p@example.com', csrfToken: 'c' };
 const signedIn: AccountView = { ...guest, session };
-afterEach(() => { setLang('de'); vi.unstubAllGlobals(); });
+afterEach(() => { setLang('de'); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 type Target = { closest: () => { dataset: Record<string, string>; hasAttribute(name: string): boolean } };
 function dom() {
@@ -99,6 +102,18 @@ it('1002 a refused logout explains the pending choice and keeps Resolve availabl
 });
 
 describe('kontoModel', () => {
+  it('shows the normalised own tag only for a tagged session', () => {
+    const tagged = { ...signedIn, session: { ...session, tag: 4821 } };
+    expect(kontoModel(tagged, undefined, '  Mia  ')).toMatchObject({ tag: 'Mia#4821' });
+    expect(kontoModel(signedIn, undefined, 'Mia')).not.toHaveProperty('tag');
+    expect(kontoModel(guest, undefined, 'Mia')).not.toHaveProperty('tag');
+  });
+  it('shows only the number when boardName rejects the name, and keeps # inside a name', () => {
+    const tagged = { ...signedIn, session: { ...session, tag: 4821 } };
+    expect(kontoModel(tagged, undefined, '   ')).toMatchObject({ tag: '#4821' });
+    expect(kontoModel(tagged, undefined, 'Mia#Beach')).toMatchObject({ tag: 'Mia#Beach#4821' });
+  });
+
   it.each(rows)('%s', (_name, view, saves, want) => {
     const model = kontoModel(view, saves);
     expect(model.form).toBe(want.form);
@@ -126,6 +141,39 @@ describe('kontoModel', () => {
 });
 
 describe('Konto tab render', () => {
+  it('renders the tag as text and hides and clears it after sign-out or an older session reply', () => {
+    const d = dom(), c = context({ ...signedIn, session: { ...session, tag: 4821 } });
+    const tab = mountAccountTab(d.root, c.ctx, () => '<Mia>');
+    tab.render();
+    expect(d.get('account-tag').hidden).toBe(false);
+    expect(d.get('account-tag-value').textContent).toBe('<Mia>#4821');
+    expect(d.get('account-tag-value').innerHTML).toBe('');
+    for (const view of [signedIn, guest]) {
+      c.ctx.account = { ...c.ctx.account!, view }; tab.render();
+      expect(d.get('account-tag').hidden).toBe(true);
+      expect(d.get('account-tag-value').textContent).toBe('');
+    }
+  });
+  it('copies the current full tag and confirms success', async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const d = dom(), c = context({ ...signedIn, session: { ...session, tag: 4821 } });
+    let name = 'Mia';
+    const tab = mountAccountTab(d.root, c.ctx, () => name); tab.render();
+    name = 'Mia#Beach'; tab.render();
+    d.get('account-tag-copy').fire('click');
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(t('account.tag.copied')));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('Mia#Beach#4821');
+  });
+  it.each(['missing', 'denied'])('reports clipboard %s without claiming success', async mode => {
+    const writeText = vi.fn(async () => { throw new Error('denied'); });
+    vi.stubGlobal('navigator', mode === 'missing' ? {} : { clipboard: { writeText } });
+    const d = dom(), c = context({ ...signedIn, session: { ...session, tag: 4821 } });
+    mountAccountTab(d.root, c.ctx, () => 'Mia').render();
+    d.get('account-tag-copy').fire('click');
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledExactlyOnceWith(t('account.tag.copyFailed')));
+  });
+
   it('does not inject an account entry into settings, with or without the API', () => {
     for (const enabled of [false, true]) {
       const d = dom(); const c = context({ ...guest, enabled });
