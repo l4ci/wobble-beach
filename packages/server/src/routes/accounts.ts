@@ -63,7 +63,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   };
   const tag = async (accountId:string):Promise<{tag?:number}> => {
     try { const number=await auth!.store.ensureTag(accountId);return number===null?{}:{tag:number}; }
-    catch { app.log.warn('account number assignment failed');return {}; }
+    catch { console.warn('account number assignment failed');return {}; }
   };
   /** Completes a login for a grant whose token hash is known: the one place that mints a session, for the link and for the code. */
   const completeLogin = async (req: FastifyRequest, tokenHash: string, requestSecret: string): Promise<{ secret: string; body: object } | null> => {

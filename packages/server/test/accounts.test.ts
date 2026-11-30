@@ -21,9 +21,9 @@ async function fixture(overrides: Record<string,string> = {}, newCode?: () => st
 describe('223 email login and server role',()=>{
   it.each(['session', 'confirm', 'code'] as const)('keeps the %s reply usable when tag assignment fails',async route=>{
     const f=await fixture();
+    const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
     try {
       const first=await f.login();
-      const warn=vi.spyOn(f.app.log,'warn');
       const ensureTag=vi.spyOn(f.authStore,'ensureTag').mockRejectedValue(Object.assign(new Error('lock timeout'),{code:'55P03'}));
       if(route!=='session')await f.request();
       const response=route==='session'
@@ -38,7 +38,7 @@ describe('223 email login and server role',()=>{
       const retry=await f.app.inject({url:'/account',headers:{cookie}});
       expect(retry.statusCode).toBe(200);
       expect(retry.json().tag).toBe(first.response.json().tag);
-    } finally {await f.app.close();}
+    } finally {warn.mockRestore();await f.app.close();}
   });
   it('GET /account carries a fixed server tag, also on confirm and code sign-in',async()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'20'});
