@@ -444,12 +444,10 @@ export const obligations: readonly Obligation[] = [
 
   // --- Wardrobe and shop ---
   at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes', 'close-x', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked', 'bar-level-lock', 'sheet-rarity-help', 'header-opens-legend'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss', 'wardrobe-sheet', 'wardrobe-variant-bar', 'wardrobe-rarity-help']),
-  at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable', 'seasonal-in-season', 'seasonal-out-of-season', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive', 'footer-owned', 'footer-equipped', 'needs-connection', 'buy-pending'], ['wardrobe-needs-connection', 'wardrobe-buy-pending', 'wardrobe-preview-purchase', 'wardrobe-in-season', 'wardrobe-out-of-season', 'wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.buy', 'footer primary action', ['footer-affordable'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.equip', 'footer primary action', ['footer-owned'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.equipped', 'footer primary action', ['footer-equipped'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.blocked', 'footer primary action', ['footer-too-expensive'], ['wardrobe-footer-states']),
-  at(`${U}inventory.ts`, 'control:button#inv-no', 'buy bar button', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
   at('src/ui/cosmetic-tiles.ts', 'control:button.inv-sw', 'variant swatch (wardrobe bar, shop group)', ['bar-worn', 'bar-owned', 'bar-locked', 'colour-choice'], ['wardrobe-variant-bar', 'shop-variants-bought']),
   // The scanner numbers same-class buttons in source order: bare = item tile (incl. the Random tiles), @2 = the none tile.
   at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states']),
@@ -457,9 +455,7 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
   at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'sets-chip', 'sets-chip-absent', 'sets-out-of-season', 'no-category-chips', 'new-tab-kept', 'rarity-help', 'rarity-header', 'needs-connection', 'buy-pending', 'set-buy-pending'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-all-owned', 'shop-rarity-help', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets-buy-pending']),
   at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['seasonal-offer', 'season-label', 'countdown', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-marked', 'owned-marked', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-seasonal-in-season', 'shop-featured-out-of-season', 'shop-all-owned', 'shop-selected']),
-  at(`${U}shop.ts`, 'control:button#shop-buy', 'buy button in the footer', ['footer-buy', 'too-expensive', 'colour-choice', 'needs-connection', 'buy-pending'], ['shop-selected', 'shop-too-expensive', 'shop-variants-bought', 'shop-needs-connection', 'shop-buy-pending']),
   at(`${U}shop.ts`, 'control:button.shopitem@2', 'set card (#1282)', ['set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought', 'set-complete', 'set-too-expensive'], ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive']),
-  at(`${U}shop.ts`, 'control:button#shop-buy@2', 'set buy button in the footer', ['set-selected', 'set-bought', 'set-too-expensive', 'set-buy-pending'], ['shop-sets', 'shop-sets-too-expensive', 'shop-sets-buy-pending']),
   // Every set renders through the one set card; the December case shows the winter and permanent sets (#1686).
   ...COSMETIC_SETS.map(({ id }) => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set', ['set-cards', 'set-price'], ['shop-sets'])),
 

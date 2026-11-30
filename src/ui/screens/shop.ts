@@ -20,16 +20,18 @@ import { cosmeticSetKey, seasonKey } from '../text-keys';
 import { itemLabel, variantName } from '../item-label';
 import { footAction } from '../item-foot-model';
 import type { Profile, ProfileStats } from '../../config/types';
-import { itemFootLineHtml, itemFootView, liveButton, shopButton } from '../item-foot';
+import { itemFootView, liveButton, renderItemBar, shopButton, type ItemBarView } from '../item-foot';
 import type { SeasonId } from '../../data/seasons';
 
 /** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
+/** The shop's element ids in the shared selected-item bar (#1683). */
+const BAR_IDS = { strip: 'shop-colors', buy: 'shop-buy' } as const;
 const HTML = `<div id="m-shop" class="cv" hidden>
       ${overlayHeadHtml('shop')}
       <div class="chip-row" id="shop-cats" data-i18n-aria-label="screens.shop.categories"></div>
       <div class="shopgrid" id="shop-grid" role="tabpanel"></div>
       <div class="sr-only" id="shop-status" role="status" aria-live="polite"></div>
-      <div class="actions shop-foot" id="shop-foot" hidden></div>
+      <div class="actions shop-foot item-bar" id="shop-foot" hidden></div>
       ${closeButton('shop-back', 'screens.common.back')}
     </div>`;
 
@@ -135,16 +137,16 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const statsOf = (p: Profile): ProfileStats => ({ ...s.stats[p.id], gold: ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id].gold });
   const modeOf = (p: Profile) => ctx.economy?.mode?.(p.id) ?? 'local';
   const liveOf = <V extends { label: string; disabled: boolean }>(p: Profile, button: V): V => liveButton(button, modeOf(p), ctx.economy?.busy?.(p.id) ?? false);
-  /** The footer: colours still on sale, name and price (warning colour when too dear), and the one buy button. */
-  function footHtml(group: ShopGroup): string {
+  /** The footer (#1683, the wardrobe's bar): colours still on sale, name and price (warning colour when too dear), and the one buy button. */
+  function footView(group: ShopGroup): ItemBarView {
     const p = s.profile!, open = unbought(group), item = open.find(i => i.id === sel!.id)!;
     const status = buyStatus(p, statsOf(p), item.id, seasons(), ctx.catalog);
-    const foot = liveOf(p, itemFootView({ id: item.id, status, action: footAction(status, false), price: item.price }));
-    const colours = open.length > 1 ? `<div class="shop-colors" role="group" aria-label="${esc(t('screens.shop.colors'))}">${open.map(i => variantSwatchHtml({
+    // A seasonal item names its season on the price line, as in the wardrobe (#1683).
+    const foot = liveOf(p, itemFootView({ id: item.id, status, action: footAction(status, false), price: item.price, ...('season' in item && item.season ? { season: item.season } : {}) }));
+    const strip = open.length > 1 ? open.map(i => variantSwatchHtml({
       part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i.id === item.id, dim: false, label: `${itemLabel(i.id)}${rarityLabel(i.id) ? `, ${rarityLabel(i.id)}` : ''}, ${t('screens.common.gold', { n: i.price })}`,
-    })).join('')}</div>` : '';
-    return `${colours}<div class="item-foot-line">${itemFootLineHtml(foot)}</div>` +
-      `<button type="button" class="primary" id="shop-buy" data-buy="${esc(item.id)}"${foot.disabled ? ' disabled' : ''}>${esc(foot.label)}</button>`;
+    })).join('') : null;
+    return { strip, line: foot, button: { label: foot.label, disabled: foot.disabled, data: { buy: item.id } } };
   }
 
   const gold = (n: number) => t('screens.common.gold', { n });
@@ -168,12 +170,11 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       `<span class="shop-set-prices" aria-hidden="true"><small class="shop-price">${esc(gold(o.price))}</small><s class="shop-set-full">${esc(gold(o.fullPrice))}</s></span>${sr}</button>`;
   }
   /** The footer of a selected set: its name and price (warning colour when too dear) and the one buy button. */
-  function setFootHtml(o: SetOffer): string {
+  function setFootView(o: SetOffer): ItemBarView {
     const p = s.profile!, status = setBuyStatus(p, statsOf(p), o.set, seasons(), ctx.catalog);
     const b = liveOf(p, shopButton(status));   // live: through the server's set route (#1523), like an item
-    const foot = { id: o.set.id, nameHtml: `<span class="cosmetic-name"><b>${esc(setName(o))}</b></span>`, priceText: gold(o.price), priceShort: status.kind === 'short', action: 'buy' as const, label: b.label, disabled: b.disabled };
-    return `<div class="item-foot-line">${itemFootLineHtml(foot)}</div>` +
-      `<button type="button" class="primary" id="shop-buy" data-buy-set="${esc(o.set.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button>`;
+    return { strip: null, line: { nameHtml: `<span class="cosmetic-name"><b>${esc(setName(o))}</b></span>`, priceText: gold(o.price), priceShort: status.kind === 'short' },
+      button: { label: b.label, disabled: b.disabled, data: { 'buy-set': o.set.id } } };
   }
   function setStatusText(o: SetOffer): string {
     const p = s.profile!, status = setBuyStatus(p, statsOf(p), o.set, seasons(), ctx.catalog), button = liveOf(p, shopButton(status));
@@ -200,7 +201,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   }
   function render(focus: ShopFocus | null = focusBefore()): void {
     title();
-    const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; $('shop-foot').hidden = true; return; }
+    const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; renderItemBar($('shop-foot'), null, BAR_IDS); return; }
     $('shop-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id].gold);   // the server's balance while its economy is live (#1346)
     legend.render();
     // An emptied Seasonal or Sets tab loses its chip and hands over to its neighbour (#1121); New stays (#1684).
@@ -219,9 +220,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const group = sel ? groups.find(g => g.part === sel!.part) : undefined;
     if (sel && group && !unbought(group).some(i => i.id === sel!.id)) sel.id = unbought(group)[0]!.id;
     if (!group) sel = null;
-    const foot = $('shop-foot');
-    foot.innerHTML = group ? footHtml(group) : '';
-    foot.hidden = !group;
+    renderItemBar($('shop-foot'), group ? footView(group) : null, BAR_IDS);
     // The footer is rebuilt on every change, so a persistent polite region says the new selection, price and missing amount.
     $('shop-status').textContent = group ? statusText(group) : '';
     if (!visible.length) $('shop-grid').innerHTML = `<p class="shop-empty" role="status">${esc(t('screens.shop.allBought'))}</p>`;
@@ -240,9 +239,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   function renderSets(focus: ShopFocus | null): void {
     const offers = setOffers(), chosen = selectedSet(offers);
     if (!chosen) sel = null;
-    const foot = $('shop-foot');
-    foot.innerHTML = chosen ? setFootHtml(chosen) : '';
-    foot.hidden = !chosen;
+    renderItemBar($('shop-foot'), chosen ? setFootView(chosen) : null, BAR_IDS);
     $('shop-status').textContent = chosen ? setStatusText(chosen) : '';
     $('shop-grid').innerHTML = offers.map(setCardHtml).join('');
     paintThumbs();

@@ -81,6 +81,11 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'shop-featured-out-of-season': ['featured-tab', 'new-release', 'winter-absent', 'seasonal-chip-absent', 'variants-bought', 'fully-owned-marked'],
   'shop-selected': ['selected-tile', 'footer-buy'], 'shop-too-expensive': ['too-expensive'],
   'shop-variants-bought': ['variants-bought', 'colour-choice'], 'shop-all-owned': ['new-tab-kept', 'owned-marked'],
+  // #1683: one selected-item bar for both screens, per content; an owned item leaves the shop, so only the wardrobe has owned and worn.
+  'item-bar': ['part-colours', 'part-plain', 'colour', 'ball'].flatMap(content => [
+    ...['buyable', 'too-dear', 'seasonal', 'offline'].map(state => `shop-${content}-${state}`),
+    ...['buyable', 'too-dear', 'owned', 'worn', 'seasonal', 'offline'].map(state => `wardrobe-${content}-${state}`),
+  ]),
   // #1346 slice 4: the server owns the economy.
   'shop-needs-connection': ['needs-connection'], 'shop-buy-pending': ['buy-pending'], 'shop-sets-buy-pending': ['set-buy-pending'],
 };
