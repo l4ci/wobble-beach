@@ -255,7 +255,7 @@ export const itScreens = {
   'screens.shop.season.winter': 'Solo in inverno',
   'screens.shop.owned': 'Posseduto',
   'screens.shop.notOwned': 'Non posseduto',
-  'screens.shop.featured': 'In evidenza',
+  'screens.shop.new': 'Novità',
   'screens.shop.seasonal': 'Stagionali',
   'screens.shop.sets': 'Set',
   'screens.shop.setPrice': '{price} invece di {full}',

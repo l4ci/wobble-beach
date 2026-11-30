@@ -64,6 +64,7 @@ export const esOnline = {
   'online.rule.gravity': 'Gravedad ×{n}',
   'online.rule.ball': 'Balón ×{n}',
   'online.rule.touches': 'Toques {n}',
+  'online.rule.net': "Altura de red ×{n}", 'online.rule.bounce': "Rebote ×{n}", 'online.rule.wobble': "Tamaño wobble ×{n}",
   'online.pause.reconnecting': 'Conexión interrumpida: quedan {n} s',
   'online.pause.remote': 'El rival ha pausado ({why})',
   'online.pause.local': 'Has pausado el partido',

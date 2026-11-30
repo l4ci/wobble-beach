@@ -98,6 +98,7 @@ export const enMenu = {
   'menu.setup.gravity': 'Gravity',
   'menu.setup.ballSize': 'Ball size',
   'menu.setup.touches': 'Touches',
+  'menu.setup.net': "Net height", 'menu.setup.bounce': "Bounce", 'menu.setup.wobble': "Wobble size",
   'menu.setup.bot': 'Bot',
   'menu.setup.players': 'Players',
   'menu.setup.colors': 'Colors',
@@ -127,6 +128,9 @@ export const enMenu = {
   'menu.setup.ball.normal': 'Normal',
   'menu.setup.ball.huge': 'Huge',
   'menu.setup.ball.mini': 'Mini',
+  'menu.setup.net.normal': "Normal", 'menu.setup.net.low': "Low", 'menu.setup.net.high': "High",
+  'menu.setup.bounce.normal': "Normal", 'menu.setup.bounce.heavy': "Heavy", 'menu.setup.bounce.bouncy': "Bouncy",
+  'menu.setup.wobble.normal': "Normal", 'menu.setup.wobble.small': "Small", 'menu.setup.wobble.giant': "Giant",
   'menu.setup.speedNormal': 'Normal · to 15',
   'menu.setup.speedTurbo': 'Turbo · to 10',
 

@@ -26,7 +26,7 @@ for (const [name, make] of [['key-only', keyOnly], ['touch-heavy', touchHeavy]] 
   await matchDigest('measure', MAX_TICKS, inputFrames(body, MAX_TICKS));
   const digestMs = ms(t0);
   t0 = process.hrtime.bigint();
-  const sim = startResimulation({ seed: 7, rules: { mode: 'online', custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 }, turbo: false, setsMode: 1, level: ONLINE_LEVEL } }, inputFrames(body, MAX_TICKS));
+  const sim = startResimulation({ seed: 7, rules: { mode: 'online', custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 }, turbo: false, setsMode: 1, level: ONLINE_LEVEL } }, inputFrames(body, MAX_TICKS));
   let outcome = sim.advance(4096), slices = 1, longest = 0;
   while (!outcome) { const s = process.hrtime.bigint(); outcome = sim.advance(4096); longest = Math.max(longest, ms(s)); slices++; }
   const simMs = ms(t0);

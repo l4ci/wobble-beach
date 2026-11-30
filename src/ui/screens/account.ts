@@ -1,3 +1,5 @@
+import { boardName } from '@wobble/shared/protocol';
+import { toast } from '../components/toast';
 import type { AccountSaveView, AccountUi, AccountView } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
 import { $, closestTarget, esc } from '../dom';
@@ -14,6 +16,7 @@ export { collectionSummary } from '../components/collection-summary';
 /** Content of the profile's Konto tab; the profile owns the pane and its Close button. */
 const HTML = `
     <div class="prow"><p id="account-identity"></p><button id="account-logout" class="btn" data-i18n="account.logout" hidden></button></div>
+    <div id="account-tag" class="account-tag" role="group" aria-labelledby="account-tag-label" hidden><span id="account-tag-label" data-i18n="account.tag.label"></span><span id="account-tag-value"></span><button id="account-tag-copy" type="button" class="btn" data-i18n="account.tag.copy"></button></div>
     <div id="account-status" class="kstatus" role="status" aria-live="polite"></div>
     <form id="account-form" class="prow">
       <label for="account-email" class="rl" data-i18n="account.email"></label>
@@ -43,6 +46,7 @@ export interface KontoStatus {
 }
 export interface KontoModel {
   readonly identity: string;
+  readonly tag?: string;
   readonly form: 'hidden' | 'send' | 'resend';
   /** The field for the code from the sign-in mail: only while a mail is on its way and a code can still be tried. */
   readonly showCode: boolean;
@@ -84,11 +88,12 @@ function saveStatus(saves: AccountSaveView | undefined): KontoStatus {
 }
 
 /** The one ordered rule behind the Konto tab: identity, e-mail form, one status line with at most one action. */
-export function kontoModel(view: AccountView, saves: AccountSaveView | undefined): KontoModel {
+export function kontoModel(view: AccountView, saves: AccountSaveView | undefined, name = ''): KontoModel {
   const session = view.session;
   const identity = !session ? t('account.identity.guest')
     : (session.email ? t('account.identity.signedIn', { email: session.email }) : t('account.identity.signedInNoEmail')) + (session.isAdmin ? t('account.identity.adminSuffix') : '');
-  const base = { identity, showLogout: !!session, showCode: false, showLocalNote: false };
+  const tag = session?.tag === undefined ? {} : { tag: `${boardName(name) ?? ''}#${session.tag}` };
+  const base = { ...tag, identity, showLogout: !!session, showCode: false, showLocalNote: false };
   // A received link wins over everything, also in a browser that is already signed in.
   if (view.pendingConfirmation) {
     const pending = st('info', 'pending', { action: 'confirm' });
@@ -151,7 +156,7 @@ export interface AccountPorts {
 }
 
 /** Renders the account into a pane owned by the profile: sign-in, one status line, the conflict popup trigger and account deletion. */
-export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTabHandle {
+export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () => string = () => ''): AccountTabHandle {
   pane.insertAdjacentHTML('beforeend', HTML);
   let lastText = '';
   let deleteOpened = false;
@@ -163,8 +168,10 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     applyI18n(pane);
     renderLegalLinks($('account-legal'));
     const saves = account.saves;
-    const model = kontoModel(account.view, saves?.view);
+    const model = kontoModel(account.view, saves?.view, name());
 
+    $('account-tag').hidden = model.tag === undefined;
+    $('account-tag-value').textContent = model.tag ?? '';
     $('account-identity').textContent = model.identity;
     $('account-logout').hidden = !model.showLogout;
     const disabled = account.view.busy || !!saves?.view.busy;
@@ -205,6 +212,19 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     const input = $<HTMLInputElement>('account-email');
     if (input.checkValidity()) { void ctx.account?.actions.requestLink(input.value); input.value = ''; }
   });
+  $('account-tag-copy').addEventListener('click', () => { void copyTag(); });
+  async function copyTag(): Promise<void> {
+    const account = ctx.account;
+    if (!account) return;
+    const tag = kontoModel(account.view, account.saves?.view, name()).tag;
+    if (tag === undefined) return;
+    try {
+      await navigator.clipboard.writeText(tag);
+      toast(t('account.tag.copied'));
+    } catch {
+      toast(t('account.tag.copyFailed'));
+    }
+  }
   $('account-logout').addEventListener('click', () => { void ctx.account?.actions.logout(); });
   // `deleteOpened` keeps the box open across renders after a click; the account state opens it on its own.
   setupConfirm('account-del', 'account.delete.final', () => {

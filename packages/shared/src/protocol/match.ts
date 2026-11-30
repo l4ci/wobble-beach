@@ -26,8 +26,8 @@ export const MATCH_TICKET_BODY_LIMIT = 4096;
  */
 export const MATCH_MAX_INITIAL_FRAME = 2 ** 31 - 1 - MATCH_LOG_TICKS;
 
-/** Custom-mode fields as the client's `CustomRules`; the server checks every value against the allowed choices. */
-export interface MatchCustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number }
+/** Custom-mode fields as the client's `CustomRules`; the server checks every value against the allowed choices. `net`, `bounce` and `blob` may be absent in a request or ticket from before #1691 to #1693: they are the default. */
+export interface MatchCustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number; net: number; bounce: number; blob: number }
 /** Rules a ticket request names (no `level`, no ball or touch overrides). */
 export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5 }
 /** Rules as the server stores and the verifier replays them. */
@@ -100,7 +100,7 @@ export interface MatchTicket {
  */
 export const RANKED_RULES: MatchStoredRules = {
   mode: 'online', turbo: false, setsMode: 1, level: 1,
-  custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 },
+  custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 },
 };
 /** The request of a ranked pass (#1330): the seat's own version, profile and declared claim, as a join carries them. */
 export interface MatchRankedPassRequest { version: string; profileId?: string; declared: MatchDeclared }
@@ -204,7 +204,8 @@ export const isMatchDeclared = (v: unknown): v is MatchDeclared => isObj(v) && h
 const isPair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
 const isCustom = (v: unknown): v is MatchCustomRules =>
-  isObj(v) && typeof v.on === 'boolean' && typeof v.deuce === 'boolean' && isNum(v.speed) && isNum(v.sets) && isNum(v.points) && isNum(v.gravity) && isNum(v.ball) && isNum(v.touches);
+  isObj(v) && typeof v.on === 'boolean' && typeof v.deuce === 'boolean' && isNum(v.speed) && isNum(v.sets) && isNum(v.points) && isNum(v.gravity) && isNum(v.ball) && isNum(v.touches)
+    && [v.net, v.bounce, v.blob].every(f => f === undefined || isNum(f));
 
 const isRequestRules = (v: unknown, mode: MatchTicketMode): v is MatchRequestRules =>
   isObj(v) && v.mode === mode && isCustom(v.custom) && typeof v.turbo === 'boolean' && (v.setsMode === 1 || v.setsMode === 3 || v.setsMode === 5);

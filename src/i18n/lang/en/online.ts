@@ -69,6 +69,7 @@ export const enOnline = {
   'online.rule.gravity': 'Gravity ×{n}',
   'online.rule.ball': 'Ball ×{n}',
   'online.rule.touches': 'Touches {n}',
+  'online.rule.net': "Net height ×{n}", 'online.rule.bounce': "Bounce ×{n}", 'online.rule.wobble': "Wobble size ×{n}",
   // ----- pause and lost link -----
   'online.pause.reconnecting': 'Connection lost – {n} s left',
   'online.pause.remote': 'Opponent paused ({why})',

@@ -47,7 +47,7 @@ describe('1078 postgres match store: a locked read behind a settlement', () => {
   it('returns the result a concurrent transaction stored while the read waited for the ticket lock', async () => {
     await clean();
     const f = await accountHarness(pgStore(pool), pgAuthStore(pool)), m = f.store.matches;
-    const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+    const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 };
     const declared = { loadout: { skin: 'plain', parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
     await m.issue(f.proof, f.device, { id: 'lk1', ranked: false, profileId: null, declared, mode: 'bot', rules: { mode: 'bot', custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt: 100, expiresAt: 1100 }, 20);
     // This connection holds the ticket row. The status read queues behind it (waits on the lock), exactly as it does behind the sweep.

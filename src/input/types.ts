@@ -51,6 +51,8 @@ export interface InputHost {
   phase(): string;
   mode(): string;
   blobX(i: number): number;
+  /** Wobble size factor of the match (#1693); omitted is 1. */
+  blobSize?(): number;
   startOrRestart(): void;
   escape(): void;                       // Escape-Taste (Menü: eine Ebene zurück, sonst Pause)
   menuKey(e: KeyboardEvent): void;      // Tastaturnavigation im Menü

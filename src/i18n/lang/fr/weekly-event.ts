@@ -16,6 +16,7 @@ export const frWeeklyEvent = {
   "event.remainingMinutes": "Encore {minutes} {minutes|minute|minutes}",
   "event.bannerDays": "{days} {days|jour|jours}", "event.bannerHours": "{hours} h", "event.bannerMinutes": "{minutes} min",
   "event.gravity": "Gravité : {value}×",
+  'event.net': "Hauteur filet: {value}×", 'event.bounce': "Rebond: {value}×", 'event.blob': "Taille wobble: {value}×",
   "event.ball": "Taille du ballon : {value}×",
   "event.speed": "Vitesse : {value}×",
   "event.format": "1 set en 15 · 2 points d’écart · 3 touches maximum",

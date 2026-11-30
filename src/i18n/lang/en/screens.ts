@@ -268,7 +268,7 @@ export const enScreens = {
   'screens.shop.season.winter': 'Winter only',
   'screens.shop.owned': 'Owned',
   'screens.shop.notOwned': 'Not owned',
-  'screens.shop.featured': 'Featured',
+  'screens.shop.new': 'New',
   'screens.shop.seasonal': 'Seasonal',
   'screens.shop.sets': 'Sets',
   'screens.shop.setPrice': '{price} instead of {full}',

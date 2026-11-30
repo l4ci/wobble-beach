@@ -44,6 +44,8 @@ export interface MatchConfig {
   setBreakTicks: number; targetScore: number; sets: number; deuce: boolean; gravityK: number;
   /** Legacy globals BALL_R / MAX_TOUCHES (set by applyCustomRules at match start). */
   ballR: number; maxTouches: number;
+  /** y of the net's top edge (#1691), share of speed the ball keeps at a contact (#1692), wobble size factor (#1693). */
+  netTop: number; bounceK: number; blobK: number;
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
   /** Anzeigenamen (legacy `nameOf(i)`); seit #1 liest die Sim sie nicht mehr, der HUD-Text entsteht in game/hud-text.ts. */
   names: [string, string];

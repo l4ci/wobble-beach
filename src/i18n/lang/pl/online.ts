@@ -69,6 +69,7 @@ export const plOnline = {
   'online.rule.gravity': "Grawitacja ×{n}",
   'online.rule.ball': "Piłka ×{n}",
   'online.rule.touches': "Odbicia: {n}",
+  'online.rule.net': "Wysokość siatki ×{n}", 'online.rule.bounce': "Odbicie ×{n}", 'online.rule.wobble': "Rozmiar wobbla ×{n}",
   // ----- pause and lost link -----
   'online.pause.reconnecting': "Utracono połączenie – zostało {n} s",
   'online.pause.remote': "Rywal wstrzymał grę ({why})",

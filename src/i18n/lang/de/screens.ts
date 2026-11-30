@@ -266,7 +266,7 @@ export const deScreens = {
   'screens.shop.season.winter': 'Nur im Winter',
   'screens.shop.owned': 'Im Besitz',
   'screens.shop.notOwned': 'Nicht im Besitz',
-  'screens.shop.featured': 'Empfohlen',
+  'screens.shop.new': 'Neu',
   'screens.shop.seasonal': 'Saisonal',
   'screens.shop.sets': 'Sets',
   'screens.shop.setPrice': '{price} statt {full}',

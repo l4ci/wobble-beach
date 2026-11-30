@@ -15,7 +15,10 @@ const pill = (label: string, choiceKey?: TextKey): RulePill => ({ label, ...(cho
 const choiceKey = (choices: readonly number[], value: number, keys: readonly TextKey[]): TextKey | undefined => keys[choices.indexOf(value)];
 const sets = (n: number): RulePill => pill(n === 1 ? t('menu.setup.oneSet') : t('online.rule.bestOf', { n }));
 
-/** The seven Custom rules in menu order, each worded as a pill and paired with whether it differs from `CUSTOM_DEFAULT`. */
+/**
+ * The Custom rules in menu order, each worded as a pill and paired with whether it differs from `CUSTOM_DEFAULT`. The first
+ * seven are always listed; net height, bounce and wobble size (#1691 to #1693) only while changed, so a standard line stays short.
+ */
 function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
   const d = CUSTOM_DEFAULT;
   return [
@@ -26,6 +29,9 @@ function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
     [pill(t('online.rule.gravity', { n: c.gravity }), choiceKey(CC.gravity, c.gravity, ['menu.setup.gravity.normal', 'menu.setup.gravity.moon', 'menu.setup.gravity.jupiter'])), c.gravity !== d.gravity],
     [pill(t('online.rule.ball', { n: c.ball }), choiceKey(CC.ball, c.ball, ['menu.setup.ball.normal', 'menu.setup.ball.huge', 'menu.setup.ball.mini'])), c.ball !== d.ball],
     [pill(t('online.rule.touches', { n: c.touches >= TOUCHES_UNLIMITED ? '∞' : c.touches })), c.touches !== d.touches],
+    ...(c.net !== d.net ? [[pill(t('online.rule.net', { n: c.net })), true] as const] : []),
+    ...(c.bounce !== d.bounce ? [[pill(t('online.rule.bounce', { n: c.bounce })), true] as const] : []),
+    ...(c.blob !== d.blob ? [[pill(t('online.rule.wobble', { n: c.blob })), true] as const] : []),
   ];
 }
 

@@ -81,9 +81,8 @@
 #m-tour .t-rules-more[hidden]{display:none}
 #m-tour .t-rules-more #t-noprize{flex:1 1 12em;margin:0;text-align:left}
 #m-tour .t-rules-more #t-noprize[hidden]{display:none}
-/* The rules popup: the pause board (board.ts look, narrow) on its own dim over the whole screen; its body scrolls. */
-#m-tour .rules-pop{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:calc(72px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:rgba(var(--overlay-rgb),var(--overlay-alpha))}
-#m-tour .rules-pop[hidden]{display:none}
+/* The rules popup: the pause board (board.ts look, narrow) on the shared popup dim over the whole screen; its body scrolls. */
+#m-tour .rules-pop{position:fixed}
 #m-tour .rules-pop .board{max-height:100%}
 @media(min-width:760px){
   #m-tour .tour-rules{grid-template-columns:1fr 1fr}

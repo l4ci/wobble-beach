@@ -146,23 +146,23 @@ test.describe('interaction polish', () => {
   });
 
   test('shop keeps keyboard focus on the chip, tile or colour it rebuilt (#1074 review, #1121)', async ({ page }) => {
-    const frame = await open(page, 'shop-cat-eye-line');
-    await frame.locator('#shop-cats [data-chip="eyes"]').focus();
+    const frame = await open(page, 'shop-featured-in-season');
+    await frame.locator('#shop-cats [data-chip="seasonal"]').focus();
     await page.keyboard.press('Enter');
-    await expect(frame.locator('#shop-cats [data-chip="eyes"]')).toHaveClass(/\bon\b/);
-    await expect(frame.locator('#shop-cats [data-chip="eyes"]')).toBeFocused();
-    await frame.locator('#shop-cats [data-chip="eye-line"]').focus();
+    await expect(frame.locator('#shop-cats [data-chip="seasonal"]')).toHaveClass(/\bon\b/);
+    await expect(frame.locator('#shop-cats [data-chip="seasonal"]')).toBeFocused();
+    await frame.locator('#shop-cats [data-chip="featured"]').focus();
     await page.keyboard.press('Enter');
-    const tile = frame.locator('#shop-grid .shopitem[data-part="heartglasses"]');
+    const tile = frame.locator('#shop-grid .shopitem[data-part="tophat"]');
     await tile.focus();
     await page.keyboard.press('Enter');
     await expect(tile).toHaveClass(/\bon\b/);
     await expect(tile).toBeFocused();
-    const blue = frame.locator('#shop-foot .inv-sw[data-id="heartglasses:blau"]');
+    const blue = frame.locator('#shop-foot .inv-sw[data-id="tophat:braun"]');
     await blue.focus();
     await page.keyboard.press('Enter');
-    await expect(frame.locator('#shop-buy')).toHaveAttribute('data-buy', 'heartglasses:blau');
-    await expect(frame.locator('#shop-foot .inv-sw[data-id="heartglasses:blau"]')).toBeFocused();
+    await expect(frame.locator('#shop-buy')).toHaveAttribute('data-buy', 'tophat:braun');
+    await expect(frame.locator('#shop-foot .inv-sw[data-id="tophat:braun"]')).toBeFocused();
   });
 });
 

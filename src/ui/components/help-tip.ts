@@ -29,9 +29,14 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
   let state: TipState = CLOSED;
   const unbind = () => {
     document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey);
-    if (floating) { document.removeEventListener('scroll', onMove, true); window.removeEventListener('resize', onMove); }
+    if (floating) {
+      document.removeEventListener('scroll', onMove, true); window.removeEventListener('resize', onMove);
+      document.removeEventListener('animationend', onSettle, true); document.removeEventListener('transitionend', onSettle, true);
+    }
   };
   const onMove = () => { if (!panel.isConnected) unbind(); else if (place?.() === false) send('outside-click'); };
+  // Opened while a panel around it still lifts in (`panel-lift` scales it), the fixed panel was measured in the scaled frame: place it again once that ends.
+  const onSettle = (ev: Event) => { if (ev.target instanceof Node && ev.target !== panel && ev.target.contains(panel)) onMove(); };
   // Wurde das Panel durch ein Neuzeichnen entfernt, räumt der nächste Ereignisaufruf die Listener auf.
   const onDocClick = (ev: Event) => { if (!panel.isConnected) unbind(); else if (!inside(ev.target as Node)) send('outside-click'); };
   // stopPropagation: sonst springt der globale Escape-Handler (input/keyboard.ts) eine Menü-Ebene zurück
@@ -53,7 +58,10 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
         if (r.bottom > window.innerHeight && panel.getBoundingClientRect().height < r.top) panel.classList.add('up');
       }
       document.addEventListener('click', onDocClick); document.addEventListener('keydown', onDocKey);
-      if (floating) { document.addEventListener('scroll', onMove, { capture: true, passive: true }); window.addEventListener('resize', onMove); }
+      if (floating) {
+        document.addEventListener('scroll', onMove, { capture: true, passive: true }); window.addEventListener('resize', onMove);
+        document.addEventListener('animationend', onSettle, true); document.addEventListener('transitionend', onSettle, true);
+      }
     } else if (!state.open && was) { unbind(); if (closeActive === close) closeActive = null; }
   }
   function close(): void { if (state.open) send('escape'); }

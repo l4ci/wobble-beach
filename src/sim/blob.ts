@@ -21,8 +21,9 @@ export function updateBlob(b: BlobState, idx: Side, ctl: Control, cfg: MatchConf
   b.vy += blobG(cfg, ctl.jumpHold && b.vy < 0);
   b.x += b.vx; b.y += b.vy;
   if (b.y >= GROUND) { if (!b.onGround) { wobble(b, 0.225); out.push({ kind: 'land', idx, x: b.x }); b.cos.landT = frame; } b.y = GROUND; b.vy = 0; b.onGround = true; }
-  const minX = idx === 0 ? BLOB_R_LOW : NET_X + NET_W / 2 + BLOB_R_LOW;
-  const maxX = idx === 0 ? NET_X - NET_W / 2 - BLOB_R_LOW : W - BLOB_R_LOW;
+  const r = BLOB_R_LOW * cfg.blobK;
+  const minX = idx === 0 ? r : NET_X + NET_W / 2 + r;
+  const maxX = idx === 0 ? NET_X - NET_W / 2 - r : W - r;
   const nx = Math.max(minX, Math.min(maxX, b.x));
   const atWall = nx !== b.x;
   if (atWall && !b.cos.atWall) wobble(b, 0.1);   // nur beim ersten Anstoßen, nicht dauerhaft

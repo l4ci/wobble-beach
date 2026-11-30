@@ -256,7 +256,7 @@ export const frScreens = {
   "screens.shop.season.winter": "En hiver seulement",
   "screens.shop.owned": "Déjà possédé",
   "screens.shop.notOwned": "Non possédé",
-  "screens.shop.featured": "À la une",
+  "screens.shop.new": "Nouveautés",
   "screens.shop.seasonal": "De saison",
   "screens.shop.sets": "Ensembles",
   "screens.shop.setPrice": "{price} au lieu de {full}",
