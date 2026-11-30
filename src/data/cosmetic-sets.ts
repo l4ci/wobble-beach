@@ -57,6 +57,8 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'penguin', category: 'animals', items: ['penguincostume', 'scarf'] },
   // #1729: beach sets of new items; permanent. Shark and Seagull are beach animals and sit in Animals (#1734 ruling).
   { id: 'shark', category: 'animals', items: ['sharkhood', 'sharkbody'] },
+  // #1733: the Seagull beach set; a beach animal like the Shark (#1734 ruling).
+  { id: 'seagull', category: 'animals', items: ['seagullhood', 'seagullbody'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */
