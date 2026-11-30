@@ -5,6 +5,7 @@ import type { MatchStats } from '../../../src/sim/types';
 import { newPlayerStats, newTournament, type TourFormat, type Tournament } from '../../../src/tournament/model';
 import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
 import { podiumClaim } from '../../../src/app/tournament-podium';
+import { CUSTOM_DEFAULT, type CustomRules } from '../../../src/config/rules';
 
 const ST: MatchStats = { longest: 0, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] };
 const DEVS = ['wasd', 'arrows', 'mouse', 'touch'] as const;
@@ -119,5 +120,22 @@ describe('podiumClaim (#1346 AC-7)', () => {
     play(u, 0);
     for (const m of [...u.order]) if (m.a !== 0 && m.b !== 0) delete m.ticketId;
     expect(podiumClaim(u)?.profileId).toBe('p0');
+  });
+});
+
+describe('podiumClaim of a Custom tournament (#1667 D1: the podium counts from 15 points)', () => {
+  const custom = (over: Partial<CustomRules>): CustomRules => ({ ...CUSTOM_DEFAULT, on: true, ...over });
+  it.each([
+    ['Standard (Custom off at 10 points)', { ...CUSTOM_DEFAULT, points: 10 }, true],
+    ['Custom 15', custom({ points: 15 }), true],
+    ['Custom 21 with one set', custom({ points: 21, sets: 1 }), true],
+    ['Custom 10', custom({ points: 10 }), false],
+    ['Custom 5', custom({ points: 5 }), false],
+  ] as const)('%s: registers the podium = %s', (_, rules, registers) => {
+    const t = lobby(4, 'single', ['p0', 'p1', 'p2', 'p3']);
+    startRun(t, seededRng(3), rules);
+    play(t, 0);
+    expect(t.stage).toBe('done');
+    expect(podiumClaim(t) !== null).toBe(registers);
   });
 });
