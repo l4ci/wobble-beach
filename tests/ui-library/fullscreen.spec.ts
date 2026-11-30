@@ -131,3 +131,41 @@ for (const state of ['deferred-supported', 'deferred-unsupported']) {
     await expect(page.locator('#fullscreen-accept')).toHaveJSProperty('hidden', state === 'deferred-unsupported');
   });
 }
+
+// #1721: both variants are a beach board (ribbon, board body, board footer) with a fullscreen drawing far above
+// the 20 px of an icon in a button, and they fit a small phone held either way without scrolling.
+for (const state of ['shown', 'unsupported']) for (const [width, height] of [[320, 568], [568, 320]]) {
+  test(`fullscreen offer ${state} is a beach board with a large icon that fits ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 'fullscreen-offer', state, 'en', false);
+    // The board lifts in with a scale; measure the settled panel.
+    await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); });
+    const board = page.locator('dialog#fullscreen-offer[open] > section.board');
+    await expect(board.locator('> .ptitle > h1#fullscreen-offer-title')).not.toBeEmpty();
+    await expect(board.locator('> .board-body #fullscreen-offer-body')).not.toBeEmpty();
+    await expect(board.locator('> .board-foot > #fullscreen-decline')).toBeVisible();
+    const art = (await board.locator('> .board-body .fullscreen-offer-icon svg').boundingBox())!;
+    expect(art.width, 'icon width').toBeGreaterThanOrEqual(48);
+    expect(art.height, 'icon height').toBeGreaterThanOrEqual(48);
+    for (const part of [board, page.locator('#fullscreen-decline')]) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0); expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width); expect(box.y + box.height).toBeLessThanOrEqual(height);
+    }
+    expect(await board.locator('> .board-body').evaluate(el => el.scrollHeight - el.clientHeight), 'body scroll').toBeLessThanOrEqual(1);
+    await page.screenshot({ path: test.info().outputPath(`fullscreen-offer-${state}-${width}x${height}-review.png`) });
+  });
+}
+
+test('fullscreen board offer keeps the page inert and returns focus to the element that had it', async ({ page }) => {
+  await open(page, 'fullscreen-offer', 'shown', 'en', false);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { const b = document.createElement('button'); b.id = 'outside'; b.textContent = 'Outside'; document.body.prepend(b); b.focus(); });
+  await page.evaluate(() => document.dispatchEvent(new Event('fixture-fullscreen-reset')));
+  await expect(page.locator('#fullscreen-decline')).toBeFocused();
+  await page.locator('#outside').focus();
+  await expect(page.locator('#fullscreen-decline')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+  await expect(page.locator('#outside')).toBeFocused();
+});

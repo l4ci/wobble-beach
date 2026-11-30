@@ -1,16 +1,23 @@
 import { t } from '../../i18n';
+import { registry as marks } from '../../render/icons/mark-registry';
 import type { FullscreenUi } from '../contracts/fullscreen';
+import { boardHtml, setBoardTitle } from './board';
+import { icon } from './icon';
 import { toast } from './toast';
+
+/** The beach board on its native modal host (#1721); decline comes first, so it is the safe first focus. */
+const HTML = boardHtml({
+  id: 'fullscreen-offer', titleKey: 'screens.fullscreen.title', size: 'narrow', modal: true,
+  body: `<div class="fullscreen-offer-icon">${icon('mark:fullscreen', marks)}</div><p id="fullscreen-offer-body"></p>`,
+  foot: '<button type="button" id="fullscreen-decline"></button><button type="button" class="primary" id="fullscreen-accept"></button>',
+});
 
 /** Mount once; the main menu owns when it can open. Native dialog traps focus and Escape declines. */
 export function mountFullscreenOffer(root: HTMLElement, port: FullscreenUi) {
-  const dialog = document.createElement('dialog');
-  dialog.id = 'fullscreen-offer';
+  root.insertAdjacentHTML('beforeend', HTML);
+  const dialog = root.lastElementChild as HTMLDialogElement;
   dialog.dataset.offerState = 'pending';
-  dialog.setAttribute('aria-labelledby', 'fullscreen-offer-title');
   dialog.setAttribute('aria-describedby', 'fullscreen-offer-body');
-  dialog.innerHTML = '<h2 id="fullscreen-offer-title"></h2><p id="fullscreen-offer-body"></p><div class="navigation-leave-actions"><button type="button" class="btn" id="fullscreen-decline"></button><button type="button" class="btn primary" id="fullscreen-accept"></button></div>';
-  root.append(dialog);
   let origin: HTMLElement | null = null;
   const decline = dialog.querySelector<HTMLButtonElement>('#fullscreen-decline')!;
   const accept = dialog.querySelector<HTMLButtonElement>('#fullscreen-accept')!;
@@ -32,7 +39,7 @@ export function mountFullscreenOffer(root: HTMLElement, port: FullscreenUi) {
   function open(): void {
     if (dialog.open) return;
     if (!port.offerDue || port.standalone || port.active) { dialog.dataset.offerState = 'settled'; return; }
-    dialog.querySelector('#fullscreen-offer-title')!.textContent = t(port.supported ? 'screens.fullscreen.title' : 'screens.settings.fullscreen');
+    setBoardTitle(dialog, t(port.supported ? 'screens.fullscreen.title' : 'screens.settings.fullscreen'));
     dialog.querySelector('#fullscreen-offer-body')!.textContent = t(port.supported ? 'screens.fullscreen.body' : 'screens.fullscreen.homeHint');
     decline.textContent = t(port.supported ? 'screens.fullscreen.no' : 'screens.common.close');
     accept.hidden = !port.supported;
