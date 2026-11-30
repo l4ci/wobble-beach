@@ -9,6 +9,11 @@ export interface CameraState { cur: Camera; from: Camera; to: Camera; t: number;
 
 const IDENTITY: Camera = { x: W / 2, y: H / 2, zoom: 1, ax: 0.5, ay: 0.5 };
 
+/** The unzoomed match view. Zoom 1 alone does not say this: a home stage can fit the wobble at its natural size with its own anchor (#1687). */
+export function isIdentity(c: Camera): boolean {
+  return c.zoom === IDENTITY.zoom && c.x === IDENTITY.x && c.y === IDENTITY.y && c.ax === IDENTITY.ax && c.ay === IDENTITY.ay;
+}
+
 export function createCameraState(): CameraState {
   return { cur: { ...IDENTITY }, from: { ...IDENTITY }, to: { ...IDENTITY }, t: 0, dur: 0 };
 }
@@ -62,15 +67,17 @@ export interface HomeViewport {
   stage: { left: number; top: number; right: number; bottom: number };
 }
 
-/** Fit the wobble into the stage; it grows to at most 3/4 of the width or half of the height so a tall phone does not crop it. */
+/**
+ * The wobble stands on the bottom line of the stage and grows upward into it (#1687); it grows to at most 3/4 of the width
+ * or half of the height so a tall phone does not crop it, and shrinks below its natural size when the stage is lower than that.
+ */
 export function homeTarget(x: number, layout: HomeViewport): Camera {
   const { width, height, stage } = layout;
   const fit = Math.min(width / W, height / H);
   const figureH = HOME_FIGURE.above + HOME_FIGURE.below, figureW = HOME_FIGURE.halfWidth * 2;
-  const zoom = Math.min((stage.right - stage.left - 16) / (figureW * fit), (stage.bottom - stage.top - 16) / (figureH * fit),
+  const zoom = Math.min((stage.right - stage.left - 16) / (figureW * fit), (stage.bottom - stage.top - 8) / (figureH * fit),
     Math.min(0.75 * width, 0.5 * height) / (HOME_FIGURE.body * fit));
-  return { x, y: GROUND - (HOME_FIGURE.above - HOME_FIGURE.below) / 2, zoom: Math.max(1, zoom),
-    ax: (stage.left + stage.right) / (2 * width), ay: (stage.top + stage.bottom) / (2 * height) };
+  return { x, y: GROUND + HOME_FIGURE.below, zoom, ax: (stage.left + stage.right) / (2 * width), ay: stage.bottom / height };
 }
 
 /** The screen transform a camera target gives on a canvas of this size: `render/view.applyCamera` for tests and the menu prop. */
@@ -88,6 +95,6 @@ export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, 
 
 /** Harter Reset auf Zoom 1, ohne Tween: für jede Ansicht, die nicht Umkleide oder Hauptmenü ist, und für den Matchstart. */
 export function resetCamera(st: CameraState): void {
-  if (st.cur.zoom === 1 && st.to.zoom === 1) return;   // Normalfall im Match: nichts allozieren
+  if (isIdentity(st.cur) && isIdentity(st.to)) return;   // Normalfall im Match: nichts allozieren
   setCameraTarget(st, { ...IDENTITY }, 0);
 }

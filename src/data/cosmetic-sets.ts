@@ -33,11 +33,18 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'snorkeller', items: ['divingmask', 'snorkel', 'wetsuit'] },
   { id: 'hawaii', items: ['pineapplehat', 'lei', 'hawaiishirt'] },
   { id: 'champion', items: ['visor', 'goldmedal', 'volleyballjersey'] },
+  // #1742: the six sets of the #1686 scope comment, each item in its default colour.
+  { id: 'ballerina', items: ['bun', 'tutu'] },
+  { id: 'rockstar', items: ['pompadour', 'starglasses', 'jumpsuit'] },
+  { id: 'nerd', items: ['combover', 'nerdglasses', 'necktie'] },
+  { id: 'rapper', items: ['sunglasses', 'goldchain', 'tracksuit'] },
+  { id: 'tourist', items: ['camera', 'heartglasses', 'stripedswimsuit'] },
   { id: 'leprechaun', items: ['leprechaunhat', 'leprechaunsuit'] },
   { id: 'easterbunny', items: ['bunnyears', 'bunnynose', 'eastereggcostume'] },
   { id: 'halloweenghost', items: ['witchhat', 'ghostsheet'] },
   { id: 'snowman', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
   { id: 'ski', items: ['earmuffs', 'skigoggles', 'skisuit'] },
+  { id: 'penguin', items: ['penguincostume', 'scarf'] },
   // #1729: beach sets of new items; permanent, the category "Beach" (#1734) groups them later.
   { id: 'shark', items: ['sharkhood', 'sharkbody'] },
 ];
