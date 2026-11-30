@@ -1,4 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
+import { deAccount } from '../../src/i18n/lang/de/account';
+import { enAccount } from '../../src/i18n/lang/en/account';
+import { esAccount } from '../../src/i18n/lang/es/account';
+import { itAccount } from '../../src/i18n/lang/it/account';
+import { plAccount } from '../../src/i18n/lang/pl/account';
+import { frAccount } from '../../src/i18n/lang/fr/account';
+import { trAccount } from '../../src/i18n/lang/tr/account';
+import { daAccount } from '../../src/i18n/lang/da/account';
 import { REQUIRED_ACCOUNT_CASES } from './t4-contract';
 
 const route = '/tools/ui-library/index.html';
@@ -510,4 +519,42 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
 
 declare global {
   interface Window { __onlineOverlayFixture?: { phase(name: string): void; menu(open: boolean): void } }
+}
+
+
+test('account-session verifies every identity state, including old servers and the chosen board profile', async ({ page }) => {
+  await openCase(page, 'account-session');
+  for (const state of REQUIRED_ACCOUNT_CASES['account-session']) {
+    const expectations = page.locator(`#expectations li[data-state="${state}"]`);
+    await expect(expectations.first()).toBeVisible();
+    await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`)).toHaveCount(0);
+  }
+  await expect(page.locator('#diagnostics')).toHaveText('');
+});
+
+for (const [locale, messages] of Object.entries({ de: deAccount, en: enAccount, es: esAccount, it: itAccount, pl: plAccount, fr: frAccount, tr: trAccount, da: daAccount })) {
+  for (const width of [320, 1280]) {
+    test(`account-session tagged row and copy failure in ${locale} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openVerifiedFrame(page, 'account-session', 'tagged', 'noon', { locale });
+      const tag = page.locator('#account-tag-value'), copy = page.locator('#account-tag-copy');
+      await expect(tag).toHaveText('Ada#4821');
+      await expect(copy).toHaveAccessibleName(/.+/);
+      expect(await tag.evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
+      expect(await tag.evaluate(el => {
+        const range = document.createRange(); range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }), 'a short tag stays on one line').toBe(1);
+      const row = page.locator('#account-tag');
+      expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await copy.focus(); await copy.press('Enter');
+      // The library denies the real clipboard; exact writes and success use a stub in the unit test.
+      await expect(page.locator('#toast .tt')).toHaveText(messages['account.tag.copyFailed']);
+      await row.screenshot({ path: test.info().outputPath(`tag-${locale}-${width}.png`) });
+      await openVerifiedFrame(page, 'account-session', 'tagged-chosen', 'noon', { locale });
+      await expect(tag).toHaveText('Bo#4821');
+      await copy.click();
+      await expect(page.locator('#toast .tt')).toHaveText(messages['account.tag.copyFailed']);
+    });
+  }
 }

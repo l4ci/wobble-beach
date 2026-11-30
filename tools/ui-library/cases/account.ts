@@ -11,7 +11,7 @@ const src = (file: string, symbol: string, selector?: string): SourceRef => ({ f
 const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
 const NOTE = 'View fixture: the real profile screen shows its Konto tab for a controlled AccountView/AccountSaveView; actions are captured as events. This is not a backend or session transition test.';
 const kontoSources = [src('account.ts', 'mountAccountTab / kontoModel / accountDeleteModel', '#pf-account'), src('profile.ts', 'mountProfile / setProfileTab', '#pf-tab-account'), { file: 'src/ui/contracts/account.ts', symbol: 'AccountView / AccountSaveView' }];
-const kontoObligations = ['Signed-in transitions after a real magic link, cloud migration and conflict resolution happen in the service; only their views are catalogued.'];
+const kontoObligations = ['Signed-in transitions after a real magic link, cloud migration and conflict resolution happen in the service; only their views are catalogued.', 'The frame denies clipboard writes: the copy button shows the failure toast; exact text and successful copying are pinned in tests/unit/ui/account.test.ts.'];
 
 /** The Konto tab lives inside the production profile card, so markup and CSS are the shipped ones. */
 async function mountKonto(fixture: FixtureContext, options: ServiceOptions): Promise<void> {
@@ -95,10 +95,13 @@ const accountCases: LibraryCase[] = [
       state: status, selector: '#account-status', text: key(status === 'idle' ? 'account.status.guest' : `account.status.${status}` as TextKey),
       act: setView({ status, busy: false }),
     }))),
-  account('account-session', 'Konto · identity and invalid-link retry', 'Guest, player, admin, service disabled and the invalid-link retry form.', { account: 'signed-out' },
+  account('account-session', 'Konto · identity and invalid-link retry', 'Guest, player with and without a number, chosen board profile, admin, service disabled and the invalid-link retry form.', { account: 'signed-out', board: {} },
      [
-      { state: 'anonymous', selector: '#account-identity', text: key('account.identity.guest'), act: setView({ session: null, status: 'signed-out', enabled: true }) },
-      { state: 'player', selector: '#account-identity', text: key('account.identity.signedIn', { email: EMAIL }), act: setView({ session: PLAYER, status: 'idle', enabled: true }) },
+      { state: 'anonymous', selector: '#account-identity', text: key('account.identity.guest'), absent: '#account-tag:not([hidden])', act: setView({ session: null, status: 'signed-out', enabled: true }) },
+      { state: 'player', selector: '#account-identity', text: key('account.identity.signedIn', { email: EMAIL }), absent: '#account-tag:not([hidden])', act: setView({ session: PLAYER, status: 'idle', enabled: true }) },
+      { state: 'tagged', selector: '#account-tag-value', text: 'Ada#4821', act: setView({ session: { ...PLAYER, tag: 4821 }, status: 'idle', enabled: true }) },
+      { state: 'tagged', selector: '#account-tag-copy', role: 'button', text: key('account.tag.copy') },
+      { state: 'tagged-chosen', selector: '#account-tag-value', text: 'Bo#4821', act: async () => { Object.assign(cur().accountView, { session: { ...PLAYER, tag: 4821 }, status: 'idle', enabled: true }); await cur().ctx.board!.choose('p-bo'); cur().render(); } },
       { state: 'admin', selector: '#account-identity', text: () => t('account.identity.signedIn', { email: EMAIL }) + t('account.identity.adminSuffix'), act: setView({ session: { ...PLAYER, isAdmin: true }, status: 'idle' }) },
       { state: 'disabled', selector: '#account-email:disabled', act: setView({ session: null, enabled: false, status: 'unavailable' }) },
       { state: 'invalid-link-form', selector: '#account-form:not([hidden]) #account-send', text: key('account.resend'), act: setView({ session: PLAYER, enabled: true, status: 'invalid-link' }) },

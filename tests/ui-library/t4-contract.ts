@@ -9,7 +9,7 @@
 export const REQUIRED_ACCOUNT_CASES: Readonly<Record<string, readonly string[]>> = {
   'account-status': ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'],
   'account-code': ['code-field', 'code-wrong', 'code-locked', 'code-busy'],
-  'account-session': ['anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'],
+  'account-session': ['anonymous', 'player', 'tagged', 'tagged-chosen', 'admin', 'disabled', 'invalid-link-form'],
   'account-confirmation': ['pending-confirmation'],
   'account-busy': ['busy'],
   'account-form': ['send', 'resend', 'hidden'],

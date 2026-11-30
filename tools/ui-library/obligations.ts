@@ -112,6 +112,7 @@ function account4(): Obligation[] {
   return [
     at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
     at(A, 'control:button#account-send', 'submit button', ['anonymous', 'invalid-link-form', 'busy'], ['account-session', 'account-busy']),
+    at(A, 'control:button#account-tag-copy', 'copy own player tag', ['tagged'], ['account-session']),
     at(A, 'control:button#account-logout', 'button', ['player', 'admin', 'busy'], ['account-session', 'account-busy']),
     at(A, 'control:button.btn', 'status action button', ['pending-confirmation', 'device-bound', 'disabled', 'paused'], ['account-confirmation', 'account-save-status']),
     ...[['confirm', 'pending-confirmation', 'account-confirmation'], ['connect', 'device-bound', 'account-save-status'], ['reactivate', 'disabled', 'account-save-status'], ['refresh', 'paused', 'account-save-status'], ['resolve', 'conflict', 'account-save-status']]
