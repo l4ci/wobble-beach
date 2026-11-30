@@ -557,9 +557,21 @@ test('tracer locked and registry colors remain current; mandatory case omission 
   const locked = preview(page).locator('.chips.locked');
   await expect(locked).toBeVisible();
   await expect(locked.locator('button').first()).not.toBeDisabled();
-  await locked.locator('button').nth(1).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#events')).toContainText('locked.keyboard-pick: true');
+  // A locked chip stays focusable for reading but never picks: not by keyboard (Enter, Space) and not by a scripted click
+  // (the pad's confirm and the menu's Enter click it that way).
+  for (const key of ['Enter', 'Space']) { await locked.locator('button').nth(1).focus(); await page.keyboard.press(key); }
+  await locked.locator('button').nth(1).evaluate(el => (el as HTMLButtonElement).click());
+  // Positive control on the same event log: a free group picks and logs, its locked twin stays silent.
+  await openCase(page, 'foundation-selection', '&view=whole');
+  const groups = preview(page).locator('.chips');
+  await groups.nth(0).locator('button').nth(1).focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('#events')).toContainText('selection.free: "b"');
+  for (const key of ['Enter', 'Space']) { await groups.nth(1).locator('button').nth(2).focus(); await page.keyboard.press(key); }
+  await groups.nth(1).locator('button').nth(2).evaluate(el => (el as HTMLButtonElement).click());
+  await expect(page.locator('#events')).not.toContainText('selection.locked');
+  await openCase(page, 'chips-locked', '&view=whole');
+  for (const key of ['Enter', 'Space']) { await preview(page).locator('.chips.locked button').nth(1).focus(); await page.keyboard.press(key); }
+  await expect(page.locator('#events')).not.toContainText('locked.pick');
   await openCase(page, 'chips-colors', '&view=whole');
   await expect(preview(page).locator('.chip.rnd')).toHaveClass(/\bon\b/);
   await expect(preview(page).locator('.sw button:disabled')).toHaveCount(1);

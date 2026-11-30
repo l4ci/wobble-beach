@@ -31,6 +31,8 @@ describe('$opt', () => {
 const NULLABLE_SITES = [
   "src/ui/keyboard-nav.ts: $opt('app-controls')",
   "src/ui/keyboard-nav.ts: $opt('app-controls')",
+  // The search indicator (#1719) is mounted with the match screens; frames and screens without it keep their focus list.
+  "src/ui/keyboard-nav.ts: $opt('online-quick-bar')",
   'src/ui/keyboard-nav.ts: $opt(id)',
   'src/ui/keyboard-nav.ts: $opt(p)',
   // The wardrobe's colour strip lives in the selected-item bar, which is empty while no item is selected (#1683).

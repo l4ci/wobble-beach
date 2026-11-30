@@ -1,6 +1,6 @@
 import { decl } from './canvas.decl';
 export { order } from './canvas.decl';
-import type { LibraryCase, StateExpectation } from '../types';
+import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
 import type { SeasonId } from '../../../src/data/seasons';
 import type { FaceKind } from '../../../src/game/faces';
@@ -36,6 +36,50 @@ const drawn = (canvas: HTMLCanvasElement): void => { canvas.dataset.drawn = 'tru
 const fullView = (scale: number): View => ({ s: scale, ox: 0, oy: 0, x0: 0, y0: 0, x1: W, y1: H, dpr: 1 });
 const BACKDROP_FX = { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false } as const;
 
+/**
+ * A settled production match on #c: drawFrame() with drawHUD() (score 8:6, best of 3, sets 1:1), the in-match toolbar and the
+ * accessible score mirror. Shared by canvas-hud and the overlays that keep clear of the score (online-quick-bar, #1719).
+ */
+export async function mountMatchBackdrop(fixture: FixtureContext): Promise<{ toolbar: { bounds(): { x: number; y: number; right: number; bottom: number } | undefined }; sets: number }> {
+  const [{ drawFrame }, { createSandTexture }, { createHud }, { newMatchState }, { seededRng },
+    { resize, view }, { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { mountMatchStatus },
+    { mountAppControls }, { settingsFixture }] = await Promise.all([
+    import('../../../src/render/draw'), import('../../../src/render/background'), import('../../../src/game/hud-state'),
+    import('../../../src/sim/match'), import('../../../src/sim/rng'), import('../../../src/render/view'),
+    import('../../../src/render/skins/registry'), import('../../../src/render/ball-styles'),
+    import('../../../src/ui/components/match-status'), import('../../../src/ui/components/app-controls'), import('../fixtures'),
+  ]);
+  const { ctx } = settingsFixture(fixture, 'default');
+  // Same compact menu control as a running match.
+  document.getElementById('menubtn')!.classList.add('in-match');
+  const toolbar = mountAppControls(document.body, ctx); toolbar.update({ visible: true });
+  document.getElementById('menu')!.classList.add('hidden');
+  const target = document.getElementById('c');
+  if (!(target instanceof HTMLCanvasElement)) throw new Error('Production scaffold is missing canvas #c');
+  target.setAttribute('aria-label', 'Wobble Beach · fixture HUD');
+  const paint = target.getContext('2d');
+  if (!paint) throw new Error('2D canvas is unavailable');
+  const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#82bfff']], ['Ada', 'Bo']);
+  match.phase = 'play'; match.frame = 240; match.score = [8, 6]; match.sets = [1, 1]; match.setScores = [[15, 9], [11, 15]];
+  const skin = resolveSkin(DEFAULT_SKIN_REF);
+  const scene: import('../../../src/render/draw').Scene = {
+    match, view, hud: createHud(), names: ['Ada', 'Bo'], levels: [4, 7], countries: ['DE', 'GB'],
+    showLevel: true, streak: undefined, rng: seededRng(490), trailIntensity: 0,
+    rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
+    fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false },
+    decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
+    ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
+  };
+  mountMatchStatus(target, () => ({ identity: 1, active: true, maxSets: 3, score: match.score, sets: match.sets, setScores: match.setScores, names: scene.names, server: match.server, over: false }));
+  const render = () => { resize(target); scene.hudObstruction = toolbar.bounds(); drawFrame(paint, scene); };
+  render();
+  window.addEventListener('resize', render);
+  // A native ResizeObserver delivers separately from fake clocks and may adjust toolbar bounds.
+  const observer = new ResizeObserver(render); observer.observe(document.body);
+  requestAnimationFrame(render);
+  return { toolbar, sets: scene.rules.sets };
+}
+
 const hudBase: LibraryCase[] = [{
   ...decl('canvas-hud'), title: 'Canvas · settled HUD / set diamonds / accessible mirror', group: 'Canvas',
   description: 'A settled production drawFrame() scene with drawHUD(), its drawSetDiamonds() row and mountMatchStatus() accessibility mirror. Score shake and announcement timers are absent. No simulation or network session runs.',
@@ -47,44 +91,7 @@ const hudBase: LibraryCase[] = [{
   ],
   owners: ['gameplay'],
   capabilities: 'Frozen scene, seeded visual RNG, actual browser canvas and resize. No live match, sensors, or transport.',
-  async mount(fixture) {
-    const [{ drawFrame }, { createSandTexture }, { createHud }, { newMatchState }, { seededRng },
-      { resize, view }, { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { mountMatchStatus },
-      { mountAppControls }, { settingsFixture }] = await Promise.all([
-      import('../../../src/render/draw'), import('../../../src/render/background'), import('../../../src/game/hud-state'),
-      import('../../../src/sim/match'), import('../../../src/sim/rng'), import('../../../src/render/view'),
-      import('../../../src/render/skins/registry'), import('../../../src/render/ball-styles'),
-      import('../../../src/ui/components/match-status'), import('../../../src/ui/components/app-controls'), import('../fixtures'),
-    ]);
-    const { ctx } = settingsFixture(fixture, 'default');
-    // Same compact menu control as a running match.
-    document.getElementById('menubtn')!.classList.add('in-match');
-    const toolbar = mountAppControls(document.body, ctx); toolbar.update({ visible: true });
-    document.getElementById('menu')!.classList.add('hidden');
-    const target = document.getElementById('c');
-    if (!(target instanceof HTMLCanvasElement)) throw new Error('Production scaffold is missing canvas #c');
-    target.setAttribute('aria-label', 'Wobble Beach · fixture HUD');
-    const paint = target.getContext('2d');
-    if (!paint) throw new Error('2D canvas is unavailable');
-    const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#82bfff']], ['Ada', 'Bo']);
-    match.phase = 'play'; match.frame = 240; match.score = [8, 6]; match.sets = [1, 1]; match.setScores = [[15, 9], [11, 15]];
-    const skin = resolveSkin(DEFAULT_SKIN_REF);
-    const scene: import('../../../src/render/draw').Scene = {
-      match, view, hud: createHud(), names: ['Ada', 'Bo'], levels: [4, 7], countries: ['DE', 'GB'],
-      showLevel: true, streak: undefined, rng: seededRng(490), trailIntensity: 0,
-      rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
-      fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false },
-      decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
-      ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
-    };
-    mountMatchStatus(target, () => ({ identity: 1, active: true, maxSets: 3, score: match.score, sets: match.sets, setScores: match.setScores, names: scene.names, server: match.server, over: false }));
-    const render = () => { resize(target); scene.hudObstruction = toolbar.bounds(); drawFrame(paint, scene); };
-    render();
-    window.addEventListener('resize', render);
-    // A native ResizeObserver delivers separately from fake clocks and may adjust toolbar bounds.
-    const observer = new ResizeObserver(render); observer.observe(document.body);
-    requestAnimationFrame(render);
-  },
+  async mount(fixture) { await mountMatchBackdrop(fixture); },
 }];
 
 // ---------------------------------------------------------------- Live HUD states
