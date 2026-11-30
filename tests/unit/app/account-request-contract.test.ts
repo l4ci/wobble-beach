@@ -1,3 +1,4 @@
+import { isSessionReply } from '@wobble/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLeaderboard } from '../../../src/app/leaderboard';
 import { createBoardEntry } from '../../../src/app/board-entry';
@@ -835,5 +836,17 @@ describe('requests of today (#1505)', () => {
         },
       ]
     `);
+  });
+});
+
+
+describe('session number contract (#1702)', () => {
+  const session = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
+  it('accepts an older server without a tag and a positive integer tag', () => {
+    expect(isSessionReply(session)).toBe(true);
+    expect(isSessionReply({ ...session, tag: 4821 })).toBe(true);
+  });
+  it.each([12.5, -1, 0, '1234', null, true, Number.NaN, Number.POSITIVE_INFINITY])('rejects invalid tag %s', tag => {
+    expect(isSessionReply({ ...session, tag })).toBe(false);
   });
 });

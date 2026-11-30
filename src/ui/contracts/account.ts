@@ -1,7 +1,9 @@
 /** Server identity; local profiles and saves remain independent. */
 export interface AccountSession { readonly accountId: string; readonly isAdmin: boolean; readonly email?: string; readonly csrfToken: string;
   /** ISO time of this account's previous visit (a gap of 30 minutes or more before this one); absent until there was one. */
-  readonly previousVisit?: string }
+  readonly previousVisit?: string;
+  /** Fixed random player number of this account; absent with an older server. */
+  readonly tag?: number }
 export interface AccountView {
   readonly enabled: boolean;
   readonly session: AccountSession | null;

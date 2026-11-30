@@ -48,6 +48,8 @@ describe('1333 GET /leaderboard', () => {
     const res = await app.inject({ method: 'GET', url: ROUTES.leaderboard.path, headers: accounts[1]!.headers });
     expect(res.statusCode).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
+    expect((await app.inject({url:ROUTES.accountSession.path,headers:accounts[1]!.headers})).json().tag).toEqual(expect.any(Number));
+    expect(res.body).not.toMatch(/"tag"|"number"/);
     const body = res.json();
     expect(isLeaderboardReply(body)).toBe(true);
     expect(body.top.map((r: { name: string }) => r.name)).toEqual(['Board alice', 'Board bob', 'Board carol']);

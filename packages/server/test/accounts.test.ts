@@ -19,6 +19,36 @@ async function fixture(overrides: Record<string,string> = {}, newCode?: () => st
   return {app,store,authStore,mails,request,confirm,login,submitCode,cookie:()=>requested,now:()=>time,advance:(n:number)=>{time+=n;}};
 }
 describe('223 email login and server role',()=>{
+  it.each(['session', 'confirm', 'code'] as const)('keeps the %s reply usable when tag assignment fails',async route=>{
+    const f=await fixture();
+    const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+    try {
+      const first=await f.login();
+      const ensureTag=vi.spyOn(f.authStore,'ensureTag').mockRejectedValue(Object.assign(new Error('lock timeout'),{code:'55P03'}));
+      if(route!=='session')await f.request();
+      const response=route==='session'
+        ?await f.app.inject({url:'/account',headers:{cookie:first.cookie}})
+        :route==='confirm'?await f.confirm():await f.submitCode(f.mails.at(-1)!.code);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({accountId:first.accountId,email:'player@example.com',isAdmin:false,csrfToken:expect.any(String)});
+      expect(response.json()).not.toHaveProperty('tag');
+      expect(warn).toHaveBeenCalledExactlyOnceWith('account number assignment failed');
+      ensureTag.mockRestore();
+      const cookie=route==='session'?first.cookie:String(response.headers['set-cookie']).split(';')[0];
+      const retry=await f.app.inject({url:'/account',headers:{cookie}});
+      expect(retry.statusCode).toBe(200);
+      expect(retry.json().tag).toBe(first.response.json().tag);
+    } finally {warn.mockRestore();await f.app.close();}
+  });
+  it('GET /account carries a fixed server tag, also on confirm and code sign-in',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'20'});
+    const first=await f.login();const tag=first.response.json().tag;
+    expect(tag).toEqual(expect.any(Number));expect(tag).toBeGreaterThanOrEqual(1000);expect(tag).toBeLessThanOrEqual(9999);
+    const read=await f.app.inject({url:'/account',headers:{cookie:first.cookie}});expect(read.json().tag).toBe(tag);
+    await f.request();const code=await f.submitCode(f.mails.at(-1)!.code);expect(code.statusCode).toBe(200);expect(code.json().tag).toBe(tag);
+    expect((await f.login()).response.json().tag).toBe(tag);
+    await f.app.close();
+  });
   it('exposes explicit email login while guests remain playable without SMTP',async()=>{
     const app=await buildApp({store:memoryStore(),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex')});
     expect((await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}})).statusCode).toBe(503);
@@ -243,7 +273,7 @@ describe('sign-in code next to the link',()=>{
   it('signs in with the correct code and gives the same result as the link',async()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'10'});await f.request();const viaCode=await f.submitCode(f.mails[0]!.code);
     expect(viaCode.statusCode).toBe(200);const body=viaCode.json<{accountId:string;isAdmin:boolean;email:string;csrfToken:string}>();
-    expect(body).toMatchObject({isAdmin:false,email:'player@example.com',firstActivation:true});expect(Object.keys(body).sort()).toEqual(['accountId','csrfToken','email','firstActivation','isAdmin']);
+    expect(body).toMatchObject({isAdmin:false,email:'player@example.com',firstActivation:true});expect(Object.keys(body).sort()).toEqual(['accountId','csrfToken','email','firstActivation','isAdmin','tag']);
     const cookies=[viaCode.headers['set-cookie']].flat().map(String);expect(cookies[0]).toMatch(/^wobble_session=[^;]+; Path=\/api; HttpOnly; Secure; SameSite=Strict/);expect(cookies[1]).toMatch(/^__Secure-wobble_login=;.*Max-Age=0/);
     const me=await f.app.inject({url:'/account',headers:{cookie:cookies[0]!.split(';')[0]}});expect(me.statusCode).toBe(200);expect(me.json().accountId).toBe(body.accountId);expect(me.json().csrfToken).toBe(body.csrfToken);expect(me.json()).not.toHaveProperty('firstActivation');
     await f.request();const viaLink=await f.confirm();expect(viaLink.statusCode).toBe(200);expect(viaLink.json().accountId).toBe(body.accountId);

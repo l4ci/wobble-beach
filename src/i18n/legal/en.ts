@@ -84,13 +84,14 @@ An account is optional. If you create one, I store:
 
 - your e-mail address,
 - an internal account ID and the role of the account,
+- a randomly assigned player number that stays the same when you change your name,
 - metadata about sign-in links and sessions,
 - the time of your last use and of the visit before it,
 - the save state synced with the account and your collection,
 - per profile, the in-game currency on the server: balance, bookings, purchases with in-game currency and the state of your quests,
 - your match results and your rating.
 
-All of this data is deleted with the account.
+This data is deleted with the account; the player number is kept without a link to the account (section 10).
 
 To sign in, I send you an e-mail with a link and a code. Both are valid for 15 minutes and only once. I use the e-mail address only for signing in and for messages about your account. There is no newsletter.
 
@@ -136,6 +137,8 @@ If you are signed in, the server also stores up to 20 replays in your account. T
 ## 10. Deleting your account
 
 You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. The replays in your account are deleted with it. A shared link is not tied to an account. It stays available until its 30 days end, also after account deletion. On request I remove it earlier. I keep a deletion log, so that a restored backup does not bring deleted accounts back. It holds the internal account ID and hash values of the device keys, no e-mail address and no game data. In addition, the database keeps the hash values of revoked device keys with no expiry, so that a deleted device cannot come back. They too contain no e-mail address and no game data.
+
+After deletion, the bare player number stays in the database with no expiry, linked to nothing: no account or other data, so that it is not issued again.
 
 ## 11. Recipients
 

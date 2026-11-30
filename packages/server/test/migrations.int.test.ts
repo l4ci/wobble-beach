@@ -979,3 +979,56 @@ describe('migration 040 (devices created_at index, #1658)', () => {
     expect(await migrate(pool)).toEqual(files.slice(files.indexOf('040_devices_created_at_index.sql') + 1));
   });
 });
+
+describe('migration 041 (fixed account numbers, #1702)', () => {
+  const NUMBERS = '041_account_numbers.sql';
+  const numbers = async (pool: pg.Pool) => (await pool.query<{ number: number; account_id: string | null }>('SELECT number,account_id FROM account_numbers ORDER BY number')).rows;
+
+  it('backfills only activated accounts with distinct four-digit numbers and is idempotent through migrate and the raw script', async () => {
+    const files = await realFiles();
+    const pool = await schemas.fresh();
+    await migrate(pool, await dirWith(files.filter(f => f < NUMBERS)));
+    const accounts = (await pool.query<{ id: string; activated: boolean }>("INSERT INTO accounts(email,activated) SELECT 'number-' || n || '@example.com', n <= 3 FROM generate_series(1,5) n RETURNING id,activated")).rows;
+    await migrate(pool);
+    // Assert the missing feature before querying it: the pre-migration RED is an assertion, not a setup error.
+    expect(await one(pool, "SELECT to_regclass('account_numbers') AS t")).toEqual({ t: 'account_numbers' });
+    const before = await numbers(pool);
+    expect(before).toHaveLength(3);
+    expect(new Set(before.map(r => r.number)).size).toBe(3);
+    expect(before.every(r => Number.isInteger(r.number) && r.number >= 1000 && r.number <= 9999)).toBe(true);
+    expect(before.map(r => r.account_id).sort()).toEqual(accounts.filter(a => a.activated).map(a => a.id).sort());
+    const schema = await schemaOf(pool);
+    expect(await migrate(pool)).toEqual([]);
+    await pool.query(await readFile(REAL + NUMBERS, 'utf8'));
+    expect(await numbers(pool)).toEqual(before);
+    expect(await schemaOf(pool)).toEqual(schema);
+  });
+
+  it('rejects exhausted four-digit backfill with its own error and rolls back every write', async () => {
+    const pool = await schemas.fresh();
+    await migrate(pool);
+    await pool.query('INSERT INTO account_numbers(number) SELECT generate_series(1000,9999)');
+    await pool.query("INSERT INTO accounts(email,activated) SELECT 'overflow-' || n || '@example.com', true FROM generate_series(1,1001) n");
+    await pool.query('DELETE FROM schema_migrations WHERE name=$1', [NUMBERS]);
+    const before = await numbers(pool);
+    const accounts = (await pool.query('SELECT * FROM accounts ORDER BY id')).rows;
+    const schema = await schemaOf(pool);
+    await expect(migrate(pool)).rejects.toThrow(/account numbers.*four-digit.*exhausted/i);
+    expect(await numbers(pool)).toEqual(before);
+    expect((await pool.query('SELECT * FROM accounts ORDER BY id')).rows).toEqual(accounts);
+    expect(await schemaOf(pool)).toEqual(schema);
+    expect(await one(pool, 'SELECT count(*)::int AS n FROM schema_migrations WHERE name=$1', [NUMBERS])).toEqual({ n: 0 });
+  });
+
+  it('enforces unique account ownership and retains an unlinked number when its account is deleted', async () => {
+    const pool = await schemas.fresh();
+    await migrate(pool);
+    const account = (await one(pool, "INSERT INTO accounts(email) VALUES('number-owner@example.com') RETURNING id")).id;
+    await pool.query('INSERT INTO account_numbers(number,account_id) VALUES(4821,$1)', [account]);
+    await expect(pool.query('INSERT INTO account_numbers(number,account_id) VALUES(4822,$1)', [account])).rejects.toMatchObject({ code: '23505' });
+    await expect(pool.query('INSERT INTO account_numbers(number) VALUES(999)')).rejects.toMatchObject({ code: '23514' });
+    await pool.query('DELETE FROM accounts WHERE id=$1', [account]);
+    expect(await numbers(pool)).toEqual([{ number: 4821, account_id: null }]);
+    await expect(pool.query('INSERT INTO account_numbers(number) VALUES(4821)')).rejects.toMatchObject({ code: '23505' });
+  });
+});

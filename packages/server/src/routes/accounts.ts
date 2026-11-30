@@ -61,6 +61,10 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     try { const a=await auth!.store.touch(accountId,now()); return a?.previousVisit!=null?{previousVisit:new Date(a.previousVisit).toISOString()}:{}; }
     catch { return {}; }
   };
+  const tag = async (accountId:string):Promise<{tag?:number}> => {
+    try { const number=await auth!.store.ensureTag(accountId);return number===null?{}:{tag:number}; }
+    catch { console.warn('account number assignment failed');return {}; }
+  };
   /** Completes a login for a grant whose token hash is known: the one place that mints a session, for the link and for the code. */
   const completeLogin = async (req: FastifyRequest, tokenHash: string, requestSecret: string): Promise<{ secret: string; body: object } | null> => {
     const prior=cookieSecret(req);
@@ -68,7 +72,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (prior) await app.accountGuard.chargePriorSession(req,prior);
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
     const account=await auth!.store.redeem(tokenHash,{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,retryMs:policy.confirmRetryMs,requestHash:hash(requestSecret)},prior?hash(prior):undefined);
-    return account?{secret,body:{...account,csrfToken,...await visit(account.accountId)}}:null;
+    return account?{secret,body:{...account,csrfToken,...await visit(account.accountId),...await tag(account.accountId)}}:null;
   };
   app.post(ROUTES.accountConfirm.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); app.accountGuard.requireOrigin(req);
@@ -107,7 +111,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.get(ROUTES.accountSession.path, { config:{rateLimit:false} }, async(req,reply) => {
     reply.header('Cache-Control','no-store');
     const s=await app.accountGuard.requireSession(req);
-    return {accountId:s.accountId,isAdmin:s.isAdmin,email:s.email,csrfToken:hash('csrf:'+cookieSecret(req)!),...await visit(s.accountId)};
+    return {accountId:s.accountId,isAdmin:s.isAdmin,email:s.email,csrfToken:hash('csrf:'+cookieSecret(req)!),...await visit(s.accountId),...await tag(s.accountId)};
   });
   app.post(ROUTES.accountHeartbeat.path, { config:{rateLimit:false} }, async(req,reply) => {
     const s=await app.accountGuard.requireSession(req);
