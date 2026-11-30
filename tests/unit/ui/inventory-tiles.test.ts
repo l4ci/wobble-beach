@@ -181,6 +181,7 @@ describe('tilesFor', () => {
       'aviatorcap',
       'laurelwreath',
       'beeantennae',
+      'sandcastlehat',
       'sombrero',
       'bobblebeanie',
       'partyhat',

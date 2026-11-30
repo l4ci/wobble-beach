@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { COSMETIC_SETS, completeSets, cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { itemById } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 
 it('every set part is a catalog item, no level reward, and no two parts share a slot', () => {
   for (const set of COSMETIC_SETS) {
@@ -65,8 +66,8 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   penguin: ['penguincostume', 'scarf'],
 };
 
-it('ships the confirmed sets of #1686 and #1742 after Santa and Elf', () => {
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...Object.keys(CONFIRMED)]);
+it('ships the confirmed sets of #1686 and #1742, then Sandcastle (#1732), after Santa and Elf', () => {
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...Object.keys(CONFIRMED), 'sandcastle']);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
 
@@ -80,4 +81,13 @@ it('a set holds seasonal parts of one season only, so a set is permanent or of o
   for (const set of COSMETIC_SETS) expect(seasonOf(set).length, set.id).toBeLessThanOrEqual(1);
   const seasonal = Object.fromEntries(COSMETIC_SETS.filter(s => seasonOf(s).length).map(s => [s.id, seasonOf(s)[0]]));
   expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', ski: 'winter', penguin: 'winter' });
+});
+
+// #1732: the Sandcastle beach set, two new items. Beach sets stay permanent (#1734); each part sells alone too.
+it('ships the permanent Sandcastle set of a new sandcastle hat and a new bucket and spade belt', () => {
+  const items = ['sandcastlehat', 'bucketspadebelt'];
+  expect(cosmeticSetById('sandcastle')?.items).toEqual(items);
+  expect(items.map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
+  expect(items.map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
+  expect(items.map(id => priceOf(id))).toEqual([130, 130]);
 });

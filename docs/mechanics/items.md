@@ -112,6 +112,8 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | toga | body | 240 | Seestern | ![toga](../item-images/toga.png) | – | – |
 | beeantennae | head-top | 60 | Kiesel | ![beeantennae](../item-images/beeantennae.png) | – | – |
 | beebody | body | 240 | Seestern | ![beebody](../item-images/beebody.png) | – | – |
+| sandcastlehat | head-top | 130 | Muschel | ![sandcastlehat](../item-images/sandcastlehat.png) | – | – |
+| bucketspadebelt | body | 130 | Muschel | ![bucketspadebelt](../item-images/bucketspadebelt.png) | – | – |
 | sombrero | head-top | 130 | Muschel | ![sombrero](../item-images/sombrero.png) | schwarz (Muschel, 150) ![sombrero:schwarz](../item-images/sombrero%253Aschwarz.png) | 150 |
 | bobblebeanie | head-top | 60 | Kiesel | ![bobblebeanie](../item-images/bobblebeanie.png) | rot (Kiesel, 60) ![bobblebeanie:rot](../item-images/bobblebeanie%253Arot.png), blau (Kiesel, 60) ![bobblebeanie:blau](../item-images/bobblebeanie%253Ablau.png), gelb (Kiesel, 60) ![bobblebeanie:gelb](../item-images/bobblebeanie%253Agelb.png) | 60 |
 | partyhat | head-top | 60 | Kiesel | ![partyhat](../item-images/partyhat.png) | blau (Kiesel, 60) ![partyhat:blau](../item-images/partyhat%253Ablau.png), grün (Kiesel, 60) ![partyhat:grün](../item-images/partyhat%253Agr%25C3%25BCn.png), lila (Kiesel, 80) ![partyhat:lila](../item-images/partyhat%253Alila.png) | 60, 80 |
