@@ -67,6 +67,7 @@ export const deOnline = {
   'online.rule.gravity': 'Schwerkraft ×{n}',
   'online.rule.ball': 'Ball ×{n}',
   'online.rule.touches': 'Berührungen {n}',
+  'online.rule.net': "Netzhöhe ×{n}", 'online.rule.bounce': "Sprungkraft Ball ×{n}", 'online.rule.wobble': "Wobble-Größe ×{n}",
   // ----- Pause und Verbindungsabbruch -----
   'online.pause.reconnecting': 'Verbindung unterbrochen – noch {n} s',
   'online.pause.remote': 'Gegner pausiert ({why})',

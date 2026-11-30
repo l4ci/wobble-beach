@@ -16,7 +16,7 @@ import { finishedOf, questClient, ZONE, profileBody, statsBody } from './quest-f
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
 const V = CANONICAL_VERSION;
 const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } };
-const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 };
 export const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, issuedAt = 100): NewTicket =>
   ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt, expiresAt: issuedAt + MATCH_TICKET_TTL_MS, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>

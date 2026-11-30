@@ -64,6 +64,7 @@ export const daOnline = {
   'online.rule.gravity': "Tyngdekraft ×{n}",
   'online.rule.ball': "Bold ×{n}",
   'online.rule.touches': "Berøringer {n}",
+  'online.rule.net': "Nethøjde ×{n}", 'online.rule.bounce': "Hop ×{n}", 'online.rule.wobble': "Wobblestørrelse ×{n}",
   'online.pause.reconnecting': "Forbindelse tabt – {n} s tilbage",
   'online.pause.remote': "Modstanderen holder pause ({why})",
   'online.pause.local': "Du holder pause",

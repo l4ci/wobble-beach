@@ -58,12 +58,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const shadow = fx.shadows ? daytimeLook(scene.daytime).shadow : null;   // nachts keiner
   // Abgepfiffener Ball, der am Boden rollt, läuft hinter dem Netzpfosten durch – dafür wird der Mast später noch einmal über ihn gezeichnet
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
-  if (!scene.lobby) drawNet(ctx, shadow, false);
+  if (!scene.lobby) drawNet(ctx, shadow, false, rules.netTop);
   for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
   ctx.globalAlpha = 1;
   const menuScene = match.phase === 'menu';
   const blobEnv = (i: 0 | 1) => ({ shadow, frame: match.frame, phase: match.phase, ball, look: scene.look,
-    colorEffects: scene.colorEffects, palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i] });
+    colorEffects: scene.colorEffects, size: rules.blobK, palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i] });
   drawBlob(ctx, blobs[0], 0, blobEnv(0)); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv(1));
   // Berührungs-Anzeige unter der jeweiligen Figur (folgt dem Blob)
   if (isMatchRunning(match.phase)) {
@@ -78,7 +78,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
       }
     }
   }
-  if (!menuScene && scene.reactions) for (let i = 0; i < 2; i++) { const b = scene.reactions[i]; if (b) drawReactionBubble(ctx, blobs[i], b); }
+  if (!menuScene && scene.reactions) for (let i = 0; i < 2; i++) { const b = scene.reactions[i]; if (b) drawReactionBubble(ctx, blobs[i], b, rules.blobK); }
   // Bewegungsschweif: Deckkraft folgt der Ballgeschwindigkeit (weich, vom Host geglättet); der Schweif endet am gezeichneten Ball
   if (fx.particles && scene.trailIntensity > 0.005 && trail.length > 2) {
     for (let i = 0; i < trail.length; i++) {
@@ -99,7 +99,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     drawBall(ctx, prop.ball, prop.radius, shadow, prop.style, prop.ground);
     ctx.restore();
   }
-  if (ballBehind && !scene.lobby) drawNet(ctx, shadow, true);
+  if (ballBehind && !scene.lobby) drawNet(ctx, shadow, true, rules.netTop);
   for (const c of confetti) {
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.globalAlpha = Math.min(1, c.life / 40);
     ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore();

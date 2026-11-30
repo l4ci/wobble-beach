@@ -98,6 +98,7 @@ export const plMenu = {
   'menu.setup.gravity': "Grawitacja",
   'menu.setup.ballSize': "Rozmiar piłki",
   'menu.setup.touches': "Odbicia",
+  'menu.setup.net': "Wysokość siatki", 'menu.setup.bounce': "Odbicie", 'menu.setup.wobble': "Rozmiar wobbla",
   'menu.setup.bot': "Bot",
   'menu.setup.players': "Gracze",
   'menu.setup.colors': "Kolory",
@@ -127,6 +128,9 @@ export const plMenu = {
   'menu.setup.ball.normal': "Normalna",
   'menu.setup.ball.huge': "Ogromna",
   'menu.setup.ball.mini': "Mini",
+  'menu.setup.net.normal': "Normalna", 'menu.setup.net.low': "Niska", 'menu.setup.net.high': "Wysoka",
+  'menu.setup.bounce.normal': "Normalne", 'menu.setup.bounce.heavy': "Ciężka", 'menu.setup.bounce.bouncy': "Skoczna",
+  'menu.setup.wobble.normal': "Normalny", 'menu.setup.wobble.small': "Mały", 'menu.setup.wobble.giant': "Olbrzymi",
   'menu.setup.speedNormal': "Normalnie · do 15",
   'menu.setup.speedTurbo': "Turbo · do 10",
 

@@ -35,3 +35,6 @@ Zwischen zwei Sätzen nennt die Ankündigung den Gewinner und die Nummer des abg
 | Schwerkraft-Faktor | 1 | 1, 0.55, 1.4 |
 | Ball-Größe (Faktor auf Radius) | 1 | 1, 1.6, 0.7 |
 | Berührungen je Seite (99 = unbegrenzt) | 3 | 1, 2, 3, 99 |
+| Netzhöhe (Faktor) | 1 | 1, 0.7, 1.3 |
+| Sprungkraft Ball (Faktor auf das Tempo nach einem Kontakt; Wand und Netz geben nie Tempo dazu) | 1 | 1, 0.8, 1.2 |
+| Wobble-Größe (Faktor) | 1 | 1, 0.75, 1.35 |

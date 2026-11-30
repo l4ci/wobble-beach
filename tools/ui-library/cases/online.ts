@@ -482,7 +482,7 @@ const ratingCase: LibraryCase = {
 // ---------------------------------------------------------------- Rule pills (#1623)
 const PILL_RULES: Record<'none' | 'turbo' | 'best-of' | 'custom', RuleInputs> = {
   none: QUICK_RULES, turbo: { ...QUICK_RULES, turbo: true }, 'best-of': { ...QUICK_RULES, setsMode: 5 },
-  custom: { ...QUICK_RULES, custom: { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99 } },
+  custom: { ...QUICK_RULES, custom: { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99, net: 1, bounce: 1, blob: 1 } },
 };
 const rulePillsCase: LibraryCase = {
   ...decl('rule-pills'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Rule pills · changed rules and the tournament rule line', group: 'Controls',

@@ -16,7 +16,7 @@ import { drawBall } from './ball';
 import type { BallStyle } from './ball-styles';
 
 export interface HudRules {
-  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number;
+  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number; /** net top edge (#1691) and wobble size (#1693) for the court; default when absent */ netTop?: number; blobK?: number;
 }
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {

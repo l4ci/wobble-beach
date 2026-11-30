@@ -64,6 +64,7 @@ export const trOnline = {
   "online.rule.gravity": "Yerçekimi ×{n}",
   "online.rule.ball": "Top ×{n}",
   "online.rule.touches": "Vuruş {n}",
+  'online.rule.net': "File yüksekliği ×{n}", 'online.rule.bounce': "Sekme ×{n}", 'online.rule.wobble': "Wobble boyutu ×{n}",
   "online.pause.reconnecting": "Bağlantı koptu – {n} sn kaldı",
   "online.pause.remote": "Rakip durdurdu ({why})",
   "online.pause.local": "Oyunu durdurdun",

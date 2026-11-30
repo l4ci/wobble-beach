@@ -35,10 +35,11 @@ function parseRules(v: unknown): RuleInputs | null {
   if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom)) return null;
   const c = v.custom;
   if (typeof c.on !== 'boolean' || !oneOf(CC.speed, c.speed) || !oneOf(CC.sets, c.sets) || !oneOf(CC.points, c.points)
-    || !oneOf(CC.deuce, c.deuce) || !oneOf(CC.gravity, c.gravity) || !oneOf(CC.ball, c.ball) || !oneOf(CC.touches, c.touches)) return null;
+    || !oneOf(CC.deuce, c.deuce) || !oneOf(CC.gravity, c.gravity) || !oneOf(CC.ball, c.ball) || !oneOf(CC.touches, c.touches)
+    || !oneOf(CC.net, c.net) || !oneOf(CC.bounce, c.bounce) || !oneOf(CC.blob, c.blob)) return null;
   return {
     mode: 'online', turbo: v.turbo, setsMode: v.setsMode,
-    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches },
+    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches, net: c.net, bounce: c.bounce, blob: c.blob },
   };
 }
 

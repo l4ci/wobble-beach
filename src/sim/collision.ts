@@ -8,24 +8,24 @@ import { pointFor } from './rules';
 import type { BallState, BlobState, MatchConfig, MatchState, Side } from './types';
 
 /** Legacy `circleHit(cx, cy, r, b)`; `ball`/`ballR` were globals. */
-function circleHit(ball: BallState, ballR: number, cx: number, cy: number, r: number, b: BlobState): boolean {
+function circleHit(ball: BallState, ballR: number, bounceK: number, cx: number, cy: number, r: number, b: BlobState): boolean {
   const dx = ball.x - cx, dy = ball.y - cy;
   const d = hypot(dx, dy), min = r + ballR;
   if (d < min && d > 0.001) {
     const nx = dx / d, ny = dy / d;
     ball.x = cx + nx * min; ball.y = cy + ny * min;
     // Schlagkontrolle: Bewegung des Blobs fließt in den Ball ein (Laufen → Richtung, Sprung → Wucht)
-    ball.vx = nx * HIT_SPEED + b.vx * 0.3; ball.vy = ny * HIT_SPEED + (b.vy < 0 ? b.vy * 0.25 : 0);
+    ball.vx = (nx * HIT_SPEED + b.vx * 0.3) * bounceK; ball.vy = (ny * HIT_SPEED + (b.vy < 0 ? b.vy * 0.25 : 0)) * bounceK;
     return true;
   }
   return false;
 }
 
 export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng, out: SimEvent[]): void {
-  const b = m.blobs[idx], ball = m.ball;
+  const b = m.blobs[idx], ball = m.ball, k = cfg.blobK;
   // legacy used bitwise `|`: both circles are always tested, upper first
-  const hitUp = circleHit(ball, cfg.ballR, b.x, b.y - BLOB_UP_Y, BLOB_R_UP, b);
-  const hitLow = circleHit(ball, cfg.ballR, b.x, b.y - BLOB_LOW_Y, BLOB_R_LOW, b);
+  const hitUp = circleHit(ball, cfg.ballR, cfg.bounceK, b.x, b.y - BLOB_UP_Y * k, BLOB_R_UP * k, b);
+  const hitLow = circleHit(ball, cfg.ballR, cfg.bounceK, b.x, b.y - BLOB_LOW_Y * k, BLOB_R_LOW * k, b);
   if ((hitUp || hitLow) && b.cd === 0) {
     b.cd = 8;
     if (ball.lastHitBy !== idx) { m.touches[idx] = 0; m.touches[1 - idx] = 0; }
@@ -33,7 +33,7 @@ export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rn
     ball.lastHitBy = idx;
     m.stats.rally++; m.stats.touches[idx]++;
     const speed = hypot(ball.vx, ball.vy);
-    const smash = speed > HIT_SPEED + 1.5;
+    const smash = speed > (HIT_SPEED + 1.5) * cfg.bounceK;
     if (smash) { m.hitStop = 3; m.stats.smashes[idx]++; }
     out.push({ kind: 'hit', idx, smash, x: ball.x, y: ball.y });
     wobble(b, smash ? 0.36 : 0.28); b.swayV += (ball.vx > 0 ? -1 : 1) * 2.5;

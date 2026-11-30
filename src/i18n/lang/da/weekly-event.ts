@@ -7,6 +7,7 @@ export const daWeeklyEvent = {
   'event.remainingDays': "{days} {days|dag|dage} og {hours} {hours|time|timer} tilbage", 'event.remainingHours': "{hours} {hours|time|timer} og {minutes} {minutes|minut|minutter} tilbage", 'event.remainingMinutes': "{minutes} {minutes|minut|minutter} tilbage",
   'event.bannerDays': '{days} {days|dag|dage}', 'event.bannerHours': '{hours} t.', 'event.bannerMinutes': '{minutes} min.',
   'event.gravity': "Tyngdekraft: {value}×", 'event.ball': "Boldstørrelse: {value}×", 'event.speed': "Tempo: {value}×",
+  'event.net': "Nethøjde: {value}×", 'event.bounce': "Hop: {value}×", 'event.blob': "Wobblestørrelse: {value}×",
   'event.format': "1 sæt til 15 · 2 points forskel · højst 3 berøringer",
   'event.reset': "Skifter mandag kl. 00:00 UTC: {utc} UTC (lokal tid: {local})",
   'event.difficulty': "Botsværhedsgrad", 'event.bot': "Spil mod bot", 'event.quick': "Find online", 'event.host': "Opret rum", 'event.retry': "Tjek online igen",

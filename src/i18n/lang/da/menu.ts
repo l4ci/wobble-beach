@@ -92,6 +92,7 @@ export const daMenu = {
   'menu.setup.gravity': "Tyngdekraft",
   'menu.setup.ballSize': "Boldstørrelse",
   'menu.setup.touches': "Berøringer",
+  'menu.setup.net': "Nethøjde", 'menu.setup.bounce': "Hop", 'menu.setup.wobble': "Wobblestørrelse",
   'menu.setup.bot': "Bot",
   'menu.setup.players': "Spillere",
   'menu.setup.colors': "Farver",
@@ -121,6 +122,9 @@ export const daMenu = {
   'menu.setup.ball.normal': "Normal",
   'menu.setup.ball.huge': "Kæmpe",
   'menu.setup.ball.mini': "Mini",
+  'menu.setup.net.normal': "Normal", 'menu.setup.net.low': "Lavt", 'menu.setup.net.high': "Højt",
+  'menu.setup.bounce.normal': "Normal", 'menu.setup.bounce.heavy': "Tung", 'menu.setup.bounce.bouncy': "Livlig",
+  'menu.setup.wobble.normal': "Normal", 'menu.setup.wobble.small': "Lille", 'menu.setup.wobble.giant': "Kæmpe",
   'menu.setup.speedNormal': "Normal · til 15",
   'menu.setup.speedTurbo': "Turbo · til 10",
   // tournament
