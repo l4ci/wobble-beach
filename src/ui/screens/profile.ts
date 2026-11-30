@@ -131,7 +131,7 @@ export interface ProfileHandle extends ScreenHandle {
   close(): void;
   /** Re-render the Konto tab after an account change, only while it is visible. */
   renderAccount(): void;
-  /** Repaint the leaderboard controls after the board entry changed, only while the settings tab is visible. */
+  /** Repaint the leaderboard controls or own tag after the board entry changed, only while the profile is visible. */
   renderBoard(): void;
   /** Repaint the header (level, rank) after the leaderboard changed, only while the profile is visible. */
   renderHead(): void;
@@ -159,7 +159,10 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   const el = insertCard(root, PROFILE_DEF.id, HTML);
   mountHelpTip($('pf-board-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
   const s = ctx.session, a = ctx.actions;
-  const accountTab = mountAccountTab($('pf-account'), ctx);
+  const accountTab = mountAccountTab($('pf-account'), ctx, () => {
+    const id = ctx.board?.view().boardProfileId;
+    return (s.profiles.find(profile => profile.id === id) ?? s.profile)?.name ?? '';
+  });
   const accountOn = () => !!ctx.account?.view.enabled;
   let pfTab: ProfileTab = 'settings', pfDirty = false, active = false;
   let profileFrom: ProfileFrom = 'step1';
@@ -292,7 +295,10 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   applyI18n(el);
   const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, reopen: reopenProfile, setTab: setProfileTab, tab: () => pfTab, from: () => profileFrom,
     close: closeProfile, leave: leaveProfile, renderAccount: () => { if (!el.hidden && pfTab === 'account') accountTab.render(); },
-    renderBoard: () => { if (!el.hidden && pfTab === 'settings') renderBoard(); },
+    renderBoard: () => {
+      if (el.hidden) return;
+      if (pfTab === 'account') accountTab.render(); else renderBoard();
+    },
     renderHead: () => { if (!el.hidden) renderHead(); } };
   return handle;
 }

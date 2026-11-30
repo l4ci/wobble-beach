@@ -23,6 +23,7 @@ import { tourDeviceOptions } from '../tournament-devices';
 import { deviceSelectionChips } from '../components/input-selection';
 import { dropdown } from '../components/dropdown';
 import { closeButton } from '../components/close-button';
+import { mountModalPopup } from '../components/modal-popup';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertCard, type ScreenHandle } from './types';
@@ -41,7 +42,7 @@ const HTML = `<div id="m-tour" class="cv" hidden>
     <div class="slots" id="t-players"></div>
     <div class="actions"><button class="btn primary big" id="t-start"></button></div>
     ${closeButton('t-back', 'menu.back')}
-    <div class="rules-pop" id="t-rules-pop" role="dialog" aria-modal="true" aria-labelledby="t-rules-pop-title" hidden>
+    <div class="modal-pop rules-pop" id="t-rules-pop" role="dialog" aria-modal="true" aria-labelledby="t-rules-pop-title" hidden>
       <section class="board narrow">
         <div class="ptitle"><h1 id="t-rules-pop-title" data-i18n="menu.setup.rules"></h1></div>
         <div class="board-body"><div class="sect">${customRuleRowsHtml('tcu-', '')}</div></div>
@@ -101,6 +102,18 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     if (persist) ctx.actions.saveSettings();
     renderTourSetup();
   }
+  // The rules popup (#1667) over the whole setup.
+  const pop = $('t-rules-pop');
+  const rules = mountModalPopup({ pop, host: el, opener: $('t-rules-edit'), closeButton: $('t-rules-close') });
+  $('t-rules-edit').addEventListener('click', () => { rules.open(); });
+  /** The focused rule control, so a redraw after a pick keeps the keyboard on it. */
+  function focusSpot(): { host: string; index: number } | null {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLButtonElement) || !pop.contains(active)) return null;
+    const host = active.closest<HTMLElement>('.ddhost, .chips');
+    return host?.id ? { host: host.id, index: [...host.querySelectorAll('button')].indexOf(active) } : null;
+  }
+
   let renderVersion = 0;
   function renderTourSetup(): void {
     renderVersion++;
@@ -124,7 +137,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
       const spot = focusSpot();
       renderCustomRuleControls('tcu-', custom, false);
       if (spot) document.getElementById(spot.host)?.querySelectorAll<HTMLElement>('button')[spot.index]?.focus();
-    } else closeRules(false);
+    } else rules.close(false);
     dropdown($('t-sets'), ([{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }] as const).map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => s.setsMode = v, { labelledBy: 't-sets-label' });
     chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v);
     chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => tour.format = v);
@@ -180,48 +193,6 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     $<HTMLButtonElement>('t-start').disabled = n < 3;
     $('t-start').textContent = t(n < 3 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }
-
-  // The rules popup (#1667): everything else on the setup is inert while it is open, Tab wraps inside it, Escape and the X
-  // close it and the focus goes back to "Change rules". Its own element owns the trap, never the document.
-  const pop = $('t-rules-pop'), edit = $('t-rules-edit');
-  const background = () => [...el.children].filter(child => child !== pop) as HTMLElement[];
-  let rulesOpen = false;
-  /** The focused rule control, so a redraw after a pick keeps the keyboard on it. */
-  function focusSpot(): { host: string; index: number } | null {
-    const active = document.activeElement;
-    if (!(active instanceof HTMLButtonElement) || !pop.contains(active)) return null;
-    const host = active.closest<HTMLElement>('.ddhost, .chips');
-    return host?.id ? { host: host.id, index: [...host.querySelectorAll('button')].indexOf(active) } : null;
-  }
-  function openRules(): void {
-    if (rulesOpen) return;
-    rulesOpen = true;
-    for (const child of background()) child.inert = true;
-    pop.hidden = false; edit.setAttribute('aria-expanded', 'true');
-    $('t-rules-close').focus();
-  }
-  /** `restoreFocus` is false when the setup is left or Custom goes off: nothing there should take the focus. */
-  function closeRules(restoreFocus = true): void {
-    if (!rulesOpen) return;
-    rulesOpen = false; pop.hidden = true; for (const child of background()) child.inert = false;
-    edit.setAttribute('aria-expanded', 'false'); if (restoreFocus) edit.focus();
-  }
-  edit.addEventListener('click', openRules);
-  $('t-rules-close').addEventListener('click', () => closeRules());
-  pop.addEventListener('click', e => { if (e.target === pop) closeRules(); });
-  // Back (Escape, gamepad B) reaches an open dialog as this event (ui/menu-nav.ts).
-  pop.addEventListener('dialog-close', () => closeRules());
-  pop.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRules(); return; }
-    if (e.key !== 'Tab') return;
-    const items = [...pop.querySelectorAll<HTMLButtonElement>('button')].filter(b => !b.disabled && b.offsetParent !== null && !b.closest('[role=listbox]'));
-    const first = items[0], last = items[items.length - 1], active = document.activeElement;
-    if (!first) return;
-    if (e.shiftKey && (active === first || !pop.contains(active))) { e.preventDefault(); e.stopPropagation(); last.focus(); }
-    else if (!e.shiftKey && (active === last || !pop.contains(active))) { e.preventDefault(); e.stopPropagation(); first.focus(); }
-  });
-  const leaving = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { if (el.hidden) closeRules(false); });
-  leaving?.observe(el, { attributes: true, attributeFilter: ['hidden'] });
 
   $('t-back').addEventListener('click', () => ctx.home.to('m-sub'));
   $('t-start').addEventListener('click', () => {

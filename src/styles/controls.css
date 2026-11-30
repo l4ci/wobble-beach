@@ -144,6 +144,11 @@
   .kstatus small{display:block;color:var(--text-hint);font-size:13px;font-weight:600}
   #pf-account .link{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
   #pf-account .link:disabled{opacity:.45;cursor:default}
+  #pf-account .account-tag{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:12px 0}
+  #pf-account .account-tag[hidden]{display:none}
+  #account-tag-label{font-size:14px;font-weight:600;color:var(--text-hint)}
+  #account-tag-value{flex:1 1 12ch;min-width:0;overflow-wrap:anywhere;font-weight:600;font-variant-numeric:tabular-nums;user-select:all}
+  @media(max-width:480px){#account-tag-label{flex-basis:100%}}
   #pf-account #account-identity{margin:0;font-weight:600}
   #pf-account .mute{color:var(--text-hint);font-size:14px;font-weight:600}
   .chip.rm{position:relative}
