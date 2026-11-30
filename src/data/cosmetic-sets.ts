@@ -59,6 +59,8 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'shark', category: 'animals', items: ['sharkhood', 'sharkbody'] },
   // #1733: the Seagull beach set; a beach animal like the Shark (#1734 ruling).
   { id: 'seagull', category: 'animals', items: ['seagullhood', 'seagullbody'] },
+  // #1732: the Sandcastle beach set.
+  { id: 'sandcastle', category: 'beach', items: ['sandcastlehat', 'bucketspadebelt'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */
