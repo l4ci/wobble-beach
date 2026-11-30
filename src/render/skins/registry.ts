@@ -98,6 +98,8 @@ import { octopusbody } from './parts/octopusbody';
 import { giraffebody } from './parts/giraffebody';
 import { lionbody } from './parts/lionbody';
 import { sharkhood } from './parts/sharkhood';
+import { bucketspadebelt } from './parts/bucketspadebelt';
+import { sandcastlehat } from './parts/sandcastlehat';
 import { sombrero } from './parts/sombrero';
 import { bobblebeanie } from './parts/bobblebeanie';
 import { partyhat } from './parts/partyhat';
@@ -163,6 +165,8 @@ import { christmassweater } from './parts/christmassweater';
 import { earmuffs } from './parts/earmuffs';
 import { skisuit } from './parts/skisuit';
 import { penguincostume } from './parts/penguincostume';
+import { seagullhood } from './parts/seagullhood';
+import { seagullbody } from './parts/seagullbody';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -216,6 +220,8 @@ export const PARTS: Record<string, SkinPart> = {
   beebody,
   sharkhood,
   sharkbody,
+  sandcastlehat,
+  bucketspadebelt,
   frogbody,
   pandabody,
   catbody,
@@ -289,6 +295,8 @@ export const PARTS: Record<string, SkinPart> = {
   earmuffs,
   skisuit,
   penguincostume,
+  seagullhood,
+  seagullbody,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

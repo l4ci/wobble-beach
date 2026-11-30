@@ -2,7 +2,6 @@ import { COLOR_NAMES } from '../../../src/data/colors';
 import { COLOR_TIER, RARITIES, colorTierOf } from '../../../src/data/rarity';
 import { COSMETICS, recordItemIds } from '../../../src/data/cosmetic-records';
 import { saleCatalogue } from '../../../src/profile/shop';
-import { compareRelease, releaseOf } from '../../../src/data/releases';
 import { describe, expect, it } from 'vitest';
 import { BALL_ITEMS } from '../../../src/data/balls';
 import { COLOR_ITEMS, FREE_ITEMS, ITEMS } from '../../../src/data/items';
@@ -12,6 +11,12 @@ import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-cod
 import type { Profile } from '../../../src/config/types';
 
 const catalog = [...ITEMS, ...BALL_ITEMS, ...COLOR_ITEMS];
+const newerThan = (release: string | undefined, base: string): boolean => {
+  if (!release) return false;
+  const [x, y] = [release, base].map(v => v.split('.').map(Number));
+  const at = x.findIndex((n, k) => n !== y[k]);
+  return at >= 0 && x[at] > y[at];
+};
 const tier = (id: string): unknown => Reflect.get(catalog.find(i => i.id === id)!, 'rarity');
 
 describe('rarity economy', () => {
@@ -63,9 +68,9 @@ describe('rarity economy', () => {
     }
   });
 
-  it('keeps all 619 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
+  it('keeps all 623 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
     const sold = saleCatalogue();
-    expect(sold).toHaveLength(619); // #1728: +11 (surferhair and 6 hair colours, boardshorts and 2 colours, shellnecklace); #1727: +8 animal bodies
+    expect(sold).toHaveLength(623); // #1728: +11 (surferhair and 6 hair colours, boardshorts and 2 colours, shellnecklace); #1733: +2; #1732: +2; #1727: +8 animal bodies
     const prices = sold.map(i => i.price);
     expect(Math.min(...prices)).toBe(20);
     expect(Math.max(...prices)).toBe(1000);
@@ -77,8 +82,11 @@ describe('rarity economy', () => {
       expect(item.price, item.id).toBeGreaterThanOrEqual(band.min);
       expect(item.price, item.id).toBeLessThanOrEqual(band.max);
     }
-    // The budget is that of the catalogue #1579 repriced (release 0.19.0); items released later add to the shop, not to it.
-    const repriced = sold.filter(i => { const r = releaseOf(i); return r === undefined || compareRelease(r, '0.19.0') <= 0; });
+    // #1579 AC-6 bounds the repricing of the 598 ids sold through 0.22.0 to within 10 % of their old sum (76,090 gold);
+    // items released later add to the catalogue at their band's price and are not part of that budget.
+    const later = new Set(COSMETICS.filter(r => 'release' in r && newerThan(r.release, '0.22.0')).flatMap(recordItemIds));
+    const repriced = sold.filter(i => !later.has(i.id));
+    expect(repriced).toHaveLength(598);
     const total = repriced.reduce((n, i) => n + i.price, 0);
     expect(total).toBeGreaterThanOrEqual(68_481);
     expect(total).toBeLessThanOrEqual(83_699);
