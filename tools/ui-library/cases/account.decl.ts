@@ -6,7 +6,7 @@ export const caseDecls = [
   kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-sign-out-refused', 'save-choice-pending'),
   kase('account-code', 'code-field', 'code-wrong', 'code-locked', 'code-busy'),
-  kase('account-session', 'anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'),
+  kase('account-session', 'anonymous', 'player', 'tagged', 'tagged-chosen', 'admin', 'disabled', 'invalid-link-form'),
   kase('account-form', 'send', 'resend', 'hidden'),
   kase('account-confirmation', 'pending-confirmation'),
   kase('account-busy', 'busy'),

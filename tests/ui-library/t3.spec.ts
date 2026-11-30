@@ -525,16 +525,12 @@ test('wardrobe: close X, equip, locked preview with buy bar, focus return and ca
   await expect(page.locator('#events')).toContainText(/profile\.(buy|equip)/);
 });
 
-test('shop: Featured is the default tab and every category tab opens its own offer', async ({ page }) => {
-  let frame = await openCase(page, 'shop-featured-in-season');
+test('shop: New is the default tab and the shop has no category tab (#1684)', async ({ page }) => {
+  const frame = await openCase(page, 'shop-featured-in-season');
   await expect(frame.locator('#m-shop')).toBeVisible();
   await expect(frame.locator('#shop-cats [data-chip="featured"]')).toHaveClass(/\bon\b/);
-  await expect(frame.locator('#shop-cats [data-chip]')).toHaveCount(11);
-  for (const cat of ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']) {
-    frame = await openCase(page, `shop-cat-${cat}`);
-    await expect(frame.locator(`#shop-cats [data-chip="${cat}"]`), cat).toHaveClass(/\bon\b/);
-    await expect(frame.locator('#shop-grid button.shopitem').first(), cat).toBeVisible();
-  }
+  await expect(frame.locator('#shop-cats [data-chip]')).toHaveCount(2);   // December without the sets port: New and Seasonal
+  await expect(frame.locator('#shop-grid button.shopitem').first()).toBeVisible();
 });
 
 test('credits: shared title, native anchors and branded background', async ({ page }) => {

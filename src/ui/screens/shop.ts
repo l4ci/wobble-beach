@@ -7,16 +7,16 @@ import { paletteFor } from '../../data/colors';
 import type { CosmeticSetUi, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
-import { FEATURED_TAB, SEASONAL_TAB, SETS_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, seasonalShop, setBuyStatus, setsShop, shopCategoryItems, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
+import { FEATURED_TAB, SEASONAL_TAB, SETS_TAB, buyStatus, featuredShop, isShopTab, nextShopTab, seasonalShop, setBuyStatus, setsShop, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import type { SetOffer } from '../../profile/cosmetic-sets';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
-import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
-import { cosmeticSetKey, inventoryCategoryKey, seasonKey } from '../text-keys';
+import { cosmeticSetKey, seasonKey } from '../text-keys';
 import { itemLabel, variantName } from '../item-label';
 import { footAction } from '../item-foot-model';
 import type { Profile, ProfileStats } from '../../config/types';
@@ -37,10 +37,9 @@ const HTML = `<div id="m-shop" class="cv" hidden>
 
 export const SHOP_DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop-back' };
 
-/** Default tab: the newest release (#1061). The seasonal offer has its own tab (#1236). */
+/** Default tab: New, the newest release (#1061). The seasonal offer has its own tab (#1236); single items are bought in the wardrobe (#1684). */
 export const FEATURED = FEATURED_TAB;
 export type ShopTab = ShopTabId;
-const tabOf = (v: string | undefined): ShopTab | undefined => v === FEATURED || v === SEASONAL_TAB || v === SETS_TAB ? v : SHOP_CATEGORIES.find(c => c === v);
 /** A set card's `data-part`: the selection and focus code treat it like a part tile. */
 const SET_PART = 'set:';
 
@@ -64,7 +63,8 @@ export function focusCandidates(f: ShopFocus, activeTab: ShopTab): string[] {
   return [...(f.foot ? [`#shop-foot [data-id="${f.foot}"]:not(:disabled)`] : []), '#shop-buy:not(:disabled)', chip, back];
 }
 
-export interface ShopHandle extends ScreenHandle { open(tab?: ShopTab): void }
+/** `open(tab)`: an id that is no shop tab, such as an old category link (`hair`), opens New (#1684). */
+export interface ShopHandle extends ScreenHandle { open(tab?: string): void }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ShopPorts {
@@ -81,7 +81,7 @@ export interface ShopPorts {
   sets?: Pick<CosmeticSetUi, 'list' | 'buySet'>;
 }
 
-/** Shop: Featured first, then the wardrobe categories; select a tile, buy in the footer through the shared `buyItem` action. */
+/** Shop: New, Seasonal and Sets (#1684); select a tile, buy in the footer through the shared `buyItem` action. */
 export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const el = insertCard(root, SHOP_DEF.id, HTML);
   const s = ctx.session;
@@ -116,15 +116,21 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       (season ? `<small class="shop-season">${esc(t(seasonKey(season)))}</small>` : '') +
       (season && tab === SEASONAL_TAB ? `<small class="shop-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</small>` : '') + dotsHtml(group, open) + '</button>';
   }
+  /** A fully bought part of the newest release (#1684): it stays on New as a card with an owned mark, without price or selection. */
+  function ownedHtml(group: ShopGroup): string {
+    const item = group.items[0]!;
+    return `<div class="shopitem owned" data-part="${esc(group.part)}"${rarityAttributes(item.id)}>${thumbHtml(item)}${cosmeticNameHtml(itemLabel(item.id), item.id, 'card')}` +
+      `<small class="shop-owned">${esc(t('screens.shop.owned'))}</small></div>`;
+  }
   const countdownLabel = (season: SeasonId): string => t('screens.shop.endsIn', { time: countdownText(ctx.query?.itemSeasonRemaining?.(season) ?? 0) });
   const tiles = (items: readonly CosmeticItem[]): ShopGroup[] => shopGroups(items, s.profile!.inventory);
+  /** The New tab's heading and every part of the newest release; owned parts as owned cards. */
   const section = (heading: string, groups: readonly ShopGroup[]): string =>
-    groups.length ? `<h2 class="shop-sec">${esc(heading)}</h2>${groups.map(tileHtml).join('')}` : '';
-  /** The tiles of the active tab in display order. */
+    groups.length ? `<h2 class="shop-sec">${esc(heading)}</h2>${groups.map(g => unbought(g).length ? tileHtml(g) : ownedHtml(g)).join('')}` : '';
+  /** The selectable tiles of the active tab in display order (owned cards on New are not). */
   function groupsOf(): ShopGroup[] {
     if (tab === SEASONAL_TAB) return tiles(seasonalShop(seasons(), ctx.catalog));
     if (tab === SETS_TAB) return [];   // set cards render in renderSets
-    if (tab !== FEATURED) return tiles(shopCategoryItems(tab, seasons(), ctx.catalog));
     return tiles(featuredShop(seasons(), ctx.catalog).newest?.items ?? []);
   }
   /** The server's gold while its economy is live for the profile, else the profile's own (#1346). */
@@ -198,14 +204,14 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; renderItemBar($('shop-foot'), null, BAR_IDS); return; }
     $('shop-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id].gold);   // the server's balance while its economy is live (#1346)
     legend.render();
-    // Emptied categories lose their chip; an emptied active one hands over to its neighbour (#1121).
+    // An emptied Seasonal or Sets tab loses its chip and hands over to its neighbour (#1121); New stays (#1684).
     const visible = shopTabs(p.inventory, seasons(), ctx.catalog, ctx.sets?.list), shown = nextShopTab(tab, visible);
     if (shown && shown !== tab) { tab = shown; sel = null; }
     const cats = $('shop-cats');
     cats.hidden = visible.length === 0;
     cats.innerHTML = chipRowHtml(visible.map((id): ChipSpec => ({
-      id, icon: id === FEATURED ? 'achievement:star' : id === SEASONAL_TAB ? 'achievement:clock' : id === SETS_TAB ? SETS_ICON : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
-      label: id === FEATURED ? t('screens.shop.featured') : id === SEASONAL_TAB ? t('screens.shop.seasonal') : id === SETS_TAB ? t('screens.shop.sets') : t(inventoryCategoryKey(id)),
+      id, icon: id === FEATURED ? 'achievement:star' : id === SEASONAL_TAB ? 'achievement:clock' : SETS_ICON,
+      label: id === FEATURED ? t('screens.shop.new') : id === SEASONAL_TAB ? t('screens.shop.seasonal') : t('screens.shop.sets'),
     })), tab, 'shop-grid');
     if (visible.length) $('shop-grid').setAttribute('aria-labelledby', chipId('shop-grid', tab)); else $('shop-grid').removeAttribute('aria-labelledby');
     revealActiveChip(cats);
@@ -220,7 +226,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (!visible.length) $('shop-grid').innerHTML = `<p class="shop-empty" role="status">${esc(t('screens.shop.allBought'))}</p>`;
     else if (tab === FEATURED) {
       const f = featuredShop(seasons(), ctx.catalog);
-      $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), tiles(f.newest.items)) : '';
+      $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), shopGroups(f.newest.items, p.inventory, true)) : '';
     } else $('shop-grid').innerHTML = groups.map(tileHtml).join('');
     paintThumbs();
     syncCountdown();
@@ -265,8 +271,8 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     }
   }
   bindChipRow($('shop-cats'), id => {
-    const next = tabOf(id); if (!next) return;
-    tab = next; sel = null; render(); el.scrollTop = 0;
+    if (!isShopTab(id)) return;
+    tab = id; sel = null; render(); el.scrollTop = 0;
   });
   /** Brings a selected tile into view above the sticky footer, which only now takes its height. */
   function revealTile(part: string): void {
@@ -315,7 +321,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (sw?.part && sw.id && sel?.part === sw.part) { sel.id = sw.id; render({ foot: sw.id }); }
   });
   $('shop-back').addEventListener('click', () => ctx.home.to('m-step1'));
-  function open(next: ShopTab = FEATURED): void { tab = next; sel = null; ctx.router.show('m-shop'); render(null); el.scrollTop = 0; }
+  function open(next?: string): void { tab = isShopTab(next) ? next : FEATURED; sel = null; ctx.router.show('m-shop'); render(null); el.scrollTop = 0; }
   applyI18n(el);
   return { el, def: SHOP_DEF, render, open };
 }

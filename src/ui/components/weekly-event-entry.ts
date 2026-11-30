@@ -3,6 +3,7 @@ import { getLang, t, type TextKey } from '../../i18n';
 import { diffKey, EVENT_ACTIONS, eventActionKey } from '../text-keys';
 import { modeIcon } from './mode-icons';
 import { mkChip } from './chips';
+import { mountModalPopup } from './modal-popup';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 
 /** Human units, never a second-by-second live announcement. */
@@ -28,7 +29,7 @@ export function eventRemainingShort(endsAt: number, now: number): string {
 export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEventPorts, popupHost: HTMLElement = container) {
   const el = document.createElement('section'); el.className = 'weekly-event';
   el.innerHTML = `<span class="event-badge" data-event-label></span><button type="button" id="weekly-event-toggle" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details">${modeIcon('weekly')}<span class="event-text"><strong data-event-name></strong><small data-event-countdown></small></span></button>`;
-  const pop = document.createElement('div'); pop.className = 'event-pop'; pop.id = 'weekly-event-details'; pop.hidden = true;
+  const pop = document.createElement('div'); pop.className = 'modal-pop event-pop'; pop.id = 'weekly-event-details'; pop.hidden = true;
   pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'weekly-event-pop-title');
   pop.innerHTML = `<section class="event-board"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
     <button type="button" class="event-close" id="weekly-event-close"></button>
@@ -101,39 +102,13 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     } catch { if (disposed || token !== generation) return; notice = 'event.unavailable'; }
     pending = false; update();
   }
-  /** Everything on the screen except the popup is inert while it is open: focus stays inside, the background takes no tap. */
-  const background = () => [...popupHost.children].filter(child => child !== pop) as HTMLElement[];
-  const isOpen = () => !pop.hidden;
+  const popup = mountModalPopup({ pop, host: popupHost, opener: q('#weekly-event-toggle'), closeButton: q('#weekly-event-close') });
+  const close = popup.close;
   function open(): void {
-    render(); if (isOpen()) return;
-    for (const child of background()) child.inert = true;
-    pop.hidden = false; q('#weekly-event-toggle').setAttribute('aria-expanded', 'true');
-    q('#weekly-event-close').focus();
-    if (!supported && !pending) void probe();
+    render();
+    if (popup.open() && !supported && !pending) void probe();
   }
-  /** `restoreFocus` is false when the screen is left or a match starts: nothing there should take the focus. */
-  function close(restoreFocus = true): void {
-    if (!isOpen()) return;
-    pop.hidden = true; for (const child of background()) child.inert = false;
-    q('#weekly-event-toggle').setAttribute('aria-expanded', 'false'); if (restoreFocus) q('#weekly-event-toggle').focus();
-  }
-  // Back (Escape, gamepad B) reaches the popup as this event (ui/menu-nav.ts); leaving the screen closes it too, so a return shows it closed.
-  pop.addEventListener('dialog-close', () => { close(); });
-  const leaving = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { if (popupHost.hidden) close(false); });
-  leaving?.observe(popupHost, { attributes: true, attributeFilter: ['hidden'] });
   q('#weekly-event-toggle').addEventListener('click', open);
-  q('#weekly-event-close').addEventListener('click', () => { close(); });
-  pop.addEventListener('click', e => { if (e.target === pop) close(); });
-  pop.addEventListener('keydown', e => {
-    // The popup owns the keyboard: nothing reaches the menu navigation behind it.
-    e.stopPropagation();
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
-    if (e.key !== 'Tab') return;
-    const focusable = [...pop.querySelectorAll<HTMLElement>('button,input,[tabindex="0"]')].filter(node => !(node as HTMLButtonElement).disabled && !node.hidden && node.offsetParent !== null);
-    const first = focusable[0], last = focusable[focusable.length - 1]; if (!first) return;
-    const active = document.activeElement;
-    if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
-  });
   q('#weekly-event-retry').addEventListener('click', () => { void probe(); });
   let activation: WeeklyEventDescriptor | null = null;
   for (const action of ['bot', 'quick', 'host']) {
@@ -150,5 +125,5 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     const captured = supported; render(); if (sameEventPlaylist(consent, displayed) && captured && sameEventPlaylist(captured, displayed) && supported) { close(false); ports[action](captured); }
   });
   update();
-  return { el, render, open, close, dispose() { disposed = true; generation++; leaving?.disconnect(); close(false); el.remove(); pop.remove(); } };
+  return { el, render, open, close, dispose() { disposed = true; generation++; popup.dispose(); el.remove(); pop.remove(); } };
 }

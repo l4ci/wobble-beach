@@ -1339,14 +1339,14 @@ const cropOf = (base: string, name: string, crop: string): Scenario => {
   if (!b || b.sameAs || b.crop) throw new Error(`cropOf: '${base}' is not a full-frame scenario that owns its ref`);
   return { ...b, name, crop };
 };
-const shopBuyToast = async (page: Page) => {
-  await openShop(page);
-  // Featured lists the newest release, which changes with every catalog drop; buy an affordable colour from its own tab.
-  await click(page, '#shop-cats [data-chip="color"]');
+/** A colour bought in the wardrobe: the shop lists only New, Seasonal and Sets (#1684), and New changes with every catalog drop. */
+const wardrobeBuyToast = async (page: Page) => {
+  await click(page, '#m-inv1'); await settleMenuScene(page);
+  await click(page, '[data-chip="color"]');
   await tick(page, 2);
-  await click(page, '#shop-grid .shopitem[data-part="color:Pfirsich"]');
+  await click(page, '.inv-main[data-part="Pfirsich"]');
   await tick(page, 2);
-  await click(page, '#shop-buy');
+  await click(page, '#inv-buy');
   await tick(page, 2);
   await expect(page.locator('#toast .toast-item .ic')).toBeVisible();
 };
@@ -1378,6 +1378,6 @@ SCENARIOS.push(
   cropOf('main-menu-mobile', 'crop-home-quick-bar-mobile', '.home-quick [data-quick]'),
   cropOf('main-menu', 'crop-home-rail', '.home-rail'),
   cropOf('main-menu-mobile', 'crop-home-rail-mobile', '.home-rail'),
-  { name: 'crop-toast-icon', preset: 'playerGold', viewport: 'desktop', compare: 'ref', crop: '#toast .toast-item .ic', run: shopBuyToast },
-  { name: 'crop-toast-icon-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', crop: '#toast .toast-item .ic', run: shopBuyToast },
+  { name: 'crop-toast-icon', preset: 'playerGold', viewport: 'desktop', compare: 'ref', crop: '#toast .toast-item .ic', run: wardrobeBuyToast },
+  { name: 'crop-toast-icon-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', crop: '#toast .toast-item .ic', run: wardrobeBuyToast },
 );
