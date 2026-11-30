@@ -61,6 +61,15 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'seagull', category: 'animals', items: ['seagullhood', 'seagullbody'] },
   // #1732: the Sandcastle beach set.
   { id: 'sandcastle', category: 'beach', items: ['sandcastlehat', 'bucketspadebelt'] },
+  // #1727: animal sets, the existing head in its default colour plus a new body of that colour; permanent.
+  { id: 'frog', category: 'animals', items: ['froghood', 'frogbody'] },
+  { id: 'panda', category: 'animals', items: ['pandahood', 'pandabody'] },
+  { id: 'cat', category: 'animals', items: ['catears', 'catbody'] },
+  { id: 'chicken', category: 'animals', items: ['chickencomb', 'chickenbody'] },
+  { id: 'crab', category: 'animals', items: ['crabclawhat', 'crabbody'] },
+  { id: 'octopus', category: 'animals', items: ['octopushat', 'octopusbody'] },
+  { id: 'giraffe', category: 'animals', items: ['giraffehorns', 'giraffebody'] },
+  { id: 'lion', category: 'animals', items: ['lionmane', 'lionbody'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

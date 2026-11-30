@@ -66,10 +66,22 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   penguin: ['penguincostume', 'scarf'],
 };
 
-it('ships the confirmed sets of #1686 and #1742, then the beach sets Shark (#1729), Seagull (#1733) and Sandcastle (#1732), after Santa and Elf', () => {
+// #1727: animal sets, each the existing head item in its default colour plus a new body of the same colour.
+const ANIMALS: Readonly<Record<string, readonly [string, string]>> = {
+  frog: ['froghood', 'frogbody'],
+  panda: ['pandahood', 'pandabody'],
+  cat: ['catears', 'catbody'],
+  chicken: ['chickencomb', 'chickenbody'],
+  crab: ['crabclawhat', 'crabbody'],
+  octopus: ['octopushat', 'octopusbody'],
+  giraffe: ['giraffehorns', 'giraffebody'],
+  lion: ['lionmane', 'lionbody'],
+};
+
+it('ships the confirmed sets of #1686 and #1742, then the beach sets Shark (#1729), Seagull (#1733) and Sandcastle (#1732), then the animals (#1727), after Santa and Elf', () => {
   const order = Object.keys(CONFIRMED);
   order.splice(order.indexOf('tourist') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows the #1742 sets
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle']);
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle', ...Object.keys(ANIMALS)]);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
 
@@ -113,6 +125,7 @@ it('holiday sets sit in Holidays; Ski and Penguin keep their theme (settled in r
   const of = (id: string) => cosmeticSetById(id)?.category;
   expect(['santa', 'elf', 'snowman', 'leprechaun', 'easterbunny'].map(of)).toEqual(Array(5).fill('holidays'));
   expect([of('ski'), of('penguin'), of('shark'), of('seagull')]).toEqual(['sport', 'animals', 'animals', 'animals']);
+  expect(['frog', 'panda', 'cat', 'chicken', 'crab', 'octopus', 'giraffe', 'lion'].map(of)).toEqual(Array(8).fill('animals'));
   expect(['surfer', 'sandcastle', 'snorkeller', 'hawaii', 'tourist', 'olddiver'].map(of)).toEqual(Array(6).fill('beach'));
 });
 
@@ -131,4 +144,14 @@ it('ships the permanent Sandcastle set of a new sandcastle hat and a new bucket 
   expect(items.map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
   expect(items.map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
   expect(items.map(id => priceOf(id))).toEqual([130, 130]);
+});
+
+// #1727: one new permanent body per animal head; it sells alone at the price of the other costume bodies.
+it('ships the eight permanent animal sets of an existing head and a new body', () => {
+  for (const [id, [head, body]] of Object.entries(ANIMALS)) {
+    expect(cosmeticSetById(id)?.items, id).toEqual([head, body]);
+    expect(itemById(body)?.slot, body).toBe('body');
+    expect([itemById(head)?.season, itemById(body)?.season], id).toEqual([undefined, undefined]);
+    expect(priceOf(body), body).toBe(priceOf('sharkbody'));
+  }
 });

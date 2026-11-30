@@ -18,6 +18,7 @@ const PINNED: Readonly<Record<number, string>> = {
   7: '00de960292d8e7c9a886142e6997cb471fee905851786598acbdfe6e9e0ff6ff',
   8: '655896f6028e390d8db04e5ec904c25e38c655ee2a357e417538d037568040bf',
   9: '729ab7ce8c4d7fdf79ddc79525d44d9a8df6751fb077a4d4d78a02f6e427af13',
+  10: 'ade9eda95928216b83173389f538b12e0357bf41cadebde098f81a2216f7f668',
 };
 
 it('pins the sale table of the current catalogue version', () => {

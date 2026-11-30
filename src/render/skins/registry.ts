@@ -89,6 +89,14 @@ import { toga } from './parts/toga';
 import { beeantennae } from './parts/beeantennae';
 import { beebody } from './parts/beebody';
 import { sharkbody } from './parts/sharkbody';
+import { frogbody } from './parts/frogbody';
+import { pandabody } from './parts/pandabody';
+import { catbody } from './parts/catbody';
+import { chickenbody } from './parts/chickenbody';
+import { crabbody } from './parts/crabbody';
+import { octopusbody } from './parts/octopusbody';
+import { giraffebody } from './parts/giraffebody';
+import { lionbody } from './parts/lionbody';
 import { sharkhood } from './parts/sharkhood';
 import { bucketspadebelt } from './parts/bucketspadebelt';
 import { sandcastlehat } from './parts/sandcastlehat';
@@ -214,6 +222,14 @@ export const PARTS: Record<string, SkinPart> = {
   sharkbody,
   sandcastlehat,
   bucketspadebelt,
+  frogbody,
+  pandabody,
+  catbody,
+  chickenbody,
+  crabbody,
+  octopusbody,
+  giraffebody,
+  lionbody,
   sombrero,
   bobblebeanie,
   partyhat,
