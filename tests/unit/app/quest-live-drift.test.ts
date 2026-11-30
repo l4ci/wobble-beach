@@ -186,7 +186,7 @@ describe('1549 quest service with server-owned quests', () => {
     s.daily.quests[1]!.progress = s.daily.quests[1]!.target;
     q.serverChanged(PID);
     q.serverChanged(PID);
-    expect(events.filter(Boolean)).toEqual([{ kind: 'ready', profileId: PID, gold: s.daily.quests[1]!.gold, instanceIds: [s.daily.quests[1]!.id] }]);
+    expect(events.filter(Boolean)).toEqual([{ kind: 'ready', profileId: PID, gold: s.daily.quests[1]!.gold, instanceIds: [s.daily.quests[1]!.id], typeIds: [s.daily.quests[1]!.typeId] }]);
   });
 
   it('a server state of past periods shows as the server holds it, its archive never; only no state shows as loading', () => {

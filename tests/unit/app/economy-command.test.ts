@@ -102,7 +102,7 @@ describe('economy command: shop', () => {
     const kv = memory();
     const old = serviceOf(r, a, { kv, quoteVersion: () => 2, ids: ['old-quote'] });
     await old.service.refresh('p1');
-    expect(await old.service.command(shop('roundeyes:blau'))).toEqual({ kind: 'refused', error: 'stale-quote', version: 3 });
+    expect(await old.service.command(shop('roundeyes:blau'))).toEqual({ kind: 'refused', error: 'stale-quote', version: CATALOGUE_VERSION });
     expect(await purchases(r, a)).toHaveLength(0);
     expect(old.service.view('p1')).toMatchObject({ gold: 100, owned: [] });
     // A reload constructs the service from the updated bundle, retaining the account's cache.

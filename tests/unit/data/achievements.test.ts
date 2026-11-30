@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENT_ICON_IDS } from '../../../src/config/icon-ids';
 import { ACH, ownedCounts, setTiers } from '../../../src/data/achievements';
-import { ACH_TIERS } from '../../../src/data/achievement-tiers';
+import { ACH_TIERS, SETS_ACHIEVEMENT_TOTAL } from '../../../src/data/achievement-tiers';
 import { COSMETIC_SETS, cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { wardrobeOwned } from '../../../src/data/items';
 import { t } from '../../../src/i18n';
@@ -52,10 +52,13 @@ describe('sets achievement (#1282)', () => {
     expect(sets(), 'no achievement sets').toBeDefined();
     expect([0, 1, 2, 5, 6, 10].map(n => setTiers(n))).toEqual([[], [1], [1, 2], [1, 5], [1, 5, 6], [1, 5, 10]]);
   });
-  it('sets: the catalogue counts the existing cosmetic sets and the last step carries the "all sets" title', () => {
+  it('sets: the steps stay those of the two #1282 sets after #1686, and the last step carries the "all sets" title', () => {
     const a = sets();
     expect(a, 'no achievement sets').toBeDefined();
-    expect(a!.tiers.map(([n]) => n)).toEqual(setTiers(COSMETIC_SETS.length));
+    // A new step pays gold: moving the steps with the set count is the maintainer's economy call, not #1686's.
+    expect(COSMETIC_SETS.length).toBeGreaterThan(SETS_ACHIEVEMENT_TOTAL);
+    expect(a!.tiers.map(([n]) => n)).toEqual(setTiers(SETS_ACHIEVEMENT_TOTAL));
+    expect(setTiers(SETS_ACHIEVEMENT_TOTAL)).toEqual([1, 2]);
     expect(a!.tiers.map(([, title]) => title)).toEqual([t('ach.sets.t0'), t('ach.sets.t2')]);
     expect(a!.val({} as never, { wardrobe: 7, sets: 2 })).toBe(2);
   });

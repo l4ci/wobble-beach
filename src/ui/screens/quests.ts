@@ -6,6 +6,7 @@ import { closeButton } from '../components/close-button';
 import { insertCard } from './types';
 import { mountQuestList } from '../components/quests';
 import { toast } from '../components/toast';
+import { questIconName } from '../components/quest-icons';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
 
@@ -100,7 +101,9 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       // A finished quest says its gold waits for the claim; the claim confirms the gold paid (#1408).
       const message = t(event.kind === 'ready' ? 'quests.ready' : 'quests.claimed', { n: event.gold });
       noticeTexts.add(message);
-      toast({ ic: 'quest:check', title: message, sub: '', show: () => ctx.query.features.quests });
+      // The icon of the quest itself (#1715); several quests finished together show the first one's.
+      const [first] = event.typeIds;
+      toast({ gain: `quest:${first ? questIconName(first) : 'fallback'}`, title: message, sub: '', show: () => ctx.query.features.quests });
     }
   });
   return {

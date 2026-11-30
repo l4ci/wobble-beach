@@ -59,7 +59,7 @@ test('1282 buy Santa as a set, keep it after reload and wear it @desktop', async
   await expect.poll(async () => (await storedProfile(page)).skin.parts).toEqual(expect.arrayContaining([...SANTA.items, 'sunglasses']));
 });
 
-test('1282 too little gold changes nothing and November shows no Sets chip @desktop', async ({ page }) => {
+test('1282 too little gold changes nothing; November shows the permanent sets and no winter set (#1686) @desktop', async ({ page }) => {
   await boot(page, DECEMBER, { gold: 10 });
   expect(await storedGold(page)).toBe(10);
   await page.locator('#m-shop1').click();
@@ -73,7 +73,10 @@ test('1282 too little gold changes nothing and November shows no Sets chip @desk
   await page.reload();
   await page.locator('#m-shop1').click();
   await expect(page.locator('#shop-cats [data-chip="featured"]')).toBeVisible();
-  await expect(page.locator('#shop-cats [data-chip="sets"]')).toHaveCount(0);
+  await page.locator('#shop-cats [data-chip="sets"]').click();
+  await expect(page.locator('#shop-grid .shopitem[data-part="set:knight"]')).toBeVisible();
+  await expect(page.locator('#shop-grid .shopitem[data-part="set:santa"]')).toHaveCount(0);
+  await expect(page.locator('#shop-grid .shopitem[data-part="set:snowman"]')).toHaveCount(0);
 });
 
 test('1282 Purist hides the shop and wardrobe, and so every set price @desktop', async ({ page }) => {

@@ -17,6 +17,8 @@ export const drawings = {
   shopping: glyphDrawing('<path d="M6 11h20l3 18H3z" fill="#ff7a88"/><path d="M11 14V8a5 5 0 0 1 10 0v6"/>'),
   left: glyphDrawing('<path d="M23 4L7 16l16 12z" fill="#fff"/>'),
   right: glyphDrawing('<path d="M9 4l16 12L9 28z" fill="#fff"/>'),
+  // A screen with the four corners pushed outwards: the page fills the whole display (#1721).
+  fullscreen: glyphDrawing('<rect x="8" y="9" width="16" height="14" rx="2" fill="#8fd0ff"/><path d="M3 10V4h6m14 0h6v6m0 12v6h-6M9 28H3v-6"/>'),
 } as const;
 
 export const glyphs = ICON_GROUPS.mark.map(glyph => ({ ...glyph, svg: drawings[glyph.id] }));
