@@ -9,6 +9,8 @@ export type { FramePair, InputLog, ReplayHead, ReplayRules } from '../../src/sim
 export { LIVE_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
 export type { InputFrame } from '../../src/sim/types';
 export { CUSTOM_CHOICES, ONLINE_LEVEL, speedFactor } from '../../src/config/rules';
+// The podium rule of a Custom tournament (#1667 D1): the server refuses a registration the client would not pay.
+export { PRIZE_MIN_POINTS, podiumCounts } from '../../src/config/rules';
 export { DIFF } from '../../src/config/difficulty';
 // The grid helpers the server digest of an input log reads, so two encodings of the same frames digest alike.
 export { flagsOf } from '../../src/sim/input-frame';
