@@ -90,6 +90,8 @@ import { beeantennae } from './parts/beeantennae';
 import { beebody } from './parts/beebody';
 import { sharkbody } from './parts/sharkbody';
 import { sharkhood } from './parts/sharkhood';
+import { bucketspadebelt } from './parts/bucketspadebelt';
+import { sandcastlehat } from './parts/sandcastlehat';
 import { sombrero } from './parts/sombrero';
 import { bobblebeanie } from './parts/bobblebeanie';
 import { partyhat } from './parts/partyhat';
@@ -210,6 +212,8 @@ export const PARTS: Record<string, SkinPart> = {
   beebody,
   sharkhood,
   sharkbody,
+  sandcastlehat,
+  bucketspadebelt,
   sombrero,
   bobblebeanie,
   partyhat,

@@ -66,10 +66,10 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   penguin: ['penguincostume', 'scarf'],
 };
 
-it('ships the confirmed sets of #1686 and #1742, then the beach sets Shark (#1729) and Seagull (#1733), after Santa and Elf', () => {
+it('ships the confirmed sets of #1686 and #1742, then the beach sets Shark (#1729), Seagull (#1733) and Sandcastle (#1732), after Santa and Elf', () => {
   const order = Object.keys(CONFIRMED);
   order.splice(order.indexOf('tourist') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows the #1742 sets
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull']);
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle']);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
 
@@ -106,4 +106,13 @@ it('ships the permanent Seagull set of a new hood and a new body', () => {
   expect(['seagullhood', 'seagullbody'].map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
   expect(['seagullhood', 'seagullbody'].map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
   expect(['seagullhood', 'seagullbody'].map(id => priceOf(id))).toEqual([130, 240]);
+});
+
+// #1732: the Sandcastle beach set, two new items. Beach sets stay permanent (#1734); each part sells alone too.
+it('ships the permanent Sandcastle set of a new sandcastle hat and a new bucket and spade belt', () => {
+  const items = ['sandcastlehat', 'bucketspadebelt'];
+  expect(cosmeticSetById('sandcastle')?.items).toEqual(items);
+  expect(items.map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
+  expect(items.map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
+  expect(items.map(id => priceOf(id))).toEqual([130, 130]);
 });
