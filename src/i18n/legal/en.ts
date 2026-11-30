@@ -136,7 +136,7 @@ If you are signed in, the server also stores up to 20 replays in your account. T
 
 You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. The replays in your account are deleted with it. A shared link is not tied to an account. It stays available until its 30 days end, also after account deletion. On request I remove it earlier. I keep a deletion log, so that a restored backup does not bring deleted accounts back. It holds the internal account ID and hash values of the device keys, no e-mail address and no game data. In addition, the database keeps the hash values of revoked device keys with no expiry, so that a deleted device cannot come back. They too contain no e-mail address and no game data.
 
-After deletion, the bare player number stays in the database with no expiry, linked to nothing: no account or other data. This ensures it is never issued again.
+After deletion, the bare player number stays in the database with no expiry, linked to nothing: no account or other data, so that it is not issued again.
 
 ## 11. Recipients
 

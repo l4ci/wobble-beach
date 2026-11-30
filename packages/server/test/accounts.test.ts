@@ -19,6 +19,27 @@ async function fixture(overrides: Record<string,string> = {}, newCode?: () => st
   return {app,store,authStore,mails,request,confirm,login,submitCode,cookie:()=>requested,now:()=>time,advance:(n:number)=>{time+=n;}};
 }
 describe('223 email login and server role',()=>{
+  it.each(['session', 'confirm', 'code'] as const)('keeps the %s reply usable when tag assignment fails',async route=>{
+    const f=await fixture();
+    try {
+      const first=await f.login();
+      const warn=vi.spyOn(f.app.log,'warn');
+      const ensureTag=vi.spyOn(f.authStore,'ensureTag').mockRejectedValue(Object.assign(new Error('lock timeout'),{code:'55P03'}));
+      if(route!=='session')await f.request();
+      const response=route==='session'
+        ?await f.app.inject({url:'/account',headers:{cookie:first.cookie}})
+        :route==='confirm'?await f.confirm():await f.submitCode(f.mails.at(-1)!.code);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({accountId:first.accountId,email:'player@example.com',isAdmin:false,csrfToken:expect.any(String)});
+      expect(response.json()).not.toHaveProperty('tag');
+      expect(warn).toHaveBeenCalledExactlyOnceWith('account number assignment failed');
+      ensureTag.mockRestore();
+      const cookie=route==='session'?first.cookie:String(response.headers['set-cookie']).split(';')[0];
+      const retry=await f.app.inject({url:'/account',headers:{cookie}});
+      expect(retry.statusCode).toBe(200);
+      expect(retry.json().tag).toBe(first.response.json().tag);
+    } finally {await f.app.close();}
+  });
   it('GET /account carries a fixed server tag, also on confirm and code sign-in',async()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'20'});
     const first=await f.login();const tag=first.response.json().tag;

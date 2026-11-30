@@ -84,7 +84,7 @@ describe('legal pages', () => {
       expect(deleted).toMatch(/bloße Spielernummer[\s\S]*ohne Verknüpfung[\s\S]*nicht erneut vergeben/);
     } else {
       expect(stored).toContain('randomly assigned player number');
-      expect(deleted).toMatch(/bare player number[\s\S]*linked to nothing[\s\S]*never issued again/);
+      expect(deleted).toMatch(/bare player number[\s\S]*linked to nothing[\s\S]*so that it is not issued again/);
     }
   });
 
