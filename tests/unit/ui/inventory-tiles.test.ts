@@ -199,6 +199,7 @@ describe('tilesFor', () => {
       'chickencomb',
       'octopushat',
       'crabclawhat',
+      'seagullhood',
       'giraffehorns',
       'showercap',
       'plungerhat',
