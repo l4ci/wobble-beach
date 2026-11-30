@@ -731,7 +731,7 @@ async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[]
   const [{ mountInventory }, { COSMETIC_SETS }, { equipSet }] = await Promise.all([
     import('../../../src/ui/screens/inventory'), import('../../../src/data/cosmetic-sets'), import('../../../src/profile/inventory'),
   ]);
-  // The base wardrobe holds parts of sets (#1686: the red cap, the headband, the lei); `noSetParts` drops them.
+  // The base wardrobe holds parts of sets (#1686: the red cap, the headband, the lei; #1742: the sunglasses); `noSetParts` drops them.
   const keep = (id: string) => !options.noSetParts || !COSMETIC_SETS.some(s => s.items.includes(id));
   const model = await screenModel(fixture, { profile: true, inventory: [...OWNED, 'lei', 'curls', ...own].filter(keep), skinParts: SET_WORN.filter(keep), gold: 500 });
   const p = model.ctx.session.profile!;
@@ -749,7 +749,7 @@ const wardrobeSetsMeta = {
 const wardrobeSetCases: LibraryCase[] = [
   {
     ...wardrobeSetsMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets tab',
-    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the outfit is dimmed), Elf is complete and shows "Set complete". The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686). The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
+    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the outfit is dimmed), Elf is complete and shows "Set complete". The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686), the sunglasses a part-owned Rapper card (#1742). The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
 
     expectations: [
       { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
