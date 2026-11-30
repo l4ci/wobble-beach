@@ -49,6 +49,44 @@ export function hudLabels(names: [string, string], levels: [number | null, numbe
 /** Y der Hinweiszeile: fester Abstand unter dem belegten Namensblock (einzeilig 80, zweizeilig weiter unten). */
 export function reasonY(labelH: number, m: HudMetrics = hudMetrics('full')): number { return m.nameY + labelH + m.reasonGap; }
 
+/** Where the score block sits: `scoreY` in HUD units, `k` its scale. It moves up and grows when there is sky above the court. */
+function scoreAnchor(view: View, sets: number, obstruction: HudScene['hudObstruction']): { k: number; scoreY: number } {
+  const extra = Math.max(0, -view.y0);
+  const k = Math.min(1.7, 1 + extra / 350);
+  let scoreY = Math.min(0, view.y0) * 0.9 + 48;
+  if (sets > 1 && obstruction) {
+    const scale = view.s * k, scoreTop = view.oy + scoreY * view.s;
+    const row = setDiamondLayout(sets, scale, scoreTop);
+    const center = view.ox + W / 2 * view.s, halfWidth = row.width * scale / 2 + 1;
+    const top = scoreTop + (row.y - row.radius) * scale - 1;
+    const bottom = scoreTop + (row.y + row.radius) * scale + 1;
+    if (center + halfWidth > obstruction.x && center - halfWidth < obstruction.right && bottom > obstruction.y && top < obstruction.bottom) {
+      // Keep the row centered above its score and names; move the whole block intact.
+      scoreY += (obstruction.bottom + 8 - top) / view.s;
+    }
+  }
+  return { k, scoreY };
+}
+
+/** Half the block width in HUD units: the name columns at ±58 with 104-wide labels, the 1/2 badges at ±64 beyond. */
+const BLOCK_HALF = 130;
+
+/**
+ * App-local CSS box of the score block: set diamonds, score, names (two lines at most) and the reason line under them.
+ * DOM overlays that share the top of a match keep clear of it (#1719).
+ */
+export function scoreBlockBox(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction']): { left: number; right: number; top: number; bottom: number } {
+  const m = hudMetrics(size), { k, scoreY } = scoreAnchor(view, sets, obstruction);
+  const scale = view.s * k, scoreTop = view.oy + scoreY * view.s;
+  const row = sets > 1 ? setDiamondLayout(sets, scale, scoreTop) : null;
+  const cx = view.ox + W / 2 * view.s, half = BLOCK_HALF * scale;
+  return {
+    left: cx - half, right: cx + half,
+    top: row ? scoreTop + (row.y - row.radius) * scale - 1 : scoreTop,
+    bottom: scoreTop + (m.nameY + 2 * m.lineH + m.reasonGap + 16) * scale,
+  };
+}
+
 export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { view, match, rules, hud, names, rng } = s;
   const result = s.resultMatch ?? match, m = hudMetrics(s.hudSize);
@@ -57,21 +95,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { scoreFx, zoomFx, reasonTimer, reason, msgTimer, message } = hud;
   if (match.phase === 'menu' || match.phase === 'tourney') return;
   // Spielstand: wandert nach oben und wächst, wenn über dem Feld Platz ist
-  const extra = Math.max(0, -view.y0);
-  const k = Math.min(1.7, 1 + extra / 350);
-  let scoreY = Math.min(0, view.y0) * 0.9 + 48;
-  if (rules.sets > 1 && s.hudObstruction) {
-    const scale = view.s * k, scoreTop = view.oy + scoreY * view.s;
-    const row = setDiamondLayout(rules.sets, scale, scoreTop);
-    const center = view.ox + W / 2 * view.s, halfWidth = row.width * scale / 2 + 1;
-    const top = scoreTop + (row.y - row.radius) * scale - 1;
-    const bottom = scoreTop + (row.y + row.radius) * scale + 1;
-    const toolbar = s.hudObstruction;
-    if (center + halfWidth > toolbar.x && center - halfWidth < toolbar.right && bottom > toolbar.y && top < toolbar.bottom) {
-      // Keep the row centered above its score and names; move the whole block intact.
-      scoreY += (toolbar.bottom + 8 - top) / view.s;
-    }
-  }
+  const { k, scoreY } = scoreAnchor(view, rules.sets, s.hudObstruction);
   ctx.save();
   ctx.translate(W / 2, scoreY); ctx.scale(k, k);
   ctx.textBaseline = 'top';
