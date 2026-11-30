@@ -53,3 +53,29 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
     });
   }
 }
+
+// PR #1745 review: the bar never cuts an item name. The longest real name of each game language (from the production labels)
+// stands in the bar at 320x568; it wraps and stays whole inside the bar, in both screens.
+const LANGS = ['da', 'de', 'en', 'es', 'fr', 'it', 'pl', 'tr'] as const;
+type Items = typeof import('../../src/data/items');
+type Balls = typeof import('../../src/data/balls');
+type Labels = typeof import('../../src/ui/item-label');
+for (const locale of LANGS) {
+  test(`320x568 ${locale}: the longest item name is never cut in either bar`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const state of ['shop-part-colours-buyable', 'shop-part-plain-buyable', 'wardrobe-part-colours-owned', 'wardrobe-part-plain-buyable']) {
+      await openVerifiedFrame(page, 'item-bar', state, 'noon', { locale });
+      const facts = await page.evaluate(async () => {
+        // The frame is served by Vite, so the production modules load by their source path.
+        const load = <T>(path: string): Promise<T> => import(/* @vite-ignore */ path) as Promise<T>;
+        const [{ ITEMS }, { BALL_ITEMS }, { itemLabel }] = await Promise.all([load<Items>('/src/data/items.ts'), load<Balls>('/src/data/balls.ts'), load<Labels>('/src/ui/item-label.ts')]);
+        const longest = [...ITEMS.map(i => i.id), ...BALL_ITEMS.map(b => b.id)].map(itemLabel).sort((a, b) => b.length - a.length)[0];
+        const bar = document.querySelector<HTMLElement>('.item-bar:not([hidden])')!, name = bar.querySelector<HTMLElement>('.item-foot-name .cosmetic-name > b')!;
+        name.textContent = longest;
+        const n = name.getBoundingClientRect(), b = bar.getBoundingClientRect();
+        return { longest, whole: name.scrollWidth <= name.clientWidth + 1 && name.scrollHeight <= name.clientHeight + 1, inside: n.left >= b.left - 0.5 && n.right <= b.right + 0.5 && n.bottom <= b.bottom + 0.5 };
+      });
+      expect(facts, `${state}: "${facts.longest}"`).toMatchObject({ whole: true, inside: true });
+    }
+  });
+}
