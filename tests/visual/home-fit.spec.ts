@@ -131,13 +131,17 @@ for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 
       const c = document.querySelector('#c')!.getBoundingClientRect(), v = window.__wbDebug!.sceneView();
       const box = (selector: string) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return { top: r.top - c.top, bottom: r.bottom - c.top }; };
       // World geometry of HOME_FIGURE (src/game/camera.ts): ground y 500, 158 above with headwear, 12 below for the shadow.
-      return { top: v.oy + 342 * v.s, ground: v.oy + 512 * v.s, brand: box('#m-brand .menu-brand').bottom, quick: box('#m-step1 .home-quick').top };
+      const ink = document.createRange(); ink.selectNodeContents(document.querySelector('#m-brand .menu-subtitle')!);
+      return { top: v.oy + 342 * v.s, ground: v.oy + 512 * v.s, brand: box('#m-brand .menu-brand').bottom, tagline: ink.getBoundingClientRect().bottom - c.top, quick: box('#m-step1 .home-quick').top };
     });
     await expect.poll(async () => { const f = await figure(); return Math.round(f.ground - (f.quick - 8)); }, { message: 'camera settles with the ground line on the stage bottom' }).toBe(0);
     const f = await figure();
     expect(f.ground, 'the wobble stands clear of the quick-play row').toBeLessThanOrEqual(f.quick);
-    // The stage keeps at least 80 px (menu-scene-layout); where the brand leaves less (640x360) the shrunk wobble reaches into the tagline.
-    expect(f.top, 'the wobble stays below the brand').toBeGreaterThanOrEqual(Math.min(f.brand, f.quick - 8 - 80) - 0.5);
+    // The stage runs from 4 px below the brand to 8 px above the quick-play row with an 80 px floor (menu-scene-layout);
+    // the brand leaves it that much at every size, also on phones in landscape below 701 px width (#1739).
+    expect(f.quick - 8 - (f.brand + 4), 'the brand leaves the stage its 80 px floor').toBeGreaterThanOrEqual(80);
+    expect(f.tagline, 'the wobble stays below the tagline').toBeLessThanOrEqual(f.top);
+    expect(f.top, 'the wobble stays below the brand').toBeGreaterThanOrEqual(f.brand);
   });
 }
 
