@@ -38,7 +38,7 @@ export type CosmeticRecord = PartRecord | VariantRecord | BallRecord | ColorReco
  * price, season or sale status (a new or changed record below), and to a cosmetic set's parts or the set discount (#1433);
  * `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
  */
-export const CATALOGUE_VERSION = 10;
+export const CATALOGUE_VERSION = 11;
 
 /** Hair colours shared by hairstyles and moustaches; the tints are `HAIR_TINTS` in `colors.ts`. */
 const HAIR = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
@@ -128,6 +128,9 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'divingsuit', slot: 'body', variants: ['grau', 'braun'], rarity: 'pearl', release: '0.17.0' },
   { kind: 'part', id: 'chefhat', slot: 'head-top', rarity: 'shell', release: '0.17.0' },
   { kind: 'part', id: 'apron', slot: 'body', variants: ['rot', 'blau'], rarity: 'shell', release: '0.17.0' },
+  { kind: 'part', id: 'sellerhat', slot: 'head-top', rarity: 'shell', release: '0.23.0' },
+  { kind: 'part', id: 'stripedapron', slot: 'body', rarity: 'shell', release: '0.23.0' },
+  { kind: 'part', id: 'icecreamcone', slot: 'mouth', rarity: 'pebble', release: '0.23.0' },
   { kind: 'part', id: 'lifeguardswimsuit', slot: 'body', variants: ['gelb', 'blau'], rarity: 'shell', release: '0.17.0' },
   { kind: 'part', id: 'ninjasuit', slot: 'body', variants: ['blau', 'rot'], rarity: 'starfish', release: '0.17.0' },
   { kind: 'part', id: 'deerstalker', slot: 'head-top', variants: ['grau', 'braun'], rarity: 'shell', release: '0.17.0' },

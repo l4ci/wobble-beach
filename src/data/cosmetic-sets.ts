@@ -61,6 +61,8 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'seagull', category: 'animals', items: ['seagullhood', 'seagullbody'] },
   // #1732: the Sandcastle beach set.
   { id: 'sandcastle', category: 'beach', items: ['sandcastlehat', 'bucketspadebelt'] },
+  // #1730: the Ice cream seller beach set; Beach, not Jobs (maintainer ruling on #1734).
+  { id: 'icecream', category: 'beach', items: ['sellerhat', 'stripedapron', 'icecreamcone'] },
   // #1727: animal sets, the existing head in its default colour plus a new body of that colour; permanent.
   { id: 'frog', category: 'animals', items: ['froghood', 'frogbody'] },
   { id: 'panda', category: 'animals', items: ['pandahood', 'pandabody'] },
