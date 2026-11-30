@@ -204,6 +204,8 @@ export const trScreens = {
   "screens.leaderboard.meHidden": "Gizlisin. Puanın: {rating}",
   "screens.leaderboard.meNoEntry": "Henüz lider tablosunda değilsin. Puanın: {rating}",
   "screens.leaderboard.meUnrated": "Puan almak için Ranked oyna.",
+  "screens.leaderboard.meInactive": 'Sıralama yok: {days} gündür dereceli düello yok. Geri dönmek için dereceli bir düello oyna.',
+  "screens.leaderboard.activeHint": 'Tabloda yalnızca son {days} günde dereceli düello oynayanlar yer alır.',
   "screens.leaderboard.provisional": "Geçici puan",
   "screens.profile.rank": "Sıra #{rank}",
   "screens.stat.games": "Maç",

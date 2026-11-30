@@ -16,7 +16,7 @@ function fakeDom() {
       style: {}, classList: { toggle() {}, contains: () => false },
       addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
       fire: (event: string) => listeners.get(event)?.({ target: {} }),
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, setAttribute() {}, replaceChildren() {}, focus() {},
+      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, setAttribute() {}, removeAttribute() {}, replaceChildren() {}, focus() {},
     };
   }
   const nodes = new Map<string, ReturnType<typeof node>>();

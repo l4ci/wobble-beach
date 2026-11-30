@@ -155,6 +155,7 @@ profile-board-signed-out composition
 profile-delete-confirm composition
 profile-purist composition
 profile-rank composition
+profile-rank-inactive composition
 profile-settings composition
 profile-tabs composition
 quests-countdown-daily composition

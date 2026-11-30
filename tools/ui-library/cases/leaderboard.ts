@@ -23,7 +23,7 @@ const TOP: LeaderboardRow[] = [
   row(1, 'Malik', 'TR', 1712), row(2, 'Ada', 'DE', 1688), row(3, 'Juno', 'XX', 1650), row(4, 'Bo', 'AT', 1604, { provisional: true, games: 4 }), row(5, 'Kenji', 'JP', 1590),
 ];
 const LONG = 'Wolfgang Amadeus W';
-const reply = (me: LeaderboardMe, top: LeaderboardRow[] = TOP): LeaderboardReply => ({ top, me, asOf: Date.parse('2026-11-22T10:00:00Z') });
+const reply = (me: LeaderboardMe, top: LeaderboardRow[] = TOP): LeaderboardReply => ({ top, me, asOf: Date.parse('2026-11-22T10:00:00Z'), activeDays: 30 });
 const mine = (rank: number): LeaderboardMe => ({ state: 'listed', row: row(rank, 'Ada', 'DE', rank === 2 ? 1688 : 1180, { you: true }) });
 const withMe = (me: LeaderboardMe): LeaderboardRow[] => TOP.map(r => me.state === 'listed' && r.rank === me.row.rank ? { ...r, you: true } : r);
 
@@ -64,6 +64,7 @@ const expectations: StateExpectation[] = [
   { state: 'no-entry', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meNoEntry', { rating: 1180 }), absent: '.lb-row.you', act: ready({ state: 'no-entry', rating: 1180, games: 9, provisional: true }) },
   { state: 'no-entry', selector: '#lb-body .lb-me .lb-prov[title]', text: '?' },
   { state: 'unrated', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meUnrated'), absent: '.lb-row.you', act: ready({ state: 'unrated' }) },
+  { state: 'inactive', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meInactive', { days: 30 }), absent: '.lb-row.you', act: ready({ state: 'inactive', rating: 1180, games: 9, provisional: true, hidden: false }) },
   { state: 'tie', selector: '.lb-list .lb-row:nth-child(2) .lb-rank', text: '2', act: set('ready', reply({ state: 'unrated' }, [
     row(1, 'Malik', 'TR', 1712), row(2, 'Ada', 'DE', 1688), row(2, 'Juno', 'XX', 1688), row(4, 'Bo', 'AT', 1604),
   ])) },
@@ -78,7 +79,7 @@ const expectations: StateExpectation[] = [
 export const leaderboardCases: LibraryCase[] = [
   {
     ...decl('leaderboard'), title: 'Leaderboard · every state', group: 'Screens', owners: ['m-leaderboard'],
-    description: `Sign-in hint (also without an account API), loading, error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry (provisional mark under 10 games), unrated, tied ranks as the server sent them (1, 2, 2, 4) and a long name that wraps to two lines. ${NOTE}`,
+    description: `Sign-in hint (also without an account API), loading, error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry (provisional mark under 10 games), unrated, inactive (no ranked duel in 30 days), tied ranks as the server sent them (1, 2, 2, 4) and a long name that wraps to two lines. ${NOTE}`,
     sources, obligations, capabilities: 'Real leaderboard factory, flags, toggle switch and close X; the profile and board entry live in the fixture.',
      expectations,
     mount: fixture => mount(fixture, false, { status: 'ready', reply: reply(mine(2), withMe(mine(2))) }),
@@ -92,7 +93,7 @@ export const leaderboardCases: LibraryCase[] = [
       { state: 'hidden', selector: SWITCH, attribute: ['aria-checked', 'true'] },
       { state: 'hidden', selector: '#lb-body .lb-me', absent: '.lb-me .lb-prov' },
       { state: 'hidden', selector: '#lb-hidden-help .helpbtn', attribute: ['aria-expanded', 'false'] },
-      { state: 'hide-help', selector: '#lb-hidden-help .helppanel:not([hidden])', text: key('screens.profile.boardHiddenHint'), act: () => click('#lb-hidden-help .helpbtn') },
+      { state: 'hide-help', selector: '#lb-hidden-help .helppanel:not([hidden])', text: () => `${t('screens.profile.boardHiddenHint')} ${t('screens.leaderboard.activeHint', { days: 30 })}`, act: () => click('#lb-hidden-help .helpbtn') },
     ],
     mount: fixture => mount(fixture, true, { status: 'ready', reply: reply({ state: 'hidden', rating: 1234, games: 20, provisional: false }) }),
   },

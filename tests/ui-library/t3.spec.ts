@@ -34,8 +34,9 @@ async function openCase(page: Page, id: string, extra = '') {
 }
 
 const hideHelpSurfaces = [
-  { id: 'profile-board', row: '#pf-board-hiddenrow', below: '#m-profile > .actions' },
-  { id: 'leaderboard-hidden', row: '#lb-hiddenrow', below: '#lb-back' },
+  { id: 'profile-board', row: '#pf-board-hiddenrow', below: '#m-profile > .actions', text: () => t('screens.profile.boardHiddenHint') },
+  // The leaderboard's tip also names the 30-day rule (#1699).
+  { id: 'leaderboard-hidden', row: '#lb-hiddenrow', below: '#lb-back', text: () => `${t('screens.profile.boardHiddenHint')} ${t('screens.leaderboard.activeHint', { days: 30 })}` },
 ];
 for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
   test(`leaderboard hide help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
@@ -50,7 +51,7 @@ for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
     const before = { row: await row.boundingBox(), below: await frame.locator(surface.below).boundingBox() };
     await help.hover();
     await expect(panel).toBeVisible();
-    await expect(panel).toHaveText(t('screens.profile.boardHiddenHint'));
+    await expect(panel).toHaveText(surface.text());
     await expect(help).toHaveAttribute('aria-describedby', await panel.getAttribute('id') as string);
     expect({ row: await row.boundingBox(), below: await frame.locator(surface.below).boundingBox() }).toEqual(before);
     await page.mouse.move(0, 0);

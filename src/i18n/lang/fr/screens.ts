@@ -204,6 +204,8 @@ export const frScreens = {
   "screens.leaderboard.meHidden": "Ton profil est masqué. Ton score : {rating}",
   "screens.leaderboard.meNoEntry": "Tu n'es pas encore au classement. Ton score : {rating}",
   "screens.leaderboard.meUnrated": "Joue en Ranked pour obtenir un score.",
+  "screens.leaderboard.meInactive": 'Pas de rang : aucun duel classé depuis {days} jours. Joue un duel classé pour revenir.',
+  "screens.leaderboard.activeHint": 'Le classement ne montre que les joueurs avec un duel classé ces {days} derniers jours.',
   "screens.leaderboard.provisional": "Score provisoire",
   "screens.profile.rank": "Rang #{rank}",
   "screens.stat.games": "Matchs",

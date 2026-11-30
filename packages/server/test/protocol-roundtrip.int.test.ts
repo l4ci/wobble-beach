@@ -18,7 +18,7 @@ protocolRoundtrip(async () => {
   return {
     store: pgStore(pool), authStore: pgAuthStore(pool),
     seedRating: async (id, rating, games) => {
-      await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,$2,$3,1) ON CONFLICT (account_id) DO UPDATE SET rating=excluded.rating,games=excluded.games', [id, rating, games]);
+      await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,$2,$3,$4) ON CONFLICT (account_id) DO UPDATE SET rating=excluded.rating,games=excluded.games,updated_at=excluded.updated_at', [id, rating, games, Date.now()]);
     },
   };
 });

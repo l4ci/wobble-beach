@@ -204,6 +204,8 @@ export const esScreens = {
   'screens.leaderboard.meHidden': 'Tu perfil está oculto. Tu puntuación: {rating}',
   'screens.leaderboard.meNoEntry': 'Aún no apareces en la clasificación. Tu puntuación: {rating}',
   'screens.leaderboard.meUnrated': 'Juega Ranked para obtener una puntuación.',
+  'screens.leaderboard.meInactive': 'Sin puesto: ningún duelo clasificatorio en {days} días. Juega uno para volver.',
+  'screens.leaderboard.activeHint': 'La tabla solo muestra a quien ha jugado un duelo clasificatorio en los últimos {days} días.',
   'screens.leaderboard.provisional': 'Puntuación provisional',
   'screens.profile.rank': 'Puesto #{rank}',
   'screens.stat.games': 'Partidos',

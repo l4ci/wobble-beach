@@ -203,6 +203,8 @@ export const itScreens = {
   'screens.leaderboard.meHidden': 'Il tuo profilo è nascosto. Il tuo punteggio: {rating}',
   'screens.leaderboard.meNoEntry': 'Non sei ancora in classifica. Il tuo punteggio: {rating}',
   'screens.leaderboard.meUnrated': 'Gioca Ranked per ottenere un punteggio.',
+  'screens.leaderboard.meInactive': 'Nessuna posizione: nessun duello classificato da {days} giorni. Giocane uno per tornare.',
+  'screens.leaderboard.activeHint': 'La classifica mostra solo chi ha giocato un duello classificato negli ultimi {days} giorni.',
   'screens.leaderboard.provisional': 'Punteggio provvisorio',
   'screens.profile.rank': 'Posizione #{rank}',
   'screens.stat.games': 'Partite',

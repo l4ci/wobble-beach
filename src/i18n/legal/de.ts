@@ -118,6 +118,8 @@ Bist du angemeldet, speichert der Server einen Eintrag für die Rangliste: Name 
 
 In den Profileinstellungen kannst du dich in der Rangliste verbergen. Dann erscheint dein Eintrag dort nicht. Deine Wertung zählt weiter; du siehst sie und die Zahl deiner Partien, aber keinen Rang. Wertung und Eintrag werden mit dem Konto gelöscht.
 
+Die Rangliste führt nur Konten, deren letztes gewertetes Online-Duell höchstens 30 Tage zurückliegt; das gilt auch für ein Duell, das die Wertung nicht geändert hat. Liegt es länger zurück, erscheint dein Eintrag nicht und zählt nicht für die Ränge anderer. Deine Wertung bleibt erhalten, und nach dem nächsten gewerteten Duell stehst du wieder in der Rangliste. Dafür nutzt der Server die Zeitpunkte deiner gewerteten Duelle.
+
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
 ## 8. Geteilte Wiederholungen
@@ -165,5 +167,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 24. November 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 30. November 2026.
 `;

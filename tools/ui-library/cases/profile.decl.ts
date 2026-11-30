@@ -23,6 +23,7 @@ export const caseDecls = [
   kase('profile-board-error', 'board-error'),
   kase('profile-board-signed-out', 'board-signed-out'),
   kase('profile-rank', 'default', 'focus'),
+  kase('profile-rank-inactive', 'inactive'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),

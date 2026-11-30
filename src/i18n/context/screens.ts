@@ -230,6 +230,8 @@ export const ctxScreens = {
   'screens.leaderboard.meHidden': 'Own line under the leaderboard when the player chose "hide me". {rating} is a whole number (Elo-like rating). Max ~60 characters.',
   'screens.leaderboard.meNoEntry': 'Own line under the leaderboard when the player has a rating but is not listed yet. {rating} is a whole number. Max ~70 characters.',
   'screens.leaderboard.meUnrated': 'Own line under the leaderboard before the first ranked match. "Ranked" is a product term. Max ~50 characters.',
+  'screens.leaderboard.meInactive': 'Own line under the leaderboard and button in the profile header for a player without a ranked duel for {days} days: no rank, why, and how to return. {days} is a whole number. Wraps; max ~110 characters.',
+  'screens.leaderboard.activeHint': 'Sentence in the leaderboard help tip: only players with a ranked duel in the last {days} days are listed. {days} is a whole number. Max ~100 characters.',
   'screens.leaderboard.provisional': 'Tooltip on the "?" mark next to a rating that is still provisional (few games played). Max ~30 characters.',
   'screens.profile.rank': 'Leaderboard position in the profile header. {rank} is a whole number; keep the # before it. Max ~16 characters.',
   'screens.statGroup.match': 'Heading of one group of tiles in the profile statistics tab, with a small icon before it. Short noun phrase, max ~24 characters. Here: the match record (games played, wins, losses, best streak, win rate).',
