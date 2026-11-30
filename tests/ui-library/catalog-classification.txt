@@ -97,6 +97,7 @@ line-chart per-state-atom
 board-hosts per-state-atom
 menu-brand per-state-atom
 menu-button per-state-atom
+modal-popup composition
 mode-select composition
 mode-select-event-long-name composition
 mode-select-two-player-locked composition

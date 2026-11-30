@@ -92,9 +92,7 @@
   #weekly-event-toggle:active{box-shadow:0 1px 0 var(--ink)}
   #weekly-event-toggle:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
-  /* Event popup: the shared board look (base.css panel tokens) on its own dim, inside the play screen. */
-  .event-pop{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:calc(72px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:rgba(var(--overlay-rgb),var(--overlay-alpha));animation:panel-fade var(--motion-panel) ease backwards}
-  .event-pop[hidden]{display:none}
+  /* Event popup: the shared board look (base.css panel tokens) on the shared popup dim (components/modal-popup.css), inside the play screen. */
   .event-board{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:min(480px,100%);max-height:100%;padding:30px 0 0;color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32);animation:panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
   .event-ribbon{position:absolute;top:-18px;left:50%;transform:translateX(-50%);max-width:calc(100% - 80px);padding:5px 22px;border:var(--edge-w) solid var(--edge);border-radius:99px;background:linear-gradient(var(--ribbon-fill),var(--ribbon-end));color:#fff;
@@ -119,7 +117,7 @@
   .event-foot button:disabled{opacity:.5;cursor:default}
   .event-foot button[hidden]{display:none}
   @media (max-width:520px){.event-foot button{flex:1 1 100%}}
-  @media (prefers-reduced-motion:reduce){.event-pop,.event-board{animation:none}.weekly-event,#weekly-event-toggle,.modebtn,.online-card .btn{transition:none}}
+  @media (prefers-reduced-motion:reduce){.event-board{animation:none}.weekly-event,#weekly-event-toggle,.modebtn,.online-card .btn{transition:none}}
 
   /* Short landscape (844x390): the heading shrinks to its title so the banner and one row of tiles fit without scrolling. */
   @media (max-height:520px){

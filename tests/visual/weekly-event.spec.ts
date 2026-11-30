@@ -42,6 +42,16 @@ for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses
   expect(errors).toEqual([]);
 });
 
+// #1763: the popup let no key reach the window, so the arrow keys never moved its focus (the rules popup did).
+test('arrow keys move the focus inside the open weekly event popup @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('#weekly-event-toggle');
+  await expect(page.locator('#weekly-event-close')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#weekly-event-close'), 'ArrowDown leaves the close button').not.toBeFocused();
+  expect(await page.evaluate(() => !!document.activeElement?.closest('#weekly-event-details')), 'focus stays in the popup').toBe(true);
+});
+
 test('weekly event refreshes the displayed rules on foreground after Monday UTC @desktop @mobile', async ({ page }) => {
   await boot(page);
   await page.click('#weekly-event-toggle');
