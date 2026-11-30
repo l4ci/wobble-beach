@@ -64,6 +64,16 @@ describe('223 account identity service', () => {
     await service.refresh(); expect(service.view.session?.email).toBeUndefined();
     await service.refresh(); expect(service.view.session).toBeNull();
   });
+  it('keeps tag on session reads, link confirmation and code sign-in, and supports older servers', async () => {
+    const read = setup([reply({ ...identity, tag: 4821 }), reply(identity)]).service;
+    await read.refresh(); expect(read.view.session).toMatchObject({ tag: 4821 });
+    await read.refresh(); expect(read.view.session?.tag).toBeUndefined();
+    expect(read.view.session).toMatchObject(identity);
+    const link = setup([reply({ ...identity, tag: 4821 })], 'secret').service;
+    await link.confirm(); expect(link.view.session).toMatchObject({ tag: 4821 });
+    const code = setup([reply({ ...identity, tag: 4821 })]).service;
+    await code.submitCode('123456'); expect(code.view.session).toMatchObject({ tag: 4821 });
+  });
   it('signs out using the session CSRF token, clearing identity only after success', async () => {
     const { service, requests } = setup([reply(identity), reply({}, 500), reply(null, 204)]);
     await service.refresh(); await service.logout();

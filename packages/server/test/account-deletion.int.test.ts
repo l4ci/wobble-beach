@@ -30,6 +30,7 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  await auth.issue({hash:hash('precreation-unused'),email:'p@example.com',accountId:null,expiresAt:1000000,requestHash:'r'},now);
  const secret='session-one';const csrf=hash('csrf:'+secret);
  const account=(await auth.redeem(hash('first-link'),{hash:hash(secret),csrfHash:hash(csrf),now,idleMs:100000,absoluteMs:200000,requestHash:'r'}))!;
+ await pool.query('INSERT INTO account_numbers(number,account_id) VALUES(4821,$1)',[account.accountId]);
  const proof:AccountProof={accountId:account.accountId,sessionHash:hash(secret),now:()=>now};
  const first=await store.createDevice(hash('device-one'));await store.upsert(first,collection(1));await store.accounts.select(proof,first,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits);
  await store.replays.putAccount(proof,first,'replay',{names:['A','B']});
@@ -69,6 +70,7 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  return {app,makeApp,store,auth,path,dir,proof,first,second,unrelated,headers,mails,remove,advance:(n:number)=>{now+=n;}};
 }
 async function assertPurged(db:pg.Pool,id:string):Promise<void>{
+ expect((await db.query('SELECT * FROM account_numbers WHERE number=4821')).rows).toEqual([{number:4821,account_id:null}]);
  // Tickets the account issued or was the opponent of go with their results and both seats' declared claims; the bystander's own ticket stays.
  expect((await db.query('SELECT count(*)::int AS n FROM match_tickets WHERE account_id=$1 OR opponent_account_id=$1',[id])).rows[0].n,'match_tickets').toBe(0);
  expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id IN ('t-own','t-opponent')")).rows[0].n,'match_results').toBe(0);

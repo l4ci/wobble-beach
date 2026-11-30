@@ -1,3 +1,4 @@
+import { ensurePgTag, type TagDraw } from './account-numbers';
 import type pg from 'pg';
 import { adminAccountPage, ADMIN_ACCOUNT_PAGE_SIZE } from './admin-accounts';
 import { DAY_MS, seriesStart } from './admin-store';
@@ -7,12 +8,13 @@ import { DELETION_JOURNAL_LOCK } from './deletion-store';
 import { assertAccountNotFenced } from './pg-account-transaction';
 import { liveAccount, liveDevice } from './pg-read-fence';
 import { CloudUnavailableError } from './store';
-export interface PgAuthStoreOptions { /** Runs inside the transaction; tests hold a real login/issuance commit. */ beforeCommit?:(operation:'issue'|'redeem')=>Promise<void>; /** Longest wait for the deletion-journal lock before the request fails (503). */ lockTimeoutMs?:number }
+export interface PgAuthStoreOptions { drawTag?:TagDraw; /** Runs inside the transaction; tests hold a real login/issuance commit. */ beforeCommit?:(operation:'issue'|'redeem')=>Promise<void>; /** Longest wait for the deletion-journal lock before the request fails (503). */ lockTimeoutMs?:number }
 export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStore {
  const lockTimeoutMs=options.lockTimeoutMs??DEFAULT_POOL_CONFIG.lockTimeoutMs;
  /** Takes the deletion-journal lock, waiting at most `lockTimeoutMs` (this transaction only). */
  const journalLock=async(c:pg.PoolClient)=>{await c.query("SELECT set_config('lock_timeout',$1,true)",[String(lockTimeoutMs)]);await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);};
  return {
+  ensureTag:id=>ensurePgTag(pool,id,lockTimeoutMs,options.drawTag),
   async accountsPage(cursor){
    // The page is cut first, so devices are counted for at most one page of accounts, in the same statement. The count is a
    // subquery per page row, so each row is one probe of devices_account_id_idx (038); a join merges the whole index instead.
