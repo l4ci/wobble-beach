@@ -60,9 +60,9 @@ for (const locale of ['de-DE', 'en-US']) {
   });
 }
 
-// Measure the actual body-part pixels on the scene canvas, not an assumed camera offset.
+// Measure the actual cape pixels on the scene canvas, not an assumed camera offset.
 // Its complete painted bounds must fit in the free scene, including the hem below the belly.
-async function itemBounds(page: Page, color = [110, 36, 73]) {
+async function itemBounds(page: Page, color = [214, 47, 63]) {
   return page.evaluate(([r, g, b]) => {
     const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
     const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
@@ -101,7 +101,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.evaluate(() => window.__tick(25));
     await page.click('[data-chip="body"]');
     await page.evaluate(() => window.__tick(25));
-    await page.click('.inv-main[data-part="jumpsuit"]');
+    await page.click('.inv-main[data-part="herocape"]');
     await page.evaluate(() => window.__tick(2));
     const assertClear = async () => {
       let b = await itemBounds(page);
@@ -110,7 +110,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
         await page.evaluate(() => window.__tick(1));
         b = await itemBounds(page);
         return b.x1 - b.x0;
-      }, { message: 'jumpsuit is painted at useful size' }).toBeGreaterThan(40);
+      }, { message: 'cape is painted at useful size' }).toBeGreaterThan(40);
       expect(b.x0).toBeGreaterThan(0);
       expect(b.y0).toBeGreaterThan(0);
       // The ribbon sits on the sheet's top edge, so a portrait figure must clear the ribbon, not only the sheet.
@@ -122,11 +122,11 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     const preview = await assertClear();
     await page.screenshot({ path: info.outputPath('body-preview.png') });
     const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? localStorage.getItem('bv.profiles')!)[0].skin.parts);
-    expect(await savedParts()).not.toContain('jumpsuit');
+    expect(await savedParts()).not.toContain('herocape');
     const price = Number((await page.locator('#inv-buy-price').innerText()).match(/\d+/)![0]);
     await page.click('#inv-buy');
     await page.evaluate(() => window.__tick(2));
-    await expect.poll(savedParts).toContain('jumpsuit');
+    await expect.poll(savedParts).toContain('herocape');
     await expect(page.locator('#inv-gold')).toHaveText(String(1000 - price));
     const bought = await assertClear();
     expect(Math.abs(bought.y1 - preview.y1), 'buy must preserve category framing').toBeLessThan(5);

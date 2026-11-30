@@ -1268,7 +1268,7 @@ export const SCENARIOS: Scenario[] = [
       await settleMenuScene(page);
       await click(page, '[data-chip="body"]');
       await settleMenuScene(page);
-      await click(page, '.inv-main[data-part="jumpsuit"]');
+      await click(page, '.inv-main[data-part="herocape"]');
       await tick(page, 2);
     },
   })),
