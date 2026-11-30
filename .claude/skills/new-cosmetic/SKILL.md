@@ -5,7 +5,7 @@ description: Use when adding a new cosmetic item (hat, hair, mustache, eyes, gla
 
 # Neues Cosmetic anlegen
 
-Ein Teil = eine Canvas-Zeichenfunktion in `src/render/skins/parts/<id>.ts` plus Registrierung. Vorlage je Slot:
+Ein Overlay-Teil = ein exportiertes `SkinPart` in `src/render/skins/parts/<id>.ts` plus Datensatz in `cosmetic-records.ts`; die Zeichnung wird automatisch entdeckt. Vorlage je Slot:
 `head-top` → `parts/cap.ts`, `hair` → `parts/hair.ts`, `mouth` → `parts/mustache.ts`, `eye-line` → `parts/sunglasses.ts`, `neck` → `parts/lei.ts`, `body` → `parts/leatherbelt.ts`.
 
 Augen sind ein eigener Produktpfad: Slot `eyes`, `EyeStyle` in `src/render/skins/eyes.ts`, Auflösung über `eyesForItem`/`Skin.eyes`. Sie ersetzen die Augen in `drawFace` und sind keine `SkinPart`-Overlays. `eye-line` bleibt der bestehende technische Brillen-Slot mit unveränderten Sonnenbrillen-IDs; die Oberfläche nennt ihn Brille/Glasses.
@@ -40,7 +40,7 @@ Für Augen: Eine `EyeStyle.draw` zeichnet ein Auge in lokalen Koordinaten; `draw
 
 Alle Katalogdaten eines Items stehen in einem Datensatz (#1431). Ein neues Teil braucht genau diese Stellen:
 
-1. `src/render/skins/registry.ts`: Import und Eintrag in `PARTS`; Augen stattdessen in `EYE_STYLES` (`eyes.ts`), Kopfformen in `HEAD_SHAPES` (`head-shapes.ts`). Der Registry-Index trennt Augenprodukte, Kopfformen und Overlay-Teile.
+1. Overlay-Zeichnungen als `SkinPart` aus `src/render/skins/parts/*.ts` exportieren (Schritt 2). `registry.ts` lädt diese Module per eager `import.meta.glob` und baut `PARTS` anhand von `part.id`; keine Import- oder Teileliste von Hand pflegen. Mehrere Teile pro Datei sind möglich. Exporte ohne Teil-Form (`id`, gültiger `anchor`, `swatch`, `draw`) wie `beginHat` oder `*_BASE` werden ignoriert; doppelte Teil-IDs brechen das Laden ab. Die Reihenfolge dieses Zeichenindex ist kein Katalogvertrag. Augen weiterhin in `EYE_STYLES` (`eyes.ts`), Kopfformen in `HEAD_SHAPES` (`head-shapes.ts`) registrieren.
 2. `src/data/cosmetic-records.ts`: eine Zeile in `COSMETICS`, an der Stelle, an der das Teil in Umkleide und Shop stehen soll:
    `{ kind: 'part', id: '<id>', slot: '<slot>', variants: [<Varianten>], tints: '<Tabelle>', rarity: '<Stufe>', season: '<Saison>', release: '<Version>' }`.
    - `slot` muss dem `anchor` des Teils entsprechen.
