@@ -6,7 +6,7 @@ import { getLang, t } from '../../i18n';
 import { languageFromPath, langPath } from '../../i18n/registry';
 import { accessibleParticipantLabel, participantLabel, type Participant, type ParticipantLabel } from '../../profile/participant-label';
 import { visibleFeatures } from '../../profile/features';
-import { effDeuce, effSets, effTarget, customOn, type RuleInputs } from '../../config/rules';
+import { effSets, customOn, type RuleInputs } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { ROOM_CODE_LENGTH } from '../../config/net';
 import { $, esc, replay } from '../dom';
@@ -19,22 +19,16 @@ import type { AccountUi } from '../contracts/account';
 import type { RatingPorts, RatingRead } from '../contracts/online';
 import { insertCard, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
-import { ruleChanges, rulePills, type RulePill } from '../components/rule-pills';
+import { customRulePills, ruleChanges, rulePills, type RulePill } from '../components/rule-pills';
 
 /** What a failed connection says; follows the active language. */
 export const onlineErrorText = (f: OnlineFailure): string => t(`online.err.${f}`);
 
 /** The host's rules as the read-only labels the guest sees. */
 export function ruleLabels(r: RuleInputs): string[] {
-  const n = effSets(r), sets = n === 1 ? t('menu.setup.oneSet') : t('online.rule.bestOf', { n });
-  if (!customOn(r)) return [t(r.turbo ? 'online.rule.turbo' : 'online.rule.normal'), sets];
-  const c = r.custom;
-  return [
-    t('online.rule.custom'), t('online.rule.speed', { n: c.speed }), sets, t('menu.setup.to', { n: effTarget(r) }),
-    t(effDeuce(r) ? 'online.rule.leadOn' : 'online.rule.leadOff'),
-    t('online.rule.gravity', { n: c.gravity }), t('online.rule.ball', { n: c.ball }), t('online.rule.touches', { n: c.touches >= 99 ? '∞' : c.touches }),
-    ...(['net', 'bounce', 'blob'] as const).filter(k => c[k] !== 1).map(k => t(`online.rule.${k === 'blob' ? 'wobble' : k}`, { n: c[k] })),
-  ];
+  if (customOn(r)) return [t('online.rule.custom'), ...customRulePills(r.custom).map(p => p.label)];
+  const n = effSets(r);
+  return [t(r.turbo ? 'online.rule.turbo' : 'online.rule.normal'), n === 1 ? t('menu.setup.oneSet') : t('online.rule.bestOf', { n })];
 }
 
 /** "Direct on the LAN" when the candidate pair is on the local network (`host`), otherwise "Over the internet"; null while unknown. */
