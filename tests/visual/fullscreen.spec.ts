@@ -222,6 +222,20 @@ test('a refused fullscreen request from the offer still closes it and leaves the
   await expectHomeUsable(page, touch);
 });
 
+// #1749: the toast sits outside every UI area, and the touch guard of the game input swallowed the click of its tap.
+test('a toast closes with a tap or click @desktop @mobile', async ({ page }, info) => {
+  const touch = info.project.use.hasTouch === true;
+  await emulateFullscreen(page, true, true);
+  await seed(page, false);
+  if (touch) await page.locator('#fullscreen-accept').tap(); else await page.locator('#fullscreen-accept').click();
+  const item = page.locator('#toast .toast-item');
+  await expect(item).toHaveCount(1);
+  if (touch) await item.tap(); else await item.click();
+  // Well inside TOAST_DURATION_MS (4 s), so the timer cannot close it for the tap.
+  await expect(item).toHaveCount(0, { timeout: 1500 });
+  await expect(page.locator('#toast')).not.toHaveClass(/show/);
+});
+
 test('a refused fullscreen request keeps the control off and usable @desktop @mobile', async ({ page }) => {
   await emulateFullscreen(page, true, true);
   await seed(page, true);
