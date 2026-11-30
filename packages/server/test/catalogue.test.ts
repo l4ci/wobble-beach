@@ -20,14 +20,14 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the entry eye at version 5 (the #1742 sets) and refuses a version-4 quote', () => {
-    expect(CATALOGUE_VERSION).toBe(5);
-    expect(quote('roundeyes:blau', 5)).toEqual({ kind: 'ok', price: 20, season: undefined });
-    expect(quote('roundeyes:blau', 4)).toEqual({ kind: 'stale', version: 5 });
-    expect(quoteSet('knight', [], 4)).toEqual({ kind: 'stale', version: 5 });
-    // A client still on version 4 has no Ballerina card; one that quotes it from version 4 is refused, not booked.
-    expect(quoteSet('ballerina', [], 4)).toEqual({ kind: 'stale', version: 5 });
-    expect(quoteSet('ballerina', [], 5)).toMatchObject({ kind: 'ok', missing: ['bun', 'tutu'], seasons: [] });
+  it('quotes the entry eye at version 6 (the Shark set, #1729) and refuses a version-5 quote', () => {
+    expect(CATALOGUE_VERSION).toBe(6);
+    expect(quote('roundeyes:blau', 6)).toEqual({ kind: 'ok', price: 20, season: undefined });
+    expect(quote('roundeyes:blau', 5)).toEqual({ kind: 'stale', version: 6 });
+    expect(quoteSet('knight', [], 5)).toEqual({ kind: 'stale', version: 6 });
+    // A client still on version 5 has no Shark card and no shark items; a quote from version 5 is refused, not booked.
+    expect(quoteSet('shark', [], 5)).toEqual({ kind: 'stale', version: 6 });
+    expect(quoteSet('shark', [], 6)).toMatchObject({ kind: 'ok', missing: ['sharkhood', 'sharkbody'], seasons: [] });
   });
 
   it('quotes nothing the shop does not sell: free items, level rewards, unknown ids', () => {

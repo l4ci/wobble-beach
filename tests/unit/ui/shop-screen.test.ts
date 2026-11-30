@@ -5,17 +5,21 @@ import { stubDom } from '../../support/dom-stub';
 import { activeSeasons, type SeasonId } from '../../../src/data/seasons';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { setOffer } from '../../../src/profile/cosmetic-sets';
+import { ITEMS } from '../../../src/data/items';
+import { compareRelease, releaseOf } from '../../../src/data/releases';
 
 vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await importOriginal<object>()), ballThumb: () => 'thumb' }));
 afterEach(() => vi.unstubAllGlobals());
 type Profile = NonNullable<ShopPorts['session']['profile']>;
 const december = activeSeasons(2026, 12, 1);
+/** The catalogue up to 0.17.0, like the library's New cases (#1729): a long newest release with colours, so the tests do not move with each release. */
+const sample = ITEMS.filter(i => { const r = releaseOf(i); return r === undefined || compareRelease(r, '0.17.0') <= 0; });
 function mount(profile: Profile | null, gold = 1000, seasons: readonly SeasonId[] = []) {
   const d = stubDom(), show = vi.fn(), to = vi.fn();
   const stats = { gold } as never;
   // A purchase moves the item into the inventory and takes its price, like the real action.
   const buyItem = vi.fn((id: string) => { profile?.inventory.push(id); return true; });
-  const ctx: ShopPorts = { router: { show }, home: { to }, actions: { buyItem }, session: { profile, stats: { p1: stats } }, query: { itemSeasons: () => seasons } };
+  const ctx: ShopPorts = { router: { show }, home: { to }, actions: { buyItem }, session: { profile, stats: { p1: stats } }, query: { itemSeasons: () => seasons }, catalog: sample };
   return { d, show, to, buyItem, screen: mountShop(d.root, ctx) };
 }
 type M = ReturnType<typeof mount>;
@@ -30,7 +34,7 @@ const tiles = (m: M) => grid(m).match(/class="shopitem/g)?.length ?? 0;
 const chips = (m: M) => [...m.d.get('shop-cats').innerHTML.matchAll(/data-chip="([^"]+)"/g)].map(x => x[1]);
 const activeChip = (m: M) => m.d.get('shop-cats').innerHTML.match(/class="chip on"[^>]*data-chip="([^"]+)"/)?.[1];
 /** The New tab's items (#1684: the shop has no category tabs) and its parts while nothing is owned. */
-const newest = () => featuredShop().newest!.items;
+const newest = () => featuredShop([], sample).newest!.items;
 const newParts = () => shopGroups(newest(), []);
 const ownedCard = (part: string) => `<div class="shopitem owned" data-part="${part}"`;
 const buttonTile = (part: string) => new RegExp(`<button[^>]*data-part="${part}"`);

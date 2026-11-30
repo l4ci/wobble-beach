@@ -365,6 +365,32 @@ test.describe('home bottom bar touch geometry', () => {
   }
 });
 
+// #1739: phones in landscape keep the short-screen brand, also below 701 px width, so the stage above the quick-play row keeps room for the wobble.
+for (const [width, height] of [[640, 360], [844, 390]]) {
+  test(`home #1739: the brand leaves the wobble its stage at ${width}x${height}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await openVerifiedFrame(page, 'home-profile', 'profile-active');
+    await page.evaluate(async () => {
+      await Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished));
+    });
+    const facts = await page.evaluate(() => {
+      const brand = document.querySelector('#m-brand .menu-brand')!, tagline = document.querySelector('#m-brand .menu-subtitle')!;
+      const ink = document.createRange(); ink.selectNodeContents(tagline);
+      const t = ink.getBoundingClientRect();
+      return { viewport: [innerWidth, innerHeight], font: getComputedStyle(brand).fontSize, brandBottom: brand.getBoundingClientRect().bottom,
+        tagline: { left: t.left, right: t.right, text: tagline.textContent }, quickTop: document.querySelector('#m-step1 .home-quick')!.getBoundingClientRect().top };
+    });
+    await info.attach('home-preview', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    expect(facts.viewport).toEqual([width, height]);
+    expect(facts.font, 'the short-screen logo size').toBe('26px');
+    expect(facts.tagline.text, 'the tagline is shown').not.toBe('');
+    expect(facts.tagline.left).toBeGreaterThanOrEqual(0);
+    expect(facts.tagline.right).toBeLessThanOrEqual(width);
+    // Stage = 4 px below the brand to 8 px above the quick-play row, with an 80 px floor (src/app/menu-scene-layout.ts).
+    expect(facts.quickTop - 8 - (facts.brandBottom + 4), 'stage height left by the brand').toBeGreaterThanOrEqual(80);
+  });
+}
+
 for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of ['noon', 'night'] as const) {
   test(`online-lobby board geometry ${viewport} ${daytime}`, async ({ page }) => {
     const [width, height] = viewport.split('x').map(Number);
