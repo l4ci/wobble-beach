@@ -1,3 +1,6 @@
+import { NET_TOP } from '../../config/constants';
+import { netTop } from '../../config/rules';
+import { ruleInputs } from '../../game/session';
 import { createMenuSceneLayout } from '../menu-scene-layout';
 import { createAttract } from '../attract';
 import { mathRng } from '../../sim/rng';
@@ -73,6 +76,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion, home: homeCamera.target });
   const scene = createSceneInteraction({ view, fx, fxState, rng: h.match.fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => h.menu.menu.menuOpen(), secret,
     postVisible: () => !(match.phase === 'menu' && router.visible() === 'm-step1'),
+    netTop: () => match.phase === 'menu' ? NET_TOP : netTop(ruleInputs(S)),
     menuBallAt: () => menuBallVisible(match.phase, router.visible()) ? menuSceneLayout.ball('m-step1', HOME_BLOB_X) : undefined, rerollPicks: rerollRandomPicks });
   const homeScreens = { 'm-step1': () => h.menuScreens.mainMenu, 'm-sub': () => h.menuScreens.modeSelect, 'm-pause': () => h.menuScreens.pauseMenu, 'm-online': () => h.menuScreens.onlineLobby } as const;
   const home = createHomeReturn({

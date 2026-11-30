@@ -21,9 +21,9 @@ export function requestReactionBubbles(ids: Iterable<ReactionId>): void { drawin
 export function prepareReactionBubbles(ids: Iterable<ReactionId>): Promise<void> { return drawings.prepare(ids); }
 
 /** Speech bubble above a blob (world coordinates), following the blob each frame. */
-export function drawReactionBubble(ctx: CanvasRenderingContext2D, blob: { x: number; y: number }, bubble: BubbleView): void {
+export function drawReactionBubble(ctx: CanvasRenderingContext2D, blob: { x: number; y: number }, bubble: BubbleView, size = 1): void {
   if (drawings.held(bubble.id)) return;   // no frame shows an empty bubble while its drawing decodes
-  const top = blob.y - BLOB_UP_Y - GAP - H - TAIL, left = blob.x - W / 2;
+  const top = blob.y - BLOB_UP_Y * size - GAP - H - TAIL, left = blob.x - W / 2;
   ctx.save();
   ctx.globalAlpha = bubble.alpha;
   ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2;

@@ -24,6 +24,7 @@ export interface SceneFxEnv {
   /** Sonnenmitte der Tageszeit (Welt); fehlt = Legacy-Sonne. Nachts liefert der Host `fx.sun` aus. */
   sunPos?: { x: number; y: number };
   postVisible?: boolean;
+  netTop?: number;
   menuBall?: SceneEnv['menuBall'];
   phase: string;
   ball: { x: number; y: number };
@@ -39,7 +40,7 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
   const gimmickPadding = (env.pointerType === 'touch' ? 6 : 3) / scale;
   const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
   // Sonne, sichtbarer Netzmast (Erfolg zählt sceneClick), toter Ball / Schildkröte / Fisch: eigene Klickziele – kein Sand-/Wassereffekt darüber
-  const hit = hitTestScene(wx, wy, { sunOn: fx.sun, sunPos: env.sunPos, postVisible: env.postVisible, menuBall: env.menuBall, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
+  const hit = hitTestScene(wx, wy, { sunOn: fx.sun, sunPos: env.sunPos, postVisible: env.postVisible, netTop: env.netTop, menuBall: env.menuBall, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
   if (hit) {
     if (hit.target === 'sun') { st.sunFlash = 30; sunDing(); }
     else if (hit.target === 'post') postKnock();

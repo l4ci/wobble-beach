@@ -53,7 +53,8 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   let notice: TextKey = 'event.offline';
   function rules(event: WeeklyEventDescriptor): string {
     const r = event.rules;
-    return [t('event.gravity', { value: r.gravity }), t('event.ball', { value: r.ball }), t('event.speed', { value: r.speed }), t('event.format')].join(' · ');
+    const modifiers = (['net', 'bounce', 'blob'] as const).filter(k => r[k] !== 1).map(k => t(`event.${k}`, { value: r[k] }));
+    return [t('event.gravity', { value: r.gravity }), t('event.ball', { value: r.ball }), t('event.speed', { value: r.speed }), ...modifiers, t('event.format')].join(' · ');
   }
   function update(): void {
     write('[data-event-label]', t('event.title')); write('[data-event-name]', t(displayed.nameKey));
@@ -95,7 +96,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
       if (disposed || token !== generation) return;
       render();
       // A clock/server disagreement never silently launches a different preset.
-      if (!sameEventPlaylist(result, requested) || !sameEventPlaylist(result, displayed) || (['on', 'speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches'] as const).some(key => result.rules[key] !== displayed.rules[key])) { notice = 'event.changed'; }
+      if (!sameEventPlaylist(result, requested) || !sameEventPlaylist(result, displayed) || (['on', 'speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches', 'net', 'bounce', 'blob'] as const).some(key => result.rules[key] !== displayed.rules[key])) { notice = 'event.changed'; }
       else { supported = result; notice = 'event.ready'; }
     } catch { if (disposed || token !== generation) return; notice = 'event.unavailable'; }
     pending = false; update();

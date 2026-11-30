@@ -1,3 +1,5 @@
+import { blobK } from '../../config/rules';
+import { ruleInputs } from '../../game/session';
 import { createFrame } from '../frame';
 import { createSettingsUi } from '../settings-ui';
 import { readHudSize } from '../hud-presentation';
@@ -58,6 +60,7 @@ export function buildInput(h: InputInputs): InputGroup {
     phase: () => match.phase,
     mode: () => S.mode,
     blobX: i => blobs[i].x,
+    blobSize: () => blobK(ruleInputs(S)),
     startOrRestart: session.startOrRestart,
     escape: inputActions.escape,
     menuKey: menu.menuKey,

@@ -10,6 +10,7 @@ export const itWeeklyEvent = {
   'event.remainingMinutes': 'Ancora {minutes} {minutes|minuto|minuti}',
   'event.bannerDays': '{days} {days|giorno|giorni}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
   'event.gravity': 'Gravità: {value}×', 'event.ball': 'Dimensione palla: {value}×', 'event.speed': 'Velocità: {value}×',
+  'event.net': "Altezza rete: {value}×", 'event.bounce': "Rimbalzo: {value}×", 'event.blob': "Taglia wobble: {value}×",
   'event.format': '1 set a 15 · 2 punti di vantaggio · massimo 3 tocchi',
   'event.reset': 'Cambio lunedì 00:00 UTC: {utc} UTC (ora locale: {local})',
   'event.difficulty': 'Difficoltà bot', 'event.bot': 'Gioca contro un bot', 'event.quick': 'Cerca online', 'event.host': 'Crea stanza', 'event.retry': 'Ricontrolla online',

@@ -16,6 +16,8 @@ export interface SceneEnv {
   sunPos?: { x: number; y: number };
   /** The home scene hides the net post; omitted keeps the normal court target. */
   postVisible?: boolean;
+  /** Top edge of the net (#1691); omitted is the default height. */
+  netTop?: number;
   /** Resting home ball: centre in this view's world coordinates; scale maps its original radius and halo into this view. */
   menuBall?: { x: number; y: number; radius: number; scale: number };
 }
@@ -28,7 +30,7 @@ export interface SceneEnv {
 export function hitTestScene(wx: number, wy: number, env: SceneEnv): { target: SceneTarget; ref?: Gimmick } | null {
   const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
   if (env.sunOn && (env.sunPos ? near(env.sunPos.x, env.sunPos.y, 60) : near(660, 110 + Math.min(0, env.viewY0) * 0.85, 60))) return { target: 'sun' };
-  if (env.postVisible !== false && Math.abs(wx - NET_X) < 12 && wy > NET_TOP - 8 && wy < GROUND) return { target: 'post' };
+  if (env.postVisible !== false && Math.abs(wx - NET_X) < 12 && wy > (env.netTop ?? NET_TOP) - 8 && wy < GROUND) return { target: 'post' };
   if (env.menuBall && hitTestMenuBall(wx, wy, env.menuBall, env.menuBall.radius, env.menuBall.scale)) return { target: 'ball' };
   if ((env.phase === 'point' || env.phase === 'setend' || env.phase === 'over') && near(env.ball.x, env.ball.y, env.ballR + 6)) return { target: 'ball' };
   for (const g of env.gimmicks) {

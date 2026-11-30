@@ -462,7 +462,7 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
   await expect(sets).toContainText('Best of 5');
   await frame.locator('#ol-rules button').last().click();
   const custom = frame.locator('#ol-custom');
-  await expect(custom.getByRole('combobox')).toHaveCount(6);
+  await expect(custom.getByRole('combobox')).toHaveCount(9);
   await expect(custom.locator('.chip')).toHaveCount(2);
   const points = custom.getByRole('combobox', { name: /Punkte/ });
   await points.focus(); await points.press('Enter'); await points.press('Home'); await points.press('Enter');
@@ -496,7 +496,7 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
         left: control.left, width: control.width, top: control.top, bottom: control.bottom, valueLeft }];
     }));
     console.log('LOBBY-DROPDOWNS', locale, viewport, JSON.stringify(rows.map(r => ({ label: r.label, left: r.left, width: r.width }))));
-    expect(rows.map(r => r.label)).toHaveLength(6);
+    expect(rows.map(r => r.label)).toHaveLength(9);
     for (const row of rows) {
       const at = `${locale} ${viewport} ${row.label}`;
       expect(row.left, `${at} left edge`).toBeCloseTo(rows[0].left, 0);

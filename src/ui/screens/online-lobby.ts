@@ -1,3 +1,4 @@
+import { modifierKeys } from '../text-keys';
 import { ruleLabel } from '../components/rule-icons';
 import type { ScreenRegistry, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
@@ -97,6 +98,9 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
         [t('menu.setup.gravity'), pick(labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), custom.gravity, v => { custom.gravity = v; })],
         [t('menu.setup.ballSize'), pick(labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), custom.ball, v => { custom.ball = v; })],
         [t('menu.setup.touches'), pick(labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => { custom.touches = v; })],
+        [t('menu.setup.net'), pick(labeled(CC.net, modifierKeys('net').map(key => t(key))), custom.net, v => { custom.net = v; })],
+        [t('menu.setup.bounce'), pick(labeled(CC.bounce, modifierKeys('bounce').map(key => t(key))), custom.bounce, v => { custom.bounce = v; })],
+        [t('menu.setup.wobble'), pick(labeled(CC.blob, modifierKeys('wobble').map(key => t(key))), custom.blob, v => { custom.blob = v; })],
       ];
       for (const [i, [label, mountChoice]] of rows.entries()) {
         const row = document.createElement('div'); row.className = 'row';

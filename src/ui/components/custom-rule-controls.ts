@@ -1,6 +1,7 @@
 import { dropdown, type DropdownOption } from './dropdown';
 import { chips, type ChipOption } from './chips';
 import { ruleLabel } from './rule-icons';
+import { modifierKeys } from '../text-keys';
 import { icon } from './icon';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { CUSTOM_CHOICES as CC, type CustomRules } from '../../config/rules';
@@ -9,7 +10,7 @@ import { t, type TextKey } from '../../i18n';
 import { $, esc } from '../dom';
 
 /**
- * The seven Custom rule controls (#1667): one implementation for the solo match setup and the tournament rules popup.
+ * The ten Custom rule controls (#1667): one implementation for the solo match setup and the tournament rules popup.
  * Each screen places the rows with `customRuleRowsHtml(prefix)` and fills them with `renderCustomRuleControls`; the prefix
  * keeps the ids apart while both screens sit in #cardwrap (solo `cu-`, tournament popup `tcu-`). Row `r-<prefix><key>`,
  * label `l-<prefix><key>`, control host `<prefix><key>`.
@@ -17,6 +18,7 @@ import { $, esc } from '../dom';
 const RULE_ROWS: readonly (readonly [key: string, label: TextKey])[] = [
   ['speed', 'menu.setup.speed'], ['sets', 'menu.setup.sets'], ['points', 'menu.setup.points'], ['deuce', 'menu.setup.lead'],
   ['grav', 'menu.setup.gravity'], ['ball', 'menu.setup.ballSize'], ['touch', 'menu.setup.touches'],
+  ['net', 'menu.setup.net'], ['bounce', 'menu.setup.bounce'], ['wobble', 'menu.setup.wobble'],
 ];
 
 /** The lock mark a rule label carries where the rules cannot change (the pause, a running bracket). */
@@ -30,7 +32,7 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
   });
 };
 
-/** The seven rows (class `row cu`), empty; the two-option lead is chips, the others dropdowns. */
+/** The ten rows (class `row cu`), empty; the two-option lead is chips, the others dropdowns. */
 export function customRuleRowsHtml(prefix: string, separator = '\n      '): string {
   return RULE_ROWS.map(([key]) => `<div class="row cu" id="r-${prefix}${key}"><span class="rl" id="l-${prefix}${key}"></span><span class="${key === 'deuce' ? 'chips' : 'ddhost'}" id="${prefix}${key}"></span></div>`).join(separator);
 }
@@ -52,4 +54,7 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
   ruleDropdown('grav', labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), rules.gravity, v => rules.gravity = v);
   ruleDropdown('ball', labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), rules.ball, v => rules.ball = v);
   ruleDropdown('touch', labeled(CC.touches, ['1', '2', '3', '∞']), rules.touches, v => rules.touches = v);
+  ruleDropdown('net', labeled(CC.net, modifierKeys('net').map(key => t(key))), rules.net, v => rules.net = v);
+  ruleDropdown('bounce', labeled(CC.bounce, modifierKeys('bounce').map(key => t(key))), rules.bounce, v => rules.bounce = v);
+  ruleDropdown('wobble', labeled(CC.blob, modifierKeys('wobble').map(key => t(key))), rules.blob, v => rules.blob = v);
 }

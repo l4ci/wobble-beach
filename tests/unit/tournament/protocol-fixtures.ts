@@ -6,7 +6,7 @@ export const DECLARED: MatchDeclared = { loadout: { skin: 'plain', parts: [], co
 export function ticketRequest(mode: Exclude<MatchTicketMode, 'online'>): MatchTicketRequest {
   return {
     version: 'sim-1.economy-1', declared: DECLARED, mode,
-    rules: { mode, custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 }, turbo: false, setsMode: 1 },
+    rules: { mode, custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 }, turbo: false, setsMode: 1 },
     level: 1, initialFrame: 0,
   };
 }

@@ -7,6 +7,7 @@ export const enWeeklyEvent = {
   'event.remainingDays': '{days} {days|day|days} and {hours} {hours|hour|hours} left', 'event.remainingHours': '{hours} {hours|hour|hours} and {minutes} {minutes|minute|minutes} left', 'event.remainingMinutes': '{minutes} {minutes|minute|minutes} left',
   'event.bannerDays': '{days} {days|day|days}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
   'event.gravity': 'Gravity: {value}×', 'event.ball': 'Ball size: {value}×', 'event.speed': 'Speed: {value}×',
+  'event.net': "Net height: {value}×", 'event.bounce': "Bounce: {value}×", 'event.blob': "Wobble size: {value}×",
   'event.format': '1 set to 15 · win by 2 · maximum 3 contacts',
   'event.reset': 'Changes Monday 00:00 UTC: {utc} UTC (local: {local})',
   'event.difficulty': 'Bot difficulty', 'event.bot': 'Play against bot', 'event.quick': 'Find online match', 'event.host': 'Create room', 'event.retry': 'Retry online check',
