@@ -1,6 +1,6 @@
 import type { AccountCollection, TournamentFormat, TournamentMatchClaim } from '@wobble/shared';
 import { winnerPathFits } from '@wobble/shared';
-import { ECONOMY_VERSION, tournamentAward } from '@wobble/shared/match';
+import { ECONOMY_VERSION, podiumCounts, tournamentAward } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { EMPTY_BALANCE, economyOf, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
 import { holdsProfile, type MatchStore, type StoredTicket } from './match-store';
@@ -55,7 +55,8 @@ export interface RegistrationState {
 /**
  * The decision, in this order: the profile; the bracket (a missing or foreign one is `refused`); a bracket already paid is
  * `already` for the same profile and the same final ticket, else `refused` (it never pays again). Then every listed ticket must be
- * a ticket of the account, mode `tournament`, under this server's economy, of this bracket, with the profile on a seat, not
+ * a ticket of the account, mode `tournament`, under this server's economy, of this bracket, with rules whose podium counts
+ * (`podiumCounts`, #1667 D1: Custom below 15 points pays none, so one such ticket refuses the path), with the profile on a seat, not
  * rejected or void; an open one is `unsettled` unless another ticket is already refused (that answer is final), a settled one's
  * stored winner must be the claimed `winnerSide`. The tickets must come in the order they were issued, and the profile's path
  * (a loss where it was not the winner) must be a complete winner's path of the bracket's format and size (`winnerPathFits`),
@@ -72,6 +73,7 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
   for (const claim of matches) {
     const t = state.tickets.get(claim.ticketId);
     if (!t || t.accountId !== accountId || t.mode !== 'tournament' || economyOf(t.version) !== ECONOMY_VERSION || t.bracketId !== bracket.id) return { kind: 'refused' };
+    if (!podiumCounts(t.rules.custom)) return { kind: 'refused' };
     const side = t.profileId === profileId ? 0 : t.opponentAccountId === accountId && t.opponentProfileId === profileId ? 1 : null;
     if (side === null || t.status === 'rejected' || t.status === 'void') return { kind: 'refused' };
     if (t.issuedAt <= previous) return { kind: 'refused' };

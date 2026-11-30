@@ -4,7 +4,6 @@ import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputSelection } from '../profile/input-selection';
-import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
@@ -19,7 +18,7 @@ import { previewRunningGame } from '../profile/preview';
 import type { BuyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/item-label';
 import { applyAward, fullMatchOf, gameAwards, type GameAwardView } from '../profile/economy';
-import { tournamentAwards } from '../profile/tournament-awards';
+import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
@@ -497,7 +496,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   function tourRecord(winIdx: number, ms: MatchStats): void {
     recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms });
     if (tour.stage === 'done') {
-      const first = podium(tour).first, awards = tournamentAwards(tour);
+      // #1667 D1: a run whose rules pay no podium raises no tournament win (the `tours` achievements read only that count).
+      const first = podiumFirst(tour), awards = tournamentAwards(tour);
       tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { recordTournament(st, first === i); keepServerEconomy(p, st, () => applyAward(st, awards[i])); }); });
     }
   }
