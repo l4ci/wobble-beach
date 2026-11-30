@@ -129,6 +129,8 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | chickencomb | head-top | 60 | Kiesel | ![chickencomb](../item-images/chickencomb.png) | – | – |
 | octopushat | head-top | 240 | Seestern | ![octopushat](../item-images/octopushat.png) | lila (Seestern, 270) ![octopushat:lila](../item-images/octopushat%253Alila.png), blau (Seestern, 240) ![octopushat:blau](../item-images/octopushat%253Ablau.png), grün (Seestern, 240) ![octopushat:grün](../item-images/octopushat%253Agr%25C3%25BCn.png) | 270, 240 |
 | crabclawhat | head-top | 130 | Muschel | ![crabclawhat](../item-images/crabclawhat.png) | blau (Muschel, 130) ![crabclawhat:blau](../item-images/crabclawhat%253Ablau.png), lila (Muschel, 160) ![crabclawhat:lila](../item-images/crabclawhat%253Alila.png) | 130, 160 |
+| seagullhood | head-top | 130 | Muschel | ![seagullhood](../item-images/seagullhood.png) | – | – |
+| seagullbody | body | 240 | Seestern | ![seagullbody](../item-images/seagullbody.png) | – | – |
 | giraffehorns | head-top | 60 | Kiesel | ![giraffehorns](../item-images/giraffehorns.png) | – | – |
 | showercap | head-top | 60 | Kiesel | ![showercap](../item-images/showercap.png) | blau (Kiesel, 60) ![showercap:blau](../item-images/showercap%253Ablau.png), gelb (Kiesel, 60) ![showercap:gelb](../item-images/showercap%253Agelb.png), grün (Kiesel, 60) ![showercap:grün](../item-images/showercap%253Agr%25C3%25BCn.png) | 60 |
 | plungerhat | head-top | 130 | Muschel | ![plungerhat](../item-images/plungerhat.png) | gelb (Muschel, 130) ![plungerhat:gelb](../item-images/plungerhat%253Agelb.png), blau (Muschel, 130) ![plungerhat:blau](../item-images/plungerhat%253Ablau.png) | 130 |

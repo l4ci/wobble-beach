@@ -38,7 +38,7 @@ export type CosmeticRecord = PartRecord | VariantRecord | BallRecord | ColorReco
  * price, season or sale status (a new or changed record below), and to a cosmetic set's parts or the set discount (#1433);
  * `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
  */
-export const CATALOGUE_VERSION = 5;
+export const CATALOGUE_VERSION = 6;
 
 /** Hair colours shared by hairstyles and moustaches; the tints are `HAIR_TINTS` in `colors.ts`. */
 const HAIR = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
@@ -166,6 +166,8 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'chickencomb', slot: 'head-top', rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'octopushat', slot: 'head-top', variants: ['lila', 'blau', 'grün'], rarity: 'starfish', release: '0.17.0' },
   { kind: 'part', id: 'crabclawhat', slot: 'head-top', variants: ['blau', 'lila'], rarity: 'shell', release: '0.17.0' },
+  { kind: 'part', id: 'seagullhood', slot: 'head-top', rarity: 'shell', release: '0.23.0' },
+  { kind: 'part', id: 'seagullbody', slot: 'body', rarity: 'starfish', release: '0.23.0' },
   { kind: 'part', id: 'giraffehorns', slot: 'head-top', rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'showercap', slot: 'head-top', variants: ['blau', 'gelb', 'grün'], rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'plungerhat', slot: 'head-top', variants: ['gelb', 'blau'], rarity: 'shell', release: '0.17.0' },

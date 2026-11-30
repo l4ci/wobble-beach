@@ -63,9 +63,11 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   snowman: ['carrotnose', 'charcoaleyes', 'bobblebeanie'],
   ski: ['earmuffs', 'skigoggles', 'skisuit'],
   penguin: ['penguincostume', 'scarf'],
+  // #1733: the Seagull beach set, two new permanent items.
+  seagull: ['seagullhood', 'seagullbody'],
 };
 
-it('ships the confirmed sets of #1686 and #1742 after Santa and Elf', () => {
+it('ships the confirmed sets of #1686, #1742 and the beach sets after Santa and Elf', () => {
   expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...Object.keys(CONFIRMED)]);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
