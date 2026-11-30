@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { activeSeasons } from '../../../src/data/seasons';
-import { featuredShop, seasonalShop, shopCategoryItems, shopGroups, shopTabs } from '../../../src/profile/shop';
+import { featuredShop, seasonalShop, shopGroups, shopTabs } from '../../../src/profile/shop';
 
 const winter = activeSeasons(2026, 12, 1), summer = activeSeasons(2026, 7, 1);
 
@@ -24,7 +24,7 @@ describe('featuredShop', () => {
 });
 
 describe('shopTabs seasonal tab', () => {
-  it('sits right after Featured while a season has buyable items', () => {
+  it('sits right after New while a season has buyable items', () => {
     expect(shopTabs([], winter).slice(0, 2)).toEqual(['featured', 'seasonal']);
   });
   it('is absent out of season', () => {
@@ -33,8 +33,5 @@ describe('shopTabs seasonal tab', () => {
   it('is absent once every seasonal item is owned', () => {
     const owned = shopGroups(seasonalShop(winter), []).flatMap(g => g.items.map(i => i.id));
     expect(shopTabs(owned, winter)).not.toContain('seasonal');
-  });
-  it('seasonal items stay in their category tab too', () => {
-    expect(shopCategoryItems('ball', winter).map(i => i.id)).toContain('ball:present');
   });
 });

@@ -3,24 +3,11 @@ import { COLOR_ITEMS, FREE_ITEMS, ITEMS } from '../../../src/data/items';
 import { BALL_ITEMS } from '../../../src/data/balls';
 import { RELEASES, releaseOf } from '../../../src/data/releases';
 import { activeSeasons } from '../../../src/data/seasons';
-import { SHOP_CATEGORIES, featuredShop, seasonalShop, shopCategoryItems, shopGroups, shopItems } from '../../../src/profile/shop';
+import { categoryOfItem } from '../../../src/profile/categories';
+import { featuredShop, saleCatalogue, seasonalShop, shopGroups } from '../../../src/profile/shop';
 
 const winter = activeSeasons(2026, 12, 1), summer = activeSeasons(2026, 7, 1);
 const sellable = [...ITEMS.filter(i => i.level === undefined), ...BALL_ITEMS, ...COLOR_ITEMS].filter(i => !FREE_ITEMS.includes(i.id));
-
-describe('shopCategoryItems', () => {
-  it('uses the wardrobe categories in wardrobe order', () => {
-    expect(SHOP_CATEGORIES).toEqual(['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']);
-  });
-  it('splits the whole offer across the categories, colours included', () => {
-    const all = SHOP_CATEGORIES.flatMap(c => shopCategoryItems(c, summer).map(i => i.id));
-    const colors = COLOR_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && !i.season).map(i => i.id);
-    expect(new Set(all)).toEqual(new Set([...shopItems(summer).map(i => i.id), ...colors]));
-  });
-  it('lists head shapes under hair, as the wardrobe does', () => {
-    expect(shopCategoryItems('hair', summer).map(i => i.id)).toEqual(expect.arrayContaining(['plain', 'spiky', 'mohawk']));
-  });
-});
 
 describe('featuredShop', () => {
   it('out of season: the newest permanent release', () => {
@@ -42,19 +29,19 @@ describe('featuredShop', () => {
 });
 
 describe('shopGroups', () => {
-  const hearts = shopCategoryItems('eye-line', summer).filter(i => 'part' in i && i.part === 'heartglasses');
+  const items = saleCatalogue().filter(i => categoryOfItem(i) === 'eye-line');
+  const hearts = items.filter(i => 'part' in i && i.part === 'heartglasses');
   it('groups the variants of a part in one entry, in offer order', () => {
-    const groups = shopGroups(shopCategoryItems('eye-line', summer), []);
+    const groups = shopGroups(items, []);
     expect(groups.find(g => g.part === 'heartglasses')?.items).toEqual(hearts);
     expect(new Set(groups.map(g => g.part)).size).toBe(groups.length);
   });
   it('keeps a part with some variants owned and drops it once every variant is owned', () => {
-    const items = shopCategoryItems('eye-line', summer);
     expect(shopGroups(items, [hearts[0]!.id]).find(g => g.part === 'heartglasses')?.items).toEqual(hearts);
     expect(shopGroups(items, hearts.map(i => i.id)).some(g => g.part === 'heartglasses')).toBe(false);
   });
   it('an owned colour or ball is a fully bought group of one', () => {
-    const colors = shopCategoryItems('color', summer), id = colors[0]!.id;
+    const colors = COLOR_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && !i.season), id = colors[0]!.id;
     expect(shopGroups(colors, []).find(g => g.part === id)?.items.map(i => i.id)).toEqual([id]);
     expect(shopGroups(colors, [id]).some(g => g.part === id)).toBe(false);
   });
