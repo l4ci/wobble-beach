@@ -138,6 +138,9 @@ export const deMenu = {
   'menu.tsetup.addPlayer': '+ Spieler',
   'menu.tsetup.minPlayers': 'MINDESTENS 3 SPIELER',
   'menu.tsetup.start': 'TURNIER STARTEN',
+  'menu.tsetup.changeRules': 'Regeln ändern',
+  'menu.tsetup.noPrize': 'Unter {n} Punkten gibt es keinen Turnierpreis.',
+  'menu.tsetup.ruleChanged': 'geändert',
 
   // Turnier-Übersicht
   'menu.tour.abort': 'Abbrechen',
