@@ -47,6 +47,8 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'nerd', category: 'style', items: ['combover', 'nerdglasses', 'necktie'] },
   { id: 'rapper', category: 'style', items: ['sunglasses', 'goldchain', 'tracksuit'] },
   { id: 'tourist', category: 'beach', items: ['camera', 'heartglasses', 'stripedswimsuit'] },
+  // #1728: beach set from new items.
+  { id: 'surfer', category: 'beach', items: ['surferhair', 'boardshorts', 'shellnecklace'] },
   { id: 'leprechaun', category: 'holidays', items: ['leprechaunhat', 'leprechaunsuit'] },
   { id: 'easterbunny', category: 'holidays', items: ['bunnyears', 'bunnynose', 'eastereggcostume'] },
   { id: 'halloweenghost', category: 'spooky', items: ['witchhat', 'ghostsheet'] },

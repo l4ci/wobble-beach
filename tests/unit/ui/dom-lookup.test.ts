@@ -35,6 +35,12 @@ const NULLABLE_SITES = [
   "src/ui/keyboard-nav.ts: $opt('online-quick-bar')",
   'src/ui/keyboard-nav.ts: $opt(id)',
   'src/ui/keyboard-nav.ts: $opt(p)',
+  // The wardrobe's colour strip lives in the selected-item bar, which is empty while no item is selected (#1683).
+  "src/ui/screens/inventory.ts: $opt('inv-vbar')",
+  "src/ui/screens/inventory.ts: $opt('inv-vbar')",
+  "src/ui/screens/inventory.ts: $opt('inv-vbar')",
+  // A render that keeps the trial item gives focus back to the rebuilt Buy/Equip or Cancel button, which the render may have removed (PR #1745 review).
+  'src/ui/screens/inventory.ts: $opt(barButton)',
 ];
 
 describe('null-tolerant lookups', () => {

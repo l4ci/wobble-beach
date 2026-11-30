@@ -1,5 +1,15 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
 import { COLORS, FREE_COLOR_NAMES, SLOTS } from '../obligations.ts';
+import type { Obligation } from '../types.ts';
+
+/** The selected-item bar of shop and wardrobe (#1683): what it shows, and the states each screen can reach (an owned item leaves the shop). */
+export const ITEM_BAR_CONTENTS = ['part-colours', 'part-plain', 'colour', 'ball'] as const;
+export const ITEM_BAR_SHOP_STATES = ['buyable', 'too-dear', 'seasonal', 'offline'] as const;
+export const ITEM_BAR_WARDROBE_STATES = ['buyable', 'too-dear', 'owned', 'worn', 'seasonal', 'offline'] as const;
+/** Per content the shop states, then the wardrobe states, so the two bars of one content stand side by side. */
+export const ITEM_BAR_STATES = ITEM_BAR_CONTENTS.flatMap(content => [
+  ...ITEM_BAR_SHOP_STATES.map(state => `shop-${content}-${state}`), ...ITEM_BAR_WARDROBE_STATES.map(state => `wardrobe-${content}-${state}`),
+]);
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 11;
@@ -31,6 +41,7 @@ export const caseDecls = [
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
   kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-768x1024', 'size-1280x800'),
   kase('wardrobe-foot-line', ...['worn', 'owned', 'lock-price', 'level-lock', 'purchase', 'seasonal'].flatMap(kind => [`${kind}-386x534`, `${kind}-382x678`])),
+  kase('item-bar', ...ITEM_BAR_STATES),
   kase('wardrobe-in-season', 'seasonal-in-season'),
   kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
@@ -59,3 +70,21 @@ export const caseDecls = [
   kase('wardrobe-sets-none', 'wardrobe-sets-absent')
 ];
 export const decl = caseDeclaration(caseDecls);
+
+const BAR = 'src/ui/item-foot.ts';
+const at = (file: string, id: string, family: string, states: readonly string[], cases: readonly string[]): Obligation =>
+  ({ key: `${file}#${id}`, family, states, cases });
+/** The one selected-item bar (#1683) renders the primary button and Cancel of both screens; every case that shows them, with its states. */
+export const obligations: readonly Obligation[] = [
+  at(BAR, 'control:button.primary', 'primary button of the selected-item bar', [
+    // wardrobe
+    'purchase-confirm', 'affordable', 'unaffordable', 'seasonal-in-season', 'seasonal-out-of-season', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive', 'footer-owned', 'footer-equipped', 'needs-connection', 'buy-pending',
+    // shop: items, then sets
+    'footer-buy', 'too-expensive', 'colour-choice', 'set-selected', 'set-bought', 'set-too-expensive', 'set-buy-pending',
+    ...ITEM_BAR_STATES,
+  ], [
+    'wardrobe-needs-connection', 'wardrobe-buy-pending', 'wardrobe-preview-purchase', 'wardrobe-in-season', 'wardrobe-out-of-season', 'wardrobe-footer-states',
+    'shop-selected', 'shop-too-expensive', 'shop-variants-bought', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets', 'shop-sets-too-expensive', 'shop-sets-buy-pending', 'item-bar',
+  ]),
+  at(BAR, 'control:button.item-bar-cancel', 'Cancel of the selected-item bar (wardrobe)', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
+];
