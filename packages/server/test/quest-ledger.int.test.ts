@@ -27,7 +27,7 @@ questLedgerContract('postgres', () => harness());
 
 const V = CANONICAL_VERSION;
 const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } };
-const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 };
 
 it('rolls back only the quest credit on a fault: the ticket settles and its match award is booked', async () => {
   const f = await harness(), m = f.store.matches, me = f.proof.accountId, pid = questClient.creditingProfile();

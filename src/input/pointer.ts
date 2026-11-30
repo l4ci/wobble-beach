@@ -108,7 +108,8 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     if (!mouseLocked) return;
     const mp = Math.max(0, mp0());
     if (rightOwner >= 0) { const a = reacts![rightOwner].aim; aimTo(a.x + e.movementX / AIM_PX, a.y + e.movementY / AIM_PX); return; }   // the wobble stands still while the menu is open
-    lockX = Math.max(BLOB_R_LOW, Math.min(W - BLOB_R_LOW, lockX + e.movementX / view.s));
+    const edge = BLOB_R_LOW * (host.blobSize?.() ?? 1);
+    lockX = Math.max(edge, Math.min(W - edge, lockX + e.movementX / view.s));
     mouseInputs[mp].dragX = lockX;
   });
   addEventListener('mouseup', e => { if (mouseLocked && e.button !== 2) { const mp = Math.max(0, mp0()); mouseSides[mp].extra.delete('lock'); if (mouseSides[mp].extra.size === 0) mouseInputs[mp].jump = false; } });

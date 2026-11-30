@@ -7,6 +7,7 @@ export const plWeeklyEvent = {
   'event.remainingDays': "Dni do końca: {days}{days||} · godz.: {hours}{hours||}", 'event.remainingHours': "Pozostało: {hours} godz.{hours||} i {minutes} min{minutes||}", 'event.remainingMinutes': "Pozostało: {minutes} min{minutes||}",
   'event.bannerDays': '{days} {days|dzień|dni}', 'event.bannerHours': '{hours} godz.', 'event.bannerMinutes': '{minutes} min',
   'event.gravity': "Grawitacja: {value}×", 'event.ball': "Rozmiar piłki: {value}×", 'event.speed': "Tempo: {value}×",
+  'event.net': "Wysokość siatki: {value}×", 'event.bounce': "Odbicie: {value}×", 'event.blob': "Rozmiar wobbla: {value}×",
   'event.format': "1 set do 15 · 2 punkty przewagi · maksymalnie 3 odbicia",
   'event.reset': "Zmiana w poniedziałek o 00:00 UTC: {utc} UTC (lokalnie: {local})",
   'event.difficulty': "Poziom bota", 'event.bot': "Zagraj przeciw botowi", 'event.quick': "Szukaj online", 'event.host': "Utwórz pokój", 'event.retry': "Sprawdź online ponownie",

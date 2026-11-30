@@ -26,6 +26,8 @@ export interface SceneInteractionDeps {
   menuOpen(): boolean;
   /** Matches the renderer's net visibility for the currently shown scene. */
   postVisible?(): boolean;
+  /** Top edge of the drawn net (#1691). */
+  netTop?(): number;
   /** Main menu (#577): placement of the resting menu ball (with its own transform), or undefined when the free menu is not showing it. */
   menuBallAt?(): { ball: { x: number; y: number }; transform?: { s: number; ox: number; oy: number } } | undefined;
   /** Rerolls the flagged Random picks among `kinds`; true when a pick changed. */
@@ -52,7 +54,7 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
       if (!d.session.profile || d.menuOpen()) return;
       const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
       // legacy: der alte Test `sunHit() !== null` war immer wahr (undefined, nie null); Verhalten bleibt, daher kein Nacht-Check
-      const hit = hitTestScene(wx, wy, { sunOn: d.fx.sun, sunPos: sun, postVisible: d.postVisible?.(), viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, gimmicks: d.gimmicks });
+      const hit = hitTestScene(wx, wy, { sunOn: d.fx.sun, sunPos: sun, postVisible: d.postVisible?.(), netTop: d.netTop?.(), viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, gimmicks: d.gimmicks });
       if (!hit) return;
       d.secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
     },
@@ -74,7 +76,7 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
       } : undefined;
       // Home draws only blob 0, centred; other menus and matches keep their existing targets.
       const blobs = placement ? d.blobs.slice(0, 1).map(b => ({ ...b, x: HOME_BLOB_X })) : d.blobs;
-      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, postVisible: d.postVisible?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
+      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, postVisible: d.postVisible?.(), netTop: d.netTop?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
         visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
           ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,
         phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs, clouds: d.clouds }, wx, wy, ground);

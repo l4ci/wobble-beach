@@ -96,6 +96,7 @@ export const deMenu = {
   'menu.setup.gravity': 'Schwerkraft',
   'menu.setup.ballSize': 'Ballgröße',
   'menu.setup.touches': 'Berührungen',
+  'menu.setup.net': "Netzhöhe", 'menu.setup.bounce': "Abprall", 'menu.setup.wobble': "Wobblegröße",
   'menu.setup.bot': 'Bot',
   'menu.setup.players': 'Spieler',
   'menu.setup.colors': 'Farben',
@@ -125,6 +126,9 @@ export const deMenu = {
   'menu.setup.ball.normal': 'Normal',
   'menu.setup.ball.huge': 'Riesig',
   'menu.setup.ball.mini': 'Mini',
+  'menu.setup.net.normal': "Normal", 'menu.setup.net.low': "Niedrig", 'menu.setup.net.high': "Hoch",
+  'menu.setup.bounce.normal': "Normal", 'menu.setup.bounce.heavy': "Schwer", 'menu.setup.bounce.bouncy': "Flummi",
+  'menu.setup.wobble.normal': "Normal", 'menu.setup.wobble.small': "Klein", 'menu.setup.wobble.giant': "Riesig",
   'menu.setup.speedNormal': 'Normal · bis 15',
   'menu.setup.speedTurbo': 'Turbo · bis 10',
 

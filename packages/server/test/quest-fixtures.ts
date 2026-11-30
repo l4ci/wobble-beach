@@ -27,7 +27,7 @@ export function statsBody(id: string, zone: string, inventory: string[] = []): u
 
 export interface ClientMatch {
   issuedAt: number; settledAt: number; mode: MatchTicketMode; level: number; declared: MatchDeclared; result: VerifiedResult; side?: 0 | 1;
-  custom?: { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number };
+  custom?: { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number; net: number; bounce: number; blob: number };
 }
 /** What the client's reducers leave after its matches: the state, and the quests they finished (claim mode, #1408) with their gold. */
 export interface ClientCredit { state: QuestState; finished: string[]; gold: number }
@@ -39,7 +39,7 @@ export const finishedOf = (s: QuestState | null | undefined) =>
 function step(previous: QuestState | undefined, id: string, inventory: string[], m: ClientMatch): { state: QuestState; gold: number } {
   const inv = inventoryOf(id, inventory), side = m.side ?? 0, r = m.result;
   const start = activateQuests(previous, { profileId: id, now: m.issuedAt, zone: previous?.zone ?? ZONE, inventory: inv, intentional: false, event: questEventAt(m.issuedAt) }).state;
-  const custom = m.custom ?? { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+  const custom = m.custom ?? { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 };
   const capture = captureQuestMatch(start, {
     matchId: r.ticketId, profileId: id, side, rules: { mode: m.mode, custom, turbo: false, setsMode: 1 },
     loadout: { color: m.declared.loadout.color, items: [m.declared.loadout.skin, ...m.declared.loadout.parts], ball: m.declared.loadout.ball },

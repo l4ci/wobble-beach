@@ -63,6 +63,7 @@ export const itOnline = {
   'online.rule.gravity': 'Gravità ×{n}',
   'online.rule.ball': 'Palla ×{n}',
   'online.rule.touches': 'Tocchi {n}',
+  'online.rule.net': "Altezza rete ×{n}", 'online.rule.bounce': "Rimbalzo ×{n}", 'online.rule.wobble': "Taglia wobble ×{n}",
   'online.pause.reconnecting': 'Connessione persa – ancora {n} s',
   'online.pause.remote': 'Avversario in pausa ({why})',
   'online.pause.local': 'Sei in pausa',

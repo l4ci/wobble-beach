@@ -81,8 +81,8 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
     // oder bis ihn ein Blob berührt, dann geht es sofort los
     ball.y = 200 + sin(m.frame * 0.1) * 4;
     const touching = blobs.some(b =>
-      hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y)) < BLOB_R_UP + BALL_R ||
-      hypot(ball.x - b.x, ball.y - (b.y - BLOB_LOW_Y)) < BLOB_R_LOW + BALL_R);
+      hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y * cfg.blobK)) < BLOB_R_UP * cfg.blobK + BALL_R ||
+      hypot(ball.x - b.x, ball.y - (b.y - BLOB_LOW_Y * cfg.blobK)) < BLOB_R_LOW * cfg.blobK + BALL_R);
     if (--m.timer <= 0 || touching) { m.phase = 'play'; ball.vy = 0; }
   }
   if (m.phase === 'play') {

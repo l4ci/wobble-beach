@@ -4,7 +4,7 @@ import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type CustomRules } from '../../co
 import { DEUCE_MARGIN, TOUCHES_UNLIMITED } from '../../config/constants';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
-import { setupSpeedKey } from '../text-keys';
+import { modifierKeys, setupSpeedKey } from '../text-keys';
 
 export interface RuleRow { readonly label: string; readonly value: string; readonly icon?: ChipOption<unknown>['icon'] }
 
@@ -29,6 +29,9 @@ export function changedRuleRows(r: CustomRules): RuleRow[] {
   if (r.gravity !== d.gravity) rows.push({ label: t('menu.setup.gravity'), ...ruleValue(GRAVITY_KEYS[idx(CC.gravity, r.gravity)]) });
   if (r.ball !== d.ball) rows.push({ label: t('menu.setup.ballSize'), ...ruleValue(BALL_KEYS[idx(CC.ball, r.ball)]) });
   if (r.touches !== d.touches) rows.push({ label: t('menu.setup.touches'), value: r.touches === TOUCHES_UNLIMITED ? '∞' : String(r.touches) });
+  if (r.net !== d.net) rows.push({ label: t('menu.setup.net'), value: t(modifierKeys('net')[idx(CC.net, r.net)]) });
+  if (r.bounce !== d.bounce) rows.push({ label: t('menu.setup.bounce'), value: t(modifierKeys('bounce')[idx(CC.bounce, r.bounce)]) });
+  if (r.blob !== d.blob) rows.push({ label: t('menu.setup.wobble'), value: t(modifierKeys('wobble')[idx(CC.blob, r.blob)]) });
   return rows;
 }
 

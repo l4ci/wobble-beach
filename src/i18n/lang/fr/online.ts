@@ -64,6 +64,7 @@ export const frOnline = {
   "online.rule.gravity": "Gravité ×{n}",
   "online.rule.ball": "Ballon ×{n}",
   "online.rule.touches": "Touches {n}",
+  'online.rule.net': "Hauteur filet ×{n}", 'online.rule.bounce': "Rebond ×{n}", 'online.rule.wobble': "Taille wobble ×{n}",
   "online.pause.reconnecting": "Connexion perdue : encore {n} s",
   "online.pause.remote": "Adversaire en pause ({why})",
   "online.pause.local": "Tu as mis en pause",

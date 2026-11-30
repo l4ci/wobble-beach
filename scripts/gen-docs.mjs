@@ -237,6 +237,9 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, t }) {
       ['Schwerkraft-Faktor', cd.gravity, cc.gravity.join(', ')],
       ['Ball-Größe (Faktor auf Radius)', cd.ball, cc.ball.join(', ')],
       [`Berührungen je Seite (${C.TOUCHES_UNLIMITED} = unbegrenzt)`, cd.touches, cc.touches.join(', ')],
+      ['Netzhöhe (Faktor)', cd.net, cc.net.join(', ')],
+      ['Sprungkraft Ball (Faktor auf das Tempo nach einem Kontakt; Wand und Netz geben nie Tempo dazu)', cd.bounce, cc.bounce.join(', ')],
+      ['Wobble-Größe (Faktor)', cd.blob, cc.blob.join(', ')],
     ]),
   );
   return out;

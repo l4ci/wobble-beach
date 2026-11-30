@@ -10,7 +10,7 @@ import type { StoredTicket } from '../src/match-store';
 // Achievement progress on the server (#1481, option A): the server pays only the tiers its own counters reach, a frozen
 // pre-cutover baseline plus the counters of verified tickets settled since. The uploaded statistics never pay.
 
-const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 };
 interface Play { mode?: MatchTicketMode; level?: number; turbo?: boolean; setsMode?: 1 | 3 | 5; custom?: typeof custom; side?: 0 | 1; issuedAt?: number }
 const ticketOf = (id: string, p: Play = {}): StoredTicket => {
   const mode = p.mode ?? 'bot', issuedAt = p.issuedAt ?? 100;

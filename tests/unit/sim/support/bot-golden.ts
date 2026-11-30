@@ -77,7 +77,9 @@ export function botCases(): BotCase[] {
 
 export const BOTS_SEED = 3;
 export const BOTS_TICKS = 3000;
-export const BOTS_CONFIG = { mode: 'bots' as const, level: 1, setsMode: 1 as const, turbo: false, targetScore: 15, custom: { ...CUSTOM_DEFAULT } as CustomRules, MAX_TOUCHES: 3, BALL_R: 28 };
+// The rules as recorded, without the modifier fields of #1691 to #1693: a missing field plays as the default.
+const PRE_MODIFIER_CUSTOM = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } as CustomRules;
+export const BOTS_CONFIG = { mode: 'bots' as const, level: 1, setsMode: 1 as const, turbo: false, targetScore: 15, custom: PRE_MODIFIER_CUSTOM, MAX_TOUCHES: 3, BALL_R: 28 };
 
 export type Tick = { frame: number; state: string; score: [number, number]; draws: number; ball: number[]; blobs: number[][] };
 export type Full = Record<string, unknown> & { frame: number; score: [number, number]; bots: BotState[]; blobs: Record<string, unknown>[] };
