@@ -21,7 +21,7 @@ const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active',
       ? (await import('../../../src/ui/screens/main-menu')).mountMainMenu(root, model.ctx)
       : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
     model.ctx.router.register(handle.def, handle.el); model.ctx.router.show(handle.def.id); handle.render();
-    window.__weekendBonusFixture = { advance: ms => { clock += ms; handle.render(); } };
+    window.__weekendBonusFixture = { advance: ms => { clock += ms; } };
   },
 })));
 const summaries: LibraryCase[] = ['with', 'without', 'purist'].map(state => ({

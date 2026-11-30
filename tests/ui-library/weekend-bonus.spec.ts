@@ -7,7 +7,15 @@ for (const screen of ['home', 'play']) {
       await expect(page.locator('#preview-state')).toHaveText('Rendered');
       const frame = page.frameLocator('iframe[title="Production UI preview"]');
       const notice = frame.locator('.weekend-bonus');
-      if (state !== 'active') { await expect(notice).toHaveCount(0); return; }
+      if (state !== 'active') {
+        await expect(notice).toHaveCount(0);
+        if (state === 'inactive') {
+          // Leave Monday's screen open through Saturday without a navigation/render call.
+          await frame.locator('body').evaluate(() => (window as unknown as { __weekendBonusFixture: { advance(ms: number): void } }).__weekendBonusFixture.advance(5 * 24 * 60 * 60 * 1000));
+          await expect(notice).toContainText('Weekend Bonus');
+        }
+        return;
+      }
       await expect(notice).toContainText('Weekend Bonus');
       await expect(notice).toContainText('×2 XP + Gold');
       await expect(notice.locator('[data-weekend-countdown]')).toContainText('12');
