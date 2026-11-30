@@ -63,6 +63,7 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   snowman: ['carrotnose', 'charcoaleyes', 'bobblebeanie'],
   ski: ['earmuffs', 'skigoggles', 'skisuit'],
   penguin: ['penguincostume', 'scarf'],
+  icecream: ['sellerhat', 'stripedapron', 'icecreamcone'],
 };
 
 it('ships the confirmed sets of #1686 and #1742 after Santa and Elf', () => {

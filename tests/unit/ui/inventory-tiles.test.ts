@@ -172,6 +172,7 @@ describe('tilesFor', () => {
       'vikinghelmet',
       'divinghelmet',
       'chefhat',
+      'sellerhat',
       'deerstalker',
       'nemes',
       'firehelmet',
