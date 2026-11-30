@@ -20,16 +20,20 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the entry eye at version 9 (the Sandcastle set, #1732, after the Seagull set of version 8) and refuses a version-8 quote', () => {
-    expect(CATALOGUE_VERSION).toBe(9);
-    expect(quote('roundeyes:blau', 9)).toEqual({ kind: 'ok', price: 20, season: undefined });
-    expect(quote('roundeyes:blau', 8)).toEqual({ kind: 'stale', version: 9 });
-    expect(quoteSet('knight', [], 8)).toEqual({ kind: 'stale', version: 9 });
-    // A client still on version 8 has no Sandcastle card and no sandcastle items; a quote from version 8 is refused, not booked.
-    expect(quoteSet('sandcastle', [], 8)).toEqual({ kind: 'stale', version: 9 });
-    expect(quoteSet('sandcastle', [], 9)).toMatchObject({ kind: 'ok', missing: ['sandcastlehat', 'bucketspadebelt'], seasons: [] });
-    expect(quoteSet('seagull', [], 9)).toMatchObject({ kind: 'ok', missing: ['seagullhood', 'seagullbody'], seasons: [] });
-    expect(quoteSet('shark', [], 9)).toMatchObject({ kind: 'ok', missing: ['sharkhood', 'sharkbody'], seasons: [] });
+  it('quotes the entry eye at version 10 (the animal sets, #1727, after the Sandcastle set of version 9) and refuses a version-9 quote', () => {
+    expect(CATALOGUE_VERSION).toBe(10);
+    expect(quote('roundeyes:blau', 10)).toEqual({ kind: 'ok', price: 20, season: undefined });
+    expect(quote('roundeyes:blau', 9)).toEqual({ kind: 'stale', version: 10 });
+    expect(quoteSet('knight', [], 9)).toEqual({ kind: 'stale', version: 10 });
+    // A client still on version 9 has no frog body and no Frog card; a quote from version 9 is refused, not booked.
+    expect(quote('frogbody', 9)).toEqual({ kind: 'stale', version: 10 });
+    expect(quoteSet('frog', [], 9)).toEqual({ kind: 'stale', version: 10 });
+    expect(quote('frogbody', 10)).toEqual({ kind: 'ok', price: 240, season: undefined });
+    expect(quoteSet('frog', [], 10)).toMatchObject({ kind: 'ok', missing: ['froghood', 'frogbody'], seasons: [] });
+    expect(quoteSet('surfer', [], 10)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
+    expect(quoteSet('sandcastle', [], 10)).toMatchObject({ kind: 'ok', missing: ['sandcastlehat', 'bucketspadebelt'], seasons: [] });
+    expect(quoteSet('seagull', [], 10)).toMatchObject({ kind: 'ok', missing: ['seagullhood', 'seagullbody'], seasons: [] });
+    expect(quoteSet('shark', [], 10)).toMatchObject({ kind: 'ok', missing: ['sharkhood', 'sharkbody'], seasons: [] });
   });
 
   it('quotes nothing the shop does not sell: free items, level rewards, unknown ids', () => {
