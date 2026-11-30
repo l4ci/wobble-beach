@@ -308,6 +308,17 @@ describe('colour', () => {
     expect(m.equip).toHaveBeenCalledExactlyOnceWith('color:Gold');
     expect(m.screen.previewColor).toBeNull();
   });
+  // PR #1745 review: the bar is rebuilt on every render; a render that keeps the trial item keeps keyboard or pad focus on its button.
+  it.each(['inv-buy', 'inv-no'])('a re-render that keeps the trial item gives the focus back to #%s', id => {
+    const m = mount({ color: 'Orange', inventory: owned });
+    m.tap('Pink');
+    const focus = vi.spyOn(m.get(id), 'focus');
+    vi.stubGlobal('document', { ...document, activeElement: Object.assign(m.get(id), { id }) });
+    m.screen.render();   // e.g. a gold change from the app
+    expect(m.screen.previewColor).toBe('Pink');
+    expect(focus).toHaveBeenCalled();
+  });
+
   it('previews a locked colour only: no equip, colour or skin preview call; tapping it again or No clears it', () => {
     const m = mount({ color: 'Orange', inventory: owned });
     m.tap('Pink');

@@ -189,7 +189,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function render(): void {
     const active = document.activeElement;
     const focusedTile = active instanceof HTMLElement && ($('inv-grid').contains(active) || !!$opt('inv-vbar')?.contains(active)) ? tileFocus(active) : null;
-    const restoreOrigin = active instanceof HTMLElement && (active.id === 'inv-buy' || active.id === 'inv-no');
+    const barButton = (active as HTMLElement | null)?.id, restoreOrigin = barButton === 'inv-buy' || barButton === 'inv-no';
     const gridScroll = $('inv-grid').scrollTop;
     title();
     const p = s.profile; if (!p) return;
@@ -230,6 +230,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
+    // The bar is rebuilt on every render (#1683): a render that keeps the trial item (a gold change, a pending purchase) gives
+    // keyboard and pad focus back to the same button.
+    if (restoreOrigin && preview) $opt(barButton)?.focus({ preventScroll: true });
     sizeGrid();
   }
   /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
