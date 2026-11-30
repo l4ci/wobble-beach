@@ -67,6 +67,13 @@ describe('wardrobe camera', () => {
     stepCamera(st, 16);
     expect(st.cur.zoom).toBe(1);
   });
+  it('resetCamera (#1687): a home view at exactly zoom 1 with its own anchor still returns to the identity', () => {
+    const st = createCameraState();
+    setCameraTarget(st, { x: 400, y: 512, zoom: 1, ax: 0.5, ay: 0.72 }, 0);
+    resetCamera(st);
+    expect(st.cur).toStrictEqual({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
+    expect(st.to).toStrictEqual(st.cur);
+  });
   it('Resize mitten im Öffnen-Tween: Tween läuft weiter, nur das Ziel wechselt', () => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(false, 200, 407), 350, A);
@@ -107,22 +114,29 @@ describe('homeTarget (#1126): the large wobble of the Lobby home', () => {
     { name: 'landscape 844x390', width: 844, height: 390, stage: { left: 0, top: 80, right: 844, bottom: 270 }, tall: [110, 196] },
     { name: 'desktop 1280x800', width: 1280, height: 800, stage: { left: 0, top: 200, right: 1280, bottom: 600 }, tall: [150, 401] },
     { name: 'narrow 320x568', width: 320, height: 568, stage: { left: 0, top: 170, right: 320, bottom: 400 }, tall: [80, 160] },
+    /** #1687: iPhone Duo inner display in landscape, browser chrome shown (871x553 CSS px, stage measured on the build). */
+    { name: 'wide low 871x553', width: 871, height: 553, stage: { left: 0, top: 230, right: 871, bottom: 397 }, tall: [90, 160] },
   ];
   for (const { name, width, height, stage, tall } of sizes) {
-    it(`${name}: the figure is large and stays inside the stage`, () => {
+    it(`${name}: the figure is large, stays inside the stage and stands on its bottom line`, () => {
       const cam = homeTarget(200, { width, height, stage });
       const { s, ox, oy } = cameraTransform(width, height, cam);
       const top = oy + (500 - 158) * s, bottom = oy + (500 + 12) * s, left = ox + (200 - 54) * s, right = ox + (200 + 54) * s;
-      expect(top).toBeGreaterThanOrEqual(stage.top); expect(bottom).toBeLessThanOrEqual(stage.bottom);
+      expect(top).toBeGreaterThanOrEqual(stage.top); expect(bottom).toBeCloseTo(stage.bottom, 6);
       expect(left).toBeGreaterThanOrEqual(0); expect(right).toBeLessThanOrEqual(width);
       expect(110 * s).toBeGreaterThanOrEqual(tall[0]); expect(110 * s).toBeLessThanOrEqual(tall[1]);   // the visible body of the wobble
     });
   }
-  it('never zooms out below the natural view', () => {
-    expect(homeTarget(200, { width: 390, height: 844, stage: { left: 0, top: 0, right: 390, bottom: 40 } }).zoom).toBe(1);
+  it('#1687: a stage too low for the natural size shrinks the wobble instead of letting it cover the controls', () => {
+    const stage = { left: 0, top: 200, right: 844, bottom: 300 };
+    const cam = homeTarget(400, { width: 844, height: 390, stage });
+    const { s, oy } = cameraTransform(844, 390, cam);
+    expect(cam.zoom).toBeLessThan(1);
+    expect(oy + (500 - 158) * s).toBeGreaterThanOrEqual(stage.top);
+    expect(oy + (500 + 12) * s).toBeCloseTo(stage.bottom, 6);
   });
-  it('centres the figure on the stage', () => {
+  it('anchors the ground line horizontally centred on the stage bottom', () => {
     const cam = homeTarget(260, { width: 400, height: 800, stage: { left: 0, top: 200, right: 400, bottom: 600 } });
-    expect(cam.ax).toBe(0.5); expect(cam.ay).toBe(0.5); expect(cam.x).toBe(260);
+    expect(cam.ax).toBe(0.5); expect(cam.ay).toBe(0.75); expect(cam.x).toBe(260); expect(cam.y).toBe(512);
   });
 });

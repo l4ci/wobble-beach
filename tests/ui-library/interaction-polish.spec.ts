@@ -122,7 +122,7 @@ test.describe('interaction polish', () => {
     }
   });
 
-  test('cartoon surfaces retain their active fill and quick-bar chips sink with their shadow', async ({ page }) => {
+  test('cartoon surfaces retain their active fill and the search indicator buttons sink on press', async ({ page }) => {
     let frame = await open(page, 'chips-basic');
     const chip = frame.locator('.chip:not(.on):not(:disabled)').first();
     await chip.hover();
@@ -136,13 +136,12 @@ test.describe('interaction polish', () => {
     await expect(overlay).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.25)');
     await page.mouse.up();
 
+    // #1719: the X and Play sit flat inside the pill; a press moves them 2px down and keeps their fill.
     frame = await open(page, 'online-quick-bar');
     const cancel = frame.locator('#oq-cancel');
-    await expect(cancel).toHaveCSS('box-shadow', / 0px 4px 0px/);
     await cancel.hover(); await page.mouse.down();
-    await expect(cancel).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 3)');
-    await expect(cancel).toHaveCSS('box-shadow', / 0px 1px 0px/);
-    await expect(cancel).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(cancel).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 2)');
+    await expect(cancel).toHaveCSS('background-color', 'rgba(29, 35, 64, 0.08)');
     await page.mouse.up();
   });
 

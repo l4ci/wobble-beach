@@ -119,6 +119,28 @@ for (const { name, width, height } of SIZES) {
   });
 }
 
+/** #1687: 871x553 is the iPhone Duo inner display in landscape with the browser bars shown (34 px bottom safe area, round 28 reading). */
+for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 0 })), { name: 'wide low 871x553', width: 871, height: 553, inset: 34 }]) {
+  test(`home ${name}: the wobble stands on the line above the quick-play row, below the brand @desktop`, async ({ page, browserName }) => {
+    if (inset && browserName === 'chromium') {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: inset, left: 0 } });
+    }
+    await openHome(page, width, height);
+    const figure = () => page.evaluate(() => {
+      const c = document.querySelector('#c')!.getBoundingClientRect(), v = window.__wbDebug!.sceneView();
+      const box = (selector: string) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return { top: r.top - c.top, bottom: r.bottom - c.top }; };
+      // World geometry of HOME_FIGURE (src/game/camera.ts): ground y 500, 158 above with headwear, 12 below for the shadow.
+      return { top: v.oy + 342 * v.s, ground: v.oy + 512 * v.s, brand: box('#m-brand .menu-brand').bottom, quick: box('#m-step1 .home-quick').top };
+    });
+    await expect.poll(async () => { const f = await figure(); return Math.round(f.ground - (f.quick - 8)); }, { message: 'camera settles with the ground line on the stage bottom' }).toBe(0);
+    const f = await figure();
+    expect(f.ground, 'the wobble stands clear of the quick-play row').toBeLessThanOrEqual(f.quick);
+    // The stage keeps at least 80 px (menu-scene-layout); where the brand leaves less (640x360) the shrunk wobble reaches into the tagline.
+    expect(f.top, 'the wobble stays below the brand').toBeGreaterThanOrEqual(Math.min(f.brand, f.quick - 8 - 80) - 0.5);
+  });
+}
+
 test('home: a hidden entry closes up and Spielen stays centred; the wobble canvas keeps the stage @desktop', async ({ page }) => {
   await openHome(page, 390, 844);
   await page.evaluate(() => { document.getElementById('m-shop1')!.hidden = true; document.getElementById('m-quests')!.hidden = true; });
