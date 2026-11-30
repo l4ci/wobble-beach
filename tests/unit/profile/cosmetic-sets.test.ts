@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { itemById, type Item } from '../../../src/data/items';
-import { activeSeasons } from '../../../src/data/seasons';
+import { SEASON_IDS, activeSeasons } from '../../../src/data/seasons';
 import { COSMETIC_SETS, cosmeticSetById, completeSets } from '../../../src/data/cosmetic-sets';
 import { setOffer, setPrice } from '../../../src/profile/cosmetic-sets';
 import { buy, buySet, buyStatus, setBuyStatus } from '../../../src/profile/shop';
@@ -85,9 +85,35 @@ describe('setBuyStatus and buySet', () => {
 
   it('single parts of a set stay buyable at their normal price', () => {
     const p = profile(), st = stats(1000);
-    for (const id of COSMETIC_SETS.flatMap(s => s.items)) expect(buyStatus(p, st, id, winter)).toEqual({ kind: 'buyable' });
+    for (const id of COSMETIC_SETS.flatMap(s => s.items)) expect(buyStatus(p, st, id, SEASON_IDS), id).toEqual({ kind: 'buyable' });
     buy(p, st, 'elfhat', winter);
     expect(st.gold).toBe(1000 - price('elfhat'));
     expect(setOffer(p.inventory, elf, winter).price).toBe(Math.floor(price('elfoutfit') * 0.8));
+  });
+});
+
+// #1686 ruling 6: only the colour the set names counts. The Lifeguard names the red cap (`cap:rot`).
+describe('a set names one colour', () => {
+  const lifeguard = cosmeticSetById('lifeguard')!;
+
+  it('another colour of the item is no owned part: it does not lower the price, mark the part or complete the set', () => {
+    const o = setOffer(['bumps', 'cap', 'cap:gelb', 'lifeguardswimsuit', 'whistle'], lifeguard, july);
+    expect(o).toMatchObject({ owned: ['lifeguardswimsuit', 'whistle'], missing: ['cap:rot'], offered: true, complete: false });
+    expect(o.price).toBe(Math.floor(price('cap:rot') * 0.8));
+    expect(completeSets(['cap:gelb', 'lifeguardswimsuit', 'whistle'])).toBe(0);
+    expect(completeSets(['cap:rot', 'lifeguardswimsuit', 'whistle'])).toBe(1);
+  });
+
+  it('buying the set adds the named colour next to the other colour already owned', () => {
+    const p = profile(['bumps', 'cap:gelb']), st = stats(5000);
+    buySet(p, st, 'lifeguard', july);
+    expect(p.inventory).toEqual(['bumps', 'cap:gelb', 'cap:rot', 'lifeguardswimsuit', 'whistle']);
+  });
+
+  it('a permanent set sells all year; a seasonal set only in its season (AC-3, AC-4)', () => {
+    expect(setOffer([], cosmeticSetById('knight')!, july).offered).toBe(true);
+    expect(setOffer([], cosmeticSetById('snowman')!, july).offered).toBe(false);
+    expect(setOffer([], cosmeticSetById('snowman')!, winter).offered).toBe(true);   // a permanent part does not make it permanent
+    expect(setOffer([], cosmeticSetById('halloweenghost')!, winter).offered).toBe(false);
   });
 });

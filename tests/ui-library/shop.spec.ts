@@ -164,7 +164,9 @@ test.describe('shop-sets (#1282)', () => {
     await page.goto('/tools/ui-library/index.html?case=shop-sets&viewport=390x844');
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
     await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
-    // The verified run walks every state (set-bought buys Elf), so buy again on a fresh, unverified mount.
+    // The verified run walks every state (set-bought buys Elf), so buy again on a fresh, unverified mount. The 844 px frame
+    // starts about 360 px down the catalog page; with every December set (#1686) the card fills it, so its footer needs a taller page.
+    await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await open(page, 'shop-sets', '390x844');
     await expect(frame.locator('#shop-cats [data-chip="sets"]')).toBeVisible();
     const chips = await frame.locator('#shop-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip));
@@ -203,7 +205,7 @@ test.describe('shop-sets (#1282)', () => {
     await expect(frame.locator('#shop-grid .shop-set[data-part="set:santa"] canvas')).toHaveCount(3);
   });
 
-  for (const id of ['shop-sets-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season']) {
+  for (const id of ['shop-sets-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete']) {
     test(`${id} passes its expectations`, async ({ page }) => {
       await page.goto(`/tools/ui-library/index.html?case=${id}&viewport=390x844`);
       await expect(page.locator('#preview-state')).toHaveText('Rendered');

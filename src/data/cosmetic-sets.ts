@@ -8,6 +8,36 @@ export interface CosmeticSet { id: string; items: readonly string[] }
 export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'santa', items: ['santahat', 'santabeard', 'santaoutfit'] },
   { id: 'elf', items: ['elfhat', 'elfoutfit'] },
+  // #1686: sets from items already in the catalogue. Permanent first, then seasonal: a set with one seasonal part sells only in
+  // that season, and holds seasonal parts of one season only. An item belongs to one set, in one colour: `cap:rot` is the red cap.
+  { id: 'knight', items: ['knighthelmet', 'knightarmor'] },
+  { id: 'robinhood', items: ['robinhoodhat', 'robinhoodtunic'] },
+  { id: 'gentleman', items: ['tophat', 'blacksuit', 'bowtie'] },
+  { id: 'cowboy', items: ['cowboyhat', 'cowboyvest'] },
+  { id: 'viking', items: ['vikinghelmet', 'furvest'] },
+  { id: 'olddiver', items: ['divinghelmet', 'divingsuit'] },
+  { id: 'chef', items: ['chefhat', 'apron'] },
+  { id: 'lifeguard', items: ['cap:rot', 'lifeguardswimsuit', 'whistle'] },
+  { id: 'ninja', items: ['headband', 'ninjasuit'] },
+  { id: 'detective', items: ['deerstalker', 'checkedcoat', 'pipe'] },
+  { id: 'pharaoh', items: ['nemes', 'goldcollar'] },
+  { id: 'firefighter', items: ['firehelmet', 'firejacket'] },
+  { id: 'doctor', items: ['headmirror', 'whitecoat', 'stethoscope'] },
+  { id: 'samurai', items: ['kabuto', 'samuraiarmor'] },
+  { id: 'mummy', items: ['mummywrap', 'mummybody'] },
+  { id: 'pilot', items: ['aviatorcap', 'whitescarf'] },
+  { id: 'roman', items: ['laurelwreath', 'toga'] },
+  { id: 'bee', items: ['beeantennae', 'beebody'] },
+  { id: 'pirate', items: ['pirate', 'eyepatch', 'piratebelt'] },
+  { id: 'vampire', items: ['vampirecape', 'fangs'] },
+  { id: 'snorkeller', items: ['divingmask', 'snorkel', 'wetsuit'] },
+  { id: 'hawaii', items: ['pineapplehat', 'lei', 'hawaiishirt'] },
+  { id: 'champion', items: ['visor', 'goldmedal', 'volleyballjersey'] },
+  { id: 'leprechaun', items: ['leprechaunhat', 'leprechaunsuit'] },
+  { id: 'easterbunny', items: ['bunnyears', 'bunnynose', 'eastereggcostume'] },
+  { id: 'halloweenghost', items: ['witchhat', 'ghostsheet'] },
+  { id: 'snowman', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
+  { id: 'ski', items: ['earmuffs', 'skigoggles', 'skisuit'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

@@ -388,7 +388,7 @@ const featuredOwnership = [
   { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="tophat"]', absent: '#shop-grid .inv-sw, #shop-grid [data-buy]' },
   { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-part^="robinhoodhat"]' },
 ];
-interface ShopCaseOptions { /** The server owns the profile's economy (#1346 slice 4): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopCat | 'seasonal' | 'sets'; gold?: number; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[] } }
+interface ShopCaseOptions { /** The server owns the profile's economy (#1346 slice 4): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopCat | 'seasonal' | 'sets'; gold?: number; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[]; ownAll?: boolean } }
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
 const setOffers = new Map<string, { price: number; fullPrice: number }>();
 async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, options: ShopCaseOptions = {}): Promise<void> {
@@ -397,7 +397,8 @@ async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopM
     import('../../../src/data/cosmetic-sets'), import('../../../src/profile/cosmetic-sets'),
   ]);
   const seasons = activeSeasons(2026, shopMonth[season], 1);
-  const inventory = options.everythingBought ? SHOP_CATEGORIES.flatMap(c => shopCategoryItems(c, seasons).map(i => i.id)) : [...SHOP_OWNED, ...options.sets?.own ?? []];
+  const ownSets = options.sets?.ownAll ? COSMETIC_SETS.flatMap(s => s.items) : options.sets?.own ?? [];
+  const inventory = options.everythingBought ? SHOP_CATEGORIES.flatMap(c => shopCategoryItems(c, seasons).map(i => i.id)) : [...new Set([...SHOP_OWNED, ...ownSets])];
   const model = await screenModel(fixture, { profile: true, gold: options.gold ?? 500, inventory });
   const p = model.ctx.session.profile!;
   setOffers.clear();
@@ -556,6 +557,8 @@ const shopSets: LibraryCase[] = [
       { state: 'sets-chip', selector: '#shop-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets'), absent: '#shop-cats [data-chip="featured"].on' },
       { state: 'set-cards', selector: setCard('santa'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-cards', selector: setCard('elf'), text: () => t('screens.cosmeticSet.elf') },
       { state: 'set-cards', selector: `${setCard('santa')} canvas[data-thumb="santahat"]` }, { state: 'set-cards', selector: `${setCard('elf')} canvas[data-thumb="elfoutfit"]` },
+      // A permanent set (#1686) is on sale in December too; a set names one colour, the Lifeguard the red cap.
+      { state: 'set-cards', selector: setCard('lifeguard'), text: () => t('screens.cosmeticSet.lifeguard') }, { state: 'set-cards', selector: `${setCard('lifeguard')} canvas[data-thumb="cap:rot"]` },
       { state: 'set-part-owned', selector: `${setCard('santa')} .shop-set-part.owned .shop-set-mark`, absent: `${setCard('elf')} .shop-set-mark` },
       { state: 'set-price', selector: `${setCard('santa')} .shop-price`, text: setPrice('santa') }, { state: 'set-price', selector: `${setCard('santa')} s.shop-set-full`, text: setFull('santa') },
       { state: 'set-price', selector: `${setCard('elf')} .shop-price`, text: setPrice('elf') }, { state: 'set-price', selector: `${setCard('elf')} s.shop-set-full`, text: setFull('elf') },
@@ -590,11 +593,21 @@ const shopSets: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 50, sets: {}, select: 'set:elf' }),
   },
   {
-    ...setsMeta, ...decl('shop-sets-out-of-season'), title: 'Shop · no Sets tab out of season (July)',
-    description: `In July Santa and Elf are not on sale, so the shop has no Sets chip even with the sets port. ${NOTE}`,
+    ...setsMeta, ...decl('shop-sets-out-of-season'), title: 'Shop · Sets tab out of season (July)',
+    description: `In July the permanent sets are on sale, so the Sets tab stays (#1686); the winter sets (Santa, Elf, Snowman, Ski) and the other seasonal sets have no card. ${NOTE}`,
+
+    expectations: [
+      { state: 'sets-out-of-season', selector: '#shop-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
+      { state: 'sets-out-of-season', selector: setCard('knight'), text: () => t('screens.cosmeticSet.knight'), absent: `${setCard('santa')}, ${setCard('elf')}, ${setCard('snowman')}, ${setCard('ski')}, ${setCard('leprechaun')}` },
+    ],
+    mount: fixture => mountShopCase(fixture, 'out-of-season', { tab: 'sets', sets: {} }),
+  },
+  {
+    ...setsMeta, ...decl('shop-sets-all-complete'), title: 'Shop · no Sets tab once every set on sale is complete (July)',
+    description: `The player owns every part of every set, so no set on sale has a missing part and the shop has no Sets chip even with the sets port. ${NOTE}`,
 
     expectations: [{ state: 'sets-chip-absent', selector: '#shop-cats [data-chip="featured"].on', absent: '#shop-cats [data-chip="sets"], #shop-grid .shop-set' }],
-    mount: fixture => mountShopCase(fixture, 'out-of-season', { sets: {} }),
+    mount: fixture => mountShopCase(fixture, 'out-of-season', { sets: { ownAll: true } }),
   },
 ];
 // ---------------------------------------------------------------- Shop · server economy (#1346 slice 4, sets #1523)
@@ -717,11 +730,13 @@ const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state 
 // ---------------------------------------------------------------- Wardrobe Sets tab (#1282)
 const SET_WORN = ['curls', 'cap', 'sunglasses', 'lei'] as const;
 const invSet = (id: string, more = '') => `#inv-grid .inv-set[data-set="${id}"]${more}`;
-async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[]): Promise<void> {
-  const [{ mountInventory }, { COSMETIC_SETS }, { equipSet }, model] = await Promise.all([
+async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[], options: { noSetParts?: boolean } = {}): Promise<void> {
+  const [{ mountInventory }, { COSMETIC_SETS }, { equipSet }] = await Promise.all([
     import('../../../src/ui/screens/inventory'), import('../../../src/data/cosmetic-sets'), import('../../../src/profile/inventory'),
-    screenModel(fixture, { profile: true, inventory: [...OWNED, 'lei', 'curls', ...own], skinParts: SET_WORN, gold: 500 }),
   ]);
+  // The base wardrobe holds parts of sets (#1686: the red cap, the headband, the lei); `noSetParts` drops them.
+  const keep = (id: string) => !options.noSetParts || !COSMETIC_SETS.some(s => s.items.includes(id));
+  const model = await screenModel(fixture, { profile: true, inventory: [...OWNED, 'lei', 'curls', ...own].filter(keep), skinParts: SET_WORN.filter(keep), gold: 500 });
   const p = model.ctx.session.profile!;
   const screen = mountInventory(cardRoot(), { ...model.ctx,
     // The sets port runs the real equipSet on the fixture profile; the game passes app/profile-service.ts `equipSet` through UiContext.sets (#1282).
@@ -737,7 +752,7 @@ const wardrobeSetsMeta = {
 const wardrobeSetCases: LibraryCase[] = [
   {
     ...wardrobeSetsMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets tab',
-    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the outfit is dimmed), Elf is complete and shows "Set complete". The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
+    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the outfit is dimmed), Elf is complete and shows "Set complete". The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686). The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
 
     expectations: [
       { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
@@ -755,7 +770,7 @@ const wardrobeSetCases: LibraryCase[] = [
     description: `The player owns no part of any set, so the wardrobe has no Sets chip even with the sets port. ${NOTE}`,
 
     expectations: [{ state: 'wardrobe-sets-absent', selector: '#inv-cats [data-chip="color"].on', absent: '#inv-cats [data-chip="sets"], #inv-grid .inv-set' }],
-    mount: fixture => mountWardrobeSets(fixture, []),
+    mount: fixture => mountWardrobeSets(fixture, [], { noSetParts: true }),
   },
 ];
 
