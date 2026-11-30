@@ -269,7 +269,7 @@ describe('Sets tab (#1282)', () => {
     expect(chips(m as never)).toEqual(['featured', 'seasonal', 'sets', ...SHOP_CATEGORIES]);
     m.screen.open('sets');
     const html = m.d.get('shop-grid').innerHTML, santa = setOffer(['santabeard'], COSMETIC_SETS[0]!, winter);
-    expect(html.match(/class="shopitem shop-set/g)).toHaveLength(2);
+    expect(html.match(/class="shopitem shop-set/g)).toHaveLength(COSMETIC_SETS.filter(s => setOffer(['santabeard'], s, winter).offered).length);
     expect(html).toContain(`<span class="shop-set-prices" aria-hidden="true"><small class="shop-price">${santa.price} Gold</small><s class="shop-set-full">${santa.fullPrice} Gold</s></span>`);
     // One spoken line: set name first, every part with its state, the price once (#1369 review).
     expect(html).toContain(`<span class="sr-only">Weihnachtsmann, ${itemLabel('santahat')}: Nicht im Besitz, ${itemLabel('santabeard')}: Im Besitz, ${itemLabel('santaoutfit')}: Nicht im Besitz, ${santa.price} Gold statt ${santa.fullPrice} Gold</span>`);

@@ -48,7 +48,8 @@ export const caseDecls = [
   kase('shop-sets', 'sets-chip', 'set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought'),
   kase('shop-sets-complete', 'set-complete'),
   kase('shop-sets-too-expensive', 'set-too-expensive'),
-  kase('shop-sets-out-of-season', 'sets-chip-absent'),
+  kase('shop-sets-out-of-season', 'sets-out-of-season'),
+  kase('shop-sets-all-complete', 'sets-chip-absent'),
   ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].flatMap(cat => {
     const own = cat === 'eye-line' ? ['variants-bought', 'fully-owned-absent'] : [];
     return [kase(`shop-cat-${cat}`, `tab-${cat}`, `offer-${cat}`, ...own), kase(`shop-cat-${cat}-out-of-season`, `tab-${cat}`, `offer-${cat}`, ...own)];

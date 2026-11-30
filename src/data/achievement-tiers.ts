@@ -1,5 +1,5 @@
 import type { ProfileStats } from '../config/types';
-import { COSMETIC_SETS, completeSets } from './cosmetic-sets';
+import { completeSets } from './cosmetic-sets';
 import { ACH_HIDDEN_GOLD, ACH_TIER_GOLD, ACH_UNPAID } from './economy';
 import { WARDROBE_PAID_TOTAL, wardrobeOwned } from './items';
 
@@ -25,6 +25,13 @@ export const ownedCounts = (inventory: readonly string[]): OwnedCounts => ({ war
 export function setTiers(total: number): number[] {
   return [...new Set([1, 5, total])].filter(n => n >= 1 && n <= total);
 }
+
+/**
+ * The set count the sets achievement's steps are cut for: the two sets of #1282, so the steps stay 1 and 2. #1686 added sets
+ * without moving the steps, because a new step pays gold and that is an economy change for the maintainer to make; until then
+ * `setTiers(COSMETIC_SETS.length)` is not the table.
+ */
+export const SETS_ACHIEVEMENT_TOTAL = 2;
 
 export interface AchievementTiers {
   readonly id: string;
@@ -62,7 +69,7 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('onlinewins', [1, 10, 50, 200], st => st.onlineWins ?? 0),
   tiers('goldearned', [500, 5000, 25000, 100000], st => st.goldEarned ?? 0),
   tiers('wardrobe', [5, 15, 30, WARDROBE_PAID_TOTAL], (_st, owned) => owned.wardrobe, { fromInventory: true }),
-  tiers('sets', setTiers(COSMETIC_SETS.length), (_st, owned) => owned.sets, { fromInventory: true }),
+  tiers('sets', setTiers(SETS_ACHIEVEMENT_TOTAL), (_st, owned) => owned.sets, { fromInventory: true }),
   tiers('invites', [5], st => (st.linkJoins || []).length),
   tiers('rematch', [1], st => secret(st, 'rematch')),
   tiers('houserules', [1], st => secret(st, 'houserules')),
