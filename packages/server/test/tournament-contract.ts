@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { MatchTicketMode, VerifiedResult } from '@wobble/shared';
+import type { MatchCustomRules, MatchTicketMode, VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, tournamentAward } from '@wobble/shared/match';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
@@ -22,10 +22,10 @@ const outcome = (id: string, mode: MatchTicketMode, winner: 0 | 1): Outcome => {
   return { ok: true, result, end: null };
 };
 
-/** Issues a local ticket with `profiles` on its two sides (null: a guest) and, when `winner` is given, settles it. `over` sets the ticket's bracket and issue time. */
-export async function localMatch(f: Harness, id: string, mode: MatchTicketMode, profiles: [string | null, string | null], winner?: 0 | 1, over: { bracketId?: string; issuedAt?: number } = {}): Promise<void> {
-  const m = f.store.matches;
-  const issued = await m.issue(f.proof, f.device, { ...ticket(id, mode, profiles[0]), ...(over.issuedAt === undefined ? {} : { issuedAt: over.issuedAt }), ...(over.bracketId === undefined ? {} : { bracketId: over.bracketId }), localSeat: profiles[1] === null ? null : { profileId: profiles[1], declared } }, limits);
+/** Issues a local ticket with `profiles` on its two sides (null: a guest) and, when `winner` is given, settles it. `over` sets the ticket's bracket, issue time and Custom rule fields. */
+export async function localMatch(f: Harness, id: string, mode: MatchTicketMode, profiles: [string | null, string | null], winner?: 0 | 1, over: { bracketId?: string; issuedAt?: number; custom?: Partial<MatchCustomRules> } = {}): Promise<void> {
+  const m = f.store.matches, base = ticket(id, mode, profiles[0]);
+  const issued = await m.issue(f.proof, f.device, { ...base, rules: { ...base.rules, custom: { ...base.rules.custom, ...over.custom } }, ...(over.issuedAt === undefined ? {} : { issuedAt: over.issuedAt }), ...(over.bracketId === undefined ? {} : { bracketId: over.bracketId }), localSeat: profiles[1] === null ? null : { profileId: profiles[1], declared } }, limits);
   expect(issued).toMatchObject({ kind: 'ok' });
   if (winner !== undefined) expect(await m.commit(f.proof, f.device, id, input(1, outcome(id, mode, winner)))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
 }
@@ -103,11 +103,11 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
      * The path of `profile` through `bracket`: one settled tournament ticket per entry of `path` (true: the profile won that match),
      * issued in this order at distinct times, the profile on side 0 and then on side 1 in turn.
      */
-    const path = async (f: Harness, bracket: string, prefix: string, wins: readonly boolean[], profile = 'p1'): Promise<Claim[]> => {
+    const path = async (f: Harness, bracket: string, prefix: string, wins: readonly boolean[], profile = 'p1', custom: readonly (Partial<MatchCustomRules> | undefined)[] = []): Promise<Claim[]> => {
       const claims: Claim[] = [];
       for (const [i, won] of wins.entries()) {
         const side = (i % 2) as 0 | 1, id = `${prefix}${i + 1}`;
-        await localMatch(f, id, 'tournament', side === 0 ? [profile, null] : [null, profile], (won ? side : 1 - side) as 0 | 1, { bracketId: bracket, issuedAt: 100 + i * 10 });
+        await localMatch(f, id, 'tournament', side === 0 ? [profile, null] : [null, profile], (won ? side : 1 - side) as 0 | 1, { bracketId: bracket, issuedAt: 100 + i * 10, custom: custom[i] });
         claims.push({ ticketId: id, winnerSide: (won ? side : 1 - side) as 0 | 1 });
       }
       return claims;
@@ -172,6 +172,24 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       expect(await register(f, three, await path(f, three, 'y', [true, true]))).toEqual({ kind: 'booked' });
       expect(await register(f, four, await path(f, four, 'w', [true, true]))).toEqual({ kind: 'booked' });
       expect(podium(await l.entries(me)).map(e => e.gold)).toEqual([tournamentAward(1).gold, tournamentAward(1).gold]);
+    });
+
+    it('#1667 D1: a Custom path pays the podium from 15 points; a path holding a ticket below 15 is refused, mixed or not, and books nothing', async () => {
+      const f = await make(), me = f.proof.accountId, l = f.store.ledger;
+      await withDocs(f);
+      const c = (points: number, sets = 1) => ({ on: true, points, sets });
+      const short = await open(f, 'br-c10'), mixed = await open(f, 'br-cmix'), mixedLast = await open(f, 'br-cmix2');
+      expect(await register(f, short, await path(f, short, 'c', [true, true], 'p1', [c(10), c(10)])), 'expected refused for a path with a 10-point ticket').toEqual({ kind: 'refused' });
+      expect(await register(f, mixed, await path(f, mixed, 'm', [true, true], 'p1', [c(15), c(10)]))).toEqual({ kind: 'refused' });
+      expect(await register(f, mixedLast, await path(f, mixedLast, 'k', [true, true], 'p1', [c(10), c(15)]))).toEqual({ kind: 'refused' });
+      expect(podium(await l.entries(me))).toEqual([]);
+      if (rows) expect((await rows()).filter(r => r.paid_profile_id !== null)).toEqual([]);
+      // Custom off with a short points target is Standard (the target comes from turbo), so it pays; so do 15 points and 21 with one set.
+      const standard = await open(f, 'br-std'), fifteen = await open(f, 'br-c15'), long = await open(f, 'br-c21');
+      expect(await register(f, standard, await path(f, standard, 's', [true, true], 'p1', [{ on: false, points: 10 }, { on: false, points: 10 }]))).toEqual({ kind: 'booked' });
+      expect(await register(f, fifteen, await path(f, fifteen, 'f', [true, true], 'p1', [c(15), c(15)]))).toEqual({ kind: 'booked' });
+      expect(await register(f, long, await path(f, long, 'g', [true, true], 'p1', [c(21, 1), c(21, 1)]))).toEqual({ kind: 'booked' });
+      expect(podium(await l.entries(me)).map(e => e.gold)).toEqual([60, 60, 60]);
     });
 
     it('double elimination: a path with one loss is a winner path, two losses are not, and the last match must be won', async () => {

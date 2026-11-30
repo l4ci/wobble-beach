@@ -17,7 +17,7 @@ import { registry as marks } from '../../render/icons/mark-registry';
 import { ruleLabel } from '../components/rule-icons';
 import { customRulePills, rulePills } from '../components/rule-pills';
 import { customRuleRowsHtml, renderCustomRuleControls } from '../components/custom-rule-controls';
-import { PRIZE_MIN_POINTS } from '../../config/rules';
+import { PRIZE_MIN_POINTS, podiumCounts, type CustomRules } from '../../config/rules';
 import { renderSlot } from '../components/slot';
 import { tourDeviceOptions } from '../tournament-devices';
 import { deviceSelectionChips } from '../components/input-selection';
@@ -68,6 +68,11 @@ export interface TournamentSetupPorts extends DevicePorts {
   session: SessionView;
 }
 
+/** The setup's hint that a run pays no tournament prize (#1667 D2): shown exactly when `podiumCounts` says the podium does not count. */
+export function noPrizeHint(custom: Pick<CustomRules, 'on' | 'points'>): string | null {
+  return podiumCounts(custom) ? null : t('menu.tsetup.noPrize', { n: PRIZE_MIN_POINTS });
+}
+
 export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPorts): TournamentSetupHandle {
   const el = insertCard(root, TOURNAMENT_SETUP_DEF.id, HTML);
   const s = ctx.session, tour = s.tour;
@@ -112,9 +117,9 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     // "Change rules" opens the popup with the seven controls of the solo setup; below 15 points the setup says the run pays no prize.
     $('t-rules-more').hidden = !custom.on;
     $('t-rules-edit').textContent = t('menu.tsetup.changeRules');
-    const noPrize = custom.on && custom.points < PRIZE_MIN_POINTS;
-    $('t-noprize').hidden = !noPrize;
-    $('t-noprize').textContent = noPrize ? t('menu.tsetup.noPrize', { n: PRIZE_MIN_POINTS }) : '';
+    const hint = noPrizeHint(custom);
+    $('t-noprize').hidden = hint === null;
+    $('t-noprize').textContent = hint ?? '';
     if (custom.on) {
       const spot = focusSpot();
       renderCustomRuleControls('tcu-', custom, false);
