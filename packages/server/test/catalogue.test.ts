@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEASON_IDS, activeSeasons } from '../../../src/data/seasons';
+import { SEASON_IDS } from '../../../src/data/seasons';
 import { COSMETIC_SETS, type CosmeticSet } from '../../../src/data/cosmetic-sets';
 import { setOffer } from '../../../src/profile/cosmetic-sets';
 import { CATALOGUE_VERSION, ITEMS, FREE_ITEMS, COLOR_ITEMS, cosmeticById } from '../../../src/data/items';
@@ -20,10 +20,11 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the entry eye at version 3 and refuses the version-2 price', () => {
-    expect(CATALOGUE_VERSION).toBe(3);
-    expect(quote('roundeyes:blau', 3)).toEqual({ kind: 'ok', price: 20, season: undefined });
-    expect(quote('roundeyes:blau', 2)).toEqual({ kind: 'stale', version: 3 });
+  it('quotes the entry eye at version 4 (the #1686 sets) and refuses a version-3 quote', () => {
+    expect(CATALOGUE_VERSION).toBe(4);
+    expect(quote('roundeyes:blau', 4)).toEqual({ kind: 'ok', price: 20, season: undefined });
+    expect(quote('roundeyes:blau', 3)).toEqual({ kind: 'stale', version: 4 });
+    expect(quoteSet('knight', [], 3)).toEqual({ kind: 'stale', version: 4 });
   });
 
   it('quotes nothing the shop does not sell: free items, level rewards, unknown ids', () => {
@@ -44,14 +45,13 @@ describe('server sale catalogue', () => {
 
 // #1433: a set is priced on the server with the client's own rule, from the same versioned catalogue.
 describe('server set quote', () => {
-  const winter = activeSeasons(2026, 12, 1);
   const owning = (set: CosmeticSet) => [[], [set.items[0]!], set.items.slice(1)] as const;
 
   it('prices every set like the client shop, for any owned subset of its parts', () => {
     expect(COSMETIC_SETS.length).toBeGreaterThan(0);
     for (const set of COSMETIC_SETS) for (const owned of owning(set)) {
-      const offer = setOffer(owned, set, winter);
-      expect(quoteSet(set.id, owned, CATALOGUE_VERSION), `${set.id} owning ${owned.join()}`).toEqual({ kind: 'ok', price: offer.price, missing: offer.missing, seasons: ['winter'] });
+      const offer = setOffer(owned, set, SEASON_IDS), seasons = [...new Set(set.items.flatMap(id => catalogueItem(id)!.season ?? []))];
+      expect(quoteSet(set.id, owned, CATALOGUE_VERSION), `${set.id} owning ${owned.join()}`).toEqual({ kind: 'ok', price: offer.price, missing: offer.missing, seasons });
     }
   });
 
@@ -68,14 +68,13 @@ describe('server set quote', () => {
 
 // #1511 AC-4: the server books a set at what the client's `buySet` charges today, for every owned subset of every set.
 describe('server set price against the client buySet', () => {
-  const winter = activeSeasons(2026, 12, 1);
   const subsets = (items: readonly string[]): string[][] => items.reduce<string[][]>((all, id) => [...all, ...all.map(s => [...s, id])], [[]]);
 
   it('charges the gold and adds the parts that buySet does, for every subset short of the whole set', () => {
     let cases = 0;
     for (const set of COSMETIC_SETS) for (const owned of subsets(set.items).filter(s => s.length < set.items.length)) {
       const p = { inventory: [...owned] } as unknown as Profile, st = { gold: 1_000_000 } as unknown as ProfileStats;
-      buySet(p, st, set.id, winter);
+      buySet(p, st, set.id, SEASON_IDS);
       const q = quoteSet(set.id, owned, CATALOGUE_VERSION);
       expect(q, `${set.id} owning ${owned.join()}`).toEqual({ kind: 'ok', price: 1_000_000 - st.gold, missing: p.inventory.slice(owned.length), seasons: expect.any(Array) });
       cases++;
@@ -98,6 +97,8 @@ describe('server set price against the client buySet', () => {
     const parts = COSMETIC_SETS.flatMap(s => s.items);
     expect(new Set(parts).size).toBe(parts.length);
     for (const set of COSMETIC_SETS) for (const id of set.items) expect(setOfItem(id)).toBe(set.id);
-    expect(setOfItem('cap:rot')).toBeNull();
+    expect(setOfItem('cap:rot')).toBe('lifeguard');   // a set names one colour (#1686): the other caps belong to no set
+    expect(setOfItem('cap')).toBeNull();
+    expect(setOfItem('cap:gelb')).toBeNull();
   });
 });
