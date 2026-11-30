@@ -128,13 +128,19 @@ describe('barKeyframes (#73 AC-3/AC-4)', () => {
 
 
 describe('Weekend Bonus award breakdown', () => {
-  it('names the already credited extra above the doubled totals', () => {
+  afterEach(() => setLang('de'));
+  it.each([
+    ['de', 'Wochenendbonus'], ['en', 'Weekend Bonus'], ['es', 'Bono de fin de semana'],
+    ['it', 'Bonus del fine settimana'], ['pl', 'Bonus weekendowy'], ['fr', 'Bonus du week-end'],
+    ['tr', 'Hafta sonu bonusu'], ['da', 'Weekendbonus'],
+  ] as const)('names the already credited extra above the doubled totals in %s', (lang, title) => {
+    setLang(lang);
     const award = { name: 'Ada', xp: 200, gold: 40, xpBefore: 0, xpAfter: 200, weekendExtraXp: 100, weekendExtraGold: 20 };
     const html = cardHtml(award, levelSegments(0, 200));
-    expect(html).toContain('Weekend Bonus');
+    expect(html).toContain(title);
     expect(html).toContain('+100 XP');
     expect(html).toContain('+20');
-    expect(html.indexOf('Weekend Bonus')).toBeLessThan(html.indexOf('awtotals'));
-    expect(cardHtml({ ...award, weekendExtraXp: 0, weekendExtraGold: 0 }, levelSegments(0, 200))).not.toContain('Weekend Bonus');
+    expect(html.indexOf(title)).toBeLessThan(html.indexOf('awtotals'));
+    expect(cardHtml({ ...award, weekendExtraXp: 0, weekendExtraGold: 0 }, levelSegments(0, 200))).not.toContain(title);
   });
 });

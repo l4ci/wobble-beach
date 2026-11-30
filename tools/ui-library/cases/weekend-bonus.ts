@@ -1,3 +1,4 @@
+import { t } from '../../../src/i18n';
 import { decl } from './weekend-bonus.decl';
 export { order } from './weekend-bonus.decl';
 import type { LibraryCase } from '../types';
@@ -29,7 +30,7 @@ const summaries: LibraryCase[] = ['with', 'without', 'purist'].map(state => ({
   description: 'Canonical result board and common award presenter. Totals already include the separately named weekend extra; Purist hides progression.',
   sources: [{ file: 'src/ui/components/award-presenter.ts', symbol: 'createAwardPresenter / cardHtml' }, { file: 'src/ui/screens/game-over.ts', symbol: 'mountGameOver' }],
   owners: ['gameover'], capabilities: 'Real game-over board with an already credited award.',
-  expectations: [{ state, selector: '#gameover:not([hidden])', ...(state === 'with' ? {} : { absent: '.awline.weekend' }) }, ...(state === 'with' ? [{ state, selector: '.awline.weekend', text: 'Weekend Bonus' }] : [])],
+  expectations: [{ state, selector: '#gameover:not([hidden])', ...(state === 'with' ? {} : { absent: '.awline.weekend' }) }, ...(state === 'with' ? [{ state, selector: '.awline.weekend', text: () => t('screens.weekend.title') }] : [])],
   async mount(fixture) {
     const model = await screenModel(fixture, { profile: true, purist: state === 'purist' });
     Object.assign(model.ctx.session, { lastAwards: [{ name: 'Ada', xp: state === 'without' ? 100 : 200, gold: state === 'without' ? 20 : 40, xpBefore: 0, xpAfter: state === 'without' ? 100 : 200,

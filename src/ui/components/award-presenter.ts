@@ -54,7 +54,7 @@ export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserv
   const num = up ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
   const streak = a.streakCount ? `<div class="awline streak">${icon('achievement:flame', achievements)} ${t('screens.go.streak', { n: a.streakCount })}</div>`
     : reserveStreak ? '<div class="awslot" aria-hidden="true">&nbsp;</div>' : '';
-  const weekend = a.weekendExtraXp || a.weekendExtraGold ? `<div class="awline weekend"><b>Weekend Bonus</b><span>${t('screens.go.xp', { n: a.weekendExtraXp ?? 0 })} · ${t('screens.go.gold', { n: a.weekendExtraGold ?? 0 })}</span></div>` : '';
+  const weekend = a.weekendExtraXp || a.weekendExtraGold ? `<div class="awline weekend"><b>${t('screens.weekend.title')}</b><span>${t('screens.go.xp', { n: a.weekendExtraXp ?? 0 })} · ${t('screens.go.gold', { n: a.weekendExtraGold ?? 0 })}</span></div>` : '';
   const levelItems = (a.levelItems ?? []).map(id => `<div class="awline levelitem">${t('screens.go.levelItem', { name: esc(itemLabel(id)) })}</div>`).join('');
   // One line for the level-up and its gold: a second line would push the card into the stats on small screens.
   const levelUp = a.levelGold ? `<div class="awline${up ? ' levelup' : ''} levelgold">${t(up ? 'screens.go.levelUpGold' : 'screens.go.levelGold', { n: a.levelGold })}</div>`

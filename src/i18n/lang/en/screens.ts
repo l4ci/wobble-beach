@@ -2,6 +2,8 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const enScreens = {
+  'screens.weekend.title': 'Weekend Bonus',
+  'screens.weekend.rewards': '×{factor} XP + Gold',
   "screens.fullscreen.homeHint": "Add this page to your home screen to play without the browser bars.",
   "screens.settings.fullscreen": "Fullscreen",
   "screens.fullscreen.title": "Play in fullscreen?",

@@ -1,5 +1,34 @@
 import { expect, test } from '@playwright/test';
 
+const weekendTranslations = [
+  ['de', 'Wochenendbonus', '×2 XP + Gold'],
+  ['en', 'Weekend Bonus', '×2 XP + Gold'],
+  ['es', 'Bono de fin de semana', '×2 XP + oro'],
+  ['it', 'Bonus del fine settimana', '×2 XP + oro'],
+  ['pl', 'Bonus weekendowy', '×2 XP + złoto'],
+  ['fr', 'Bonus du week-end', '×2 XP + or'],
+  ['tr', 'Hafta sonu bonusu', '×2 XP + altın'],
+  ['da', 'Weekendbonus', '×2 XP + guld'],
+] as const;
+
+for (const [locale, title, rewards] of weekendTranslations) {
+  test(`Weekend Bonus translations in ${locale}`, async ({ page }) => {
+    for (const id of ['home-active', 'play-active', 'summary-with']) {
+      await page.goto(`/tools/ui-library/index.html?case=weekend-bonus-${id}&locale=${locale}&viewport=390x844`);
+      await expect(page.locator('#preview-state')).toHaveText('Rendered');
+      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+      const frame = page.frameLocator('iframe[title="Production UI preview"]');
+      const label = frame.locator(id === 'summary-with' ? '.awline.weekend b' : '.weekend-bonus strong');
+      await expect(label).toHaveText(title);
+      if (id !== 'summary-with') await expect(frame.locator('.weekend-bonus > span')).toHaveText(rewards);
+      const box = await label.evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, width: r.width }; });
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(391);
+      await label.screenshot({ path: test.info().outputPath(`${id}-${locale}.png`) });
+    }
+  });
+}
+
 for (const screen of ['home', 'play']) {
   for (const state of ['active', 'inactive', 'purist']) {
     test(`Weekend Bonus ${screen} ${state}`, async ({ page }) => {
