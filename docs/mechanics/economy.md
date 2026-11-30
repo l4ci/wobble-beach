@@ -4,8 +4,6 @@
 
 XP und Gold pro Spiel. Alle Beträge gelten vor dem Bot-Faktor; im Bot-Modus werden Gold und XP mit dem Faktor der Stufe multipliziert und gerundet. Bot-gegen-Bot zahlt nichts.
 
-Online-Spiele im Eigenen Modus vergeben derzeit keine XP und kein Gold, auch im Rematch. Maßgeblich sind die vereinbarten Raumregeln für beide Spieler. Spielstatistiken, Erfolge sowie Punkt- und Satzwertung zählen weiterhin; Standard-Online-Spiele und Offline-Modi behalten ihre bisherigen Belohnungen.
-
 ## XP
 
 | Quelle | XP |
