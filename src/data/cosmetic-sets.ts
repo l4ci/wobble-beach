@@ -47,6 +47,8 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'snowman', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
   { id: 'ski', items: ['earmuffs', 'skigoggles', 'skisuit'] },
   { id: 'penguin', items: ['penguincostume', 'scarf'] },
+  // #1729: beach sets of new items; permanent, the category "Beach" (#1734) groups them later.
+  { id: 'shark', items: ['sharkhood', 'sharkbody'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

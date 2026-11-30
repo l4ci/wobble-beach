@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { COSMETIC_SETS, completeSets, cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { itemById } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 
 it('every set part is a catalog item, no level reward, and no two parts share a slot', () => {
   for (const set of COSMETIC_SETS) {
@@ -65,10 +66,10 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   penguin: ['penguincostume', 'scarf'],
 };
 
-it('ships the confirmed sets of #1686 and #1742 after Santa and Elf', () => {
+it('ships the confirmed sets of #1686 and #1742, then Shark (#1729), after Santa and Elf', () => {
   const order = Object.keys(CONFIRMED);
   order.splice(order.indexOf('tourist') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows the #1742 sets
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order]);
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark']);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
 
@@ -89,4 +90,12 @@ it('ships the Surfer set from three new permanent items', () => {
   expect(cosmeticSetById('surfer')?.items).toEqual(['surferhair', 'boardshorts', 'shellnecklace']);
   expect(['surferhair', 'boardshorts', 'shellnecklace'].map(id => itemById(id)?.slot)).toEqual(['hair', 'body', 'neck']);
   for (const id of ['surferhair', 'boardshorts', 'shellnecklace']) expect(itemById(id)?.season, id).toBeUndefined();
+});
+
+// #1729: the Shark beach set, two new items. Beach sets stay permanent (maintainer, #1734); each part sells alone too.
+it('ships the permanent Shark set of a new hood and a new finned body', () => {
+  expect(cosmeticSetById('shark')?.items).toEqual(['sharkhood', 'sharkbody']);
+  expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
+  expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
+  expect(['sharkhood', 'sharkbody'].map(id => priceOf(id))).toEqual([130, 240]);
 });

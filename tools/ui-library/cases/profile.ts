@@ -372,7 +372,7 @@ const shopMonth = { 'in-season': 12, 'out-of-season': 7 } as const;
 /** Owned in every shop case: one heart glasses and one top hat colour (mixed parts: the other colours are still on sale) and every star glasses and
  * Robin Hood hat colour (fully bought, hidden). The top hat and Robin Hood hat are in the newest release, so the Featured tab shows both cases. */
 const SHOP_OWNED = ['bumps', 'heartglasses', 'starglasses', 'starglasses:rosa', 'starglasses:blau', 'starglasses:weiß',
-  'tophat', 'robinhoodhat', 'robinhoodhat:braun', 'robinhoodhat:grau', 'surferhair', 'shellnecklace'];
+  'tophat', 'robinhoodhat', 'robinhoodhat:braun', 'robinhoodhat:grau'];
 const SHOP_REMAINING_MS = ((3 * 24 + 4) * 60 + 12) * 60_000 + 9_000;
 const shopOwnership = [
   { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="heartglasses"] .shop-dots' },
@@ -381,19 +381,22 @@ const shopOwnership = [
 ];
 /** The same ownership states on the Featured tab, which lists only the newest release. */
 const featuredOwnership = [
-  // The featured shelf is the newest release (0.23.0, #1728): one surfer hair colour owned, the one-colour shell necklace owned.
-  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="surferhair"] .shop-dots' },
-  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="surferhair"]', absent: '#shop-grid .inv-sw, #shop-grid [data-buy]' },
-  { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-part="shellnecklace"]' },
+  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="tophat"] .shop-dots' },
+  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="tophat"]', absent: '#shop-grid .inv-sw, #shop-grid [data-buy]' },
+  { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-part^="robinhoodhat"]' },
 ];
-interface ShopCaseOptions { /** The server owns the profile's economy (#1346 slice 4): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopCat | 'seasonal' | 'sets'; gold?: number; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[]; ownAll?: boolean } }
+interface ShopCaseOptions { /** The server owns the profile's economy (#1346 slice 4): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopCat | 'seasonal' | 'sets'; gold?: number;
+  /** Catalogue cut at this release: Featured then lists that release, a fixed long sample whose states need variants (#1729). */
+  featuredUpTo?: string; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[]; ownAll?: boolean } }
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
 const setOffers = new Map<string, { price: number; fullPrice: number }>();
 async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, options: ShopCaseOptions = {}): Promise<void> {
-  const [{ mountShop }, { activeSeasons }, { SHOP_CATEGORIES, buySet, setBuyStatus, shopCategoryItems }, { COSMETIC_SETS, cosmeticSetById }, { setOffer }] = await Promise.all([
+  const [{ mountShop }, { activeSeasons }, { SHOP_CATEGORIES, buySet, setBuyStatus, shopCategoryItems }, { COSMETIC_SETS, cosmeticSetById }, { setOffer }, { ITEMS }, { compareRelease, releaseOf }] = await Promise.all([
     import('../../../src/ui/screens/shop'), import('../../../src/data/seasons'), import('../../../src/profile/shop'),
-    import('../../../src/data/cosmetic-sets'), import('../../../src/profile/cosmetic-sets'),
+    import('../../../src/data/cosmetic-sets'), import('../../../src/profile/cosmetic-sets'), import('../../../src/data/items'), import('../../../src/data/releases'),
   ]);
+  const upTo = options.featuredUpTo;
+  const catalog = upTo === undefined ? undefined : ITEMS.filter(i => { const r = releaseOf(i); return r === undefined || compareRelease(r, upTo) <= 0; });
   const seasons = activeSeasons(2026, shopMonth[season], 1);
   const ownSets = options.sets?.ownAll ? COSMETIC_SETS.flatMap(s => s.items) : options.sets?.own ?? [];
   const inventory = options.everythingBought ? SHOP_CATEGORIES.flatMap(c => shopCategoryItems(c, seasons).map(i => i.id)) : [...new Set([...SHOP_OWNED, ...ownSets])];
@@ -406,6 +409,7 @@ async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopM
     ...live ? { economy: { shown: () => ({ gold, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } } : {},
     // A fixed remaining time keeps the countdown the same on every run: 3d 04:12:09.
     query: { itemSeasons: () => seasons, itemSeasonRemaining: () => SHOP_REMAINING_MS, blobColor: i => model.ctx.query.blobColor(i) },
+    ...catalog ? { catalog } : {},
     // The sets port calls the real buySet on the fixture profile (#1282); the game passes app/profile-service.ts `buySet` through UiContext.sets.
     ...options.sets ? { sets: { list: COSMETIC_SETS, buySet(id: string) {
       const set = cosmeticSetById(id), stats = model.ctx.session.stats[p.id];
@@ -423,18 +427,22 @@ const shopMeta = {
   capabilities: 'Production shop factory with real catalog data and a fixed local calendar date; the category chips are the shared chip-row component.',
   obligations: ['Buying is a fixture port that emits profile.buy; the purchase itself (selection clears, item leaves, focus moves) is covered by the unit tests. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
 } as const;
+/** The Featured cases show the catalogue as of this release: a long list with colours, so their states and the card-height
+ * specs do not move with each new release (the live game lists the newest one; the Shark set made it two plain items, #1729). */
+const FEATURED_SAMPLE = '0.17.0';
 const shopInSeason: LibraryCase = {
   ...shopMeta, ...decl('shop-featured-in-season'), title: 'Shop · Featured · winter (December)',
-  description: `Default Featured tab in December: "New in version" lists the newest release only (the winter items sit in the Seasonal tab), one tile per part with no buy button. The profile owns one surfer hair colour (its tile shows dots for the other colours only) and the one-colour shell necklace (hidden). ${NOTE}`,
+  description: `Default Featured tab in December: "New in version" lists the newest release only (the winter items sit in the Seasonal tab), one tile per part with no buy button. The profile owns one top hat colour (its tile shows dots for the other colours only) and every Robin Hood hat colour (hidden). The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
 
   expectations: [
     { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on[aria-selected="true"]' },
     { state: 'seasonal-chip', selector: '#shop-cats [data-chip="seasonal"]' },
     { state: 'seasonal-apart', selector: '#shop-grid .shop-sec', absent: '.shopitem[data-part="santahat"], .shopitem[data-part="ball:present"], .shop-countdown' },
-    { state: 'new-release', selector: '#shop-grid [data-part="surferhair"]' }, { state: 'new-release', selector: '#shop-grid [data-part="boardshorts"]' },
+    { state: 'new-release', selector: '#shop-grid [data-part="knighthelmet"]' }, { state: 'new-release', selector: '#shop-grid [data-part="ball:pizza"]' },
+    { state: 'new-release', selector: '#shop-grid [data-part="necktie"]' },
     ...featuredOwnership,
   ],
-  mount: fixture => mountShopCase(fixture, 'in-season'),
+  mount: fixture => mountShopCase(fixture, 'in-season', { featuredUpTo: FEATURED_SAMPLE }),
 };
 const shopSeasonalTab: LibraryCase = {
   ...shopMeta, ...decl('shop-seasonal-in-season'), title: 'Shop · Seasonal tab · winter (December)',
@@ -451,16 +459,16 @@ const shopSeasonalTab: LibraryCase = {
 };
 const shopOutOfSeason: LibraryCase = {
   ...shopMeta, ...decl('shop-featured-out-of-season'), title: 'Shop · Featured · out of season (July)',
-  description: `Default Featured tab in July: only the "New in version" section shows; winter items are absent. Bought colours do not show; fully bought parts are hidden. ${NOTE}`,
+  description: `Default Featured tab in July: only the "New in version" section shows; winter items are absent. Bought colours do not show; fully bought parts are hidden. The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
 
   expectations: [
     { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on' },
-    { state: 'new-release', selector: '#shop-grid [data-part="boardshorts"]' },
+    { state: 'new-release', selector: '#shop-grid [data-part="knighthelmet"]' },
     { state: 'winter-absent', selector: '#shop-grid .shop-sec', absent: '.shopitem[data-part="santahat"]' },
     { state: 'seasonal-chip-absent', selector: '#shop-cats [data-chip="featured"]', absent: '#shop-cats [data-chip="seasonal"]' },
     ...featuredOwnership,
   ],
-  mount: fixture => mountShopCase(fixture, 'out-of-season'),
+  mount: fixture => mountShopCase(fixture, 'out-of-season', { featuredUpTo: FEATURED_SAMPLE }),
 };
 const shopCategories: LibraryCase[] = (['in-season', 'out-of-season'] as const).flatMap(season => SHOP_CATS.map((cat): LibraryCase => ({
   ...shopMeta, ...decl(season === 'in-season' ? `shop-cat-${cat}` : `shop-cat-${cat}-out-of-season`),
@@ -603,7 +611,8 @@ const shopSets: LibraryCase[] = [
     ...setsMeta, ...decl('shop-sets-all-complete'), title: 'Shop · no Sets tab once every set on sale is complete (July)',
     description: `The player owns every part of every set, so no set on sale has a missing part and the shop has no Sets chip even with the sets port. ${NOTE}`,
 
-    expectations: [{ state: 'sets-chip-absent', selector: '#shop-cats [data-chip="featured"].on', absent: '#shop-cats [data-chip="sets"], #shop-grid .shop-set' }],
+    // Owning every set part can own all of the newest release too (the Shark set, #1729), which empties Featured: any chip may lead.
+    expectations: [{ state: 'sets-chip-absent', selector: '#shop-cats [data-chip].on', absent: '#shop-cats [data-chip="sets"], #shop-grid .shop-set' }],
     mount: fixture => mountShopCase(fixture, 'out-of-season', { sets: { ownAll: true } }),
   },
 ];
