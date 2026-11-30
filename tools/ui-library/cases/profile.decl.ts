@@ -22,7 +22,7 @@ export const caseDecls = [
   kase('wardrobe-buy-pending', 'buy-pending'),
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
   kase('wardrobe-footer-states', 'footer-equipped', 'footer-owned', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive'),
-  kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS),
+  kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS, ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(c => `offer-${c}`)),
   kase('wardrobe-snowman-owned', 'snow-marker', 'snowman-owned'),
   kase('wardrobe-snowman-hidden', 'snowman-hidden'),
   kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
@@ -34,9 +34,9 @@ export const caseDecls = [
   kase('wardrobe-in-season', 'seasonal-in-season'),
   kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
-  kase('shop-featured-in-season', 'featured-tab', 'seasonal-chip', 'seasonal-apart', 'new-release', 'variants-bought', 'fully-owned-absent'),
+  kase('shop-featured-in-season', 'featured-tab', 'seasonal-chip', 'seasonal-apart', 'new-release', 'variants-bought', 'fully-owned-marked', 'no-category-chips'),
   kase('shop-seasonal-in-season', 'seasonal-tab', 'seasonal-offer', 'season-label', 'countdown'),
-  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent', 'seasonal-chip-absent', 'variants-bought', 'fully-owned-absent'),
+  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent', 'seasonal-chip-absent', 'variants-bought', 'fully-owned-marked'),
   kase('shop-rarity-help', 'rarity-help', 'rarity-header', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('shop-selected', 'selected-tile', 'footer-buy'),
   kase('shop-needs-connection', 'needs-connection'),
@@ -44,16 +44,12 @@ export const caseDecls = [
   kase('shop-sets-buy-pending', 'set-buy-pending'),
   kase('shop-too-expensive', 'too-expensive'),
   kase('shop-variants-bought', 'variants-bought', 'colour-choice'),
-  kase('shop-empty', 'all-bought'),
+  kase('shop-all-owned', 'new-tab-kept', 'owned-marked'),
   kase('shop-sets', 'sets-chip', 'set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought'),
   kase('shop-sets-complete', 'set-complete'),
   kase('shop-sets-too-expensive', 'set-too-expensive'),
   kase('shop-sets-out-of-season', 'sets-out-of-season'),
   kase('shop-sets-all-complete', 'sets-chip-absent'),
-  ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].flatMap(cat => {
-    const own = cat === 'eye-line' ? ['variants-bought', 'fully-owned-absent'] : [];
-    return [kase(`shop-cat-${cat}`, `tab-${cat}`, `offer-${cat}`, ...own), kase(`shop-cat-${cat}-out-of-season`, `tab-${cat}`, `offer-${cat}`, ...own)];
-  }),
   kase('wardrobe-sets', 'wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn'),
   kase('wardrobe-sets-none', 'wardrobe-sets-absent')
 ];

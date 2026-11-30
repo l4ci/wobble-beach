@@ -17,7 +17,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'home-event': ['event-chip'],
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge
   'home-purist': ['purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label'],
-  // #m-shop1 shows for a profile outside Purist (#1061); guest and Purist keep it hidden; the m-shop screen is catalogued as shop-featured-* and shop-cat-*
+  // #m-shop1 shows for a profile outside Purist (#1061); guest and Purist keep it hidden; the m-shop screen is catalogued as shop-featured-*, shop-seasonal-* and shop-sets-*
   'home-account-signed-out': ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'],
   'home-account-signed-in': ['account-signed-in'],
   'mode-select': ['bot', 'bots', '2p', 'tournament', 'online-card'],
@@ -74,12 +74,11 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'wardrobe-footer-states': ['footer-equipped', 'footer-owned', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive'],
   'wardrobe-colors': ['free:Orange', 'price:Pink', 'price:Gold'],
   'wardrobe-categories': ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'],
-  'shop-featured-in-season': ['featured-tab', 'seasonal-chip', 'seasonal-apart', 'new-release', 'variants-bought', 'fully-owned-absent'],
+  'shop-featured-in-season': ['featured-tab', 'seasonal-chip', 'seasonal-apart', 'new-release', 'variants-bought', 'fully-owned-marked', 'no-category-chips'],
   'shop-seasonal-in-season': ['seasonal-tab', 'seasonal-offer', 'season-label', 'countdown'],
-  'shop-featured-out-of-season': ['featured-tab', 'new-release', 'winter-absent', 'seasonal-chip-absent', 'variants-bought', 'fully-owned-absent'],
-  'shop-cat-eye-line': ['tab-eye-line', 'offer-eye-line', 'variants-bought', 'fully-owned-absent'],
+  'shop-featured-out-of-season': ['featured-tab', 'new-release', 'winter-absent', 'seasonal-chip-absent', 'variants-bought', 'fully-owned-marked'],
   'shop-selected': ['selected-tile', 'footer-buy'], 'shop-too-expensive': ['too-expensive'],
-  'shop-variants-bought': ['variants-bought', 'colour-choice'], 'shop-empty': ['all-bought'],
+  'shop-variants-bought': ['variants-bought', 'colour-choice'], 'shop-all-owned': ['new-tab-kept', 'owned-marked'],
   // #1346 slice 4: the server owns the economy.
   'shop-needs-connection': ['needs-connection'], 'shop-buy-pending': ['buy-pending'], 'shop-sets-buy-pending': ['set-buy-pending'],
 };

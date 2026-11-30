@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountShop, type ShopPorts } from '../../../src/ui/screens/shop';
-import { shopCategoryItems, shopGroups } from '../../../src/profile/shop';
+import { featuredShop, shopGroups } from '../../../src/profile/shop';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { activeSeasons } from '../../../src/data/seasons';
 import { ACH, ownedCounts } from '../../../src/data/achievements';
@@ -27,9 +27,10 @@ function mount(over: { mode?: Mode; busy?: boolean; localGold?: number; serverGo
   return { d, ctx, screen: mountShop(d.root, ctx) };
 }
 const select = (m: ReturnType<typeof mount>, part: string) => m.d.get('shop-grid').fire('click', { target: { closest: () => ({ dataset: { part } }) } });
-const firstBall = () => shopGroups(shopCategoryItems('ball'), [])[0]!;
+/** The first tile of the New tab (#1684: the shop has no category tabs). */
+const firstNew = () => shopGroups(featuredShop().newest!.items, [])[0]!;
 const footOf = (over: Parameters<typeof mount>[0]) => {
-  const m = mount(over); m.screen.open('ball'); select(m, firstBall().part);
+  const m = mount(over); m.screen.open(); select(m, firstNew().part);
   return { m, foot: m.d.get('shop-foot').innerHTML, status: m.d.get('shop-status').textContent };
 };
 
@@ -60,8 +61,8 @@ describe('shop footer on a live profile', () => {
     const inFlight = { busy: false }, m = mount({ mode: 'live' }, inFlight);
     let answer!: (v: boolean) => void;
     (m.ctx.actions.buyItem as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<boolean>(r => { answer = r; }));
-    m.screen.open('ball'); select(m, firstBall().part);
-    const id = firstBall().items[0]!.id;
+    m.screen.open(); select(m, firstNew().part);
+    const id = firstNew().items[0]!.id;
     inFlight.busy = true;
     m.d.get('shop-foot').fire('click', { target: { closest: () => ({ dataset: { buy: id } }) } });
     expect(m.d.get('shop-foot').innerHTML).toContain(t('screens.shop.buying'));
