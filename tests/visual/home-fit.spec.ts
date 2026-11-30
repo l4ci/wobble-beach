@@ -195,28 +195,23 @@ test('home reversed history: Online, event, Bot share visual and Tab order @desk
 /**
  * #1739: on low landscape screens the brand leaves the stage enough room for the whole wobble. 640x360 is narrower than 701 px,
  * where the narrow-screen brand rules once won over the short-screen ones; 871x553 is the Duo browser with its 34 px bottom inset.
+ * The wobble itself against tagline and quick-play row is measured with the anchored home camera (#1687).
  */
 for (const { name, width, height, inset } of [{ name: '640x360', width: 640, height: 360, inset: 0 }, { name: '844x390', width: 844, height: 390, inset: 0 }, { name: 'Duo 871x553', width: 871, height: 553, inset: 34 }]) {
-  test(`home ${name}: the wobble clears the tagline and the quick-play row @desktop`, async ({ page, browserName }) => {
+  test(`home ${name}: the brand leaves the stage room for the wobble @desktop`, async ({ page, browserName }) => {
     if (inset && browserName === 'chromium') {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: inset, left: 0 } });
     }
     await openHome(page, width, height);
-    const measure = () => page.evaluate(() => {
-      const c = document.querySelector('#c')!.getBoundingClientRect(), v = window.__wbDebug!.sceneView();
-      const box = (selector: string) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return { top: r.top - c.top, bottom: r.bottom - c.top }; };
+    const f = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
       const ink = document.createRange(); ink.selectNodeContents(document.querySelector('#m-brand .menu-subtitle')!);
-      // World geometry of HOME_FIGURE (src/game/camera.ts): ground y 500, 158 above with headwear, 12 below for the shadow.
-      return { top: v.oy + 342 * v.s, ground: v.oy + 512 * v.s, brand: box('#m-brand .menu-brand').bottom, tagline: ink.getBoundingClientRect().bottom - c.top, quick: box('#m-step1 .home-quick').top };
+      return { brand: box('#m-brand .menu-brand').bottom, tagline: ink.getBoundingClientRect().bottom, quick: box('#m-step1 .home-quick').top };
     });
-    // The camera tweens in; wait until the figure stops moving.
-    let f = await measure();
-    await expect.poll(async () => { const prev = f; f = await measure(); return Math.abs(f.ground - prev.ground) + Math.abs(f.top - prev.top); }, { intervals: [100] }).toBeLessThan(0.5);
     console.log('HOME #1739', name, JSON.stringify(f));
     // The stage runs from 4 px below the brand to 8 px above the quick-play row and keeps an 80 px floor (menu-scene-layout): the brand must leave it.
     expect(f.quick - 8 - (f.brand + 4), 'the brand leaves the stage its 80 px floor').toBeGreaterThanOrEqual(80);
-    expect(f.top, 'the wobble stays below the tagline').toBeGreaterThanOrEqual(f.tagline);
-    expect(f.ground, 'the wobble stays above the quick-play row').toBeLessThanOrEqual(f.quick);
+    expect(f.tagline, 'the tagline ends inside the brand box').toBeLessThanOrEqual(f.brand);
   });
 }
