@@ -58,22 +58,37 @@
   #m-online-status > .actions > .btn[hidden]{display:none}
   /* The longest label (it: "Meglio una partita rapida") keeps one line on a 320 px phone. */
   @container app-viewport (max-width:360px){#m-online-status > .actions > .btn{padding-inline:10px}}
-  #online-quick-bar{position:fixed;z-index:8;left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:999px;padding:5px 8px 5px 16px;font-weight:700;color:var(--ink);box-shadow:0 4px 0 var(--ink);box-sizing:border-box;max-width:calc(100% - 240px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+  /* The search indicator (#1719): one small pill in front of every screen, below the shared toolbar (z 22), above #menu (z 20).
+     Menus: centred under the top control row, clear of the corner controls on both sides. A match (#menu hidden): the top-left
+     corner beside the score, or centred under the score where the corner is too narrow (data-dock, online-quick-bar.ts). */
+  #online-quick-bar{position:fixed;z-index:21;top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 12px);left:env(safe-area-inset-left);right:env(safe-area-inset-right);width:fit-content;margin-inline:auto;display:flex;align-items:center;gap:4px;box-sizing:border-box;max-width:calc(100% - 2 * (12px + var(--ctl-h) + 8px) - env(safe-area-inset-left) - env(safe-area-inset-right));padding:0 0 0 10px;border:3px solid var(--ink);border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 3px 0 var(--ink);font:700 14px/1 Fredoka,system-ui,sans-serif;color:var(--ink);pointer-events:auto}
   #online-quick-bar[hidden]{display:none}
-  #online-quick-bar #oq-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:46cqw}
-  #online-quick-bar button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-  #online-quick-bar button{position:relative;flex-shrink:0;box-sizing:border-box;min-height:var(--ctl-h);font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:999px;padding:0 14px;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+  /* --oq-end: the first free line under the pill (its bottom plus the 8px gap; the pill is the control height plus 3px borders).
+     Menu slot: under the top control row. Match, docked below: under the score. Docked in the corner it is unset: the pill ends
+     above the toast stack (68px) and beside the centred boards, so nothing has to move. */
+  body:has(#online-quick-bar:not([hidden])){--oq-end:calc(max(12px,env(safe-area-inset-top)) + 2 * var(--ctl-h) + 26px)}
+  body:has(#menu.hidden):has(#online-quick-bar[data-dock="below"]:not([hidden])){--oq-end:calc(var(--oq-score-bottom) + var(--ctl-h) + 22px)}
+  body:has(#menu.hidden):has(#online-quick-bar[data-dock="corner"]:not([hidden])){--oq-end:initial}
+  /* Toasts stack downwards from there (toast.css, app-controls.css), and a panel's title ribbon (18px above the panel's edge) starts there. */
+  body:has(#online-quick-bar:not([hidden])) #menu{--panel-floor:calc(var(--oq-end,0px) + 18px)}
+  body:has(#online-quick-bar:not([hidden])) .board-host{padding-top:max(calc(72px + env(safe-area-inset-top)),calc(var(--oq-end,0px) + 18px))}
+  body:has(#menu.hidden) #online-quick-bar[data-dock="corner"]{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:auto;margin:0;max-width:calc(var(--oq-score-left) - 8px - max(12px,env(safe-area-inset-left)))}
+  body:has(#menu.hidden) #online-quick-bar[data-dock="below"]{top:calc(var(--oq-score-bottom) + 8px);max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+  #online-quick-bar .oq-dot{flex:none;width:8px;height:8px;margin-right:2px;border-radius:50%;background:var(--o);animation:oq-pulse 1.2s ease-in-out infinite}
+  #online-quick-bar:has(#oq-play:not([hidden])) .oq-dot{background:var(--ok-fill);animation:none}
+  @keyframes oq-pulse{50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){#online-quick-bar .oq-dot{animation:none}}
+  #online-quick-bar #oq-text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:4px}
+  #online-quick-bar button{position:relative;flex:none;box-sizing:border-box;height:var(--ctl-h);margin:0;border:0;border-radius:999px;font:inherit;color:var(--ink);cursor:pointer;transition:transform .08s,background .12s}
   #online-quick-bar button[hidden]{display:none}
-  #online-quick-bar #oq-play{background:var(--sun)}
-  /* The visible app can be narrower than the layout viewport after rotation/zoom.
-     Keep expanded touch targets below the menu at the app's actual width. */
-  @container app-viewport (max-width:900px){
-    #online-quick-bar{top:calc(max(124px,20%) + env(safe-area-inset-top));max-width:calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right))}
-  }
-  @container app-viewport (max-width:480px){
-    #online-quick-bar{width:calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));flex-wrap:wrap;justify-content:center;border-radius:20px;padding:8px}
-    #online-quick-bar #oq-text{flex-basis:100%;max-width:100%;text-align:center}
-  }
+  #online-quick-bar button:active{transform:translateY(2px)}
+  #online-quick-bar button:focus-visible,body:has(#menu.kb) #online-quick-bar button:focus{outline:3px solid var(--ink);outline-offset:2px}
+  #online-quick-bar #oq-play{padding:0 12px;background:var(--sun)}
+  /* Cancel: the label names the button; CSS hides it and draws the X of the panel close. */
+  #online-quick-bar #oq-cancel{display:grid;grid-template:1fr/1fr;place-items:center;width:var(--ctl-h);padding:0;background:transparent;font-size:0;line-height:0}
+  #online-quick-bar #oq-cancel::before,#online-quick-bar #oq-cancel::after{content:"";grid-area:1/1;width:13px;height:3px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+  #online-quick-bar #oq-cancel::after{transform:rotate(-45deg)}
+  #online-quick-bar #oq-cancel:hover{background:rgba(29,35,64,.08)}
   /* Online end (#1204 T11, mockup section I): the beach board on the game overlay host (board-overlay.css), as the result board,
      no X. The input keeps running under it: the host lets every pointer through to the court, the board takes its own. */
   #online-end{z-index:8;pointer-events:none}

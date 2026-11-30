@@ -210,3 +210,30 @@ it('with no dialog the candidate list is unchanged: screen controls plus toolbar
   expect(document.activeElement).toBe(t.tile);
   expect(t.view.querySelectorAll).toHaveBeenCalledWith(expect.stringContaining('button'));
 });
+
+// #1719: the background-search indicator sits over every menu screen; arrows and the pad reach its Cancel there.
+function withQuickBar(t: Fake, hidden: boolean) {
+  const cancel = { id: 'oq-cancel', tagName: 'BUTTON', disabled: false, closest: (sel: string) => hidden && sel.includes('[hidden]') ? {} : null, getAttribute: () => null,
+    getBoundingClientRect: () => ({ left: 150, top: 80, right: 194, bottom: 124, width: 44, height: 44 }), scrollIntoView() {}, focus() { (document as { activeElement: unknown }).activeElement = this; } };
+  t.nodes['online-quick-bar'] = { querySelectorAll: () => [cancel] };
+  return cancel;
+}
+
+it('reaches the search indicator from the screen with the arrows and the pad', () => {
+  const t = setup(), cancel = withQuickBar(t, false);
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.primary);
+  t.keyboard.menuAction('up');
+  expect(document.activeElement).toBe(cancel);
+});
+
+it('skips a hidden search indicator and keeps it out of an open dialog', () => {
+  const t = setup();
+  withQuickBar(t, true);
+  t.keyboard.menuAction('down'); t.keyboard.menuAction('up');
+  expect(document.activeElement).toBe(t.gear);           // the hidden indicator is no candidate
+  const inside = { id: 'inside', tagName: 'BUTTON', disabled: false, closest: () => null, getAttribute: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, right: 44, bottom: 44, width: 44, height: 44 }), focus() { (document as { activeElement: unknown }).activeElement = this; } };
+  withQuickBar(t, false); withDialog(t, [inside]);
+  t.keyboard.menuAction('down'); t.keyboard.menuAction('up');
+  expect(document.activeElement).toBe(inside);
+});

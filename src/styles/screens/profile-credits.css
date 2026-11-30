@@ -100,9 +100,10 @@
   /* ===== Umkleide (#1122): Sheet im neuen Look =====
      Sand, Tintenkante, Band und X wie jedes Board, aber kein Dim und keine zentrierte Karte: die Menü-Figur auf dem Canvas bleibt sichtbar.
      Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante; bis 700 px Höhe 60 %, #1556). Andere Karten bleiben unberührt.
-     The safe-area insets come through the --safe-area-* tokens (env() in base.css), so the UI library can show a device inset. */
+     The safe-area insets come through the --safe-area-* tokens (env() in base.css), so the UI library can show a device inset.
+     --inv-top: the room above the sheet; while the search pill shows it takes the shared --panel-floor (online.css, #1719). */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom) var(--safe-area-left);pointer-events:none}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - 36px);max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:34px var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-top:max(36px,calc(var(--panel-floor,0px) - var(--safe-area-top)));pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - var(--inv-top));max-height:calc(100% - var(--inv-top));box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:34px var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
   #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{right:8px}   /* the panel touches the screen edge: keep the X on screen */
   @media (orientation:portrait){
     #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch}
