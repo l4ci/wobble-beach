@@ -59,7 +59,9 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
 };
 
 it('ships the confirmed sets of #1686 after Santa and Elf', () => {
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...Object.keys(CONFIRMED)]);
+  const order = Object.keys(CONFIRMED);
+  order.splice(order.indexOf('champion') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows Champion
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order]);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
 
@@ -73,4 +75,11 @@ it('a set holds seasonal parts of one season only, so a set is permanent or of o
   for (const set of COSMETIC_SETS) expect(seasonOf(set).length, set.id).toBeLessThanOrEqual(1);
   const seasonal = Object.fromEntries(COSMETIC_SETS.filter(s => seasonOf(s).length).map(s => [s.id, seasonOf(s)[0]]));
   expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', ski: 'winter' });
+});
+
+// #1728: the Surfer beach set, three new permanent items, one per slot, each sold alone.
+it('ships the Surfer set from three new permanent items', () => {
+  expect(cosmeticSetById('surfer')?.items).toEqual(['surferhair', 'boardshorts', 'shellnecklace']);
+  expect(['surferhair', 'boardshorts', 'shellnecklace'].map(id => itemById(id)?.slot)).toEqual(['hair', 'body', 'neck']);
+  for (const id of ['surferhair', 'boardshorts', 'shellnecklace']) expect(itemById(id)?.season, id).toBeUndefined();
 });
