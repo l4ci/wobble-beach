@@ -4,11 +4,18 @@ import { applyCamera, naturalAnchor, resize, setFit, view, type CameraView } fro
 const toScreen = (x: number, y: number) => ({ sx: view.ox + view.s * x, sy: view.oy + view.s * y });
 
 describe('view camera', () => {
-  it('Zoom 1 reicht den Fit feldgenau durch, egal welcher Fokus/Anker', () => {
+  it('die Identität reicht den Fit feldgenau durch', () => {
     setFit(1280, 800, 2);
     const fit = { ...view };
-    applyCamera({ x: 300, y: 100, zoom: 1, ax: 0.9, ay: 0.1 });
+    applyCamera({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
     expect(view).toStrictEqual(fit);
+  });
+  it('#1687: at zoom 1 the focus still lands on its anchor (a home stage that fits the wobble at natural size)', () => {
+    setFit(871, 553, 1);
+    applyCamera({ x: 400, y: 512, zoom: 1, ax: 0.5, ay: 397 / 553 });
+    const { sx, sy } = toScreen(400, 512);
+    expect(sx).toBeCloseTo(435.5, 6);
+    expect(sy).toBeCloseTo(397, 6);
   });
   it('Weltpunkt → Bildschirm → Welt ist unter Zoom 3 eine Rundreise', () => {
     setFit(1280, 800, 1);
@@ -35,7 +42,7 @@ describe('view camera', () => {
   it('naturalAnchor + Zoom 1.0001 verschiebt den Punkt um < 0.1 px', () => {
     setFit(1280, 800, 1);
     const before = toScreen.call(null, 200, 407);
-    applyCamera({ x: 200, y: 407, zoom: 1, ax: 0, ay: 0 });
+    applyCamera({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
     const natural = toScreen(200, 407);
     const a = naturalAnchor(200, 407);
     const cam: CameraView = { x: 200, y: 407, zoom: 1.0001, ax: a.ax, ay: a.ay };

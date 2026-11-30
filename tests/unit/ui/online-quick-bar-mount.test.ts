@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { UNRATED } from '../../../src/config/match-policy';
 import type { OnlineView } from '../../../src/config/online-view';
-import { mountOnlineQuickBar, type OnlineQuickBarPorts } from '../../../src/ui/screens/online-quick-bar';
+import { CORNER_MIN_WIDTH, mountOnlineQuickBar, quickBarDock, type OnlineQuickBarPorts, type ScoreBox } from '../../../src/ui/screens/online-quick-bar';
 import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
@@ -14,9 +14,9 @@ const found: OnlineView = {
 };
 
 /** Only the members `OnlineQuickBarPorts` declares. */
-function ports(mode: string) {
+function ports(mode: string, scoreBox?: () => ScoreBox | null) {
   const start = vi.fn(), leave = vi.fn();
-  const ctx = { actions: { online: { start, leave } }, query: { online: found }, session: { mode } } as unknown as OnlineQuickBarPorts;
+  const ctx = { actions: { online: { start, leave } }, query: { online: found }, session: { mode }, scoreBox } as unknown as OnlineQuickBarPorts;
   return { ctx, start, leave };
 }
 
@@ -48,5 +48,30 @@ describe('online quick bar mount', () => {
     d.get('oq-cancel').fire('click');
     expect(p.start).toHaveBeenCalledOnce();
     expect(p.leave).toHaveBeenCalledOnce();
+  });
+  it('docks beside the score of a match, under it where the corner is too narrow, and keeps its menu place without a match (#1719)', () => {
+    let score: ScoreBox | null = { left: 337, right: 507, top: 24, bottom: 96 };
+    const d = fakeDom(), bar = mountOnlineQuickBar(ports('bot', () => score).ctx);
+    const el = bar.el as unknown as { dataset: Record<string, string> }, root = d.get(':root').style;
+    bar.render();
+    expect(el.dataset.dock).toBe('corner');
+    expect(root['--oq-score-left']).toBe('337px');
+    score = { left: 72, right: 248, top: 30, bottom: 111 };
+    bar.render();
+    expect(el.dataset.dock).toBe('below');
+    expect(root['--oq-score-bottom']).toBe('111px');
+    score = null;
+    bar.render();
+    expect(el.dataset.dock).toBeUndefined();
+    expect(d.get('oq-text').textContent).toContain('Ben');
+  });
+});
+
+describe('quickBarDock', () => {
+  const at = (left: number): ScoreBox => ({ left, right: left + 100, top: 0, bottom: 90 });
+  it('needs the corner width plus the edge and the gap beside the score', () => {
+    expect(quickBarDock(null)).toBeNull();
+    expect(quickBarDock(at(12 + 8 + CORNER_MIN_WIDTH))).toBe('corner');
+    expect(quickBarDock(at(12 + 8 + CORNER_MIN_WIDTH - 1))).toBe('below');
   });
 });
