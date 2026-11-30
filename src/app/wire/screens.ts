@@ -8,6 +8,10 @@ import { mountOnlineLobby } from '../../ui/screens/online-lobby';
 import { mountOnlineStatus } from '../../ui/screens/online-status';
 import { mountOnlineEnd } from '../../ui/screens/online-end';
 import { mountOnlineQuickBar } from '../../ui/screens/online-quick-bar';
+import { scoreBlockBox } from '../../render/hud';
+import { fitView } from '../../render/view';
+import { readHudSize } from '../hud-presentation';
+import * as G from '../../game/session';
 import { mountOnlinePause } from '../../ui/screens/online-pause';
 import { mountMatchSetup } from '../../ui/screens/match-setup';
 import { mountTournamentSetup } from '../../ui/screens/tournament-setup';
@@ -207,7 +211,12 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);
-  const quickBar = mountOnlineQuickBar(uiCtx);
+  // The search indicator keeps clear of the score of the match on screen: the box the HUD draws at camera zoom 1 (#1719).
+  const { app } = h.core.host;
+  const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox: () => {
+    const phase = app.session.match.phase;
+    return phase === 'menu' || phase === 'tourney' ? null : scoreBlockBox(fitView, readHudSize(), G.effSets(app), appControls.bounds());
+  } });
   const onlinePause = mountOnlinePause(uiCtx);
   const appControls = mountAppControls(document.body, uiCtx);
   return { tournamentOverlay, controlHint, tiltHud, gameOver, onlineEnd, quickBar, onlinePause, appControls, showControlHint };

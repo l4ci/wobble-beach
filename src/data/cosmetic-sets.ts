@@ -33,6 +33,12 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'snorkeller', items: ['divingmask', 'snorkel', 'wetsuit'] },
   { id: 'hawaii', items: ['pineapplehat', 'lei', 'hawaiishirt'] },
   { id: 'champion', items: ['visor', 'goldmedal', 'volleyballjersey'] },
+  // #1742: the six sets of the #1686 scope comment, each item in its default colour.
+  { id: 'ballerina', items: ['bun', 'tutu'] },
+  { id: 'rockstar', items: ['pompadour', 'starglasses', 'jumpsuit'] },
+  { id: 'nerd', items: ['combover', 'nerdglasses', 'necktie'] },
+  { id: 'rapper', items: ['sunglasses', 'goldchain', 'tracksuit'] },
+  { id: 'tourist', items: ['camera', 'heartglasses', 'stripedswimsuit'] },
   // #1728: beach set from new items.
   { id: 'surfer', items: ['surferhair', 'boardshorts', 'shellnecklace'] },
   { id: 'leprechaun', items: ['leprechaunhat', 'leprechaunsuit'] },
@@ -40,6 +46,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'halloweenghost', items: ['witchhat', 'ghostsheet'] },
   { id: 'snowman', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
   { id: 'ski', items: ['earmuffs', 'skigoggles', 'skisuit'] },
+  { id: 'penguin', items: ['penguincostume', 'scarf'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

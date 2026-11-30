@@ -17,6 +17,8 @@ export const CUSTOM_CHOICES = {
 } as const;
 
 export const CUSTOM_DEFAULT: CustomRules = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+/** A Custom tournament pays first-place gold and counts for tournament achievements from this points target on (#1667 D1); the setup's hint reads it (D2). */
+export const PRIZE_MIN_POINTS = 15;
 /** True when `r` differs from the default rules in any field other than `on` (the play-time choice that counts for house rules). */
 export function customDiffers(r: CustomRules): boolean {
   return (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).some(k => k !== 'on' && r[k] !== CUSTOM_DEFAULT[k]);

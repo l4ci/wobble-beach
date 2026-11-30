@@ -128,6 +128,9 @@ online-lobby composition
 online-match-phases composition
 online-pause-remote composition
 online-quick-bar composition
+online-quick-bar-card composition
+online-quick-bar-game-over composition
+online-quick-bar-home composition
 online-status-failures composition
 online-status-phases composition
 online-status-ranked composition
@@ -297,6 +300,7 @@ tournament-abort-confirm composition
 tournament-conflict composition
 tournament-double composition
 tournament-finished composition
+tournament-rules-popup composition
 tournament-running composition
 tournament-setup composition
 wardrobe-categories composition

@@ -26,7 +26,8 @@ for (const locale of ['de-DE', 'en-US']) {
         });
         // #1122: one scrolling chip row at every width, the ribbon on the panel edge, the gold small beside it.
         expect(layout.rows).toBe(1);
-        expect(layout.count).toBe(9);
+        // Nine categories plus Sets: the worn sunglasses are a Rapper part (#1742), so the Sets chip shows.
+        expect(layout.count).toBe(10);
         await expect(page.locator('#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
         expect(layout.ribbonTop).toBeGreaterThanOrEqual(0);
         expect(layout.ribbonX).toBeGreaterThanOrEqual(layout.cardLeft);

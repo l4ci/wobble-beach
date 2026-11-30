@@ -51,16 +51,23 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   snorkeller: ['divingmask', 'snorkel', 'wetsuit'],
   hawaii: ['pineapplehat', 'lei', 'hawaiishirt'],
   champion: ['visor', 'goldmedal', 'volleyballjersey'],
+  // #1742: the six sets of the #1686 scope comment; each item in its default colour.
+  ballerina: ['bun', 'tutu'],
+  rockstar: ['pompadour', 'starglasses', 'jumpsuit'],
+  nerd: ['combover', 'nerdglasses', 'necktie'],
+  rapper: ['sunglasses', 'goldchain', 'tracksuit'],
+  tourist: ['camera', 'heartglasses', 'stripedswimsuit'],
   leprechaun: ['leprechaunhat', 'leprechaunsuit'],
   easterbunny: ['bunnyears', 'bunnynose', 'eastereggcostume'],
   halloweenghost: ['witchhat', 'ghostsheet'],
   snowman: ['carrotnose', 'charcoaleyes', 'bobblebeanie'],
   ski: ['earmuffs', 'skigoggles', 'skisuit'],
+  penguin: ['penguincostume', 'scarf'],
 };
 
-it('ships the confirmed sets of #1686 after Santa and Elf', () => {
+it('ships the confirmed sets of #1686 and #1742 after Santa and Elf', () => {
   const order = Object.keys(CONFIRMED);
-  order.splice(order.indexOf('champion') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows Champion
+  order.splice(order.indexOf('tourist') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows the #1742 sets
   expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order]);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
@@ -74,7 +81,7 @@ it('a set holds seasonal parts of one season only, so a set is permanent or of o
   const seasonOf = (set: { items: readonly string[] }) => [...new Set(set.items.map(id => itemById(id)!.season).filter(Boolean))];
   for (const set of COSMETIC_SETS) expect(seasonOf(set).length, set.id).toBeLessThanOrEqual(1);
   const seasonal = Object.fromEntries(COSMETIC_SETS.filter(s => seasonOf(s).length).map(s => [s.id, seasonOf(s)[0]]));
-  expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', ski: 'winter' });
+  expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', ski: 'winter', penguin: 'winter' });
 });
 
 // #1728: the Surfer beach set, three new permanent items, one per slot, each sold alone.

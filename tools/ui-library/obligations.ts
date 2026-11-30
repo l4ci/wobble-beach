@@ -158,8 +158,8 @@ function account4(): Obligation[] {
     at(S, 'control:button#os-signin', 'primary button', ['signin'], ['online-status-failures']),
     at(S, 'control:button#os-retry', 'primary button', ['unreachable'], ['online-status-failures']),
     at(P, 'control:button#op-end', 'overlay button', ['can-end'], ['online-pause-remote']),
-    at(Q, 'control:button#oq-play', 'overlay button', ['found'], ['online-quick-bar']),
-    at(Q, 'control:button#oq-cancel', 'overlay button', ['searching', 'found'], ['online-quick-bar']),
+    at(Q, 'control:button#oq-play', 'overlay button', ['found'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card']),
+    at(Q, 'control:button#oq-cancel', 'overlay button', ['searching', 'found'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card']),
     at(E, 'control:button#oe-rematch', 'overlay button', ['rematch-available', 'rematch-requested', 'connection-lost', 'ranked-no-rematch'], ['online-end']),
     at(E, 'control:button#oe-rematch', 'overlay button', ['ranked-again'], ['online-end-ranked']),
     at(E, 'control:button#oe-newroom', 'overlay button', ['connection-lost'], ['online-end']),
@@ -237,7 +237,7 @@ export const obligations: readonly Obligation[] = [
   ...['ui-module', 'control:button#weekly-event-toggle', 'control:button#weekly-event-close', 'control:button#weekly-event-bot', 'control:button#weekly-event-quick', 'control:button#weekly-event-host', 'control:button#weekly-event-retry'].map(id => at(`${C}weekly-event-entry.ts`, id, 'weekly event admission', ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'], ['weekly-event-supported', 'weekly-event-unsupported', 'weekly-event-probing', 'weekly-event-error', 'weekly-event-compound', 'weekly-event-boundary', 'weekly-event-no-profile', 'weekly-event-purist', 'weekly-event-mismatch'])),
 
   at(`${U}online-status.ts`, 'ui-module', 'online status module', ['idle', 'event-search', 'event-no-opponent', 'event-found'], ['online-status-phases', 'online-event-status']),
-  at(`${U}online-quick-bar.ts`, 'ui-module', 'background search module', ['searching', 'event-background', 'event-accept'], ['online-quick-bar', 'online-event-bar']),
+  at(`${U}online-quick-bar.ts`, 'ui-module', 'background search module', ['searching', 'found', 'event-background', 'event-accept'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card', 'online-event-bar']),
   at(`${U}online-end.ts`, 'ui-module', 'online end module', ['rematch-available', 'event-rematch', 'event-new-week'], ['online-end', 'online-event-end', 'online-event-end-expired']),
   // Module obligations catch text-only producers too; detailed occurrences below still govern variants.
   ...([
@@ -261,7 +261,7 @@ export const obligations: readonly Obligation[] = [
     ['app-controls', 'settings-default', 'default'], ['award-presenter', 'game-over-awards', 'one-award'],
     ['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'],
     ['collection-summary', 'save-conflict', 'selection'], ['save-conflict', 'save-conflict', 'selection'],
-    ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'],
+    ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'], ['custom-rule-controls', 'setup-custom-rules', 'custom-rules'],
     ['device-icons', 'registry-devices', 'mouse'], ['rule-icons', 'pause-overview', 'custom-rules'],
     ['device-options', 'settings-default', 'default'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'],
     ['icon-tooltip', 'icon-tooltip', 'hover'], ['gold-chip', 'wardrobe-sheet', 'sheet-gold'],
@@ -370,6 +370,7 @@ export const obligations: readonly Obligation[] = [
   // --- Tournament setup ---
   at(`${U}tournament-setup.ts`, 'screen:m-tour', 'tournament setup screen', ['default', 'populated', 'long-names', 'setup-flow'], ['tournament-setup']),
   at(`${U}tournament-setup.ts`, 'control:button#t-start', 'primary play button', ['default', 'populated'], ['tournament-setup']),
+  at(`${U}tournament-setup.ts`, 'control:button#t-rules-edit', 'opens the Custom rules popup', ['open', 'changed'], ['tournament-rules-popup']),
   at(`${U}tournament-setup.ts`, 'control:create:button@renderTourSetup', 'player row button', ['populated'], ['tournament-setup']),
 
   // --- Onboarding ---

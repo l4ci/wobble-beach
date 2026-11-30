@@ -20,11 +20,14 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the entry eye at version 4 (the #1686 sets) and refuses a version-3 quote', () => {
-    expect(CATALOGUE_VERSION).toBe(4);
-    expect(quote('roundeyes:blau', 4)).toEqual({ kind: 'ok', price: 20, season: undefined });
-    expect(quote('roundeyes:blau', 3)).toEqual({ kind: 'stale', version: 4 });
-    expect(quoteSet('knight', [], 3)).toEqual({ kind: 'stale', version: 4 });
+  it('quotes the entry eye at version 6 (the #1728 Surfer set) and refuses a version-5 quote', () => {
+    expect(CATALOGUE_VERSION).toBe(6);
+    expect(quote('roundeyes:blau', 6)).toEqual({ kind: 'ok', price: 20, season: undefined });
+    expect(quote('roundeyes:blau', 5)).toEqual({ kind: 'stale', version: 6 });
+    expect(quoteSet('knight', [], 5)).toEqual({ kind: 'stale', version: 6 });
+    // A client still on version 5 has no Surfer card; one that quotes it from version 5 is refused, not booked.
+    expect(quoteSet('surfer', [], 5)).toEqual({ kind: 'stale', version: 6 });
+    expect(quoteSet('surfer', [], 6)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
   });
 
   it('quotes nothing the shop does not sell: free items, level rewards, unknown ids', () => {

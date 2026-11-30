@@ -192,6 +192,28 @@ test('the tournament overlay receives pad focus and activation @desktop', async 
 });
 
 
+// #1667: Enter or pad A with the focus on the page body clicked the screen's primary (Start tournament) behind the open rules popup.
+test('no key or pad button reaches the setup behind the open tournament rules popup @desktop', async ({ page }) => {
+  await boot(page);
+  await openPlay(page);
+  await page.click('.modebtn[data-mode="tournament"]');
+  await page.click('#m-tour .slot.add');
+  await page.locator('#t-rules .chip').nth(1).click();   // Custom
+  await expect(page.locator('#t-start')).toBeEnabled();
+  for (const press of ['Enter', 'pad A'] as const) {
+    await page.click('#t-rules-edit');
+    await expect(page.locator('#t-rules-pop')).toBeVisible();
+    await page.locator('#t-rules-pop-title').click();   // a tap on the title leaves the focus on the page body
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    if (press === 'Enter') await page.keyboard.press('Enter'); else await tap(page, 0);
+    await expect(page.locator('#t-rules-pop'), `${press}: the popup stays open`).toBeVisible();
+    await expect(page.locator('#tour'), `${press}: the run has not started`).toHaveClass(/\bhidden\b/);
+    await expect(page.locator('#m-tour')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-rules-pop')).toBeHidden();
+  }
+});
+
 test('Display settings keyboard and pad reach graphics then Gimmicks and FPS @desktop', async ({ page }) => {
   await boot(page);
   await page.click('#settings-button');

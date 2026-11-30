@@ -140,6 +140,9 @@ export const enMenu = {
   'menu.tsetup.addPlayer': '+ Player',
   'menu.tsetup.minPlayers': 'AT LEAST 3 PLAYERS',
   'menu.tsetup.start': 'START TOURNAMENT',
+  'menu.tsetup.changeRules': 'Change rules',
+  'menu.tsetup.noPrize': 'Below {n} points there is no tournament prize.',
+  'menu.tsetup.ruleChanged': 'changed',
 
   // tournament overview
   'menu.tour.abort': 'Cancel',

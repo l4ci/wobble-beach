@@ -23,8 +23,9 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
   function menuFocusables(v: HTMLElement): HTMLElement[] {
     // An open modal dialog owns the focus: only its controls count, and nothing inert does (focus() on it does nothing).
     const dialog = v.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])');
-    const toolbar = dialog ? null : $opt('app-controls');
-    return ([...(dialog ?? v).querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...(toolbar?.querySelectorAll('button') ?? [])] as HTMLElement[]).filter(el => {
+    // The shared toolbar and the search indicator (#1719) sit over every screen: arrows and the pad reach them too.
+    const shared = dialog ? [] : [$opt('app-controls'), $opt('online-quick-bar')].flatMap(host => [...host?.querySelectorAll('button') ?? []]);
+    return ([...(dialog ?? v).querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...shared] as HTMLElement[]).filter(el => {
       if ((el as HTMLButtonElement).disabled || el.closest('[hidden], [inert]')) return false;
       const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
     });
@@ -63,7 +64,9 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
         if (cur.tagName !== 'A') kbRefocus(v.id);   // Buttons: nativ; Links folgen nativ, ohne Refocus
         return;
       }
-      const p = primaryOf(v); if (p && !(p as HTMLButtonElement).disabled) { e.preventDefault(); p.click(); kbRefocus(); }
+      // Like the pad's confirm: only a primary the focus could reach. An open modal dialog keeps the screen's primary out of
+      // that list, so Enter with the focus on the page body never starts what sits behind it (`inert` does not stop click()).
+      const p = primaryOf(v); if (p && items.includes(p)) { e.preventDefault(); p.click(); kbRefocus(); }
       return;
     }
     if (e.code === 'Space') { if (cur) return; e.preventDefault(); return; }   // Leertaste ohne Fokus: nichts (kein Spielstart)
