@@ -112,6 +112,8 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | toga | body | 240 | Seestern | ![toga](../item-images/toga.png) | – | – |
 | beeantennae | head-top | 60 | Kiesel | ![beeantennae](../item-images/beeantennae.png) | – | – |
 | beebody | body | 240 | Seestern | ![beebody](../item-images/beebody.png) | – | – |
+| sharkhood | head-top | 130 | Muschel | ![sharkhood](../item-images/sharkhood.png) | – | – |
+| sharkbody | body | 240 | Seestern | ![sharkbody](../item-images/sharkbody.png) | – | – |
 | sandcastlehat | head-top | 130 | Muschel | ![sandcastlehat](../item-images/sandcastlehat.png) | – | – |
 | bucketspadebelt | body | 130 | Muschel | ![bucketspadebelt](../item-images/bucketspadebelt.png) | – | – |
 | sombrero | head-top | 130 | Muschel | ![sombrero](../item-images/sombrero.png) | schwarz (Muschel, 150) ![sombrero:schwarz](../item-images/sombrero%253Aschwarz.png) | 150 |

@@ -386,7 +386,7 @@ const featuredOwnership = [
   { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-part^="robinhoodhat"]' },
 ];
 interface ShopCaseOptions { /** The server owns the profile's economy (#1346 slice 4): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopCat | 'seasonal' | 'sets'; gold?: number;
-  /** Catalogue cut at this release: Featured then lists that release, a fixed long sample whose states need variants (#1729, #1732). */
+  /** Catalogue cut at this release: Featured then lists that release, a fixed long sample whose states need variants (#1729). */
   featuredUpTo?: string; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[]; ownAll?: boolean } }
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
 const setOffers = new Map<string, { price: number; fullPrice: number }>();
@@ -428,7 +428,7 @@ const shopMeta = {
   obligations: ['Buying is a fixture port that emits profile.buy; the purchase itself (selection clears, item leaves, focus moves) is covered by the unit tests. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
 } as const;
 /** The Featured cases show the catalogue as of this release: a long list with colours, so their states and the card-height
- * specs do not move with each new release (the live game lists the newest one; the beach sets made it a few plain items, #1729). */
+ * specs do not move with each new release (the live game lists the newest one; the Shark set made it two plain items, #1729). */
 const FEATURED_SAMPLE = '0.17.0';
 const shopInSeason: LibraryCase = {
   ...shopMeta, ...decl('shop-featured-in-season'), title: 'Shop · Featured · winter (December)',
@@ -611,7 +611,7 @@ const shopSets: LibraryCase[] = [
     ...setsMeta, ...decl('shop-sets-all-complete'), title: 'Shop · no Sets tab once every set on sale is complete (July)',
     description: `The player owns every part of every set, so no set on sale has a missing part and the shop has no Sets chip even with the sets port. ${NOTE}`,
 
-    // Owning every set part can own all of the newest release too (the beach sets, #1729), which empties Featured: any chip may lead.
+    // Owning every set part can own all of the newest release too (the Shark set, #1729), which empties Featured: any chip may lead.
     expectations: [{ state: 'sets-chip-absent', selector: '#shop-cats [data-chip].on', absent: '#shop-cats [data-chip="sets"], #shop-grid .shop-set' }],
     mount: fixture => mountShopCase(fixture, 'out-of-season', { sets: { ownAll: true } }),
   },

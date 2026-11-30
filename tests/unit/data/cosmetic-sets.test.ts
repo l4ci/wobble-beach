@@ -66,8 +66,8 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   penguin: ['penguincostume', 'scarf'],
 };
 
-it('ships the confirmed sets of #1686 and #1742, then Sandcastle (#1732), after Santa and Elf', () => {
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...Object.keys(CONFIRMED), 'sandcastle']);
+it('ships the confirmed sets of #1686 and #1742, then Shark (#1729) and Sandcastle (#1732), after Santa and Elf', () => {
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...Object.keys(CONFIRMED), 'shark', 'sandcastle']);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
 
@@ -81,6 +81,14 @@ it('a set holds seasonal parts of one season only, so a set is permanent or of o
   for (const set of COSMETIC_SETS) expect(seasonOf(set).length, set.id).toBeLessThanOrEqual(1);
   const seasonal = Object.fromEntries(COSMETIC_SETS.filter(s => seasonOf(s).length).map(s => [s.id, seasonOf(s)[0]]));
   expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', ski: 'winter', penguin: 'winter' });
+});
+
+// #1729: the Shark beach set, two new items. Beach sets stay permanent (maintainer, #1734); each part sells alone too.
+it('ships the permanent Shark set of a new hood and a new finned body', () => {
+  expect(cosmeticSetById('shark')?.items).toEqual(['sharkhood', 'sharkbody']);
+  expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
+  expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
+  expect(['sharkhood', 'sharkbody'].map(id => priceOf(id))).toEqual([130, 240]);
 });
 
 // #1732: the Sandcastle beach set, two new items. Beach sets stay permanent (#1734); each part sells alone too.

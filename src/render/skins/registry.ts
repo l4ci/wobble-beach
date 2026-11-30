@@ -88,6 +88,8 @@ import { laurelwreath } from './parts/laurelwreath';
 import { toga } from './parts/toga';
 import { beeantennae } from './parts/beeantennae';
 import { beebody } from './parts/beebody';
+import { sharkbody } from './parts/sharkbody';
+import { sharkhood } from './parts/sharkhood';
 import { bucketspadebelt } from './parts/bucketspadebelt';
 import { sandcastlehat } from './parts/sandcastlehat';
 import { sombrero } from './parts/sombrero';
@@ -203,6 +205,8 @@ export const PARTS: Record<string, SkinPart> = {
   toga,
   beeantennae,
   beebody,
+  sharkhood,
+  sharkbody,
   sandcastlehat,
   bucketspadebelt,
   sombrero,
