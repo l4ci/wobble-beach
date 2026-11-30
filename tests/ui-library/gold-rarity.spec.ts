@@ -10,7 +10,7 @@ async function open(page: Page, id: string, viewport = '1280x800'): Promise<Fram
 
 const OVERLAYS = [
   // The shop's header sits on its card; the wardrobe's stands above the figure, in the free area beside or above the sheet (#1556).
-  { id: 'shop-cat-head-top', card: '#m-shop', grid: '#shop-grid', tile: '.shopitem', free: false },
+  { id: 'shop-featured-in-season', card: '#m-shop', grid: '#shop-grid', tile: '.shopitem', free: false },
   { id: 'wardrobe-owned', card: '#m-inventory', grid: '#inv-grid', tile: '.inv-tile', free: true },
 ] as const;
 

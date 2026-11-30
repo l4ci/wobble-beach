@@ -453,8 +453,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
-  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'sets-chip', 'sets-chip-absent', 'sets-out-of-season', 'tab-color', 'all-bought', 'rarity-help', 'rarity-header', 'needs-connection', 'buy-pending', 'set-buy-pending'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-cat-color', 'shop-empty', 'shop-rarity-help', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets-buy-pending']),
-  at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['seasonal-offer', 'season-label', 'countdown', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-seasonal-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line', 'shop-selected']),
+  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'sets-chip', 'sets-chip-absent', 'sets-out-of-season', 'no-category-chips', 'new-tab-kept', 'rarity-help', 'rarity-header', 'needs-connection', 'buy-pending', 'set-buy-pending'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-all-owned', 'shop-rarity-help', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets-buy-pending']),
+  at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['seasonal-offer', 'season-label', 'countdown', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-marked', 'owned-marked', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-seasonal-in-season', 'shop-featured-out-of-season', 'shop-all-owned', 'shop-selected']),
   at(`${U}shop.ts`, 'control:button.shopitem@2', 'set card (#1282)', ['set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought', 'set-complete', 'set-too-expensive'], ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive']),
   // Every set renders through the one set card; the December case shows the winter and permanent sets (#1686).
   ...COSMETIC_SETS.map(({ id }) => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set', ['set-cards', 'set-price'], ['shop-sets'])),
@@ -521,14 +521,14 @@ export const obligations: readonly Obligation[] = [
   ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITIES.${rarity}`, 'rarity tier', [`rarity-${rarity}`], ['shop-rarity-help'])),
   ...SLOTS.map(slot => {
     const category = slot === 'headShape' ? 'hair' : slot;
-    return at('src/data/rarity.ts', `registry:SLOT_STEP.${slot}`, 'slot price in the shop', [`offer-${category}`], [`shop-cat-${category}`]);
+    return at('src/data/rarity.ts', `registry:SLOT_STEP.${slot}`, 'slot price in the wardrobe', [`offer-${category}`], ['wardrobe-categories']);
   }),
-  ...['ball', 'color'].map(kind => at('src/data/rarity.ts', `registry:KIND_STEP.${kind}`, 'kind price in the shop', [`offer-${kind}`], [`shop-cat-${kind}`])),
+  ...['ball', 'color'].map(kind => at('src/data/rarity.ts', `registry:KIND_STEP.${kind}`, 'kind price in the wardrobe', [`offer-${kind}`], ['wardrobe-categories'])),
   ...COLORS.map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'body colour price tier', [`${FREE_COLOR_NAMES.includes(name) ? 'free' : 'price'}:${name}`], ['wardrobe-colors'])),
-  ...['base', 'blau', 'grün', 'braun', 'lila'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'eye variant price tier', ['offer-eyes'], ['shop-cat-eyes'])),
-  ...['schwarz', 'blond', 'rot', 'grau', 'rosa'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'hair variant price tier', ['offer-hair'], ['shop-cat-hair'])),
-  ...['silber', 'roségold'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'metal variant price tier', ['offer-neck'], ['shop-cat-neck'])),
-  ...['gelb', 'weiß'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'glasses variant price tier', ['offer-eye-line'], ['shop-cat-eye-line'])),
+  ...['base', 'blau', 'grün', 'braun', 'lila'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'eye variant price tier', ['offer-eyes'], ['wardrobe-categories'])),
+  ...['schwarz', 'blond', 'rot', 'grau', 'rosa'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'hair variant price tier', ['offer-hair'], ['wardrobe-categories'])),
+  ...['silber', 'roségold'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'metal variant price tier', ['offer-neck'], ['wardrobe-categories'])),
+  ...['gelb', 'weiß'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'glasses variant price tier', ['offer-eye-line'], ['wardrobe-categories'])),
   at('src/data/rarity.ts', 'registry:COLOR_TIER.gold', 'unsold level gold', ['bar-level-lock'], ['wardrobe-variant-bar']),
   ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
   ...['menu', 'pause', 'play', 'lobby', 'direct'].map(from => exclusion(`src/ui/router.ts#registry:ORIGIN_HOME.${from}`, 'Card origin to home screen table read by the Back of stats, quests, leaderboard and online status (#1666); it only selects the home screen a direct-entry Back returns to. It has no markup: each home screen and each card is shown by its own case.')),

@@ -4,12 +4,12 @@ import { COSMETIC_SETS, type CosmeticSet } from '../../../src/data/cosmetic-sets
 import { setOffer } from '../../../src/profile/cosmetic-sets';
 import { CATALOGUE_VERSION, ITEMS, FREE_ITEMS, COLOR_ITEMS, cosmeticById } from '../../../src/data/items';
 import { BALL_ITEMS } from '../../../src/data/balls';
-import { buySet, shopCategoryItems, SHOP_CATEGORIES } from '../../../src/profile/shop';
+import { buySet, saleCatalogue } from '../../../src/profile/shop';
 import type { Profile, ProfileStats } from '../../../src/config/types';
 import { catalogueItem, quote, quoteSet, setOfItem, splitSetPrice } from '../src/catalogue';
 
 // AC-4 (#1344): the server's catalogue is the client's, item for item and price for price, at the current version.
-const sold = new Set(SEASON_IDS.flatMap(s => SHOP_CATEGORIES.flatMap(c => shopCategoryItems(c, [s]).map(i => i.id))));
+const sold = new Set(saleCatalogue().map(i => i.id));
 
 describe('server sale catalogue', () => {
   it('prices every item the client shop sells in any season at its src/data price, for the current version', () => {
