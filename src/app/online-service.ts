@@ -1,3 +1,4 @@
+import { weekendBonusAt } from '@wobble/shared';
 import { pickDaytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import type { Channel } from '../net/channel';
@@ -441,7 +442,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });
     const seat = seatFor(g, result, side);
-    match.start({ result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, ...(seat ? { verify: seat } : {}) });
+    const ticket = seat?.ticket;
+    const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : weekendBonusAt(d.wallNow?.() ?? Date.now()).factor;
+    match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
     d.openMatch();
   }

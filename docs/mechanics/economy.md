@@ -21,6 +21,10 @@ Kurze Matches: Spielt ein Eigenes Match auf weniger als 15 Punkte je Satz (Stand
 
 Lokal zu zweit: Eine Seite, die im ganzen Match keine Eingabe gesendet hat, erhält weder XP noch Gold. Die andere Seite zahlt normal. Die Siegesserie gilt dort ohnehin nicht.
 
+## Weekend Bonus
+
+Matches, die von Samstag 00:00 UTC bis Montag 00:00 UTC beginnen, zahlen das 2-Fache an Match-XP und Match-Gold, einschließlich Siegesserie. Der Faktor wird nach Bot-Faktor und Serie angewendet. Bei Kontomatches entscheidet die Ausstellungszeit des Server-Tickets, ohne Ticket die Gerätezeit in UTC beim Start. Der Faktor bleibt bis zum Ende des Matches erhalten. Quest-, Erfolgs-, Level-, Einladungs- und Turnierpodiumsgold bleiben einfach. Hauptmenü und Spielen-Seite zeigen den aktiven Bonus, die Ergebnisanzeige nennt den Mehrbetrag als „Weekend Bonus“. Purist verbirgt diese Anzeigen; die Buchung läuft weiter.
+
 ## Gold
 
 | Quelle | Gold |

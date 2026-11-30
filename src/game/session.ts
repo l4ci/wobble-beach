@@ -35,6 +35,8 @@ import { isMatchRunning, isPausableOffline } from '../sim/phase-class';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
 export interface SessionDeps {
+  /** App-owned UTC clock decision, read only for a fresh match without a server ticket. */
+  weekendFactor?(): number;
   inputEnvironment?(): InputEnvironment;
   showInputAssignments?(): void;
   rng: Rng;
@@ -67,12 +69,12 @@ export type TicketMode = 'bot' | '2p' | 'tournament';
 export const isTicketMode = (m: R.GameMode): m is TicketMode => m === 'bot' || m === '2p' || m === 'tournament';
 
 /** What the server fixed for a match: the seed and the scene frame it starts on. */
-export interface MatchTicketGrant { id: string; seed: number; initialFrame: number }
+export interface MatchTicketGrant { id: string; seed: number; initialFrame: number; weekendFactor?: number }
 export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [InputFrame, InputFrame]>; checksum: number }
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
@@ -168,6 +170,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const inputs = ruleInputs(s);
   const replayRules = { ...inputs, custom: { ...inputs.custom }, level: effectiveBotLevel(s), ballR: s.ballR, maxTouches: s.maxTouches };
   s.matchIdentity++;
+  s.weekendFactor = ticket ? ticket.weekendFactor ?? 1 : deps.weekendFactor?.() ?? 1;
   s.botWatchRecordedSeconds = 0; s.inputSeen = [false, false];
   assignSkins(app, deps.profileOf);
   for (const i of [0, 1] as const) s.ballBySide[i] = isBot(app, i) ? DEFAULT_BALL : equippedBall(deps.profileOf(i));
@@ -190,7 +193,7 @@ function newGameFx(app: AppState): void {
   showZoom(app.session.hud, '3', '#ffffff');
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */
-export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'replay'>): void {
+export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'replay' | 'weekendFactor'>): void {
   prepareBotIdentities(app, deps.generateBot);
   newGame(app, deps);
 }

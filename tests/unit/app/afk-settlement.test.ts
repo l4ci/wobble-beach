@@ -34,6 +34,21 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('AFK settlement through injected dependencies', () => {
+  it.each(['scored', 'departure'] as const)('uses the pinned weekend factor for %s settlement after Monday begins', async kind => {
+    vi.setSystemTime(new Date('2026-11-30T00:00:01Z'));
+    const ordinary = fixture(), weekend = fixture();
+    weekend.S.weekendFactor = 2;
+    const evidence = { sets: [0, 0] as [number, number], score: [8, 3] as [number, number], setScores: [] };
+    const outcome = kind === 'scored'
+      ? { kind, id: '77:weekend', winner: 0 as const, basis: 'points' as const, evidence }
+      : { kind, id: '77:weekend', winner: 0 as const, evidence };
+    await ordinary.settlement.record(outcome);
+    await weekend.settlement.record(outcome);
+    const base = ordinary.S.lastAwards[0]!;
+    expect(weekend.S.lastAwards[0]).toMatchObject({ xp: base.xp * 2, gold: base.gold * 2, weekendExtraXp: base.xp, weekendExtraGold: base.gold });
+    expect(await weekend.settlement.record(outcome)).toBe(false);
+  });
+
   it('credits the device profile and publishes only after the stats write succeeds', async () => {
     const { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, hour } = fixture();
     const save = repo.saveStats.bind(repo);

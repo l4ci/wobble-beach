@@ -54,13 +54,14 @@ export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserv
   const num = up ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
   const streak = a.streakCount ? `<div class="awline streak">${icon('achievement:flame', achievements)} ${t('screens.go.streak', { n: a.streakCount })}</div>`
     : reserveStreak ? '<div class="awslot" aria-hidden="true">&nbsp;</div>' : '';
+  const weekend = a.weekendExtraXp || a.weekendExtraGold ? `<div class="awline weekend"><b>Weekend Bonus</b><span>${t('screens.go.xp', { n: a.weekendExtraXp ?? 0 })} · ${t('screens.go.gold', { n: a.weekendExtraGold ?? 0 })}</span></div>` : '';
   const levelItems = (a.levelItems ?? []).map(id => `<div class="awline levelitem">${t('screens.go.levelItem', { name: esc(itemLabel(id)) })}</div>`).join('');
   // One line for the level-up and its gold: a second line would push the card into the stats on small screens.
   const levelUp = a.levelGold ? `<div class="awline${up ? ' levelup' : ''} levelgold">${t(up ? 'screens.go.levelUpGold' : 'screens.go.levelGold', { n: a.levelGold })}</div>`
     : up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>` : '';
   // On the result board (#1204) the card is a light card on sand and names its side with the player's colour.
   const who = color === undefined ? '' : `<div class="who" aria-hidden="true"><span class="av" style="--av:${esc(color)}"></span>${esc(a.name)}</div>`;
-  return `<div class="award" role="group" aria-label="${esc(a.name)}">${who}${streak}<div class="awtotals"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
+  return `<div class="award" role="group" aria-label="${esc(a.name)}">${who}${streak}${weekend}<div class="awtotals"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
     + `<div class="lvpill"><span class="lvbadge">${t('screens.go.lv')} <span class="lvnum">${num}</span></span><div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div></div>`
     + `${levelUp}${levelItems}</div>`;
 }
