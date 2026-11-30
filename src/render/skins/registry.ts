@@ -89,7 +89,17 @@ import { toga } from './parts/toga';
 import { beeantennae } from './parts/beeantennae';
 import { beebody } from './parts/beebody';
 import { sharkbody } from './parts/sharkbody';
+import { frogbody } from './parts/frogbody';
+import { pandabody } from './parts/pandabody';
+import { catbody } from './parts/catbody';
+import { chickenbody } from './parts/chickenbody';
+import { crabbody } from './parts/crabbody';
+import { octopusbody } from './parts/octopusbody';
+import { giraffebody } from './parts/giraffebody';
+import { lionbody } from './parts/lionbody';
 import { sharkhood } from './parts/sharkhood';
+import { bucketspadebelt } from './parts/bucketspadebelt';
+import { sandcastlehat } from './parts/sandcastlehat';
 import { sombrero } from './parts/sombrero';
 import { bobblebeanie } from './parts/bobblebeanie';
 import { partyhat } from './parts/partyhat';
@@ -155,6 +165,11 @@ import { christmassweater } from './parts/christmassweater';
 import { earmuffs } from './parts/earmuffs';
 import { skisuit } from './parts/skisuit';
 import { penguincostume } from './parts/penguincostume';
+import { seagullhood } from './parts/seagullhood';
+import { seagullbody } from './parts/seagullbody';
+import { sellerhat } from './parts/sellerhat';
+import { stripedapron } from './parts/stripedapron';
+import { icecreamcone } from './parts/icecreamcone';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -185,6 +200,9 @@ export const PARTS: Record<string, SkinPart> = {
   divingsuit,
   chefhat,
   apron,
+  sellerhat,
+  stripedapron,
+  icecreamcone,
   lifeguardswimsuit,
   ninjasuit,
   deerstalker,
@@ -208,6 +226,16 @@ export const PARTS: Record<string, SkinPart> = {
   beebody,
   sharkhood,
   sharkbody,
+  sandcastlehat,
+  bucketspadebelt,
+  frogbody,
+  pandabody,
+  catbody,
+  chickenbody,
+  crabbody,
+  octopusbody,
+  giraffebody,
+  lionbody,
   sombrero,
   bobblebeanie,
   partyhat,
@@ -273,6 +301,8 @@ export const PARTS: Record<string, SkinPart> = {
   earmuffs,
   skisuit,
   penguincostume,
+  seagullhood,
+  seagullbody,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

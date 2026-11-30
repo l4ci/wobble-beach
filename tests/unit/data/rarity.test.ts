@@ -11,6 +11,12 @@ import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-cod
 import type { Profile } from '../../../src/config/types';
 
 const catalog = [...ITEMS, ...BALL_ITEMS, ...COLOR_ITEMS];
+const newerThan = (release: string | undefined, base: string): boolean => {
+  if (!release) return false;
+  const [x, y] = [release, base].map(v => v.split('.').map(Number));
+  const at = x.findIndex((n, k) => n !== y[k]);
+  return at >= 0 && x[at] > y[at];
+};
 const tier = (id: string): unknown => Reflect.get(catalog.find(i => i.id === id)!, 'rarity');
 
 describe('rarity economy', () => {
@@ -62,9 +68,9 @@ describe('rarity economy', () => {
     }
   });
 
-  it('keeps all 611 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
+  it('keeps all 626 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
     const sold = saleCatalogue();
-    expect(sold).toHaveLength(611); // #1728: +11 (surferhair and 6 hair colours, boardshorts and 2 colours, shellnecklace)
+    expect(sold).toHaveLength(626); // #1728: +11 (surferhair and 6 hair colours, boardshorts and 2 colours, shellnecklace); #1733: +2; #1732: +2; #1727: +8 animal bodies; #1730: +3 (sellerhat, stripedapron, icecreamcone)
     const prices = sold.map(i => i.price);
     expect(Math.min(...prices)).toBe(20);
     expect(Math.max(...prices)).toBe(1000);
@@ -76,7 +82,12 @@ describe('rarity economy', () => {
       expect(item.price, item.id).toBeGreaterThanOrEqual(band.min);
       expect(item.price, item.id).toBeLessThanOrEqual(band.max);
     }
-    const total = prices.reduce((n, p) => n + p, 0);
+    // #1579 AC-6 bounds the repricing of the 598 ids sold through 0.22.0 to within 10 % of their old sum (76,090 gold);
+    // items released later add to the catalogue at their band's price and are not part of that budget.
+    const later = new Set(COSMETICS.filter(r => 'release' in r && newerThan(r.release, '0.22.0')).flatMap(recordItemIds));
+    const repriced = sold.filter(i => !later.has(i.id));
+    expect(repriced).toHaveLength(598);
+    const total = repriced.reduce((n, i) => n + i.price, 0);
     expect(total).toBeGreaterThanOrEqual(68_481);
     expect(total).toBeLessThanOrEqual(83_699);
     expect(['roundeyes:blau', 'cap', 'roundeyes:lila', 'cap:lila', 'plain', 'goldchain:roségold', 'spacesuit', 'color:Lila', 'color:Gold']

@@ -91,6 +91,9 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | divingsuit | body | 440 | Perle | ![divingsuit](../item-images/divingsuit.png) | grau (Perle, 440) ![divingsuit:grau](../item-images/divingsuit%253Agrau.png), braun (Perle, 440) ![divingsuit:braun](../item-images/divingsuit%253Abraun.png) | 440 |
 | chefhat | head-top | 130 | Muschel | ![chefhat](../item-images/chefhat.png) | – | – |
 | apron | body | 130 | Muschel | ![apron](../item-images/apron.png) | rot (Muschel, 130) ![apron:rot](../item-images/apron%253Arot.png), blau (Muschel, 130) ![apron:blau](../item-images/apron%253Ablau.png) | 130 |
+| sellerhat | head-top | 130 | Muschel | ![sellerhat](../item-images/sellerhat.png) | – | – |
+| stripedapron | body | 130 | Muschel | ![stripedapron](../item-images/stripedapron.png) | – | – |
+| icecreamcone | mouth | 20 | Kiesel | ![icecreamcone](../item-images/icecreamcone.png) | – | – |
 | lifeguardswimsuit | body | 130 | Muschel | ![lifeguardswimsuit](../item-images/lifeguardswimsuit.png) | gelb (Muschel, 130) ![lifeguardswimsuit:gelb](../item-images/lifeguardswimsuit%253Agelb.png), blau (Muschel, 130) ![lifeguardswimsuit:blau](../item-images/lifeguardswimsuit%253Ablau.png) | 130 |
 | ninjasuit | body | 240 | Seestern | ![ninjasuit](../item-images/ninjasuit.png) | blau (Seestern, 240) ![ninjasuit:blau](../item-images/ninjasuit%253Ablau.png), rot (Seestern, 240) ![ninjasuit:rot](../item-images/ninjasuit%253Arot.png) | 240 |
 | deerstalker | head-top | 130 | Muschel | ![deerstalker](../item-images/deerstalker.png) | grau (Muschel, 130) ![deerstalker:grau](../item-images/deerstalker%253Agrau.png), braun (Muschel, 130) ![deerstalker:braun](../item-images/deerstalker%253Abraun.png) | 130 |
@@ -114,6 +117,16 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | beebody | body | 240 | Seestern | ![beebody](../item-images/beebody.png) | – | – |
 | sharkhood | head-top | 130 | Muschel | ![sharkhood](../item-images/sharkhood.png) | – | – |
 | sharkbody | body | 240 | Seestern | ![sharkbody](../item-images/sharkbody.png) | – | – |
+| sandcastlehat | head-top | 130 | Muschel | ![sandcastlehat](../item-images/sandcastlehat.png) | – | – |
+| bucketspadebelt | body | 130 | Muschel | ![bucketspadebelt](../item-images/bucketspadebelt.png) | – | – |
+| frogbody | body | 240 | Seestern | ![frogbody](../item-images/frogbody.png) | – | – |
+| pandabody | body | 240 | Seestern | ![pandabody](../item-images/pandabody.png) | – | – |
+| catbody | body | 240 | Seestern | ![catbody](../item-images/catbody.png) | – | – |
+| chickenbody | body | 240 | Seestern | ![chickenbody](../item-images/chickenbody.png) | – | – |
+| crabbody | body | 240 | Seestern | ![crabbody](../item-images/crabbody.png) | – | – |
+| octopusbody | body | 240 | Seestern | ![octopusbody](../item-images/octopusbody.png) | – | – |
+| giraffebody | body | 240 | Seestern | ![giraffebody](../item-images/giraffebody.png) | – | – |
+| lionbody | body | 240 | Seestern | ![lionbody](../item-images/lionbody.png) | – | – |
 | sombrero | head-top | 130 | Muschel | ![sombrero](../item-images/sombrero.png) | schwarz (Muschel, 150) ![sombrero:schwarz](../item-images/sombrero%253Aschwarz.png) | 150 |
 | bobblebeanie | head-top | 60 | Kiesel | ![bobblebeanie](../item-images/bobblebeanie.png) | rot (Kiesel, 60) ![bobblebeanie:rot](../item-images/bobblebeanie%253Arot.png), blau (Kiesel, 60) ![bobblebeanie:blau](../item-images/bobblebeanie%253Ablau.png), gelb (Kiesel, 60) ![bobblebeanie:gelb](../item-images/bobblebeanie%253Agelb.png) | 60 |
 | partyhat | head-top | 60 | Kiesel | ![partyhat](../item-images/partyhat.png) | blau (Kiesel, 60) ![partyhat:blau](../item-images/partyhat%253Ablau.png), grün (Kiesel, 60) ![partyhat:grün](../item-images/partyhat%253Agr%25C3%25BCn.png), lila (Kiesel, 80) ![partyhat:lila](../item-images/partyhat%253Alila.png) | 60, 80 |
@@ -131,6 +144,8 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | chickencomb | head-top | 60 | Kiesel | ![chickencomb](../item-images/chickencomb.png) | – | – |
 | octopushat | head-top | 240 | Seestern | ![octopushat](../item-images/octopushat.png) | lila (Seestern, 270) ![octopushat:lila](../item-images/octopushat%253Alila.png), blau (Seestern, 240) ![octopushat:blau](../item-images/octopushat%253Ablau.png), grün (Seestern, 240) ![octopushat:grün](../item-images/octopushat%253Agr%25C3%25BCn.png) | 270, 240 |
 | crabclawhat | head-top | 130 | Muschel | ![crabclawhat](../item-images/crabclawhat.png) | blau (Muschel, 130) ![crabclawhat:blau](../item-images/crabclawhat%253Ablau.png), lila (Muschel, 160) ![crabclawhat:lila](../item-images/crabclawhat%253Alila.png) | 130, 160 |
+| seagullhood | head-top | 130 | Muschel | ![seagullhood](../item-images/seagullhood.png) | – | – |
+| seagullbody | body | 240 | Seestern | ![seagullbody](../item-images/seagullbody.png) | – | – |
 | giraffehorns | head-top | 60 | Kiesel | ![giraffehorns](../item-images/giraffehorns.png) | – | – |
 | showercap | head-top | 60 | Kiesel | ![showercap](../item-images/showercap.png) | blau (Kiesel, 60) ![showercap:blau](../item-images/showercap%253Ablau.png), gelb (Kiesel, 60) ![showercap:gelb](../item-images/showercap%253Agelb.png), grün (Kiesel, 60) ![showercap:grün](../item-images/showercap%253Agr%25C3%25BCn.png) | 60 |
 | plungerhat | head-top | 130 | Muschel | ![plungerhat](../item-images/plungerhat.png) | gelb (Muschel, 130) ![plungerhat:gelb](../item-images/plungerhat%253Agelb.png), blau (Muschel, 130) ![plungerhat:blau](../item-images/plungerhat%253Ablau.png) | 130 |
