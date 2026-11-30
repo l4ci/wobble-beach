@@ -1,6 +1,7 @@
 import type { AccountSaveCandidate, AccountSaveConflict, AccountUi } from '../contracts/account';
 import { esc } from '../dom';
 import { t } from '../../i18n';
+import { boardHtml } from './board';
 import { collectionSummary } from './collection-summary';
 
 /** The slice of `UiContext` the popup reads. */
@@ -22,18 +23,23 @@ export interface SaveConflictOptions {
 
 type Side = 'local' | 'other';
 const place = (c: AccountSaveCandidate): string => t(`account.save.source.${c.source}`);
+/**
+ * The beach board on its native modal host (#1720). The ribbon names the place, "Konto", which fits every language on a
+ * 320px phone; the step title is the body's wrapping headline and the dialog's name. Each step writes body and footer.
+ */
+const HTML = boardHtml({ id: 'save-conflict', titleKey: 'account.title', modal: true, body: '', foot: '' });
+interface Step { title: string; body: string; foot: string }
 
 /**
- * Blocking menu overlay for the one question of a sync conflict: which of the two saves stays. A native modal
- * `<dialog>` traps focus. The second step names the save that is deleted for good; nothing is merged.
+ * Blocking overlay for the one question of a sync conflict: which of the two saves stays. A beach board on a native
+ * modal `<dialog>` traps focus. The second step names the save that is deleted for good; nothing is merged.
  */
 export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, options: SaveConflictOptions = {}): SaveConflictHandle {
-  const dialog = document.createElement('dialog');
-  dialog.id = 'save-conflict';
-  dialog.className = 'save-conflict';
-  dialog.setAttribute('aria-labelledby', 'save-conflict-title');
+  root.insertAdjacentHTML('beforeend', HTML);
+  const dialog = root.lastElementChild as HTMLDialogElement;
+  dialog.setAttribute('aria-labelledby', 'save-conflict-step');
   dialog.setAttribute('aria-describedby', 'save-conflict-text');
-  root.append(dialog);
+  const body = dialog.querySelector<HTMLElement>('.board-body')!, foot = dialog.querySelector<HTMLElement>('.board-foot')!;
   let shown: AccountSaveConflict | null = null;
   let keep: Side | null = null;
   let lastHtml = '';
@@ -42,29 +48,30 @@ export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, o
 
   const card = (c: AccountSaveCandidate, side: Side, busy: boolean): string =>
     `<div class="sc-card" data-save="${side}"><p class="sc-place"><b>${esc(place(c))}</b></p><p class="sc-sum">${esc(collectionSummary(c))}</p>`
-    + `<button class="btn primary" data-keep="${side}"${busy ? ' disabled' : ''}>${esc(t('account.save.keep'))}</button></div>`;
+    + `<div class="actions"><button class="btn primary" data-keep="${side}"${busy ? ' disabled' : ''}>${esc(t('account.save.keep'))}</button></div></div>`;
 
-  function html(conflict: AccountSaveConflict, busy: boolean): string {
+  function step(conflict: AccountSaveConflict, busy: boolean): Step {
     const off = busy ? ' disabled' : '';
     if (keep) {
       const kept = conflict[keep], deleted = conflict[keep === 'local' ? 'other' : 'local'];
       const text = t('account.save.confirmText', { kept: `${place(kept)} (${collectionSummary(kept)})`, deleted: `${place(deleted)} (${collectionSummary(deleted)})` });
-      return `<h2 id="save-conflict-title">${esc(t('account.save.confirmTitle'))}</h2><p id="save-conflict-text">${esc(text)}</p>`
-        + `<div class="sc-actions"><button class="btn" data-act="back"${off}>${esc(t('account.save.back'))}</button><button class="btn danger" data-act="confirm"${off}>${esc(t('account.save.confirmGo'))}</button></div>`;
+      return { title: t('account.save.confirmTitle'), body: `<p id="save-conflict-text">${esc(text)}</p>`,
+        foot: `<button class="btn" data-act="back"${off}>${esc(t('account.save.back'))}</button><button class="btn danger" data-act="confirm"${off}>${esc(t('account.save.confirmGo'))}</button>` };
     }
     const note = options.guestImportNote?.() ? `<p class="sc-note">${esc(t('account.save.guestImportNote'))}</p>` : '';
-    return `<h2 id="save-conflict-title">${esc(t('account.save.title'))}</h2><p id="save-conflict-text">${esc(t('account.save.text'))}</p>${note}`
-      + `<div class="sc-cards">${card(conflict.local, 'local', busy)}${card(conflict.other, 'other', busy)}</div>`
-      + `<div class="sc-actions"><button class="btn" data-act="later">${esc(t('account.save.later'))}</button></div>`;
+    return { title: t('account.save.title'), body: `<p id="save-conflict-text">${esc(t('account.save.text'))}</p>${note}`
+      + `<div class="sc-cards">${card(conflict.local, 'local', busy)}${card(conflict.other, 'other', busy)}</div>`,
+    foot: `<button class="btn" data-act="later">${esc(t('account.save.later'))}</button>` };
   }
 
   function paint(focusFirst: boolean): void {
     const saves = ports.account?.saves;
     if (!shown || !saves) return;
-    const next = html(shown, saves.view.busy || settling);
-    if (next === lastHtml) return;
-    lastHtml = next;
-    dialog.innerHTML = next;
+    const next = step(shown, saves.view.busy || settling), key = `${next.title}\n${next.body}\n${next.foot}`;
+    if (key === lastHtml) return;
+    lastHtml = key;
+    body.innerHTML = `<h2 id="save-conflict-step" class="sc-heading">${esc(next.title)}</h2>${next.body}`;
+    foot.innerHTML = next.foot;
     // A rebuild drops focus; a step change puts it on the safe choice, a busy toggle keeps the player's place.
     if (focusFirst) (dialog.querySelector('[data-act="back"], [data-keep]') as HTMLElement | null)?.focus();
   }

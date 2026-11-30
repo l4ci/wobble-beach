@@ -56,7 +56,8 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`${width}x${height} colour category: 40 tiles with Zufall first, the grid scrolls ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
-        await expect(page.locator('#inv-cats .chip')).toHaveCount(9);
+        // Nine categories plus Sets: the worn sunglasses are a Rapper part (#1742), so the Sets chip shows.
+        await expect(page.locator('#inv-cats .chip')).toHaveCount(10);
         const cats = page.locator('#inv-cats');
         expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);
         await act(page, '[data-chip="color"]');
