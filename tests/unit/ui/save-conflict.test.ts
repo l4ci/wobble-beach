@@ -73,28 +73,30 @@ describe('save conflict popup', () => {
     expect(html).toContain('&lt;b&gt;Cloud&lt;/b&gt;'); expect(html).not.toContain('<b>Cloud');
     expect(html.match(/data-keep=/g)).toHaveLength(2);
     expect(html).toContain('the other one is removed');
-    expect(root.markup).toContain('aria-labelledby="save-conflict-title"');
+    expect(dialog.attrs['aria-labelledby']).toBe('save-conflict-step');
   });
   it('mounts on the beach board as a native modal host: ribbon title, scrolling body, footer row (#1720)', () => {
     setup();
     expect(root.markup).toMatch(/^<dialog id="save-conflict" class="board-host" aria-labelledby="save-conflict-title">\s*<section class="board">/);
-    expect(root.markup).toContain('<h1 id="save-conflict-title"');
+    expect(root.markup).toContain('<h1 id="save-conflict-title" data-i18n="account.title">');
     expect(root.markup).toContain('<div class="board-body">');
     expect(root.markup).toContain('<div class="actions board-foot">');
     expect(dialog.attrs['aria-describedby']).toBe('save-conflict-text');
+    expect(dialog.attrs['aria-labelledby']).toBe('save-conflict-step');
   });
-  it('writes each step into the board: the step title in the ribbon, the saves in the body, the step buttons in the footer (#1720)', () => {
+  it('writes each step into the board: the ribbon keeps "Account", the step title heads the body, the step buttons sit in the footer (#1720)', () => {
     const { popup } = setup();
     popup.open();
-    expect(dialog.title.textContent).toBe('Sync conflict');
-    expect(dialog.title.removed).toContain('data-i18n');
+    expect(dialog.title.textContent).toBe('');
+    expect(dialog.title.removed).toEqual([]);
+    expect(dialog.body.innerHTML).toMatch(/^<h2 id="save-conflict-step" class="sc-heading">Sync conflict<\/h2><p id="save-conflict-text">/);
     expect(dialog.body.innerHTML).toContain('id="save-conflict-text"');
     expect(dialog.body.innerHTML.match(/data-keep=/g)).toHaveLength(2);
     expect(dialog.body.innerHTML).not.toContain('data-act=');
     expect(dialog.foot.innerHTML).toContain('data-act="later"');
     expect(dialog.foot.innerHTML).not.toContain('data-keep=');
     dialog.press('data-keep', 'other');
-    expect(dialog.title.textContent).toBe('Delete the other save?');
+    expect(dialog.body.innerHTML).toMatch(/^<h2 id="save-conflict-step" class="sc-heading">Delete the other save\?<\/h2>/);
     expect(dialog.body.innerHTML).toContain('id="save-conflict-text"');
     expect(dialog.body.innerHTML).not.toContain('<button');
     expect(dialog.foot.innerHTML).toMatch(/data-act="back".*data-act="confirm"/);

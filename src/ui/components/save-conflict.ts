@@ -1,7 +1,7 @@
 import type { AccountSaveCandidate, AccountSaveConflict, AccountUi } from '../contracts/account';
 import { esc } from '../dom';
 import { t } from '../../i18n';
-import { boardHtml, setBoardTitle } from './board';
+import { boardHtml } from './board';
 import { collectionSummary } from './collection-summary';
 
 /** The slice of `UiContext` the popup reads. */
@@ -23,8 +23,11 @@ export interface SaveConflictOptions {
 
 type Side = 'local' | 'other';
 const place = (c: AccountSaveCandidate): string => t(`account.save.source.${c.source}`);
-/** The beach board on its native modal host (#1720); each step writes its title, body and footer row into it. */
-const HTML = boardHtml({ id: 'save-conflict', titleKey: 'account.save.title', modal: true, body: '', foot: '' });
+/**
+ * The beach board on its native modal host (#1720). The ribbon names the place, "Konto", which fits every language on a
+ * 320px phone; the step title is the body's wrapping headline and the dialog's name. Each step writes body and footer.
+ */
+const HTML = boardHtml({ id: 'save-conflict', titleKey: 'account.title', modal: true, body: '', foot: '' });
 interface Step { title: string; body: string; foot: string }
 
 /**
@@ -34,6 +37,7 @@ interface Step { title: string; body: string; foot: string }
 export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, options: SaveConflictOptions = {}): SaveConflictHandle {
   root.insertAdjacentHTML('beforeend', HTML);
   const dialog = root.lastElementChild as HTMLDialogElement;
+  dialog.setAttribute('aria-labelledby', 'save-conflict-step');
   dialog.setAttribute('aria-describedby', 'save-conflict-text');
   const body = dialog.querySelector<HTMLElement>('.board-body')!, foot = dialog.querySelector<HTMLElement>('.board-foot')!;
   let shown: AccountSaveConflict | null = null;
@@ -66,8 +70,7 @@ export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, o
     const next = step(shown, saves.view.busy || settling), key = `${next.title}\n${next.body}\n${next.foot}`;
     if (key === lastHtml) return;
     lastHtml = key;
-    setBoardTitle(dialog, next.title);
-    body.innerHTML = next.body;
+    body.innerHTML = `<h2 id="save-conflict-step" class="sc-heading">${esc(next.title)}</h2>${next.body}`;
     foot.innerHTML = next.foot;
     // A rebuild drops focus; a step change puts it on the safe choice, a busy toggle keeps the player's place.
     if (focusFirst) (dialog.querySelector('[data-act="back"], [data-keep]') as HTMLElement | null)?.focus();

@@ -103,6 +103,8 @@
 .navigation-leave-actions button { min-height: var(--ctl-h); }
 
 /* Save choice on the beach board (#1720): the two saves as light cards side by side, one above the other on a narrow phone. */
+/* The step title as the body's headline (the ribbon says "Konto"): the news headline's type, wrapping and hyphenated instead of cut. */
+#save-conflict .sc-heading { margin: 0 0 var(--space-2); font: 400 22px/1.1 "Luckiest Guy", Impact, sans-serif; letter-spacing: .5px; color: var(--ink); text-wrap: balance; hyphens: auto; overflow-wrap: anywhere; }
 #save-conflict .board-body > p { margin: 0 0 var(--space-3); line-height: 1.4; }
 #save-conflict .sc-note { margin-top: calc(-1 * var(--space-2)); font-size: 14px; }
 .sc-cards { display: flex; gap: var(--space-3); flex-wrap: wrap; }
@@ -111,3 +113,11 @@
 .sc-card .sc-sum { flex: 1 0 auto; margin: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .sc-card > .actions > .btn { flex: 1 1 auto; }
 #save-conflict button:disabled { opacity: .45; cursor: default; }
+/* Short landscape phone: tighter rhythm, so both Keep buttons show above the footer without scrolling. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #save-conflict .sc-heading { margin-bottom: var(--space-1); font-size: 20px; }
+  #save-conflict .board-body > p { margin-bottom: var(--space-2); line-height: 1.3; }
+  #save-conflict .sc-note { margin-top: calc(-1 * var(--space-1)); }
+  .sc-card { padding: var(--space-2) var(--space-3); }
+  .sc-card > .actions { margin-top: var(--space-2); }
+}

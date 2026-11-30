@@ -11,11 +11,11 @@ test('the save-choice board answers taps and clicks through both steps @desktop 
     const touch = info.project.use.hasTouch === true;
     const press = (target: Locator) => (touch ? target.tap() : target.click());
     const popup = page.locator('#save-conflict');
-    await expect(popup.locator('.board > .ptitle > h1')).toHaveText('Synchronisierungskonflikt');
+    await expect(popup.locator('.sc-heading')).toHaveText('Synchronisierungskonflikt');
     await expect(popup.locator('.board-body [data-keep]')).toHaveCount(2);
 
     await press(popup.locator('[data-keep="other"]'));
-    await expect(popup.locator('.board > .ptitle > h1')).toHaveText('Anderen Spielstand löschen?');
+    await expect(popup.locator('.sc-heading')).toHaveText('Anderen Spielstand löschen?');
     await expect(popup.locator('.board-foot [data-act="confirm"]')).toBeVisible();
     await expect(popup.locator('[data-act="back"]')).toBeFocused();
 

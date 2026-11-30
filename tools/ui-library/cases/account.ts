@@ -51,7 +51,7 @@ const conflictPair = {
 let popupRender: () => void = () => {};
 const saveConflictCase: LibraryCase = {
   ...decl('save-conflict'), presentation: 'atom', title: 'Save conflict · choose the save to keep', group: 'Feedback',
-  description: 'The beach-board modal (#1720) shown when the save on this device and the account save differ: the step title in the ribbon, two light save cards with their summaries and a Keep action each (side by side, stacked on a narrow phone), Decide later in the footer, then a confirm step that names the save that is deleted for good. Nothing is merged. Decide later closes it without a choice.',
+  description: 'The beach-board modal (#1720) shown when the save on this device and the account save differ: the ribbon says Konto (fits every language at 320px), the step title heads the body and wraps, two light save cards with their summaries and a Keep action each (side by side, stacked on a narrow phone), Decide later in the footer, then a confirm step that names the save that is deleted for good. Nothing is merged. Decide later closes it without a choice.',
   sources: [{ file: 'src/ui/components/save-conflict.ts', symbol: 'mountSaveConflict', selector: '#save-conflict' }, { file: 'src/ui/components/collection-summary.ts', symbol: 'collectionSummary', selector: '#save-conflict .sc-sum' }, { file: 'src/ui/contracts/account.ts', symbol: 'AccountSaveConflict' }],
   owners: ['save-conflict'],
   obligations: ['When the popup opens (menu only, once per conflict) is decided by the app host, and the deletion itself by the cloud service; the fixture only emits saves.resolve.'],
