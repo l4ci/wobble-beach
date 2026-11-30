@@ -45,7 +45,9 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'snowman', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
   { id: 'ski', items: ['earmuffs', 'skigoggles', 'skisuit'] },
   { id: 'penguin', items: ['penguincostume', 'scarf'] },
-  // #1733: beach set of new permanent items.
+  // #1729: beach sets of new items; permanent, the category "Beach" (#1734) groups them later.
+  { id: 'shark', items: ['sharkhood', 'sharkbody'] },
+  // #1733: the Seagull beach set.
   { id: 'seagull', items: ['seagullhood', 'seagullbody'] },
 ];
 

@@ -38,7 +38,7 @@ export type CosmeticRecord = PartRecord | VariantRecord | BallRecord | ColorReco
  * price, season or sale status (a new or changed record below), and to a cosmetic set's parts or the set discount (#1433);
  * `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
  */
-export const CATALOGUE_VERSION = 6;
+export const CATALOGUE_VERSION = 7;
 
 /** Hair colours shared by hairstyles and moustaches; the tints are `HAIR_TINTS` in `colors.ts`. */
 const HAIR = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
@@ -149,6 +149,8 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'toga', slot: 'body', rarity: 'starfish', release: '0.17.0' },
   { kind: 'part', id: 'beeantennae', slot: 'head-top', rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'beebody', slot: 'body', rarity: 'starfish', release: '0.17.0' },
+  { kind: 'part', id: 'sharkhood', slot: 'head-top', rarity: 'shell', release: '0.23.0' },
+  { kind: 'part', id: 'sharkbody', slot: 'body', rarity: 'starfish', release: '0.23.0' },
   { kind: 'part', id: 'sombrero', slot: 'head-top', variants: ['schwarz'], tints: 'leather', rarity: 'shell', release: '0.17.0' },
   { kind: 'part', id: 'bobblebeanie', slot: 'head-top', variants: ['rot', 'blau', 'gelb'], rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'partyhat', slot: 'head-top', variants: ['blau', 'grün', 'lila'], rarity: 'pebble', release: '0.17.0' },
