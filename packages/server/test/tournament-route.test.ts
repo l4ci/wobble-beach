@@ -105,6 +105,14 @@ describe('local ticket with profiles', () => {
       expect([res.statusCode, res.json()]).toEqual([400, { error: 'unknown-profile' }]);
     }
   });
+
+  it('issues a tournament ticket with Custom rules and keeps them on the stored ticket (#1667: the podium rule reads them)', async () => {
+    const r = await setup(), a = await r.account('lt-custom');
+    const base = request(fixtureOf('tournament-match')), custom = { on: true, speed: 1, sets: 1, points: 10, deuce: false, gravity: 0.55, ball: 1.6, touches: 2 };
+    const issued = await r.post(a, TICKETS, { ...base, rules: { ...base.rules, custom }, bracketId: await r.bracket(a), profiles: ['p1', null] });
+    // The answer is the view of the stored ticket (`ticketView`), so its rules are the ones the registration reads.
+    expect([issued.statusCode, issued.json()]).toMatchObject([201, { mode: 'tournament', rules: { mode: 'tournament', custom } }]);
+  });
 });
 
 describe('tournament podium route', () => {
