@@ -114,6 +114,14 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | beebody | body | 240 | Seestern | ![beebody](../item-images/beebody.png) | – | – |
 | sharkhood | head-top | 130 | Muschel | ![sharkhood](../item-images/sharkhood.png) | – | – |
 | sharkbody | body | 240 | Seestern | ![sharkbody](../item-images/sharkbody.png) | – | – |
+| frogbody | body | 240 | Seestern | ![frogbody](../item-images/frogbody.png) | – | – |
+| pandabody | body | 240 | Seestern | ![pandabody](../item-images/pandabody.png) | – | – |
+| catbody | body | 240 | Seestern | ![catbody](../item-images/catbody.png) | – | – |
+| chickenbody | body | 240 | Seestern | ![chickenbody](../item-images/chickenbody.png) | – | – |
+| crabbody | body | 240 | Seestern | ![crabbody](../item-images/crabbody.png) | – | – |
+| octopusbody | body | 240 | Seestern | ![octopusbody](../item-images/octopusbody.png) | – | – |
+| giraffebody | body | 240 | Seestern | ![giraffebody](../item-images/giraffebody.png) | – | – |
+| lionbody | body | 240 | Seestern | ![lionbody](../item-images/lionbody.png) | – | – |
 | sombrero | head-top | 130 | Muschel | ![sombrero](../item-images/sombrero.png) | schwarz (Muschel, 150) ![sombrero:schwarz](../item-images/sombrero%253Aschwarz.png) | 150 |
 | bobblebeanie | head-top | 60 | Kiesel | ![bobblebeanie](../item-images/bobblebeanie.png) | rot (Kiesel, 60) ![bobblebeanie:rot](../item-images/bobblebeanie%253Arot.png), blau (Kiesel, 60) ![bobblebeanie:blau](../item-images/bobblebeanie%253Ablau.png), gelb (Kiesel, 60) ![bobblebeanie:gelb](../item-images/bobblebeanie%253Agelb.png) | 60 |
 | partyhat | head-top | 60 | Kiesel | ![partyhat](../item-images/partyhat.png) | blau (Kiesel, 60) ![partyhat:blau](../item-images/partyhat%253Ablau.png), grün (Kiesel, 60) ![partyhat:grün](../item-images/partyhat%253Agr%25C3%25BCn.png), lila (Kiesel, 80) ![partyhat:lila](../item-images/partyhat%253Alila.png) | 60, 80 |

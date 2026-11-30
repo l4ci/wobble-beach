@@ -2,6 +2,7 @@ import { COLOR_NAMES } from '../../../src/data/colors';
 import { COLOR_TIER, RARITIES, colorTierOf } from '../../../src/data/rarity';
 import { COSMETICS, recordItemIds } from '../../../src/data/cosmetic-records';
 import { saleCatalogue } from '../../../src/profile/shop';
+import { compareRelease, releaseOf } from '../../../src/data/releases';
 import { describe, expect, it } from 'vitest';
 import { BALL_ITEMS } from '../../../src/data/balls';
 import { COLOR_ITEMS, FREE_ITEMS, ITEMS } from '../../../src/data/items';
@@ -62,9 +63,9 @@ describe('rarity economy', () => {
     }
   });
 
-  it('keeps all 600 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
+  it('keeps all 608 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
     const sold = saleCatalogue();
-    expect(sold).toHaveLength(600);
+    expect(sold).toHaveLength(608);
     const prices = sold.map(i => i.price);
     expect(Math.min(...prices)).toBe(20);
     expect(Math.max(...prices)).toBe(1000);
@@ -76,7 +77,9 @@ describe('rarity economy', () => {
       expect(item.price, item.id).toBeGreaterThanOrEqual(band.min);
       expect(item.price, item.id).toBeLessThanOrEqual(band.max);
     }
-    const total = prices.reduce((n, p) => n + p, 0);
+    // The budget is that of the catalogue #1579 repriced (release 0.19.0); items released later add to the shop, not to it.
+    const repriced = sold.filter(i => { const r = releaseOf(i); return r === undefined || compareRelease(r, '0.19.0') <= 0; });
+    const total = repriced.reduce((n, i) => n + i.price, 0);
     expect(total).toBeGreaterThanOrEqual(68_481);
     expect(total).toBeLessThanOrEqual(83_699);
     expect(['roundeyes:blau', 'cap', 'roundeyes:lila', 'cap:lila', 'plain', 'goldchain:roségold', 'spacesuit', 'color:Lila', 'color:Gold']
