@@ -5,7 +5,7 @@ import { VISIT_MODES, type VisitMode } from '@wobble/shared';
 import { textKey, type TextKey } from '../i18n';
 import { RARITIES, type Rarity } from '../data/rarity';
 import { SEASON_IDS, type SeasonId } from '../config/sky';
-import { ITEMS } from '../data/items';
+import { ITEMS, ITEM_SLOT_ORDER } from '../data/items';
 import { BALL_IDS, type BallId } from '../data/balls';
 import { COSMETIC_SETS, SET_CATEGORIES, type SetCategory } from '../data/cosmetic-sets';
 import { DIFF } from '../config/difficulty';
@@ -13,8 +13,7 @@ import { CUSTOM_CHOICES } from '../config/rules';
 import type { FxFlags } from '../config/types';
 import type { QuestParams, QuestTypeId } from '../config/quests';
 import { QUEST_CATALOGUE, QUEST_MODIFIERS, questDefinition } from '../profile/quest-catalogue';
-import { CATEGORY_TABS } from './cosmetic-tiles';
-import type { CosmeticCategory } from '../profile/categories';
+import { categoryOfSlot, type CosmeticCategory } from '../profile/categories';
 
 export const rarityKey = (r: Rarity): TextKey => `rarity.${r}`;
 export const seasonKey = (s: SeasonId): TextKey => `screens.shop.season.${s}`;
@@ -85,13 +84,13 @@ const family = <V extends string | number>(name: string, values: () => readonly 
   ({ name, keys: () => values().map(v => [String(v), key(v)] as const) });
 const unique = <V>(vs: readonly V[]): V[] => [...new Set(vs)];
 
-/** Every family with the values its call sites pass. Values are read lazily: this module and `cosmetic-tiles` import each other. */
+/** Every family with the values its call sites pass. Keep these data reads independent of drawing modules. */
 export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   family('rarity', () => Object.keys(RARITIES) as Rarity[], rarityKey),
   family('season', () => SEASON_IDS, seasonKey),
   family('cosmeticSet', () => COSMETIC_SETS.map(s => s.id), cosmeticSetKey),
   family('setCategory', () => SET_CATEGORIES, setCategoryKey),
-  family('inventoryCategory', () => CATEGORY_TABS.map(c => c.slot), inventoryCategoryKey),
+  family('inventoryCategory', () => unique(['color', 'ball', ...ITEM_SLOT_ORDER.map(categoryOfSlot)] as const), inventoryCategoryKey),
   family('headShape', () => ['bumps', 'plain'] as const, headShapeKey),
   // `bumps` (the free default head shape) has no item name yet and shows its id in `itemLabel`; copy is a follow-up of #1251.
   family('itemPart', () => unique(ITEMS.map(i => i.part)).filter(p => !ITEM_NAME_PENDING.has(p)), itemPartKey),
