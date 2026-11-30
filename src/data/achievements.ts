@@ -1,8 +1,7 @@
 import type { ACHIEVEMENT_ICON_IDS } from '../config/icon-ids';
 import type { ProfileStats } from '../config/types';
 import { t, type TextKey } from '../i18n';
-import { ACH_TIERS, type AchievementTiers } from './achievement-tiers';
-import { COSMETIC_SETS } from './cosmetic-sets';
+import { ACH_TIERS, SETS_ACHIEVEMENT_TOTAL, type AchievementTiers } from './achievement-tiers';
 export type { ProfileStats };
 export { ownedCounts, setTiers, type OwnedCounts } from './achievement-tiers';
 
@@ -63,8 +62,8 @@ export const ACH: readonly AchievementDef[] = [
   def('onlinewins', 'achievement:globe'),
   def('goldearned', 'achievement:coin'),
   def('wardrobe', 'achievement:hat'),
-  // Titles: t0 the first set, t1 five sets, t2 all sets (the last step, whatever its count).
-  def('sets', 'achievement:hat', { titleOf: n => n === COSMETIC_SETS.length ? 2 : n === 1 ? 0 : 1 }),
+  // Titles: t0 the first set, t1 five sets, t2 the last step (`SETS_ACHIEVEMENT_TOTAL`).
+  def('sets', 'achievement:hat', { titleOf: n => n === SETS_ACHIEVEMENT_TOTAL ? 2 : n === 1 ? 0 : 1 }),
   def('invites', 'achievement:people'),
   def('rematch', 'achievement:cycle'),
   def('houserules', 'achievement:scroll'),
