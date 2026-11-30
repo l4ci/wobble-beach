@@ -13,7 +13,7 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 const openPopup = (): void => { el('popup-host').hidden = false; if (el('popup').hidden) el('popup-opener').click(); };
 
 export const modalPopupCases: LibraryCase[] = [{
-  ...decl('modal-popup'), title: 'Modal popup · open, closed, focus return', group: 'Feedback', owners: ['global'],
+  ...decl('modal-popup'), title: 'Modal popup · open, closed, focus return', group: 'Screens', owners: ['global'],
   description: 'The one popup module behind the rules popup and the weekly event popup, on a bare screen: the rest of the screen is inert while it is open, the close button takes the focus, Tab wraps, arrows move inside, and the close button, the backdrop, Escape and Back close it and give the focus back to the opener. Leaving the screen closes it without moving the focus.',
   sources: [{ file: 'src/ui/components/modal-popup.ts', symbol: 'mountModalPopup', selector: '#popup' }],
   capabilities: 'Real popup module, menu keyboard and Back step; placeholder content.',
