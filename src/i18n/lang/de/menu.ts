@@ -96,7 +96,7 @@ export const deMenu = {
   'menu.setup.gravity': 'Schwerkraft',
   'menu.setup.ballSize': 'Ballgröße',
   'menu.setup.touches': 'Berührungen',
-  'menu.setup.net': "Netzhöhe", 'menu.setup.bounce': "Sprungkraft Ball", 'menu.setup.wobble': "Wobble-Größe",
+  'menu.setup.net': "Netzhöhe", 'menu.setup.bounce': "Abprall", 'menu.setup.wobble': "Wobblegröße",
   'menu.setup.bot': 'Bot',
   'menu.setup.players': 'Spieler',
   'menu.setup.colors': 'Farben',

@@ -486,7 +486,7 @@ const PILL_RULES: Record<'none' | 'turbo' | 'best-of' | 'custom', RuleInputs> = 
 };
 const rulePillsCase: LibraryCase = {
   ...decl('rule-pills'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Rule pills · changed rules and the tournament rule line', group: 'Controls',
-  description: 'Display-only pills (24 px, no control) for the rules that differ from the default: none for the default rules, Turbo, Best of 5, and every custom rule changed at once. A rule with a menu drawing carries it. The tournament rule line (#1667) shows all seven Custom rules and marks the changed ones: all Standard, two changed, and every rule changed in German at a phone board width.',
+  description: 'Display-only pills (24 px, no control) for the rules that differ from the default: none for the default rules, Turbo, Best of 5, and every custom rule changed at once. A rule with a menu drawing carries it. The tournament rule line (#1667) shows all seven base Custom rules (net height, bounce and wobble size join only when changed) and marks the changed ones: all Standard, two changed, and every rule changed in German at a phone board width.',
   sources: [{ file: 'src/ui/components/rule-pills.ts', symbol: 'ruleChanges / customRulePills / rulePills', selector: '.rule-pills .pill' }], owners: ['rule-pills'],
   obligations: ['The pills sit on the online status board; their place there is the online-status-phases case (found). The tournament line sits on the tournament setup (rules-custom) and the bracket (custom-rules).'],
   capabilities: 'Production ruleChanges(), customRulePills() and rulePills() over each rule set; the caption above each row names the fixture.',
@@ -512,7 +512,7 @@ const rulePillsCase: LibraryCase = {
       box.append(caption, row); root.append(box);
     };
     for (const [name, rules] of Object.entries(PILL_RULES)) cell(name, rulePills(ruleChanges(rules)));
-    // The tournament rule line (#1667): all seven Custom rules, changed ones marked; German at the 320 px phone's board width.
+    // The tournament rule line (#1667): all seven base Custom rules (net height, bounce and wobble size join only when changed), changed ones marked; German at the 320 px phone's board width.
     cell('all-standard', rulePills(customRulePills(CUSTOM_DEFAULT)));
     cell('some-changed', rulePills(customRulePills({ ...CUSTOM_DEFAULT, on: true, points: 21, gravity: 0.55 })));
     const lang = getLang();

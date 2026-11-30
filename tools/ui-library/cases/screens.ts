@@ -422,7 +422,7 @@ const tournamentCases: LibraryCase[] = [{
   mount: tourSetup,
 }, {
   ...decl('tournament-rules-popup'), title: 'Tournament setup · Custom rules popup', group: 'Screens',
-  description: `"Change rules" under the pill line opens a popup with the seven rule controls of the solo setup (one implementation, custom-rule-controls.ts). A pick shows at once in the pill line; below 15 points the setup says the run pays no tournament prize. The popup traps focus, closes on Escape, the X or a tap on the dim, and gives the focus back to "Change rules". ${FIXTURE_NOTE}`,
+  description: `"Change rules" under the pill line opens a popup with the ten rule controls of the solo setup (one implementation, custom-rule-controls.ts). A pick shows at once in the pill line; below 15 points the setup says the run pays no tournament prize. The popup traps focus, closes on Escape, the X or a tap on the dim, and gives the focus back to "Change rules". ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / openRules', '#m-tour > #t-rules-pop'), { file: 'src/ui/components/custom-rule-controls.ts', symbol: 'customRuleRowsHtml / renderCustomRuleControls', selector: '#t-rules-pop .sect' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'rulePills', selector: '#t-pills' }],
   owners: ['m-tour'], obligations: [], capabilities: 'Real tournament-setup factory and rule controls; the rule set lives in the fixture session.',
   expectations: [

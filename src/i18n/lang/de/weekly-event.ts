@@ -7,7 +7,7 @@ export const deWeeklyEvent = {
   'event.remainingDays': 'Noch {days} {days|Tag|Tage} und {hours} {hours|Stunde|Stunden}', 'event.remainingHours': 'Noch {hours} {hours|Stunde|Stunden} und {minutes} {minutes|Minute|Minuten}', 'event.remainingMinutes': 'Noch {minutes} {minutes|Minute|Minuten}',
   'event.bannerDays': '{days} {days|Tag|Tage}', 'event.bannerHours': '{hours} Std.', 'event.bannerMinutes': '{minutes} Min.',
   'event.gravity': 'Schwerkraft: {value}×', 'event.ball': 'Ballgröße: {value}×', 'event.speed': 'Tempo: {value}×',
-  'event.net': "Netzhöhe: {value}×", 'event.bounce': "Sprungkraft Ball: {value}×", 'event.blob': "Wobble-Größe: {value}×",
+  'event.net': "Netzhöhe: {value}×", 'event.bounce': "Abprall: {value}×", 'event.blob': "Wobblegröße: {value}×",
   'event.format': '1 Satz bis 15 · 2 Punkte Vorsprung · höchstens 3 Kontakte',
   'event.reset': 'Wechsel Montag 00:00 UTC: {utc} UTC (Ortszeit: {local})',
   'event.difficulty': 'Bot-Schwierigkeit', 'event.bot': 'Gegen Bot spielen', 'event.quick': 'Online suchen', 'event.host': 'Raum erstellen', 'event.retry': 'Online erneut prüfen',
