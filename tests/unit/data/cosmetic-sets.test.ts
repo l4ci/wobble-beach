@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { COSMETIC_SETS, completeSets, cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { itemById } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 
 it('every set part is a catalog item, no level reward, and no two parts share a slot', () => {
   for (const set of COSMETIC_SETS) {
@@ -59,7 +60,7 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
 };
 
 it('ships the confirmed sets of #1686 after Santa and Elf', () => {
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...Object.keys(CONFIRMED)]);
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...Object.keys(CONFIRMED), 'shark']);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
 
@@ -73,4 +74,12 @@ it('a set holds seasonal parts of one season only, so a set is permanent or of o
   for (const set of COSMETIC_SETS) expect(seasonOf(set).length, set.id).toBeLessThanOrEqual(1);
   const seasonal = Object.fromEntries(COSMETIC_SETS.filter(s => seasonOf(s).length).map(s => [s.id, seasonOf(s)[0]]));
   expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', ski: 'winter' });
+});
+
+// #1729: the Shark beach set, two new items. Beach sets stay permanent (maintainer, #1734); each part sells alone too.
+it('ships the permanent Shark set of a new hood and a new finned body', () => {
+  expect(cosmeticSetById('shark')?.items).toEqual(['sharkhood', 'sharkbody']);
+  expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
+  expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
+  expect(['sharkhood', 'sharkbody'].map(id => priceOf(id))).toEqual([130, 240]);
 });
