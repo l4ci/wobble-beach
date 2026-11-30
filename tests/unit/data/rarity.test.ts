@@ -62,9 +62,9 @@ describe('rarity economy', () => {
     }
   });
 
-  it('keeps all 601 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
+  it('keeps all 603 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
     const sold = saleCatalogue();
-    expect(sold).toHaveLength(601);
+    expect(sold).toHaveLength(603);
     const prices = sold.map(i => i.price);
     expect(Math.min(...prices)).toBe(20);
     expect(Math.max(...prices)).toBe(1000);
