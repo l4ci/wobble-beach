@@ -297,6 +297,7 @@ tournament-abort-confirm composition
 tournament-conflict composition
 tournament-double composition
 tournament-finished composition
+tournament-rules-popup composition
 tournament-running composition
 tournament-setup composition
 wardrobe-categories composition

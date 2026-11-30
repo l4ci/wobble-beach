@@ -63,7 +63,9 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
         if (cur.tagName !== 'A') kbRefocus(v.id);   // Buttons: nativ; Links folgen nativ, ohne Refocus
         return;
       }
-      const p = primaryOf(v); if (p && !(p as HTMLButtonElement).disabled) { e.preventDefault(); p.click(); kbRefocus(); }
+      // Like the pad's confirm: only a primary the focus could reach. An open modal dialog keeps the screen's primary out of
+      // that list, so Enter with the focus on the page body never starts what sits behind it (`inert` does not stop click()).
+      const p = primaryOf(v); if (p && items.includes(p)) { e.preventDefault(); p.click(); kbRefocus(); }
       return;
     }
     if (e.code === 'Space') { if (cur) return; e.preventDefault(); return; }   // Leertaste ohne Fokus: nichts (kein Spielstart)

@@ -1,18 +1,17 @@
-import { dropdown, type DropdownOption } from '../components/dropdown';
+import { dropdown } from '../components/dropdown';
 import { ruleLabel } from '../components/rule-icons';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { DIFF } from '../../config/difficulty';
-import { DEUCE_MARGIN } from '../../config/constants';
-import { CUSTOM_CHOICES as CC } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
 import { accessibleParticipantLabel, participantLabel, participantLines, type Participant, type ParticipantLines } from '../../profile/participant-label';
 import { setupConflict, setupSides, setupView } from './match-setup-model';
 import { $, esc } from '../dom';
-import { chips, type ChipOption } from '../components/chips';
+import { chips } from '../components/chips';
+import { customRuleRowsHtml, LOCK_MARK, renderCustomRuleControls } from '../components/custom-rule-controls';
 import { ownedColors } from '../../profile/colors';
 import { colorOptions } from '../components/color-options';
 import { deviceOptions } from '../components/device-options';
@@ -26,31 +25,20 @@ import { icon } from '../components/icon';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { insertCard, type ScreenHandle } from './types';
 
-const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly (string | Pick<ChipOption<unknown>, 'label' | 'icon'>)[]) => {
-  if (values.length !== labels.length) throw new Error(`labeled: ${values.length} Werte, ${labels.length} Beschriftungen`);
-  return values.map((value, i) => {
-    const label = labels[i];
-    return { value, ...(typeof label === 'string' ? { label } : label) };
-  });
-};
-
-/** The rule rows of the "Game" section: row id, control id, label key; custom rows show only in custom mode. Locked from the pause, each label carries the lock mark. */
-const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKey, custom?: true])[] = [
-  ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'],
-  ['r-cu-speed', 'cu-speed', 'menu.setup.speed', true], ['r-cu-sets', 'cu-sets', 'menu.setup.sets', true], ['r-cu-points', 'cu-points', 'menu.setup.points', true],
-  ['r-cu-deuce', 'cu-deuce', 'menu.setup.lead', true], ['r-cu-grav', 'cu-grav', 'menu.setup.gravity', true], ['r-cu-ball', 'cu-ball', 'menu.setup.ballSize', true],
-  ['r-cu-touch', 'cu-touch', 'menu.setup.touches', true], ['r-diff', 'c-diff', 'menu.setup.bot'],
+/** The chip rows of the "Game" section: row id, chips id, label key. The seven Custom rows (`custom-rule-controls`, prefix `cu-`) sit between Tempo and the bot level and replace Sets and Tempo in custom mode. Locked, each label carries the lock mark. */
+const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKey])[] = [
+  ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'], ['r-diff', 'c-diff', 'menu.setup.bot'],
 ];
 const rowLabelId = (row: string): string => 'l-' + row.slice(2);
+const gameRow = ([row, chipsId]: (typeof GAME_ROWS)[number]): string => `<div class="row" id="${row}"><span class="rl" id="${rowLabelId(row)}"></span><span class="chips" id="${chipsId}"></span></div>`;
 const mark = (id: 'mark:warning', cls = 'ic'): string => `<span class="${cls}" aria-hidden="true">${icon(id, marks)}</span>`;
-const LOCK = `<span class="lockmark" aria-hidden="true">${icon('mark:lock', marks)}</span>`;
 
 const HTML = `<div id="m-step2" class="cv" hidden>
     <div class="vsbar" id="m-vs"></div>
     <div class="sect" id="m-game">
       <div class="label" data-i18n="menu.setup.game"></div>
       <p class="hint" id="m-locked-hint" hidden></p>
-      ${GAME_ROWS.map(([row, chipsId, , custom]) => `<div class="row${custom ? ' cu' : ''}" id="${row}"><span class="rl" id="${rowLabelId(row)}"></span><span class="${custom && chipsId !== 'cu-deuce' ? 'ddhost' : 'chips'}" id="${chipsId}"></span></div>`).join('\n      ')}
+      ${[...GAME_ROWS.slice(0, 3).map(gameRow), customRuleRowsHtml('cu-'), gameRow(GAME_ROWS[3])].join('\n      ')}
     </div>
     <div class="sect" id="m-names">
       <div class="label" data-i18n="menu.setup.players"></div>
@@ -110,8 +98,10 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
       mode: s.mode, level: s.level, bracket: tn, botName: side => ctx.query.botName(side), playerNames: [s.playerNames[0], s.playerNames[1]],
       profile: s.profile, profileAt: i => ctx.query.profileAt(i), profileById: ref => ctx.query.profileById(ref), xp: id => s.stats[id]?.xp ?? 0,
     });
+    // A bracket match of a Custom run plays by the run's copy of the rules (#1667): the setup shows that copy, locked, never Sets and Tempo from the settings.
+    const runRules = tn && s.tour.rules.on ? s.tour.rules : null;
     const view = setupView({
-      mode: s.mode, twoHumans: two, bracketMatch: !!tn, customOn: s.custom.on, profile: s.profile,
+      mode: s.mode, twoHumans: two, bracketMatch: !!tn, customOn: s.custom.on, runCustom: !!runRules, profile: s.profile,
       paused: locked, purist: s.purist, sides: [side0, side1],
       colors: tn ? ['', ''] : [ctx.query.blobColor(0), ctx.query.blobColor(1)],
       bracketColors: tn ? [COLORS[tn.a.color][0], COLORS[tn.b.color][0]] : null,
@@ -126,7 +116,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     const plate = (l: ParticipantLines, color: string, label: string): string => `<span class="pl"${label}><i class="dot" style="background:${color}"></i><span class="pn"><span class="pname">${participantMarkHtml(l.mark)}<b>${esc(l.name)}</b></span>${l.detail ? `<small>${esc(l.detail)}</small>` : ''}</span></span>`;
     $('m-vs').innerHTML = `${plate(participantLines(side0, policy), c0, aria0)}<span class="vsx" aria-hidden="true">vs</span>${plate(participantLines(side1, policy), c1, aria1)}`;
     if (!el.hidden) $('m-title').textContent = t(view.headerKey);
-    for (const [row, , key] of GAME_ROWS) $(rowLabelId(row)).innerHTML = esc(t(key)) + (locked ? LOCK : '');
+    const rulesLocked = locked || !!runRules;
+    for (const [row, , key] of GAME_ROWS) $(rowLabelId(row)).innerHTML = esc(t(key)) + (locked || (rulesLocked && row === 'r-rules') ? LOCK_MARK : '');
     $('m-locked-hint').hidden = !locked;
     $('m-locked-hint').textContent = locked ? t('menu.setup.lockedHint') : '';
     $('m-play').textContent = t(view.playKey);
@@ -134,25 +125,14 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     const backKey = ctx.query.phase === 'paused' ? 'menu.setup.backToPause' : 'menu.back';
     $('m-back').setAttribute('data-i18n', backKey);
     $('m-back').textContent = t(backKey);
-    // Eigener Modus (Lokal Coop und Bot)
-    const custom = s.custom;
+    // Eigener Modus (Lokal Coop und Bot); im Turnier-Match die Regeln des Laufs, gesperrt
+    const custom = s.custom, rules = runRules ?? custom;
     $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';
-    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], custom.on, v => custom.on = v, locked);
+    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], rules.on, v => custom.on = v, rulesLocked);
     const cuOn = layout.customRows;
     document.querySelectorAll<HTMLElement>('#m-step2 .row.cu').forEach(r => r.style.display = cuOn ? '' : 'none');
     $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';
-    const ruleDropdown = (id: string, options: readonly DropdownOption<number>[], value: number, set: (v: number) => void): void => {
-      dropdown($(id), options, value, set, { labelledBy: 'l-' + id, disabled: locked });
-    };
-    if (cuOn) {
-      ruleDropdown('cu-speed', labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), custom.speed, v => custom.speed = v);
-      ruleDropdown('cu-sets', labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), custom.sets, v => custom.sets = v);
-      ruleDropdown('cu-points', CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), custom.points, v => custom.points = v);
-      chips($('cu-deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), custom.deuce, v => custom.deuce = v, locked);
-      ruleDropdown('cu-grav', labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), custom.gravity, v => custom.gravity = v);
-      ruleDropdown('cu-ball', labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), custom.ball, v => custom.ball = v);
-      ruleDropdown('cu-touch', labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => custom.touches = v);
-    }
+    if (cuOn) renderCustomRuleControls('cu-', rules, rulesLocked);
     chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v, locked);
     chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
     $('r-diff').style.display = layout.botLevel ? '' : 'none';
