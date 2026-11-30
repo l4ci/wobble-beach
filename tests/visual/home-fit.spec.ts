@@ -131,13 +131,18 @@ for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 
       const c = document.querySelector('#c')!.getBoundingClientRect(), v = window.__wbDebug!.sceneView();
       const box = (selector: string) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return { top: r.top - c.top, bottom: r.bottom - c.top }; };
       // World geometry of HOME_FIGURE (src/game/camera.ts): ground y 500, 158 above with headwear, 12 below for the shadow.
-      return { top: v.oy + 342 * v.s, ground: v.oy + 512 * v.s, brand: box('#m-brand .menu-brand').bottom, quick: box('#m-step1 .home-quick').top };
+      const ink = document.createRange(); ink.selectNodeContents(document.querySelector('#m-brand .menu-subtitle')!);
+      return { top: v.oy + 342 * v.s, ground: v.oy + 512 * v.s, brand: box('#m-brand .menu-brand').bottom, tagline: ink.getBoundingClientRect().bottom - c.top, quick: box('#m-step1 .home-quick').top };
     });
     await expect.poll(async () => { const f = await figure(); return Math.round(f.ground - (f.quick - 8)); }, { message: 'camera settles with the ground line on the stage bottom' }).toBe(0);
     const f = await figure();
+    console.log('HOME #1739', name, JSON.stringify(f));
     expect(f.ground, 'the wobble stands clear of the quick-play row').toBeLessThanOrEqual(f.quick);
-    // The stage keeps at least 80 px (menu-scene-layout); where the brand leaves less (640x360) the shrunk wobble reaches into the tagline.
-    expect(f.top, 'the wobble stays below the brand').toBeGreaterThanOrEqual(Math.min(f.brand, f.quick - 8 - 80) - 0.5);
+    // The stage runs from 4 px below the brand to 8 px above the quick-play row with an 80 px floor (menu-scene-layout);
+    // the brand leaves it that much at every size, also on phones in landscape below 701 px width (#1739).
+    expect(f.quick - 8 - (f.brand + 4), 'the brand leaves the stage its 80 px floor').toBeGreaterThanOrEqual(80);
+    expect(f.tagline, 'the wobble stays below the tagline').toBeLessThanOrEqual(f.top);
+    expect(f.top, 'the wobble stays below the brand').toBeGreaterThanOrEqual(f.brand);
   });
 }
 
@@ -213,27 +218,3 @@ test('home reversed history: Online, event, Bot share visual and Tab order @desk
     await expect(page.locator(selector)).toBeFocused();
   }
 });
-
-/**
- * #1739: on low landscape screens the brand leaves the stage enough room for the whole wobble. 640x360 is narrower than 701 px,
- * where the narrow-screen brand rules once won over the short-screen ones; 871x553 is the Duo browser with its 34 px bottom inset.
- * The wobble itself against tagline and quick-play row is measured with the anchored home camera (#1687).
- */
-for (const { name, width, height, inset } of [{ name: '640x360', width: 640, height: 360, inset: 0 }, { name: '844x390', width: 844, height: 390, inset: 0 }, { name: 'Duo 871x553', width: 871, height: 553, inset: 34 }]) {
-  test(`home ${name}: the brand leaves the stage room for the wobble @desktop`, async ({ page, browserName }) => {
-    if (inset && browserName === 'chromium') {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: inset, left: 0 } });
-    }
-    await openHome(page, width, height);
-    const f = await page.evaluate(() => {
-      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-      const ink = document.createRange(); ink.selectNodeContents(document.querySelector('#m-brand .menu-subtitle')!);
-      return { brand: box('#m-brand .menu-brand').bottom, tagline: ink.getBoundingClientRect().bottom, quick: box('#m-step1 .home-quick').top };
-    });
-    console.log('HOME #1739', name, JSON.stringify(f));
-    // The stage runs from 4 px below the brand to 8 px above the quick-play row and keeps an 80 px floor (menu-scene-layout): the brand must leave it.
-    expect(f.quick - 8 - (f.brand + 4), 'the brand leaves the stage its 80 px floor').toBeGreaterThanOrEqual(80);
-    expect(f.tagline, 'the tagline ends inside the brand box').toBeLessThanOrEqual(f.brand);
-  });
-}
