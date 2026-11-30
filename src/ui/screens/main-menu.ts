@@ -229,6 +229,12 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   // Keep the message identity for this mounted page, including language/settings rerenders.
   const taglines = MAIN_TAGLINES;
   $('m-main-tagline').dataset.i18n = taglines[Math.floor(Math.random() * taglines.length)];
+  // The entries fly in under a held pointer: without capture the release lands beside the moved entry and the click on their
+  // common ancestor, so the pressed entry never opens (#1750). Only during the entrance; later a release off the entry still cancels.
+  el.addEventListener('pointerdown', e => {
+    const entry = (e.target as Element).closest('button');
+    if (entry?.closest('.fly')?.getAnimations().some(a => a.playState !== 'finished')) entry.setPointerCapture(e.pointerId);
+  });
   function openPlay(): void { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); }
   $('m-playbig').addEventListener('click', openPlay);
   // The weekly event chip opens the play screen with the event details popup (#1115).

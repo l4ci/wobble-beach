@@ -54,4 +54,4 @@
   #t-abort-box > p{flex:1 1 100%;margin:0;font:600 13px/1.35 Fredoka,system-ui,sans-serif;color:var(--danger-text)}
   #t-abort-cancel{margin-right:auto}
   .board-foot-start:has(> #t-abort-box:not([hidden])){padding-right:var(--space-6)}
-  #menu .actions .primary{color:#1a1a1a}
+  #menu .actions:not(.item-bar) .primary{color:#1a1a1a}

@@ -20,7 +20,7 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the entry eye at version 9 (the animal sets, #1727; 7 and 8 are the Surfer and Seagull sets in flight) and refuses a version-6 quote', () => {
+  it('quotes the entry eye at version 9 (the animal sets, #1727; 7 is the Surfer set, 8 the Seagull set in flight) and refuses a version-6 quote', () => {
     expect(CATALOGUE_VERSION).toBe(9);
     expect(quote('roundeyes:blau', 9)).toEqual({ kind: 'ok', price: 20, season: undefined });
     expect(quote('roundeyes:blau', 6)).toEqual({ kind: 'stale', version: 9 });
@@ -28,6 +28,8 @@ describe('server sale catalogue', () => {
     // A client still on version 6 has no Frog card and no frog body; a quote from version 6 is refused, not booked.
     expect(quoteSet('frog', [], 6)).toEqual({ kind: 'stale', version: 9 });
     expect(quoteSet('frog', [], 9)).toMatchObject({ kind: 'ok', missing: ['froghood', 'frogbody'], seasons: [] });
+    expect(quoteSet('surfer', [], 9)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
+    expect(quoteSet('shark', [], 9)).toMatchObject({ kind: 'ok', missing: ['sharkhood', 'sharkbody'], seasons: [] });
   });
 
   it('quotes nothing the shop does not sell: free items, level rewards, unknown ids', () => {

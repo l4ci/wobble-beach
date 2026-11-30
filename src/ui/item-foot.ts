@@ -31,7 +31,7 @@ export interface ItemFootView {
   id: string;
   /** Item name with its rarity badge. */
   nameHtml: string;
-  /** Empty for an owned item: only the shop and an unowned trial item carry a price. */
+  /** The price, or "Owned" for an owned item (#1683): the line names the owned state in every screen. */
   priceText: string;
   priceShort: boolean;
   action: FootAction;
@@ -48,7 +48,7 @@ export function itemFootView(i: ItemFootInput): ItemFootView {
   const season = i.season && i.status.kind !== 'season' && !owned ? t(seasonKey(i.season)) : '';
   return {
     id: i.id, nameHtml: cosmeticNameHtml(itemLabel(i.id), i.id, 'foot'),
-    priceText: owned ? '' : season ? `${price} · ${season}` : price,
+    priceText: owned ? t('screens.shop.owned') : season ? `${price} · ${season}` : price,
     priceShort: i.status.kind === 'short', action: i.action,
     label: i.action === 'equip' ? t('screens.inv.equip') : i.action === 'equipped' ? t('screens.inv.equipped') : b.label,
     disabled: i.action === 'equipped' || i.action === 'blocked' || (i.action === 'buy' && b.disabled),
@@ -56,7 +56,43 @@ export function itemFootView(i: ItemFootInput): ItemFootView {
 }
 
 /** Name line shared by both screens; `ids` lets the wardrobe keep its element ids. */
-export function itemFootLineHtml(v: ItemFootView, ids: { name?: string; price?: string } = {}): string {
+export function itemFootLineHtml(v: Pick<ItemFootView, 'nameHtml' | 'priceText' | 'priceShort'>, ids: { name?: string; price?: string } = {}): string {
   const id = (key: string | undefined) => key ? ` id="${key}"` : '';
   return `<span class="item-foot-name"${id(ids.name)}>${v.nameHtml}</span><span class="shop-price${v.priceShort ? ' short' : ''} item-foot-price"${id(ids.price)}>${esc(v.priceText)}</span>`;
+}
+
+/** Element ids of one screen's selected-item bar; the screens keep the ids their tests and focus code already use. */
+export interface ItemBarIds { strip: string; row?: string; line?: string; name?: string; price?: string; buy: string; cancel?: string }
+/** What the bar shows: the colour swatches (null: no strip), the name line, the primary button and, in the wardrobe, Cancel. */
+export interface ItemBarView {
+  strip: string | null;
+  line: Pick<ItemFootView, 'nameHtml' | 'priceText' | 'priceShort'>;
+  /** `data` becomes the button's `data-*` attributes (kebab-case keys), e.g. `{ buy: id }` → `data-buy`. */
+  button: { label: string; disabled: boolean; data: Readonly<Record<string, string>> };
+  /** Undefined: the screen has no Cancel. False keeps its place (#1556), so the primary button does not move. */
+  cancel?: boolean;
+}
+
+const idAttr = (key: string | undefined) => key ? ` id="${key}"` : '';
+/**
+ * The one selected-item bar of shop and wardrobe (#1683): a colour strip, the name line (name, rarity, price or owned state),
+ * the primary button and the wardrobe's Cancel. One markup (this) and one stylesheet (`.item-bar` in profile-credits.css);
+ * the screen's footer element carries the `item-bar` class and takes this as its content.
+ */
+export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
+  const data = Object.entries(v.button.data).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
+  return `<div class="item-bar-strip" role="group" aria-label="${esc(t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>` +
+    `<div class="item-bar-row"${idAttr(ids.row)}><div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>` +
+    `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` +
+    (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)}${v.cancel ? '' : ' style="visibility:hidden"'}>${esc(t('screens.inv.no'))}</button>` : '') + `</div>`;
+}
+
+/** Fills the screen's bar element, or hides it (null). The strip keeps its sideways scroll across renders. */
+export function renderItemBar(bar: HTMLElement, v: ItemBarView | null, ids: ItemBarIds): void {
+  const scroll = bar.querySelector<HTMLElement>(`#${ids.strip}`)?.scrollLeft ?? 0;
+  bar.hidden = !v;
+  bar.innerHTML = v ? itemBarHtml(v, ids) : '';
+  bar.classList.toggle('has-strip', !!v && v.strip !== null);
+  const strip = v?.strip !== null ? bar.querySelector<HTMLElement>(`#${ids.strip}`) : null;
+  if (strip) strip.scrollLeft = scroll;
 }

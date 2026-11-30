@@ -126,6 +126,7 @@ import { ponytail } from './parts/ponytail';
 import { combover } from './parts/combover';
 import { lionmane } from './parts/lionmane';
 import { spikyhair } from './parts/spikyhair';
+import { surferhair } from './parts/surferhair';
 import { eyepatch } from './parts/eyepatch';
 import { noseglasses } from './parts/noseglasses';
 import { clownnose } from './parts/clownnose';
@@ -134,9 +135,11 @@ import { freckles } from './parts/freckles';
 import { snorkel } from './parts/snorkel';
 import { camera } from './parts/camera';
 import { necktie } from './parts/necktie';
+import { shellnecklace } from './parts/shellnecklace';
 import { superherosuit } from './parts/superherosuit';
 import { tracksuit } from './parts/tracksuit';
 import { wetsuit } from './parts/wetsuit';
+import { boardshorts } from './parts/boardshorts';
 import { tailcoat } from './parts/tailcoat';
 import { volleyballjersey } from './parts/volleyballjersey';
 import { glittertophat } from './parts/glittertophat';
@@ -249,6 +252,7 @@ export const PARTS: Record<string, SkinPart> = {
   combover,
   lionmane,
   spikyhair,
+  surferhair,
   eyepatch,
   noseglasses,
   clownnose,
@@ -257,9 +261,11 @@ export const PARTS: Record<string, SkinPart> = {
   snorkel,
   camera,
   necktie,
+  shellnecklace,
   superherosuit,
   tracksuit,
   wetsuit,
+  boardshorts,
   tailcoat,
   volleyballjersey,
   glittertophat,
