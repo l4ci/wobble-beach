@@ -12,8 +12,8 @@ export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; 
 export interface Tile { part: string; slot: ItemSlot | 'ball' | 'color'; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
 /** `clear`: Tipp auf das, was gerade nur probeweise getragen wird. `preview`: ein besessenes Item wird nur angezeigt, getragen wird es erst über Equip (#1237). */
 export type TapTarget = { kind: 'random'; slot: 'ball' | 'color' } | { kind: 'preview'; id: string } | { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number; level?: number } | { kind: 'clear' };
-/** The bottom action row: shown for a trial item or an open variant bar; `bare` drops the name and price the tile and bar already carry. */
-export interface BuyBar { hidden: boolean; bare: boolean; actionId: string | null }
+/** The selected-item bar (#1683): shown for a trial item or an open variant bar; it always names the item (#1682). */
+export interface BuyBar { hidden: boolean; actionId: string | null }
 
 /** A cosmetic set in the wardrobe's Sets tab (#1282): its parts with owned and worn state. `worn`: every owned part is worn. */
 export interface WardrobeSet { id: string; parts: { id: string; owned: boolean; worn: boolean }[]; complete: boolean; worn: boolean }

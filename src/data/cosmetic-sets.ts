@@ -39,14 +39,19 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'nerd', items: ['combover', 'nerdglasses', 'necktie'] },
   { id: 'rapper', items: ['sunglasses', 'goldchain', 'tracksuit'] },
   { id: 'tourist', items: ['camera', 'heartglasses', 'stripedswimsuit'] },
+  // #1728: beach set from new items.
+  { id: 'surfer', items: ['surferhair', 'boardshorts', 'shellnecklace'] },
   { id: 'leprechaun', items: ['leprechaunhat', 'leprechaunsuit'] },
   { id: 'easterbunny', items: ['bunnyears', 'bunnynose', 'eastereggcostume'] },
   { id: 'halloweenghost', items: ['witchhat', 'ghostsheet'] },
   { id: 'snowman', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
   { id: 'ski', items: ['earmuffs', 'skigoggles', 'skisuit'] },
   { id: 'penguin', items: ['penguincostume', 'scarf'] },
-  // #1729, #1732: beach sets of new items; permanent, the category "Beach" (#1734) groups them later.
+  // #1729: beach sets of new items; permanent, the category "Beach" (#1734) groups them later.
   { id: 'shark', items: ['sharkhood', 'sharkbody'] },
+  // #1733: the Seagull beach set.
+  { id: 'seagull', items: ['seagullhood', 'seagullbody'] },
+  // #1732: the Sandcastle beach set.
   { id: 'sandcastle', items: ['sandcastlehat', 'bucketspadebelt'] },
 ];
 

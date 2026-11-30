@@ -3,7 +3,7 @@ import { openVerifiedFrame } from './verified-frame';
 
 // Supported browsers (#1657, #1659): the menu card needs :has() (base.css `#menu:has(.cv:not([hidden])) .cardwrap`), so
 // the game runs in Chromium 105+, Safari 15.4+ and Firefox 121+. Of these, Chromium 105-116 and Safari 15.4-15.6 have no
-// subgrid. The lobby rule grid and the seasonal wardrobe footer use subgrid, with a fallback under
+// subgrid. The lobby rule grid and the selected-item bar with colours (shop and wardrobe) use subgrid, with a fallback under
 // `@supports not (grid-template-columns:subgrid)`. Playwright ships only current engines, so these specs rewrite the page's
 // CSSOM to act as such a browser: every `grid-template-*: subgrid` declaration is dropped as invalid and the fallback
 // block applies. Without :has() the menu card stays hidden, which the last spec pins.
@@ -72,17 +72,22 @@ for (const locale of ['de', 'en', 'fr']) for (const viewport of ['1280x800', '32
   });
 }
 
-for (const state of ['seasonal-386x534', 'seasonal-382x678']) {
-  test(`wardrobe: without subgrid the seasonal footer with colours keeps its layout (${state})`, async ({ page }) => {
-    await openVerifiedFrame(page, 'wardrobe-foot-line', state);
-    const foot = page.locator('.inv-foot');
+// #1683: every bar with the colour strip (wardrobe and shop share it) lays out its caption, strip and buttons on the subgrid.
+for (const [id, state, root, strip] of [
+  ['wardrobe-foot-line', 'seasonal-386x534', '.inv-foot', '#inv-vbar'], ['wardrobe-foot-line', 'seasonal-382x678', '.inv-foot', '#inv-vbar'],
+  ['wardrobe-foot-line', 'owned-386x534', '.inv-foot', '#inv-vbar'], ['item-bar', 'shop-part-colours-buyable', '#shop-foot', '#shop-colors'],
+] as const) {
+  test(`${id}: without subgrid the footer with colours keeps its layout (${state})`, async ({ page }) => {
+    if (id === 'item-bar') await page.setViewportSize({ width: 386, height: 534 });
+    await openVerifiedFrame(page, id, state);
+    const foot = page.locator(root);
     const modern = await boxes(foot);
     expect(await actWithout(page.locator('html'), 'subgrid')).toBeGreaterThan(0);
     const without = await boxes(foot);
-    // #inv-buybar has no box of its own without subgrid; every element it holds keeps its place.
-    const bar = Object.keys(modern).find(k => k.includes('#inv-buybar'))!;
+    // The bar's row has no box of its own without subgrid; every element it holds keeps its place.
+    const bar = Object.keys(modern).find(k => k.includes('.item-bar-row'))!;
     expect(without).toEqual(Object.fromEntries(Object.entries(modern).filter(([k]) => k !== bar)));
-    const sw = await page.locator('#inv-vbar .inv-sw').first().evaluate(el => {
+    const sw = await page.locator(`${strip} .inv-sw`).first().evaluate(el => {
       const r = el.getBoundingClientRect();
       return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.inv-sw') === el;
     });

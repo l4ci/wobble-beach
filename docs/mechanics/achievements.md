@@ -78,7 +78,7 @@ Der Umkleide-Erfolg zählt nur dauerhaft verfügbare Kosmetik ohne Starter-Items
 | Besessene Kosmetik | nein | 1 | 5 | Schaufensterbummler |
 |  |  | 2 | 15 | Modebewusst |
 |  |  | 3 | 30 | Begehbarer Kleiderschrank |
-|  |  | 4 | 561 | Umkleide-Sammler |
+|  |  | 4 | 574 | Umkleide-Sammler |
 | Komplette Kosmetik-Sets | nein | 1 | 1 | Komplett eingekleidet |
 |  |  | 2 | 2 | Alle Sets beisammen |
 | Freunde, die über deinen Link beigetreten sind | nein | 1 | 5 | Gastgeber |
