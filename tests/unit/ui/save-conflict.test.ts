@@ -3,27 +3,38 @@ import { mountSaveConflict } from '../../../src/ui/components/save-conflict';
 import { setLang } from '../../../src/i18n';
 import type { AccountSaveConflict, AccountSaveView } from '../../../src/ui/contracts/account';
 
-/** A `<dialog>` double: it keeps the markup and "clicks" the button named by an attribute, unless that button is disabled. */
+/**
+ * A `<dialog>` double on the beach-board host: the root keeps the mounted shell, the dialog hands out its ribbon title,
+ * body and footer, and "clicks" the button named by an attribute, unless that button is disabled. `html` is what the
+ * player sees: title, body and footer in DOM order.
+ */
 function fakeDialog() {
   const listeners = new Map<string, (event: unknown) => void>();
-  let html = '';
+  const part = () => ({ innerHTML: '', textContent: '', removed: [] as string[], removeAttribute(name: string) { this.removed.push(name); } });
+  const title = part(), body = part(), foot = part();
+  const parts: Record<string, ReturnType<typeof part>> = { '.board > .ptitle > h1': title, '.board-body': body, '.board-foot': foot };
   const dialog = {
-    id: '', className: '', open: false, attrs: {} as Record<string, string>,
+    id: '', className: '', open: false, attrs: {} as Record<string, string>, title, body, foot,
     setAttribute(name: string, value: string) { dialog.attrs[name] = value; },
-    get innerHTML() { return html; }, set innerHTML(v: string) { html = v; },
+    get html() { return `${title.textContent}${body.innerHTML}${foot.innerHTML}`; },
     addEventListener: (name: string, cb: (event: unknown) => void) => listeners.set(name, cb),
     showModal() { dialog.open = true; }, close() { dialog.open = false; },
-    querySelector: () => ({ focus() {} }), contains: () => true,
+    querySelector: (sel: string) => parts[sel] ?? { focus() {} }, contains: () => true,
     fire: (name: string, event: object = {}) => listeners.get(name)?.({ preventDefault() {}, stopPropagation() {}, ...event }),
     /** Presses `<button … attr="value">`; false when it does not exist or is disabled. */
     press(attr: string, value: string): boolean {
-      const tag = new RegExp(`<button[^>]*${attr}="${value}"[^>]*>`).exec(html)?.[0];
+      const tag = new RegExp(`<button[^>]*${attr}="${value}"[^>]*>`).exec(dialog.html)?.[0];
       if (!tag || / disabled/.test(tag)) return false;
       dialog.fire('click', { target: { closest: () => ({ dataset: { [attr === 'data-keep' ? 'keep' : 'act']: value } }) } });
       return true;
     },
   };
   return dialog;
+}
+/** The mount point: keeps the markup it receives and answers with the dialog double as its last child. */
+function fakeRoot(dialog: ReturnType<typeof fakeDialog>) {
+  const root = { markup: '', insertAdjacentHTML(_where: string, html: string) { root.markup += html; }, append() {}, get lastElementChild() { return dialog; } };
+  return root;
 }
 
 const doc = (key: string, body: unknown) => ({ key, body, updatedAt: 1 });
@@ -32,9 +43,11 @@ const save = (source: 'local' | 'account' | 'tab', name: string, games: number) 
 const pair = (): AccountSaveConflict => ({ local: save('local', 'LocalAnn', 7), other: save('account', '<b>Cloud</b>', 40) });
 
 let dialog: ReturnType<typeof fakeDialog>;
+let root: ReturnType<typeof fakeRoot>;
 beforeEach(() => {
   setLang('en');
   dialog = fakeDialog();
+  root = fakeRoot(dialog);
   vi.stubGlobal('document', { createElement: () => dialog, activeElement: null });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -44,7 +57,7 @@ function setup(conflict: AccountSaveConflict | null = pair(), guestImportNote?: 
   const resolve = vi.fn(async (_keep: 'local' | 'other') => {});
   const onLater = vi.fn();
   const account = { saves: { view, actions: { resolve, refresh: async () => {}, newDevice: async () => {} } } };
-  const popup = mountSaveConflict({ append() {} } as unknown as HTMLElement, { account }, { onLater, ...(guestImportNote ? { guestImportNote } : {}) });
+  const popup = mountSaveConflict(root as unknown as HTMLElement, { account }, { onLater, ...(guestImportNote ? { guestImportNote } : {}) });
   return { popup, view, resolve, onLater };
 }
 
@@ -54,13 +67,39 @@ describe('save conflict popup', () => {
     expect(popup.isOpen()).toBe(false);
     popup.open();
     expect(popup.isOpen()).toBe(true);
-    const html = dialog.innerHTML;
+    const html = dialog.html;
     expect(html).toContain('On this device'); expect(html).toContain('In the account');
     expect(html).toContain('LocalAnn'); expect(html).toContain('7 games');
     expect(html).toContain('&lt;b&gt;Cloud&lt;/b&gt;'); expect(html).not.toContain('<b>Cloud');
     expect(html.match(/data-keep=/g)).toHaveLength(2);
     expect(html).toContain('the other one is removed');
-    expect(dialog.attrs['aria-labelledby']).toBe('save-conflict-title');
+    expect(dialog.attrs['aria-labelledby']).toBe('save-conflict-step');
+  });
+  it('mounts on the beach board as a native modal host: ribbon title, scrolling body, footer row (#1720)', () => {
+    setup();
+    expect(root.markup).toMatch(/^<dialog id="save-conflict" class="board-host" aria-labelledby="save-conflict-title">\s*<section class="board">/);
+    expect(root.markup).toContain('<h1 id="save-conflict-title" data-i18n="account.title">');
+    expect(root.markup).toContain('<div class="board-body">');
+    expect(root.markup).toContain('<div class="actions board-foot">');
+    expect(dialog.attrs['aria-describedby']).toBe('save-conflict-text');
+    expect(dialog.attrs['aria-labelledby']).toBe('save-conflict-step');
+  });
+  it('writes each step into the board: the ribbon keeps "Account", the step title heads the body, the step buttons sit in the footer (#1720)', () => {
+    const { popup } = setup();
+    popup.open();
+    expect(dialog.title.textContent).toBe('');
+    expect(dialog.title.removed).toEqual([]);
+    expect(dialog.body.innerHTML).toMatch(/^<h2 id="save-conflict-step" class="sc-heading">Sync conflict<\/h2><p id="save-conflict-text">/);
+    expect(dialog.body.innerHTML).toContain('id="save-conflict-text"');
+    expect(dialog.body.innerHTML.match(/data-keep=/g)).toHaveLength(2);
+    expect(dialog.body.innerHTML).not.toContain('data-act=');
+    expect(dialog.foot.innerHTML).toContain('data-act="later"');
+    expect(dialog.foot.innerHTML).not.toContain('data-keep=');
+    dialog.press('data-keep', 'other');
+    expect(dialog.body.innerHTML).toMatch(/^<h2 id="save-conflict-step" class="sc-heading">Delete the other save\?<\/h2>/);
+    expect(dialog.body.innerHTML).toContain('id="save-conflict-text"');
+    expect(dialog.body.innerHTML).not.toContain('<button');
+    expect(dialog.foot.innerHTML).toMatch(/data-act="back".*data-act="confirm"/);
   });
   it('does not open without a conflict', () => {
     const { popup } = setup(null);
@@ -71,19 +110,19 @@ describe('save conflict popup', () => {
     const { popup } = setup();
     popup.open();
     expect(dialog.press('data-keep', 'other')).toBe(true);
-    expect(dialog.innerHTML).toContain('Delete and keep');
-    expect(dialog.innerHTML).toMatch(/You keep: In the account \([^)]*40 games/);
-    expect(dialog.innerHTML).toMatch(/deleted for good: On this device \([^)]*7 games/);
+    expect(dialog.html).toContain('Delete and keep');
+    expect(dialog.html).toMatch(/You keep: In the account \([^)]*40 games/);
+    expect(dialog.html).toMatch(/deleted for good: On this device \([^)]*7 games/);
     dialog.press('data-act', 'back');
     dialog.press('data-keep', 'local');
-    expect(dialog.innerHTML).toMatch(/You keep: On this device/);
-    expect(dialog.innerHTML).toMatch(/deleted for good: In the account/);
+    expect(dialog.html).toMatch(/You keep: On this device/);
+    expect(dialog.html).toMatch(/deleted for good: In the account/);
   });
   it('Back returns to the selection and calls nothing', () => {
     const { popup, resolve, onLater } = setup();
     popup.open();
     dialog.press('data-keep', 'local'); dialog.press('data-act', 'back');
-    expect(dialog.innerHTML.match(/data-keep=/g)).toHaveLength(2);
+    expect(dialog.html.match(/data-keep=/g)).toHaveLength(2);
     expect(resolve).not.toHaveBeenCalled(); expect(onLater).not.toHaveBeenCalled();
     expect(popup.isOpen()).toBe(true);
   });
@@ -117,18 +156,18 @@ describe('save conflict popup', () => {
     const again = pair();
     resolve.mockImplementation(async () => { view.conflict = again; });
     popup.open(); dialog.press('data-keep', 'local'); dialog.press('data-act', 'confirm');
-    await vi.waitFor(() => expect(dialog.innerHTML.match(/data-keep=/g)).toHaveLength(2));
+    await vi.waitFor(() => expect(dialog.html.match(/data-keep=/g)).toHaveLength(2));
     expect(popup.isOpen()).toBe(true);
   });
   it('goes back to the selection when the conflict changes to another object', () => {
     const { popup, view } = setup();
     popup.open(); dialog.press('data-keep', 'local');
     popup.render();
-    expect(dialog.innerHTML).toContain('Delete and keep');
+    expect(dialog.html).toContain('Delete and keep');
     view.conflict = { local: save('local', 'LocalAnn', 8), other: save('account', 'Cloud', 40) };
     popup.render();
-    expect(dialog.innerHTML.match(/data-keep=/g)).toHaveLength(2);
-    expect(dialog.innerHTML).toContain('8 games');
+    expect(dialog.html.match(/data-keep=/g)).toHaveLength(2);
+    expect(dialog.html).toContain('8 games');
   });
   it('closes when the conflict resolves elsewhere', () => {
     const { popup, view } = setup();
@@ -152,26 +191,26 @@ describe('save conflict popup', () => {
       let live = true;
       const { popup } = setup(pair(), () => live);
       popup.open();
-      expect(dialog.innerHTML).toContain(`<p class="sc-note">${NOTE}</p>`);
-      expect(dialog.innerHTML.indexOf('sc-note')).toBeGreaterThan(dialog.innerHTML.indexOf('id="save-conflict-text"'));
-      expect(dialog.innerHTML.indexOf('sc-note')).toBeLessThan(dialog.innerHTML.indexOf('sc-cards'));
+      expect(dialog.html).toContain(`<p class="sc-note">${NOTE}</p>`);
+      expect(dialog.html.indexOf('sc-note')).toBeGreaterThan(dialog.html.indexOf('id="save-conflict-text"'));
+      expect(dialog.html.indexOf('sc-note')).toBeLessThan(dialog.html.indexOf('sc-cards'));
       live = false; popup.render();
-      expect(dialog.innerHTML).not.toContain('sc-note');
+      expect(dialog.html).not.toContain('sc-note');
     });
     it('keeps the confirm step and a popup without the option exactly as before', () => {
       const plain = setup();
       plain.popup.open();
-      const before = dialog.innerHTML;
+      const before = dialog.html;
       expect(before).not.toContain('sc-note');
-      plain.popup.close(); dialog.innerHTML = '';
+      plain.popup.close(); dialog.body.innerHTML = ''; dialog.foot.innerHTML = '';
       const off = setup(pair(), () => false);
       off.popup.open();
-      expect(dialog.innerHTML).toBe(before);
-      off.popup.close(); dialog.innerHTML = '';
+      expect(dialog.html).toBe(before);
+      off.popup.close(); dialog.body.innerHTML = ''; dialog.foot.innerHTML = '';
       const on = setup(pair(), () => true);
       on.popup.open(); dialog.press('data-keep', 'other');
-      expect(dialog.innerHTML).toContain('data-act="confirm"');
-      expect(dialog.innerHTML).not.toContain('sc-note');
+      expect(dialog.html).toContain('data-act="confirm"');
+      expect(dialog.html).not.toContain('sc-note');
     });
   });
 });
