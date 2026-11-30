@@ -164,6 +164,14 @@ test('navigation leave: stay and leave resolve the pending decision', async ({ p
   await event(page, 'navigation.answer: true');
 });
 
+test('navigation leave: a tap outside the dialog stays (closedby any)', async ({ page }) => {
+  const frame = await openCase(page, 'navigation-leave', pristine);
+  const box = (await frame.locator('#navigation-leave').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y - 12);
+  await event(page, 'navigation.answer: false');
+  await expect(frame.locator('#navigation-leave')).not.toBeVisible();
+});
+
 test('menu button: one real button switches its glyph with the in-match and close classes', async ({ page }) => {
   const frame = await openCase(page, 'menu-button', '&view=whole');
   await expect(page.locator('#expectations li[data-state="close"]')).toHaveAttribute('data-status', 'pass');
