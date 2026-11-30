@@ -159,6 +159,17 @@ describe('input runtime', () => {
     expect(t.sample()).toMatchObject({ jump: false, jumpPressed: false });
   });
 
+  it('lets a toast take its tap while the court keeps every touch default blocked (#1749)', () => {
+    const t = setup(['touch']);
+    const court = vi.fn(), toast = vi.fn();
+    const courtTarget = { closest: () => null };
+    const toastTarget = { closest: (selector: string) => selector.split(', ').includes('#toast') ? {} : null };
+    for (const name of ['touchstart', 'touchend', 'dblclick', 'selectstart', 'gesturestart', 'contextmenu']) t.emit(name, { target: courtTarget, preventDefault: court });
+    expect(court).toHaveBeenCalledTimes(6);
+    for (const name of ['touchstart', 'touchend']) t.emit(name, { target: toastTarget, preventDefault: toast });
+    expect(toast).not.toHaveBeenCalled();
+  });
+
   it('passes mouse/touch precision to scenery without consuming jump and cancel input', () => {
     const t = setup(['mouse', 'touch']);
     t.cfg.jump = 'button';   // right-half tap jumps only with a jump button (#345)

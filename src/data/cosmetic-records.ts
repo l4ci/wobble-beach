@@ -38,7 +38,7 @@ export type CosmeticRecord = PartRecord | VariantRecord | BallRecord | ColorReco
  * price, season or sale status (a new or changed record below), and to a cosmetic set's parts or the set discount (#1433);
  * `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
  */
-export const CATALOGUE_VERSION = 7;
+export const CATALOGUE_VERSION = 8;
 
 /** Hair colours shared by hairstyles and moustaches; the tints are `HAIR_TINTS` in `colors.ts`. */
 const HAIR = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
@@ -182,6 +182,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'combover', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'lionmane', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'starfish', release: '0.17.0' },
   { kind: 'part', id: 'spikyhair', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'starfish', release: '0.17.0' },
+  { kind: 'part', id: 'surferhair', slot: 'hair', variants: HAIR, tints: 'hair', rarity: 'shell', release: '0.23.0' },
   { kind: 'part', id: 'eyepatch', slot: 'eye-line', variants: ['braun', 'rot'], rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'googlyeyes', slot: 'eyes', variants: ['blau', 'grün', 'braun', 'lila'], rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'noseglasses', slot: 'eye-line', rarity: 'shell', release: '0.17.0' },
@@ -191,9 +192,11 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'snorkel', slot: 'mouth', variants: ['blau', 'grün', 'rosa'], rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'camera', slot: 'neck', variants: ['rot', 'blau'], rarity: 'shell', release: '0.17.0' },
   { kind: 'part', id: 'necktie', slot: 'neck', variants: ['rot', 'grün', 'lila'], rarity: 'pebble', release: '0.17.0' },
+  { kind: 'part', id: 'shellnecklace', slot: 'neck', rarity: 'pebble', release: '0.23.0' },
   { kind: 'part', id: 'superherosuit', slot: 'body', variants: ['lila', 'grün'], rarity: 'pearl', release: '0.17.0' },
   { kind: 'part', id: 'tracksuit', slot: 'body', variants: ['blau', 'grün', 'lila'], rarity: 'starfish', release: '0.17.0' },
   { kind: 'part', id: 'wetsuit', slot: 'body', variants: ['rot', 'grau'], rarity: 'starfish', release: '0.17.0' },
+  { kind: 'part', id: 'boardshorts', slot: 'body', variants: ['rot', 'grün'], rarity: 'shell', release: '0.23.0' },
   { kind: 'part', id: 'tailcoat', slot: 'body', rarity: 'pearl', release: '0.17.0' },
   { kind: 'part', id: 'volleyballjersey', slot: 'body', variants: ['rot', 'grün'], rarity: 'shell', release: '0.17.0' },
   { kind: 'part', id: 'glittertophat', slot: 'head-top', rarity: 'shell', season: 'newYear', release: '0.17.0' },

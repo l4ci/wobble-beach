@@ -20,15 +20,16 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the entry eye at version 7 (the Ice cream seller set, #1730) and refuses a version-6 quote', () => {
-    expect(CATALOGUE_VERSION).toBe(7);
-    expect(quote('roundeyes:blau', 7)).toEqual({ kind: 'ok', price: 20, season: undefined });
-    expect(quote('roundeyes:blau', 6)).toEqual({ kind: 'stale', version: 7 });
-    expect(quoteSet('knight', [], 6)).toEqual({ kind: 'stale', version: 7 });
-    // A client still on version 6 has no Ice cream seller card and no seller items; a quote from version 6 is refused, not booked.
-    expect(quoteSet('icecream', [], 6)).toEqual({ kind: 'stale', version: 7 });
-    expect(quoteSet('icecream', [], 7)).toMatchObject({ kind: 'ok', missing: ['sellerhat', 'stripedapron', 'icecreamcone'], seasons: [] });
-    expect(quoteSet('shark', [], 7)).toMatchObject({ kind: 'ok', missing: ['sharkhood', 'sharkbody'], seasons: [] });
+  it('quotes the entry eye at version 8 (the #1730 Ice cream seller set, after the Surfer set of version 7) and refuses a version-7 quote', () => {
+    expect(CATALOGUE_VERSION).toBe(8);
+    expect(quote('roundeyes:blau', 8)).toEqual({ kind: 'ok', price: 20, season: undefined });
+    expect(quote('roundeyes:blau', 7)).toEqual({ kind: 'stale', version: 8 });
+    expect(quoteSet('knight', [], 7)).toEqual({ kind: 'stale', version: 8 });
+    // A client still on version 7 has no Ice cream seller card and no seller items; a quote from version 7 is refused, not booked.
+    expect(quoteSet('icecream', [], 7)).toEqual({ kind: 'stale', version: 8 });
+    expect(quoteSet('icecream', [], 8)).toMatchObject({ kind: 'ok', missing: ['sellerhat', 'stripedapron', 'icecreamcone'], seasons: [] });
+    expect(quoteSet('surfer', [], 8)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
+    expect(quoteSet('shark', [], 8)).toMatchObject({ kind: 'ok', missing: ['sharkhood', 'sharkbody'], seasons: [] });
   });
 
   it('quotes nothing the shop does not sell: free items, level rewards, unknown ids', () => {

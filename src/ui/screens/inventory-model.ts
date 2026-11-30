@@ -61,13 +61,13 @@ export function tapTarget(t: Tile, s?: Swatch): TapTarget {
 }
 
 /**
- * With a variant bar open the row stays for every colour (owned or not), so the bar keeps its place and height (#671).
+ * With a variant bar open the bar stays for every colour (owned or not), so it keeps its place and height (#671).
  * Its action targets the trial item, else the picked part's worn or first owned variant.
  */
-export function buyBarFor(preview: string | null, picked: string | null, barTile: Tile | undefined): BuyBar {
+export function buyBarFor(preview: string | null, barTile: Tile | undefined): BuyBar {
   const barred = !!barTile && variantBarFor(barTile) !== null;
   const actionId = preview ?? (barTile ? (barTile.swatches.find(w => w.on) ?? barTile.swatches.find(w => w.owned))?.id ?? barTile.id : null);
-  return { hidden: !preview && !barred, bare: barred && (!preview || itemById(preview)?.part === picked), actionId };
+  return { hidden: !preview && !barred, actionId };
 }
 
 /** A tap on the tile (or dot) of the item that is on trial discards the trial, also when another variant of the part is owned. */
@@ -112,7 +112,7 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const skin = inventoryPreviewSkin(p.skin, preview);
   const tiles = tilesFor(category, { ...p, skin }, labels);
   const barTile = picked ? tiles.find(tile => tile.part === picked) : undefined;
-  const bar = buyBarFor(preview, picked, barTile);
+  const bar = buyBarFor(preview, barTile);
   const raw = bar.actionId && stats ? buyStatus(p, stats, bar.actionId, f.seasons, f.catalog) : null;
   const status: BuyStatus | null = raw && bar.actionId && owns(p, bar.actionId) ? { kind: 'owned' } : raw;
   const action = footAction(status, !!bar.actionId && wearsSaved(p, bar.actionId));
@@ -123,7 +123,7 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
     none: category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: wornIn(skin, category) === null },
     barTile, variants: barTile ? variantBarFor(barTile) : null,
     buyBar: {
-      ...bar, bare: bar.bare && !season, season, status, action,
+      ...bar, season, status, action,
       disabled: action === 'equipped' || action === 'blocked' || action === 'buy' && !preview && !!bar.actionId && !owns(p, bar.actionId),
       price: status && bar.actionId ? cosmeticById(bar.actionId)!.price : 0, cancelVisible: !!preview,
     },
