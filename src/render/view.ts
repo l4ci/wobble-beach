@@ -38,13 +38,15 @@ export function setFit(vw: number, vh: number, dpr: number): void {
 
 /** Fit times `court` times the camera zoom around its focus, written into `out`. The court zoom shrinks around the court centre, which the fit puts in the window centre. */
 function transform(out: View, cam: CameraView, court: number): void {
-  if (cam.zoom === 1 && court === 1) { Object.assign(out, { s: fit.s, ox: fit.ox, oy: fit.oy, dpr: fit.dpr, x0: fit.x0, x1: fit.x1, y0: fit.y0, y1: fit.y1 }); return; }
+  // The identity camera (the match view) is the fit itself; any other camera keeps its focus on its anchor, also at zoom 1 (#1687).
+  const identity = cam.zoom === 1 && cam.x === W / 2 && cam.y === H / 2 && cam.ax === 0.5 && cam.ay === 0.5;
+  if (identity && court === 1) { Object.assign(out, { s: fit.s, ox: fit.ox, oy: fit.oy, dpr: fit.dpr, x0: fit.x0, x1: fit.x1, y0: fit.y0, y1: fit.y1 }); return; }
   const s = fit.s * court * cam.zoom;
-  const ox = cam.zoom === 1 ? fit.vw / 2 - s * W / 2 : cam.ax * fit.vw - s * cam.x;
-  const oy = cam.zoom === 1 ? fit.vh / 2 - s * H / 2 : cam.ay * fit.vh - s * cam.y;
+  const ox = cam.ax * fit.vw - s * cam.x;
+  const oy = cam.ay * fit.vh - s * cam.y;
   Object.assign(out, { s, ox, oy, dpr: fit.dpr, x0: -ox / s, x1: (fit.vw - ox) / s, y0: -oy / s, y1: (fit.vh - oy) / s });
 }
-/** Effektive Transformation = Fit mal Court-Zoom mal Kamera-Zoom um den Fokus. Bei beiden Zooms 1 ist sie der Fit, unabhängig von Fokus und Anker. `hudView` ist dieselbe ohne Court-Zoom. */
+/** Effektive Transformation = Fit mal Court-Zoom mal Kamera-Zoom um den Fokus. Für die Identitäts-Kamera ist sie der Fit. `hudView` ist dieselbe ohne Court-Zoom. */
 export function applyCamera(cam: CameraView): void {
   const court = effectiveCourtZoom(courtZoom, fit.s);
   transform(view, cam, court);
