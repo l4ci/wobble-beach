@@ -52,6 +52,18 @@ describe('1342 board entry routes',()=>{
   expect(read.json()).toEqual({...entry,hidden:false});expect(put.json()).toEqual({...entry,hidden:false});
   for(const body of [put.body,read.body]){expect(keysDeep(JSON.parse(body))).not.toContain('email');expect(keysDeep(JSON.parse(body))).not.toContain('accountId');expect(body).not.toContain(f.a.accountId);expect(body).not.toContain('board@example.com');}
  });
+ it('keeps globally distinct own tags through equal board names and renames without adding tag to board replies',async()=>{
+  const f=await fixture();
+  const session=async(headers:Record<string,string>)=>(await f.app.inject({url:'/account',headers})).json();
+  const a=await session(f.headers),b=await session(f.headersB);
+  expect(a.tag).toEqual(expect.any(Number));expect(b.tag).toEqual(expect.any(Number));expect(a.tag).not.toBe(b.tag);
+  for(const headers of [f.headers,f.headersB]){
+   expect((await f.put({...entry,name:'Same',tag:1},headers)).statusCode).toBe(200);
+   expect(keysDeep((await f.get(headers)).json())).not.toContain('tag');
+  }
+  expect((await f.put({...entry,name:'Renamed'})).statusCode).toBe(200);
+  expect((await session(f.headers)).tag).toBe(a.tag);expect((await session(f.headersB)).tag).toBe(b.tag);
+ });
  it('keeps entries per account',async()=>{
   const f=await fixture();await f.put(entry);
   expect((await f.get(f.headersB)).json()).toEqual(empty);
