@@ -380,7 +380,6 @@ for (const [width, height] of [[640, 360], [844, 390]]) {
       return { viewport: [innerWidth, innerHeight], font: getComputedStyle(brand).fontSize, brandBottom: brand.getBoundingClientRect().bottom,
         tagline: { left: t.left, right: t.right, text: tagline.textContent }, quickTop: document.querySelector('#m-step1 .home-quick')!.getBoundingClientRect().top };
     });
-    console.log('HOME #1739', width, height, JSON.stringify(facts));
     await info.attach('home-preview', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
     expect(facts.viewport).toEqual([width, height]);
     expect(facts.font, 'the short-screen logo size').toBe('26px');

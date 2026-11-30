@@ -136,7 +136,6 @@ for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 
     });
     await expect.poll(async () => { const f = await figure(); return Math.round(f.ground - (f.quick - 8)); }, { message: 'camera settles with the ground line on the stage bottom' }).toBe(0);
     const f = await figure();
-    console.log('HOME #1739', name, JSON.stringify(f));
     expect(f.ground, 'the wobble stands clear of the quick-play row').toBeLessThanOrEqual(f.quick);
     // The stage runs from 4 px below the brand to 8 px above the quick-play row with an 80 px floor (menu-scene-layout);
     // the brand leaves it that much at every size, also on phones in landscape below 701 px width (#1739).
