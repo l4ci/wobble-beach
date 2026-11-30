@@ -1311,7 +1311,7 @@ test.describe('online duel in the app', () => {
       expect(a.errors).toEqual([]);
     });
 
-    test('the search indicator keeps clear of the game-over ribbon, the card ribbon and the toasts (#1719)', async ({ browser }) => {
+    test('the search indicator keeps clear of the game-over board, the menu cards, the wardrobe and the toasts (#1719)', async ({ browser }) => {
       test.setTimeout(150_000);
       const a = await openApp(browser, 'Anna', 0);
       const sizes = [[320, 568], [844, 390]] as const;
@@ -1323,7 +1323,7 @@ test.describe('online duel in the app', () => {
         await a.page.evaluate(() => Promise.all(document.getAnimations().filter(an => an.effect?.getTiming().iterations !== Infinity).map(an => an.finished)));
       };
       /** The pill, the title ribbon of the open panel and where the toast stack starts (its `top`, also while it shows no toast). */
-      const measure = (ribbon: string) => a.page.evaluate(sel => {
+      const measure = (ribbon: string, panelSel: string) => a.page.evaluate(([sel, panelSel]) => {
         const rect = (e: Element) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
         const bar = rect(document.querySelector('#online-quick-bar')!), title = rect(document.querySelector(sel)!);
         // Toasts stack downwards from the top of #toast: it must start under the pill, or the first toast covers it.
@@ -1334,15 +1334,23 @@ test.describe('online duel in the app', () => {
         toast.classList.toggle('achtoast', award);
         const gap = (p: typeof bar, q: typeof bar) => Math.max(q.left - p.right, p.left - q.right, q.top - p.bottom, p.top - q.bottom);
         const cancel = document.querySelector('#oq-cancel')!.getBoundingClientRect();
-        return { bar, title, toastTop, gaps: { title: gap(bar, title), toast: toastTop - bar.bottom },
+        // The panel itself and every visible control in it stay out of the pill's box.
+        const panel = document.querySelector(panelSel)!;
+        const hits = [...panel.querySelectorAll<HTMLElement>('button, input, select, label, a[href], .chip, [role="button"], [tabindex]')]
+          .filter(e => e.getClientRects().length > 0).map(e => ({ e, r: rect(e) }))
+          .filter(({ r }) => Math.min(r.right, bar.right) > Math.max(r.left, bar.left) && Math.min(r.bottom, bar.bottom) > Math.max(r.top, bar.top))
+          .map(({ e }) => e.id || e.className);
+        return { bar, title, toastTop, hits, gaps: { title: gap(bar, title), panel: gap(bar, rect(panel)), toast: toastTop - bar.bottom },
           cancelOnTop: document.querySelector('#oq-cancel')!.contains(document.elementFromPoint(cancel.x + cancel.width / 2, cancel.y + cancel.height / 2)) };
-      }, ribbon);
-      const check = async (where: string, ribbon: string) => {
+      }, [ribbon, panelSel] as const);
+      const check = async (where: string, ribbon: string, panelSel: string) => {
         for (const [width, height] of sizes) {
           await resize(width, height);
-          const m = await measure(ribbon);
+          const m = await measure(ribbon, panelSel);
           console.log(JSON.stringify({ where, width, height, ...m }));
           expect.soft(m.gaps.title, `${where} ${width}x${height}: gap to the title ribbon`).toBeGreaterThanOrEqual(8);
+          expect.soft(m.gaps.panel, `${where} ${width}x${height}: gap to the panel`).toBeGreaterThanOrEqual(8);
+          expect.soft(m.hits, `${where} ${width}x${height}: panel controls under the pill`).toEqual([]);
           expect.soft(m.gaps.toast, `${where} ${width}x${height}: gap to the toast stack`).toBeGreaterThanOrEqual(8);
           expect.soft(m.cancelOnTop, `${where} ${width}x${height}: Cancel on top`).toBe(true);
         }
@@ -1355,12 +1363,18 @@ test.describe('online duel in the app', () => {
       await resize(320, 568);
       await a.page.evaluate(() => window.__wbDebug!.setScore([0, 14]));
       await expect(a.page.locator('#go-exit')).toBeVisible({ timeout: 30_000 });
-      await check('game over', '#gameover .ptitle');
+      await check('game over', '#gameover .ptitle', '#gameover .board');
       await a.page.click('#go-exit');
       await shown(a.page, '#m-step1');
-      await a.page.click('#settings-button');
+      // The wardrobe sets its own panel padding and height (profile-credits.css): it must take the same floor.
+      await a.page.click('#m-inv1');
+      await shown(a.page, '#m-inventory');
+      await check('wardrobe', '#cardwrap > .ptitle', '#cardwrap');
+      // Settings by its route: the wardrobe has no settings button, and going back to home first ends the search
+      // (leavesRoomOnNavigation; Settings is one of the routes that keep it).
+      await a.page.evaluate(() => { location.hash = '#/settings'; });
       await shown(a.page, '#m-settings');
-      await check('settings card', '#cardwrap > .ptitle');
+      await check('settings card', '#cardwrap > .ptitle', '#cardwrap');
       expect(a.errors).toEqual([]);
     });
 
