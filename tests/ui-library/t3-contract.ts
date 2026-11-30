@@ -73,7 +73,9 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'wardrobe-preview-purchase': ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
   'wardrobe-footer-states': ['footer-equipped', 'footer-owned', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive'],
   'wardrobe-colors': ['free:Orange', 'price:Pink', 'price:Gold'],
-  'wardrobe-categories': ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'],
+  'wardrobe-categories': ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body',
+    // #1684: single items are bought in the wardrobe; every category shows locked tiles with prices.
+    ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(c => `offer-${c}`)],
   'shop-featured-in-season': ['featured-tab', 'seasonal-chip', 'seasonal-apart', 'new-release', 'variants-bought', 'fully-owned-marked', 'no-category-chips'],
   'shop-seasonal-in-season': ['seasonal-tab', 'seasonal-offer', 'season-label', 'countdown'],
   'shop-featured-out-of-season': ['featured-tab', 'new-release', 'winter-absent', 'seasonal-chip-absent', 'variants-bought', 'fully-owned-marked'],

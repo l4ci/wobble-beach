@@ -472,7 +472,7 @@ const shopSelected: LibraryCase[] = [
       { state: 'rarity-selected', selector: '#shop-grid .shopitem.on[data-rarity="pebble"]', absent: '#shop-grid .rarity-pill' },
       ...(['pebble', 'shell', 'starfish', 'pearl'] as const).map(rarity => ({ state: `rarity-${rarity}`, selector: `#shop-rarity-help .rarity-help-row[data-rarity="${rarity}"]` })),
     ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { select: 'beret', help: true }),
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal', select: 'earmuffs', help: true }),   // near the top: a selection that scrolls the card would close the legend
   },
   {
     ...shopMeta, ...decl('shop-selected'), title: 'Shop · tile selected, footer buys',
