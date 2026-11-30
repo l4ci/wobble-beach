@@ -116,4 +116,15 @@ describe('a set names one colour', () => {
     expect(setOffer([], cosmeticSetById('snowman')!, winter).offered).toBe(true);   // a permanent part does not make it permanent
     expect(setOffer([], cosmeticSetById('halloweenghost')!, winter).offered).toBe(false);
   });
+
+  it('Mummy and Vampire are Halloween sets (#1735): on sale only in the Halloween window, single parts too', () => {
+    const halloween = activeSeasons(2026, 10, 18), november = activeSeasons(2026, 11, 1);
+    for (const id of ['mummy', 'vampire']) {
+      const set = cosmeticSetById(id)!;
+      for (const part of set.items) expect(itemById(part), part).toMatchObject({ season: 'halloween' });
+      expect(setOffer([], set, halloween).offered, id).toBe(true);
+      expect(setOffer([], set, november).offered, id).toBe(false);
+      expect(setOffer([], set, july).offered, id).toBe(false);
+    }
+  });
 });

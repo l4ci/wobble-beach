@@ -16,20 +16,25 @@ export function easterSunday(y: number): { m: number; d: number } {
   return { m: Math.floor(date / 31), d: date % 31 + 1 };
 }
 
-/** Inclusive festive windows; all date selection remains deterministic and browser-free. */
+/**
+ * Inclusive festive windows (#1735): every season lasts at least 14 days and ends on or just after its day. Seasons can
+ * overlap; all of them are active then. The list puts the later-starting season first, so it wins the scene (the first season
+ * that swaps a scenery type wins). Shop and scene use the same windows; deterministic and browser-free.
+ */
 export function activeSeasons(y: number, m: number, d: number): SeasonId[] {
   const seasons: SeasonId[] = [];
-  if ((m === 12 && d === 31) || (m === 1 && d >= 1 && d <= 2)) seasons.push('newYear');
-  if (m === 2 && d >= 13 && d <= 15) seasons.push('valentine');
-  if (m === 3 && d >= 15 && d <= 17) seasons.push('stPatrick');
+  if ((m === 12 && d >= 26) || (m === 1 && d <= 8)) seasons.push('newYear');
+  if (m === 2 && d <= 14) seasons.push('valentine');
   const easter = easterSunday(y);
-  // Easter and its window fall only in March/April. A March-relative day handles month rollover.
+  // Easter and its window fall only in March/April. A March-relative day handles month rollover. The 14 days up to Easter
+  // Monday start March 10 at the earliest, always after St Patrick's window, so Easter comes first.
   const relativeDay = m === 3 ? d : m === 4 ? 31 + d : -100;
   const easterDay = easter.m === 3 ? easter.d : 31 + easter.d;
-  if (relativeDay >= easterDay - 2 && relativeDay <= easterDay + 1) seasons.push('easter');
-  if (m === 6 && d >= 20 && d <= 24) seasons.push('midsummer');
-  if (m === 10 && d >= 25 && d <= 31) seasons.push('halloween');
-  if (m === 12 && d >= 20 && d <= 26) seasons.push('christmas');
+  if (relativeDay >= easterDay - 12 && relativeDay <= easterDay + 1) seasons.push('easter');
+  if (m === 3 && d >= 4 && d <= 17) seasons.push('stPatrick');
+  if (m === 6 && d >= 14 && d <= 27) seasons.push('midsummer');
+  if (m === 10 && d >= 18) seasons.push('halloween');
+  if (m === 12 && d >= 13 && d <= 26) seasons.push('christmas');
   if (m === 12 || m === 1 || m === 2) seasons.push('winter');
   return seasons;
 }

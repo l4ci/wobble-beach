@@ -5,6 +5,7 @@ import { ITEMS, FREE_ITEMS, ITEM_SLOT_ORDER, itemById, itemInSeason, type Item }
 import { withItem } from '../../../src/profile/inventory';
 import { resolveSkin } from '../../../src/render/skins/registry';
 import type { Profile } from '../../../src/config/types';
+import type { SeasonId } from '../../../src/data/seasons';
 import { BALL_ITEMS, DEFAULT_BALL } from '../../../src/data/balls';
 import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-codec';
 import { normalizeCurrentCollection } from '../../../src/storage/account-protocol';
@@ -16,23 +17,25 @@ const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
   id: 'p1', name: 'T', color: 'Blau', device: 'auto', ball: DEFAULT_BALL, ballEquipmentVersion: 2, country: 'DE',
   skin: { id: 'bumps', parts: [] }, inventory,
 });
-const bodyItems = () => shopItems().filter((item): item is Item => 'slot' in item);
+const bodyItems = (seasons: readonly SeasonId[] = []) => shopItems(seasons).filter((item): item is Item => 'slot' in item);
 const withGold = (gold: number) => ({ ...newProfileStats(), gold, goldEarned: gold });
 
 describe('shopItems', () => {
+  // The Vampire cape is a Halloween part (#1735): it sells and is bought in the Halloween window; the others sell all year.
+  const halloween: readonly SeasonId[] = ['halloween'];
   it.each([
     ['vampirecape', [440, 440, 470]],
     ['overalls', [130, 130, 130]],
     ['tutu', [240, 260, 270]],
   ] as const)('sells and equips %s with two distinct color variants', (part, prices) => {
-    const clothes = bodyItems().filter(i => i.part === part);
+    const clothes = bodyItems(halloween).filter(i => i.part === part);
     expect(clothes.map(item => item.price)).toEqual(prices);
     expect(clothes.every(i => i.slot === 'body')).toBe(true);
     expect(new Set(clothes.filter(i => i.tint).map(i => i.tint!.fill)).size).toBeGreaterThanOrEqual(2);
     const p = profile(['bumps', 'lei', 'leatherbelt']), st = withGold(5000);
     p.skin.parts = ['lei', 'leatherbelt'];
     for (const item of clothes) {
-      buy(p, st, item.id);
+      buy(p, st, item.id, halloween);
       p.skin = equip(p, item.id);
       expect(p.skin.parts).toEqual(['lei', item.id]);
       expect(resolveSkin(p.skin).parts.map(p => p.id)).toEqual(['lei', part]);

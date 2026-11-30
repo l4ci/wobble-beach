@@ -94,7 +94,8 @@ it('a set holds seasonal parts of one season only, so a set is permanent or of o
   const seasonOf = (set: { items: readonly string[] }) => [...new Set(set.items.map(id => itemById(id)!.season).filter(Boolean))];
   for (const set of COSMETIC_SETS) expect(seasonOf(set).length, set.id).toBeLessThanOrEqual(1);
   const seasonal = Object.fromEntries(COSMETIC_SETS.filter(s => seasonOf(s).length).map(s => [s.id, seasonOf(s)[0]]));
-  expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', ski: 'winter', penguin: 'winter' });
+  expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', ski: 'winter', penguin: 'winter',
+    mummy: 'halloween', vampire: 'halloween' });   // #1735: Mummy and Vampire get the Halloween season
 });
 
 // #1728: the Surfer beach set, three new permanent items, one per slot, each sold alone.

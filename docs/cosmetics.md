@@ -37,17 +37,17 @@ Ein Klick oder Tipp auf das Kreuzfahrtschiff lässt es auseinanderbrechen und si
 
 ## Saisonale Strandgäste
 
-Rund um ausgewählte Feste ersetzt die Stranddekoration gelegentlich ein gewohntes Motiv. Es gilt das lokale Datum des Geräts; beim Start und zwischen Sätzen wird der Kalender aktualisiert. Die Zeitfenster schließen beide Randtage ein.
+Rund um ausgewählte Feste ersetzt die Stranddekoration gelegentlich ein gewohntes Motiv. Es gilt das lokale Datum des Geräts; beim Start und zwischen Sätzen wird der Kalender aktualisiert. Die Zeitfenster schließen beide Randtage ein und dauern mindestens 14 Tage. Dieselben Fenster gelten im Shop für saisonale Items und Sets (Mumie und Vampir gehören zu Halloween). Überlappen Feste, sind alle aktiv; tauschen zwei dasselbe Motiv, gewinnt das später begonnene.
 
 | Anlass | Zeitraum | Motiv |
 | --- | --- | --- |
-| Neujahr | 31. Dezember–2. Januar | Fernes Feuerwerk und eine Krabbe mit Partyhut |
-| Valentinstag | 13.–15. Februar | Vogelpaar mit Herzspur |
-| St. Patrick’s Day | 15.–17. März | Regenbogen, Kleeblätter und dekorativer Goldtopf |
-| Ostern | Karfreitag–Ostermontag, westlicher Osterkalender | Vorbeilaufender Hase |
-| Mittsommer | 20.–24. Juni, nachts | Glühwürmchen |
-| Halloween | 25.–31. Oktober | Kürbisse und Fledermäuse |
-| Weihnachten | 20.–26. Dezember | Weihnachtsmann im Schlitten mit Rentieren |
+| Neujahr | 26. Dezember–8. Januar | Fernes Feuerwerk und eine Krabbe mit Partyhut |
+| Valentinstag | 1.–14. Februar | Vogelpaar mit Herzspur |
+| St. Patrick’s Day | 4.–17. März | Regenbogen, Kleeblätter und dekorativer Goldtopf |
+| Ostern | 14 Tage bis Ostermontag, westlicher Osterkalender | Vorbeilaufender Hase |
+| Mittsommer | 14.–27. Juni, nachts | Glühwürmchen |
+| Halloween | 18.–31. Oktober | Kürbisse und Fledermäuse |
+| Weihnachten | 13.–26. Dezember | Weihnachtsmann im Schlitten mit Rentieren |
 | Winter | Dezember–Februar, auch am Schalttag | Schneemann |
 
 Alle Motive folgen dem Schalter für Gimmicks. Im Puristen-Modus sind alle Gimmicks aus und ihr Schalter in den Einstellungen gesperrt; die gespeicherte Wahl kehrt mit dem Modus zurück. Sie verändern weder Spielregeln noch Belohnungen und erscheinen höchstens zu zweit; überlappende Feste erhöhen die Spawn-Häufigkeit nicht. Bei aktivierter Systemeinstellung für reduzierte Bewegung bleiben statt Feuerwerk und Glühwürmchen die bisherigen Motive Rakete und Fledermäuse erhalten. Kürbisse und Schneemänner reagieren nicht auf Berührungen oder Landungen. Der Winterzeitraum gilt weltweit. In Online-Matches gilt der Himmel des Hosts (siehe [Gemeinsame Szenerie](online.md#gemeinsame-szenerie)), sodass Zeitzonen dort keinen Unterschied machen.
