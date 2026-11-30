@@ -9,29 +9,29 @@ const plainTile = (inventory: string[]) => tilesFor('ball', prof({ id: 'bumps', 
 
 describe('buyBarFor', () => {
   it('stays hidden with neither a trial item nor an open variant bar', () => {
-    expect(buyBarFor(null, null, undefined)).toEqual({ hidden: true, bare: false, actionId: null });
-    expect(buyBarFor(null, 'cap', plainTile(['bumps']))).toMatchObject({ hidden: true, bare: false });
+    expect(buyBarFor(null, undefined)).toEqual({ hidden: true, actionId: null });
+    expect(buyBarFor(null, plainTile(['bumps']))).toMatchObject({ hidden: true });
   });
 
   it('shows for a trial item and acts on it', () => {
-    expect(buyBarFor('cap:gelb', null, undefined)).toEqual({ hidden: false, bare: false, actionId: 'cap:gelb' });
+    expect(buyBarFor('cap:gelb', undefined)).toEqual({ hidden: false, actionId: 'cap:gelb' });
   });
 
   it('keeps the row for an open variant bar and acts on the worn variant', () => {
     const tile = capTile({ id: 'bumps', parts: ['cap:rot'] }, ['bumps', 'cap:rot']);
-    expect(buyBarFor(null, 'cap', tile)).toEqual({ hidden: false, bare: true, actionId: 'cap:rot' });
+    expect(buyBarFor(null, tile)).toEqual({ hidden: false, actionId: 'cap:rot' });
   });
 
   it('falls back to the first owned variant, then to the base item', () => {
     const owned = capTile({ id: 'bumps', parts: [] }, ['bumps', 'cap:gelb']);
-    expect(buyBarFor(null, 'cap', owned).actionId).toBe('cap:gelb');
+    expect(buyBarFor(null, owned).actionId).toBe('cap:gelb');
     const none = capTile({ id: 'bumps', parts: [] }, ['bumps']);
-    expect(buyBarFor(null, 'cap', none).actionId).toBe(none.id);
+    expect(buyBarFor(null, none).actionId).toBe(none.id);
   });
 
-  it('shows the full row when the trial item belongs to another part than the open bar', () => {
+  it('acts on the trial item when it belongs to another part than the open bar', () => {
     const tile = capTile({ id: 'bumps', parts: [] }, ['bumps']);
-    expect(buyBarFor('sunglasses', 'cap', tile)).toMatchObject({ hidden: false, bare: false, actionId: 'sunglasses' });
+    expect(buyBarFor('sunglasses', tile)).toMatchObject({ hidden: false, actionId: 'sunglasses' });
   });
 });
 

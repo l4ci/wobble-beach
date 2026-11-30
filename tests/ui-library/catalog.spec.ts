@@ -700,7 +700,9 @@ for (const viewport of ['1280x800', '390x844']) {
         }
         await bar.screenshot({ path: `tests/visual/__out__/ui-library/wardrobe-seasonal-${state}-${lang}-${viewport}.png` });
         await frame.locator('#inv-no').click();
-        await expect(price).toBeHidden();
+        // #1683: the open strip keeps the name and price; Cancel only ends the trial, and its season line goes with it.
+        await expect(price).toBeVisible();
+        await expect(price).not.toContainText(label);
         await frame.locator('#inv-grid .inv-main[data-part="headband"]').click();
         await expect(buy).toBeEnabled();
         await expect(price).not.toContainText(label);
@@ -717,12 +719,12 @@ for (const lang of ['de', 'en']) {
       if (state === 'owned') {
         await expect(tile).toBeVisible();
         await expect(tile).toHaveAttribute('aria-pressed', 'true');
-        await expect(frame.locator('#inv-buybar')).toBeHidden();
+        await expect(frame.locator('#inv-foot')).toBeHidden();
       } else {
         // Unowned seasonal items are sold in the shop only (#1236).
         await expect(frame.locator('#inv-grid .inv-main[data-part="ball:logo"]')).toBeVisible();
         await expect(tile).toHaveCount(0);
-        await expect(frame.locator('#inv-buybar')).toBeHidden();
+        await expect(frame.locator('#inv-foot')).toBeHidden();
       }
     });
   }
