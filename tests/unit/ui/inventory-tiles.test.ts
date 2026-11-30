@@ -267,7 +267,21 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
   const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
   if (pick) get('inv-cats').fire(target({ chip: pick }));
-  return { screen, get, live, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, unequip, preview, clearPreview, setColor, buyItem };
+  // The selected-item bar is markup in #inv-foot (#1683); one listener there routes its buttons by id.
+  const press = (id: string) => get('inv-foot').fire({ target: { closest: (selector: string) => selector === 'button' ? { id, dataset: {} } : null } });
+  return { screen, get, live, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })),
+    no: () => press('inv-no'), buy: () => press('inv-buy'), bar: () => barOf(get('inv-foot').innerHTML), equip, unequip, preview, clearPreview, setColor, buyItem };
+}
+/** Reads the wardrobe's selected-item bar from its markup: the strip, the primary button and Cancel. */
+function barOf(html: string) {
+  const buy = /<button[^>]*id="inv-buy"([^>]*)>([^<]*)</.exec(html);
+  const no = /<button[^>]*id="inv-no"([^>]*)>/.exec(html);
+  const strip = /<div[^>]*id="inv-vbar"([^>]*)>/.exec(html);
+  return {
+    stripHidden: !strip || / hidden\b/.test(strip[1]!),
+    label: buy?.[2] ?? null, disabled: !!buy && / disabled\b/.test(buy[1]!),
+    noHidden: !!no && no[1]!.includes('style="visibility:hidden"'),
+  };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -290,12 +304,23 @@ describe('colour', () => {
     m.tap('Gold');
     expect(m.equip).not.toHaveBeenCalled();
     expect(m.screen.previewColor).toBe('Gold');
-    expect(m.get('inv-buy').textContent).toBe(t('screens.inv.equip'));
-    expect(m.get('inv-buy').disabled).toBe(false);
-    m.get('inv-buy').fire({});
+    expect(m.bar().label).toBe(t('screens.inv.equip'));
+    expect(m.bar().disabled).toBe(false);
+    m.buy();
     expect(m.equip).toHaveBeenCalledExactlyOnceWith('color:Gold');
     expect(m.screen.previewColor).toBeNull();
   });
+  // PR #1745 review: the bar is rebuilt on every render; a render that keeps the trial item keeps keyboard or pad focus on its button.
+  it.each(['inv-buy', 'inv-no'])('a re-render that keeps the trial item gives the focus back to #%s', id => {
+    const m = mount({ color: 'Orange', inventory: owned });
+    m.tap('Pink');
+    const focus = vi.spyOn(m.get(id), 'focus');
+    vi.stubGlobal('document', { ...document, activeElement: Object.assign(m.get(id), { id }) });
+    m.screen.render();   // e.g. a gold change from the app
+    expect(m.screen.previewColor).toBe('Pink');
+    expect(focus).toHaveBeenCalled();
+  });
+
   it('previews a locked colour only: no equip, colour or skin preview call; tapping it again or No clears it', () => {
     const m = mount({ color: 'Orange', inventory: owned });
     m.tap('Pink');
@@ -326,13 +351,14 @@ describe('variant bar action row (#671)', () => {
   it('keeps the buy bar visible with an owned state when the first colour picked is owned, and in the same layout as for a locked one', () => {
     const m = mount(state, 'head-top');
     m.tap('cap');   // base colour is owned: previews it, opens the variant bar
-    const bar = m.get('inv-buybar'), buy = m.get('inv-buy');
-    expect(m.get('inv-vbar').hidden).toBe(false);
+    const bar = m.get('inv-foot'), buy = m.bar();
+    expect(m.bar().stripHidden).toBe(false);
     expect(bar.hidden).toBe(false);
-    expect(buy.textContent).toBe(t('screens.inv.equip'));
+    expect(buy.label).toBe(t('screens.inv.equip'));
     expect(buy.disabled).toBe(false);
     expect(m.equip).not.toHaveBeenCalled();
-    expect(m.get('inv-no').style).toMatchObject({ visibility: '' });
+    expect(buy.noHidden).toBe(false);
+    expect(m.get('inv-foot').innerHTML).toContain('id="inv-no"');
   });
 });
 
@@ -342,27 +368,28 @@ describe('variant bar taps (#671)', () => {
     const m = mount({ color: 'Orange', inventory: ['bumps', 'cap'], skin: { id: 'bumps', parts: ['cap'] } }, 'head-top');
     m.tap('cap');
     expect(m.unequip).not.toHaveBeenCalled();
-    expect(m.get('inv-vbar').hidden).toBe(false);
+    expect(m.bar().stripHidden).toBe(false);
     m.tap('cap');
     expect(m.unequip).toHaveBeenCalledExactlyOnceWith('head-top');
   });
   it('after Cancel on a part with no owned colour the action button is disabled', () => {
     const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'head-top');
     m.tap('cap');
-    expect(m.get('inv-buy').disabled).toBe(false);
+    expect(m.bar().disabled).toBe(false);
     m.no();
-    expect(m.get('inv-vbar').hidden).toBe(false);
-    expect(m.get('inv-buy').disabled).toBe(true);
-    m.get('inv-buy').fire({});
+    expect(m.bar().stripHidden).toBe(false);
+    expect(m.bar().disabled).toBe(true);
+    m.buy();
     expect(m.buyItem).not.toHaveBeenCalled();
   });
   it('tapping a tile without variants closes the bar and shows its name and price', () => {
     expect(withVariants && noVariants).toBeTruthy();
     const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'hair');
     m.tap(withVariants!);
-    expect(m.get('inv-vbar').hidden).toBe(false);
+    expect(m.bar().stripHidden).toBe(false);
     m.tap(noVariants!);
-    expect(m.get('inv-vbar').hidden).toBe(true);
+    expect(m.bar().stripHidden).toBe(true);
+    expect(m.get('inv-foot').innerHTML).toMatch(/id="inv-buy-name"[^>]*>.+<\/span><span[^>]*id="inv-buy-price"[^>]*>[^<]+</);
   });
 });
 
@@ -401,33 +428,33 @@ describe('preview Buy on a profile the server owns', () => {
   const state = { color: 'Orange', inventory: ['bumps'] };
   const buyAfterTap = (live?: Parameters<typeof mount>[2]) => {
     const m = mount(state, 'head-top', live); m.tap('cap');
-    return { m, buy: m.get('inv-buy') };
+    return { m, buy: m.bar() };
   };
   it('local: Buy reads and works as before', () => {
     const { buy } = buyAfterTap();
-    expect(buy.textContent).toBe(t('screens.shop.buy'));
+    expect(buy.label).toBe(t('screens.shop.buy'));
     expect(buy.disabled).toBe(false);
   });
   it('live and buyable: enabled', () => {
     const { buy } = buyAfterTap({ mode: 'live' });
-    expect(buy.textContent).toBe(t('screens.shop.buy'));
+    expect(buy.label).toBe(t('screens.shop.buy'));
     expect(buy.disabled).toBe(false);
   });
   it('live: the price check uses the server gold', () => {
     const { buy, m } = buyAfterTap({ mode: 'live', gold: 1 });
     expect(buy.disabled).toBe(true);
-    expect(buy.textContent).toBe(t('screens.shop.short', { missing: 59 }));
+    expect(buy.label).toBe(t('screens.shop.short', { missing: 59 }));
     expect(m.get('inv-gold').textContent).toBe('1');
   });
   it('offline: disabled, asks for a connection', () => {
     const { buy } = buyAfterTap({ mode: 'offline' });
     expect(buy.disabled).toBe(true);
-    expect(buy.textContent).toBe(t('screens.shop.needsConnection'));
+    expect(buy.label).toBe(t('screens.shop.needsConnection'));
   });
   it('a purchase in flight: disabled, "Buying…"', () => {
     const { buy } = buyAfterTap({ mode: 'live', busy: true });
     expect(buy.disabled).toBe(true);
-    expect(buy.textContent).toBe(t('screens.shop.buying'));
+    expect(buy.label).toBe(t('screens.shop.buying'));
   });
   it('a pending purchase renders "Buying…" at once and the answer renders again', async () => {
     const live = { mode: 'live' as const, busy: false };
@@ -436,12 +463,12 @@ describe('preview Buy on a profile the server owns', () => {
     m.buyItem.mockImplementation(() => new Promise<boolean>(r => { answer = r; }));
     m.tap('cap');
     live.busy = true;
-    m.get('inv-buy').fire({});
+    m.buy();
     expect(m.buyItem).toHaveBeenCalledOnce();
-    expect(m.get('inv-buy').textContent).toBe(t('screens.shop.buying'));
+    expect(m.bar().label).toBe(t('screens.shop.buying'));
     live.busy = false;
     answer(false);
     await Promise.resolve();
-    expect(m.get('inv-buy').textContent).not.toBe(t('screens.shop.buying'));
+    expect(m.bar().label).not.toBe(t('screens.shop.buying'));
   });
 });

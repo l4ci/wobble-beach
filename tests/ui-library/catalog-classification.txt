@@ -87,6 +87,7 @@ home-purist composition
 icon-ink-comparison single-sheet-atom
 icon-set single-sheet-atom
 icon-tooltip per-state-atom
+item-bar composition
 leaderboard composition
 leaderboard-hidden composition
 legal-links single-sheet-atom

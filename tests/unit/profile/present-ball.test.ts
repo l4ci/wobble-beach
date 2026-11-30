@@ -40,7 +40,7 @@ describe('winter present ball', () => {
     for (const seasons of [['winter'] as const, []]) {
       const view = inventoryView({ profile: profile(), stats: { ...newProfileStats(), gold: 500 }, category: 'ball',
         picked: 'ball:present', preview: 'ball:present', seasons }, labels);
-      expect(view.buyBar).toMatchObject({ hidden: false, bare: false, season: 'winter', price: 110,
+      expect(view.buyBar).toMatchObject({ hidden: false, season: 'winter', price: 110,
         disabled: seasons.length === 0, status: seasons.length ? { kind: 'buyable' } : { kind: 'season', season: 'winter' } });
     }
   });

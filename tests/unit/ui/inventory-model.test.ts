@@ -37,7 +37,7 @@ describe('inventoryView', () => {
   it('keeps the variants and action row open for an owned worn colour without offering a purchase', () => {
     const result = view({ picked: 'cap' });
     expect(result.variants?.filter(w => w.on).map(w => w.id)).toEqual(['cap:rot']);
-    expect(result.buyBar).toMatchObject({ hidden: false, bare: true, actionId: 'cap:rot', status: { kind: 'owned' }, disabled: true, cancelVisible: false });
+    expect(result.buyBar).toMatchObject({ hidden: false, actionId: 'cap:rot', status: { kind: 'owned' }, disabled: true, cancelVisible: false });
     expect(view().buyBar).toMatchObject({ hidden: true, actionId: null });
     expect(view({ picked: 'missing' }).variants).toBeNull();
   });
@@ -45,10 +45,10 @@ describe('inventoryView', () => {
   it('previews a locked variant while keeping ownership and the saved outfit intact', () => {
     const result = view({ picked: 'cap', preview: 'cap:gelb' });
     expect(result.variants?.find(w => w.id === 'cap:gelb')).toMatchObject({ on: true, owned: false });
-    expect(result.buyBar).toMatchObject({ bare: true, actionId: 'cap:gelb', status: { kind: 'buyable' }, disabled: false, price: 60, cancelVisible: true });
+    expect(result.buyBar).toMatchObject({ actionId: 'cap:gelb', status: { kind: 'buyable' }, disabled: false, price: 60, cancelVisible: true });
     expect(view({ preview: 'cap:gelb', stats: { ...newProfileStats(), gold: 59 } }).buyBar)
       .toMatchObject({ status: { kind: 'short', missing: 1 }, disabled: true });
-    expect(view({ picked: 'cap', preview: 'sunglasses' }).buyBar.bare).toBe(false);
+    expect(view({ picked: 'cap', preview: 'sunglasses' }).buyBar).toMatchObject({ hidden: false, actionId: 'sunglasses' });
   });
 
   it('disables level rewards and a locked base item without a trial', () => {
@@ -100,10 +100,10 @@ it('disables a seasonal preview purchase out of season and keeps owned variants 
   item.season = 'winter';
   try {
     expect(view({ picked: 'cap', preview: item.id, seasons: [] }).buyBar).toMatchObject({
-      disabled: true, bare: false, season: 'winter', status: { kind: 'season', season: 'winter' },
+      disabled: true, season: 'winter', status: { kind: 'season', season: 'winter' },
     });
     expect(view({ picked: 'cap', preview: item.id, seasons: ['winter'] }).buyBar).toMatchObject({
-      disabled: false, bare: false, season: 'winter', status: { kind: 'buyable' },
+      disabled: false, season: 'winter', status: { kind: 'buyable' },
     });
     const p = profile(); p.inventory.push(item.id); p.skin.parts = [item.id];
     expect(view({ profile: p, picked: 'cap', seasons: [] }).tiles.find(t => t.part === 'cap')).toMatchObject({ owned: true, worn: true });
@@ -116,16 +116,16 @@ it('uses sample seasonal metadata without mutating the shipped catalog and clear
   const item = itemById('cap')!;
   const catalog = [{ ...item, season: 'winter' as const }];
   const input = { picked: 'cap', preview: 'cap', catalog };
-  expect(view({ ...input, seasons: ['winter'] }).buyBar).toMatchObject({ season: 'winter', bare: false, disabled: false });
+  expect(view({ ...input, seasons: ['winter'] }).buyBar).toMatchObject({ season: 'winter', disabled: false });
   expect(view({ ...input, seasons: [] }).buyBar).toMatchObject({ season: 'winter', disabled: true, status: { kind: 'season' } });
-  expect(view({ ...input, preview: null }).buyBar).toMatchObject({ season: undefined, bare: true });
+  expect(view({ ...input, preview: null }).buyBar).toMatchObject({ season: undefined, hidden: false });
   expect(item.season).toBeUndefined();
 });
 
 it('retains winter metadata for the Snowman colour preview and clears the label once owned', () => {
   const input = { category: 'color' as const, picked: 'Schneemann', preview: 'color:Schneemann' };
   expect(view({ ...input, seasons: ['winter'] }).buyBar).toMatchObject({
-    season: 'winter', price: 230, bare: false, disabled: false, status: { kind: 'buyable' },
+    season: 'winter', price: 230, disabled: false, status: { kind: 'buyable' },
   });
   expect(view({ ...input, seasons: [] }).buyBar).toMatchObject({
     season: 'winter', disabled: true, status: { kind: 'season', season: 'winter' },

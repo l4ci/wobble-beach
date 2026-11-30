@@ -33,9 +33,10 @@ async function selection(page: Page) {
   return page.evaluate(() => ({
     saved: localStorage.getItem('bv.identities'),
     picked: document.querySelector('.inv-tile.picked .inv-main')?.getAttribute('data-part') ?? null,
-    preview: document.querySelector('#inv-buybar')!.hasAttribute('hidden'),
+    // #1683: the bar box is hidden and empty without a pick, so its strip and row may not exist.
+    preview: document.querySelector('#inv-foot')!.hasAttribute('hidden'),
     previewName: document.querySelector('#inv-buy-name')?.textContent,
-    variants: document.querySelector('#inv-vbar')!.hasAttribute('hidden'),
+    variants: document.querySelector('#inv-vbar')?.hasAttribute('hidden') ?? true,
     variant: document.querySelector('#inv-vbar .inv-sw.on')?.getAttribute('data-id') ?? null,
     category: document.querySelector('#inv-cats .chip.on')?.getAttribute('data-chip'),
   }));
