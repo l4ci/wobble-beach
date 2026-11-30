@@ -125,10 +125,11 @@ for (const size of SIZES) {
   });
 }
 
-// #1683 (replaces the one-height rule of #1556): one footer height per content type, the same in shop and wardrobe.
+// #1683 (replaces the one-height rule of #1556): one footer height, the same in shop and wardrobe; since the PR #1745 review the
+// caption (name, rarity, price) stands above the buttons for every content type, so the bar has one height with and without colours.
 const STRIP_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'seasonal'] as const;
 const footHeight = async (page: Page, selector: string) => Math.round((await box(page, selector)).h);
-test('one footer height per content type: one with the colour strip, one without, the same in the shop; the strip scrolls and shows the picked colour', async ({ page }) => {
+test('one footer height with and without the colour strip, the same in the shop; the strip scrolls and shows the picked colour', async ({ page }) => {
   await page.setViewportSize({ width: 386, height: 534 });
   const withStrip: number[] = [];
   for (const kind of STRIP_KINDS) {
@@ -139,7 +140,7 @@ test('one footer height per content type: one with the colour strip, one without
   expect(withStrip[0], 'with the strip: caption plus one row').toBe(82);
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'purchase-386x534');
   const plain = await footHeight(page, '.inv-foot');
-  expect(plain, 'without the strip: one row').toBe(64);
+  expect(plain, 'without the strip: the same caption above the buttons').toBe(82);
   // The shop's bar of the same content has the wardrobe's height (item-bar case: a part with colours, a part without).
   for (const [state, height] of [['shop-part-colours-buyable', withStrip[0]], ['shop-part-plain-buyable', plain]] as const) {
     await openVerifiedFrame(page, 'item-bar', state);
@@ -197,7 +198,7 @@ test('320x568 in German (long labels): every footer state keeps its content heig
         return { one: r.height <= 36 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
       }),
     }));
-    expect(f.foot, `${kind}: footer height`).toBe(kind === 'purchase' ? 64 : 82);
+    expect(f.foot, `${kind}: footer height`).toBe(82);
     expect(f.buttons, `${kind}: buttons in one line and on screen`).toEqual([{ one: true, inside: true }, { one: true, inside: true }]);
   }
 });

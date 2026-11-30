@@ -43,7 +43,7 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
       const strip = content === 'part-colours';
       for (const state of ITEM_BAR_SHOP_STATES) {
         const shop = await barFacts(page, 'shop', `${content}-${state}`), wardrobe = await barFacts(page, 'wardrobe', `${content}-${state}`);
-        expect.soft(shop.height, `${state}: one height per content type (#1683)`).toBe(strip ? 82 : 64);
+        expect.soft(shop.height, `${state}: one bar height (#1683, PR #1745 review)`).toBe(82);
         expect.soft(wardrobe.height, `${state}: the wardrobe bar has the shop's height`).toBe(shop.height);
         expect.soft(shop.dom, `${state}: element order`).toEqual(strip ? ['strip', 'name line', 'primary'] : ['name line', 'primary']);
         expect.soft(wardrobe.dom, `${state}: the wardrobe has the shop's element order`).toEqual(shop.dom);
