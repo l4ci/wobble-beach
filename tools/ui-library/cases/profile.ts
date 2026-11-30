@@ -372,7 +372,7 @@ const shopMonth = { 'in-season': 12, 'out-of-season': 7 } as const;
 /** Owned in every shop case: one heart glasses and one top hat colour (mixed parts: the other colours are still on sale) and every star glasses and
  * Robin Hood hat colour (fully bought, hidden). The top hat and Robin Hood hat are in the newest release, so the Featured tab shows both cases. */
 const SHOP_OWNED = ['bumps', 'heartglasses', 'starglasses', 'starglasses:rosa', 'starglasses:blau', 'starglasses:weiß',
-  'tophat', 'robinhoodhat', 'robinhoodhat:braun', 'robinhoodhat:grau'];
+  'tophat', 'robinhoodhat', 'robinhoodhat:braun', 'robinhoodhat:grau', 'surferhair', 'shellnecklace'];
 const SHOP_REMAINING_MS = ((3 * 24 + 4) * 60 + 12) * 60_000 + 9_000;
 const shopOwnership = [
   { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="heartglasses"] .shop-dots' },
@@ -381,9 +381,10 @@ const shopOwnership = [
 ];
 /** The same ownership states on the Featured tab, which lists only the newest release. */
 const featuredOwnership = [
-  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="tophat"] .shop-dots' },
-  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="tophat"]', absent: '#shop-grid .inv-sw, #shop-grid [data-buy]' },
-  { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-part^="robinhoodhat"]' },
+  // The featured shelf is the newest release (0.23.0, #1728): one surfer hair colour owned, the one-colour shell necklace owned.
+  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="surferhair"] .shop-dots' },
+  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="surferhair"]', absent: '#shop-grid .inv-sw, #shop-grid [data-buy]' },
+  { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-part="shellnecklace"]' },
 ];
 interface ShopCaseOptions { /** The server owns the profile's economy (#1346 slice 4): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopCat | 'seasonal' | 'sets'; gold?: number; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[]; ownAll?: boolean } }
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
@@ -424,14 +425,13 @@ const shopMeta = {
 } as const;
 const shopInSeason: LibraryCase = {
   ...shopMeta, ...decl('shop-featured-in-season'), title: 'Shop · Featured · winter (December)',
-  description: `Default Featured tab in December: "New in version" lists the newest release only (the winter items sit in the Seasonal tab), one tile per part with no buy button. The profile owns one top hat colour (its tile shows dots for the other colours only) and every Robin Hood hat colour (hidden). ${NOTE}`,
+  description: `Default Featured tab in December: "New in version" lists the newest release only (the winter items sit in the Seasonal tab), one tile per part with no buy button. The profile owns one surfer hair colour (its tile shows dots for the other colours only) and the one-colour shell necklace (hidden). ${NOTE}`,
 
   expectations: [
     { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on[aria-selected="true"]' },
     { state: 'seasonal-chip', selector: '#shop-cats [data-chip="seasonal"]' },
     { state: 'seasonal-apart', selector: '#shop-grid .shop-sec', absent: '.shopitem[data-part="santahat"], .shopitem[data-part="ball:present"], .shop-countdown' },
-    { state: 'new-release', selector: '#shop-grid [data-part="knighthelmet"]' }, { state: 'new-release', selector: '#shop-grid [data-part="ball:pizza"]' },
-    { state: 'new-release', selector: '#shop-grid [data-part="necktie"]' },
+    { state: 'new-release', selector: '#shop-grid [data-part="surferhair"]' }, { state: 'new-release', selector: '#shop-grid [data-part="boardshorts"]' },
     ...featuredOwnership,
   ],
   mount: fixture => mountShopCase(fixture, 'in-season'),
@@ -455,7 +455,7 @@ const shopOutOfSeason: LibraryCase = {
 
   expectations: [
     { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on' },
-    { state: 'new-release', selector: '#shop-grid [data-part="knighthelmet"]' },
+    { state: 'new-release', selector: '#shop-grid [data-part="boardshorts"]' },
     { state: 'winter-absent', selector: '#shop-grid .shop-sec', absent: '.shopitem[data-part="santahat"]' },
     { state: 'seasonal-chip-absent', selector: '#shop-cats [data-chip="featured"]', absent: '#shop-cats [data-chip="seasonal"]' },
     ...featuredOwnership,
