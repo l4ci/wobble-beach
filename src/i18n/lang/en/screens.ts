@@ -457,7 +457,7 @@ export const enScreens = {
   'screens.item.sharkhood': 'Shark hood',
   'screens.item.sharkbody': 'Shark costume',
   'screens.item.sandcastlehat': 'Sandcastle hat',
-  'screens.item.bucketspadebelt': 'Bucket and spade belt',
+  'screens.item.bucketspadebelt': 'Bucket belt',
   'screens.item.sombrero': 'Sombrero',
   'screens.item.bobblebeanie': 'Bobble beanie',
   'screens.item.partyhat': 'Party hat',

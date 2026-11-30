@@ -455,7 +455,7 @@ export const deScreens = {
   'screens.item.sharkhood': 'Haikapuze',
   'screens.item.sharkbody': 'Haikostüm',
   'screens.item.sandcastlehat': 'Sandburg-Hut',
-  'screens.item.bucketspadebelt': 'Eimer-und-Schaufel-Gürtel',
+  'screens.item.bucketspadebelt': 'Eimergürtel',
   'screens.item.sombrero': 'Sombrero',
   'screens.item.bobblebeanie': 'Bommelmütze',
   'screens.item.partyhat': 'Partyhut',
