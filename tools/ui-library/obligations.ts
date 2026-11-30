@@ -261,7 +261,7 @@ export const obligations: readonly Obligation[] = [
     ['app-controls', 'settings-default', 'default'], ['award-presenter', 'game-over-awards', 'one-award'],
     ['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'],
     ['collection-summary', 'save-conflict', 'selection'], ['save-conflict', 'save-conflict', 'selection'],
-    ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'],
+    ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'], ['custom-rule-controls', 'setup-custom-rules', 'custom-rules'],
     ['device-icons', 'registry-devices', 'mouse'], ['rule-icons', 'pause-overview', 'custom-rules'],
     ['device-options', 'settings-default', 'default'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'],
     ['icon-tooltip', 'icon-tooltip', 'hover'], ['gold-chip', 'wardrobe-sheet', 'sheet-gold'],
@@ -370,6 +370,7 @@ export const obligations: readonly Obligation[] = [
   // --- Tournament setup ---
   at(`${U}tournament-setup.ts`, 'screen:m-tour', 'tournament setup screen', ['default', 'populated', 'long-names', 'setup-flow'], ['tournament-setup']),
   at(`${U}tournament-setup.ts`, 'control:button#t-start', 'primary play button', ['default', 'populated'], ['tournament-setup']),
+  at(`${U}tournament-setup.ts`, 'control:button#t-rules-edit', 'opens the Custom rules popup', ['open', 'changed'], ['tournament-rules-popup']),
   at(`${U}tournament-setup.ts`, 'control:create:button@renderTourSetup', 'player row button', ['populated'], ['tournament-setup']),
 
   // --- Onboarding ---
