@@ -17,6 +17,13 @@ describe('board on the overlay host', () => {
     expect(html).not.toContain('board-foot');
     expect(html).toContain('<section class="board" role="dialog"');
   });
+  it('renders a native modal host for a one-time decision: the dialog labels itself and owns focus trap and Escape (#1721)', () => {
+    const html = boardHtml({ id: 'm-z', titleKey: 'screens.fullscreen.title', body: '<p id="b"></p>', foot: '<button id="f"></button>', size: 'narrow', modal: true });
+    expect(html).toMatch(/^<dialog id="m-z" class="board-host" aria-labelledby="m-z-title">\s*<section class="board narrow">/);
+    expect(html).not.toContain('hidden');
+    expect(html).not.toContain('role="dialog"');
+    expect(html).toMatch(/<\/section>\s*<\/dialog>$/);
+  });
   it('takes a title text per render: the setter writes the ribbon and drops the static key so a language pass keeps it (T6, T8, T11)', () => {
     const h1 = { textContent: '', removed: [] as string[], removeAttribute(name: string) { this.removed.push(name); } };
     const host = { querySelector: (sel: string) => (sel === '.board > .ptitle > h1' ? h1 : null) } as unknown as HTMLElement;
