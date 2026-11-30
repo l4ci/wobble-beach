@@ -8,6 +8,8 @@ export interface CameraView { x: number; y: number; zoom: number; ax: number; ay
 export const view: View = { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: W, y1: H, dpr: 1 };
 /** Letterbox-Fit ohne Kamera (aus `resize`); `view` ist Fit mal Court-Zoom mal Kamera. */
 const fit = { ...view, vw: W, vh: H };
+/** The letterbox fit alone, no court zoom and no camera: DOM overlays that keep clear of the HUD stay put while the camera zooms (#1719). */
+export const fitView: Readonly<View> = fit;
 /** `view` without the court zoom, for screen-anchored overlays (score, names, announcements): same size and place at every court zoom. */
 export const hudView: View = { ...view };
 /** Requested in-game zoom-out (#1559), 1 = Default; the effective value follows the current window (`effectiveCourtZoom`). */

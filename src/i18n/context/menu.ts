@@ -131,6 +131,9 @@ export const ctxMenu = {
   'menu.tsetup.addPlayer': 'Button that adds another player row; keep the plus sign. Keep under 14 characters.',
   'menu.tsetup.minPlayers': 'Disabled start button text when fewer than 3 players are entered. Upper case; keep the number 3. Keep under 24 characters.',
   'menu.tsetup.start': 'Primary button that starts the tournament. Upper case. Keep under 20 characters.',
+  'menu.tsetup.changeRules': 'Button under the line of rule pills in the tournament setup; opens a popup with the seven Custom rules. Keep under 20 characters.',
+  'menu.tsetup.noPrize': 'Short hint under the rule pills when the points target is below {n} (15): such a tournament pays no first-place gold and counts for no tournament achievement. One sentence, keep under 55 characters.',
+  'menu.tsetup.ruleChanged': 'Screen-reader word read after a rule pill whose value differs from the Standard rules (after a comma). One word, agrees with "rule".',
 
   // tournament overview
   'menu.tour.abort': 'Footer button of the tournament bracket that cancels the whole tournament (it asks first while the tournament runs). No symbol. Keep under 14 characters.',

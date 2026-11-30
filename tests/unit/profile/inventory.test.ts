@@ -176,7 +176,14 @@ describe('equipSet (#1282)', () => {
     equipSet(p(profile.skin, [...profile.inventory, 'santahat']), 'santa');
     expect(profile.skin).toEqual({ id: 'bumps', parts: ['cap'] });
   });
+  it('wears the colour the set names (#1686 ruling 6): the red cap for the Lifeguard, never another owned cap', () => {
+    const skin = equipSet(p(worn, ['bumps', 'cap', 'cap:gelb', 'cap:rot', 'lifeguardswimsuit', 'whistle']), 'lifeguard');
+    expect(equippedIn(skin, 'head-top')).toBe('cap:rot');
+    expect(equippedIn(skin, 'body')).toBe('lifeguardswimsuit');
+    const other = equipSet(p({ id: 'bumps', parts: [] }, ['bumps', 'cap:gelb', 'whistle']), 'lifeguard');
+    expect(other.parts).not.toContain('cap:gelb');
+  });
   it('throws on an unknown set', () => {
-    expect(() => equipSet(p(worn, ['bumps']), 'pirate')).toThrow('unknown set');
+    expect(() => equipSet(p(worn, ['bumps']), 'nosuchset')).toThrow('unknown set');
   });
 });

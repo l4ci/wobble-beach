@@ -24,3 +24,53 @@ it('counts complete sets only', () => {
   expect(completeSets(['santahat', 'santabeard', 'santaoutfit', 'elfhat'])).toBe(1);
   expect(completeSets(['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit'])).toBe(2);
 });
+
+// #1686: the confirmed list (orchestrator decision on AC-1, round 29). A colour variant is its own item id (`cap:rot`), so a
+// set entry names one colour (ruling 5) and only that colour is owned, priced and worn for the set (ruling 6).
+const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
+  knight: ['knighthelmet', 'knightarmor'],
+  robinhood: ['robinhoodhat', 'robinhoodtunic'],
+  gentleman: ['tophat', 'blacksuit', 'bowtie'],
+  cowboy: ['cowboyhat', 'cowboyvest'],
+  viking: ['vikinghelmet', 'furvest'],
+  olddiver: ['divinghelmet', 'divingsuit'],
+  chef: ['chefhat', 'apron'],
+  lifeguard: ['cap:rot', 'lifeguardswimsuit', 'whistle'],
+  ninja: ['headband', 'ninjasuit'],
+  detective: ['deerstalker', 'checkedcoat', 'pipe'],
+  pharaoh: ['nemes', 'goldcollar'],
+  firefighter: ['firehelmet', 'firejacket'],
+  doctor: ['headmirror', 'whitecoat', 'stethoscope'],
+  samurai: ['kabuto', 'samuraiarmor'],
+  mummy: ['mummywrap', 'mummybody'],
+  pilot: ['aviatorcap', 'whitescarf'],
+  roman: ['laurelwreath', 'toga'],
+  bee: ['beeantennae', 'beebody'],
+  pirate: ['pirate', 'eyepatch', 'piratebelt'],
+  vampire: ['vampirecape', 'fangs'],
+  snorkeller: ['divingmask', 'snorkel', 'wetsuit'],
+  hawaii: ['pineapplehat', 'lei', 'hawaiishirt'],
+  champion: ['visor', 'goldmedal', 'volleyballjersey'],
+  leprechaun: ['leprechaunhat', 'leprechaunsuit'],
+  easterbunny: ['bunnyears', 'bunnynose', 'eastereggcostume'],
+  halloweenghost: ['witchhat', 'ghostsheet'],
+  snowman: ['carrotnose', 'charcoaleyes', 'bobblebeanie'],
+  ski: ['earmuffs', 'skigoggles', 'skisuit'],
+};
+
+it('ships the confirmed sets of #1686 after Santa and Elf', () => {
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...Object.keys(CONFIRMED)]);
+  for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
+});
+
+it('an item, in any colour, belongs to one set only (ruling 1)', () => {
+  const parts = COSMETIC_SETS.flatMap(s => s.items.map(id => itemById(id)!.part));
+  expect(parts.filter((p, i) => parts.indexOf(p) !== i)).toEqual([]);
+});
+
+it('a set holds seasonal parts of one season only, so a set is permanent or of one season (rulings 3 and 4)', () => {
+  const seasonOf = (set: { items: readonly string[] }) => [...new Set(set.items.map(id => itemById(id)!.season).filter(Boolean))];
+  for (const set of COSMETIC_SETS) expect(seasonOf(set).length, set.id).toBeLessThanOrEqual(1);
+  const seasonal = Object.fromEntries(COSMETIC_SETS.filter(s => seasonOf(s).length).map(s => [s.id, seasonOf(s)[0]]));
+  expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', ski: 'winter' });
+});

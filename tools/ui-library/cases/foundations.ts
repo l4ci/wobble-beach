@@ -206,10 +206,10 @@ export const foundations: LibraryCase[] = [
   }),
   foundation('selection', {
     title: 'Selection · selected, unselected, locked group',
-    description: 'Production chips() in a normal group and in a `.chips.locked` group (pointer lock, not native disabled).',
+    description: 'Production chips() in a normal group and in a `.chips.locked` group: the locked group stays focusable (not native disabled) but never picks, by pointer, keyboard or pad.',
     sources: [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip.on / .chips.locked' }],
 
-    capabilities: 'Native pointer and keyboard.',
+    capabilities: 'Native pointer and keyboard; the locked group logs no pick.',
     obligations: ['Colour, ball, country and device selectors from their registries appear in the registry cases.'],
     expectations: [
       { state: 'selected', selector: '.chip.on' }, { state: 'unselected', selector: '.chip:not(.on)' }, { state: 'locked-group', selector: '.chips.locked' },

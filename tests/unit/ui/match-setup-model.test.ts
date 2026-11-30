@@ -33,6 +33,15 @@ describe('setupLayout', () => {
     expect(setupLayout({ mode: 'tournament', twoHumans: true, bracketMatch: true, customOn: true, profile: null })).toMatchObject({ rulesSwitch: false, customRows: false, coopSlots: false, inputRows: true });
   });
 
+  // #1667 T1 review: the step before each bracket match showed Sets and Tempo from the settings while a Custom run played by its own copy.
+  it('shows the Custom rows in a bracket match of a Custom run, whatever the settings say; a Standard run keeps Sets and Tempo', () => {
+    const bracket = { mode: 'tournament', twoHumans: true, bracketMatch: true, profile: null } as const;
+    expect(setupLayout({ ...bracket, customOn: false, runCustom: true })).toMatchObject({ rulesSwitch: true, customRows: true });
+    expect(setupLayout({ ...bracket, customOn: true, runCustom: false })).toMatchObject({ rulesSwitch: false, customRows: false });
+    // Outside a bracket the run's rules play no part.
+    expect(setupLayout({ mode: '2p', twoHumans: true, bracketMatch: false, customOn: false, runCustom: true, profile: null })).toMatchObject({ rulesSwitch: true, customRows: false });
+  });
+
   it('shows the profile chip versus a bot only with a signed-in profile', () => {
     expect(setupLayout({ mode: 'bot', twoHumans: false, bracketMatch: false, customOn: false, profile })).toMatchObject({ profileChip: true, nameField: false, colorRow1: false });
     expect(setupLayout({ mode: 'bot', twoHumans: false, bracketMatch: false, customOn: false, profile: null })).toMatchObject({ profileChip: false, nameField: true, colorRow1: true });

@@ -1,6 +1,7 @@
 import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups.ts';
 export { ICON_GLYPH_GROUPS };
 import { COSMETICS, recordItemIds, type CosmeticRecord } from '../../src/data/cosmetic-records.ts';
+import { COSMETIC_SETS } from '../../src/data/cosmetic-sets.ts';
 import { MILESTONE_ITEMS } from '../../src/data/level-rewards.ts';
 import { NEWS, newestFirst } from '../../src/data/news.ts';
 import type { Obligation } from './types';
@@ -157,8 +158,8 @@ function account4(): Obligation[] {
     at(S, 'control:button#os-signin', 'primary button', ['signin'], ['online-status-failures']),
     at(S, 'control:button#os-retry', 'primary button', ['unreachable'], ['online-status-failures']),
     at(P, 'control:button#op-end', 'overlay button', ['can-end'], ['online-pause-remote']),
-    at(Q, 'control:button#oq-play', 'overlay button', ['found'], ['online-quick-bar']),
-    at(Q, 'control:button#oq-cancel', 'overlay button', ['searching', 'found'], ['online-quick-bar']),
+    at(Q, 'control:button#oq-play', 'overlay button', ['found'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card']),
+    at(Q, 'control:button#oq-cancel', 'overlay button', ['searching', 'found'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card']),
     at(E, 'control:button#oe-rematch', 'overlay button', ['rematch-available', 'rematch-requested', 'connection-lost', 'ranked-no-rematch'], ['online-end']),
     at(E, 'control:button#oe-rematch', 'overlay button', ['ranked-again'], ['online-end-ranked']),
     at(E, 'control:button#oe-newroom', 'overlay button', ['connection-lost'], ['online-end']),
@@ -236,7 +237,7 @@ export const obligations: readonly Obligation[] = [
   ...['ui-module', 'control:button#weekly-event-toggle', 'control:button#weekly-event-close', 'control:button#weekly-event-bot', 'control:button#weekly-event-quick', 'control:button#weekly-event-host', 'control:button#weekly-event-retry'].map(id => at(`${C}weekly-event-entry.ts`, id, 'weekly event admission', ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'], ['weekly-event-supported', 'weekly-event-unsupported', 'weekly-event-probing', 'weekly-event-error', 'weekly-event-compound', 'weekly-event-boundary', 'weekly-event-no-profile', 'weekly-event-purist', 'weekly-event-mismatch'])),
 
   at(`${U}online-status.ts`, 'ui-module', 'online status module', ['idle', 'event-search', 'event-no-opponent', 'event-found'], ['online-status-phases', 'online-event-status']),
-  at(`${U}online-quick-bar.ts`, 'ui-module', 'background search module', ['searching', 'event-background', 'event-accept'], ['online-quick-bar', 'online-event-bar']),
+  at(`${U}online-quick-bar.ts`, 'ui-module', 'background search module', ['searching', 'found', 'event-background', 'event-accept'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card', 'online-event-bar']),
   at(`${U}online-end.ts`, 'ui-module', 'online end module', ['rematch-available', 'event-rematch', 'event-new-week'], ['online-end', 'online-event-end', 'online-event-end-expired']),
   // Module obligations catch text-only producers too; detailed occurrences below still govern variants.
   ...([
@@ -260,7 +261,7 @@ export const obligations: readonly Obligation[] = [
     ['app-controls', 'settings-default', 'default'], ['award-presenter', 'game-over-awards', 'one-award'],
     ['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'],
     ['collection-summary', 'save-conflict', 'selection'], ['save-conflict', 'save-conflict', 'selection'],
-    ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'],
+    ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'], ['custom-rule-controls', 'setup-custom-rules', 'custom-rules'],
     ['device-icons', 'registry-devices', 'mouse'], ['rule-icons', 'pause-overview', 'custom-rules'],
     ['device-options', 'settings-default', 'default'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'],
     ['icon-tooltip', 'icon-tooltip', 'hover'], ['gold-chip', 'wardrobe-sheet', 'sheet-gold'],
@@ -369,6 +370,7 @@ export const obligations: readonly Obligation[] = [
   // --- Tournament setup ---
   at(`${U}tournament-setup.ts`, 'screen:m-tour', 'tournament setup screen', ['default', 'populated', 'long-names', 'setup-flow'], ['tournament-setup']),
   at(`${U}tournament-setup.ts`, 'control:button#t-start', 'primary play button', ['default', 'populated'], ['tournament-setup']),
+  at(`${U}tournament-setup.ts`, 'control:button#t-rules-edit', 'opens the Custom rules popup', ['open', 'changed'], ['tournament-rules-popup']),
   at(`${U}tournament-setup.ts`, 'control:create:button@renderTourSetup', 'player row button', ['populated'], ['tournament-setup']),
 
   // --- Onboarding ---
@@ -453,12 +455,13 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
-  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'sets-chip', 'sets-chip-absent', 'tab-color', 'all-bought', 'rarity-help', 'rarity-header', 'needs-connection', 'buy-pending', 'set-buy-pending'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets', 'shop-sets-out-of-season', 'shop-cat-color', 'shop-empty', 'shop-rarity-help', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets-buy-pending']),
+  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'sets-chip', 'sets-chip-absent', 'sets-out-of-season', 'tab-color', 'all-bought', 'rarity-help', 'rarity-header', 'needs-connection', 'buy-pending', 'set-buy-pending'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-cat-color', 'shop-empty', 'shop-rarity-help', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets-buy-pending']),
   at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['seasonal-offer', 'season-label', 'countdown', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-seasonal-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line', 'shop-selected']),
   at(`${U}shop.ts`, 'control:button#shop-buy', 'buy button in the footer', ['footer-buy', 'too-expensive', 'colour-choice', 'needs-connection', 'buy-pending'], ['shop-selected', 'shop-too-expensive', 'shop-variants-bought', 'shop-needs-connection', 'shop-buy-pending']),
   at(`${U}shop.ts`, 'control:button.shopitem@2', 'set card (#1282)', ['set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought', 'set-complete', 'set-too-expensive'], ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive']),
   at(`${U}shop.ts`, 'control:button#shop-buy@2', 'set buy button in the footer', ['set-selected', 'set-bought', 'set-too-expensive', 'set-buy-pending'], ['shop-sets', 'shop-sets-too-expensive', 'shop-sets-buy-pending']),
-  ...['santa', 'elf'].map(id => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set', ['set-cards', 'set-price'], ['shop-sets'])),
+  // Every set renders through the one set card; the December case shows the winter and permanent sets (#1686).
+  ...COSMETIC_SETS.map(({ id }) => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set', ['set-cards', 'set-price'], ['shop-sets'])),
 
   // --- Registries: one state per member in the registry case ---
   at('src/data/colors.ts', 'state:Palette.material.gold', 'body material', ['Gold', 'Gold-purist'], ['canvas-gold']),

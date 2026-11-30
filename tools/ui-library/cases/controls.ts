@@ -43,14 +43,14 @@ export const controls: LibraryCase[] = [
   {
     ...chipMeta, ...decl('chips-locked'), title: 'Chips · locked',
     expectations: [{ state: 'locked', selector: '.chips.locked' }, { state: 'selected', selector: '.chips.locked .chip.on' }],
-    description: 'Current .chips.locked styling blocks pointer events. It does not set native disabled; keyboard behavior is intentionally left visible for later review.',
+    description: 'A .chips.locked group (the pause, a running bracket) never picks: its styling blocks the pointer, and chips() ignores Enter, Space and a scripted click (the menu keyboard and the pad confirm). The chips stay focusable, not native disabled, so the value can still be read.',
     async mount({ card, emit }) {
       const { chips } = await import('../../../src/ui/components/chips');
       const { t } = await import('../../../src/i18n');
       const root = specimen(card, 'chips() · locked');
       const host = document.createElement('div'); host.className = 'chips'; root.append(host);
       chips(host, [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.common.on') }], false,
-        value => emit({ name: 'locked.keyboard-pick', value }), true);
+        value => emit({ name: 'locked.pick', value }), true);
     },
   },
   {

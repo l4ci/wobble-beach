@@ -9,9 +9,9 @@ import type { CurrentMatch } from '../../tournament/model';
 
 /** What the setup screen shows for the current mode: which rows exist and which of them are replaced by the Custom rows. */
 export interface SetupLayout {
-  /** Local match (coop or bot) outside a bracket: the Standard/Custom switch row is offered. */
+  /** Local match (coop or bot) outside a bracket: the Standard/Custom switch row is offered. A bracket match of a Custom run shows it locked. */
   rulesSwitch: boolean;
-  /** Custom rows replace the sets and speed rows. */
+  /** Custom rows replace the sets and speed rows (in a bracket match of a Custom run: the run's rules, locked). */
   customRows: boolean;
   /** The bot difficulty row; two humans have no bot. */
   botLevel: boolean;
@@ -41,6 +41,8 @@ export interface SetupFacts {
   bracketMatch: boolean;
   /** The Custom rules are switched on. */
   customOn: boolean;
+  /** A bracket match of a run that started with Custom rules (#1667): it plays by the run's copy, never the settings. */
+  runCustom?: boolean;
   /** The signed-in profile; only versus a bot does it appear as the solo player. */
   profile: Profile | null;
 }
@@ -48,12 +50,12 @@ export interface SetupFacts {
 export function setupLayout(f: SetupFacts): SetupLayout {
   const bots = f.mode === 'bots', vsBot = f.mode === 'bot';
   const two = f.twoHumans, bracket = f.bracketMatch;
-  const customAllowed = (two || vsBot) && !bracket;
+  const customAllowed = (two || vsBot) && !bracket, run = bracket && !!f.runCustom;
   const coopSlots = two && !bracket;
   const soloProfile = vsBot && f.profile !== null;
   return {
-    rulesSwitch: customAllowed,
-    customRows: customAllowed && f.customOn,
+    rulesSwitch: customAllowed || run,
+    customRows: (customAllowed && f.customOn) || run,
     botLevel: !two,
     inputRows: !vsBot && !bots && (!two || bracket),
     nameRows: !(vsBot || bots || bracket || two),

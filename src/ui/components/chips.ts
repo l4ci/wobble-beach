@@ -41,7 +41,8 @@ export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[
     const b = document.createElement('button'); b.className = 'chip' + (o.value === value ? ' on' : '') + (o.cls ? ' ' + o.cls : '');
     renderChipLabel(b, o); if (o.color) b.style.background = o.color; if (o.img) b.style.backgroundImage = `url(${o.img})`; b.title = o.title || o.label;
     if (o.disabled) { disableChip(b, o); b.classList.add('off'); if (!o.tip) b.title += t('menu.chip.taken'); }
-    b.addEventListener('click', () => { onPick(o.value); afterPick(el); });
+    // A locked row (the pause, a running bracket) keeps its chips focusable for reading but never picks: pointer-events:none stops only the mouse.
+    b.addEventListener('click', () => { if (locked) return; onPick(o.value); afterPick(el); });
     el.appendChild(b);
   }
 }
