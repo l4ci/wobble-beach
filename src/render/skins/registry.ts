@@ -167,6 +167,9 @@ import { skisuit } from './parts/skisuit';
 import { penguincostume } from './parts/penguincostume';
 import { seagullhood } from './parts/seagullhood';
 import { seagullbody } from './parts/seagullbody';
+import { sellerhat } from './parts/sellerhat';
+import { stripedapron } from './parts/stripedapron';
+import { icecreamcone } from './parts/icecreamcone';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -197,6 +200,9 @@ export const PARTS: Record<string, SkinPart> = {
   divingsuit,
   chefhat,
   apron,
+  sellerhat,
+  stripedapron,
+  icecreamcone,
   lifeguardswimsuit,
   ninjasuit,
   deerstalker,

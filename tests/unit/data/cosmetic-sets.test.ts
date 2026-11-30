@@ -78,10 +78,10 @@ const ANIMALS: Readonly<Record<string, readonly [string, string]>> = {
   lion: ['lionmane', 'lionbody'],
 };
 
-it('ships the confirmed sets of #1686 and #1742, then the beach sets Shark (#1729), Seagull (#1733) and Sandcastle (#1732), then the animals (#1727), after Santa and Elf', () => {
+it('ships the confirmed sets of #1686 and #1742, then the beach sets Shark (#1729), Seagull (#1733), Sandcastle (#1732) and Ice cream seller (#1730), then the animals (#1727), after Santa and Elf', () => {
   const order = Object.keys(CONFIRMED);
   order.splice(order.indexOf('tourist') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows the #1742 sets
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle', ...Object.keys(ANIMALS)]);
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle', 'icecream', ...Object.keys(ANIMALS)]);
   for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
 });
 
@@ -110,6 +110,15 @@ it('ships the permanent Shark set of a new hood and a new finned body', () => {
   expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
   expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
   expect(['sharkhood', 'sharkbody'].map(id => priceOf(id))).toEqual([130, 240]);
+});
+
+// #1730: the Ice cream seller beach set, three new items, each in its only colour (#1686 ruling 5); permanent, each sells alone.
+it('ships the permanent Ice cream seller set of a paper hat, a striped apron and a cone', () => {
+  const ids = ['sellerhat', 'stripedapron', 'icecreamcone'];
+  expect(cosmeticSetById('icecream')?.items).toEqual(ids);
+  expect(ids.map(id => itemById(id)?.slot)).toEqual(['head-top', 'body', 'mouth']);
+  expect(ids.map(id => itemById(id)?.season)).toEqual([undefined, undefined, undefined]);
+  expect(ids.map(id => priceOf(id))).toEqual([130, 130, 20]);
 });
 
 // #1733: the Seagull beach set, two new items. Beach sets stay permanent (maintainer, #1734); each part sells alone too.

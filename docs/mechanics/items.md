@@ -91,6 +91,9 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | divingsuit | body | 440 | Perle | ![divingsuit](../item-images/divingsuit.png) | grau (Perle, 440) ![divingsuit:grau](../item-images/divingsuit%253Agrau.png), braun (Perle, 440) ![divingsuit:braun](../item-images/divingsuit%253Abraun.png) | 440 |
 | chefhat | head-top | 130 | Muschel | ![chefhat](../item-images/chefhat.png) | – | – |
 | apron | body | 130 | Muschel | ![apron](../item-images/apron.png) | rot (Muschel, 130) ![apron:rot](../item-images/apron%253Arot.png), blau (Muschel, 130) ![apron:blau](../item-images/apron%253Ablau.png) | 130 |
+| sellerhat | head-top | 130 | Muschel | ![sellerhat](../item-images/sellerhat.png) | – | – |
+| stripedapron | body | 130 | Muschel | ![stripedapron](../item-images/stripedapron.png) | – | – |
+| icecreamcone | mouth | 20 | Kiesel | ![icecreamcone](../item-images/icecreamcone.png) | – | – |
 | lifeguardswimsuit | body | 130 | Muschel | ![lifeguardswimsuit](../item-images/lifeguardswimsuit.png) | gelb (Muschel, 130) ![lifeguardswimsuit:gelb](../item-images/lifeguardswimsuit%253Agelb.png), blau (Muschel, 130) ![lifeguardswimsuit:blau](../item-images/lifeguardswimsuit%253Ablau.png) | 130 |
 | ninjasuit | body | 240 | Seestern | ![ninjasuit](../item-images/ninjasuit.png) | blau (Seestern, 240) ![ninjasuit:blau](../item-images/ninjasuit%253Ablau.png), rot (Seestern, 240) ![ninjasuit:rot](../item-images/ninjasuit%253Arot.png) | 240 |
 | deerstalker | head-top | 130 | Muschel | ![deerstalker](../item-images/deerstalker.png) | grau (Muschel, 130) ![deerstalker:grau](../item-images/deerstalker%253Agrau.png), braun (Muschel, 130) ![deerstalker:braun](../item-images/deerstalker%253Abraun.png) | 130 |
