@@ -241,7 +241,7 @@ it('skips a hidden search indicator and keeps it out of an open dialog', () => {
 it('ignores the Enter that commits an IME composition', () => {
   vi.useFakeTimers();
   const t = setup(), preventDefault = vi.fn();
-  document.activeElement = null as unknown as Element;   // no focused control: plain Enter would press the primary
+  (document as unknown as { activeElement: unknown }).activeElement = null;   // no focused control: plain Enter would press the primary
   t.keyboard.menuKey({ code: 'Enter', isComposing: true, preventDefault } as unknown as KeyboardEvent);
   expect(t.primary.click).not.toHaveBeenCalled();
   expect(preventDefault).not.toHaveBeenCalled();
