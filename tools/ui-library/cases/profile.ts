@@ -1,4 +1,7 @@
-import { decl, ITEM_BAR_CONTENTS, ITEM_BAR_SHOP_STATES, ITEM_BAR_WARDROBE_STATES } from './profile.decl';
+import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOP_STATES, ITEM_BAR_WARDROBE_STATES } from './profile.decl';
+import type { ReferralRow } from '@wobble/shared/protocol';
+import type { ReferralView } from '../../../src/ui/contracts/referral';
+import { referralDate } from '../../../src/ui/screens/referral';
 import type { Item } from '../../../src/data/items';
 import type { ShopHandle } from '../../../src/ui/screens/shop';
 import type { InventoryHandle } from '../../../src/ui/screens/inventory';
@@ -14,11 +17,15 @@ const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
 const NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Profile
-async function mountProfileScreen(fixture: FixtureContext, tab: 'settings' | 'account', options: ScreenOptions = {}): Promise<void> {
+async function mountProfileHandle(fixture: FixtureContext, tab: 'settings' | 'account' | 'invite', options: ScreenOptions = {}) {
   const [{ mountProfile }, model] = await Promise.all([import('../../../src/ui/screens/profile'), screenModel(fixture, { profile: true, ...options })]);
   const profile = mountProfile(cardRoot(), model.ctx);
   model.ctx.router.register(profile.def, profile.el);
   profile.show('step1', tab);
+  return profile;
+}
+async function mountProfileScreen(fixture: FixtureContext, tab: 'settings' | 'account' | 'invite', options: ScreenOptions = {}): Promise<void> {
+  await mountProfileHandle(fixture, tab, options);
 }
 const profileMeta = { group: 'Screens', owners: ['m-profile'], capabilities: 'Real profile factory, chips, tabs and confirm helper; the profile lives in the fixture session.' } as const;
 const profileSources = [src('profile.ts', 'mountProfile / setProfileTab', '#m-profile [data-sec]'), { file: 'src/ui/components/confirm.ts', symbol: 'dangerLink / setupConfirm' }];
@@ -80,6 +87,72 @@ const boardCases: LibraryCase[] = [
     } } }) },
 ];
 
+// Invite friends (#1703): the invite tab next to Konto. The port is a fixed view; Retry emits `referrals.refresh`.
+const INVITE_CODE = 'K7MQ2XRA', INVITE_LINK = `https://wobble-beach.gg/?ref=${INVITE_CODE}`;
+/** Fixed invitation days (noon UTC), so the shown date does not depend on the run. */
+const inviteDay = (day: number): number => Date.UTC(2026, 10, day, 12);
+const INVITE_ROWS: Record<typeof INVITE_ROW_STATES[number], ReferralRow> = {
+  'progress-0': { name: 'Mika', invitedAt: inviteDay(28), games: 0, needed: 3, paid: false },
+  'progress-1': { name: 'Jo', invitedAt: inviteDay(27), games: 1, needed: 3, paid: false },
+  'progress-2': { name: 'Sandkönigin Lotte', invitedAt: inviteDay(26), games: 2, needed: 3, paid: false },
+  'progress-3': { name: 'Ben', invitedAt: inviteDay(25), games: 3, needed: 3, paid: false },
+  paid: { name: 'Pia', invitedAt: inviteDay(20), games: 3, needed: 3, paid: true },
+  'deleted-name': { name: null, invitedAt: inviteDay(18), games: 3, needed: 3, paid: true },
+};
+const inviteView = (rows: readonly ReferralRow[], status: ReferralView['status'] = 'ready'): ReferralView =>
+  ({ status, reply: status === 'ready' ? { code: INVITE_CODE, link: INVITE_LINK, unseen: 0, rows: [...rows] } : null });
+const inviteSources = [...profileSources, src('referral.ts', 'mountReferralTab / referralBody', '#pf-invite'), { file: 'src/ui/contracts/referral.ts', symbol: 'ReferralView' }];
+const inviteObligations = [...profileObligations, 'The reads, the reset on an account change and the reward announcement are covered by tests/unit/app/referral-ui.test.ts; the route `/profile/invite` by tests/unit/app/screen-routes.test.ts. Copy and Share hit the denied clipboard of the frame.'];
+const inviteCase = (id: string, title: string, description: string, expectations: StateExpectation[], mount: LibraryCase['mount']): LibraryCase =>
+  ({ ...profileMeta, ...decl(id), title: `Profile · Invite friends · ${title}`, description: `${description} ${NOTE}`, sources: inviteSources, obligations: inviteObligations, expectations, mount });
+const inviteMount = (view: ReferralView, options: ScreenOptions = {}) => async (fixture: FixtureContext): Promise<void> => {
+  await mountProfileScreen(fixture, 'invite', { account: 'signed-in', referral: view, ...options });
+};
+const inviteRow = (state: typeof INVITE_ROW_STATES[number]): string => `#pf-invite .ref-list .ref-row:nth-child(${INVITE_ROW_STATES.indexOf(state) + 1})`;
+const inviteCases: LibraryCase[] = [
+  inviteCase('profile-invite', 'empty', 'A signed-in account outside Purist gets the third tab "Invite friends". It shows the own link with Copy and Share; the bare code is only a label, there is no field to enter one. Nobody has joined yet.', [
+    { state: 'tab-visible', selector: '#pf-tabs:not([hidden]) #pf-tab-invite[aria-selected=true]', text: () => t('referral.tab') },
+    { state: 'tab-visible', selector: '.sect[data-sec="invite"]:not([hidden]) #ref-intro', absent: '#pf-delgrp:not([style*="display: none"])' },
+    { state: 'link', selector: '#ref-link:not([hidden]) #ref-link-value', text: INVITE_LINK, absent: '#pf-invite input' },
+    { state: 'link', selector: '#ref-code', text: () => t('referral.code', { code: INVITE_CODE }) },
+    { state: 'link', selector: '#ref-copy', text: () => t('referral.copy') },
+    { state: 'link', selector: '#ref-share', text: () => t('referral.share') },
+    { state: 'empty', selector: '#pf-invite .ref-empty', text: () => t('referral.empty'), absent: '#pf-invite .ref-row' },
+  ], inviteMount(inviteView([]))),
+  inviteCase('profile-invite-rows', 'invited players', 'One row per invited player: the name (no number tag), the invitation day, the matches as "n of 3" and the paid state. A player without a name (deleted account or no board name) gets a neutral label.', [
+    ...INVITE_ROW_STATES.filter(s => s.startsWith('progress-')).flatMap((state, games): StateExpectation[] => [
+      { state, selector: `${inviteRow(state)} .ref-games`, text: () => t('referral.games', { games, needed: 3 }) },
+      { state, selector: `${inviteRow(state)}:not(.paid) .ref-state`, text: () => t('referral.open') },
+    ]),
+    { state: 'progress-2', selector: `${inviteRow('progress-2')} .ref-date`, text: () => t('referral.invited', { date: referralDate(inviteDay(26)) }) },
+    { state: 'paid', selector: `${inviteRow('paid')}.paid .ref-state`, text: () => t('referral.paid') },
+    { state: 'paid', selector: `${inviteRow('paid')} .ref-name`, text: 'Pia' },
+    { state: 'deleted-name', selector: `${inviteRow('deleted-name')} .ref-name.ref-unnamed`, text: () => t('referral.unnamed') },
+  ], inviteMount(inviteView(INVITE_ROW_STATES.map(s => INVITE_ROWS[s])))),
+  inviteCase('profile-invite-loading', 'loading', 'The first read is in flight: a status line and no link yet.', [
+    { state: 'loading', selector: '#pf-invite .ref-status', text: () => t('referral.loading'), absent: '#ref-link:not([hidden])' },
+  ], inviteMount(inviteView([], 'loading'))),
+  inviteCase('profile-invite-error', 'error', 'The read failed: the error line with a Retry button (it emits `referrals.refresh`).', [
+    { state: 'error', selector: '#pf-invite .ref-status', text: () => t('referral.error') },
+    { state: 'error', selector: '#pf-invite #ref-retry', text: () => t('referral.retry') },
+  ], inviteMount(inviteView([], 'error'))),
+  inviteCase('profile-invite-signed-out', 'signed out', 'A guest has no invite tab; asking for it lands on the profile settings.', [
+    { state: 'signed-out', selector: '#pf-tab-settings[aria-selected=true]', absent: '#pf-tab-invite' },
+  ], inviteMount(inviteView([]), { account: 'signed-out' })),
+  inviteCase('profile-invite-purist', 'Purist', 'Purist hides the invite tab, like the rest of the economy; asking for it lands on the profile settings.', [
+    { state: 'purist', selector: '#pf-tab-settings[aria-selected=true]', absent: '#pf-tab-invite' },
+  ], inviteMount(inviteView([]), { purist: true })),
+  inviteCase('profile-invite-toast', 'reward toast', 'At the next signed-in visit after a payout, a toast says how many invitations paid gold; a tap opens the invite tab (the app opens it only in an idle menu). Purist suppresses the toast.', [
+    { state: 'reward', selector: '#toast.show .achtoast .tt', text: () => t('referral.toast') },
+    { state: 'reward', selector: '#toast.show .achtoast .ts', text: () => t('referral.toastSub', { n: 2 }) },
+    { state: 'opens-tab', selector: '#pf-tab-invite[aria-selected=true]', absent: '#toast .toast-item', act: () => click('#toast .toast-item') },
+  ], async fixture => {
+    const [{ toast }, { referralRewardToast }] = await Promise.all([import('../../../src/ui/components/toast'), import('../../../src/ui/screens/referral')]);
+    const profile = await mountProfileHandle(fixture, 'settings', { account: 'signed-in', referral: inviteView([INVITE_ROWS.paid]) });
+    toast(referralRewardToast(2, () => { fixture.emit({ name: 'referrals.open' }); profile.reopen('invite'); }, () => true));
+  }),
+];
+
 export const profile: LibraryCase[] = [
   {
     ...profileMeta, ...decl('profile-settings'), title: 'Profile · settings', description: `Name, colour and country editing with the delete link on the left; stats open from the main menu, not here. Without the account service there is no tab row. ${NOTE}`, sources: profileSources, obligations: profileObligations,
@@ -91,6 +164,7 @@ export const profile: LibraryCase[] = [
     ], mount: fixture => mountProfileScreen(fixture, 'settings'),
   },
   ...boardCases,
+  ...inviteCases,
   {
     ...profileMeta, ...decl('profile-tabs'), title: 'Profile · Profil / Konto tabs', description: `With the account service the tab row switches between the profile settings and the Konto tab; the Konto tab hides the delete link. ${NOTE}`, sources: profileSources, obligations: profileObligations,
      expectations: [

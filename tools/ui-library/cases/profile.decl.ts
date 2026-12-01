@@ -11,6 +11,9 @@ export const ITEM_BAR_STATES = ITEM_BAR_CONTENTS.flatMap(content => [
   ...ITEM_BAR_SHOP_STATES.map(state => `shop-${content}-${state}`), ...ITEM_BAR_WARDROBE_STATES.map(state => `wardrobe-${content}-${state}`),
 ]);
 
+/** The rows of the invite tab (#1703): matches 0 to 3 of 3 while unpaid, a paid row and a row without a name (deleted or unnamed). */
+export const INVITE_ROW_STATES = ['progress-0', 'progress-1', 'progress-2', 'progress-3', 'paid', 'deleted-name'] as const;
+
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 11;
 export const caseDecls = [
@@ -24,6 +27,14 @@ export const caseDecls = [
   kase('profile-board-signed-out', 'board-signed-out'),
   kase('profile-rank', 'default', 'focus'),
   kase('profile-rank-inactive', 'inactive'),
+  // Invite friends (#1703): the invite tab next to Konto, its states and the reward toast.
+  kase('profile-invite', 'tab-visible', 'link', 'empty'),
+  kase('profile-invite-rows', ...INVITE_ROW_STATES),
+  kase('profile-invite-loading', 'loading'),
+  kase('profile-invite-error', 'error'),
+  kase('profile-invite-signed-out', 'signed-out'),
+  kase('profile-invite-purist', 'purist'),
+  kase('profile-invite-toast', 'reward', 'opens-tab'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
@@ -68,7 +79,7 @@ export const caseDecls = [
 ];
 export const decl = caseDeclaration(caseDecls);
 
-const BAR = 'src/ui/item-foot.ts';
+const BAR = 'src/ui/item-foot.ts', REF = 'src/ui/screens/referral.ts', REF_VIEW = 'src/ui/contracts/referral.ts';
 const at = (file: string, id: string, family: string, states: readonly string[], cases: readonly string[]): Obligation =>
   ({ key: `${file}#${id}`, family, states, cases });
 /** The one selected-item bar (#1683) renders the primary button and Cancel of both screens; every case that shows them, with its states. */
@@ -84,4 +95,13 @@ export const obligations: readonly Obligation[] = [
     'shop-selected', 'shop-too-expensive', 'shop-variants-bought', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets', 'shop-sets-too-expensive', 'shop-sets-buy-pending', 'item-bar',
   ]),
   at(BAR, 'control:button.item-bar-cancel', 'Cancel of the selected-item bar (wardrobe)', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
+  // Invite friends (#1703): the tab module, its controls, the view status and the profile tab id.
+  at(REF, 'ui-module', 'invite tab of the profile', ['link', 'empty', ...INVITE_ROW_STATES, 'loading', 'error', 'reward'], ['profile-invite', 'profile-invite-rows', 'profile-invite-loading', 'profile-invite-error', 'profile-invite-toast']),
+  at(REF, 'control:button#ref-copy', 'copy invite link', ['link'], ['profile-invite']),
+  at(REF, 'control:button#ref-share', 'share invite link', ['link'], ['profile-invite']),
+  at(REF, 'control:button#ref-retry', 'retry reading the invitations', ['error'], ['profile-invite-error']),
+  at(REF_VIEW, 'state:ReferralView.status.loading', 'invitation status', ['loading'], ['profile-invite-loading']),
+  at(REF_VIEW, 'state:ReferralView.status.ready', 'invitation status', ['link', 'empty'], ['profile-invite']),
+  at(REF_VIEW, 'state:ReferralView.status.error', 'invitation status', ['error'], ['profile-invite-error']),
+  at('src/ui/screens/profile.ts', 'state:ProfileTab.invite', 'profile tab', ['tab-visible', 'signed-out', 'purist'], ['profile-invite', 'profile-invite-signed-out', 'profile-invite-purist']),
 ];

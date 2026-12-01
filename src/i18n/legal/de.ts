@@ -76,6 +76,8 @@ Das Spiel legt Spielstand, Profil, Einstellungen und Wiederholungen im lokalen S
 
 Auch ohne Konto hält der Server eine Kopie deines Profils (Name, Flagge, Inventar) und deiner Statistiken und Serien. Dein Gerät hält dafür einen zufälligen geheimen Geräteschlüssel. Der Server speichert davon nur einen Hashwert. An der Kopie hängt keine E-Mail-Adresse. Deinen echten Namen enthält sie nur, wenn du ihn als Profilnamen eingetragen hast. Sie dient dazu, deinen Spielstand wiederherzustellen und Online-Partien fair zu halten. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Löschst du den Speicher deines Browsers, ist die Verbindung zu dieser Kopie getrennt.
 
+Einladungslinks („Freunde einladen“): Öffnest du einen Einladungslink, legt das Spiel den Einladungscode mit dem Zeitpunkt im lokalen Speicher deines Browsers ab. Sobald dein Gerät online ist, schickt es den Code an den Server; der Server hält ihn bei der Kopie deines Geräts und nutzt ihn höchstens 30 Tage lang, und das Spiel löscht seine lokale Kopie. Eröffnest du in dieser Zeit ein Konto, verknüpft der Server dein neues Konto mit dem Konto, das dich eingeladen hat, und löscht den Code beim Gerät. Die einladende Person sieht in ihrer Einladungsliste den Namen deines Profils auf der Bestenliste (ohne Spielernummer), den Tag der Einladung, wie viele deiner Spiele für die Belohnung zählen und ob das Gold gezahlt ist. Deine E-Mail-Adresse und deine Konto-ID sieht sie nicht. Die Verknüpfung dient dazu, beiden Konten das Gold für die Einladung zu buchen. Löschst du dein Konto, verschwindet dein Name aus der Liste der einladenden Person; löscht sie ihr Konto, wird die Verknüpfung gelöscht.
+
 Wenn du dich anmeldest, setzt der Server zwei Cookies. Während der Anmeldung gilt ein Anmelde-Cookie so lange wie der Anmeldelink. Danach hält dich ein Sitzungs-Cookie angemeldet, höchstens 30 Tage und 7 Tage ohne Nutzung. Die Cookies dienen nur dazu, dich anzumelden und angemeldet zu halten.
 
 Speicher im Browser und Cookies sind für den von dir gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Eine Einwilligung ist deshalb nicht nötig, und es gibt kein Cookie-Banner.
@@ -91,7 +93,8 @@ Ein Konto ist freiwillig. Wenn du eines anlegst, speichere ich:
 - den Zeitpunkt deiner letzten Nutzung und den des Besuchs davor,
 - den mit dem Konto synchronisierten Spielstand und deine Sammlung,
 - je Profil die Spielwährung auf dem Server: Kontostand, Buchungen, Käufe mit Spielwährung und den Stand deiner Quests,
-- deine Partieergebnisse und deine Wertung.
+- deine Partieergebnisse und deine Wertung,
+- deinen Einladungscode und, wenn du über einen Einladungslink gekommen bist oder andere eingeladen hast, die Verknüpfung der Konten mit dem Zeitpunkt der Einladung und der Auszahlung (Abschnitt 4).
 
 Diese Daten werden mit dem Konto gelöscht; die Spielernummer bleibt ohne Verbindung zum Konto erhalten (Abschnitt 10).
 
@@ -170,5 +173,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 30. November 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 1. Dezember 2026.
 `;

@@ -16,6 +16,12 @@ describe('resolveProfileTab', () => {
     expect(resolveProfileTab('settings', false, false)).toBe('account');
     expect(resolveProfileTab('account', false, false)).toBe('account');
   });
+
+  it('keeps the invite tab only while it is offered (signed in, not purist), else falls back to settings', () => {
+    expect(resolveProfileTab('invite', true, true, true)).toBe('invite');
+    expect(resolveProfileTab('invite', true, true, false)).toBe('settings');
+    expect(resolveProfileTab('invite', true, false, true)).toBe('account');
+  });
 });
 
 describe('profileTabs', () => {
@@ -27,6 +33,16 @@ describe('profileTabs', () => {
     expect(profileTabs(true, false).map(x => x.id)).toEqual(['settings']);
     expect(profileTabs(false, true).map(x => x.id)).toEqual(['account']);
     expect(profileTabs(false, false)).toEqual([]);
+  });
+
+  it('adds the invite tab after Konto only when it is offered (signed in, not purist)', () => {
+    expect(profileTabs(true, true, true).map(x => [x.id, x.controls, x.elId])).toEqual([
+      ['settings', 'pf-pane-settings', 'pf-tab-settings'],
+      ['account', 'pf-account', 'pf-tab-account'],
+      ['invite', 'pf-invite', 'pf-tab-invite'],
+    ]);
+    expect(profileTabs(true, true, false).map(x => x.id)).toEqual(['settings', 'account']);
+    expect(profileTabs(true, false, true).map(x => x.id)).toEqual(['settings']);
   });
 });
 
@@ -41,6 +57,10 @@ describe('profileActionGroups', () => {
 
   it('hides Delete on the account tab', () => {
     expect(profileActionGroups('account', true)).toEqual({ delete: false });
+  });
+
+  it('hides Delete on the invite tab', () => {
+    expect(profileActionGroups('invite', true)).toEqual({ delete: false });
   });
 });
 

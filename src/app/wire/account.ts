@@ -20,6 +20,9 @@ import { localStorageKv } from '../../storage/local-storage-repository';
 import { KEYS } from '../../storage/keys';
 import { createReferralIntake, createReferrals, takeReferralLink, type ReferralIntake, type Referrals } from '../../net/referral';
 import { toast } from '../../ui/components/toast';
+import { referralRewardToast } from '../../ui/screens/referral';
+import { visibleFeatures } from '../../profile/features';
+import { createReferralUi, type ReferralUiService } from '../referral-ui';
 import { createSaveConflictGate } from '../save-conflict-gate';
 import type { VisitGroup } from './visits';
 import type { DestinationState } from '../navigation/wire';
@@ -53,6 +56,8 @@ export interface AccountGroup {
   referralIntake: ReferralIntake;
   /** The signed-in account's invite code and invited players; marking a payout seen re-reads the economy. */
   referrals: Referrals;
+  /** The invite tab's view and the reward toast at a signed-in visit (#1703). */
+  referralUi: ReferralUiService;
 }
 
 interface AccountInputs {
@@ -60,7 +65,7 @@ interface AccountInputs {
   visits: Pick<VisitGroup, 'visits'>;
   menuScreens: { mainMenu: { render(): void } };
   profileScreens: {
-    profileScreen: { renderAccount(): void; renderBoard(): void; renderHead(): void };
+    profileScreen: { renderAccount(): void; renderBoard(): void; renderHead(): void; renderInvite(): void; reopen(tab: 'invite'): void };
     adminScreen: { render(): void };
     leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
@@ -184,7 +189,14 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     api: http.origin === null ? null : api,
     paid: () => { if (S.profile) void economy?.refresh(S.profile.id); },
   });
-  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referrals };
+  // Every signed-in visit reads the invitations; a paid one not seen yet is announced once (not in Purist), and its toast opens the tab.
+  const shown = () => visibleFeatures(S).progression;
+  const referralUi = createReferralUi({
+    referrals, changed: () => h.profileScreens.profileScreen.renderInvite(), shown,
+    reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.profileScreen.reopen('invite'); }, shown)),
+  });
+  identity.subscribe(who => { referralUi.reset(); if (who) void referralUi.visit(); });
+  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */
