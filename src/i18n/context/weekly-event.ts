@@ -39,4 +39,6 @@ export const ctxWeeklyEvent = {
   "event.time": "Rule line in the event details: time limit per set. {value} is a number of seconds. Keep under 40 characters.",
   "event.catchup": "Rule line in the event details: the leading player runs slower. Keep under 48 characters.",
   "event.formatGolden": "Format line of an event with golden point: one set decided by one point, at most 3 contacts. Keep under 56 characters.",
+  "event.speedup": "Rule line in the event details: the ball gets faster with each touch of a rally. Keep under 64 characters.",
+  "event.jump": "Rule line in the event details: jump power factor. {value} is a factor like 1.25. Keep under 40 characters.",
 } as const satisfies Record<keyof typeof deWeeklyEvent, string>;

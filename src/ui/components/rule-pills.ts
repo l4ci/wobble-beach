@@ -17,7 +17,7 @@ const sets = (n: number): RulePill => pill(n === 1 ? t('menu.setup.oneSet') : t(
 
 /**
  * The Custom rules in menu order, each worded as a pill and paired with whether it differs from `CUSTOM_DEFAULT`. The first
- * seven are always listed; the later ones (#1691 to #1696) only while changed, so a standard line stays short.
+ * seven are always listed; the later ones (#1691 to #1698) only while changed, so a standard line stays short.
  */
 function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
   const d = CUSTOM_DEFAULT;
@@ -38,6 +38,8 @@ function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
     ...(c.golden ? [[pill(t('menu.setup.golden')), true] as const] : []),
     ...(c.time ? [[pill(t('online.rule.time', { n: c.time })), true] as const] : []),
     ...(c.catchup ? [[pill(t('menu.setup.catchup')), true] as const] : []),
+    ...(c.speedup ? [[pill(t('menu.setup.speedup')), true] as const] : []),
+    ...(c.jump !== d.jump ? [[pill(t('online.rule.jump', { n: c.jump })), true] as const] : []),
   ];
 }
 

@@ -51,6 +51,8 @@ export interface MatchConfig {
   netTop: number; bounceK: number; blobK: number;
   /** Ticks of play per set, 0 = no limit (#1695); whether the leader runs slower (#1696). */
   timeLimit: number; catchUp: boolean;
+  /** Whether each touch of a rally speeds the ball up (#1697); factor on the jump take-off speed (#1698). */
+  speedUp: boolean; jumpK: number;
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
   /** Bot personality per side (#1724); `classic` is the bot of before, and what a match without a choice plays. */
   personality: readonly [BotPersonalityId, BotPersonalityId];

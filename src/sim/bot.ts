@@ -77,10 +77,10 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   const dx = bt.target - b.x;
   if (Math.abs(dx) > 4) { if (dx < 0) ctl.left = true; else ctl.right = true; }
 
-  // Springen, wenn der Ball in Reichweite von oben kommt
+  // Springen, wenn der Ball in Reichweite von oben kommt; die Reichweite folgt der Sprungkraft (#1698)
   const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y * k);
   if (hop && b.onGround && bt.hitCd <= 0) ctl.jump = true;
-  if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 && b.onGround) {
+  if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * cfg.jumpK && b.onGround) {
     const jp = d.jumpP * Math.max(0.7, Math.min(1.15, 1 - 0.03 * (m.score[idx] - m.score[opp(idx)])));
     if (bt.hitCd <= 0 && rng.next() < jp) { ctl.jump = true; bt.hitCd = 25; }
   }

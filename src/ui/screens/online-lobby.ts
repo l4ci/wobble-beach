@@ -109,6 +109,8 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
         [t('menu.setup.golden'), pick(switchOptions(), custom.golden, v => { custom.golden = v; })],
         [t('menu.setup.time'), pick(timeOptions(), custom.time, v => { custom.time = v; })],
         [t('menu.setup.catchup'), pick(switchOptions(), custom.catchup, v => { custom.catchup = v; })],
+        [t('menu.setup.speedup'), pick(switchOptions(), custom.speedup, v => { custom.speedup = v; })],
+        [t('menu.setup.jump'), pick(labeled(CC.jump, modifierKeys('jump').map(key => t(key))), custom.jump, v => { custom.jump = v; })],
       ];
       for (const [i, [label, mountChoice]] of rows.entries()) {
         const row = document.createElement('div'); row.className = 'row';

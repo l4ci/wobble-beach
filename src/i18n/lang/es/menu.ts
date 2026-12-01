@@ -206,4 +206,9 @@ export const esMenu = {
   "menu.setup.notUsed": "No se usa",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Sin premio con punto de oro o límite.",
+  "menu.setup.speedup": "Rally veloz",
+  "menu.setup.jump": "Fuerza de salto",
+  "menu.setup.jump.normal": "Normal",
+  "menu.setup.jump.low": "Baja",
+  "menu.setup.jump.moon": "Salto lunar",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

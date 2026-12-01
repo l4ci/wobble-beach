@@ -3,7 +3,7 @@ import { baselineOf, type AchievementBaseline } from './achievement-progress';
 import type { AccountBases } from './account-save-store';
 import { fenceCollection, profileIdsOf, viewsOf, type ProfileView } from './economy-fence';
 import { describeError } from './error-log';
-import { UNPAID_SOURCES, type LedgerEntry, type MemoryCutoverBook } from './ledger';
+import { SERVER_ONLY_SOURCES, UNPAID_SOURCES, type LedgerEntry, type MemoryCutoverBook } from './ledger';
 import { snapshotClaims } from './quest-ledger';
 
 /**
@@ -70,7 +70,8 @@ export interface LateCandidate { id: number; entry: LedgerEntry; issuedAt: numbe
  * and also when it was booked after `closedAt` (then the write-back covered it: `late-written`).
  */
 export function lateLabelOf(c: LateCandidate, e: { openedAt: number; closedAt: number }): LateLabel | null {
-  if (UNPAID_SOURCES.includes(c.entry.source) || c.issuedAt === null || c.issuedAt < e.openedAt || c.issuedAt >= e.closedAt) return null;
+  // A server-only row (`referral`, #1703) is no client result sent after the close: never late.
+  if (UNPAID_SOURCES.includes(c.entry.source) || SERVER_ONLY_SOURCES.includes(c.entry.source) || c.issuedAt === null || c.issuedAt < e.openedAt || c.issuedAt >= e.closedAt) return null;
   const after = c.entry.bookedAt >= e.closedAt;
   if (!c.opened || c.writtenThrough === null) return after ? (c.opened ? 'late' : 'late-unopened') : null;
   return c.id > c.writtenThrough ? 'late' : after ? 'late-written' : null;

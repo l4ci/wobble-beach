@@ -120,4 +120,5 @@ export const enOnline = {
   'online.msg.simultaneous': 'Both pause deadlines expired. The match ends without a result.',
   'online.msg.desync': 'The game states diverged (tick {tick}). The match was ended.',
   "online.rule.time": "Time limit {n} s",
+  "online.rule.jump": "Jump power ×{n}",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

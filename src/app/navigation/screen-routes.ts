@@ -5,7 +5,7 @@ import { matchLiveness } from '../../game/match-liveness';
 import { t } from '../../i18n';
 import { visibleFeatures } from '../../profile/features';
 import type { ScreenRouter } from '../../ui/router';
-import type { ProfileHandle } from '../../ui/screens/profile';
+import type { ProfileHandle, ProfileTab } from '../../ui/screens/profile';
 import type { LeaderboardFrom } from '../../ui/context';
 import type { QuestsHandle } from '../../ui/screens/quests';
 import type { StatsHandle } from '../../ui/screens/stats';
@@ -57,13 +57,14 @@ export function createScreenRoutes(d: RouteDeps) {
   const hasMatch = () => matchLiveness(s).present;
   /** Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. */
   const playerPath = (path: string) => path.startsWith('/profile') || path === '/account' || path === '/leaderboard';
-  /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto tab. */
-  const editorPath = (path: string) => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account';
+  /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto and invite tabs. */
+  const editorPath = (path: string) => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account' || path === '/profile/invite';
+  const profilePath: Record<ProfileTab, string> = { settings: '/profile', account: '/profile/account', invite: '/profile/invite' };
   function route(): string {
     if (d.menu.menuOpen()) {
       const id = d.router.visible();
       if (id === 'm-step2') return `/play/${modeName(s.mode)}`;
-      if (id === 'm-profile') return d.profile.tab() === 'account' ? '/profile/account' : '/profile';
+      if (id === 'm-profile') return profilePath[d.profile.tab()];
       if (id === 'm-stats') return d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats';
       if (id === 'm-pause') return `${matchRoute()}/pause`;
       if (id === 'm-notfound') return missing;
@@ -122,9 +123,10 @@ export function createScreenRoutes(d: RouteDeps) {
       else if (!d.selectMode(mode)) show('m-sub');
       return;
     }
-    if (path === '/profile' || path === '/profile/account' || path === '/account') {
-      // The address of `/account` becomes `/profile/account` through route() when navigation writes the entry.
-      const tab = path === '/profile' ? 'settings' : 'account';
+    if (path === '/profile' || path === '/profile/account' || path === '/account' || path === '/profile/invite') {
+      // The address of `/account` becomes `/profile/account` through route() when navigation writes the entry. The invite tab
+      // (#1703) lands on settings while it is not offered (guest, Purist); route() then writes `/profile`.
+      const tab: ProfileTab = path === '/profile' ? 'settings' : path === '/profile/invite' ? 'invite' : 'account';
       if (tab === 'account' && !d.accountEnabled()) { unavailable(); return; }
       d.menu.showContainer();
       if (previous === 'm-profile') d.profile.setTab(tab);

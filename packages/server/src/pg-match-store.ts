@@ -106,14 +106,27 @@ export async function deleteAccountMatches(client: Client, accountId: string): P
   await client.query('DELETE FROM match_tickets WHERE account_id=$1 OR opponent_account_id=$1', [accountId]);
 }
 
-/** Lines to log once the transaction commits: a rolled-back settlement logs nothing, and its retry logs once. */
-type AfterCommit = (() => void)[];
-/** Runs one transaction (`run`) with its after-commit list; the lines are logged only when it resolved, i.e. committed. */
-async function committed<T>(run: (after: AfterCommit) => Promise<T>): Promise<T> {
-  const after: AfterCommit = [], out = await run(after);
-  for (const line of after) line();
+/**
+ * Steps to run once the transaction commits: log lines (a rolled-back settlement logs nothing, and its retry logs once) and the
+ * invite reward's payout (#1703), each a transaction of its own after the settlement's.
+ */
+type AfterCommit = (() => void | Promise<void>)[] & { booked?: AfterBooked };
+/**
+ * Runs one transaction (`run`) with its after-commit list; the steps run only when it resolved, i.e. committed, in order.
+ * `booked`: the step a settlement's booking adds (`AfterBooked`).
+ */
+async function committed<T>(run: (after: AfterCommit) => Promise<T>, booked?: AfterBooked): Promise<T> {
+  const after: AfterCommit = Object.assign([], { booked }), out = await run(after);
+  for (const step of after) await step();
   return out;
 }
+
+/**
+ * Runs after a settlement that booked `accountIds` has committed (`pgReferralStore.payoutIfDue`, #1703): never inside it, since the
+ * inviter holds no seat of the ticket and its account and balance rows are outside the lock order above. A fault is logged and
+ * never fails the request: the referral stays unpaid and the invitee's next booking checks it again.
+ */
+export type AfterBooked = (accountIds: readonly string[], at: number) => Promise<unknown>;
 
 /**
  * Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement. A closing of a
@@ -132,7 +145,13 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
       case 'hold': await holdSettled(client, t, at); break;
       case 'write-ticket': await persistPatch(client, t, p, now); break;
       case 'log': after.push(() => logRatingSkip(t, effect.why)); break;
-      case 'book': await bookSettled(client, t, effect.result, at, idle, effect.held); break;
+      case 'book':
+        await bookSettled(client, t, effect.result, at, idle, effect.held);
+        if (after.booked) {
+          const booked = after.booked, accounts = [...new Set([t.accountId, t.opponentAccountId].filter((a): a is string => a !== null))];
+          after.push(() => booked(accounts, at).then(() => undefined, (e: unknown) => console.error(`referral payout failed: ${e instanceof Error ? e.name : 'unknown'}`)));
+        }
+        break;
       case 'quests':
         // A preopen ticket credits no seat (#1530), as a held seat credits nothing.
         uncounted = await issuedBeforeOpening(client, t) ? [true, true] : effect.held;
@@ -180,7 +199,8 @@ async function version(client: Client, after: AfterCommit, t: StoredTicket, now:
   return (await load(client, t.id, false))!;
 }
 
-export function pgMatchStore(pool: pg.Pool): MatchStore {
+/** `afterBooked`: the invite reward's payout (#1703), run after each settlement that booked commits. */
+export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchStore {
   const failures = sweepFailures();
   return {
     issue(proof, device, t, maxOpen) {
@@ -224,7 +244,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         await client.query('UPDATE match_tickets SET opponent_account_id=$2, opponent_profile_id=$3, opponent_declared_loadout=$4, opponent_declared_quest_period=$5, joined_at=$6 WHERE id=$1 AND opponent_account_id IS NULL',
           [id, proof.accountId, input.profileId, JSON.stringify(d.loadout), JSON.stringify(d.questPeriod), input.now]);
         return { kind: 'ok' as const, ticket: (await load(client, id, false))! };
-      }));
+      }), afterBooked);
     },
     issueRanked(host, guest, t, joinedAt, maxOpen) {
       if (host.proof.accountId === guest.proof.accountId) return Promise.resolve({ kind: 'same-account' as const });
@@ -249,7 +269,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         const open = !!t && t.status === 'open';
         if (open) await writePatch(client, after, t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now, DEFAULT_ENDINGS);
         return open;
-      }));
+      }), afterBooked);
     },
     ownsProfile(proof, device, profileId) {
       return withAccountTransaction(pool, proof, device, client => holdsProfile(client, proof.accountId, profileId), 'share');
@@ -262,7 +282,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         const step = commitStep(t, seat, input);
         if (step.act === 'write') await writePatch(client, after, t, step.patch, input.now, input.endings, idleOf(input));
         return step.result;
-      }));
+      }), afterBooked);
     },
     read(proof, device, id) {
       return withAccountTransaction(pool, proof, device, async client => {
@@ -279,7 +299,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         if (!patch) return t;
         await writePatch(client, after, t, patch, now, endings);
         return (await load(client, id, false))!;
-      }));
+      }), afterBooked);
     },
     checkpoint(proof, device, id, input0, endings) {
       return committed(after => withAccountTransaction(pool, proof, device, async client => {
@@ -289,7 +309,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         const { patch, result } = checkpointPatch(t, seat, input, endings);
         if (patch) await writePatch(client, after, t, patch, input.now, endings);
         return result;
-      }));
+      }), afterBooked);
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
       // Tickets with a seat inside a pending account deletion are left out of the selection, so they never starve the others;
@@ -307,7 +327,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       let n = 0;
       for (const { id } of due.rows) {
         try {
-          if (await committed(after => settleOne(pool, after, id, now, serverVersion, endings, clock))) { n++; failures.settled(id); }
+          if (await committed(after => settleOne(pool, after, id, now, serverVersion, endings, clock), afterBooked)) { n++; failures.settled(id); }
         } catch (e) {
           if (isLockConflict(e)) { logSweepSkip(id, e, true); continue; }
           if (isConnectionFault(e)) throw e;

@@ -55,7 +55,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   function rules(event: WeeklyEventDescriptor): string {
     const r = event.rules;
     const modifiers = (['net', 'bounce', 'blob'] as const).filter(k => r[k] !== 1).map(k => t(`event.${k}`, { value: r[k] }));
-    const late = [...(r.time ? [t('event.time', { value: r.time })] : []), ...(r.catchup ? [t('event.catchup')] : [])];
+    const late = [...(r.time ? [t('event.time', { value: r.time })] : []), ...(r.catchup ? [t('event.catchup')] : []), ...(r.speedup ? [t('event.speedup')] : []), ...(r.jump !== 1 ? [t('event.jump', { value: r.jump })] : [])];
     return [t('event.gravity', { value: r.gravity }), t('event.ball', { value: r.ball }), t('event.speed', { value: r.speed }), ...modifiers, ...late, t(r.golden ? 'event.formatGolden' : 'event.format')].join(' · ');
   }
   function update(): void {
@@ -98,7 +98,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
       if (disposed || token !== generation) return;
       render();
       // A clock/server disagreement never silently launches a different preset.
-      if (!sameEventPlaylist(result, requested) || !sameEventPlaylist(result, displayed) || (['on', 'speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup'] as const).some(key => result.rules[key] !== displayed.rules[key])) { notice = 'event.changed'; }
+      if (!sameEventPlaylist(result, requested) || !sameEventPlaylist(result, displayed) || (['on', 'speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup', 'speedup', 'jump'] as const).some(key => result.rules[key] !== displayed.rules[key])) { notice = 'event.changed'; }
       else { supported = result; notice = 'event.ready'; }
     } catch { if (disposed || token !== generation) return; notice = 'event.unavailable'; }
     pending = false; update();

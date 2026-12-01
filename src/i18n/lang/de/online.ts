@@ -118,4 +118,5 @@ export const deOnline = {
   'online.msg.simultaneous': 'Beide Pausenfristen sind abgelaufen. Das Match endet ohne Wertung.',
   'online.msg.desync': 'Die Spielstände weichen ab (Tick {tick}). Das Match wurde beendet.',
   "online.rule.time": "Zeitlimit {n} s",
+  "online.rule.jump": "Sprungkraft ×{n}",
 } as const;

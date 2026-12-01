@@ -1,9 +1,12 @@
 import type pg from 'pg';
 import { withAccountTransaction } from './pg-account-transaction';
+import { bindReferral } from './pg-referral-store';
+import type { ReferralConfig } from './config';
 import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSaveKnown, type AccountSavePoll } from '@wobble/shared';
 import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, assertRevision, checkCollectionQuota, type AccountBases, type AccountProof, type AccountSaveStore } from './account-save-store';
 
-export interface AccountTransactionOptions { beforeAccountCommit?: (operation:string,accountId:string,deviceId:string)=>Promise<void> }
+/** `referral`: the invite reward's config (#1703), for the binding at a device's first link; default `DEFAULT_REFERRAL_CONFIG`. */
+export interface AccountTransactionOptions { beforeAccountCommit?: (operation:string,accountId:string,deviceId:string)=>Promise<void>; referral?: ReferralConfig }
 interface Locked { deviceRevision:number; linked:boolean; account:AccountSave|null; bases:AccountBases }
 function decode(body:string):AccountCollection {const out=normalizeCollection(JSON.parse(body) as unknown);if(!out)throw new Error('invalid stored account collection');return out;}
 export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}):AccountSaveStore {
@@ -43,6 +46,8 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
    if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
    const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):state.bases;
    const result=await put(client,proof.accountId,chosen,revision+1,bases);
+   // Invite friends (#1703): the device's pending code binds (a new account only) and is cleared, before the device joins.
+   await bindReferral(client,device,proof.accountId,proof.now(),options.referral);
    // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
    await client.query('DELETE FROM docs WHERE device_id=$1',[device]);
    await client.query('UPDATE devices SET account_id=$2 WHERE id=$1',[device,proof.accountId]);return result;

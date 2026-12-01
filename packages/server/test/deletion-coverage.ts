@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { newReferralCode } from '../src/referral-store';
 
 // Deletion coverage guard (#1512, plan #1347 T3). An account column is any column with a foreign key to accounts, any
 // uuid column whose name contains "account", and accounts.id itself. The catalog is read in the session's
@@ -91,6 +92,9 @@ export async function seedEconomyRows(db: pg.Pool, accountId: string, bystanderI
   for (const [id, profile] of [[accountId, pa], [bystanderId, pb]] as const)
     await db.query(`INSERT INTO economy_openings(account_id,profile_id,epoch,gold,xp,owned,gold_earned,reward_streak,reward_level,provenance,opened_at)
       VALUES($1,$2,1,5,10,'["hat-straw"]',5,0,1,'unverified',1)`, [id, profile]);
+  // Invite friends (043, #1703): both codes, a referral of each side as inviter and as invitee.
+  for (const id of [accountId, bystanderId]) await db.query('INSERT INTO referral_codes(code,account_id) VALUES($1,$2) ON CONFLICT (account_id) DO NOTHING', [newReferralCode(), id]);
+  await db.query('INSERT INTO referrals(inviter_account_id,invitee_account_id,bound_at,paid_at) VALUES($1,$2,1,2),($2,$1,1,NULL) ON CONFLICT (invitee_account_id) DO NOTHING', [accountId, bystanderId]);
   const [lo, hi] = [accountId, bystanderId].sort();
   await db.query('INSERT INTO pair_endings(account_lo,account_hi,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,suspect_lo,suspect_hi,updated_at) VALUES($1,$2,1,0,0,0,0,0,1,0,0,2)', [lo, hi]);
 }

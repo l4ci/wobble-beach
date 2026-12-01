@@ -19,10 +19,10 @@ const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level. Online forces its level. */
 export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
-  // A client from before #1691 to #1696 sends no modifier fields: they are the default.
+  // A client from before #1691 to #1698 sends no modifier fields: they are the default.
   const sent: Partial<MatchTicketRequest['rules']['custom']> = req.rules.custom;
-  const c = { ...req.rules.custom, net: sent.net ?? 1, bounce: sent.bounce ?? 1, blob: sent.blob ?? 1, golden: sent.golden ?? false, time: sent.time ?? 0, catchup: sent.catchup ?? false };
-  for (const k of ['speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup'] as const) {
+  const c = { ...req.rules.custom, net: sent.net ?? 1, bounce: sent.bounce ?? 1, blob: sent.blob ?? 1, golden: sent.golden ?? false, time: sent.time ?? 0, catchup: sent.catchup ?? false, speedup: sent.speedup ?? false, jump: sent.jump ?? 1 };
+  for (const k of ['speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup', 'speedup', 'jump'] as const) {
     if (!(CUSTOM_CHOICES[k] as readonly unknown[]).includes(c[k])) return null;
   }
   let level = req.mode === 'online' ? ONLINE_LEVEL : req.level ?? 1;
@@ -30,7 +30,7 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   if (req.mode === 'online') level = ONLINE_LEVEL;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level,
-    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches, net: c.net, bounce: c.bounce, blob: c.blob, golden: c.golden, time: c.time, catchup: c.catchup },
+    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches, net: c.net, bounce: c.bounce, blob: c.blob, golden: c.golden, time: c.time, catchup: c.catchup, speedup: c.speedup, jump: c.jump },
   };
 }
 

@@ -96,10 +96,10 @@ const hudBase: LibraryCase[] = [{
 
 // ---------------------------------------------------------------- Live HUD states
 const hudMember = (state: string): StateExpectation => ({ state, selector: `canvas[data-hud="${state}"][data-drawn="true"]` });
-const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up'] as const;
+const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up'] as const;
 export const canvasHudLive: LibraryCase = {
   ...decl('canvas-hud-live'), title: 'Canvas · HUD announcements, messages, ball indicator', group: 'Canvas',
-  description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line, the score pulse, the time left of a time limit (with the catch-up handicap under the leader, and the next-point line at a level score) and the off-screen ball preview inside a full white circle joined to a 35% caret whose tip touches the view edge, readable phone minimums, height below and a safe-area example. The indicator overlays the score at the top edge.',
+  description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line, the score pulse, the time left of a time limit (with the catch-up handicap under the leader, and the next-point line at a level score; the speed-up of a long rally) and the off-screen ball preview inside a full white circle joined to a 35% caret whose tip touches the view edge, readable phone minimums, height below and a safe-area example. The indicator overlays the score at the top edge.',
   sources: [
     { file: 'src/render/hud.ts', symbol: 'drawHUD', selector: 'zoomFx / message / reason / streak' }, { file: 'src/game/hud-state.ts', symbol: 'showZoom / showReason / showScoreFx' },
     { file: 'src/render/draw.ts', symbol: 'drawFrame' },
@@ -120,6 +120,8 @@ export const canvasHudLive: LibraryCase = {
       // Time limit and catch-up (#1695, #1696): 1:12 left with a leader; time over at a level score.
       if (state === 'time-left') match.clock = 48 * 60;
       if (state === 'time-next-point') { match.clock = 120 * 60; match.score = [7, 7]; }
+      // Speed-up rally (#1697): the ball flies 40 % faster after nine touches.
+      if (state === 'speed-up') match.stats.rally = 9;
       if (state === 'streak-line') match.phase = 'over';   // the end-of-match stats block carries the streak line
       if (state.startsWith('ball-')) {
         match.ball.x = state === 'ball-left-edge' ? 0 : state === 'ball-right-edge' ? W : state === 'ball-above-score' ? 360 : 200;
@@ -136,7 +138,7 @@ export const canvasHudLive: LibraryCase = {
         match, view: fullView(0.5), hud, names: ['Ada', 'Bot'], levels: [4, null], countries: ['DE', null], showLevel: true,
         streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), trailIntensity: 0,
         rules: { mode: 'bot', ballR: 28, sets: 3, twoHumans: false, levelName: 'Mittel', level: 1, maxTouches: 3,
-          ...(state === 'time-left' || state === 'time-next-point' ? { timeLimit: 120 * 60 } : {}), ...(state === 'time-left' || state === 'catch-up' ? { catchUp: true } : {}) }, fx: { ...BACKDROP_FX },
+          ...(state === 'time-left' || state === 'time-next-point' ? { timeLimit: 120 * 60 } : {}), ...(state === 'time-left' || state === 'catch-up' ? { catchUp: true } : {}), ...(state === 'speed-up' ? { speedUp: true } : {}) }, fx: { ...BACKDROP_FX },
         decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
         hudSafeTop: state === 'ball-safe-area' ? 30 : 0,
         ballStyle: BALL_STYLES[state.startsWith('ball-') ? 'ball:present' : 'ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',

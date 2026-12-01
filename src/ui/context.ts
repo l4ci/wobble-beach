@@ -28,6 +28,7 @@ import type { QuestUi } from './contracts/quests';
 import type { AccountUi } from './contracts/account';
 import type { BoardUi } from './contracts/board';
 import type { LeaderboardUi } from './contracts/leaderboard';
+import type { ReferralUi } from './contracts/referral';
 import type { AdminUi } from './contracts/admin';
 import type { ReplayViewerUi } from './contracts/replay';
 import type { EconomyPorts } from './contracts/economy';
@@ -249,6 +250,8 @@ export interface UiContext {
   board?: BoardUi;
   /** The public leaderboard (leaderboard screen, rank in the profile header); absent without the account service. */
   leaderboard?: LeaderboardUi;
+  /** Invite friends (#1703): the profile's invite tab; absent without the account service. */
+  referrals?: ReferralUi;
   /** The own rating on the Ranked search; absent without the account service. */
   rating?: RatingPorts;
   /** The server's gold and XP of the active profile while its economy is live, and the gold of results not booked yet; absent without the account service. */

@@ -222,3 +222,23 @@ export function loadLeaderboardConfig(env: Readonly<Record<string, string | unde
   if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) throw new Error(`LEADERBOARD_ACTIVE_DAYS must be a positive integer, got "${raw}"`);
   return { activeDays: n };
 }
+
+/**
+ * Invite friends (#1703): `gold` (`REFERRAL_GOLD`) is what the server books to each side once the invited account finished
+ * `games` (`REFERRAL_GAMES`) verified matches; `ttlDays` (`REFERRAL_TTL_DAYS`) is how long a guest device keeps the first
+ * invite code it was sent, counted from the server's time of that send.
+ */
+export interface ReferralConfig { gold: number; games: number; ttlDays: number }
+export const DEFAULT_REFERRAL_CONFIG: ReferralConfig = { gold: 200, games: 3, ttlDays: 30 };
+const REFERRAL_ENV_NAMES: Record<keyof ReferralConfig, string> = { gold: 'REFERRAL_GOLD', games: 'REFERRAL_GAMES', ttlDays: 'REFERRAL_TTL_DAYS' };
+export function loadReferralConfig(env: Readonly<Record<string, string | undefined>>): ReferralConfig {
+  const out = { ...DEFAULT_REFERRAL_CONFIG };
+  for (const k of Object.keys(REFERRAL_ENV_NAMES) as (keyof ReferralConfig)[]) {
+    const raw = env[REFERRAL_ENV_NAMES[k]];
+    if (raw === undefined || raw === '') continue;
+    const n = Number(raw);
+    if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) throw new Error(`${REFERRAL_ENV_NAMES[k]} must be a positive integer, got "${raw}"`);
+    out[k] = n;
+  }
+  return out;
+}

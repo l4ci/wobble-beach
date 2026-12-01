@@ -227,4 +227,9 @@ export const plMenu = {
   "menu.setup.notUsed": "Nie dotyczy",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Bez nagrody przy złotym punkcie lub limicie.",
+  "menu.setup.speedup": "Szybka wymiana",
+  "menu.setup.jump": "Siła skoku",
+  "menu.setup.jump.normal": "Normalna",
+  "menu.setup.jump.low": "Niska",
+  "menu.setup.jump.moon": "Skok księżycowy",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

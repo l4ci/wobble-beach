@@ -30,8 +30,8 @@ describe('postgres specifics', () => {
   it('stores only the secret hash and leaves account_id empty', async () => {
     await pgStore(pool).createDevice('abc123hash');
     const r = await pool.query('SELECT * FROM devices');
-    expect(Object.keys(r.rows[0]).sort()).toEqual(['account_id', 'cloud_revision', 'created_at', 'id', 'secret_hash']);
-    expect(r.rows[0].account_id).toBeNull();
+    expect(Object.keys(r.rows[0]).sort()).toEqual(['account_id', 'cloud_revision', 'created_at', 'id', 'referral_at', 'referral_code', 'secret_hash']);
+    expect(r.rows[0]).toMatchObject({ account_id: null, referral_code: null, referral_at: null });
   });
 
   it('expires only old devices that have no account and no docs rows', async () => {

@@ -24,4 +24,6 @@ export const KEYS = {
   results: 'bv.results.v1',
   /** Economy commands sent or about to be sent, with their request ids (#1346 slice 4); device-local, never synced. */
   economyCommands: 'bv.economyCommands.v1',
+  /** Invite link code `{ code, at }` until the guest device handed it to the server (#1703); device-local, never synced. */
+  referral: 'bv.referral.v1',
 } as const;

@@ -206,4 +206,9 @@ export const trMenu = {
   "menu.setup.notUsed": "Kullanılmaz",
   "menu.setup.time.seconds": "{n} sn",
   "menu.tsetup.noPrizeShort": "Altın sayı veya süre sınırında ödül yok.",
+  "menu.setup.speedup": "Hızlanan seri",
+  "menu.setup.jump": "Zıplama gücü",
+  "menu.setup.jump.normal": "Normal",
+  "menu.setup.jump.low": "Düşük",
+  "menu.setup.jump.moon": "Ay zıplaması",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

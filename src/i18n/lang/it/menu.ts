@@ -206,4 +206,9 @@ export const itMenu = {
   "menu.setup.notUsed": "Non usato",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Nessun premio con golden point o limite.",
+  "menu.setup.speedup": "Scambio rapido",
+  "menu.setup.jump": "Forza di salto",
+  "menu.setup.jump.normal": "Normale",
+  "menu.setup.jump.low": "Bassa",
+  "menu.setup.jump.moon": "Salto lunare",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

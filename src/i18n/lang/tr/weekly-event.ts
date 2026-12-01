@@ -34,4 +34,6 @@ export const trWeeklyEvent = {
   "event.time": "Süre sınırı: set başına {value} sn",
   "event.catchup": "Yakalama: öndeki daha yavaş koşar",
   "event.formatGolden": "1 set · altın sayı · en fazla 3 temas",
+  "event.speedup": "Hızlanan seri: top her vuruşta hızlanır",
+  "event.jump": "Zıplama gücü: {value}×",
 } as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

@@ -34,4 +34,6 @@ export const frWeeklyEvent = {
   "event.time": "Chrono : {value} s par set",
   "event.catchup": "Rattrapage : le meneur court moins vite",
   "event.formatGolden": "1 set · point en or · 3 touches maximum",
+  "event.speedup": "Échange rapide : la balle accélère à chaque touche",
+  "event.jump": "Force de saut: {value}×",
 } as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

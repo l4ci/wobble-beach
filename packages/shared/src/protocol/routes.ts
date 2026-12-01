@@ -3,6 +3,7 @@ import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply,
 import { isIceReply } from './ice';
 import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite } from './board';
 import { isAccountRating } from './rating';
+import { isReferralPendingRequest, isReferralsReply } from './referral';
 import { isLeaderboardReply } from './leaderboard';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
@@ -66,6 +67,12 @@ export const ROUTES = {
   boardEntryHidden: { method: 'PUT', path: '/account/board-entry/hidden', req: isBoardHiddenWrite, res: isBoardEntry },
   /** The signed-in account's Elo rating from verified ranked results (#1331): `{ rating, games, provisional }`, or `{ rating: null }` before its first rated game. */
   accountRating: { method: 'GET', path: '/account/rating', res: isAccountRating },
+  /** Invite friends (#1703): a guest device keeps the code of an invite link (device key only). 204; 409 `not-a-guest` for a linked device. */
+  referralPending: { method: 'PUT', path: `${SAVE_ROUTE_PREFIX}/referral/pending`, req: isReferralPendingRequest },
+  /** The signed-in account's invite code, link and invited players (session and device). */
+  accountReferrals: { method: 'GET', path: `${SAVE_ROUTE_PREFIX}/account/referrals`, res: isReferralsReply },
+  /** Marks the account's paid referrals as seen, so the reward toast shows once; 204. */
+  accountReferralsSeen: { method: 'POST', path: `${SAVE_ROUTE_PREFIX}/account/referrals/seen` },
   /** The ranked board (#1333): top 100 and the caller's own position. Signed-in only; no e-mail, account id or profile id. */
   leaderboard: { method: 'GET', path: '/leaderboard', res: isLeaderboardReply },
   /** Match tickets and verified results (#1078, slice 2); registered only when the server env `MATCH_VERIFY=1` is set. */
@@ -112,8 +119,9 @@ export const routePath = (path: string, params: Record<string, string> = {}): st
 
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.adminAccounts.path, ROUTES.replayShare.path, ROUTES.leaderboard.path,
+  ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
 ]);
-/** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share and leaderboard routes. */
+/** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard and referral routes. */
 export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/');
 
 type Guarded<K extends keyof typeof ROUTES, F extends 'req' | 'res'> = (typeof ROUTES)[K] extends { [P in F]: (v: unknown) => v is infer T } ? T : never;

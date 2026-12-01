@@ -77,4 +77,5 @@ export const deGame = {
   'ball.snowball': 'Schneeball',
   "hud.time.nextPoint": "Nächster Punkt zählt",
   "hud.catchup": "Tempo −{n} %",
+  "hud.speedup": "Ball +{n} %",
 } as const;

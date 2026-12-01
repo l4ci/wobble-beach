@@ -22,6 +22,8 @@ import { levelRing } from '../components/level-ring';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { mountAccountTab, type AccountPorts } from './account';
+import { mountReferralTab } from './referral';
+import type { ReferralUi } from '../contracts/referral';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 
@@ -37,6 +39,7 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
         <div class="row tipped" id="pf-board-hiddenrow" hidden><span class="rl" id="l-board-hidden" data-i18n="screens.profile.boardHidden"></span><span id="pf-board-help"></span><span class="swhost" id="pf-board-hidden"></span></div>
       </div>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
+      <div class="sect" data-sec="invite" id="pf-invite" hidden></div>
       <div class="actions">
         <span class="left" id="pf-delgrp">${dangerLink('pf-del', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>
       </div>
@@ -91,19 +94,24 @@ export function updateProfileButton(profile: Profile | null, xp: number | null):
   document.documentElement.style.setProperty('--pl', COLORS[profile.color][1]);
 }
 
-export type ProfileTab = 'settings' | 'account';
+export type ProfileTab = 'settings' | 'account' | 'invite';
 
-/** The tab a request lands on: Konto needs the account service, and without a profile it is the only tab (an e-mail link can arrive before onboarding). */
-export function resolveProfileTab(next: ProfileTab, accountEnabled: boolean, hasProfile: boolean): ProfileTab {
+/**
+ * The tab a request lands on: Konto needs the account service, and without a profile it is the only tab (an e-mail link can
+ * arrive before onboarding). `invite`: the invite tab is offered (#1703: signed in and not Purist), else it lands on settings.
+ */
+export function resolveProfileTab(next: ProfileTab, accountEnabled: boolean, hasProfile: boolean, invite = false): ProfileTab {
   if (!hasProfile) return 'account';
+  if (next === 'invite') return invite && accountEnabled ? 'invite' : 'settings';
   return next === 'account' && !accountEnabled ? 'settings' : next;
 }
 
-/** One tab per available pane. */
-export function profileTabs(hasProfile: boolean, accountEnabled: boolean): { id: ProfileTab; label: string; controls: string; elId: string }[] {
+/** One tab per available pane; the invite tab (#1703) follows Konto and needs it. */
+export function profileTabs(hasProfile: boolean, accountEnabled: boolean, invite = false): { id: ProfileTab; label: string; controls: string; elId: string }[] {
   return [
     ...(hasProfile ? [{ id: 'settings' as const, label: t('screens.title.profile'), controls: 'pf-pane-settings', elId: 'pf-tab-settings' }] : []),
     ...(accountEnabled ? [{ id: 'account' as const, label: t('account.title'), controls: 'pf-account', elId: 'pf-tab-account' }] : []),
+    ...(hasProfile && accountEnabled && invite ? [{ id: 'invite' as const, label: t('referral.tab'), controls: 'pf-invite', elId: 'pf-tab-invite' }] : []),
   ];
 }
 
@@ -131,8 +139,10 @@ export interface ProfileHandle extends ScreenHandle {
   onTabChange?: (tab: ProfileTab) => void;
   /** Close the profile and return to its opener (step2/tour/main menu); the app's close rules call it last. */
   close(): void;
-  /** Re-render the Konto tab after an account change, only while it is visible. */
+  /** Re-render the Konto tab after an account change, only while it is visible; the invite tab comes or goes with the session. */
   renderAccount(): void;
+  /** Re-render the invite tab after its invitations were read, only while it is visible. */
+  renderInvite(): void;
   /** Repaint the leaderboard controls or own tag after the board entry changed, only while the profile is visible. */
   renderBoard(): void;
   /** Repaint the header (level, rank) after the leaderboard changed, only while the profile is visible. */
@@ -147,6 +157,8 @@ export interface ProfilePorts extends AccountPorts {
   economy?: EconomyPorts;
   board?: BoardUi;
   leaderboard?: LeaderboardUi;
+  /** Invite friends (#1703); absent without the account service. */
+  referrals?: ReferralUi;
   router: Pick<ScreenRouter, 'show'>;
   home: HomeReturn;
   actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard'>;
@@ -165,7 +177,10 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     const id = ctx.board?.view().boardProfileId;
     return (s.profiles.find(profile => profile.id === id) ?? s.profile)?.name ?? '';
   });
+  const inviteTab = mountReferralTab($('pf-invite'), ctx);
   const accountOn = () => !!ctx.account?.view.enabled;
+  /** The invite tab (#1703): a signed-in account outside Purist. */
+  const inviteOn = () => !!ctx.referrals && !!ctx.account?.view.session && ctx.query.features.progression;
   let pfTab: ProfileTab = 'settings', pfDirty = false, active = false;
   let profileFrom: ProfileFrom = 'step1';
   let shownHead: string | null = null;
@@ -187,13 +202,14 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   }
   /** One tab per available pane; the row is repainted in place, so focus survives a tab switch. */
   function renderTabs(): void {
-    tabRow($('pf-tabs'), profileTabs(!!s.profile, accountOn()), pfTab, id => setProfileTab(id as ProfileTab));
+    tabRow($('pf-tabs'), profileTabs(!!s.profile, accountOn(), inviteOn()), pfTab, id => setProfileTab(id as ProfileTab));
   }
   function renderProfile(): void {
     // Without the account service the overlay is the plain profile: a single tab is no tab row.
     $('pf-tabs').hidden = !s.profile || !accountOn();
     renderTabs();
     if (pfTab === 'account') accountTab.render();
+    if (pfTab === 'invite') inviteTab.render();
     const profile = s.profile;
     // An e-mail link can arrive before onboarding: only the Konto tab exists then.
     if (!profile) { renderTabTexts(); renderHead(); return; }
@@ -232,7 +248,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   }
   /** `entered`: the overlay was just shown, so an account tab reads its session even without a tab change. */
   function setProfileTab(next: ProfileTab, entered = false): void {
-    next = resolveProfileTab(next, accountOn(), !!s.profile);
+    next = resolveProfileTab(next, accountOn(), !!s.profile, inviteOn());
     const changed = pfTab !== next;
     pfTab = next;
     // The row keeps its buttons on a tab switch, so the delayed Enter refocus leaves the focused tab alone.
@@ -243,6 +259,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     renderTabTexts();
     resetConfirmIdle('pf-del');
     if (next === 'account' && (changed || entered)) accountTab.activate();
+    if (next === 'invite' && (changed || entered)) inviteTab.activate();
     if (changed) handle.onTabChange?.(pfTab);
   }
   function showProfile(from: ProfileFrom, tab: ProfileTab = 'settings'): void {
@@ -296,7 +313,15 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   }, { box: 'pf-del-box' });
   applyI18n(el);
   const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, reopen: reopenProfile, setTab: setProfileTab, tab: () => pfTab, from: () => profileFrom,
-    close: closeProfile, leave: leaveProfile, renderAccount: () => { if (!el.hidden && pfTab === 'account') accountTab.render(); },
+    close: closeProfile, leave: leaveProfile,
+    renderAccount: () => {
+      if (el.hidden) return;
+      // A sign-in adds the invite tab and a sign-out takes it away: the open invite tab falls back to settings.
+      if (pfTab === 'invite' && !inviteOn()) { setProfileTab('settings'); return; }
+      renderTabs();
+      if (pfTab === 'account') accountTab.render();
+    },
+    renderInvite: () => { if (!el.hidden && pfTab === 'invite') inviteTab.render(); },
     renderBoard: () => {
       if (el.hidden) return;
       if (pfTab === 'account') accountTab.render(); else renderBoard();

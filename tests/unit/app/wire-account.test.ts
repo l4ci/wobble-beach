@@ -31,7 +31,7 @@ it('constructs an independent account group, retaining a consumed grant without 
   const visits = { visits: { registered: vi.fn(), matchStart() {}, matchEnd() {} } };
   const menuScreens = { mainMenu: { render: vi.fn() } };
   const profileScreens = {
-    profileScreen: { renderAccount: vi.fn(), renderBoard() {}, renderHead() {} }, adminScreen: { render: vi.fn() },
+    profileScreen: { renderAccount: vi.fn(), renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, adminScreen: { render: vi.fn() },
     leaderboardScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render: vi.fn() },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
@@ -67,7 +67,7 @@ it('binds the later views before identity activation and resumes a deferred admi
   const renderMenu = vi.fn(), renderAccount = vi.fn();
   menuScreens.bind({ mainMenu: { render: renderMenu } });
   profileScreens.bind({
-    profileScreen: { renderAccount, renderBoard() {}, renderHead() {} }, adminScreen: { render() {} },
+    profileScreen: { renderAccount, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, adminScreen: { render() {} },
     leaderboardScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
@@ -104,7 +104,7 @@ it('passes the current UI language to each login email request', async () => {
     visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } },
     menuScreens: { mainMenu: { render() {} } },
     profileScreens: {
-      profileScreen: { renderAccount() {}, renderBoard() {}, renderHead() {} }, adminScreen: { render() {} },
+      profileScreen: { renderAccount() {}, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, adminScreen: { render() {} },
       leaderboardScreen: { el: { hidden: true }, render() {} },
       replays: { el: { hidden: true }, render() {} },
       saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },

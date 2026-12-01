@@ -3,7 +3,7 @@ import { purgeOnStart, startReplayPurge } from './replay-store';
 import { startDeviceExpiry } from './device-expiry';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadLeaderboardConfig, loadLimits, loadMatchConfig, loadPoolConfig, loadPort, loadSignalBuildIds, loadTurnConfig } from './config';
+import { loadLeaderboardConfig, loadLimits, loadMatchConfig, loadPoolConfig, loadPort, loadReferralConfig, loadSignalBuildIds, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate, MigrationError } from './db';
 import { describeError } from './error-log';
@@ -35,11 +35,11 @@ try {
 
 const smtpConfig = loadSmtpConfig(process.env);
 const mailer = smtpConfig ? smtpMailer(smtpConfig) : undefined;
-const store=pgStore(pool);
+const matches = loadMatchConfig(process.env);
+const store=pgStore(pool,{referral:loadReferralConfig(process.env),economyLive:matches.economyLive});
 const journalPath=process.env.DELETION_JOURNAL_PATH;
 let cloudReady=await prepareCloud(store,journalPath);
 if(!cloudReady)console.error('Cloud and accounts remain unavailable until deletion journal recovery succeeds. Signaling is available.');
-const matches = loadMatchConfig(process.env);
 // The economy cutover (#1347 T1): with ECONOMY_LIVE=1 and no epoch, each synced profile opens once, before any route serves. A
 // failure is logged and the API starts closed (live: false). The rollback (T6, #1532): with ECONOMY_LIVE unset an open epoch
 // closes and the saves get the server's view. Neither runs while the deletion journal is unreconciled: an account it would

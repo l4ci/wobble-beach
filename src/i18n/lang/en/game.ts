@@ -79,4 +79,5 @@ export const enGame = {
   'ball.snowball': 'Snowball',
   "hud.time.nextPoint": "Next point wins",
   "hud.catchup": "Speed −{n}%",
+  "hud.speedup": "Ball +{n}%",
 } as const satisfies Record<keyof typeof deGame, Msg>;

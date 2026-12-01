@@ -224,6 +224,17 @@ describe('account tab routes', () => {
     expect(f.profile.show).toHaveBeenCalledTimes(1);
     expect(f.profile.setTab).toHaveBeenLastCalledWith('account');
   });
+  it('opens /profile/invite on the invite tab and reports it while that tab is visible (#1703)', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile/invite'), 'initial');
+    expect(f.profile.show).toHaveBeenCalledWith('step1', 'invite');
+    expect(f.routes.route()).toBe('/profile/invite');
+    f.routes.apply(at('/profile/account'), 'history');
+    expect(f.profile.setTab).toHaveBeenLastCalledWith('account');
+    f.routes.apply(at('/profile/invite'), 'history');
+    expect(f.profile.setTab).toHaveBeenLastCalledWith('invite');
+    expect(f.notice).not.toHaveBeenCalled();
+  });
   it('sends /account without a profile to onboarding first', () => {
     const f = routeFixture(null);
     f.routes.apply(at('/account'), 'initial');
