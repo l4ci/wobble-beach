@@ -31,4 +31,7 @@ export const esWeeklyEvent = {
   'event.ready': 'Disponible en línea con las mismas reglas fijas.',
   'event.unavailable': 'Sin juego en línea o falta actualizar el servidor. El bot sigue disponible.',
   'event.changed': 'El evento ha cambiado. Revisa las reglas actuales y confirma de nuevo tu elección.',
+  "event.time": "Límite: {value} s por set",
+  "event.catchup": "Remontada: quien va ganando corre más lento",
+  "event.formatGolden": "1 set · punto de oro · máximo 3 toques",
 } as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

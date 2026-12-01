@@ -198,4 +198,12 @@ export const itMenu = {
   'menu.help.touch.tilt': 'Inclina il dispositivo = corri · Tocca = salta · Ricalibra nelle Impostazioni',
   'menu.help.touch.soloStick': 'Ovunque sullo schermo: tocca e trascina = stick · Solo stick in su = salta',
   'menu.help.touch.solo': 'Metà sinistra: tocca e trascina = stick · Metà destra: tocca = salta',
+  "menu.setup.golden": "Golden point",
+  "menu.setup.time": "Tempo limite",
+  "menu.setup.catchup": "Rimonta",
+  "menu.setup.off": "No",
+  "menu.setup.on": "Sì",
+  "menu.setup.notUsed": "Non usato",
+  "menu.setup.time.seconds": "{n} s",
+  "menu.tsetup.noPrizeShort": "Nessun premio con golden point o limite.",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

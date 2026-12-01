@@ -197,5 +197,13 @@ export const frMenu = {
   "menu.help.touch.two": "Moitié gauche = J1, moitié droite = J2 : glisse le doigt pour courir · deuxième doigt ou toucher bref pour sauter",
   "menu.help.touch.tilt": "Incline l’appareil pour courir · Touche pour sauter · Recalibre dans Paramètres",
   "menu.help.touch.soloStick": "Partout sur l’écran : touche et glisse pour le stick · Stick vers le haut pour sauter",
-  "menu.help.touch.solo": "Moitié gauche : touche et glisse pour le stick · Moitié droite : touche pour sauter"
+  "menu.help.touch.solo": "Moitié gauche : touche et glisse pour le stick · Moitié droite : touche pour sauter",
+  "menu.setup.golden": "Point en or",
+  "menu.setup.time": "Chrono",
+  "menu.setup.catchup": "Rattrapage",
+  "menu.setup.off": "Non",
+  "menu.setup.on": "Oui",
+  "menu.setup.notUsed": "Sans objet",
+  "menu.setup.time.seconds": "{n} s",
+  "menu.tsetup.noPrizeShort": "Aucun prix avec point en or ou chrono.",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

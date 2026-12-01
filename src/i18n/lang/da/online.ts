@@ -112,4 +112,5 @@ export const daOnline = {
   'online.msg.scoreless': "Afbrudt for længe før det første point. Kampen slutter uden resultat.",
   'online.msg.simultaneous': "Begges pausefrister er udløbet. Kampen slutter uden resultat.",
   'online.msg.desync': "Stillingerne afviger (tick {tick}). Kampen blev afsluttet.",
+  "online.rule.time": "Tidsgrænse {n} s",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

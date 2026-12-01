@@ -219,4 +219,12 @@ export const plMenu = {
   'menu.help.touch.tilt': "Przechyl urządzenie = bieg · Dotknij = skok · Kalibracja w Ustawieniach",
   'menu.help.touch.soloStick': "W dowolnym miejscu ekranu: dotknij i przeciągnij = drążek · Tylko drążek w górę = skok",
   'menu.help.touch.solo': "Lewa połowa: dotknij i przeciągnij = drążek · Prawa połowa: dotknij = skok",
+  "menu.setup.golden": "Złoty punkt",
+  "menu.setup.time": "Limit czasu",
+  "menu.setup.catchup": "Pościg",
+  "menu.setup.off": "Wył.",
+  "menu.setup.on": "Wł.",
+  "menu.setup.notUsed": "Nie dotyczy",
+  "menu.setup.time.seconds": "{n} s",
+  "menu.tsetup.noPrizeShort": "Bez nagrody przy złotym punkcie lub limicie.",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

@@ -17,7 +17,7 @@ import { registry as marks } from '../../render/icons/mark-registry';
 import { ruleLabel } from '../components/rule-icons';
 import { customRulePills, rulePills } from '../components/rule-pills';
 import { customRuleRowsHtml, renderCustomRuleControls } from '../components/custom-rule-controls';
-import { PRIZE_MIN_POINTS, podiumCounts, type CustomRules } from '../../config/rules';
+import { PRIZE_MIN_POINTS, endsSetsEarly, podiumCounts, type CustomRules } from '../../config/rules';
 import { renderSlot } from '../components/slot';
 import { tourDeviceOptions } from '../tournament-devices';
 import { deviceSelectionChips } from '../components/input-selection';
@@ -70,8 +70,9 @@ export interface TournamentSetupPorts extends DevicePorts {
 }
 
 /** The setup's hint that a run pays no tournament prize (#1667 D2): shown exactly when `podiumCounts` says the podium does not count. */
-export function noPrizeHint(custom: Pick<CustomRules, 'on' | 'points'>): string | null {
-  return podiumCounts(custom) ? null : t('menu.tsetup.noPrize', { n: PRIZE_MIN_POINTS });
+export function noPrizeHint(custom: Pick<CustomRules, 'on' | 'points'> & Partial<Pick<CustomRules, 'golden' | 'time'>>): string | null {
+  if (podiumCounts(custom)) return null;
+  return endsSetsEarly(custom) ? t('menu.tsetup.noPrizeShort') : t('menu.tsetup.noPrize', { n: PRIZE_MIN_POINTS });
 }
 
 export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPorts): TournamentSetupHandle {

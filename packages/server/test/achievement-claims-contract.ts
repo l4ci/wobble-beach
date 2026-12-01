@@ -38,7 +38,7 @@ export async function freeze(f: Harness, docs: AccountCollection, profileId = 'p
   return f.store.achievements.freezeBaseline(f.proof.accountId, profileId, baselineOf(docs, profileId, at));
 }
 
-const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 };
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false };
 const ticketAt = (id: string, profileId: string, issuedAt: number, mode: MatchTicketMode = 'bot'): NewTicket => ({
   id, profileId, declared: { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-07-01', weekly: '2026-06-29' } },
   mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: CANONICAL_VERSION, issuedAt, expiresAt: issuedAt + MATCH_TICKET_TTL_MS, ranked: false,

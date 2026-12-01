@@ -36,6 +36,8 @@ export interface MatchState {
   setScores: [number, number][]; touches: [number, number]; server: 0 | 1; hitStop: number;
   blobs: [BlobState, BlobState]; ball: BallState; bots: [BotState, BotState]; stats: MatchStats;
   maxDeficit: [number, number]; playSeconds: number; autoRestart: number; trail: { x: number; y: number }[];
+  /** Ticks of play in the running set under a time limit (#1695); stays 0 without one. */
+  clock: number;
 }
 
 export interface MatchConfig {
@@ -46,6 +48,8 @@ export interface MatchConfig {
   ballR: number; maxTouches: number;
   /** y of the net's top edge (#1691), share of speed the ball keeps at a contact (#1692), wobble size factor (#1693). */
   netTop: number; bounceK: number; blobK: number;
+  /** Ticks of play per set, 0 = no limit (#1695); whether the leader runs slower (#1696). */
+  timeLimit: number; catchUp: boolean;
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
   /** Anzeigenamen (legacy `nameOf(i)`); seit #1 liest die Sim sie nicht mehr, der HUD-Text entsteht in game/hud-text.ts. */
   names: [string, string];

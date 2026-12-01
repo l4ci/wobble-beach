@@ -38,3 +38,10 @@ Zwischen zwei Sätzen nennt die Ankündigung den Gewinner und die Nummer des abg
 | Netzhöhe (Faktor) | 1 | 1, 0.7, 1.3 |
 | Sprungkraft Ball (Faktor auf das Tempo nach einem Kontakt; Wand und Netz geben nie Tempo dazu) | 1 | 1, 0.8, 1.2 |
 | Wobble-Größe (Faktor) | 1 | 1, 0.75, 1.35 |
+| Golden Point (ein Punkt entscheidet den Satz; Zielpunkte und Verlängerung entfallen) | nein | nein, ja |
+| Zeitlimit je Satz in Sekunden (0 = keines) | 0 | 0, 60, 90, 120 |
+| Aufholhilfe (Führende laufen je Punkt Vorsprung 5 % langsamer, höchstens 25 %) | nein | nein, ja |
+
+Das Zeitlimit zählt Simulationsschritte, nur solange der Ball im Spiel ist. Nach Ablauf wird der laufende Ballwechsel zu Ende gespielt; dann gewinnt die führende Seite den Satz, bei Gleichstand der nächste Punkt.
+
+Matches mit Golden Point oder Zeitlimit zählen als kurze Custom-Matches: keine Änderung der Siegesserie, kein Turnierpreis, anteilige Match-XP. Golden Point zahlt kein Satz-Extra; unter Zeitlimit richten sich Match-XP und Satz-Extra nach den erreichten Punkten.

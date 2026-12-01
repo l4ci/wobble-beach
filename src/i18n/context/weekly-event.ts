@@ -36,4 +36,7 @@ export const ctxWeeklyEvent = {
   'event.ready': 'Status line: online play is available; the same fixed rules apply online. Keep under 60 characters.',
   'event.unavailable': 'Status line: online is not available or the server needs an update; bot play still works. Keep under 80 characters.',
   'event.changed': 'Notice when a new weekly event started while the card was open: review the rules and confirm the choice again. Keep under 110 characters.',
+  "event.time": "Rule line in the event details: time limit per set. {value} is a number of seconds. Keep under 40 characters.",
+  "event.catchup": "Rule line in the event details: the leading player runs slower. Keep under 48 characters.",
+  "event.formatGolden": "Format line of an event with golden point: one set decided by one point, at most 3 contacts. Keep under 56 characters.",
 } as const satisfies Record<keyof typeof deWeeklyEvent, string>;

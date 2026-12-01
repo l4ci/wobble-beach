@@ -77,4 +77,6 @@ export const ctxGame = {
   'ball.pumpkin': ballName + ' A jack-o-lantern: orange pumpkin with a green stem and a glowing carved face.',
   'ball.icecrystal': ballName + ' A faceted ice crystal: light blue facets with a white snowflake and sparkles.',
   'ball.snowball': ballName + ' A packed snowball: white snow with bluish lumps and a few glittering ice specks.',
+  "hud.time.nextPoint": "HUD line: the time is over and the score is level, so the next point wins. Keep under 22 characters.",
+  "hud.catchup": "HUD line under the leading player: how much slower they run. {n} is a percentage. Keep under 14 characters.",
 } as const satisfies Record<keyof typeof deGame, string>;

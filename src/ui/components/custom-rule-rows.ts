@@ -24,14 +24,20 @@ const BALL_KEYS: readonly TextKey[] = ['menu.setup.ball.normal', 'menu.setup.bal
 /** Custom rules that differ from `CUSTOM_DEFAULT`, worded like the match setup chips. Speed and sets are shown elsewhere. */
 export function changedRuleRows(r: CustomRules): RuleRow[] {
   const d = CUSTOM_DEFAULT, rows: RuleRow[] = [];
-  if (r.points !== d.points) rows.push({ label: t('menu.setup.points'), value: t('menu.setup.to', { n: r.points }) });
-  if (r.deuce !== d.deuce) rows.push({ label: t('menu.setup.lead'), value: r.deuce ? t('menu.setup.lead.margin', { n: DEUCE_MARGIN }) : t('menu.setup.lead.any') });
+  if (r.golden) rows.push({ label: t('menu.setup.points'), value: t('menu.setup.notUsed') }, { label: t('menu.setup.lead'), value: t('menu.setup.notUsed') });
+  else {
+    if (r.points !== d.points) rows.push({ label: t('menu.setup.points'), value: t('menu.setup.to', { n: r.points }) });
+    if (r.deuce !== d.deuce) rows.push({ label: t('menu.setup.lead'), value: r.deuce ? t('menu.setup.lead.margin', { n: DEUCE_MARGIN }) : t('menu.setup.lead.any') });
+  }
   if (r.gravity !== d.gravity) rows.push({ label: t('menu.setup.gravity'), ...ruleValue(GRAVITY_KEYS[idx(CC.gravity, r.gravity)]) });
   if (r.ball !== d.ball) rows.push({ label: t('menu.setup.ballSize'), ...ruleValue(BALL_KEYS[idx(CC.ball, r.ball)]) });
   if (r.touches !== d.touches) rows.push({ label: t('menu.setup.touches'), value: r.touches === TOUCHES_UNLIMITED ? '∞' : String(r.touches) });
   if (r.net !== d.net) rows.push({ label: t('menu.setup.net'), value: t(modifierKeys('net')[idx(CC.net, r.net)]) });
   if (r.bounce !== d.bounce) rows.push({ label: t('menu.setup.bounce'), value: t(modifierKeys('bounce')[idx(CC.bounce, r.bounce)]) });
   if (r.blob !== d.blob) rows.push({ label: t('menu.setup.wobble'), value: t(modifierKeys('wobble')[idx(CC.blob, r.blob)]) });
+  if (r.golden) rows.push({ label: t('menu.setup.golden'), value: t('menu.setup.on') });
+  if (r.time) rows.push({ label: t('menu.setup.time'), value: t('menu.setup.time.seconds', { n: r.time }) });
+  if (r.catchup) rows.push({ label: t('menu.setup.catchup'), value: t('menu.setup.on') });
   return rows;
 }
 

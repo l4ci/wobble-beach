@@ -111,4 +111,5 @@ export const itOnline = {
   'online.msg.scoreless': 'Interruzione troppo lunga prima del primo punto. Partita senza risultato.',
   'online.msg.simultaneous': 'Pause esaurite per entrambi. La partita termina senza risultato.',
   'online.msg.desync': 'Stati di gioco diversi (tick {tick}). La partita è terminata.',
+  "online.rule.time": "Limite {n} s",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

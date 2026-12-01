@@ -112,4 +112,5 @@ export const esOnline = {
   'online.msg.scoreless': 'Interrupción demasiado larga antes del primer punto. El partido termina sin resultado.',
   'online.msg.simultaneous': 'Se han agotado ambas pausas. El partido termina sin resultado.',
   'online.msg.desync': 'Los estados del juego difieren (tick {tick}). Se ha terminado el partido.',
+  "online.rule.time": "Límite {n} s",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

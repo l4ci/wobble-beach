@@ -198,4 +198,12 @@ export const esMenu = {
   'menu.help.touch.tilt': 'Inclina para correr · Toca para saltar · Recalibra en Ajustes',
   'menu.help.touch.soloStick': 'En cualquier parte: toca y arrastra para usar el stick · Solo el stick hacia arriba permite saltar',
   'menu.help.touch.solo': 'Mitad izquierda: toca y arrastra para usar el stick · Mitad derecha: toca para saltar',
+  "menu.setup.golden": "Punto de oro",
+  "menu.setup.time": "Límite",
+  "menu.setup.catchup": "Remontada",
+  "menu.setup.off": "No",
+  "menu.setup.on": "Sí",
+  "menu.setup.notUsed": "No se usa",
+  "menu.setup.time.seconds": "{n} s",
+  "menu.tsetup.noPrizeShort": "Sin premio con punto de oro o límite.",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

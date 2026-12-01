@@ -6,8 +6,8 @@ import { blobBallCollision } from './collision';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
 import { hypot, sin } from './math';
-import { difficultyOf } from './side';
-import type { BlobState, Control, InputFrame, MatchConfig, MatchState } from './types';
+import { catchUpFactor, difficultyOf } from './side';
+import type { BlobState, Control, InputFrame, MatchConfig, MatchState, Side } from './types';
 
 export function newMatchState(colors: [[string, string], [string, string]], names: [string, string]): MatchState {
   return {
@@ -17,7 +17,7 @@ export function newMatchState(colors: [[string, string], [string, string]], name
     ball: { x: 200, y: 200, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
     bots: [{ target: 180, noise: 0, hitCd: 0, plan: 'flat', idleT: 0, wig: 0, waiting: false }, { target: 620, noise: 0, hitCd: 0, plan: 'flat', idleT: 0, wig: 0, waiting: false }],
     stats: { longest: 0, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] },
-    maxDeficit: [0, 0], playSeconds: 0, autoRestart: 0, trail: [],
+    maxDeficit: [0, 0], playSeconds: 0, autoRestart: 0, trail: [], clock: 0,
   };
 }
 
@@ -38,7 +38,7 @@ export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   m.stats.longest = 0; m.stats.smashes = [0, 0]; m.stats.faults = [0, 0]; m.stats.touches = [0, 0];
   for (const b of m.blobs) { b.cos.shrinkT = 0; }
   resetPositions(m, cfg, rng);
-  m.maxDeficit = [0, 0]; m.playSeconds = 0;
+  m.maxDeficit = [0, 0]; m.playSeconds = 0; m.clock = 0;
   m.phase = 'countdown'; m.timer = 0; m.countdownN = 3;
 }
 
@@ -48,6 +48,12 @@ export function controlFrom(inp: InputFrame, b: BlobState): Control {
   if (inp.left) axis = -1; else if (inp.right) axis = 1;
   else if (inp.dragX !== null) { const d = inp.dragX - b.x; axis = Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 14)); }   // Maus: Figur folgt dem Cursor
   return { axis, jump: inp.jumpPressed || inp.jump, jumpHold: inp.jump, speed: 1 };
+}
+
+/** `ctl` with the catch-up handicap of side `idx` (#1696). */
+function caughtUp(m: MatchState, idx: Side, cfg: MatchConfig, ctl: Control): Control {
+  const k = cfg.catchUp ? catchUpFactor(m.score, idx) : 1;
+  return k === 1 ? ctl : { ...ctl, speed: ctl.speed * k };
 }
 
 /** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. `drive` replaces the bot controller (strength measurement only). */
@@ -60,8 +66,8 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
 
   if (m.hitStop > 0) { m.hitStop--; return out; }   // Hit-Stop: kurzes Einfrieren bei Schmetterbällen
   if (m.phase === 'countdown' || m.phase === 'serve' || m.phase === 'play' || m.phase === 'point' || m.phase === 'setend') {
-    updateBlob(blobs[0], 0, cfg.isBot[0] ? drive(m, 0, cfg, rng) : playerCtl, cfg, m.frame, out);
-    updateBlob(blobs[1], 1, cfg.isBot[1] ? drive(m, 1, cfg, rng) : player2Ctl, cfg, m.frame, out);
+    updateBlob(blobs[0], 0, caughtUp(m, 0, cfg, cfg.isBot[0] ? drive(m, 0, cfg, rng) : playerCtl), cfg, m.frame, out);
+    updateBlob(blobs[1], 1, caughtUp(m, 1, cfg, cfg.isBot[1] ? drive(m, 1, cfg, rng) : player2Ctl), cfg, m.frame, out);
   }
   if (m.phase === 'over' && --m.autoRestart <= 0) {
     if (cfg.mode === 'bots') { restartMatch(m, cfg, rng); out.push({ kind: 'matchRestarted' }); }
@@ -87,6 +93,7 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
   }
   if (m.phase === 'play') {
     m.playSeconds += 1 / 60;
+    if (cfg.timeLimit) m.clock++;
     updateBall(m, cfg, out);
     if (m.phase === 'play') {
       blobBallCollision(m, 0, cfg, rng, out);
@@ -102,7 +109,7 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
     if (ball.x > W - BALL_R) { ball.x = W - BALL_R; ball.vx = -ball.vx * 0.6; }
     if (m.phase === 'over') return out;
     if (--m.timer <= 0) {
-      if (m.phase === 'setend') { m.score = [0, 0]; out.push({ kind: 'nextSet' }); }
+      if (m.phase === 'setend') { m.score = [0, 0]; m.clock = 0; out.push({ kind: 'nextSet' }); }
       resetPositions(m, cfg, rng); m.phase = 'serve'; m.timer = 45;
     }
   }

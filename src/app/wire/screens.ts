@@ -12,6 +12,7 @@ import { scoreBlockBox } from '../../render/hud';
 import { fitView } from '../../render/view';
 import { readHudSize } from '../hud-presentation';
 import * as G from '../../game/session';
+import { catchUpOn, timeLimitTicks } from '../../config/rules';
 import { mountOnlinePause } from '../../ui/screens/online-pause';
 import { mountMatchSetup } from '../../ui/screens/match-setup';
 import { mountTournamentSetup } from '../../ui/screens/tournament-setup';
@@ -217,7 +218,8 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const { app } = h.core.host;
   const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox: () => {
     const phase = app.session.match.phase;
-    return phase === 'menu' || phase === 'tourney' ? null : scoreBlockBox(fitView, readHudSize(), G.effSets(app), appControls.bounds());
+    const rules = G.ruleInputs(app.session);
+    return phase === 'menu' || phase === 'tourney' ? null : scoreBlockBox(fitView, readHudSize(), G.effSets(app), appControls.bounds(), !!timeLimitTicks(rules) || catchUpOn(rules));
   } });
   const onlinePause = mountOnlinePause(uiCtx);
   const appControls = mountAppControls(document.body, uiCtx);

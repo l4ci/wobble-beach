@@ -218,4 +218,12 @@ export const ctxMenu = {
   'menu.help.touch.tilt': 'Help line for tilt control: tilt to walk, tap to jump, recalibrate in settings. Keep under 90 characters.',
   'menu.help.touch.soloStick': 'Help line for one touch player with a floating stick: touch anywhere and drag; pushing the stick up jumps. Keep under 110 characters.',
   'menu.help.touch.solo': 'Help line for one touch player: left half is a stick (touch and drag), right half jumps by tap. Keep under 110 characters.',
+  "menu.setup.golden": "Label of the custom-mode row that lets one single point decide a set. Keep under 16 characters.",
+  "menu.setup.time": "Label of the custom-mode row choosing a time limit per set. Keep under 16 characters.",
+  "menu.setup.catchup": "Label of the custom-mode row that slows down the player who leads. Keep under 16 characters.",
+  "menu.setup.off": "Option of a custom rule: switched off. Keep under 14 characters.",
+  "menu.setup.on": "Option of a custom rule: switched on. Keep under 14 characters.",
+  "menu.setup.notUsed": "Shown instead of a value for a rule that does not apply while golden point is on. Keep under 14 characters.",
+  "menu.setup.time.seconds": "Time limit option. {n} is a number of seconds. Keep under 14 characters.",
+  "menu.tsetup.noPrizeShort": "Short hint under the tournament rule pills: golden point or a time limit pays no first-place gold. One sentence, keep under 55 characters.",
 } as const satisfies Record<keyof typeof deMenu, string>;
