@@ -12,7 +12,7 @@ import type { LedgerEntry } from '../src/ledger';
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
 export const V = CANONICAL_VERSION;
 export const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
-const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false };
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 };
 export const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, version = V): NewTicket =>
   ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version, issuedAt: 100, expiresAt: 10_000_000, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>

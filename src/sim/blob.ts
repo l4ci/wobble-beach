@@ -17,7 +17,7 @@ export function updateBlob(b: BlobState, idx: Side, ctl: Control, cfg: MatchConf
   const prevVx = b.vx;
   const ax = ctl.axis !== undefined ? ctl.axis : (ctl.left ? -1 : ctl.right ? 1 : 0);
   b.vx = ax * BLOB_SPEED * ctl.speed;
-  if (ctl.jump && b.onGround) { b.vy = BLOB_JUMP; b.onGround = false; wobble(b, -0.09); out.push({ kind: 'jump', idx, x: b.x }); }
+  if (ctl.jump && b.onGround) { b.vy = BLOB_JUMP * cfg.jumpK; b.onGround = false; wobble(b, -0.09); out.push({ kind: 'jump', idx, x: b.x }); }
   b.vy += blobG(cfg, ctl.jumpHold && b.vy < 0);
   b.x += b.vx; b.y += b.vy;
   if (b.y >= GROUND) { if (!b.onGround) { wobble(b, 0.225); out.push({ kind: 'land', idx, x: b.x }); b.cos.landT = frame; } b.y = GROUND; b.vy = 0; b.onGround = true; }

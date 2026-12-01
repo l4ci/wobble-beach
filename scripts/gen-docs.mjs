@@ -245,8 +245,11 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
       ['Golden Point (ein Punkt entscheidet den Satz; Zielpunkte und Verlängerung entfallen)', yesNo(cd.golden), cc.golden.map(yesNo).join(', ')],
       ['Zeitlimit je Satz in Sekunden (0 = keines)', cd.time, cc.time.join(', ')],
       [`Aufholhilfe (Führende laufen je Punkt Vorsprung ${C.CATCHUP_STEP * 100} % langsamer, höchstens ${C.CATCHUP_MAX * 100} %)`, yesNo(cd.catchup), cc.catchup.map(yesNo).join(', ')],
+      [`Rallye-Tempo (jede Berührung macht den Ball im Ballwechsel um ${C.RALLY_STEP * 100} % schneller, höchstens auf ${C.RALLY_MAX}-faches Tempo; zurück beim Aufschlag)`, yesNo(cd.speedup), cc.speedup.map(yesNo).join(', ')],
+      ['Sprungkraft (Faktor auf die Absprunggeschwindigkeit beider Wobbles)', cd.jump, cc.jump.join(', ')],
     ]),
     'Das Zeitlimit zählt Simulationsschritte, nur solange der Ball im Spiel ist. Nach Ablauf wird der laufende Ballwechsel zu Ende gespielt; dann gewinnt die führende Seite den Satz, bei Gleichstand der nächste Punkt.',
+    'Das Rallye-Tempo wirkt nur auf den Ball: Der Ball verlässt jeden Kontakt um 5 % schneller als beim vorigen Kontakt des Ballwechsels (Basis: der erste Kontakt), höchstens mit doppeltem Tempo, sodass er nie durch einen Wobble oder das Netz tunnelt. Der Zähler beginnt bei jedem Aufschlag neu; schnellere Treffer zählen nicht als Schmetterbälle. Die Sprungkraft skaliert die Absprunggeschwindigkeit beider Wobbles (0,75 = flacher Hopser, 1,25 = Mondsprung); ein Aufschlag und ein Block bleiben auch beim niedrigen Sprung möglich. Die Bots springen je nach Sprungkraft früher oder später.',
     'Matches mit Golden Point oder Zeitlimit zählen als kurze Custom-Matches: keine Änderung der Siegesserie, kein Turnierpreis, anteilige Match-XP. Golden Point zahlt kein Satz-Extra; unter Zeitlimit richten sich Match-XP und Satz-Extra nach den erreichten Punkten.',
   );
   return out;

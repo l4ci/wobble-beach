@@ -206,4 +206,9 @@ export const frMenu = {
   "menu.setup.notUsed": "Sans objet",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Aucun prix avec point en or ou chrono.",
+  "menu.setup.speedup": "Échange rapide",
+  "menu.setup.jump": "Force de saut",
+  "menu.setup.jump.normal": "Normale",
+  "menu.setup.jump.low": "Faible",
+  "menu.setup.jump.moon": "Saut lunaire",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

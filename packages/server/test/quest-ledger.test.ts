@@ -40,7 +40,7 @@ describe('server quests: credit of one ticket', () => {
   const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } };
   const ticketOf = (profileId: string): StoredTicket => ({
     id: 't1', accountId: 'a', profileId, opponentAccountId: null, opponentProfileId: null, declared, opponentDeclared: null, mode: 'bot',
-    rules: { mode: 'bot', custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false }, turbo: false, setsMode: 1, level: 1 },
+    rules: { mode: 'bot', custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 }, turbo: false, setsMode: 1, level: 1 },
     seed: 1, initialFrame: 0, version: 'v', status: 'settled', digest0: null, digest1: null, pending: null, reason: null, detail: null, issuedAt: 100, expiresAt: 1e9, ranked: false,
     closedAt: 200, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []],
     evidenceAt: null, diverged: null, closing: null, bracketId: null, event: null,

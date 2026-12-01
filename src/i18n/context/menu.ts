@@ -226,4 +226,9 @@ export const ctxMenu = {
   "menu.setup.notUsed": "Shown instead of a value for a rule that does not apply while golden point is on. Keep under 14 characters.",
   "menu.setup.time.seconds": "Time limit option. {n} is a number of seconds. Keep under 14 characters.",
   "menu.tsetup.noPrizeShort": "Short hint under the tournament rule pills: golden point or a time limit pays no first-place gold. One sentence, keep under 55 characters.",
+  "menu.setup.speedup": "Label of the custom-mode row where every touch of a rally speeds the ball up. Keep under 16 characters.",
+  "menu.setup.jump": "Label of the custom-mode row choosing how high the wobbles jump. Keep under 16 characters.",
+  "menu.setup.jump.normal": "Jump power option: the normal jump. Keep under 14 characters.",
+  "menu.setup.jump.low": "Jump power option: a small hop. Keep under 14 characters.",
+  "menu.setup.jump.moon": "Jump power option: a very high jump as on the moon. Keep under 14 characters.",
 } as const satisfies Record<keyof typeof deMenu, string>;

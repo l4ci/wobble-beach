@@ -113,4 +113,5 @@ export const daOnline = {
   'online.msg.simultaneous': "Begges pausefrister er udløbet. Kampen slutter uden resultat.",
   'online.msg.desync': "Stillingerne afviger (tick {tick}). Kampen blev afsluttet.",
   "online.rule.time": "Tidsgrænse {n} s",
+  "online.rule.jump": "Springkraft ×{n}",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

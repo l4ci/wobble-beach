@@ -225,4 +225,9 @@ export const deMenu = {
   "menu.setup.notUsed": "Entfällt",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Kein Preis mit Golden Point oder Zeitlimit.",
+  "menu.setup.speedup": "Rallye-Tempo",
+  "menu.setup.jump": "Sprungkraft",
+  "menu.setup.jump.normal": "Normal",
+  "menu.setup.jump.low": "Niedrig",
+  "menu.setup.jump.moon": "Mondsprung",
 } as const;

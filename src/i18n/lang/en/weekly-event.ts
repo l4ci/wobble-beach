@@ -16,4 +16,6 @@ export const enWeeklyEvent = {
   "event.time": "Time limit: {value} s per set",
   "event.catchup": "Catch-up: the leader runs slower",
   "event.formatGolden": "1 set · golden point · maximum 3 contacts",
+  "event.speedup": "Speed-up rally: the ball gets faster with each touch",
+  "event.jump": "Jump power: {value}×",
 } as const;

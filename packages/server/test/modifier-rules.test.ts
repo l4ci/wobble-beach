@@ -25,3 +25,13 @@ describe('golden point, time limit and catch-up in ticket rules (#1694, #1695, #
     expect(storedRules(request({ golden: undefined, time: undefined, catchup: undefined }))?.custom).toMatchObject({ golden: false, time: 0, catchup: false });
   });
 });
+
+describe('speed-up rally and jump power in ticket rules (#1697, #1698)', () => {
+  it('keeps allowed choices and refuses any other value', () => {
+    expect(storedRules(request({ speedup: true, jump: 1.25 }))?.custom).toMatchObject({ speedup: true, jump: 1.25 });
+    for (const bad of [{ speedup: 1 }, { jump: 0 }, { jump: 2 }]) expect(storedRules(request(bad))).toBeNull();
+  });
+  it('reads a request from before them as the default', () => {
+    expect(storedRules(request({ speedup: undefined, jump: undefined }))?.custom).toMatchObject({ speedup: false, jump: 1 });
+  });
+});

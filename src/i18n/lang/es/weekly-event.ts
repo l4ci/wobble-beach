@@ -34,4 +34,6 @@ export const esWeeklyEvent = {
   "event.time": "Límite: {value} s por set",
   "event.catchup": "Remontada: quien va ganando corre más lento",
   "event.formatGolden": "1 set · punto de oro · máximo 3 toques",
+  "event.speedup": "Rally veloz: la pelota acelera con cada toque",
+  "event.jump": "Fuerza de salto: {value}×",
 } as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

@@ -35,8 +35,8 @@ export const diffKey = (level: number): TextKey => textKey(`menu.diff.${level}`)
 /** Index into `CUSTOM_CHOICES.speed`. */
 export const setupSpeedKey = (index: number): TextKey => textKey(`menu.setup.speed.${index}`);
 
-/** Choice slugs of the modifiers #1691 to #1693, in the order of `CUSTOM_CHOICES.net`, `.bounce` and `.blob`. */
-const MODIFIER_SLUGS = { net: ['normal', 'low', 'high'], bounce: ['normal', 'heavy', 'bouncy'], wobble: ['normal', 'small', 'giant'] } as const;
+/** Choice slugs of the modifiers #1691 to #1693 and #1698, in the order of `CUSTOM_CHOICES.net`, `.bounce`, `.blob` and `.jump`. */
+const MODIFIER_SLUGS = { net: ['normal', 'low', 'high'], bounce: ['normal', 'heavy', 'bouncy'], wobble: ['normal', 'small', 'giant'], jump: ['normal', 'low', 'moon'] } as const;
 export type ModifierRow = keyof typeof MODIFIER_SLUGS;
 /** Choice labels of one modifier row, in choice order. */
 export const modifierKeys = (row: ModifierRow): TextKey[] => MODIFIER_SLUGS[row].map(slug => textKey(`menu.setup.${row}.${slug}`));
@@ -104,7 +104,7 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   family('ball', () => BALL_IDS, ballKey),
   family('diff', () => DIFF.map((_d, i) => i), diffKey),
   family('setupSpeed', () => CUSTOM_CHOICES.speed.map((_s, i) => i), setupSpeedKey),
-  ...(['net', 'bounce', 'wobble'] as const).map(row => family(`modifier.${row}`, () => [0, 1, 2], i => modifierKeys(row)[i])),
+  ...(['net', 'bounce', 'wobble', 'jump'] as const).map(row => family(`modifier.${row}`, () => [0, 1, 2], i => modifierKeys(row)[i])),
   family('fxFlag', () => FX_FLAG_ORDER, fxFlagKey),
   ...(Object.keys(ADMIN_FIELDS) as AdminGroup[]).map(g => family(`admin.${g}`, () => ADMIN_FIELDS[g], f => adminFieldKey(g, f))),
   family('visitMode', () => VISIT_MODES, visitModeKey),

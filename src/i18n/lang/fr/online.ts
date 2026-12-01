@@ -113,4 +113,5 @@ export const frOnline = {
   "online.msg.simultaneous": "Les deux délais de pause sont écoulés. Le match se termine sans résultat.",
   "online.msg.desync": "Les états du jeu ont divergé (tick {tick}). Le match a été arrêté.",
   "online.rule.time": "Chrono {n} s",
+  "online.rule.jump": "Force de saut ×{n}",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

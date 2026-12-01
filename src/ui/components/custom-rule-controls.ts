@@ -10,7 +10,7 @@ import { t, type TextKey } from '../../i18n';
 import { $, esc } from '../dom';
 
 /**
- * The thirteen Custom rule controls (#1667): one implementation for the solo match setup and the tournament rules popup.
+ * The fifteen Custom rule controls (#1667): one implementation for the solo match setup and the tournament rules popup.
  * Each screen places the rows with `customRuleRowsHtml(prefix)` and fills them with `renderCustomRuleControls`; the prefix
  * keeps the ids apart while both screens sit in #cardwrap (solo `cu-`, tournament popup `tcu-`). Row `r-<prefix><key>`,
  * label `l-<prefix><key>`, control host `<prefix><key>`.
@@ -20,9 +20,10 @@ const RULE_ROWS: readonly (readonly [key: string, label: TextKey])[] = [
   ['grav', 'menu.setup.gravity'], ['ball', 'menu.setup.ballSize'], ['touch', 'menu.setup.touches'],
   ['net', 'menu.setup.net'], ['bounce', 'menu.setup.bounce'], ['wobble', 'menu.setup.wobble'],
   ['golden', 'menu.setup.golden'], ['time', 'menu.setup.time'], ['catchup', 'menu.setup.catchup'],
+  ['speedup', 'menu.setup.speedup'], ['jump', 'menu.setup.jump'],
 ];
 /** The two-option rows, drawn as chips; every other row is a dropdown. */
-const CHIP_ROWS: readonly string[] = ['deuce', 'golden', 'catchup'];
+const CHIP_ROWS: readonly string[] = ['deuce', 'golden', 'catchup', 'speedup'];
 
 /** The choices of the time limit (#1695), worded; shared with the online lobby. */
 export const timeOptions = (): { value: number; label: string }[] => CC.time.map(n => ({ value: n, label: n ? t('menu.setup.time.seconds', { n }) : t('menu.setup.off') }));
@@ -40,7 +41,7 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
   });
 };
 
-/** The thirteen rows (class `row cu`), empty; the two-option rows are chips, the others dropdowns. */
+/** The fifteen rows (class `row cu`), empty; the two-option rows are chips, the others dropdowns. */
 export function customRuleRowsHtml(prefix: string, separator = '\n      '): string {
   return RULE_ROWS.map(([key]) => `<div class="row cu" id="r-${prefix}${key}"><span class="rl" id="l-${prefix}${key}"></span><span class="${CHIP_ROWS.includes(key) ? 'chips' : 'ddhost'}" id="${prefix}${key}"></span></div>`).join(separator);
 }
@@ -74,4 +75,6 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
   chips($(prefix + 'golden'), switchOptions(), rules.golden, v => rules.golden = v, locked);
   ruleDropdown('time', timeOptions(), rules.time, v => rules.time = v);
   chips($(prefix + 'catchup'), switchOptions(), rules.catchup, v => rules.catchup = v, locked);
+  chips($(prefix + 'speedup'), switchOptions(), rules.speedup, v => rules.speedup = v, locked);
+  ruleDropdown('jump', labeled(CC.jump, modifierKeys('jump').map(key => t(key))), rules.jump, v => rules.jump = v);
 }

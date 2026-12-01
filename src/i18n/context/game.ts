@@ -79,4 +79,5 @@ export const ctxGame = {
   'ball.snowball': ballName + ' A packed snowball: white snow with bluish lumps and a few glittering ice specks.',
   "hud.time.nextPoint": "HUD line: the time is over and the score is level, so the next point wins. Keep under 22 characters.",
   "hud.catchup": "HUD line under the leading player: how much slower they run. {n} is a percentage. Keep under 14 characters.",
+  "hud.speedup": "HUD line: how much faster the ball flies in the running rally (speed-up rally). {n} is a percentage. Keep under 14 characters.",
 } as const satisfies Record<keyof typeof deGame, string>;

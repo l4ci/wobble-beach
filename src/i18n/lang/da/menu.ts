@@ -214,4 +214,9 @@ export const daMenu = {
   "menu.setup.notUsed": "Bruges ikke",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Ingen præmie med golden point eller tidsgrænse.",
+  "menu.setup.speedup": "Hurtig rally",
+  "menu.setup.jump": "Springkraft",
+  "menu.setup.jump.normal": "Normal",
+  "menu.setup.jump.low": "Lav",
+  "menu.setup.jump.moon": "Månespring",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

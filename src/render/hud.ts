@@ -1,7 +1,7 @@
 import { setHistory } from '../sim/set-history';
 import { drawSetDiamonds, drawParticipantBadge, setDiamondLayout } from './set-diamonds';
 import { GROUND, TICK_HZ, W } from '../config/constants';
-import { catchUpFactor } from '../sim/side';
+import { catchUpFactor, rallyFactor } from '../sim/side';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import { t } from '../i18n';
@@ -17,7 +17,7 @@ import { drawBall } from './ball';
 import type { BallStyle } from './ball-styles';
 
 export interface HudRules {
-  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number; /** net top edge (#1691) and wobble size (#1693) for the court; default when absent */ netTop?: number; blobK?: number; /** time limit in ticks per set (#1695) and catch-up (#1696); off when absent */ timeLimit?: number; catchUp?: boolean;
+  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number; /** net top edge (#1691) and wobble size (#1693) for the court; default when absent */ netTop?: number; blobK?: number; /** time limit in ticks per set (#1695) and catch-up (#1696); off when absent */ timeLimit?: number; catchUp?: boolean; /** speed-up rally (#1697); off when absent */ speedUp?: boolean;
 }
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {
@@ -134,7 +134,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
 
   // Time left under a time limit (#1695) and the leader's handicap under catch-up (#1696), on one line below the names.
   let ruleH = 0;
-  if (rules.timeLimit || rules.catchUp) {
+  if (rules.timeLimit || rules.catchUp || rules.speedUp) {
     drawRuleLine(ctx, rules, result, reasonY(labelH, m), cols);
     ruleH = m.lineH;
   }
@@ -181,11 +181,12 @@ export function timeLeftText(limit: number, clock: number): string | null {
 /** The time stands in the middle, the handicap under the leader's name; a level score after the time says the next point wins. */
 function drawRuleLine(ctx: CanvasRenderingContext2D, rules: HudRules, match: MatchState, y: number, cols: readonly number[]): void {
   ctx.font = '15px "Luckiest Guy", "Arial Black", Impact, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  if (rules.timeLimit) {
-    const left = timeLeftText(rules.timeLimit, match.clock);
-    const text = left ?? (match.score[0] === match.score[1] ? t('hud.time.nextPoint') : '0:00');
-    inkText(ctx, text, 0, y, '#fff');
-  }
+  // Speed-up rally (#1697): how much faster than normal the ball flies in the running rally, from the second touch on; it joins the clock on the middle line.
+  const boost = rules.speedUp && match.phase === 'play' ? Math.round((rallyFactor(match.stats.rally) - 1) * 100) : 0;
+  const middle: string[] = [];
+  if (rules.timeLimit) middle.push(timeLeftText(rules.timeLimit, match.clock) ?? (match.score[0] === match.score[1] ? t('hud.time.nextPoint') : '0:00'));
+  if (boost) middle.push(t('hud.speedup', { n: boost }));
+  if (middle.length) inkText(ctx, middle.join(' · '), 0, y, '#fff');
   if (!rules.catchUp) return;
   for (const i of [0, 1] as const) {
     const lost = Math.round((1 - catchUpFactor(match.score, i)) * 100);
