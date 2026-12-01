@@ -35,7 +35,7 @@ describe('shadow ledger conformance: each fixture booked from its opening equals
     it(`${fx.name}: gold, XP, reward streak and level`, () => {
       const o = outcomeOf(fx), result = verifiedOf(fx, o);
       // Both seats on the ticket so both sides are compared, also for a local fixture (the route books seat 0 only there).
-      const t = { id: fx.name, version: CANONICAL_VERSION, rules: { ...fx.rules, level: fx.rules.level ?? 1 }, accountId: 'a0', profileId: 'p0', opponentAccountId: 'a1', opponentProfileId: 'p1' } as unknown as StoredTicket;
+      const t = { id: fx.name, issuedAt: 100, version: CANONICAL_VERSION, rules: { ...fx.rules, level: fx.rules.level ?? 1 }, accountId: 'a0', profileId: 'p0', opponentAccountId: 'a1', opponentProfileId: 'p1' } as unknown as StoredTicket;
       const opening = (side: 0 | 1): LedgerBalance | null => {
         const open = fx.opening[side];
         return open ? { ...balanceOf({ ...newProfileStats(), ...open }) } : null;
@@ -56,7 +56,7 @@ describe('1445 a held ticket: one held row per seat with what the seat would hav
   for (const fx of fixtures.filter(f => f.rules.mode === 'online')) {
     it(`${fx.name}: held gold and XP equal the booking's sums`, () => {
       const o = outcomeOf(fx), result = verifiedOf(fx, o);
-      const t = { id: fx.name, version: CANONICAL_VERSION, rules: { ...fx.rules, level: fx.rules.level ?? 1 }, accountId: 'a0', profileId: 'p0', opponentAccountId: 'a1', opponentProfileId: 'p1' } as unknown as StoredTicket;
+      const t = { id: fx.name, issuedAt: 100, version: CANONICAL_VERSION, rules: { ...fx.rules, level: fx.rules.level ?? 1 }, accountId: 'a0', profileId: 'p0', opponentAccountId: 'a1', opponentProfileId: 'p1' } as unknown as StoredTicket;
       const opening = (a: string): LedgerBalance | null => { const open = fx.opening[a === 'a0' ? 0 : 1]; return open ? balanceOf({ ...newProfileStats(), ...open }) : null; };
       const paid = bookingsOf(t, result, opening, 1), held = bookingsOf(t, result, opening, 1, null, [true, true]);
       expect(held.map(b => b.accountId)).toEqual(paid.map(b => b.accountId));
@@ -73,7 +73,7 @@ describe('1480 one held seat: it books its held row, the other seat books exactl
   for (const fx of fixtures.filter(f => f.rules.mode === 'online')) {
     it(`${fx.name}: per seat`, () => {
       const o = outcomeOf(fx), result = verifiedOf(fx, o);
-      const t = { id: fx.name, version: CANONICAL_VERSION, rules: { ...fx.rules, level: fx.rules.level ?? 1 }, accountId: 'a0', profileId: 'p0', opponentAccountId: 'a1', opponentProfileId: 'p1' } as unknown as StoredTicket;
+      const t = { id: fx.name, issuedAt: 100, version: CANONICAL_VERSION, rules: { ...fx.rules, level: fx.rules.level ?? 1 }, accountId: 'a0', profileId: 'p0', opponentAccountId: 'a1', opponentProfileId: 'p1' } as unknown as StoredTicket;
       const opening = (a: string): LedgerBalance | null => { const open = fx.opening[a === 'a0' ? 0 : 1]; return open ? balanceOf({ ...newProfileStats(), ...open }) : null; };
       const paid = bookingsOf(t, result, opening, 1), all = bookingsOf(t, result, opening, 1, null, [true, true]);
       for (const seat of [0, 1] as const) {

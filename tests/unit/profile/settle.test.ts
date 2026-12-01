@@ -20,6 +20,14 @@ const forfeit = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'forfeit',
 const hour = { hour: 12, inventory: [] as string[] };
 
 describe('settleGame game', () => {
+  it('doubles the match and streak, keeps the extra visible and pays level gold only once', () => {
+    const st = newProfileStats(); st.rewardStreak = 1;
+    const weekend = { ...hour, weekendFactor: 2 };
+    const { award, view } = settleGame(st, game(), weekend);
+    expect(award).toMatchObject({ xp: 240, gold: 240 });
+    expect(view).toMatchObject({ weekendExtraXp: 120, weekendExtraGold: 120, streakExtraXp: 20, streakExtraGold: 20, levelGold: 40 });
+    expect(st).toMatchObject({ xp: 240, gold: 280, goldEarned: 280, rewardStreak: 2, rewardLevel: 2 });
+  });
   it('a bot win pays base times the streak boost, scales the card by the bot factor and moves the streak', () => {
     const st = newProfileStats(); st.rewardStreak = 1;
     const { award, view, unlocks } = settleGame(st, game(), hour);
@@ -68,6 +76,13 @@ describe('settleGame afk', () => {
 });
 
 describe('settleGame forfeit', () => {
+  it('a weekend forfeit still pays no match or bonus reward', () => {
+    const st = newProfileStats();
+    const settled = settleGame(st, forfeit(0), { ...hour, weekendFactor: 2 });
+    expect(settled.award).toBeNull();
+    expect(settled.view).toBeNull();
+    expect(st).toMatchObject({ gold: 0, xp: 0 });
+  });
   it('records the game and pays no award, card or receipt', () => {
     const st = newProfileStats();
     const r = settleGame(st, forfeit(0), hour);

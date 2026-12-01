@@ -14,6 +14,31 @@ const facts = (over: Partial<VerifiedFacts>): VerifiedFacts =>
 const ctx = { hour: 12, inventory: [] as string[] };
 
 describe('settleVerified: a server-verified result settled with the client rules', () => {
+  it.each(['bot', '2p', 'tournament', 'online'] as const)('%s doubles both sides of full and short matches, including the streak', mode => {
+    for (const short of [false, true]) for (const side of [0, 1] as const) {
+      const rules: ReplayRules = { ...online, mode, level: 2, custom: { ...CUSTOM_DEFAULT, on: short, points: 7 } };
+      const result = facts({ score: [15, 3], sets: [1, 0], setScores: [[15, 3]] });
+      const weekday = { ...newProfileStats(), rewardStreak: 2 }, weekend = { ...weekday };
+      const ordinary = settleVerified(weekday, result, rules, side, ctx)!;
+      const doubled = settleVerified(weekend, result, rules, side, { ...ctx, weekendFactor: 2 })!;
+      expect(doubled.award?.xp).toBe(ordinary.award!.xp * 2);
+      expect(doubled.award?.gold).toBe(ordinary.award!.gold * 2);
+      expect(doubled.view).toMatchObject({ weekendExtraXp: ordinary.award!.xp, weekendExtraGold: ordinary.award!.gold });
+      expect(weekend.rewardStreak).toBe(weekday.rewardStreak);
+    }
+  });
+
+  it.each(['afk', 'departure'] as const)('%s doubles only the payable match amounts', ending => {
+    for (const side of [0, 1] as const) {
+      const result = facts({ ending, score: [8, 3] });
+      const weekday = settleVerified(newProfileStats(), result, online, side, ctx)!;
+      const weekend = settleVerified(newProfileStats(), result, online, side, { ...ctx, weekendFactor: 2 })!;
+      expect(weekend.award?.xp).toBe(weekday.award!.xp * 2);
+      expect(weekend.award?.gold).toBe(weekday.award!.gold * 2);
+      if (ending === 'departure' && side === 1) expect(weekend.view).not.toHaveProperty('weekendExtraGold');
+    }
+  });
+
   it('an AFK end pays the AFK award (20-gold floor at 8-3), not the finished-match award', () => {
     const st = newProfileStats();
     const s = settleVerified(st, facts({ ending: 'afk', score: [8, 3] }), online, 0, ctx);
@@ -45,8 +70,8 @@ describe('settleVerified: a server-verified result settled with the client rules
     const local: ReplayRules = { mode: '2p', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: false } };
     const result = facts({ score: [15, 3], sets: [1, 0], setScores: [[15, 3]] });
     const idle = newProfileStats(), played = newProfileStats();
-    expect(settleVerified(idle, result, local, 0, { ...ctx, idle: [true, false] })?.award).toMatchObject({ gold: 0, xp: 0 });
+    expect(settleVerified(idle, result, local, 0, { ...ctx, idle: [true, false], weekendFactor: 2 })?.award).toMatchObject({ gold: 0, xp: 0 });
     expect(settleVerified(played, result, local, 0, ctx)?.award?.gold).toBeGreaterThan(0);
-    expect(settleVerified(newProfileStats(), result, { ...local, mode: 'bots' }, 0, ctx)).toBeNull();
+    expect(settleVerified(newProfileStats(), result, { ...local, mode: 'bots' }, 0, { ...ctx, weekendFactor: 2 })).toBeNull();
   });
 });

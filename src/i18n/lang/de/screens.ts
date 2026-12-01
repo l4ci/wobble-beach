@@ -1,5 +1,7 @@
 /** Profil-, Shop-, Einstellungs- und Spielende-Screens samt gemeinsamer Bausteine (Eingabe-Chips, Slots, Toasts). */
 export const deScreens = {
+  'screens.weekend.title': 'Wochenendbonus',
+  'screens.weekend.rewards': '×{factor} XP + Gold',
   "screens.fullscreen.homeHint": "Füge diese Seite zum Home-Bildschirm hinzu, um ohne Browserleisten zu spielen.",
   "screens.settings.fullscreen": "Vollbild",
   "screens.fullscreen.title": "Im Vollbild spielen?",

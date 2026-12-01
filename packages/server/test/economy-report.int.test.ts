@@ -189,3 +189,15 @@ it('1532 economy-report --late lists the late rows per profile; --write-late add
     await db.query('TRUNCATE economy_epochs CASCADE');
   }
 }, 60_000);
+
+it('counts weekend gold and XP in the same report balance without doubling level rewards', async () => {
+  const acc = await account();
+  const base: Client = { gold: 100, xp: XP, goldEarned: 100, rewardLevel: LEVEL };
+  await save(acc, { p1: base });
+  await takeBaseline(db, 1000);
+  await book(acc, 'p1', 'match', 10, 5);
+  await book(acc, 'p1', 'streak', 2, 1);
+  await book(acc, 'p1', 'weekend', 12, 6);
+  await save(acc, { p1: { gold: 124, xp: XP + 12, goldEarned: 124, rewardLevel: LEVEL } });
+  expect(await reconcile(db)).toEqual([]);
+});

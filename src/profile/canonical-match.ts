@@ -20,7 +20,7 @@ import type { MatchResult } from './stats';
  * `CANONICAL_VERSION`; the conformance fixtures in `tests/fixtures/conformance` are recorded under it and fail under any other.
  */
 export const SIM_VERSION = 3;   // 3: net height, ball bounce and wobble size rules (#1691, #1692, #1693)
-export const ECONOMY_VERSION = 1;
+export const ECONOMY_VERSION = 2; // 2: match-start Weekend Bonus, after the streak (#1705)
 export const CANONICAL_VERSION = `sim-${SIM_VERSION}.economy-${ECONOMY_VERSION}`;
 
 /** How a match was played: its mode, its effective rule inputs and the bot level of its config. */
@@ -86,7 +86,7 @@ export interface CanonicalOutcome {
   finish: null | {
     winner: Side;
     result: Omit<MatchResult, 'hour'>;
-    /** Base awards before the reward streak, per side; null for nobody, NONE for an idle side of local two-player. */
+    /** Base awards before streak and weekend boosts, per side; null for nobody, NONE for an idle side of local two-player. */
     awards: [Award | null, Award | null];
     /** Whether the rules are a full match (a short custom match pays scaled and leaves the streak alone). */
     full: boolean;
@@ -171,7 +171,7 @@ export function startResimulation(head: ReplayHead, frames: Iterator<FramePair>,
 export function resimulate(log: InputLog): CanonicalOutcome {
   return startResimulation(log, log.frames[Symbol.iterator]()).advance(Infinity)!;
 }
-export interface SettleContext { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; name?: string }
+export interface SettleContext { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; name?: string; weekendFactor?: number }
 
 /**
  * Settles one side of a re-simulated finish into `st` (mutated) as the client does after a played game; null when nothing is
@@ -180,7 +180,7 @@ export interface SettleContext { hour: number; inventory: string[]; seasons?: re
 export function settleSide(st: ProfileStats, outcome: CanonicalOutcome, side: Side, ctx: SettleContext): Settlement | null {
   const f = outcome.finish, base = f?.awards[side];
   if (!f || !base || f.result.mode === 'bots') return null;
-  return settleGame(st, { kind: 'game', name: ctx.name ?? '', side, result: f.result, base, full: f.full }, { hour: ctx.hour, inventory: ctx.inventory, seasons: ctx.seasons ?? [] });
+  return settleGame(st, { kind: 'game', name: ctx.name ?? '', side, result: f.result, base, full: f.full }, ctx);
 }
 
 /**
@@ -211,7 +211,7 @@ const atSetBreak = (v: VerifiedFacts): boolean => {
  */
 export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: ReplayRules, side: Side, ctx: SettleContext & { idle?: readonly [boolean, boolean] }): Settlement | null {
   if (rules.mode === 'bots') return null;
-  const full = fullMatchOf(rules), name = ctx.name ?? '', settle = { hour: ctx.hour, inventory: ctx.inventory, seasons: ctx.seasons ?? [] };
+  const full = fullMatchOf(rules), name = ctx.name ?? '', settle = ctx;
   const stats: MatchStats = { longest: 0, rally: 0, smashes: [v.smashes[0], v.smashes[1]], faults: [0, 0], touches: [0, 0] };
   const end = { sets: v.sets, setScores: v.setScores, score: v.score, smashes: v.smashes };
   if (v.ending === 'afk' || v.ending === 'departure') {

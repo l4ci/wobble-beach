@@ -21,7 +21,8 @@ try {
   const [C, D, R, E, A, I, X, B, LR, Y] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts', 'data/rarity.ts'].map(load));
   const K = await load('data/colors.ts');
   const CS = await load('data/cosmetic-sets.ts');
-  files = build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, t });
+  const W = await server.ssrLoadModule('/packages/shared/src/weekly-event.ts');
+  files = build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t });
   items = [...I.ITEMS, ...I.COLOR_ITEMS.filter(c => K.texturedColor(c.color)), ...B.BALL_ITEMS];
 } finally {
   await server.close();
@@ -75,7 +76,7 @@ function page(title, intro, ...parts) {
   return `<!-- Generiert von scripts/gen-docs.mjs (pnpm gen:docs). Nicht von Hand ändern. -->\n\n# ${title}\n\n${intro}\n\n${parts.join('\n\n')}\n`;
 }
 
-function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, t }) {
+function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
   const out = {};
 
   // --- Wirtschaft
@@ -86,7 +87,6 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, t }) {
   out['economy.md'] = page(
     'Wirtschaft',
     'XP und Gold pro Spiel. Alle Beträge gelten vor dem Bot-Faktor; im Bot-Modus werden Gold und XP mit dem Faktor der Stufe multipliziert und gerundet. Bot-gegen-Bot zahlt nichts.',
-    'Online-Spiele im Eigenen Modus vergeben derzeit keine XP und kein Gold, auch im Rematch. Maßgeblich sind die vereinbarten Raumregeln für beide Spieler. Spielstatistiken, Erfolge sowie Punkt- und Satzwertung zählen weiterhin; Standard-Online-Spiele und Offline-Modi behalten ihre bisherigen Belohnungen.',
     '## XP',
     table(['Quelle', 'XP'], [
       ['je Punkt', E.XP_PER_POINT],
@@ -97,6 +97,8 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, t }) {
     'Formel: `XP = Punkte · XP je Punkt + Schmetterbälle · XP je Schmetterball + XP je Spiel (+ Siegbonus bei Sieg)`, danach mal Bot-Faktor, gerundet.',
     `Kurze Matches: Spielt ein Eigenes Match auf weniger als ${E.FULL_MATCH_POINTS} Punkte je Satz (Standard-Turbo mit 10 Punkten zählt als volles Match), zahlt es den Spiel- und Siegbonus anteilig: Punktziel / ${E.FULL_MATCH_POINTS}, bei 5 Punkten also ein Drittel (${Math.round(E.XP_PER_GAME / 3)} statt ${E.XP_PER_GAME} XP je Spiel, ${Math.round(E.XP_WIN_BONUS / 3)} statt ${E.XP_WIN_BONUS} Siegbonus). Punkt- und Schmetterball-XP bleiben unverändert. Das Gold hängt schon von den Punkten ab und bleibt, wie es ist. Ein kurzes Match verändert die Siegesserie nicht: weder Sieg noch Niederlage.`,
     'Lokal zu zweit: Eine Seite, die im ganzen Match keine Eingabe gesendet hat, erhält weder XP noch Gold. Die andere Seite zahlt normal. Die Siegesserie gilt dort ohnehin nicht.',
+    '## Weekend Bonus',
+    `Matches, die von Samstag 00:00 UTC bis Montag 00:00 UTC beginnen, zahlen das ${W.WEEKEND_BONUS_FACTOR}-Fache an Match-XP und Match-Gold, einschließlich Siegesserie. Der Faktor wird nach Bot-Faktor und Serie angewendet. Bei Kontomatches entscheidet die Ausstellungszeit des Server-Tickets, ohne Ticket die Gerätezeit in UTC beim Start. Der Faktor bleibt bis zum Ende des Matches erhalten. Quest-, Erfolgs-, Level-, Einladungs- und Turnierpodiumsgold bleiben einfach. Hauptmenü und Spielen-Seite zeigen den aktiven Bonus, die Ergebnisanzeige nennt den Mehrbetrag als „Weekend Bonus“. Purist verbirgt diese Anzeigen; die Buchung läuft weiter.`,
     '## Gold',
     table(['Quelle', 'Gold'], [
       ['je eigenem Punkt (pro Satz maximal 15, Turbo 10)', E.GOLD_PER_POINT],

@@ -423,7 +423,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
     const side = S.online.side, p = onlineProfileAt(S, side);
     if (!p || !afkSettlement.claim()) return;
-    const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx, full: fullMatchPlayed() }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
+    const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx, full: fullMatchPlayed() }, { weekendFactor: S.weekendFactor, hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
     saveStatsOf(p.id);
     announceUnlocks(p.id, unlocks);
   }
@@ -481,7 +481,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     for (let i = 0; i < 2; i++) {
       const p = profiles[i], base = awards[i]; if (!p || !base) continue;
       const st = statsOf(p);
-      const settled = keepServerEconomy(p, st, () => settleGame(st, { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() }));
+      const settled = keepServerEconomy(p, st, () => settleGame(st, { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { weekendFactor: S.weekendFactor, hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() }));
       saveStatsOf(p.id);
       if (settled.view?.levelItems) saveProfile();   // the milestone items are in the inventory now
       announceUnlocks(p.id, settled.unlocks);

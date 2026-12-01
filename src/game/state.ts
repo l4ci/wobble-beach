@@ -192,6 +192,8 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   eventBotLevel: number | null;
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
+  /** Economy multiplier captured at this match start, independent of later clock changes. */
+  weekendFactor: number;
   /** Emoji reaction gate and bubbles per match side. Presentation only: never part of the sim, checksums or replays. */
   reactions: Reactions;
   /** Active rally seconds already credited to the bot-match viewer. */
@@ -261,7 +263,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const session: Session = {
     ...saved,
     weeklyEvent: null, eventBotLevel: null,
-    matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
+    matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     playerCountries: [null, null],

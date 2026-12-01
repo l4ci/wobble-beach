@@ -1,3 +1,4 @@
+import { mountWeekendBonus } from '../components/weekend-bonus';
 import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from '../components/quests';
 import type { EconomyPorts } from '../contracts/economy';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
@@ -127,6 +128,7 @@ export interface MainMenuPorts {
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
+  const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
   const offer = ctx.fullscreen ? mountFullscreenOffer(document.body, ctx.fullscreen) : null;
   const syncOffer = (): void => {
     if (!offer) return;
@@ -293,6 +295,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     renderNews();
     renderQuickPlay();
     renderEvent();
+    weekend.render();
     const { locked, title } = inventoryTile(ctx.session.profile);
     const wardrobe = $('m-inv1');
     wardrobe.classList.toggle('locked', locked); wardrobe.setAttribute('aria-disabled', String(locked));

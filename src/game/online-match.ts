@@ -76,6 +76,8 @@ function resetSimState(m: MatchState): void {
 }
 
 export interface OnlineStart {
+  /** Server ticket decision, or the app-owned UTC decision for an unticketed match. */
+  weekendFactor?: number;
   result: HandshakeResult; side: Side; channel: Channel;
   /** The build id both sides agreed on; it goes into the input log. */
   build: string;
@@ -468,7 +470,7 @@ function endForPause(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify }: OnlineStart): void {
+function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, weekendFactor = 1 }: OnlineStart): void {
   const s = app.session, o = s.online;
   endVerify(app, false);
   if (verify) verifies.set(app, { port: verify, idle: false, done: false }); else verifies.delete(app);
@@ -525,6 +527,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   resetSimState(s.match);
   restartMatch(s.match, cfg, o.rng);
   s.matchIdentity++;
+  s.weekendFactor = weekendFactor;
   assignOnlineSkins(app);
   // Both sides come from the handshake snapshot in canonical [host, guest] order; the remote claim is never replaced by local data.
   s.playerLevels = [o.cosmetics[0].level, o.cosmetics[1].level];

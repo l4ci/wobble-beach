@@ -118,7 +118,7 @@ export function createAfkSettlement(deps: AfkSettlementDeps) {
     const openScore = outcome.kind === 'departure' && (match.phase === 'setend' || match.phase === 'over') ? [0, 0] as const : evidence.score;
     const base = outcome.kind === 'departure' ? departureBase(end, outcome.winner, side, rules, openScore) : afkBase(end, outcome.winner, side, rules);
     const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + openScore[i]) as [number, number];
-    const settle = () => settleGame(st, { kind: outcome.kind === 'departure' ? 'departure' : 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id, full: fullMatchOf(rules) }, { hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
+    const settle = () => settleGame(st, { kind: outcome.kind === 'departure' ? 'departure' : 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id, full: fullMatchOf(rules) }, { weekendFactor: S.weekendFactor, hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
     const { view, unlocks } = deps.keepServerEconomy ? deps.keepServerEconomy(p, st, settle) : settle();
     const publish = (): void => {
       S.lastAwards = side === 0 ? [view, null] : [null, view];

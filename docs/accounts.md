@@ -153,7 +153,7 @@ Der Server stellt Tickets für Matches aus und prüft eingereichte Eingabeprotok
 
 | Route | Zugriff | Antwort |
 | --- | --- | --- |
-| `POST /account/matches/tickets` | Sitzung, Geräteschlüssel, Origin und CSRF | Ticket ausstellen (Sitz 0), `201` `{ id, side, mode, seed, rules, initialFrame, version, expiresAt }` |
+| `POST /account/matches/tickets` | Sitzung, Geräteschlüssel, Origin und CSRF | Ticket ausstellen (Sitz 0), `201` `{ id, side, mode, seed, rules, initialFrame, version, expiresAt, weekendFactor }` |
 | `POST /account/matches/tickets/:id/join` | wie oben | Sitz 1 eines Online-Tickets belegen, `200` mit dem Ticket |
 | `POST /account/matches/tickets/:id/result` | wie oben | Eingabeprotokoll einreichen, `{ status, … }` |
 | `POST /account/matches/tickets/:id/checkpoint` | wie oben | Online: Zwischenstand eines Sitzes `{ tick, digest, checksum? }`, `204` (Slice 3) |
@@ -231,7 +231,7 @@ Ein Ticket mit Belegen bleibt also höchstens 10 Minuten `pending`. Ein Pausen-F
 
 Jedes Ticket, das der Server als `settled` schließt, bucht seine Belohnung je (Konto, Profil) in ein Schattenbuch. Gebucht wird in derselben Transaktion, die das Ticket schließt, gleich auf welchem Weg (Einreichen, Statusabfrage, Durchlauf). Ein abgelehntes oder `void` Ticket bucht nichts, ebenso ein Sitz ohne Profil-ID. Der Server rechnet mit den Regeln des Clients (`settleVerified` neben `settleSide` in `src/profile/canonical-match.ts`; AFK- und Abgangsbelohnung über `afkBase`/`departureBase` in `src/profile/economy.ts`) unter der `ECONOMY_VERSION`, die das Ticket festhält. Ein Ticket einer anderen Wirtschaftsversion bucht nichts.
 
-Je Ticket und Profil entstehen bis zu drei Einträge: die Grundbelohnung des Endes (`match`, `afk` oder `departure`), der Serienbonus (`streak`) und das Levelgold (`level`). Hält die Paarprüfung das Matchgold (#1445), ersetzt ein einziger Eintrag `held` diese drei (siehe Verdächtige Paare). `ledger_balances` hält die daraus abgeleiteten Werte, die eine Abrechnung liest: Gold, XP, verdientes Gold, Belohnungsserie, bezahltes Level. Kosmetik-Meilensteine bucht der Server nicht; Erfolge nur über die Einlöse-Route, die nur die eigenen Zähler des Servers in `achievement_progress` liest (#1481, unten).
+Je Ticket und Profil entstehen bis zu vier Einträge: die Grundbelohnung des Endes (`match`, `afk` oder `departure`), der Serienbonus (`streak`), der Wochenendbonus (`weekend`) und das Levelgold (`level`). Hält die Paarprüfung das Matchgold (#1445), ersetzt ein einziger Eintrag `held` diese vier (siehe Verdächtige Paare). `ledger_balances` hält die daraus abgeleiteten Werte, die eine Abrechnung liest: Gold, XP, verdientes Gold, Belohnungsserie, bezahltes Level. Kosmetik-Meilensteine bucht der Server nicht; Erfolge nur über die Einlöse-Route, die nur die eigenen Zähler des Servers in `achievement_progress` liest (#1481, unten).
 
 Schatten heißt: Der Server bucht, liefert aber nichts aus, und der Client bleibt maßgeblich. Die Stände beginnen je Profil bei null; Eröffnungsstände aus den Client-Spielständen kommen erst mit der Umstellung (Slice 5). Bis dahin weicht das Levelgold bestehender Spieler vom Client ab. Der Server bucht in der Reihenfolge, in der Tickets schließen, nicht in der Spielreihenfolge. Ein Fehler beim Buchen wird protokolliert (`ledger booking failed`) und zurückgerollt (Savepoint); das Ticket schließt trotzdem. Ausnahme sind Sperrkonflikte (Deadlock, Serialisierungsfehler, `lock_not_available`): Sie scheitern die ganze Transaktion, das Ticket bleibt offen, und die nächste Statusabfrage oder der nächste Durchlauf schließt und bucht es zusammen. Ein geschlossenes Ticket ohne Buchung entsteht so nur aus einem anderen Fehler; es fällt über das Protokoll auf, und eine Abfrage nach `settled`-Tickets mit Profil und aktueller Ökonomieversion ohne Zeile in `ledger_entries` findet es. Nachbuchen gibt es in Slice 1 nicht; die Eröffnungsstände der Umstellung (Slice 5) ersetzen die Schattenstände.
 
@@ -242,6 +242,16 @@ Doppelte Buchung: Das Ticket schließt nur einmal unter seiner Zeilensperre. Zus
 Nicht gebucht wird der Turniersieg (`tournamentAwards`): Er hängt am Podest eines ganzen Turniers, das der Server nicht kennt; ein `tournament`-Ticket ist ein einzelnes Match und bucht wie jedes andere.
 
 **Speicherung.** Migration `024_economy_ledger.sql` legt nur zwei Tabellen an (`ledger_entries`, `ledger_balances`). Die Nummern 021 bis 023 sind auf `milestone/M02` vergeben. `ledger_entries` ist nur anfügbar: ein `UPDATE` scheitert am Trigger. `ticket_id` ist kein Fremdschlüssel; löscht der Gegner sein Konto, verschwindet das Ticket, die eigenen Buchungen bleiben. Kontolöschung entfernt beide Tabellen des Kontos in derselben `purge()`, auch bei der Wiederholung aus dem Löschjournal; zusätzlich hängen beide Tabellen mit `ON DELETE CASCADE` an `accounts`.
+
+### Weekend Bonus (#1705)
+
+Von Samstag 00:00 UTC bis Montag 00:00 UTC zahlen Matches doppelte XP und doppeltes Gold, einschließlich des Serienbonus. `WEEKEND_BONUS_DAYS` und `WEEKEND_BONUS_FACTOR` in `@wobble/shared` definieren Tage und Faktor für Client und Server gemeinsam. `weekendBonusAt(ms)` liefert den Faktor und das Ende des aktiven Fensters. Quest-, Erfolgs-, Level-, Einladungs- und Podiumsgold werden nicht verdoppelt; die Matches des Turniers und des wöchentlichen Events schon. Auch bezahlte AFK- und Abgangsenden folgen derselben Regel, unbezahlte Enden bleiben unbezahlt.
+
+Der Matchstart entscheidet: Bei einem Ticket berechnet der Server den Faktor aus `issuedAt` und liefert ihn als `weekendFactor` an beide Sitze. Der Client übernimmt ihn unverändert, auch bei einem vorgeholten Ticket. Ohne Ticket hält der Client den Faktor der Gerätezeit in UTC beim Start fest. Ein Match über Montag 00:00 hinaus behält seinen Bonus; ein vor Samstag begonnenes bekommt ihn nicht nachträglich. Die Hinweise im Hauptmenü und auf der Spielen-Seite lesen die bekannte Serverzeit des Events, sonst die Gerätezeit. Sie ändern die Buchung nicht.
+
+Die Abrechnung wendet den Faktor nach Bot-Faktor und Serie an. `weekendExtraXp` und `weekendExtraGold` halten den darin enthaltenen Mehrbetrag für die Zeile „Weekend Bonus“ der lokalen und der Online-Zusammenfassung. Das Ledger trennt diesen Mehrbetrag mit der Quelle `weekend` von Grundbetrag und Serie; Levelgold bleibt eine eigene, einfache Buchung. Gehaltene Belohnungen umfassen auch den Wochenendbetrag, ohne ihn auszuzahlen. Purist blendet Hinweis und Zusammenfassung aus, die Wirtschaft läuft wie bisher weiter.
+
+Die Änderung hebt `ECONOMY_VERSION` auf 2 (`sim-3.economy-2`); offene Tickets älterer kanonischer Versionen folgen dem oben beschriebenen Versions-Void. Migration `042_weekend_bonus.sql` erweitert die Quellenprüfung und verlangt für `weekend` ein Ticket ohne Kaufspalten. Bestehende Buchungen bleiben unverändert.
 
 ### Elo-Wertung aus Ranked-Ergebnissen (#1331)
 

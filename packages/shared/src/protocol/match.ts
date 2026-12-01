@@ -4,7 +4,7 @@
  * the stored ticket. Dark until the server env `MATCH_VERIFY=1` is set.
  */
 import { isBracketId } from './tournament';
-import { isEventPlaylist, type EventPlaylist } from '../weekly-event';
+import { WEEKEND_BONUS_FACTOR, isEventPlaylist, type EventPlaylist } from '../weekly-event';
 
 /** `bots` (bot against bot) is not a ticket mode: it settles nothing. */
 export const MATCH_TICKET_MODES = ['bot', '2p', 'tournament', 'online'] as const;
@@ -87,6 +87,8 @@ export interface MatchTicket {
   rules: MatchStoredRules;
   initialFrame: number;
   version: string;
+  /** The server freezes the UTC weekend factor at ticket issue. Absent on older servers. */
+  weekendFactor?: number;
   /** Milliseconds. */
   expiresAt: number;
   /** The requesting seat's own declared claim, as stored. */
@@ -243,6 +245,7 @@ const isStoredRules = (v: unknown): v is MatchStoredRules => isObj(v) && isMode(
 export const isMatchTicket = (v: unknown): v is MatchTicket =>
   isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && isInt(v.seed, 0, 2 ** 31 - 1)
   && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && isMatchDeclared(v.declared)
+  && (v.weekendFactor === undefined || v.weekendFactor === 1 || v.weekendFactor === WEEKEND_BONUS_FACTOR)
   && (v.event === undefined || isEventPlaylist(v.event));
 
 export const isMatchRankedPassRequest = (v: unknown): v is MatchRankedPassRequest =>

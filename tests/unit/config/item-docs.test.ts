@@ -17,7 +17,7 @@ function fixture() {
     if (existsSync(join(root, 'scripts', name))) copyFileSync(join(root, 'scripts', name), join(dir, 'scripts', name));
   }
   copyFileSync(join(root, 'package.json'), join(dir, 'package.json'));
-  for (const name of ['src', 'node_modules']) symlinkSync(join(root, name), join(dir, name), 'dir');
+  for (const name of ['src', 'packages', 'node_modules']) symlinkSync(join(root, name), join(dir, name), 'dir');
   return dir;
 }
 

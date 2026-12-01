@@ -145,3 +145,11 @@
   @media (max-width:359px){
     .home-nav-side>button{font-size:11px;margin:0}
   }
+
+/* The weekend notice shares the event chip's ink, sun and rounded outline. */
+.weekend-bonus{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:3px 10px;padding:7px 12px;border:2px solid var(--ink);border-radius:14px;background:var(--sun);color:var(--ink);font:700 13px/1.2 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.weekend-bonus strong{font-size:14px}
+.weekend-bonus small{font-size:12px;white-space:nowrap}
+.home-quick > .weekend-bonus{grid-column:1/-1;grid-row:1}
+.home-quick:has(> .weekend-bonus) > .event-chip{grid-row:2}
+.weekly-event > .weekend-bonus{margin-top:10px}
