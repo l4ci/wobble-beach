@@ -17,8 +17,13 @@ const samples: { family: string; weight: number; size: number; text: string }[] 
 
 test('the metric-matched fallback faces keep the width and line height of the web fonts', async ({ page }) => {
   await openVerifiedFrame(page, 'line-chart', 'readout');
-  const rows = await page.evaluate(async list => {
+  const { rows, faces } = await page.evaluate(async list => {
     await Promise.all(list.map(s => document.fonts.load(`${s.weight} ${s.size}px "${s.family}"`, s.text)));
+    // The fallback faces load asynchronously as well (local() is a font load). Load every face measured below and read
+    // its status; load() rejects when a local font is missing, which the status then reports as 'error'.
+    await Promise.all(list.map(s => document.fonts.load(`${s.weight} ${s.size}px "${s.family} Fallback"`, s.text).catch(() => [])));
+    const faces = [...document.fonts].filter(face => face.family.replace(/["']/g, '').endsWith(' Fallback'))
+      .map(face => ({ name: `${face.family.replace(/["']/g, '')} ${face.weight}`, status: face.status }));
     const box = (family: string, s: (typeof list)[number]) => {
       const span = document.createElement('span');
       span.textContent = s.text;
@@ -28,11 +33,18 @@ test('the metric-matched fallback faces keep the width and line height of the we
       span.remove();
       return { width: r.width, height: r.height };
     };
-    return list.map(s => {
+    const measure = (s: (typeof list)[number]) => {
       const web = box(`"${s.family}"`, s), fallback = box(`"${s.family} Fallback"`, s);
       return { name: `${s.family} ${s.weight} ${s.size}px "${s.text}"`, web, fallback, loaded: document.fonts.check(`${s.weight} ${s.size}px "${s.family}"`, s.text) };
-    });
+    };
+    return { rows: list.map(measure), faces };
   }, samples);
+  expect(faces, 'the three fallback faces from src/styles/fonts.css').toHaveLength(3);
+  const missing = faces.filter(face => face.status !== 'loaded');
+  // The faces draw local Arial, Arial Bold and Arial Black; a machine without them falls through to the old fallback by
+  // design, so there is nothing to measure. Every other status (unloaded, loading) is a failure, not a skip.
+  test.skip(missing.length > 0 && missing.every(face => face.status === 'error'), `local fonts missing: ${missing.map(face => face.name).join(', ')}`);
+  expect(missing, 'every fallback face loaded before measuring').toEqual([]);
   for (const row of rows) {
     expect(row.loaded, `${row.name}: web font loaded`).toBe(true);
     const dw = Math.abs(row.fallback.width - row.web.width), why = `${row.name}: width web ${row.web.width} fallback ${row.fallback.width}`;
