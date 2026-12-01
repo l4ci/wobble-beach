@@ -1,5 +1,3 @@
-import { readSafeAreaInsets } from '../dom';
-
 /** A label tooltip: it never consumes activation or makes touch focus sticky. */
 let sequence = 0;
 let closeActive: (() => void) | undefined;
@@ -14,49 +12,13 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
   let observer: MutationObserver | undefined;
   const enabled = () => options.enabled?.() ?? true;
 
-  function place(): void {
-    if (!panel || panel.hidden) return;
-    const margin = 8, gap = 12;
-    const viewport = window.visualViewport, safe = readSafeAreaInsets();
-    const left = (viewport?.offsetLeft ?? 0) + safe.left, top = (viewport?.offsetTop ?? 0) + safe.top;
-    const width = (viewport?.width ?? window.innerWidth) - safe.left - safe.right, height = (viewport?.height ?? window.innerHeight) - safe.top - safe.bottom;
-    panel.style.maxWidth = `${Math.min(280, width - margin * 2)}px`;
-    const button = trigger.getBoundingClientRect(), tip = panel.getBoundingClientRect();
-    delete panel.dataset.placement;
-    if (options.placement === 'beside' && tip.height <= height - margin * 2) {
-      const side = [button.left - gap - tip.width, button.right + gap].find(x => x >= left + margin && x + tip.width <= left + width - margin);
-      if (side !== undefined) {
-        panel.dataset.placement = 'beside';
-        panel.style.left = `${side}px`;
-        panel.style.top = `${Math.max(top + margin, Math.min(top + height - margin - tip.height, button.top + (button.height - tip.height) / 2))}px`;
-        return;
-      }
-    }
-    const above = button.top - gap - tip.height;
-    const y = above >= top + margin ? above : button.bottom + gap;
-    const x = Math.max(left + margin, Math.min(left + width - margin - tip.width, button.left + (button.width - tip.width) / 2));
-    panel.style.left = `${x}px`;
-    panel.style.top = `${y}px`;
-    // Extremely short viewports may have no room above or below; try the free side.
-    if (y + tip.height > top + height - margin) {
-      const side = button.left - gap - tip.width >= left + margin ? button.left - gap - tip.width : button.right + gap;
-      if (side + tip.width <= left + width - margin) {
-        panel.style.left = `${side}px`;
-        panel.style.top = `${Math.max(top + margin, Math.min(top + height - margin - tip.height, button.top))}px`;
-      } else hide(); // No non-overlapping position exists at this viewport size.
-    }
-  }
   function hide(): void {
     if (!panel || panel.hidden) return;
-    panel.hidden = true;
+    panel.hidePopover(); panel.hidden = true;
     const ids = (trigger.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(id => id && id !== panel!.id);
     if (ids.length) trigger.setAttribute('aria-describedby', ids.join(' '));
     else trigger.removeAttribute('aria-describedby');
     observer?.disconnect();
-    window.removeEventListener('resize', place);
-    document.removeEventListener('scroll', hide, true);
-    window.visualViewport?.removeEventListener('resize', place);
-    window.visualViewport?.removeEventListener('scroll', hide);
     if (closeActive === hide) closeActive = undefined;
   }
   function describe(): void {
@@ -70,7 +32,7 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
     if (!panel || panel.hidden) return;
     if (!enabled() || !trigger.isConnected || !trigger.getClientRects().length) { hide(); return; }
     const text = options.text();
-    if (panel.textContent !== text) { panel.textContent = text; place(); }
+    if (panel.textContent !== text) panel.textContent = text;
     describe();
   }
   function show(): void {
@@ -80,6 +42,12 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
       panel = document.createElement('div');
       panel.id = `icon-tooltip-${++sequence}`;
       panel.className = 'icon-tooltip'; panel.setAttribute('role', 'tooltip');
+      // Spike #1795: the top layer and CSS anchor positioning replace the JS placement.
+      panel.popover = 'manual';
+      const anchor = `--${panel.id}`;
+      trigger.style.setProperty('anchor-name', anchor);
+      panel.style.setProperty('position-anchor', anchor);
+      if (options.placement === 'beside') panel.dataset.placement = 'beside';
       panel.hidden = true;
       // Hovering the panel itself preserves it, including across the transparent gap.
       panel.addEventListener('pointerenter', () => { hovered = true; });
@@ -88,15 +56,12 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
     }
     const wasHidden = panel.hidden;
     panel.textContent = options.text(); panel.hidden = false;
+    if (wasHidden) panel.showPopover();
     describe();
-    closeActive = hide; place();
+    closeActive = hide;
     if (wasHidden && !panel.hidden) {
       observer ??= new MutationObserver(refresh);
       observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style', 'aria-label', 'aria-disabled'] });
-      window.addEventListener('resize', place);
-      document.addEventListener('scroll', hide, true);
-      window.visualViewport?.addEventListener('resize', place);
-      window.visualViewport?.addEventListener('scroll', hide);
     }
   }
   trigger.addEventListener('pointerenter', event => {

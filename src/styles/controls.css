@@ -178,11 +178,16 @@
   @media (max-width:700px){.range-number > .rl{flex-basis:100%}}
 
 /* Main-screen icon labels share the game's ink outline and paper surface. */
-.icon-tooltip{position:fixed;z-index:100;box-sizing:border-box;width:max-content;padding:9px 13px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 4px 0 var(--ink);font:600 16px/1.25 Fredoka,sans-serif;overflow-wrap:anywhere;text-align:center;pointer-events:auto}
+.icon-tooltip{position:fixed;inset:auto;overflow:visible;--tip-m:8px;--tip-gap:12px;margin:calc(var(--tip-m) + env(safe-area-inset-top,0px)) calc(var(--tip-m) + env(safe-area-inset-right,0px)) var(--tip-gap) calc(var(--tip-m) + env(safe-area-inset-left,0px));max-width:min(280px,100vw - 16px);position-area:top span-all;justify-self:anchor-center;position-try-fallbacks:--tip-below,--tip-left,--tip-right;position-visibility:anchors-visible;z-index:100;box-sizing:border-box;width:max-content;padding:9px 13px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 4px 0 var(--ink);font:600 16px/1.25 Fredoka,sans-serif;overflow-wrap:anywhere;text-align:center;pointer-events:auto}
 .icon-tooltip[hidden]{display:none}
 /* Transparent hit area bridges the gap so the label can be hovered without a timer. */
 .icon-tooltip::before{content:"";position:absolute;inset:-12px -3px}
 .icon-tooltip[data-placement="beside"]::before{inset:-3px -12px}
+.icon-tooltip[data-placement="beside"]{position-area:left span-all;justify-self:auto;align-self:anchor-center;margin:calc(var(--tip-m) + env(safe-area-inset-top,0px)) var(--tip-gap) calc(var(--tip-m) + env(safe-area-inset-bottom,0px)) calc(var(--tip-m) + env(safe-area-inset-left,0px));position-try-fallbacks:--tip-right,--tip-above,--tip-below}
+@position-try --tip-above{position-area:top span-all;justify-self:anchor-center;align-self:auto;margin:calc(var(--tip-m) + env(safe-area-inset-top,0px)) calc(var(--tip-m) + env(safe-area-inset-right,0px)) var(--tip-gap) calc(var(--tip-m) + env(safe-area-inset-left,0px))}
+@position-try --tip-below{position-area:bottom span-all;justify-self:anchor-center;align-self:auto;margin:var(--tip-gap) calc(var(--tip-m) + env(safe-area-inset-right,0px)) calc(var(--tip-m) + env(safe-area-inset-bottom,0px)) calc(var(--tip-m) + env(safe-area-inset-left,0px))}
+@position-try --tip-left{position-area:left span-all;justify-self:auto;align-self:anchor-center;margin:calc(var(--tip-m) + env(safe-area-inset-top,0px)) var(--tip-gap) calc(var(--tip-m) + env(safe-area-inset-bottom,0px)) calc(var(--tip-m) + env(safe-area-inset-left,0px))}
+@position-try --tip-right{position-area:right span-all;justify-self:auto;align-self:anchor-center;margin:calc(var(--tip-m) + env(safe-area-inset-top,0px)) calc(var(--tip-m) + env(safe-area-inset-right,0px)) calc(var(--tip-m) + env(safe-area-inset-bottom,0px)) var(--tip-gap)}
 
 /* Rebindable controls (#838): set tabs, one button per action, a status panel above the list. */
 .bind-editor{box-sizing:border-box;max-width:100%;min-width:0}
