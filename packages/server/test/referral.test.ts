@@ -10,6 +10,8 @@ import { REFERRAL_ALPHABET } from '../src/referral-store';
 import type { StoredTicket } from '../src/match-store';
 import type { HeldSeats } from '../src/ending-counts';
 import { profileBody } from './quest-fixtures';
+import { reconcileProfile } from '../src/economy-reconcile';
+import { lateLabelOf } from '../src/economy-cutover';
 
 // Invite friends (#1703) on the memory stores: binding at the first device link, the payout after the invitee's settlement.
 const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REFERRAL_CONFIG.games;
@@ -277,5 +279,20 @@ describe('deletion of either side', () => {
     expect(await r.referralRows(invitee.accountId)).toEqual([]);
     expect(await r.store.referrals.list(inviter.accountId)).toEqual([]);
     expect(await r.store.referrals.ownerOf(code)).toBeNull();
+  });
+});
+
+describe('referral gold in the economy reports', () => {
+  const baseline = { gold: 100, xp: 50, inventory: [], goldEarned: 100, rewardLevel: 1, achClaims: {}, questReceipts: [], ledgerThrough: 0, takenAt: 1 };
+  const client = { gold: 100, xp: 50, inventory: [], goldEarned: 100, rewardLevel: 1, achClaims: {}, claimedQuests: {} };
+
+  it('reconcile shows no drift for referral gold, which only the server books', () => {
+    const rows = [{ source: 'referral' as const, gold: GOLD, xp: 0, itemId: null, requestId: 'referral/1' }];
+    expect(reconcileProfile({ accountId: 'a', profileId: 'p', baseline, client, rows, receipts: new Set(), quests: null })).toEqual([]);
+  });
+
+  it('a referral row is never late after a rollback', () => {
+    const entry = { ticketId: 'referral:1', requestId: 'referral/1', accountId: 'a', profileId: 'p', source: 'referral' as const, gold: GOLD, xp: 0, economyVersion: 1, bookedAt: 300 };
+    expect(lateLabelOf({ id: 9, entry, issuedAt: 150, opened: true, writtenThrough: 1 }, { openedAt: 100, closedAt: 200 })).toBeNull();
   });
 });

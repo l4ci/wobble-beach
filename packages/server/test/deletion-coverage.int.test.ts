@@ -66,7 +66,7 @@ describe('#1512 deletion coverage guard', () => {
   it('finds account columns: cascade, the pending row purge() deletes, and retained numbers the FK unlinks', async () => {
     const columns = await accountColumns(db);
     expect(columns.length).toBeGreaterThan(20);
-    expect(columns.filter(c => !c.cascade).map(c => `${c.table}.${c.column}`)).toEqual(['account_numbers.account_id', 'accounts.id', 'pending_account_deletions.account_id']);
+    expect(columns.filter(c => !c.cascade).map(c => `${c.table}.${c.column}`)).toEqual(['account_numbers.account_id', 'accounts.id', 'pending_account_deletions.account_id', 'referral_codes.account_id', 'referrals.invitee_account_id']);
   });
 
   it('leaves no row of a deleted account in any table with an account column, and keeps the bystander rows', async () => {
@@ -78,8 +78,9 @@ describe('#1512 deletion coverage guard', () => {
     // Ledger, quest, achievement, held, tournament and purchase rows, results and ending counts: none left.
     expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id IN ('cov-own','cov-seat')")).rows[0].n).toBe(0);
     expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='cov-bystander'")).rows[0].n).toBe(1);
-    // The bystander loses only the ticket in which the account held a seat and the pair count they shared.
-    const expected = new Map([...bystanderBefore].map(([table, n]) => [table, table === 'match_tickets' || table === 'pair_endings' ? n - 1 : n]));
+    // The bystander loses only the ticket in which the account held a seat, the pair count they shared and the referral the
+    // account made of it (#1703); its own referral of the account stays, without the account.
+    const expected = new Map([...bystanderBefore].map(([table, n]) => [table, ['match_tickets', 'pair_endings', 'referrals'].includes(table) ? n - 1 : n]));
     expect(await accountRows(db, f.bystander)).toEqual(expected);
     expect(await readDeletionJournal(f.path)).toEqual([{ accountId: f.id, deviceHashes: [hash('device-one')] }]);
   });

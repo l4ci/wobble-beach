@@ -3,7 +3,7 @@ import { purgeOnStart, startReplayPurge } from './replay-store';
 import { startDeviceExpiry } from './device-expiry';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadLeaderboardConfig, loadLimits, loadMatchConfig, loadPoolConfig, loadPort, loadSignalBuildIds, loadTurnConfig } from './config';
+import { loadLeaderboardConfig, loadLimits, loadMatchConfig, loadPoolConfig, loadPort, loadReferralConfig, loadSignalBuildIds, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate, MigrationError } from './db';
 import { describeError } from './error-log';
@@ -35,7 +35,7 @@ try {
 
 const smtpConfig = loadSmtpConfig(process.env);
 const mailer = smtpConfig ? smtpMailer(smtpConfig) : undefined;
-const store=pgStore(pool);
+const store=pgStore(pool,{referral:loadReferralConfig(process.env)});
 const journalPath=process.env.DELETION_JOURNAL_PATH;
 let cloudReady=await prepareCloud(store,journalPath);
 if(!cloudReady)console.error('Cloud and accounts remain unavailable until deletion journal recovery succeeds. Signaling is available.');

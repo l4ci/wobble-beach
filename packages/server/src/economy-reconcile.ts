@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import type { AccountCollection } from '@wobble/shared';
 import { ACH_TIERS, achTierGold, levelFor, levelRewards, parseQuestState, type QuestState } from '@wobble/shared/match';
-import type { LedgerSource } from './ledger';
+import { SERVER_ONLY_SOURCES, type LedgerSource } from './ledger';
 import { liveAccount } from './pg-read-fence';
 
 /**
@@ -90,8 +90,10 @@ export function reconcileProfile(f: ProfileFacts): ReconRow[] {
   const b = f.baseline, c = f.client;
   // Held rows are not in the shadow balance, but the client knows nothing of held tickets and pays every match award locally
   // (`applyAward`), so they count as expected change. Shadow `level` rows are in the shadow's own frame and are left out.
-  const counted = f.rows.filter(r => r.source !== 'held'), held = f.rows.filter(r => r.source === 'held');
-  const plain = f.rows.filter(r => r.source !== 'level');
+  // Server-only rows (`referral`, #1703) never reach the save before the cutover, so they are no expected change either.
+  const rows = f.rows.filter(r => !SERVER_ONLY_SOURCES.includes(r.source));
+  const counted = rows.filter(r => r.source !== 'held'), held = rows.filter(r => r.source === 'held');
+  const plain = rows.filter(r => r.source !== 'level');
   const xp = sum(counted, r => r.xp) + sum(held, r => r.xp);
   const from = Math.max(1, b.rewardLevel), to = Math.max(from, levelFor(b.xp + xp));
   const { gold: levelGold, items: levelItems } = levelRewards(from, to);

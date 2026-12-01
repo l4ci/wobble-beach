@@ -24,6 +24,11 @@ export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'weekend',
 export type LedgerSource = typeof LEDGER_SOURCES[number];
 /** The sources whose rows are never paid: they count in no balance, no read and no revision. */
 export const UNPAID_SOURCES: readonly LedgerSource[] = ['held', 'preopen'];
+/**
+ * The sources only the server books (#1703): no client pays them locally, so before the cutover the save never holds them. The
+ * reconciliation report leaves them out of the server's change, and a rollback never lists them as late.
+ */
+export const SERVER_ONLY_SOURCES: readonly LedgerSource[] = ['referral'];
 const paid = (s: LedgerSource): boolean => !UNPAID_SOURCES.includes(s);
 
 export interface LedgerEntry {

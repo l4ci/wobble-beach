@@ -21,8 +21,8 @@ async function dirWith(names: string[]): Promise<string> {
   for (const n of names) await copyFile(REAL + n, join(dir, n));
   return dir + '/';
 }
-/** The reserved source list as the files before 037 write it: 037 (#1347 T1) added preopen. */
-const BEFORE_037 = LEDGER_SOURCES.filter(x => x !== 'preopen' && x !== 'weekend').sort();
+/** The reserved source list as the files before 037 write it: 037 (#1347 T1) added preopen, 042 weekend, 043 referral. */
+const BEFORE_037 = LEDGER_SOURCES.filter(x => x !== 'preopen' && x !== 'weekend' && x !== 'referral').sort();
 /**
  * 037 (#1347 T1) recreates the source check with preopen and lands after the whole 029-034 batch (Eve is at 028, every file
  * applies in name order at the dark deploy). A test of a late file among that batch stops before 037 and applies it last.
@@ -924,7 +924,7 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
     for (const f of files.filter(x => x >= '035')) {
       const sql = await readFile(REAL + f, 'utf8');
       const add = /ADD CONSTRAINT ledger_entries_source_check CHECK \(source IN \(([^)]*)\)\)/.exec(sql);
-      if (add) expect([...add[1]!.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort(), f).toEqual(LEDGER_SOURCES.filter(x => x !== 'weekend').sort());
+      if (add) expect([...add[1]!.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort(), f).toEqual(LEDGER_SOURCES.filter(x => x !== 'weekend' && x !== 'referral').sort());
     }
   });
 
@@ -1046,17 +1046,56 @@ describe('migration 042 (weekend bonus)', () => {
     await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','old','match',7,11,1,1)", [a]);
     const before = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
     await expect(insert('before')).rejects.toThrow(/ledger_entries_source_check/);
-    expect(await migrate(pool)).toEqual(files.filter(f => f >= '042'));
+    // Up to 042 only: 043 (#1703) recreates the source check with referral, so a re-run of 042 after it would narrow it again.
+    expect(await migrate(pool, await dirWith(files.filter(f => f < '043')))).toEqual(['042_weekend_bonus.sql']);
     expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(before);
     await insert('weekend');
     await expect(insert('weekend')).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
     await expect(insert(null)).rejects.toThrow(/ledger_entries_ticket_sources/);
     await expect(insert('other', 'request')).rejects.toThrow(/ledger_entries_ticket_sources/);
     await expect(insert('other', null, 'item')).rejects.toThrow(/ledger_entries_ticket_sources/);
-    expect(await migrate(pool)).toEqual([]);
+    expect(await migrate(pool, await dirWith(files.filter(f => f < '043')))).toEqual([]);
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + '042_weekend_bonus.sql', 'utf8'));
     expect(await schemaOf(pool)).toEqual(once);
     expect((await one(pool, "SELECT count(*)::int AS n FROM ledger_entries WHERE source='weekend'")).n).toBe(1);
+  });
+});
+
+describe('migration 043 (invite friends, #1703)', () => {
+  it('preserves rows, accepts a referral row only in its receipt shape and is re-runnable as a script', async () => {
+    const files = await realFiles(), pool = await schemas.fresh();
+    await migrate(pool, await dirWith(files.filter(f => f < '043')));
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('ref@example.com') RETURNING id")).id;
+    const b = (await one(pool, "INSERT INTO accounts(email) VALUES('ref2@example.com') RETURNING id")).id;
+    const dev = (await one(pool, "INSERT INTO devices(secret_hash,account_id) VALUES('ref-device',$1) RETURNING id", [a])).id;
+    const insert = (ticket: string | null, request: string | null, gold = 200, xp = 0, item: string | null = null) => pool.query(
+      "INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1',$2,$3,$4,'referral',$5,$6,2,3)", [a, ticket, request, item, gold, xp]);
+    await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','old','match',7,11,1,1)", [a]);
+    const before = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
+    await expect(insert('referral:1', 'referral/1')).rejects.toThrow(/ledger_entries_source_check/);
+    expect(await migrate(pool)).toEqual(files.filter(f => f >= '043'));
+    expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(before);
+    expect(await one(pool, 'SELECT account_id, referral_code, referral_at FROM devices WHERE id=$1', [dev])).toEqual({ account_id: a, referral_code: null, referral_at: null });
+    await insert('referral:1', 'referral/1');
+    await expect(insert('referral:1', 'referral/1')).rejects.toThrow(/ledger_entries_request|ledger_entries_ticket_id_account_id_profile_id_source_key/);
+    for (const [t, r, gold, xp, item] of [[null, 'referral/2', 200, 0, null], ['referral:2', null, 200, 0, null], ['referral:2', 'referral/3', 200, 0, null],
+      ['quest:2', 'referral/2', 200, 0, null], ['referral:2', 'referral/2', 0, 0, null], ['referral:2', 'referral/2', 200, 5, null], ['referral:2', 'referral/2', 200, 0, 'cap:rot']] as const)
+      await expect(insert(t, r, gold, xp, item)).rejects.toThrow(/ledger_entries_referral/);
+    await pool.query("INSERT INTO referral_codes(code,account_id) VALUES('ABCDEFGH',$1)", [a]);
+    await expect(pool.query("INSERT INTO referral_codes(code,account_id) VALUES('ABCDEFG0',$1)", [b])).rejects.toThrow(/referral_codes_format/);
+    await pool.query('INSERT INTO referrals(inviter_account_id,invitee_account_id,bound_at) VALUES($1,$2,1)', [a, b]);
+    await expect(pool.query('INSERT INTO referrals(inviter_account_id,invitee_account_id,bound_at) VALUES($2,$1,1),($1,$2,1)', [a, b])).rejects.toThrow(/referrals_invitee_account_id_key/);
+    await expect(pool.query("UPDATE devices SET referral_code='ABCDEFGH' WHERE id=$1", [dev])).rejects.toThrow(/devices_referral_together/);
+    expect(await migrate(pool)).toEqual([]);
+    const once = await schemaOf(pool);
+    await pool.query(await readFile(REAL + '043_referrals.sql', 'utf8'));
+    expect(await schemaOf(pool)).toEqual(once);
+    // The invitee's deletion keeps the inviter's row without it; the inviter's takes the row along and leaves its code retired.
+    await pool.query('DELETE FROM accounts WHERE id=$1', [b]);
+    expect(await one(pool, 'SELECT invitee_account_id FROM referrals')).toEqual({ invitee_account_id: null });
+    await pool.query('DELETE FROM accounts WHERE id=$1', [a]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM referrals')).n).toBe(0);
+    expect(await one(pool, "SELECT account_id FROM referral_codes WHERE code='ABCDEFGH'")).toEqual({ account_id: null });
   });
 });

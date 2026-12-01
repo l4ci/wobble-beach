@@ -12,6 +12,7 @@ import { pgAchievementClaimStore } from './pg-achievement-claims';
 import { pgTournamentStore } from './pg-tournaments';
 import { pgAdminStore } from './pg-admin-store';
 import { pgEconomyCutover } from './pg-economy-cutover';
+import { pgReferralStore } from './pg-referral-store';
 import { wins } from '@wobble/shared';
 import type pg from 'pg';
 import { pgAccountSaves, type AccountTransactionOptions } from './pg-account-saves';
@@ -36,11 +37,13 @@ export interface PgStoreOptions extends AccountTransactionOptions {
 const NEXT_SEQ = "nextval(pg_get_serial_sequence('docs', 'seq'))";
 
 export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
+  // Invite friends (#1703): the payout runs after each settlement that booked, in a transaction of its own.
+  const referrals = pgReferralStore(pool, opts.referral);
   return {
     admin: pgAdminStore(pool),
     replays: pgReplayStore(pool),
     boardEntries: pgBoardEntryStore(pool),
-    matches: pgMatchStore(pool),
+    matches: pgMatchStore(pool, async (accounts, at) => { for (const id of accounts) await referrals.payoutIfDue(id, at); }),
     ledger: pgLedgerStore(pool),
     ratings: pgRatingStore(pool),
     endings: pgEndingCountStore(pool),
@@ -50,6 +53,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     achievements: pgAchievementClaimStore(pool),
     tournaments: pgTournamentStore(pool),
     cutover: pgEconomyCutover(pool),
+    referrals,
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices) {
