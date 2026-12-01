@@ -1,15 +1,15 @@
-.quest-panel{box-sizing:border-box;color:var(--ink);background:#fffdf5;border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);font:500 15px/1.35 Fredoka,sans-serif;text-align:left}
+.quest-panel{box-sizing:border-box;color:var(--ink);background:#fffdf5;border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);font:500 0.9375rem/1.35 Fredoka,sans-serif;text-align:left}
 .quest-panel{padding:14px;width:280px;max-width:100%}
-.quest-panel h2{font-size:21px;margin:0 0 10px;line-height:1.15}.quest-panel h2 span{font-size:15px;font-weight:500}
-.quest-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.quest-row{position:relative;min-width:0;padding-bottom:12px;border-bottom:1px solid #1d234029}.quest-row:last-child{border-bottom:0;padding-bottom:0}.quest-goal{display:flex;align-items:center;gap:8px}.quest-goal strong{flex:1 1 0;min-width:0}.quest-goal strong{font-size:15px;line-height:1.2;overflow-wrap:anywhere}.quest-gold{font-size:13px;color:var(--gold-text);white-space:nowrap}.quest-help{flex:none;display:inline-flex}.quest-row .helppanel p{margin:0}.quest-row .helppanel .hp-h{margin-top:8px;font-weight:700}.quest-row .helppanel .hp-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}.quest-row .helppanel .hp-list li{display:flex;align-items:center;gap:8px}.quest-row .helppanel .hp-cust{display:flex;align-items:flex-start;gap:8px;margin-top:8px;color:#4e546b}.quest-row .helppanel .mode-cross,.quest-row .helppanel .mode-icon{font-size:20px;--halo:#fff}.quest-row .helppanel .hp-cust .mode-icon{flex:none;margin-top:1px}.quest-row .helppanel .mode-icon{vertical-align:middle}.quest-progress-label{margin-top:7px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:12px;font-variant-numeric:tabular-nums;margin-bottom:4px}.quest-credit{font-weight:600;color:#19643c}.quest-pending{color:var(--gold-text)}.quest-progress{height:7px;overflow:hidden;border-radius:5px;background:#e1e4eb}.quest-progress>span{display:block;height:100%;background:#287d51}.quest-footer{margin-top:12px;color:#4e546b;font-size:11px}.quest-footer p{margin:5px 0 0}.quest-updated{font-size:12px;background:#fff1c6;border-radius:6px;padding:7px;margin:8px 0 0}.quest-error{padding:10px;margin-bottom:12px;border:2px solid #9e3c2f;border-radius:10px}.quest-error p{margin:0 0 8px}
-#m-quests-badge,#m-ach1-badge{position:absolute;right:2px;top:-4px;box-sizing:border-box;min-width:22px;height:22px;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
+.quest-panel h2{font-size:1.3125rem;margin:0 0 10px;line-height:1.15}.quest-panel h2 span{font-size:0.9375rem;font-weight:500}
+.quest-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.quest-row{position:relative;min-width:0;padding-bottom:12px;border-bottom:1px solid #1d234029}.quest-row:last-child{border-bottom:0;padding-bottom:0}.quest-goal{display:flex;align-items:center;gap:8px}.quest-goal strong{flex:1 1 0;min-width:0}.quest-goal strong{font-size:0.9375rem;line-height:1.2;overflow-wrap:anywhere}.quest-gold{font-size:0.8125rem;color:var(--gold-text);white-space:nowrap}.quest-help{flex:none;display:inline-flex}.quest-row .helppanel p{margin:0}.quest-row .helppanel .hp-h{margin-top:8px;font-weight:700}.quest-row .helppanel .hp-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}.quest-row .helppanel .hp-list li{display:flex;align-items:center;gap:8px}.quest-row .helppanel .hp-cust{display:flex;align-items:flex-start;gap:8px;margin-top:8px;color:#4e546b}.quest-row .helppanel .mode-cross,.quest-row .helppanel .mode-icon{font-size:1.25rem;--halo:#fff}.quest-row .helppanel .hp-cust .mode-icon{flex:none;margin-top:1px}.quest-row .helppanel .mode-icon{vertical-align:middle}.quest-progress-label{margin-top:7px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:0.75rem;font-variant-numeric:tabular-nums;margin-bottom:4px}.quest-credit{font-weight:600;color:#19643c}.quest-pending{color:var(--gold-text)}.quest-progress{height:7px;overflow:hidden;border-radius:5px;background:#e1e4eb}.quest-progress>span{display:block;height:100%;background:#287d51}.quest-footer{margin-top:12px;color:#4e546b;font-size:0.6875rem}.quest-footer p{margin:5px 0 0}.quest-updated{font-size:0.75rem;background:#fff1c6;border-radius:6px;padding:7px;margin:8px 0 0}.quest-error{padding:10px;margin-bottom:12px;border:2px solid #9e3c2f;border-radius:10px}.quest-error p{margin:0 0 8px}
+#m-quests-badge,#m-ach1-badge{position:absolute;right:2px;top:-4px;box-sizing:border-box;min-width:22px;height:22px;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 0.8125rem/1.125rem Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
 /* Gold to collect (#1680): a deeper gold than the yellow saving state (--sun); the ink number reads at 7.1:1. */
 #m-quests-badge.gold,#m-ach1-badge.gold{background:#f0a000;color:var(--ink)}
 #m-quests-badge.done,#m-quests-badge.saving{display:flex;align-items:center;justify-content:center;padding:0;background:var(--ok-fill)}
 #m-quests-badge.saving{background:var(--sun)}
 #m-quests-badge.done .quest-check,#m-quests-badge.saving .quest-saving{position:static;width:14px;height:14px;padding:0;border:0;border-radius:0;background:none}
 #m-quests[hidden],#m-quests-badge[hidden],#m-ach1-badge[hidden]{display:none}
-#quest-participants:not(:empty){margin-bottom:12px}.quest-profile-label{display:block;font-size:13px;margin-bottom:4px}
+#quest-participants:not(:empty){margin-bottom:12px}.quest-profile-label{display:block;font-size:0.8125rem;margin-bottom:4px}
 #quest-profile{box-sizing:border-box;width:100%;min-height:var(--ctl-h);padding:0 32px 0 8px;border:2px solid var(--ink);border-radius:8px;font:inherit;color:var(--ink)}
 /* One line per quest in the popup (values of the mockup docs/design/2026-11-15-overlay-home.html, .qs-*): icon, name, progress with a thin bar, gold, help button. */
 :root{--quest-rule:rgba(29,35,64,.2);--quest-red:#e63946}
@@ -20,15 +20,15 @@
 .quest-ico{flex:none;width:24px;height:24px;display:grid;place-items:center}
 .quest-ico svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .quest-ico .qi-white{fill:#fff}.quest-ico .qi-sun{fill:var(--sun)}.quest-ico .qi-red{fill:var(--quest-red)}.quest-ico .qi-ink{fill:var(--ink);stroke:none}
-.quest-line .quest-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:1.2}
-.quest-prog{position:relative;flex:none;width:78px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;text-align:right}
+.quest-line .quest-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.9375rem;line-height:1.2}
+.quest-prog{position:relative;flex:none;width:78px;display:flex;flex-direction:column;gap:3px;font-size:0.78125rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;text-align:right}
 .quest-prog .quest-progress{height:6px;border:1.5px solid var(--ink);border-radius:99px;background:#fff;box-sizing:border-box}
 .quest-prog .quest-progress>span{background:var(--sun);border-radius:99px}
 .quest-line[data-quest-status=credited] .quest-progress>span,.quest-line[data-quest-status=complete-pending] .quest-progress>span{background:var(--ok-fill)}
 .quest-line[data-quest-status=credited] .quest-name,.quest-line[data-quest-status=credited] .quest-ico{opacity:.6}
 .quest-check{position:absolute;left:0;top:-3px;width:16px;height:16px;padding:2px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:var(--ok-fill);fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .quest-saving{position:absolute;left:0;top:-3px;width:16px;height:16px;box-sizing:border-box;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;background:var(--sun);border-radius:50%}
-.quest-line .quest-gold{flex:none;display:inline-flex;align-items:center;gap:3px;min-width:46px;justify-content:flex-end;font:700 13px/1 Fredoka,sans-serif;color:var(--gold-text)}
+.quest-line .quest-gold{flex:none;display:inline-flex;align-items:center;gap:3px;min-width:46px;justify-content:flex-end;font:700 0.8125rem/1 Fredoka,sans-serif;color:var(--gold-text)}
 .quest-coin{width:14px;height:14px;flex:none}
 .quest-line .quest-updated{margin:0 0 6px}
 /* Phones: the progress moves under the name (bar from the name's left edge, numbers at its right end), so the name keeps more room. Same 700px rule as the other phone layouts. */
@@ -46,12 +46,12 @@
 }
 .quest-footer .quest-reset-urgent{color:#b3261e;font-weight:600}
 
-.quest-footer .quest-reset{font-size:13px;font-variant-numeric:tabular-nums}
+.quest-footer .quest-reset{font-size:0.8125rem;font-variant-numeric:tabular-nums}
 /* Desktop (#1575): from 1280px the quest screen grows with the viewport. --qu is one pixel of the size above: 1.3px at 1280px, growing linearly to 1.6px at 1920px, then fixed.
    Card width, the quest lines and their controls (help and claim via --ctl-h/--ctl-font) and the footer are multiples of it; 701-1279px and phones keep the sizes above.
    The tabs and the retry button keep the shared control size, so they still match the achievement popup. */
 @media(min-width:1280px){
-#menu:has(#m-quests-screen:not([hidden])) .cardwrap{--qu:clamp(1.3px,calc(.7px + .046875vw),1.6px);width:min(calc(640 * var(--qu)),100%)}
+#menu:has(#m-quests-screen:not([hidden])) .cardwrap{--qu:clamp(.08125rem,calc(.04375rem + .046875vw),.1rem);width:min(calc(640 * var(--qu)),100%)}
 #m-quests-screen .quest-list{--ctl-font:calc(15 * var(--qu));--ctl-h:calc(32 * var(--qu))}
 #m-quests-screen .quest-main{height:auto;min-height:calc(36 * var(--qu));gap:calc(8 * var(--qu))}
 #m-quests-screen .quest-ico{width:calc(24 * var(--qu));height:calc(24 * var(--qu))}
@@ -70,7 +70,7 @@
 #m-quests-screen .quest-error p{font-size:calc(16 * var(--qu))}
 }
 /* #1586: deadline of an event quest and the "ended" state */
-.quest-event-ends{margin:2px 0 0;font-size:12px;font-variant-numeric:tabular-nums}
+.quest-event-ends{margin:2px 0 0;font-size:0.75rem;font-variant-numeric:tabular-nums}
 .quest-event-ends.quest-reset-urgent{color:#b3261e;font-weight:600}
 #m-quests-screen .quest-event-ends{font-size:calc(12 * var(--qu))}
 .quest-row[data-quest-status=ended] .quest-gold{font-weight:600;opacity:.6}
