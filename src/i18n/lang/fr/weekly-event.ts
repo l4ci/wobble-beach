@@ -30,5 +30,8 @@ export const frWeeklyEvent = {
   "event.probing": "Vérification du mode en ligne …",
   "event.ready": "Disponible en ligne avec les mêmes règles fixes.",
   "event.unavailable": "Mode en ligne indisponible ou serveur à mettre à jour. Le bot reste disponible.",
-  "event.changed": "L’événement a changé. Vérifie les nouvelles règles et confirme ton choix."
+  "event.changed": "L’événement a changé. Vérifie les nouvelles règles et confirme ton choix.",
+  "event.time": "Chrono : {value} s par set",
+  "event.catchup": "Rattrapage : le meneur court moins vite",
+  "event.formatGolden": "1 set · point en or · 3 touches maximum",
 } as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

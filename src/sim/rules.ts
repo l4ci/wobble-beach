@@ -9,7 +9,10 @@ export function pointFor(m: MatchState, idx: Side, cfg: MatchConfig, out: SimEve
   m.score[idx]++;
   m.server = idx;
   const lead = Math.abs(m.score[0] - m.score[1]);
-  const setWon = (m.score[0] >= cfg.targetScore || m.score[1] >= cfg.targetScore) && lead >= (cfg.deuce ? DEUCE_MARGIN : 1);
+  // Time over (#1695): the clock only runs during a rally, so the point that ends it decides; level, the next point wins.
+  const timeUp = cfg.timeLimit > 0 && m.clock >= cfg.timeLimit;
+  const setWon = (m.score[0] >= cfg.targetScore || m.score[1] >= cfg.targetScore) && lead >= (cfg.deuce ? DEUCE_MARGIN : 1)
+    || timeUp && lead >= 1;
   const need = Math.floor(cfg.sets / 2) + 1;
   const ends = setWon ? (m.sets[idx] + 1 >= need ? 'game' : 'set') : undefined;
   out.push({ kind: 'point', winner: idx, reason: why, greedy, ...(ends && { ends }), x: m.ball.x, y: m.ball.y });

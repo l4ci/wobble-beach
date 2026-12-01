@@ -19,7 +19,7 @@ async function pick(page: Page, host: string, label: string): Promise<void> {
   await page.locator(`${host} [role=option]`, { hasText: label }).click();
 }
 
-test('change rules opens the popup with the ten rules; a change shows at once in the pill line', async ({ page }) => {
+test('change rules opens the popup with the thirteen rules; a change shows at once in the pill line', async ({ page }) => {
   await open(page);
   const edit = page.getByRole('button', { name: 'Regeln ändern' });
   await expect(edit, 'expected the change-rules button on the pill line').toBeVisible();
@@ -27,9 +27,9 @@ test('change rules opens the popup with the ten rules; a change shows at once in
   const dialog = page.getByRole('dialog', { name: 'Regeln' });
   await expect(dialog, "expected dialog 'Regeln' to be visible").toBeVisible();
   await expect(edit).toHaveAttribute('aria-expanded', 'true');
-  // The same ten controls as the solo setup: speed, sets, points, lead, gravity, ball, touches, net height, bounce, wobble size.
-  await expect(dialog.locator('.row.cu')).toHaveCount(10);
-  await expect(dialog.locator('[role=combobox]')).toHaveCount(9);
+  // The same thirteen controls as the solo setup: speed, sets, points, lead, gravity, ball, touches, net height, bounce, wobble size, golden point, time limit, catch-up.
+  await expect(dialog.locator('.row.cu')).toHaveCount(13);
+  await expect(dialog.locator('[role=combobox]')).toHaveCount(10);
   await expect(dialog.locator('#tcu-deuce .chip')).toHaveCount(2);
   await expect(dialog.locator('#tcu-points [role=combobox]')).toContainText('bis 21');
   await pick(page, '#tcu-points', 'bis 10');

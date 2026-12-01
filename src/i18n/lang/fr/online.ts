@@ -111,5 +111,6 @@ export const frOnline = {
   "online.msg.forfeit": "La pause a trop duré. {name} remporte le match.",
   "online.msg.scoreless": "L’interruption avant le premier point a trop duré. Le match se termine sans résultat.",
   "online.msg.simultaneous": "Les deux délais de pause sont écoulés. Le match se termine sans résultat.",
-  "online.msg.desync": "Les états du jeu ont divergé (tick {tick}). Le match a été arrêté."
+  "online.msg.desync": "Les états du jeu ont divergé (tick {tick}). Le match a été arrêté.",
+  "online.rule.time": "Chrono {n} s",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

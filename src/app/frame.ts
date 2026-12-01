@@ -4,7 +4,7 @@ import { screenMeta, type ScreenId } from '../config/screens';
 import { restingMenuBall, type MenuBallPlacement } from '../render/menu-ball';
 import { equippedBall, legacyReplayBall, type BallId } from '../data/balls';
 import { configFromRules } from '../sim/replay';
-import { blobK, netTop } from '../config/rules';
+import { blobK, netTop, catchUpOn, timeLimitTicks } from '../config/rules';
 import { t } from '../i18n';
 import { diffKey } from '../ui/text-keys';
 import * as G from '../game/session';
@@ -213,7 +213,7 @@ export function createFrame(d: FrameDeps) {
         view, hudView, match: shownMatch, trailIntensity, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
-        rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
+        rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
         hud: player.hud, hudSafeTop: d.hudSafeTop?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
         // Aufzeichnungen tragen kein Level; das Land steht ab #1095 im Dokument, ältere zeigen die neutrale Flagge (#283).
         names: doc.names, levels: [null, null], countries: doc.countries ?? [null, null], showLevel: false, replay: true, streak: { cur: 0, best: 0 },
@@ -231,7 +231,7 @@ export function createFrame(d: FrameDeps) {
       view, hudView, match: shownMatch, trailIntensity, menuBall, lobby,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
-      rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
+      rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), timeLimit: timeLimitTicks(G.ruleInputs(S)), catchUp: catchUpOn(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
       hud, hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],

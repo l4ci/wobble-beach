@@ -76,4 +76,6 @@ export const esGame = {
   'ball.pumpkin': 'Calabaza',
   'ball.icecrystal': 'Cristal de hielo',
   'ball.snowball': 'Bola de nieve',
+  "hud.time.nextPoint": "Próximo punto gana",
+  "hud.catchup": "Ritmo −{n} %",
 } as const satisfies Record<keyof typeof deGame, Msg>;

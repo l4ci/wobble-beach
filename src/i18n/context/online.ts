@@ -113,4 +113,5 @@ export const ctxOnline = {
   'online.msg.scoreless': 'End message: interrupted too long before the first point, so no rating. Keep under 86 characters.',
   'online.msg.simultaneous': 'End message: both players\' pause limits ran out at once, no rating. Keep under 70 characters.',
   'online.msg.desync': 'End message: the two game states diverged (technical desync). {tick} is the simulation tick number, keep as is. Keep under 70 characters.',
+  "online.rule.time": "Rule chip: time limit per set. {n} is a number of seconds. Keep under 22 characters.",
 } as const satisfies Record<keyof typeof deOnline, string>;

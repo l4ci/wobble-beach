@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RANKED_RULES, type MatchTicketRequest } from '@wobble/shared';
 import { storedRules } from '../src/routes/matches';
 
-/** The ticket rules of the modifiers net height, bounce and wobble size (#1691, #1692, #1693). */
+/** The ticket rules of the modifiers (#1691 to #1696). */
 const request = (custom: Record<string, unknown>): MatchTicketRequest =>
   ({ mode: 'online', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...RANKED_RULES.custom, on: true, ...custom } } }) as unknown as MatchTicketRequest;
 
@@ -13,5 +13,15 @@ describe('modifier ticket rules', () => {
   });
   it('reads a request from before the modifiers as the default', () => {
     expect(storedRules(request({ net: undefined, bounce: undefined, blob: undefined }))?.custom).toMatchObject({ net: 1, bounce: 1, blob: 1 });
+  });
+});
+
+describe('golden point, time limit and catch-up in ticket rules (#1694, #1695, #1696)', () => {
+  it('keeps allowed choices and refuses any other value', () => {
+    expect(storedRules(request({ golden: true, time: 90, catchup: true }))?.custom).toMatchObject({ golden: true, time: 90, catchup: true });
+    for (const bad of [{ golden: 1 }, { time: 30 }, { catchup: 'on' }]) expect(storedRules(request(bad))).toBeNull();
+  });
+  it('reads a request from before them as the default', () => {
+    expect(storedRules(request({ golden: undefined, time: undefined, catchup: undefined }))?.custom).toMatchObject({ golden: false, time: 0, catchup: false });
   });
 });

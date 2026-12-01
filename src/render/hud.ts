@@ -1,6 +1,7 @@
 import { setHistory } from '../sim/set-history';
 import { drawSetDiamonds, drawParticipantBadge, setDiamondLayout } from './set-diamonds';
-import { GROUND, W } from '../config/constants';
+import { GROUND, TICK_HZ, W } from '../config/constants';
+import { catchUpFactor } from '../sim/side';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import { t } from '../i18n';
@@ -16,7 +17,7 @@ import { drawBall } from './ball';
 import type { BallStyle } from './ball-styles';
 
 export interface HudRules {
-  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number; /** net top edge (#1691) and wobble size (#1693) for the court; default when absent */ netTop?: number; blobK?: number;
+  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number; /** net top edge (#1691) and wobble size (#1693) for the court; default when absent */ netTop?: number; blobK?: number; /** time limit in ticks per set (#1695) and catch-up (#1696); off when absent */ timeLimit?: number; catchUp?: boolean;
 }
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {
@@ -75,7 +76,7 @@ const BLOCK_HALF = 130;
  * App-local CSS box of the score block: set diamonds, score, names (two lines at most) and the reason line under them.
  * DOM overlays that share the top of a match keep clear of it (#1719).
  */
-export function scoreBlockBox(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction']): { left: number; right: number; top: number; bottom: number } {
+export function scoreBlockBox(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction'], ruleLine = false): { left: number; right: number; top: number; bottom: number } {
   const m = hudMetrics(size), { k, scoreY } = scoreAnchor(view, sets, obstruction);
   const scale = view.s * k, scoreTop = view.oy + scoreY * view.s;
   const row = sets > 1 ? setDiamondLayout(sets, scale, scoreTop) : null;
@@ -83,7 +84,7 @@ export function scoreBlockBox(view: View, size: HudSize | undefined, sets: numbe
   return {
     left: cx - half, right: cx + half,
     top: row ? scoreTop + (row.y - row.radius) * scale - 1 : scoreTop,
-    bottom: scoreTop + (m.nameY + 2 * m.lineH + m.reasonGap + 16) * scale,
+    bottom: scoreTop + (m.nameY + (ruleLine ? 3 : 2) * m.lineH + m.reasonGap + 16) * scale,
   };
 }
 
@@ -131,10 +132,17 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     labelH = Math.max(labelH, h);
   }
 
+  // Time left under a time limit (#1695) and the leader's handicap under catch-up (#1696), on one line below the names.
+  let ruleH = 0;
+  if (rules.timeLimit || rules.catchUp) {
+    drawRuleLine(ctx, rules, result, reasonY(labelH, m), cols);
+    ruleH = m.lineH;
+  }
+
   if (reasonTimer > 0) {
     ctx.font = '16px "Luckiest Guy", "Arial Black", Impact, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.globalAlpha = Math.min(1, reasonTimer / 20);
-    inkText(ctx, reason.toUpperCase(), 0, reasonY(labelH, m), '#fff'); ctx.globalAlpha = 1;
+    inkText(ctx, reason.toUpperCase(), 0, reasonY(labelH, m) + ruleH, '#fff'); ctx.globalAlpha = 1;
   }
   ctx.restore();
   if (zoomFx) drawZoomText(ctx, s, zoomFx);
@@ -164,6 +172,26 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const court = s.courtView;
   if (!court) { drawBallIndicator(ctx, s); return; }
   ctx.save(); setViewTransform(ctx, court); drawBallIndicator(ctx, { ...s, view: court }); ctx.restore();
+}
+/** `m:ss` left of the running set; null once the time is over. */
+export function timeLeftText(limit: number, clock: number): string | null {
+  const s = Math.ceil((limit - clock) / TICK_HZ);
+  return s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : null;
+}
+/** The time stands in the middle, the handicap under the leader's name; a level score after the time says the next point wins. */
+function drawRuleLine(ctx: CanvasRenderingContext2D, rules: HudRules, match: MatchState, y: number, cols: readonly number[]): void {
+  ctx.font = '15px "Luckiest Guy", "Arial Black", Impact, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  if (rules.timeLimit) {
+    const left = timeLeftText(rules.timeLimit, match.clock);
+    const text = left ?? (match.score[0] === match.score[1] ? t('hud.time.nextPoint') : '0:00');
+    inkText(ctx, text, 0, y, '#fff');
+  }
+  if (!rules.catchUp) return;
+  for (const i of [0, 1] as const) {
+    const lost = Math.round((1 - catchUpFactor(match.score, i)) * 100);
+    // Outside the clock's room: centred a little beyond the name column.
+    if (lost) inkText(ctx, t('hud.catchup', { n: lost }), cols[i]! * 1.2, y, match.blobs[i].color);
+  }
 }
 /** World units of `view` onto the canvas bitmap (CSS px times DPR). */
 export function setViewTransform(ctx: CanvasRenderingContext2D, view: View): void {

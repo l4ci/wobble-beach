@@ -13,4 +13,7 @@ export const enWeeklyEvent = {
   'event.difficulty': 'Bot difficulty', 'event.bot': 'Play against bot', 'event.quick': 'Find online match', 'event.host': 'Create room', 'event.retry': 'Retry online check',
   'event.offline': 'Bot is available offline. Online support is checked when opened.', 'event.probing': 'Checking online availability …', 'event.ready': 'Online available with the same fixed rules.',
   'event.unavailable': 'Online unavailable or server update required. Bot remains available.', 'event.changed': 'The event has changed. Review the current rules and confirm your choice again.',
+  "event.time": "Time limit: {value} s per set",
+  "event.catchup": "Catch-up: the leader runs slower",
+  "event.formatGolden": "1 set · golden point · maximum 3 contacts",
 } as const;

@@ -26,6 +26,7 @@ export function checksumMatch(m: MatchState): number {
     ...m.blobs.flatMap(b => [b.x, b.y, b.vx, b.vy, b.onGround ? 1 : 0, b.cd]),
     ball.x, ball.y, ball.vx, ball.vy, ball.ang, ball.lastHitBy,
     ...m.bots.flatMap(b => [b.target, b.noise, b.hitCd, PLAN[b.plan], b.idleT, b.wig, b.waiting ? 1 : 0]),
+    ...(m.clock ? [m.clock] : []),   // time limit only (#1695): other matches keep their checksums
   ];
   return values.reduce(mix, FNV_OFFSET) >>> 0;
 }

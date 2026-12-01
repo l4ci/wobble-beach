@@ -36,10 +36,11 @@ function parseRules(v: unknown): RuleInputs | null {
   const c = v.custom;
   if (typeof c.on !== 'boolean' || !oneOf(CC.speed, c.speed) || !oneOf(CC.sets, c.sets) || !oneOf(CC.points, c.points)
     || !oneOf(CC.deuce, c.deuce) || !oneOf(CC.gravity, c.gravity) || !oneOf(CC.ball, c.ball) || !oneOf(CC.touches, c.touches)
-    || !oneOf(CC.net, c.net) || !oneOf(CC.bounce, c.bounce) || !oneOf(CC.blob, c.blob)) return null;
+    || !oneOf(CC.net, c.net) || !oneOf(CC.bounce, c.bounce) || !oneOf(CC.blob, c.blob)
+    || !oneOf(CC.golden, c.golden) || !oneOf(CC.time, c.time) || !oneOf(CC.catchup, c.catchup)) return null;
   return {
     mode: 'online', turbo: v.turbo, setsMode: v.setsMode,
-    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches, net: c.net, bounce: c.bounce, blob: c.blob },
+    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches, net: c.net, bounce: c.bounce, blob: c.blob, golden: c.golden, time: c.time, catchup: c.catchup },
   };
 }
 

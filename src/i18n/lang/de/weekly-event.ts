@@ -13,4 +13,7 @@ export const deWeeklyEvent = {
   'event.difficulty': 'Bot-Schwierigkeit', 'event.bot': 'Gegen Bot spielen', 'event.quick': 'Online suchen', 'event.host': 'Raum erstellen', 'event.retry': 'Online erneut prüfen',
   'event.offline': 'Bot ist auch offline verfügbar. Online wird beim Öffnen geprüft.', 'event.probing': 'Online-Verfügbarkeit wird geprüft …', 'event.ready': 'Online verfügbar. Es gelten dieselben festen Regeln.',
   'event.unavailable': 'Online nicht verfügbar oder Server-Update nötig. Bot bleibt verfügbar.', 'event.changed': 'Das Event hat gewechselt. Prüfe die aktuellen Regeln und bestätige deine Auswahl erneut.',
+  "event.time": "Zeitlimit: {value} s je Satz",
+  "event.catchup": "Aufholhilfe: Wer führt, läuft langsamer",
+  "event.formatGolden": "1 Satz · Golden Point · höchstens 3 Kontakte",
 } as const;

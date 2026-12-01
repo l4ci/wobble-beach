@@ -112,4 +112,5 @@ export const trOnline = {
   "online.msg.scoreless": "İlk sayıdan önce çok uzun ara verildi. Maç sayılmadan biter.",
   "online.msg.simultaneous": "İki tarafın da mola süresi doldu. Maç sayılmadan biter.",
   "online.msg.desync": "Skorlar uyuşmuyor (tick {tick}). Maç bitirildi.",
+  "online.rule.time": "Süre {n} sn",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

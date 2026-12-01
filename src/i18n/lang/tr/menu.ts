@@ -198,4 +198,12 @@ export const trMenu = {
   "menu.help.touch.tilt": "Cihazı eğ = koş · Dokun = zıpla · Ayarlar'dan yeniden hizala",
   "menu.help.touch.soloStick": "Ekranın her yerinde parmağını koy ve sürükle = çubuk · Yalnızca çubuk yukarı = zıpla",
   "menu.help.touch.solo": "Sol yarı: parmağı koy ve sürükle = çubuk · Sağ yarı: dokun = zıpla",
+  "menu.setup.golden": "Altın sayı",
+  "menu.setup.time": "Süre sınırı",
+  "menu.setup.catchup": "Yakalama",
+  "menu.setup.off": "Kapalı",
+  "menu.setup.on": "Açık",
+  "menu.setup.notUsed": "Kullanılmaz",
+  "menu.setup.time.seconds": "{n} sn",
+  "menu.tsetup.noPrizeShort": "Altın sayı veya süre sınırında ödül yok.",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

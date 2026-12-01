@@ -31,4 +31,7 @@ export const trWeeklyEvent = {
   "event.ready": "Online hazır. Aynı sabit kurallar geçerli.",
   "event.unavailable": "Online kullanılamıyor ya da sunucu güncellemesi gerekli. Bot yine de oynanır.",
   "event.changed": "Etkinlik değişti. Güncel kuralları kontrol et ve seçimini yeniden onayla.",
+  "event.time": "Süre sınırı: set başına {value} sn",
+  "event.catchup": "Yakalama: öndeki daha yavaş koşar",
+  "event.formatGolden": "1 set · altın sayı · en fazla 3 temas",
 } as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

@@ -217,4 +217,12 @@ export const deMenu = {
   'menu.help.touch.tilt': 'Gerät kippen = laufen · Tippen = Springen · Neu ausrichten unter Einstellungen',
   'menu.help.touch.soloStick': 'Überall auf dem Bildschirm Finger auflegen & ziehen = Stick · Nur Stick nach oben = Springen',
   'menu.help.touch.solo': 'Linke Hälfte: Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen',
+  "menu.setup.golden": "Golden Point",
+  "menu.setup.time": "Zeitlimit",
+  "menu.setup.catchup": "Aufholhilfe",
+  "menu.setup.off": "Aus",
+  "menu.setup.on": "An",
+  "menu.setup.notUsed": "Entfällt",
+  "menu.setup.time.seconds": "{n} s",
+  "menu.tsetup.noPrizeShort": "Kein Preis mit Golden Point oder Zeitlimit.",
 } as const;

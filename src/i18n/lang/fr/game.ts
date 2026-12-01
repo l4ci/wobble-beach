@@ -75,5 +75,7 @@ export const frGame = {
   "ball.sun": "Soleil",
   "ball.pumpkin": "Citrouille",
   "ball.icecrystal": "Cristal de glace",
-  "ball.snowball": "Boule de neige"
+  "ball.snowball": "Boule de neige",
+  "hud.time.nextPoint": "Point décisif",
+  "hud.catchup": "Vitesse −{n} %",
 } as const satisfies Record<keyof typeof deGame, Msg>;

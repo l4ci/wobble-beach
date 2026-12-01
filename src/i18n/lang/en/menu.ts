@@ -219,4 +219,12 @@ export const enMenu = {
   'menu.help.touch.tilt': 'Tilt the device = run · Tap = jump · Recalibrate in Settings',
   'menu.help.touch.soloStick': 'Anywhere on the screen: touch & drag = stick · Only stick up = jump',
   'menu.help.touch.solo': 'Left half: touch & drag = stick · Right half: tap = jump',
+  "menu.setup.golden": "Golden point",
+  "menu.setup.time": "Time limit",
+  "menu.setup.catchup": "Catch-up",
+  "menu.setup.off": "Off",
+  "menu.setup.on": "On",
+  "menu.setup.notUsed": "Not used",
+  "menu.setup.time.seconds": "{n} s",
+  "menu.tsetup.noPrizeShort": "No prize with golden point or time limit.",
 } as const satisfies Record<keyof typeof deMenu, Msg>;
