@@ -6,7 +6,7 @@ import { replayToFinish, type FramePair, type ReplayRules } from '../../../src/s
 import { IDLE, decodeFrames, driveLog, encodeFrames, observe, type ConformanceFixture, type Opening } from '../../fixtures/conformance/conformance';
 
 const FILE = new URL('../../fixtures/conformance/matches.json', import.meta.url);
-const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 } as const;
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false } as const;
 const rules = (r: Partial<ReplayRules> & Pick<ReplayRules, 'mode'>): ReplayRules => ({ custom, turbo: false, setsMode: 1, ...r });
 const loadFixtures = (): ConformanceFixture[] => (JSON.parse(readFileSync(FILE, 'utf8')) as { fixtures: ConformanceFixture[] }).fixtures;
 
@@ -26,6 +26,8 @@ const RECIPES: { name: string; note: string; seed: number; initialFrame?: number
   { name: 'bot-best-of-five', note: 'bot match, best of five: a long match with set breaks', seed: 13, rules: rules({ mode: 'bot', level: 1, setsMode: 5 }), drivers: [2, null], opening: [{ gold: 10, xp: 100 }, null] },
   { name: 'online-modifiers', note: 'two humans online with a high net, a bouncy ball and small wobbles (#1691, #1692, #1693)', seed: 29, rules: rules({ mode: 'online', level: 1, custom: { ...custom, on: true, points: 10, net: 1.3, bounce: 1.2, blob: 0.75 } }), drivers: [2, 1], opening: [{ gold: 0, xp: 0 }, { gold: 0, xp: 0 }] },
   { name: 'bot-modifiers', note: 'bot match with a low net, a heavy ball and giant wobbles', seed: 37, rules: rules({ mode: 'bot', level: 1, custom: { ...custom, on: true, points: 10, net: 0.7, bounce: 0.8, blob: 1.35 } }), drivers: [2, null], opening: [{ gold: 0, xp: 0 }, null] },
+  { name: 'online-clock-catchup', note: 'two humans online with a 60 s time limit, catch-up and best of three (#1695, #1696): short match', seed: 43, rules: rules({ mode: 'online', level: 1, custom: { ...custom, on: true, sets: 3, time: 60, catchup: true } }), drivers: [2, 1], opening: [{ gold: 0, xp: 0 }, { gold: 0, xp: 0 }] },
+  { name: 'bot-golden-point', note: 'bot match decided by golden point, best of five (#1694): short match, no set gold', seed: 47, rules: rules({ mode: 'bot', level: 1, custom: { ...custom, on: true, sets: 5, golden: true } }), drivers: [2, null], opening: [{ gold: 0, xp: 0, rewardStreak: 2 }, null] },
   { name: 'bot-initial-frame', note: 'bot match starting at scene frame 12345: a local rematch keeps the scene clock', seed: 17, initialFrame: 12345, rules: rules({ mode: 'bot', level: 1 }), drivers: [2, null], opening: [{ gold: 0, xp: 0 }, null] },
   { name: 'bot-milestone-item', note: 'a win whose XP crosses level 5 (1600 XP) and grants its milestone item once', seed: 11, rules: rules({ mode: 'bot', level: 2 }), drivers: [2, null], opening: [{ gold: 0, xp: 1560, rewardLevel: 4, inventory: ['bumps'] }, null] },
 ];

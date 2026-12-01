@@ -77,4 +77,6 @@ export const plGame = {
   'ball.pumpkin': 'Dynia',
   'ball.icecrystal': 'Kryształ lodu',
   'ball.snowball': 'Śnieżka',
+  "hud.time.nextPoint": "Następny punkt wygrywa",
+  "hud.catchup": "Tempo −{n}%",
 } as const satisfies Record<keyof typeof deGame, Msg>;

@@ -22,3 +22,7 @@ export const VIEW_ZOOM_MIN = 0.5;
 export const VIEW_ZOOM_MIN_COURT_PX = 480;
 /** A profile that has finished this many games no longer sees the start-of-match control hint (#1358). */
 export const CONTROL_HINT_GAME_LIMIT = 10;
+
+/** Catch-up (#1696): share of its run speed the leader loses per point of lead in the set, and the most it can lose. */
+export const CATCHUP_STEP = 0.05;
+export const CATCHUP_MAX = 0.25;

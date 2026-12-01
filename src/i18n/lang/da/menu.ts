@@ -206,4 +206,12 @@ export const daMenu = {
   'menu.help.touch.tilt': "Hæld enheden = løb · Tryk = hop · Kalibrer igen under Indstillinger",
   'menu.help.touch.soloStick': "Læg fingeren hvor som helst på skærmen og træk = stick · Kun stick op = hop",
   'menu.help.touch.solo': "Venstre halvdel: læg fingeren og træk = stick · Højre halvdel: tryk = hop",
+  "menu.setup.golden": "Golden point",
+  "menu.setup.time": "Tidsgrænse",
+  "menu.setup.catchup": "Indhentning",
+  "menu.setup.off": "Fra",
+  "menu.setup.on": "Til",
+  "menu.setup.notUsed": "Bruges ikke",
+  "menu.setup.time.seconds": "{n} s",
+  "menu.tsetup.noPrizeShort": "Ingen præmie med golden point eller tidsgrænse.",
 } as const satisfies Record<keyof typeof deMenu, Msg>;

@@ -119,4 +119,5 @@ export const plOnline = {
   'online.msg.scoreless': "Przerwa przed pierwszym punktem trwała zbyt długo. Mecz kończy się bez wyniku.",
   'online.msg.simultaneous': "Czas pauzy obojga graczy minął. Mecz kończy się bez wyniku.",
   'online.msg.desync': "Stany gry się rozjechały (krok {tick}). Mecz został zakończony.",
+  "online.rule.time": "Limit {n} s",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

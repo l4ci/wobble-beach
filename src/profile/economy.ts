@@ -1,4 +1,4 @@
-import { customOn, effSets, effTarget, targetScore, type GameMode, type RuleInputs } from '../config/rules';
+import { customOn, effSets, effTarget, endsSetsEarly, goldenOn, targetScore, timeLimitTicks, type GameMode, type RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
 import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { cosmeticById, itemInSeason } from '../data/items';
@@ -15,7 +15,21 @@ export function setExtraFor(target: number): number { return SET_EXTRA_BY_TARGET
 export function isFullMatch(pointsToWin: number, target: number): boolean { return pointsToWin >= target; }
 
 /** Whether the played rules are a full match; the one definition for game, AFK and forfeit settlement. */
-export function fullMatchOf(r: RuleInputs): boolean { return isFullMatch(effTarget(r), targetScore(!customOn(r) && r.turbo)); }
+export function fullMatchOf(r: RuleInputs): boolean {
+  return !(customOn(r) && endsSetsEarly(r.custom)) && isFullMatch(effTarget(r), targetScore(!customOn(r) && r.turbo));
+}
+
+/**
+ * The points a match is paid for per set and the gold extra per won set. Golden point (#1694) pays no set extra. A time limit
+ * (#1695) pays for the points a set really reached, never more than the target, and the set extra pro rata of them.
+ */
+export function payTerms(r: RuleInputs, setScores: readonly (readonly [number, number])[]): { pointsToWin: number; setExtra: number } {
+  const target = effTarget(r);
+  if (goldenOn(r)) return { pointsToWin: target, setExtra: 0 };
+  if (!timeLimitTicks(r)) return { pointsToWin: target, setExtra: setExtraFor(target) };
+  const reached = Math.min(target, Math.max(0, ...setScores.flat()));
+  return { pointsToWin: reached, setExtra: Math.round(setExtraFor(target) * reached / target) };
+}
 
 /** Share of the flat match XP (played and won) a match pays: pointsToWin / 15 for a short custom match, else 1. */
 export function matchScale(pointsToWin: number, target: number): number {
@@ -40,8 +54,10 @@ export interface GameResult {
   smashes: [number, number];
   /** Standard-Punktziel als Gold-Cap je Seite und Satz (15, Turbo 10). */
   target: number;
-  /** Effektives Punktziel der gespielten Regeln; bestimmt das Satz-Extra. */
+  /** Punkte je Satz, nach denen bezahlt wird (`payTerms`); unter 15 (Turbo 10) wird die Match-XP anteilig. */
   pointsToWin: number;
+  /** Gold extra per won set (`payTerms`); absent: by `pointsToWin`. */
+  setExtra?: number;
   mode: GameMode;
   /** Index in `DIFF`; zählt nur im Bot-Modus. */
   botLevel: number;
@@ -56,7 +72,7 @@ export function awardFor(r: GameResult): Award {
   const points = r.setScores.reduce((n, s) => n + s[r.side], 0);
   const xp = points * XP_PER_POINT + r.smashes[r.side] * XP_PER_SMASH + (XP_PER_GAME + (won ? XP_WIN_BONUS : 0)) * matchScale(r.pointsToWin, r.target);
   const goldPoints = r.setScores.reduce((n, s) => n + Math.min(s[r.side], r.target), 0) * GOLD_PER_POINT;
-  const goldSets = r.sets[r.side] * setExtraFor(r.pointsToWin), goldGame = won ? GAME_EXTRA : 0;
+  const goldSets = r.sets[r.side] * (r.setExtra ?? setExtraFor(r.pointsToWin)), goldGame = won ? GAME_EXTRA : 0;
   const gold = Math.round((goldPoints + goldSets + goldGame) * f);
   return { gold, xp: Math.round(xp * f), goldPoints, goldSets, goldGame };
 }
@@ -65,7 +81,7 @@ export function awardFor(r: GameResult): Award {
 export interface AfkResult {
   winner: 0 | 1; side: 0 | 1;
   sets: readonly [number, number]; setScores: readonly (readonly [number, number])[]; score: readonly [number, number];
-  smashes: readonly [number, number]; target: number; pointsToWin: number;
+  smashes: readonly [number, number]; target: number; pointsToWin: number; setExtra?: number;
   /** Sets that make a series win; the match bonus is paid only when the winner really has them. */
   setsToWin: number;
 }
@@ -79,7 +95,7 @@ export function afkAward(r: AfkResult): Award {
   const won = r.winner === r.side, points = r.setScores.reduce((n, s) => n + s[r.side], 0) + r.score[r.side];
   const xp = Math.round(points * XP_PER_POINT + r.smashes[r.side] * XP_PER_SMASH + (XP_PER_GAME + (won ? XP_WIN_BONUS : 0)) * matchScale(r.pointsToWin, r.target));
   const goldPoints = r.setScores.reduce((n, s) => n + Math.min(s[r.side], r.target), 0) * GOLD_PER_POINT;
-  const goldSets = r.sets[r.side] * setExtraFor(r.pointsToWin), goldGame = won && r.sets[r.side] >= r.setsToWin ? GAME_EXTRA : 0;
+  const goldSets = r.sets[r.side] * (r.setExtra ?? setExtraFor(r.pointsToWin)), goldGame = won && r.sets[r.side] >= r.setsToWin ? GAME_EXTRA : 0;
   const gold = goldPoints + goldSets + goldGame;
   if (won && gold < AFK_WINNER_MIN_GOLD) return { gold: AFK_WINNER_MIN_GOLD, xp };
   return { gold, xp, goldPoints, goldSets, goldGame };
@@ -92,7 +108,7 @@ export interface EarlyEnd { sets: readonly [number, number]; setScores: readonly
 export function afkBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: RuleInputs): Award {
   return afkAward({
     winner, side, sets: e.sets, setScores: e.setScores, score: e.score, smashes: e.smashes,
-    target: targetScore(!customOn(rules) && rules.turbo), pointsToWin: effTarget(rules), setsToWin: Math.floor(effSets(rules) / 2) + 1,
+    target: targetScore(!customOn(rules) && rules.turbo), ...payTerms(rules, [...e.setScores, e.score]), setsToWin: Math.floor(effSets(rules) / 2) + 1,
   });
 }
 
@@ -104,7 +120,7 @@ export function departureBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: Ru
   if (winner !== side) return { ...NONE };
   return awardFor({
     winner, side, sets: [e.sets[0], e.sets[1]], setScores: [...e.setScores, openScore], smashes: [e.smashes[0], e.smashes[1]],
-    target: targetScore(!customOn(rules) && rules.turbo), pointsToWin: effTarget(rules), mode: 'online', botLevel: 0,
+    target: targetScore(!customOn(rules) && rules.turbo), ...payTerms(rules, [...e.setScores, openScore]), mode: 'online', botLevel: 0,
   });
 }
 

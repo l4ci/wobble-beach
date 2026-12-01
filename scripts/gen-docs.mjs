@@ -242,7 +242,12 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
       ['Netzhöhe (Faktor)', cd.net, cc.net.join(', ')],
       ['Sprungkraft Ball (Faktor auf das Tempo nach einem Kontakt; Wand und Netz geben nie Tempo dazu)', cd.bounce, cc.bounce.join(', ')],
       ['Wobble-Größe (Faktor)', cd.blob, cc.blob.join(', ')],
+      ['Golden Point (ein Punkt entscheidet den Satz; Zielpunkte und Verlängerung entfallen)', yesNo(cd.golden), cc.golden.map(yesNo).join(', ')],
+      ['Zeitlimit je Satz in Sekunden (0 = keines)', cd.time, cc.time.join(', ')],
+      [`Aufholhilfe (Führende laufen je Punkt Vorsprung ${C.CATCHUP_STEP * 100} % langsamer, höchstens ${C.CATCHUP_MAX * 100} %)`, yesNo(cd.catchup), cc.catchup.map(yesNo).join(', ')],
     ]),
+    'Das Zeitlimit zählt Simulationsschritte, nur solange der Ball im Spiel ist. Nach Ablauf wird der laufende Ballwechsel zu Ende gespielt; dann gewinnt die führende Seite den Satz, bei Gleichstand der nächste Punkt.',
+    'Matches mit Golden Point oder Zeitlimit zählen als kurze Custom-Matches: keine Änderung der Siegesserie, kein Turnierpreis, anteilige Match-XP. Golden Point zahlt kein Satz-Extra; unter Zeitlimit richten sich Match-XP und Satz-Extra nach den erreichten Punkten.',
   );
   return out;
 }

@@ -13,4 +13,7 @@ export const plWeeklyEvent = {
   'event.difficulty': "Poziom bota", 'event.bot': "Zagraj przeciw botowi", 'event.quick': "Szukaj online", 'event.host': "Utwórz pokój", 'event.retry': "Sprawdź online ponownie",
   'event.offline': "Bot działa też offline. Dostępność online sprawdzamy przy otwarciu.", 'event.probing': "Sprawdzanie dostępności online …", 'event.ready': "Online dostępne. Obowiązują te same stałe zasady.",
   'event.unavailable': "Online niedostępne lub serwer wymaga aktualizacji. Bot nadal jest dostępny.", 'event.changed': "Wydarzenie się zmieniło. Sprawdź aktualne zasady i ponownie potwierdź wybór.",
+  "event.time": "Limit czasu: {value} s na seta",
+  "event.catchup": "Pościg: prowadzący biega wolniej",
+  "event.formatGolden": "1 set · złoty punkt · najwyżej 3 odbicia",
 } as const;

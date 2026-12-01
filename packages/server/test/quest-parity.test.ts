@@ -23,7 +23,7 @@ import type { ProfileStats } from '../../../src/config/types';
 const V = CANONICAL_VERSION, H = 3_600_000;
 /** Monday 2026-11-16 00:00 in Berlin (UTC+1). */
 const MONDAY = Date.UTC(2026, 10, 15, 23);
-const CUSTOM_OFF = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 };
+const CUSTOM_OFF = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false };
 const CUSTOM_GRAVITY = { ...CUSTOM_OFF, on: true, gravity: 1.4 };
 const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-16', weekly: '2026-11-16' } };
 const boards = (s: QuestState | null | undefined) => s && { daily: s.daily, weekly: s.weekly };

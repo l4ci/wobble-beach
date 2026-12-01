@@ -13,4 +13,7 @@ export const daWeeklyEvent = {
   'event.difficulty': "Botsværhedsgrad", 'event.bot': "Spil mod bot", 'event.quick': "Find online", 'event.host': "Opret rum", 'event.retry': "Tjek online igen",
   'event.offline': "Bot virker også offline. Online tjekkes, når du åbner siden.", 'event.probing': "Tjekker online-adgang …", 'event.ready': "Online er tilgængelig. Der gælder de samme faste regler.",
   'event.unavailable': "Online er ikke tilgængelig, eller serveren skal opdateres. Bot virker stadig.", 'event.changed': "Eventet er skiftet. Tjek de aktuelle regler, og bekræft dit valg igen.",
+  "event.time": "Tidsgrænse: {value} s pr. sæt",
+  "event.catchup": "Indhentning: den førende løber langsommere",
+  "event.formatGolden": "1 sæt · golden point · højst 3 berøringer",
 } as const;

@@ -76,4 +76,6 @@ export const trGame = {
   "ball.pumpkin": "Bal Kabağı",
   "ball.icecrystal": "Buz Kristali",
   "ball.snowball": "Kar Topu",
+  "hud.time.nextPoint": "Sonraki sayı kazanır",
+  "hud.catchup": "Hız −%{n}",
 } as const satisfies Record<keyof typeof deGame, Msg>;

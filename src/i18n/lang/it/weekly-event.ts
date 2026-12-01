@@ -18,4 +18,7 @@ export const itWeeklyEvent = {
   'event.probing': 'Verifica disponibilità online …', 'event.ready': 'Online disponibile con le stesse regole fisse.',
   'event.unavailable': 'Online non disponibile o server da aggiornare. Il bot resta disponibile.',
   'event.changed': 'L’evento è cambiato. Controlla le regole attuali e conferma di nuovo la tua scelta.',
+  "event.time": "Limite: {value} s per set",
+  "event.catchup": "Rimonta: chi è in vantaggio corre più piano",
+  "event.formatGolden": "1 set · golden point · massimo 3 tocchi",
 } as const satisfies Record<keyof typeof deWeeklyEvent, string>;

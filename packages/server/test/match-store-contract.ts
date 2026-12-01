@@ -8,7 +8,7 @@ import type { MatchDeclared } from '@wobble/shared';
 
 const declared = (skin = 'plain', daily = '2026-11-19'): MatchDeclared =>
   ({ loadout: { skin, parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily, weekly: '2026-11-16' } });
-const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 };
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false };
 const ticket = (id: string, mode: MatchTicketMode = 'bot', issuedAt = 100): NewTicket =>
   ({ id, profileId: null, declared: declared(), mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt, expiresAt: issuedAt + 1000, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>

@@ -1,4 +1,4 @@
-import { customDiffers, customOn, effSets, effTarget, targetScore, type GameMode, type RuleInputs } from '../config/rules';
+import { customDiffers, customOn, effSets, targetScore, type GameMode, type RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
 import { evidenceOf, type AfkEvidence } from '../sim/afk-decision';
@@ -6,7 +6,7 @@ import { checksumMatch } from '../sim/checksum';
 import { createIntent, hasIntent, intentional } from '../sim/input-intent';
 import { configFromRules, replayCursor, type FramePair, type InputLog, type ReplayFinish, type ReplayHead, type ReplayRules } from '../sim/replay';
 import type { MatchState, MatchStats, Side } from '../sim/types';
-import { afkBase, departureBase, fullMatchOf, gameAwards, type Award, type GameResult } from './economy';
+import { afkBase, departureBase, fullMatchOf, gameAwards, payTerms, type Award, type GameResult } from './economy';
 import { settleGame, type Settlement } from './settle';
 import type { MatchResult } from './stats';
 
@@ -19,7 +19,7 @@ import type { MatchResult } from './stats';
  * `ECONOMY_VERSION` when the same finished match can pay differently (rates, streaks, level rewards, settlement). A server ticket pins
  * `CANONICAL_VERSION`; the conformance fixtures in `tests/fixtures/conformance` are recorded under it and fail under any other.
  */
-export const SIM_VERSION = 3;   // 3: net height, ball bounce and wobble size rules (#1691, #1692, #1693)
+export const SIM_VERSION = 4;   // 4: golden point, time limit and catch-up rules (#1694, #1695, #1696)
 export const ECONOMY_VERSION = 2; // 2: match-start Weekend Bonus, after the streak (#1705)
 export const CANONICAL_VERSION = `sim-${SIM_VERSION}.economy-${ECONOMY_VERSION}`;
 
@@ -49,7 +49,7 @@ export function gameResultOf(f: FinishedMatch, p: PlayedMatch): Omit<GameResult,
   const r = p.rules;
   return {
     winner: f.winner, sets: f.state.sets, setScores: f.state.setScores, smashes: f.stats.smashes, mode: p.mode, botLevel: p.botLevel,
-    target: targetScore(!customOn(r) && r.turbo), pointsToWin: effTarget(r),
+    target: targetScore(!customOn(r) && r.turbo), ...payTerms(r, f.state.setScores),
   };
 }
 

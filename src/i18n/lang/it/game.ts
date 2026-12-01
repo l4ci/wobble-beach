@@ -75,4 +75,6 @@ export const itGame = {
   'ball.pumpkin': 'Zucca',
   'ball.icecrystal': 'Cristallo di ghiaccio',
   'ball.snowball': 'Palla di neve',
+  "hud.time.nextPoint": "Vince il prossimo",
+  "hud.catchup": "Corsa −{n}%",
 } as const satisfies Record<keyof typeof deGame, Msg>;
