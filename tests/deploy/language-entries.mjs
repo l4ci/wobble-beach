@@ -17,7 +17,10 @@ const metaValue = (lang, key) => {
   assert(match, `${lang} meta has ${key}`);
   return match[3];
 };
-const port = Number(process.env.PORT ?? 20200);
+// Without PORT the test takes a free port: a fixed default (it was 20200) is the start of a worker's port block, and
+// while that worker ran its own server Caddy could not bind, so the requests below reached the worker's server (#1793).
+const freePort = () => new Promise(done => { const probe = createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => done(port)); }); });
+const port = process.env.PORT ? Number(process.env.PORT) : await freePort();
 assert(Number.isInteger(port) && port > 0, 'Set PORT to an allocated worker port');
 // CADDYFILE lets the mutation check (caddyfile-mutation.mjs) run the same assertions against a damaged copy.
 const caddyfile = resolve(process.env.CADDYFILE ?? 'deploy/Caddyfile');
@@ -60,10 +63,11 @@ try {
   const origin = `http://127.0.0.1:${port}`;
   let ready = false;
   for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(origin)).ok) { ready = true; break; } } catch { /* startup */ }
+    // Only this test's Caddy counts as ready: another server on the port would answer the probes with its own bytes.
+    try { const res = await fetch(origin); if (res.ok && res.headers.get('server') === 'Caddy') { ready = true; break; } } catch { /* startup */ }
     await delay(100);
   }
-  assert(ready, `Production Caddy starts successfully${caddyLog ? `:\n${caddyLog.split('\n').filter(l => /error/.test(l)).join('\n')}` : ''}`);
+  assert(ready, `Production Caddy starts successfully on port ${port} (another server on the port fails this too)${caddyLog ? `:\n${caddyLog.split('\n').filter(l => /error/.test(l)).join('\n')}` : ''}`);
   browser = await chromium.launch();
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();

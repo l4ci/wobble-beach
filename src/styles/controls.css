@@ -1,7 +1,7 @@
   .sect{margin-bottom:6px}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
   .row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
-  .rl{flex:none;font-family:"Luckiest Guy",Impact,sans-serif;font-size:18px;letter-spacing:.5px;color:var(--ink);min-width:110px}
+  .rl{flex:none;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:18px;letter-spacing:.5px;color:var(--ink);min-width:110px}
   .chips{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
   .row.tipped{position:relative}
   .helpbtn{position:relative;flex:none;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:var(--ctl-font);line-height:1;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
@@ -10,7 +10,7 @@
   /* A help button with a visible word ("Rarity ?", #1238): a pill instead of the round "?". */
   .helpbtn.captioned{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 12px;border-radius:var(--radius-pill);white-space:nowrap}
   /* Gold balance (#1238): one chip and one coin in the main menu, the shop and the wardrobe. */
-  .gold-chip{display:inline-flex;flex:none;align-items:center;gap:6px;box-sizing:border-box;height:var(--ctl-h);padding:0 12px 0 6px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 var(--ctl-font) Fredoka,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 var(--ink)}
+  .gold-chip{display:inline-flex;flex:none;align-items:center;gap:6px;box-sizing:border-box;height:var(--ctl-h);padding:0 12px 0 6px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 var(--ctl-font) Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 var(--ink)}
   .gold-chip[hidden]{display:none}
   .gold-icon{display:block;width:20px;height:20px}
   .helppanel{position:absolute;left:0;top:calc(100% + 6px);z-index:20;box-sizing:border-box;width:100%;max-width:340px;padding:10px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 4px 0 var(--ink)}
@@ -178,7 +178,7 @@
   @media (max-width:700px){.range-number > .rl{flex-basis:100%}}
 
 /* Main-screen icon labels share the game's ink outline and paper surface. */
-.icon-tooltip{position:fixed;z-index:100;box-sizing:border-box;width:max-content;padding:9px 13px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 4px 0 var(--ink);font:600 16px/1.25 Fredoka,sans-serif;overflow-wrap:anywhere;text-align:center;pointer-events:auto}
+.icon-tooltip{position:fixed;z-index:100;box-sizing:border-box;width:max-content;padding:9px 13px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 4px 0 var(--ink);font:600 16px/1.25 Fredoka,"Fredoka Fallback",sans-serif;overflow-wrap:anywhere;text-align:center;pointer-events:auto}
 .icon-tooltip[hidden]{display:none}
 /* Transparent hit area bridges the gap so the label can be hovered without a timer. */
 .icon-tooltip::before{content:"";position:absolute;inset:-12px -3px}
@@ -186,7 +186,7 @@
 
 /* Rebindable controls (#838): set tabs, one button per action, a status panel above the list. */
 .bind-editor{box-sizing:border-box;max-width:100%;min-width:0}
-.bind-title{margin:0 0 10px;font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:18px;letter-spacing:.5px;color:var(--ink)}
+.bind-title{margin:0 0 10px;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-weight:400;font-size:18px;letter-spacing:.5px;color:var(--ink)}
 .bind-editor .tabrow{max-width:100%;margin-bottom:10px}
 .bind-editor .tabrow [role=tab]{padding:0 var(--space-3)}
 .bind-foot .btn{border-radius:22px}
@@ -206,7 +206,7 @@
 .bind-panel{box-sizing:border-box;margin:0 0 10px;padding:10px 12px;border:var(--edge-w) solid var(--edge);border-radius:12px;background:var(--surface-fill);color:var(--ink);font-weight:600;font-size:15px;line-height:1.3}
 .bind-panel p{margin:0 0 6px;overflow-wrap:anywhere}
 .bind-who{font-size:13px;color:var(--text-hint)}
-.bind-prompt{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:20px;letter-spacing:.5px}
+.bind-prompt{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-weight:400;font-size:20px;letter-spacing:.5px}
 .bind-warn{font-weight:700;color:var(--danger-text)}
 .bind-list{margin:0 0 8px;padding:0 0 0 18px}
 .bind-list li{margin:2px 0;overflow-wrap:anywhere}

@@ -7,7 +7,7 @@
   #m-sub > .cards > *{width:min(100%,640px);flex:none}
   /* A group: its heading, then its two tiles or the Online card. */
   .mode-group{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
-  .mode-group-title{margin:0;color:#fff;font:400 18px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .mode-group-title{margin:0;color:#fff;font:400 18px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .tiles{display:flex;gap:var(--space-3)}
   .modebtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;flex:1 1 0;min-width:0;height:84px;padding:var(--space-2);margin:0;color:var(--ink);font:inherit;cursor:pointer;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
@@ -21,7 +21,7 @@
   .modebtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .modebtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
   .modebtn .mode-art{font-size:36px;line-height:1;color:var(--ink);pointer-events:none}
-  .modebtn .mode-name{font-family:"Luckiest Guy",Impact,sans-serif;font-size:16px;line-height:1;letter-spacing:.5px;text-align:center;pointer-events:none}
+  .modebtn .mode-name{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:16px;line-height:1;letter-spacing:.5px;text-align:center;pointer-events:none}
   .modebtn .mode-name{max-width:100%;overflow-wrap:anywhere}
   /* 320px: "Tournament" needs the smaller name and a thinner tile padding to stay inside its tile. */
   @media (max-width:360px){.modebtn{padding:var(--space-2) 4px}.modebtn .mode-name{font-size:12px;letter-spacing:0}}
@@ -74,7 +74,7 @@
   /* Event banner (#1439): one 48 px button with the event name and the countdown on one line, the badge on its top edge.
      The button carries the banner's border, so the whole 48 px take the tap. A tap opens the popup, the match starts there. */
   .weekly-event{position:relative;transition:transform .1s}
-  .weekly-event .event-badge{position:absolute;z-index:1;top:-14px;left:18px;pointer-events:none;padding:3px 12px;border-radius:99px;background:var(--ink);color:var(--sun);font:700 12px/1.1 Fredoka,system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+  .weekly-event .event-badge{position:absolute;z-index:1;top:-14px;left:18px;pointer-events:none;padding:3px 12px;border-radius:99px;background:var(--ink);color:var(--sun);font:700 12px/1.1 Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase}
   #weekly-event-toggle{display:flex;align-items:center;gap:var(--space-3);box-sizing:border-box;width:100%;height:48px;margin:0;padding:0 var(--space-3);color:var(--ink);font:inherit;text-align:left;cursor:pointer;
     background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(var(--pl),var(--p));
     border:var(--edge-w-card) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:box-shadow .1s}
@@ -82,7 +82,7 @@
   #weekly-event-toggle .event-text{display:flex;align-items:baseline;gap:var(--space-2);min-width:0;white-space:nowrap}
   /* The countdown stays whole; a name longer than any in the schedule, or a wider fallback font, ends in an ellipsis instead of
      running into the padding (#1663). `clip` cuts only the inline axis, so the display face keeps its glyph tops. */
-  #weekly-event-toggle strong{flex:0 1 auto;min-width:0;overflow-x:clip;text-overflow:ellipsis;font:400 15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+  #weekly-event-toggle strong{flex:0 1 auto;min-width:0;overflow-x:clip;text-overflow:ellipsis;font:400 15px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
   #weekly-event-toggle small{flex:none;font-weight:700;font-size:13px;line-height:1.2}
   /* 320px: the badge names the banner, so the icon gives its room to the longest event name. */
   @media (max-width:360px){#weekly-event-toggle{padding:0 var(--space-2)}#weekly-event-toggle .mode-icon{display:none}#weekly-event-toggle strong{font-size:14px}#weekly-event-toggle small{font-size:12px}}
@@ -96,14 +96,14 @@
   .event-board{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:min(480px,100%);max-height:100%;padding:30px 0 0;color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32);animation:panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
   .event-ribbon{position:absolute;top:-18px;left:50%;transform:translateX(-50%);max-width:calc(100% - 80px);padding:5px 22px;border:var(--edge-w) solid var(--edge);border-radius:99px;background:linear-gradient(var(--ribbon-fill),var(--ribbon-end));color:#fff;
-    font:400 20px/1.1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    font:400 20px/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .event-close{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;place-items:center;box-sizing:border-box;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);font-size:0;line-height:0;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .event-close::before,.event-close::after{content:"";grid-area:1/1;width:14px;height:3.2px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
   .event-close::after{transform:rotate(-45deg)}
   .event-close:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .event-board :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .event-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;overflow-wrap:anywhere}
-  .event-body h3{margin:0 0 var(--space-2);font:400 24px/1.05 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+  .event-body h3{margin:0 0 var(--space-2);font:400 24px/1.05 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
   .event-body p{margin:0 0 var(--space-2);font-weight:600;font-size:14.5px;line-height:1.4}
   .event-body .event-reset{margin-bottom:var(--space-3);color:var(--text-hint);font-size:13px}
   .event-body fieldset{min-width:0;border:0;padding:0;margin:0 0 var(--space-3)}

@@ -1,6 +1,6 @@
   .credits{font-size:16px;line-height:1.55;color:var(--ink)}
   .credits h3{margin:12px 0 4px;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--text-hint)}
-  .credits .big{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .credits .big{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:34px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .ptitle:has(> #m-title:empty){display:none}
   /* Profil-Tab (#1235): das Label bleibt neben seinen Feldern, nur die Chips brechen in ihrer eigenen Spalte um; so haben alle Zeilen denselben Abstand. */
   #pf-pane-settings > .row{flex-wrap:nowrap}
@@ -21,15 +21,15 @@
   /* Erfolgszeilen (#1143): Maße aus docs/design/2026-11-15-overlay-screens.html, nur Zeilen, keine Buttons, Chips, Tabs oder Eingaben */
   /* Kopf des Erfolge-Tabs (#1235): Filter links, Stufenzähler rechts; Banner und Tab benennen den Screen. */
   .ach-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;margin:0 0 var(--space-3)}
-  #pf-achcount{color:var(--text-hint);font:600 16px/1.2 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-  .ach-empty{margin:var(--space-3) 0;text-align:center;color:var(--text-hint);font:600 15px/1.3 Fredoka,system-ui,sans-serif}
+  #pf-achcount{color:var(--text-hint);font:600 16px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  .ach-empty{margin:var(--space-3) 0;text-align:center;color:var(--text-hint);font:600 15px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   .achlist{--ach-ico:44px;--pip:9px;--bar-h:10px;display:grid;grid-template-columns:1fr;gap:var(--space-3)}
   .achr{display:grid;grid-template-columns:var(--ach-ico) minmax(0,1fr) auto;gap:var(--space-3);align-items:start;padding:var(--space-3);background:var(--panel-light);border:var(--edge-w) solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
   .achr .aic{width:var(--ach-ico);height:var(--ach-ico);display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;background:#fff}
   .achr .ach-glyph{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .achr .ach-txt{min-width:0;overflow-wrap:anywhere}
-  .achr b{display:block;font:700 15px/1.2 Fredoka,system-ui,sans-serif}
-  .achr small{display:block;margin-top:2px;color:var(--text-hint);font:600 12.5px/1.3 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  .achr b{display:block;font:700 15px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+  .achr small{display:block;margin-top:2px;color:var(--text-hint);font:600 12.5px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
   .achr .pips{display:inline-flex;gap:3px;margin-left:var(--space-2);vertical-align:1px}
   .achr .pips i{width:var(--pip);height:var(--pip);box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:transparent}
   .achr .pips i.on{background:var(--sun)}
@@ -45,7 +45,7 @@
   .achr.locked .pbar{border-color:rgba(29,35,64,.5)}
   /* Claim button (#1406): takes the mark's place on a row with gold to claim; a compact 32px control (coin and amount) so a phone row keeps the title whole. */
   .achr.claimable{align-items:center}
-  .ach-claim{display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:var(--ctl-h);padding:0 10px 0 5px;border:var(--edge-w) solid var(--ink);border-radius:var(--radius-pill);background:var(--sun);color:var(--ink);font:700 var(--ctl-font) Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 0 var(--ink);cursor:pointer;transition:transform .1s ease-out,box-shadow .1s ease-out}
+  .ach-claim{display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:var(--ctl-h);padding:0 10px 0 5px;border:var(--edge-w) solid var(--ink);border-radius:var(--radius-pill);background:var(--sun);color:var(--ink);font:700 var(--ctl-font) Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 0 var(--ink);cursor:pointer;transition:transform .1s ease-out,box-shadow .1s ease-out}
   .ach-claim .gold-icon{flex:none;width:20px;height:20px}
   /* Tier gold on the progress line: amount and a small coin, no word, so the line does not grow. */
   .achr .ach-gold{white-space:nowrap}
@@ -249,14 +249,14 @@
   /* News overlay (#1127): the beach board at a fixed height (the design's .board.news: 640 px wide, 600 px high, capped to the room). The post scrolls inside it; Older at the left and Newer at the right of the footer. */
   #menu:has(#m-news:not([hidden])) .cardwrap{width:min(640px,100%);height:600px}
   .news-article{padding:var(--space-4) 0 var(--space-2)}
-  .news-date{margin:0 0 4px;font:600 13px/1.3 Fredoka,sans-serif;letter-spacing:.04em;color:var(--text-hint)}
-  .news-article h2{margin:0 0 var(--space-3);font:400 25px/1.08 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;color:var(--ink);text-wrap:balance}
+  .news-date{margin:0 0 4px;font:600 13px/1.3 Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:.04em;color:var(--text-hint)}
+  .news-article h2{margin:0 0 var(--space-3);font:400 25px/1.08 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;color:var(--ink);text-wrap:balance}
   .news-article h2:focus{outline:none}
   .ob-body :is(p,small){font-size:16px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
-  .news-body{font:500 15.5px/1.5 Fredoka,system-ui,sans-serif;color:var(--ink);overflow-wrap:anywhere}
+  .news-body{font:500 15.5px/1.5 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);overflow-wrap:anywhere}
   .news-body p,.news-body ul,.news-body ol{margin:0 0 var(--space-3)}
   .news-body li{margin:0 0 3px}
-  .news-body h3,.news-body h4{margin:var(--space-4) 0 var(--space-1);font:400 17px/1.1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;text-transform:none;color:var(--ink)}
+  .news-body h3,.news-body h4{margin:var(--space-4) 0 var(--space-1);font:400 17px/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-transform:none;color:var(--ink)}
   .news-body ul,.news-body ol{padding-left:1.3em}
   .news-body a{color:#0b4f9e;font-weight:700}
   .news-nav{align-items:center;flex-wrap:nowrap;justify-content:space-between;container-type:inline-size}
@@ -269,7 +269,7 @@
   }
   /* 404: the 0 is the logo ball (.logo-ball in main-menu.css), sized by the font size of .nf-code. */
   .notfound{text-align:center;color:var(--ink);padding:8px 0}
-  .notfound .nf-code{margin:0;font-family:"Luckiest Guy",Impact,sans-serif;font-size:72px;line-height:1.1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .notfound .nf-code{margin:0;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:72px;line-height:1.1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   /* Onboarding start: the menu logo (.logo in main-menu.css) in the card flow instead of at the menu corner. */
   .ob-brand{display:flex;justify-content:center;padding:12px 0 20px;font-size:clamp(40px,11vw,64px)}
   .ob-brand h1{margin:0;font:inherit;letter-spacing:inherit}
