@@ -1,6 +1,7 @@
 /** Opt-in marker for labels whose translation may be too long for their box (#1338): one-line labels capped by `max-width`, and labels
  *  clamped to a number of lines by `-webkit-line-clamp` (#1377). The value names the property to shrink: empty for `font-size`, or a custom
- *  property such as `--ctl-font` that the children read. `data-fit-min` raises the smallest size in px; below it the label keeps its
+ *  property such as `--ctl-font` that the children read. `data-fit-min` raises the smallest size, in px at a 16px root; like the default
+ *  floor it scales with the root font size (#1801), so a larger browser text size keeps fitted labels larger. Below it the label keeps its
  *  ellipsis. */
 export const TEXT_FIT_SELECTOR = '[data-fit]';
 const MIN_PX = 9, STEP_PX = 0.5;
@@ -9,7 +10,7 @@ const MIN_PX = 9, STEP_PX = 0.5;
  *  put 0.02 px of noise into `getBoundingClientRect` (WebKit), and `offsetWidth`/`scrollWidth` round to whole pixels. */
 const layoutWidth = (el: HTMLElement): number => parseFloat(getComputedStyle(el).width) || 0;
 
-/** Root font size in CSS px: the shared control tokens are rem (#1801). */
+/** Root font size in CSS px: the shared control tokens are rem and the floor scales with it (#1801). */
 const rootPx = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
 /** A computed length in CSS px. An unregistered custom property such as `--ctl-font` keeps its specified unit, so rem is resolved here. */
@@ -36,9 +37,10 @@ export function fitText(el: HTMLElement): void {
   // A clamped label keeps its width and hides the lines past the clamp, so the overflow shows in its height.
   const overflows = css.webkitLineClamp !== 'none' ? () => el.scrollHeight > el.clientHeight : () => naturalWidth(el) > box + 0.01;
   if (!overflows()) return;
-  const min = Number(el.dataset.fitMin) || MIN_PX;
+  const min = (Number(el.dataset.fitMin) || MIN_PX) * rootPx() / 16;
   let size = property === 'font-size' ? parseFloat(css.fontSize) : toPx(css.getPropertyValue(property));
-  if (!Number.isFinite(size)) return;
+  // A label whose own size does not follow the root can start at or below the scaled floor: it keeps its size and its ellipsis.
+  if (!Number.isFinite(size) || size <= min) return;
   do {
     size = Math.max(min, size - STEP_PX);
     el.style.setProperty(property, `${size}px`);
