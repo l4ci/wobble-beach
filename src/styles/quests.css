@@ -35,14 +35,24 @@
 @media(max-width:700px){
 .quest-line .quest-main{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;column-gap:8px;row-gap:3px;height:auto;min-height:2.25rem;padding:5px 0 7px}
 .quest-main .quest-ico{grid-area:1/1}
-/* A long name wraps to a second line and text-fit shrinks it to 12px if two lines are not enough; only then the ellipsis (#1377). */
-.quest-main .quest-name{grid-area:1/2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:break-word}
+/* A long name wraps to a second line and text-fit shrinks it to 12px if two lines are not enough; only then the ellipsis (#1377).
+   15px as rem (#1803): the fit floor follows the root font size, so a px name starts below a raised floor and cannot shrink at all. */
+.quest-main .quest-name{grid-area:1/2;font-size:.9375rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:break-word}
 .quest-main .quest-gold{grid-area:1/3}
 .quest-main .quest-help{grid-area:1/4}
 .quest-main .quest-prog{grid-area:2/2/3/5;width:auto;flex-direction:row;align-items:center;gap:8px}
 .quest-prog .quest-check,.quest-prog .quest-saving{position:static;order:1;flex:none}
 .quest-prog .quest-progress{order:2;flex:1 1 auto}
 .quest-prog .quest-count{order:3;min-width:3.4em;text-align:right}
+/* A line narrower than 14.5rem (a 320px phone's line is 15rem at a 16px root) means a raised browser text size: next to the larger gold
+   and help buttons the name would keep about 5rem. The gold moves under the help button, beside the progress, so the name keeps 8rem (#1803). */
+.quest-lines{container-type:inline-size}
+@container (width < 14.5rem){
+.quest-line .quest-main{grid-template-columns:24px minmax(0,1fr) auto}
+.quest-main .quest-help{grid-area:1/3;justify-self:end}
+.quest-main > :is(.quest-gold,.quest-claim){grid-area:2/3;justify-self:end}
+.quest-main .quest-prog{grid-area:2/2}
+}
 }
 .quest-footer .quest-reset-urgent{color:#b3261e;font-weight:600}
 
