@@ -191,9 +191,9 @@ function account4(): Obligation[] {
     ...same(XM, 'AdminView.accountsStatus', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'account list status', 'admin-accounts'),
     ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'admin status', 'admin-status'),
     // Leaderboard (#1334): every LeaderboardView status has a same-named state of the leaderboard case.
-    at(LB, 'screen:m-leaderboard', 'leaderboard screen', ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
+    at(LB, 'screen:m-leaderboard', 'leaderboard screen', ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'inactive', 'tie', 'long-name', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
     at(LB, 'control:button#lb-retry', 'retry button', ['error'], ['leaderboard']),
-    at(`${U}profile.ts`, 'control:button#pf-rank', 'header rank button', ['default', 'focus'], ['profile-rank']),
+    at(`${U}profile.ts`, 'control:button#pf-rank', 'header rank button', ['default', 'focus', 'inactive'], ['profile-rank', 'profile-rank-inactive']),
     ...same(XL, 'LeaderboardView.status', ['off', 'signin', 'loading', 'ready', 'error'], 'leaderboard status', 'leaderboard'),
     ...same('src/storage/replay-codec.ts', 'ReplayVerdict', ['ok', 'checksum', 'invalid'], 'replay verdict', 'replays-verdict'),
   ];

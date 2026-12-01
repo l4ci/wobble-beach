@@ -214,6 +214,8 @@ export const plScreens = {
   'screens.leaderboard.meHidden': 'Twój profil jest ukryty. Twoja ocena: {rating}',
   'screens.leaderboard.meNoEntry': 'Nie ma cię jeszcze w rankingu. Twoja ocena: {rating}',
   'screens.leaderboard.meUnrated': 'Zagraj Ranked, aby zdobyć ocenę.',
+  'screens.leaderboard.meInactive': 'Brak miejsca: brak pojedynku rankingowego od {days} dni. Zagraj pojedynek rankingowy, aby wrócić.',
+  'screens.leaderboard.activeHint': 'Ranking pokazuje tylko graczy z pojedynkiem rankingowym w ciągu ostatnich {days} dni.',
   'screens.leaderboard.provisional': 'Ocena tymczasowa',
   'screens.profile.rank': 'Miejsce #{rank}',
   'screens.stat.games': "Mecze",

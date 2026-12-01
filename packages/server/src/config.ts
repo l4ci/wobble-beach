@@ -208,3 +208,17 @@ export function loadPoolConfig(env: Readonly<Record<string, string | undefined>>
  */
 export interface MatchConfig { enabled: boolean; economyLive: boolean }
 export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>>): MatchConfig => ({ enabled: env.MATCH_VERIFY === '1', economyLive: env.ECONOMY_LIVE === '1' });
+
+/**
+ * The ranked board (#1699): `activeDays` (`LEADERBOARD_ACTIVE_DAYS`) is how long ago the last ranked duel may be for an account to
+ * be listed and ranked. The privacy pages name the default of 30; another value needs a text edit there.
+ */
+export interface LeaderboardConfig { activeDays: number }
+export const DEFAULT_LEADERBOARD_CONFIG: LeaderboardConfig = { activeDays: 30 };
+export function loadLeaderboardConfig(env: Readonly<Record<string, string | undefined>>): LeaderboardConfig {
+  const raw = env.LEADERBOARD_ACTIVE_DAYS;
+  if (raw === undefined || raw === '') return { ...DEFAULT_LEADERBOARD_CONFIG };
+  const n = Number(raw);
+  if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) throw new Error(`LEADERBOARD_ACTIVE_DAYS must be a positive integer, got "${raw}"`);
+  return { activeDays: n };
+}
