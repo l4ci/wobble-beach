@@ -301,8 +301,6 @@ wardrobe-colors composition
 wardrobe-dismiss composition
 wardrobe-foot-line composition
 wardrobe-footer-states composition
-wardrobe-in-season composition
-wardrobe-out-of-season composition
 wardrobe-owned composition
 wardrobe-present-in-season composition
 wardrobe-present-out-of-season composition

@@ -1,13 +1,13 @@
 import { icon } from '../components/icon';
 import type { EconomyPorts } from '../contracts/economy';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, paintItemThumbs, setPartsHtml, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
-import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, type Item, type ItemSlot } from '../../data/items';
-import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
+import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, type ItemSlot } from '../../data/items';
+import { colorLabel, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import type { CosmeticCategory } from '../../profile/categories';
 import type { InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
@@ -15,7 +15,6 @@ import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
 import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSetSections } from './inventory-model';
-import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
@@ -96,8 +95,6 @@ export interface InventoryHandle extends ScreenHandle { show(): void; readonly p
 export interface InventoryPorts {
   /** The server's numbers while its economy is live (#1346). */
   economy?: EconomyPorts;
-  /** Optional catalog context for canonical UI-library samples. */
-  catalog?: readonly Item[];
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'buyItem' | 'focusMenuFigure'>;
@@ -154,12 +151,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
    * Screen readers get the set name as the group name, then one line with each part and its state, then the button. */
   function setCardHtml(w: WardrobeSet): string {
     const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`;
-    const parts = w.parts.map(part => `<span class="shop-set-part inv-set-part${part.owned ? '' : ' missing'}" title="${esc(itemLabel(part.id))}">` +
-      `<canvas width="64" height="64" data-thumb="${esc(part.id)}"></canvas>${part.owned ? '<span class="shop-set-mark"></span>' : ''}</span>`).join('');
-    const spoken = [...w.parts.map(part => `${itemLabel(part.id)}: ${t(part.owned ? 'screens.shop.owned' : 'screens.shop.notOwned')}`),
+    const spoken = [...setPartsSpoken(w.parts),
       ...w.complete ? [t('screens.inv.setComplete')] : [], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
     return `<div class="inv-set${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}" role="group" aria-labelledby="${nameId}">` +
-      `<span class="shop-set-parts" aria-hidden="true">${parts}</span><b id="${nameId}" aria-hidden="true">${esc(name)}</b>` +
+      `${setPartsHtml(w.parts, 'missing')}<b id="${nameId}" aria-hidden="true">${esc(name)}</b>` +
       (w.complete ? `<small class="inv-set-done" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
       `<span class="sr-only">${esc(spoken)}</span>${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}` +
       `<button type="button" class="primary inv-set-wear" data-wear-set="${esc(w.id)}" data-part="set:${esc(w.id)}">${esc(t('screens.inv.wearSet'))}</button></div>`;
@@ -208,7 +203,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     }
     // The server's gold while its economy is live (#1346): the price check and the shown balance read the same number.
     const serverGold = ctx.economy?.shown(p.id)?.gold;
-    const view = inventoryView({ profile: p, stats: serverGold === undefined ? s.stats[p.id] : { ...s.stats[p.id], gold: serverGold }, category: cat, picked, preview, seasons: ctx.query.itemSeasons?.(), catalog: ctx.catalog }, inventoryLabels());
+    const view = inventoryView({ profile: p, stats: serverGold === undefined ? s.stats[p.id] : { ...s.stats[p.id], gold: serverGold }, category: cat, picked, preview }, inventoryLabels());
     $('inv-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? view.gold);
     legend.render();
     const { barTile, variants } = view;
@@ -216,7 +211,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     let barView: ItemBarView | null = null;
     const b = view.buyBar;
     if (!b.hidden && b.actionId && b.status) {
-      const foot = itemFootView({ id: b.actionId, status: b.status, action: b.action, price: b.price, season: b.season });
+      const foot = itemFootView({ id: b.actionId, status: b.status, action: b.action, price: b.price });
       // A buyable item while the server owns the economy: no connection, or a purchase in flight (#1346 slice 4).
       const button = b.action === 'buy' ? liveButton({ label: foot.label, disabled: b.disabled }, ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false) : { label: foot.label, disabled: b.disabled };
       barView = { strip: barTile && variants ? variantBarHtml(barTile, variants) : null, line: foot, button: { ...button, data: {} }, cancel: b.cancelVisible };
@@ -262,11 +257,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       el.style.setProperty('--inv-thumb', `${size}px`);
       el.style.setProperty('--inv-scale', String(size / 64));
     }
-    const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
-    for (const cv of $('inv-grid').querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
-      cv.width = cv.height = Math.round(cv.getBoundingClientRect().width * dpr);
-      const c = cv.getContext('2d'); if (c) drawItemThumb(c, cv.width, cv.dataset.thumb!, pal);
-    }
+    paintItemThumbs(grid, ctx.query.blobColor(0));
+    const dpr = Math.min(2, devicePixelRatio || 1);
     for (const img of grid.querySelectorAll<HTMLImageElement>('img[data-ball-thumb]')) {
       const ball = ballById(img.dataset.ballThumb ?? ''), size = roomy ? Math.round(img.getBoundingClientRect().width * dpr) : 64;
       if (ball && img.dataset.resolution !== String(size)) {

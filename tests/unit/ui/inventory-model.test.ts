@@ -95,45 +95,13 @@ describe('inventoryPreviewSkin', () => {
   });
 });
 
-it('disables a seasonal preview purchase out of season and keeps owned variants available', () => {
-  const item = itemById('cap:gelb')!, previous = item.season;
-  item.season = 'winter';
-  try {
-    expect(view({ picked: 'cap', preview: item.id, seasons: [] }).buyBar).toMatchObject({
-      disabled: true, season: 'winter', status: { kind: 'season', season: 'winter' },
-    });
-    expect(view({ picked: 'cap', preview: item.id, seasons: ['winter'] }).buyBar).toMatchObject({
-      disabled: false, season: 'winter', status: { kind: 'buyable' },
-    });
-    const p = profile(); p.inventory.push(item.id); p.skin.parts = [item.id];
-    expect(view({ profile: p, picked: 'cap', seasons: [] }).tiles.find(t => t.part === 'cap')).toMatchObject({ owned: true, worn: true });
-  } finally {
-    if (previous === undefined) delete item.season; else item.season = previous;
-  }
-});
-
-it('uses sample seasonal metadata without mutating the shipped catalog and clears it after preview', () => {
-  const item = itemById('cap')!;
-  const catalog = [{ ...item, season: 'winter' as const }];
-  const input = { picked: 'cap', preview: 'cap', catalog };
-  expect(view({ ...input, seasons: ['winter'] }).buyBar).toMatchObject({ season: 'winter', disabled: false });
-  expect(view({ ...input, seasons: [] }).buyBar).toMatchObject({ season: 'winter', disabled: true, status: { kind: 'season' } });
-  expect(view({ ...input, preview: null }).buyBar).toMatchObject({ season: undefined, hidden: false });
-  expect(item.season).toBeUndefined();
-});
-
-it('retains winter metadata for the Snowman colour preview and clears the label once owned', () => {
-  const input = { category: 'color' as const, picked: 'Schneemann', preview: 'color:Schneemann' };
-  expect(view({ ...input, seasons: ['winter'] }).buyBar).toMatchObject({
-    season: 'winter', price: 230, disabled: false, status: { kind: 'buyable' },
-  });
-  expect(view({ ...input, seasons: [] }).buyBar).toMatchObject({
-    season: 'winter', disabled: true, status: { kind: 'season', season: 'winter' },
-  });
-  const p = profile(); p.inventory.push('color:Schneemann');
-  expect(view({ ...input, profile: p, seasons: [] }).buyBar).toMatchObject({
-    season: undefined, action: 'equip', disabled: false, status: { kind: 'owned' },
-  });
+// #1764: the buy bar reads the same item records as the tile list, so a fixture catalog cannot make a state the game never shows.
+it('reads a previewed item from the records the tiles list, never from a passed-in catalog', () => {
+  const sample = [{ ...itemById('cap')!, season: 'winter' as const }];
+  const v = inventoryView({ ...facts({ picked: 'cap', preview: 'cap' }), seasons: [], catalog: sample } as InventoryFacts, labels);
+  expect(v.tiles.some(t => t.part === 'cap')).toBe(true);
+  expect(v.buyBar.status).toEqual({ kind: 'buyable' });
+  expect(v.buyBar).not.toHaveProperty('season');
 });
 
 describe('wardrobeSets (#1282)', () => {

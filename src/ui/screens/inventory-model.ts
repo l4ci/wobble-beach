@@ -119,17 +119,16 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const tiles = tilesFor(category, { ...p, skin }, labels);
   const barTile = picked ? tiles.find(tile => tile.part === picked) : undefined;
   const bar = buyBarFor(preview, barTile);
-  const raw = bar.actionId && stats ? buyStatus(p, stats, bar.actionId, f.seasons, f.catalog) : null;
+  // No calendar here (#1764): the tiles hide every unowned seasonal item, so nothing previewed is out of season.
+  const raw = bar.actionId && stats ? buyStatus(p, stats, bar.actionId) : null;
   const status: BuyStatus | null = raw && bar.actionId && owns(p, bar.actionId) ? { kind: 'owned' } : raw;
   const action = footAction(status, !!bar.actionId && wearsSaved(p, bar.actionId));
-  const trialItem = preview ? f.catalog?.find(item => item.id === preview) ?? cosmeticById(preview) : undefined;
-  const season = preview && !p.inventory.includes(preview) && trialItem && 'season' in trialItem ? trialItem.season : undefined;
   return {
     gold: stats?.gold ?? 0, tiles,
     none: category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: wornIn(skin, category) === null },
     barTile, variants: barTile ? variantBarFor(barTile) : null,
     buyBar: {
-      ...bar, season, status, action,
+      ...bar, status, action,
       disabled: action === 'equipped' || action === 'blocked' || action === 'buy' && !preview && !!bar.actionId && !owns(p, bar.actionId),
       price: status && bar.actionId ? cosmeticById(bar.actionId)!.price : 0, cancelVisible: !!preview,
     },
