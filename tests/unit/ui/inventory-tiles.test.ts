@@ -178,7 +178,7 @@ describe('tilesFor', () => {
       'firehelmet',
       'headmirror',
       'kabuto',
-      'mummywrap',
+      // 'mummywrap' is a Halloween part (#1735): out of season and not owned, it has no tile.
       'aviatorcap',
       'laurelwreath',
       'beeantennae',

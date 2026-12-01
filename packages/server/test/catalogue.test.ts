@@ -6,7 +6,7 @@ import { CATALOGUE_VERSION, ITEMS, FREE_ITEMS, COLOR_ITEMS, cosmeticById } from 
 import { BALL_ITEMS } from '../../../src/data/balls';
 import { buySet, saleCatalogue } from '../../../src/profile/shop';
 import type { Profile, ProfileStats } from '../../../src/config/types';
-import { catalogueItem, quote, quoteSet, setOfItem, splitSetPrice } from '../src/catalogue';
+import { catalogueItem, quote, quoteSet, seasonsAt, setOfItem, splitSetPrice } from '../src/catalogue';
 
 // AC-4 (#1344): the server's catalogue is the client's, item for item and price for price, at the current version.
 const sold = new Set(saleCatalogue().map(i => i.id));
@@ -20,21 +20,28 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the entry eye at version 11 (the #1730 Ice cream seller set, after the animal sets of version 10) and refuses a version-10 quote', () => {
-    expect(CATALOGUE_VERSION).toBe(11);
-    expect(quote('roundeyes:blau', 11)).toEqual({ kind: 'ok', price: 20, season: undefined });
-    expect(quote('roundeyes:blau', 10)).toEqual({ kind: 'stale', version: 11 });
-    expect(quoteSet('knight', [], 10)).toEqual({ kind: 'stale', version: 11 });
-    // A client still on version 10 has no Ice cream seller card and no seller items; a quote from version 10 is refused, not booked.
-    expect(quote('sellerhat', 10)).toEqual({ kind: 'stale', version: 11 });
-    expect(quoteSet('icecream', [], 10)).toEqual({ kind: 'stale', version: 11 });
-    expect(quoteSet('icecream', [], 11)).toMatchObject({ kind: 'ok', missing: ['sellerhat', 'stripedapron', 'icecreamcone'], seasons: [] });
-    expect(quote('frogbody', 11)).toEqual({ kind: 'ok', price: 240, season: undefined });
-    expect(quoteSet('frog', [], 11)).toMatchObject({ kind: 'ok', missing: ['froghood', 'frogbody'], seasons: [] });
-    expect(quoteSet('surfer', [], 11)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
-    expect(quoteSet('sandcastle', [], 11)).toMatchObject({ kind: 'ok', missing: ['sandcastlehat', 'bucketspadebelt'], seasons: [] });
-    expect(quoteSet('seagull', [], 11)).toMatchObject({ kind: 'ok', missing: ['seagullhood', 'seagullbody'], seasons: [] });
-    expect(quoteSet('shark', [], 11)).toMatchObject({ kind: 'ok', missing: ['sharkhood', 'sharkbody'], seasons: [] });
+  it('quotes the Mummy and Vampire parts as Halloween at version 12 (#1735) and refuses a version-11 quote', () => {
+    expect(CATALOGUE_VERSION).toBe(12);
+    // A client still on version 11 sells Mummy and Vampire all year; its quote is refused, not booked out of season.
+    expect(quote('fangs', 11)).toEqual({ kind: 'stale', version: 12 });
+    expect(quoteSet('vampire', [], 11)).toEqual({ kind: 'stale', version: 12 });
+    for (const id of ['mummywrap', 'mummybody', 'vampirecape', 'vampirecape:rot', 'fangs', 'fangs:grau']) expect(quote(id, 12), id).toMatchObject({ kind: 'ok', season: 'halloween' });
+    expect(quoteSet('mummy', [], 12)).toMatchObject({ kind: 'ok', missing: ['mummywrap', 'mummybody'], seasons: ['halloween'] });
+    expect(quoteSet('vampire', [], 12)).toMatchObject({ kind: 'ok', missing: ['vampirecape', 'fangs'], seasons: ['halloween'] });
+    // The sets of versions 10 and 11 stay permanent.
+    expect(quote('roundeyes:blau', 12)).toEqual({ kind: 'ok', price: 20, season: undefined });
+    expect(quoteSet('icecream', [], 12)).toMatchObject({ kind: 'ok', missing: ['sellerhat', 'stripedapron', 'icecreamcone'], seasons: [] });
+    expect(quote('frogbody', 12)).toEqual({ kind: 'ok', price: 240, season: undefined });
+    expect(quoteSet('surfer', [], 12)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
+  });
+
+  it('puts Halloween on sale from October 18 to 31 in server time, with the time-zone span at the edges (#1735)', () => {
+    const noonUtc = (m: number, d: number) => Date.UTC(2026, m - 1, d, 12);
+    expect(seasonsAt(noonUtc(10, 16))).not.toContain('halloween');
+    expect(seasonsAt(noonUtc(10, 18))).toContain('halloween');
+    expect(seasonsAt(noonUtc(10, 31))).toContain('halloween');
+    expect(seasonsAt(noonUtc(11, 2))).not.toContain('halloween');
+    expect(seasonsAt(noonUtc(12, 13))).toEqual(expect.arrayContaining(['christmas', 'winter']));
   });
 
   it('quotes nothing the shop does not sell: free items, level rewards, unknown ids', () => {
