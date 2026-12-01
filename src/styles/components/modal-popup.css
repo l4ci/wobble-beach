@@ -2,4 +2,7 @@
    controls. It covers its screen; a screen that scrolls or does not fill the viewport fixes it there instead. */
 .modal-pop{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:calc(72px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:rgba(var(--overlay-rgb),var(--overlay-alpha));animation:panel-fade var(--motion-panel) ease backwards}
 .modal-pop[hidden]{display:none}
+/* SPIKE #1794: the popup is a native <dialog> in the top layer; drop the UA dialog box and backdrop, the element is the dim. */
+dialog.modal-pop{position:fixed;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;color:inherit}
+dialog.modal-pop::backdrop{background:transparent}
 @media (prefers-reduced-motion:reduce){.modal-pop{animation:none}}

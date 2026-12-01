@@ -42,13 +42,13 @@ const HTML = `<div id="m-tour" class="cv" hidden>
     <div class="slots" id="t-players"></div>
     <div class="actions"><button class="btn primary big" id="t-start"></button></div>
     ${closeButton('t-back', 'menu.back')}
-    <div class="modal-pop rules-pop" id="t-rules-pop" role="dialog" aria-modal="true" aria-labelledby="t-rules-pop-title" hidden>
+    <dialog class="modal-pop rules-pop" id="t-rules-pop" role="dialog" aria-modal="true" aria-labelledby="t-rules-pop-title" hidden>
       <section class="board narrow">
         <div class="ptitle"><h1 id="t-rules-pop-title" data-i18n="menu.setup.rules"></h1></div>
         <div class="board-body"><div class="sect">${customRuleRowsHtml('tcu-', '')}</div></div>
         ${closeButton('t-rules-close', 'screens.common.close')}
       </section>
-    </div>
+    </dialog>
   </div>`;
 
 export const TOURNAMENT_SETUP_DEF: ScreenDef = { id: 'm-tour', group: 'menu', primary: 't-start' };
@@ -103,7 +103,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     renderTourSetup();
   }
   // The rules popup (#1667) over the whole setup.
-  const pop = $('t-rules-pop');
+  const pop = $<HTMLDialogElement>('t-rules-pop');
   const rules = mountModalPopup({ pop, host: el, opener: $('t-rules-edit'), closeButton: $('t-rules-close') });
   $('t-rules-edit').addEventListener('click', () => { rules.open(); });
   /** The focused rule control, so a redraw after a pick keeps the keyboard on it. */

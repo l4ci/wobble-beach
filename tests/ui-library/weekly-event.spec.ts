@@ -163,7 +163,7 @@ test('weekly event popup closes with its control, Escape and a tap outside, and 
   await expect(toggle).toBeFocused();
   // The screen behind is inert while the popup is open; Tab circles inside the popup.
   await toggle.click();
-  await expect(frame.locator('#m-sub > .cards')).toHaveJSProperty('inert', true);
+  expect(await pop.evaluate(el => el.matches(':modal'))).toBe(true);
   const ids: string[] = [];
   for (let i = 0; i < 12; i++) { await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab'); ids.push(await frame.locator('*:focus').evaluate(el => !!el.closest('#weekly-event-details') ? 'in' : 'out')); }
   expect(ids.every(id => id === 'in')).toBe(true);

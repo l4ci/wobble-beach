@@ -11,7 +11,7 @@ async function expectClosedToOpener(page: Page, how: string): Promise<void> {
   await expect(page.locator('#popup'), how).toBeHidden();
   await expect(page.locator('#popup-opener'), how).toBeFocused();
   await expect(page.locator('#popup-opener'), how).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('#popup-behind'), how).toHaveJSProperty('inert', false);
+  expect(await page.locator('#popup').evaluate(el => el.matches(':modal')), how).toBe(false);
 }
 
 test('close button, backdrop tap, Escape and Back each close the popup and give the focus back', async ({ page }) => {
@@ -24,7 +24,7 @@ test('close button, backdrop tap, Escape and Back each close the popup and give 
   ];
   for (const [how, closeIt] of closers) {
     if (await page.locator('#popup').isHidden()) await page.locator('#popup-opener').click();
-    await expect(page.locator('#popup-behind'), how).toHaveJSProperty('inert', true);
+    expect(await page.locator('#popup').evaluate(el => el.matches(':modal')), how).toBe(true);
     await closeIt();
     await expectClosedToOpener(page, how);
   }

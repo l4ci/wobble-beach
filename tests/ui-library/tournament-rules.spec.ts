@@ -50,8 +50,9 @@ test('the popup traps focus, closes on Escape and the X, and returns focus to th
   await expect(page.locator('#t-rules-close')).toBeFocused();
   // Everything else on the setup is inert while the popup is open.
   // Everything behind it, Start tournament included, sits in an inert subtree.
-  expect(await page.locator('#m-tour > :not(#t-rules-pop)').evaluateAll(els => els.every(el => (el as HTMLElement).inert))).toBe(true);
-  expect(await page.locator('#t-start').evaluate(el => el.closest('[inert]') !== null)).toBe(true);
+  // SPIKE #1794: the native modal makes the page inert without the property; Start tournament takes no focus.
+  expect(await dialog.evaluate(el => el.matches(':modal'))).toBe(true);
+  expect(await page.locator('#t-start').evaluate(el => { (el as HTMLElement).focus(); return document.activeElement === el; })).toBe(false);
   // Tab cycles inside the popup in both directions.
   const inside = () => page.evaluate(() => document.getElementById('t-rules-pop')!.contains(document.activeElement));
   for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); expect(await inside(), `Tab ${i + 1} stays inside`).toBe(true); }
@@ -68,7 +69,7 @@ test('the popup traps focus, closes on Escape and the X, and returns focus to th
   await expect(dialog).toBeHidden();
   await expect(edit).toBeFocused();
   await expect(edit).toHaveAttribute('aria-expanded', 'false');
-  expect(await page.locator('#m-tour > *').evaluateAll(els => els.some(el => (el as HTMLElement).inert))).toBe(false);
+  expect(await dialog.evaluate(el => el.matches(':modal'))).toBe(false);
   // The X closes it as well.
   await edit.click();
   await page.locator('#t-rules-close').click();
