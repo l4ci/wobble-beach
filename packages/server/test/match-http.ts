@@ -27,10 +27,10 @@ export const resultUrl = (id: string): string => routePath(ROUTES.matchResult.pa
 export const DECLARED = { loadout: { skin: 'plain', parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
 /** The join request of seat 1. */
 export const joinBody = (over: Record<string, unknown> = {}) => ({ version: CANONICAL_VERSION, declared: DECLARED, ...over });
-/** The ticket request a client would send for a recorded fixture: its rules, level, initial frame and declared claim. */
+/** The ticket request a client would send for a recorded fixture: its rules, level, personality, initial frame and declared claim. */
 export const request = (fx: ConformanceFixture) => ({
   version: CANONICAL_VERSION, declared: DECLARED, mode: fx.rules.mode, rules: { mode: fx.rules.mode, custom: fx.rules.custom, turbo: fx.rules.turbo, setsMode: fx.rules.setsMode },
-  ...(fx.rules.level === undefined ? {} : { level: fx.rules.level }), ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }),
+  ...(fx.rules.level === undefined ? {} : { level: fx.rules.level }), ...(fx.rules.personality ? { personality: fx.rules.personality } : {}), ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }),
 });
 /**
  * Wall time an honest client needs for the recorded match plus a second (#1497): a local log is bounded by the time since its ticket

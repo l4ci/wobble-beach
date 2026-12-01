@@ -6,7 +6,7 @@ import { seededRng, type Rng } from './rng';
 import type { InputFrame, MatchConfig, MatchState, Side } from './types';
 
 /** `personality`: the bot personality per side (#1724); a replay or ticket from before it has none and plays `classic`, never a random one. */
-export interface ReplayRules extends R.RuleInputs { level?: number; ballR?: number; maxTouches?: number; personality?: readonly [BotPersonalityId, BotPersonalityId] }
+export interface ReplayRules extends R.RuleInputs { level?: number; ballR?: number; maxTouches?: number; personality?: [BotPersonalityId, BotPersonalityId] }
 
 /** A match as data: everything `replayMatch` needs to reproduce it bit for bit. */
 export interface InputLog {

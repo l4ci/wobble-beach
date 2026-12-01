@@ -15,14 +15,16 @@ export interface BotPersonality {
   planOff: PlanTuple;
   /** Home spot shift (px) towards the net; negative stands further back. */
   homeShift: number;
-  /** Factors on the level's reaction interval, aim noise, jump chance and run speed. */
-  reactK: number; errK: number; jumpK: number; speedK: number;
+  /** Factors on the level's reaction interval, aim noise, attack-jump chance and run speed. */
+  reactK: number; errK: number; jumpPK: number; speedK: number;
+  /** Behaviour switch: on the lob plan, aim at a jump contact and always jump at a fixed time before the ball arrives (no random draw), so the rising wobble sends the ball up high. */
+  lobJump: boolean;
 }
 
 export const BOT_PERSONALITIES: Readonly<Record<BotPersonalityId, BotPersonality>> = {
-  classic: { planWeights: [3, 1, 1], planOff: [22, 9, 36], homeShift: 0, reactK: 1, errK: 1, jumpK: 1, speedK: 1 },
-  // Plays high balls from deep in its court: mostly lobs, taken close under the ball.
-  lobber: { planWeights: [1, 4, 0], planOff: [22, 4, 36], homeShift: -40, reactK: 1, errK: 1, jumpK: 1, speedK: 1 },
+  classic: { planWeights: [3, 1, 1], planOff: [22, 9, 36], homeShift: 0, reactK: 1, errK: 1, jumpPK: 1, speedK: 1, lobJump: false },
+  // Mostly high, careful lobs from a timed jump; slow to react and to run, so a quick flat ball catches it out.
+  lobber: { planWeights: [1, 4, 0], planOff: [22, 12, 36], homeShift: 0, reactK: 2, errK: 0.75, jumpPK: 1, speedK: 0.8, lobJump: true },
 };
 
 /** Whether `v` names a known personality. */

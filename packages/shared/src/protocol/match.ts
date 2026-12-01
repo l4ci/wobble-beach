@@ -30,8 +30,13 @@ export const MATCH_MAX_INITIAL_FRAME = 2 ** 31 - 1 - MATCH_LOG_TICKS;
 export interface MatchCustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number; net: number; bounce: number; blob: number; golden: boolean; time: number; catchup: boolean; speedup: boolean; jump: number }
 /** Rules a ticket request names (no `level`, no ball or touch overrides). */
 export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5 }
-/** Rules as the server stores and the verifier replays them. */
-export interface MatchStoredRules extends MatchRequestRules { level: number }
+/**
+ * A bot personality (#1724), as the client's `BotPersonalityId` (`src/config/bot-personality.ts`): the wire contract cannot import
+ * the client. The shape guards accept any short id; the ticket route refuses an id the canonical boundary does not know.
+ */
+export type MatchBotPersonality = 'classic' | 'lobber';
+/** Rules as the server stores and the verifier replays them. `personality` per side; absent (tickets from before #1724, online) plays `classic`. */
+export interface MatchStoredRules extends MatchRequestRules { level: number; personality?: [MatchBotPersonality, MatchBotPersonality] }
 
 /**
  * What a seat claims at match start (design note: "owned loadout and quest-period IDs"), fixed before the outcome is known.
@@ -57,6 +62,8 @@ export interface MatchTicketRequest {
   mode: MatchTicketMode;
   rules: MatchRequestRules;
   level?: number;
+  /** The bot personality per side (#1724), concrete (a random choice is resolved before the request); absent = `classic`. Ignored online. */
+  personality?: [MatchBotPersonality, MatchBotPersonality];
   initialFrame?: number;
   /** Must name a live profile of the account's synced collection, else `400 unknown-profile`. */
   profileId?: string;
@@ -213,11 +220,14 @@ const isCustom = (v: unknown): v is MatchCustomRules =>
 const isRequestRules = (v: unknown, mode: MatchTicketMode): v is MatchRequestRules =>
   isObj(v) && v.mode === mode && isCustom(v.custom) && typeof v.turbo === 'boolean' && (v.setsMode === 1 || v.setsMode === 3 || v.setsMode === 5);
 
+const isPersonalityPair = (v: unknown): v is [MatchBotPersonality, MatchBotPersonality] =>
+  Array.isArray(v) && v.length === 2 && v.every(p => typeof p === 'string' && p.length > 0 && p.length <= 32);
+
 /** An event names only its schedule identity in a request; the server holds the rules and bounds (#1586). */
 const EVENT_KEYS = ['kind', 'catalogVersion', 'weekId', 'eventId'] as const;
 export const isMatchTicketRequest = (v: unknown): v is MatchTicketRequest =>
   isObj(v) && isVersion(v.version) && isMode(v.mode) && isRequestRules(v.rules, v.mode) && isMatchDeclared(v.declared)
-  && (v.level === undefined || isInt(v.level, 0, 1000))
+  && (v.level === undefined || isInt(v.level, 0, 1000)) && (v.personality === undefined || isPersonalityPair(v.personality))
   && (v.initialFrame === undefined || isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME))
   && (v.profileId === undefined || isProfileId(v.profileId)) && localSidesOk(v)
   && (v.mode === 'tournament' ? isBracketId(v.bracketId) : v.bracketId === undefined)
@@ -241,7 +251,7 @@ export const isMatchJoinRequest = (v: unknown): v is MatchJoinRequest =>
 export const isMatchSubmission = (v: unknown): v is MatchSubmission =>
   isObj(v) && isInt(v.length, 1, MATCH_LOG_TICKS) && typeof v.body === 'string' && isInt(v.checksum, 0, 2 ** 32 - 1);
 
-const isStoredRules = (v: unknown): v is MatchStoredRules => isObj(v) && isMode(v.mode) && isRequestRules(v, v.mode) && isInt(v.level, 0, 1000);
+const isStoredRules = (v: unknown): v is MatchStoredRules => isObj(v) && isMode(v.mode) && isRequestRules(v, v.mode) && isInt(v.level, 0, 1000) && (v.personality === undefined || isPersonalityPair(v.personality));
 
 export const isMatchTicket = (v: unknown): v is MatchTicket =>
   isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && isInt(v.seed, 0, 2 ** 31 - 1)

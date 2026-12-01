@@ -32,6 +32,7 @@ const RECIPES: { name: string; note: string; seed: number; initialFrame?: number
   { name: 'bot-jump-power', note: 'bot match with the moon jump (#1698): the bot times its jumps for the higher reach', seed: 59, rules: rules({ mode: 'bot', level: 1, custom: { ...custom, on: true, points: 10, jump: 1.25 } }), drivers: [2, null], opening: [{ gold: 0, xp: 0 }, null] },
   { name: 'bot-initial-frame', note: 'bot match starting at scene frame 12345: a local rematch keeps the scene clock', seed: 17, initialFrame: 12345, rules: rules({ mode: 'bot', level: 1 }), drivers: [2, null], opening: [{ gold: 0, xp: 0 }, null] },
   { name: 'bot-milestone-item', note: 'a win whose XP crosses level 5 (1600 XP) and grants its milestone item once', seed: 11, rules: rules({ mode: 'bot', level: 2 }), drivers: [2, null], opening: [{ gold: 0, xp: 1560, rewardLevel: 4, inventory: ['bumps'] }, null] },
+  { name: 'bot-lobber', note: 'bot match against the lobber personality (#1724): the ticket and the re-simulation carry the personality', seed: 53, rules: rules({ mode: 'bot', level: 1, personality: ['classic', 'lobber'] }), drivers: [2, null], opening: [{ gold: 0, xp: 0 }, null] },
 ];
 
 function record(r: typeof RECIPES[number]): ConformanceFixture {

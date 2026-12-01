@@ -6,18 +6,21 @@ import { difficultyOf, opp } from './side';
 import type { BotPlan, BotState, Control, MatchConfig, MatchState, Side } from './types';
 
 /** The numbers side `idx`'s bot plays with: its level's difficulty under its personality (#1724). `classic` returns the level's own numbers. */
-export interface BotProfile { react: number; err: number; jumpP: number; speed: number; planWeights: PlanTuple; planOff: PlanTuple; home: number }
+export interface BotProfile { react: number; err: number; jumpP: number; speed: number; planWeights: PlanTuple; planOff: PlanTuple; home: number; lobJump: boolean }
 
 export function botProfileOf(cfg: MatchConfig, idx: Side): BotProfile {
   const d = difficultyOf(cfg), p = BOT_PERSONALITIES[cfg.personality[idx]];
   if (!p) throw new Error(`Unknown bot personality ${cfg.personality[idx]}`);
   return {
-    react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * p.errK, jumpP: d.jumpP * p.jumpK, speed: d.speed * p.speedK,
-    planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : 620 - p.homeShift,
+    react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * p.errK, jumpP: d.jumpP * p.jumpPK, speed: d.speed * p.speedK,
+    planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : 620 - p.homeShift, lobJump: p.lobJump,
   };
 }
 
 const PLAN_INDEX: Record<BotPlan, 0 | 1 | 2> = { flat: 0, lob: 1, wall: 2 };
+/** Lob jump (#1724): the ball is predicted this much higher (px), and the jump starts while the ball is this far above the wobble's top (px). */
+const LOB_LIFT = 80;
+const LOB_JUMP = [100, 170] as const;
 
 /** Schlagplan pro Ballwechsel (Abstand zum Ball bestimmt den Winkel). One draw; with classic's weights 3:1:1 the same split as `floor(r * 5)` over flat, flat, flat, lob, wall. */
 export function pickPlan(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): void {
@@ -47,6 +50,7 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   const sg = idx === 0 ? -1 : 1;              // Seite: -1 = links, +1 = rechts
   const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
   const afterPoint = m.phase === 'point' || m.phase === 'setend';
+  const lobJump = d.lobJump && bt.plan === 'lob';
   if (m.phase !== 'play' && m.phase !== 'serve' && !afterPoint) return ctl;
   const home = d.home;
   const mood = afterPoint ? (m.server === idx ? CHEER : SULK) : bt.waiting ? WAIT : null;
@@ -62,7 +66,9 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
 
   const onMySide = (x: number) => sg > 0 ? x > NET_X : x < NET_X;
   if (!afterPoint && (m.frame + idx * 3) % d.react === 0) {
-    const p = predict(m, cfg, GROUND - BLOB_UP_Y * k - BLOB_R_UP * k - BALL_R + 10);
+    // A lob jump meets the ball higher up: aim the stand-off at the ball where it will be at that height
+    const lift = lobJump ? LOB_LIFT * cfg.jumpK : 0;
+    const p = predict(m, cfg, GROUND - BLOB_UP_Y * k - BLOB_R_UP * k - BALL_R + 10 - lift);
     const comingToMe = (sg > 0 ? p.x > NET_X + 20 : p.x < NET_X - 20) || (onMySide(ball.x) && ball.vx * sg <= 0 && onMySide(p.x));
     bt.waiting = !comingToMe;
     if (comingToMe) {
@@ -80,7 +86,10 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   // Springen, wenn der Ball in Reichweite von oben kommt; die Reichweite folgt der Sprungkraft (#1698)
   const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y * k);
   if (hop && b.onGround && bt.hitCd <= 0) ctl.jump = true;
-  if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * cfg.jumpK && b.onGround) {
+  if (lobJump) {
+    // Lob jump: no random draw; jump once the ball is in a fixed band above, so the contact comes while the wobble still rises
+    if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -LOB_JUMP[0] * k && by > -LOB_JUMP[1] * cfg.jumpK && b.onGround && bt.hitCd <= 0) { ctl.jump = true; bt.hitCd = 25; }
+  } else if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * cfg.jumpK && b.onGround) {
     const jp = d.jumpP * Math.max(0.7, Math.min(1.15, 1 - 0.03 * (m.score[idx] - m.score[opp(idx)])));
     if (bt.hitCd <= 0 && rng.next() < jp) { ctl.jump = true; bt.hitCd = 25; }
   }
