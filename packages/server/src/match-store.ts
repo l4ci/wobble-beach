@@ -1,3 +1,4 @@
+import { weekendBonusAt } from '@wobble/shared';
 import type { AccountCollection, EventPlaylist, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
@@ -173,6 +174,7 @@ export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
 const digestOf = (t: StoredTicket, seat: 0 | 1): Buffer | null => (seat === 0 ? t.digest0 : t.digest1);
 /** What a seat reads of its ticket. */
 export const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
+  weekendFactor: weekendBonusAt(t.issuedAt).factor,
   id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
   // The seat's own claim exactly as stored at issue/join (a repeat never changes it).
   declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,

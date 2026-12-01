@@ -1,3 +1,4 @@
+import { weekendBonusAt } from '@wobble/shared';
 import { createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
@@ -133,6 +134,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
   const botRng = createFxRng(h.debug.botSeed);
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
+    weekendFactor: () => weekendBonusAt(Date.now()).factor,
     rng: mathRng, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),

@@ -1,6 +1,8 @@
 import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 export const itScreens = {
+  'screens.weekend.title': 'Bonus del fine settimana',
+  'screens.weekend.rewards': '×{factor} XP + oro',
   "screens.fullscreen.homeHint": "Aggiungi questa pagina alla schermata Home per giocare senza le barre del browser.",
   "screens.settings.fullscreen": "Schermo intero",
   "screens.fullscreen.title": "Giocare a schermo intero?",

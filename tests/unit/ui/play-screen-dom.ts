@@ -104,9 +104,9 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
   const ctx = {
     session: { mode: 'bot', tour: { players: [] } }, query: { online }, router, deviceEnv: () => env,
-    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach }, openLeaderboard },
+    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) }, openLeaderboard },
     screens: { matchSetup: { render: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: vi.fn(), open } },
-    ...(opts.weeklyEvent ? { weeklyEvent: {} } : {}),
+    ...(opts.weeklyEvent ? { weeklyEvent: { now: () => Date.UTC(2026, 10, 12, 12) } } : {}),
     ...(account ? { account: { ready: opts.ready ?? true, view: account, open: signIn } } : {}),
   } as unknown as UiContext;
   const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);

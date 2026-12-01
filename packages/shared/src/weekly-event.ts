@@ -156,3 +156,19 @@ export function isWeeklyEventDescriptor(value: unknown): value is WeeklyEventDes
     || value.endsAt !== canonical.endsAt || value.offlineBotAvailable !== true || !isObj(value.rules)) return false;
   return Object.entries(canonical.rules).every(([key, expected]) => (value.rules as Record<string, unknown>)[key] === expected);
 }
+
+/** UTC weekday numbers (Sunday = 0), shared by the notice and both settlement paths. */
+export const WEEKEND_BONUS_DAYS: readonly number[] = Object.freeze([6, 0]);
+export const WEEKEND_BONUS_FACTOR = 2;
+const DAY_MS = WEEK_MS / 7;
+
+/** A pure UTC schedule. Active intervals include Saturday 00:00 and exclude Monday 00:00. */
+export function weekendBonusAt(nowMs: number): { factor: number; endsAt: number | null } {
+  if (!Number.isFinite(nowMs) || !Number.isFinite(new Date(nowMs).getTime())) throw new RangeError('Invalid weekend bonus timestamp');
+  const day = Math.floor(nowMs / DAY_MS);
+  const weekday = ((day + 4) % 7 + 7) % 7;
+  if (!WEEKEND_BONUS_DAYS.includes(weekday)) return { factor: 1, endsAt: null };
+  let end = day + 1;
+  while (WEEKEND_BONUS_DAYS.includes(((end + 4) % 7 + 7) % 7)) end++;
+  return { factor: WEEKEND_BONUS_FACTOR, endsAt: end * DAY_MS };
+}

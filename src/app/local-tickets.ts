@@ -177,7 +177,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     wasOffline = false;
     const t = got.ticket;
     if (got.kind === 'issued') {
-      spare = { grant: { id: t.id, seed: t.seed, initialFrame: t.initialFrame }, req, at: deps.now(), account, declared: claimOf(req, d0, d1), expiresAt: t.expiresAt };
+      spare = { grant: { id: t.id, seed: t.seed, initialFrame: t.initialFrame, weekendFactor: t.weekendFactor ?? 1 }, req, at: deps.now(), account, declared: claimOf(req, d0, d1), expiresAt: t.expiresAt };
     } else log.warn(`match ticket ${t.id}: differs from the match, not used`);
   }
   function fetchNext(req: LocalTicketRequest): void {

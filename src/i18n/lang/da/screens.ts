@@ -2,6 +2,8 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const daScreens = {
+  'screens.weekend.title': 'Weekendbonus',
+  'screens.weekend.rewards': '×{factor} XP + guld',
   "screens.fullscreen.homeHint": "Føj denne side til din hjemmeskærm for at spille uden browserens værktøjslinjer.",
   "screens.settings.fullscreen": "Fuld skærm",
   "screens.fullscreen.title": "Spil i fuld skærm?",

@@ -2,6 +2,8 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const trScreens = {
+  'screens.weekend.title': 'Hafta sonu bonusu',
+  'screens.weekend.rewards': '×{factor} XP + altın',
   "screens.fullscreen.homeHint": "Tarayıcı çubukları olmadan oynamak için bu sayfayı ana ekranına ekle.",
   "screens.settings.fullscreen": "Tam ekran",
   "screens.fullscreen.title": "Tam ekranda oyna?",

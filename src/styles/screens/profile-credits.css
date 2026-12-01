@@ -217,6 +217,9 @@
   /* The wardrobe places the bar at the sheet's bottom edge, across its full width. */
   .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding-inline:var(--inv-pad)}
 
+  /* Whole pixels at any grid height (#1762); the values come from app/card-snap.ts. */
+  #menu:has(#m-shop:not([hidden])) .cardwrap{left:var(--card-snap-x,0px);top:var(--card-snap-y,0px)}
+
   /* Overlay header (#1238): gold at the ribbon's left, "Rarity ?" at its right, clear of the close X. */
   #m-shop > .ov-head{position:absolute;top:calc(var(--ctl-h) / -2);left:var(--space-4);right:calc(var(--ctl-h) + 16px);z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
   .ov-head > *{pointer-events:auto}
