@@ -1,12 +1,12 @@
 import { icon } from '../components/icon';
 import type { EconomyPorts } from '../contracts/economy';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
-import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
+import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, type Item, type ItemSlot } from '../../data/items';
 import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import type { CosmeticCategory } from '../../profile/categories';
@@ -49,7 +49,7 @@ const categoryOf = (v: string | undefined): CosmeticCategory | undefined => SLOT
 /** A chip of the category row: an item category, or the Sets tab (#1282) when the sets port is passed. */
 type InventoryTab = CosmeticCategory | typeof SETS_TAB;
 const tabOf = (v: string | undefined): InventoryTab | undefined => v === SETS_TAB ? SETS_TAB : categoryOf(v);
-const itemSlotOf = (v: string | undefined): ItemSlot | undefined => ITEMS.find(i => i.slot === v)?.slot;
+const itemSlotOf = (v: string | undefined): ItemSlot | undefined => ITEM_SLOT_ORDER.find(s => s === v);
 
 /** Fit square previews into the actual drawer, reserving room for tile labels and borders.
  * At the minimum size, long categories scroll instead of shrinking their controls. */
@@ -170,7 +170,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
     const visible = new Set(visibleCategories());
     const chips = SLOTS.filter(c => visible.has(c.slot)).map((c): ChipSpec => ({ id: c.slot, icon: c.ic, label: t(inventoryCategoryKey(c.slot)) }));
-    if (withSets) chips.push({ id: SETS_TAB, icon: 'achievement:hat', label: t('screens.shop.sets') });
+    if (withSets) chips.push({ id: SETS_TAB, icon: SETS_ICON, label: t('screens.shop.sets') });
     cats.innerHTML = chipRowHtml(chips, cat, 'inv-grid');
     $('inv-grid').setAttribute('aria-labelledby', chipId('inv-grid', cat));
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-chip="${focusedCat}"]`)?.focus({ preventScroll: true });

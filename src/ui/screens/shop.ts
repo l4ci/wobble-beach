@@ -239,9 +239,13 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     } else $('shop-grid').innerHTML = groups.map(tileHtml).join('');
     paintThumbs();
     syncCountdown();
-    if (focus) for (const sel of focusCandidates(focus, tab)) {
+    if (focus) restoreFocus(focus);
+  }
+  /** Focuses the first of `focusCandidates` that exists. */
+  function restoreFocus(focus: ShopFocus): void {
+    for (const sel of focusCandidates(focus, tab)) {
       const target = el.querySelector<HTMLElement>(sel);
-      if (target) { target.focus({ preventScroll: true }); break; }
+      if (target) { target.focus({ preventScroll: true }); return; }
     }
   }
   const setSectionId = (category: string) => `shop-setsec-${category}`;
@@ -264,10 +268,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     renderJumps(sections.map(sec => sec.category));
     paintThumbs();
     syncCountdown();
-    if (focus) for (const sel of focusCandidates(focus, tab)) {
-      const target = el.querySelector<HTMLElement>(sel);
-      if (target) { target.focus({ preventScroll: true }); break; }
-    }
+    if (focus) restoreFocus(focus);
   }
   /** The Seasonal tab ticks every second while it shows; a season that ends meanwhile drops its tiles (and the tab) through a re-render. */
   let ticker: ReturnType<typeof setInterval> | undefined;
@@ -353,10 +354,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
         sel = null; render(null);
         // Focus: the tile again while colours are left, else the neighbour after it, else the one before, else the active chip.
         const left = new Set(groupsOf().map(g => g.part)), next = [part, ...before.slice(at + 1), ...before.slice(0, at).reverse()].find(x => left.has(x));
-        for (const sel of focusCandidates({ part: next ?? '' }, tab)) {
-          const target = el.querySelector<HTMLElement>(sel);
-          if (target) { target.focus({ preventScroll: true }); break; }
-        }
+        restoreFocus({ part: next ?? '' });
       };
       // A live profile buys through the server: the answer comes later (#1346); a local purchase answers at once.
       const bought = ctx.actions.buyItem(id);

@@ -16,11 +16,15 @@ import { prepareCloud } from '../src/cloud-startup';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { collection } from './account-saves-contract';
 import { leftoverRows, seedEconomyRows, unseededTables } from './deletion-coverage';
+import { dropDatabase } from './throwaway-database';
 const origin='https://wobble-beach.gg';const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 let pool:pg.Pool;const apps:Awaited<ReturnType<typeof buildApp>>[]=[];const dirs:string[]=[];
 beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
 afterEach(async()=>{await Promise.all(apps.splice(0).map(app=>app.close()));await Promise.all(dirs.splice(0).map(dir=>rm(dir,{recursive:true,force:true})));await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');});
-afterAll(async()=>{await pool.end();});
+// Restore databases are dropped after the file, not in the test's finally (#1782): a slow drop no longer counts against the test's
+// timeout, and a failed drop is reported beside the test's own result instead of replacing it.
+const databases:string[]=[];
+afterAll(async()=>{try{for(const name of databases.splice(0))await dropDatabase(pool,name);}finally{await pool.end();}},120000);
 const deferred=()=>{let resolve!:()=>void;const promise=new Promise<void>(r=>{resolve=r;});return {promise,resolve};};
 async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hooks?:DeletionHooks}={}){
  await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');
@@ -173,7 +177,7 @@ describe('223 real PostgreSQL snapshot restore with external journal',()=>{
   await pgStore(pool).deletions.delete(proof,hash('preconfirmation-delete'),fileDeletionJournal(path));
   expect(await readDeletionJournal(path)).toEqual([{accountId:account.accountId,deviceHashes:[]}]);
   expect(await readFile(path,'utf8')).not.toContain(email);
-  const database='wobble_preconfirmation_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);let restored:pg.Pool|undefined;
+  const database='wobble_preconfirmation_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);databases.push(database);let restored:pg.Pool|undefined;
   try{
    execFileSync('docker',['exec','-i',container,'psql','-U',user,'-d',database,'-v','ON_ERROR_STOP=1'],{input:snapshot,encoding:'utf8',maxBuffer:16*1024*1024});
    const url=new URL(source);url.pathname='/'+database;restored=createPool(url.toString());
@@ -188,7 +192,7 @@ describe('223 real PostgreSQL snapshot restore with external journal',()=>{
    expect(await recoveredAuth.accountByEmail(email)).toBeNull();
    const replacement=(await recoveredAuth.redeem(hash('explicit-new-link'),{hash:hash('new-session'),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000,requestHash:'r'}))!;
    expect(replacement.accountId).not.toBe(account.accountId);expect(replacement.isAdmin).toBe(false);
-  }finally{await restored?.end();await pool.query(`DROP DATABASE ${database} WITH (FORCE)`);}
+  }finally{await restored?.end();}
  },60000);
 
  it.runIf(!!process.env.RESTORE_PG_CONTAINER)('restores actual pg_dump bytes into a fresh database, then production replay purges old credentials and every cloud copy',async()=>{
@@ -201,7 +205,7 @@ describe('223 real PostgreSQL snapshot restore with external journal',()=>{
   const pendingOnly=['table pending_account_deletions holds no row of the account before deletion'];expect(await unseededTables(pool,id)).toEqual(pendingOnly);
   const snapshot=execFileSync('docker',['exec',container,'pg_dump','-U',user,'-d',sourceDb,'--no-owner','--no-privileges'],{encoding:'utf8',maxBuffer:16*1024*1024});
   expect(snapshot).toContain(f.proof.accountId);expect((await f.remove()).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);expect(await leftoverRows(pool,id)).toEqual([]);
-  const database='wobble_restore_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);let restored:pg.Pool|undefined;
+  const database='wobble_restore_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);databases.push(database);let restored:pg.Pool|undefined;
   try{
    execFileSync('docker',['exec','-i',container,'psql','-U',user,'-d',database,'-v','ON_ERROR_STOP=1'],{input:snapshot,encoding:'utf8',maxBuffer:16*1024*1024});
    const url=new URL(source);url.pathname='/'+database;restored=createPool(url.toString());
@@ -217,6 +221,6 @@ describe('223 real PostgreSQL snapshot restore with external journal',()=>{
    for(const token of ['precreation-unused','bound-unused','legacy-null-unused'])expect((await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token}})).statusCode).toBe(401);
    expect((await recoveredStore.since((await recoveredStore.deviceBySecretHash(hash('unrelated')))!,0,500)).docs).toEqual(collection(9));
    expect((await readDeletionJournal(f.path))).toHaveLength(1);await app.close();apps.splice(apps.indexOf(app),1);
-  }finally{await restored?.end();await pool.query(`DROP DATABASE ${database} WITH (FORCE)`);}
+  }finally{await restored?.end();}
  },60000);
 });
