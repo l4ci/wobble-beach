@@ -450,7 +450,14 @@ for (const [width, height, touch] of [[1280, 800, false], [768, 1024, true], [32
       const page = await context.newPage();
       const { openVerifiedFrame } = await import('./verified-frame');
       await openVerifiedFrame(page, 'admin-home', 'ready');
-      const controlHeight = await page.locator('#m-admin').evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue('--ctl-h')));
+      // --ctl-h is rem since #1801, and a custom property reports its specified unit: resolve it to px through a probe that uses it.
+      const controlHeight = await page.locator('#m-admin').evaluate(el => {
+        const probe = el.appendChild(document.createElement('div'));
+        probe.style.cssText = 'position:absolute;height:var(--ctl-h)';
+        const px = probe.getBoundingClientRect().height;
+        probe.remove();
+        return px;
+      });
       await page.locator('#admin-tab-statistics').click();
       const heights = await page.locator('#admin-refresh, #admin-period-7, #admin-period-30').evaluateAll(buttons =>
         buttons.map(button => ({ id: button.id, height: button.getBoundingClientRect().height })));
