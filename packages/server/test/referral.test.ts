@@ -15,9 +15,10 @@ import { lateLabelOf } from '../src/economy-cutover';
 // Invite friends (#1703) on the memory stores: binding at the first device link, the payout after the invitee's settlement.
 const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REFERRAL_CONFIG.games;
 
-async function rig() {
+async function rig(economy = { config: DEFAULT_REFERRAL_CONFIG, economyLive: true }, openEpoch = true) {
   let now = Date.UTC(2026, 10, 3), serial = 0;   // a Tuesday: no weekend factor
-  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger), auth = memoryAuthStore();
+  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, economy), auth = memoryAuthStore();
+  if (openEpoch) await store.cutover.open(now - 10_000);
   store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
   /** A signed-in account with no device linked yet. */
   const account = async (): Promise<AccountProof> => {
@@ -160,6 +161,35 @@ describe('payout after the invitee settlement', () => {
     expect((await r.store.referrals.list(inviter.accountId))[0]).toMatchObject({ games: GAMES, paid: true, seen: false });
   });
 
+  it.each([false, true])('keeps shadow rewards unpaid and pays once at the next match after the switch (open epoch: %s)', async openEpoch => {
+    const economy = { config: DEFAULT_REFERRAL_CONFIG, economyLive: false };
+    const r = await rig(economy, openEpoch), { inviter, guest } = await r.invited(), invitee = await r.account();
+    await r.link(invitee, guest);
+    r.advance(1000);
+    for (let i = 0; i < GAMES; i++) r.play(invitee);
+    expect(await r.store.referrals.payoutIfDue(invitee.accountId, r.now())).toBe(false);
+    expect(await r.referralRows(inviter.accountId)).toEqual([]);
+    expect(await r.referralRows(invitee.accountId)).toEqual([]);
+    expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ games: GAMES, paid: false, seen: false }]);
+    economy.economyLive = true;
+    if (!openEpoch) await r.store.cutover.open(r.now());
+    r.advance(2000);
+    r.play(invitee);
+    r.play(invitee);
+    expect(await r.referralRows(inviter.accountId)).toMatchObject([{ gold: GOLD }]);
+    expect(await r.referralRows(invitee.accountId)).toMatchObject([{ gold: GOLD }]);
+    expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ paid: true }]);
+  });
+
+  it('waits for an open epoch even when the economy switch is on', async () => {
+    const { r, inviter, invitee } = await bound();
+    await r.store.cutover.close(r.now());
+    for (let i = 0; i < GAMES; i++) r.play(invitee);
+    expect(await r.referralRows(inviter.accountId)).toEqual([]);
+    expect(await r.referralRows(invitee.accountId)).toEqual([]);
+    expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ paid: false }]);
+  });
+
   it('pays once: a repeat booking and later matches book nothing more', async () => {
     const { r, inviter, invitee } = await bound();
     const ids = Array.from({ length: GAMES }, () => r.play(invitee));
@@ -208,6 +238,20 @@ describe('payout after the invitee settlement', () => {
     r.play(invitee);
     expect(await r.referralRows(inviter.accountId)).toMatchObject([{ profileId: 'a9', gold: GOLD }]);
     expect(await r.referralRows(invitee.accountId)).toHaveLength(1);
+  });
+
+  it.each([true, false])('prefers the latest paid profile, then the account profile, then the board (paid row: %s)', async hasPaid => {
+    const r = await rig(), { inviter, guest } = await r.invited(), invitee = await r.account();
+    await r.store.boardEntries.publish(inviter, await r.device(), { profileId: 'bp', name: 'Bea', country: 'DE', chosen: true });
+    if (hasPaid) {
+      r.play(inviter, 'old');
+      r.play(inviter, 'lp');
+      r.play(inviter, 'held', { held: [true, false] });
+    }
+    await r.link(invitee, guest);
+    r.advance(1000);
+    for (let i = 0; i < GAMES; i++) r.play(invitee);
+    expect(await r.referralRows(inviter.accountId)).toMatchObject([{ profileId: hasPaid ? 'lp' : 'a1', gold: GOLD }]);
   });
 
   it('pays an inviter without a saved collection on its latest paid profile, else its board-entry profile', async () => {

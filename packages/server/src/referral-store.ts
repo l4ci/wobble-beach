@@ -18,7 +18,7 @@ export interface ReferralStore {
   ownerOf(code: string): Promise<string | null>;
   /** Keeps `code` on a guest device unless it holds an unexpired one already (first code wins, server clock). */
   setPending(deviceId: string, code: string, at: number): Promise<PendingResult>;
-  /** Books the reward of the invitee's unpaid referral when it is due; true when this call booked it. */
+  /** Books a due, unpaid referral only while the economy is live (switch and open epoch); true when this call booked it. */
   payoutIfDue(inviteeAccountId: string, at: number): Promise<boolean>;
   /** The inviter's referrals, oldest first. */
   list(inviterAccountId: string): Promise<ReferralView[]>;
@@ -41,10 +41,12 @@ export const newReferralCode = (): string => Array.from({ length: REFERRAL_CODE_
 export const referralReceipt = (id: string): string => `referral:${id}`;
 export const referralRequest = (id: string): string => `referral/${id}`;
 
-/** The memory referral book's options: the config (default `DEFAULT_REFERRAL_CONFIG`) and the code source (tests). */
+/** The memory referral book's options: reward config, economy switch and code source (tests). */
 export interface ReferralDeps {
   config?: ReferralConfig;
   newCode?: () => string;
+  /** The economy switch from MatchConfig; payout also requires an open epoch. Defaults to off. */
+  economyLive?: boolean;
 }
 
 /** What the memory referral book reads and writes of the memory stores beside it; every call is synchronous. */
@@ -55,6 +57,8 @@ export interface ReferralWiring {
   entriesOf(accountId: string): readonly LedgerEntry[];
   /** The ledger's synchronous step over one (account, profile). */
   post: LedgerPost;
+  /** The ledger has an open economy epoch. */
+  epochOpen(): boolean;
   collectionOf(accountId: string): AccountCollection | undefined;
   boardEntryOf(accountId: string): BoardEntry | null;
 }
@@ -78,14 +82,14 @@ export interface MemoryReferralBook extends ReferralStore {
 }
 
 /**
- * The profile that receives the inviter's gold: the first live profile of the account's saved collection, else the profile of
- * its most recent paid ledger row, else its board-entry profile; null (the payout waits) with none of these.
+ * The profile that receives the inviter's gold: its most recent paid ledger row's profile, else the first live profile of
+ * the account's saved collection, else its board-entry profile; null (the payout waits) with none of these.
  */
 export function inviterProfileOf(collection: AccountCollection | undefined, entries: readonly LedgerEntry[], board: BoardEntry | null): string | null {
-  const doc = collection?.find(d => d.key.startsWith('profile:') && d.body !== null);
-  if (doc) return doc.key.slice('profile:'.length);
   const last = [...entries].reverse().find(e => !UNPAID_SOURCES.includes(e.source));
-  return last?.profileId ?? board?.profileId ?? null;
+  if (last) return last.profileId;
+  const doc = collection?.find(d => d.key.startsWith('profile:') && d.body !== null);
+  return doc ? doc.key.slice('profile:'.length) : board?.profileId ?? null;
 }
 
 /** The invitee's `match` rows that count: booked at or after the binding, in booking order. */
@@ -110,6 +114,7 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
     });
   };
   const payoutNow = (invitee: string, at: number): boolean => {
+    if (deps.economyLive !== true || !wiring.epochOpen()) return false;
     const r = records.find(x => x.inviteeAccountId === invitee && x.paidAt === null);
     if (!r) return false;
     const counted = countedMatches(wiring.entriesOf(invitee), r.boundAt);

@@ -17,10 +17,11 @@ afterAll(async () => { await quick.end(); await pool.end(); });
 
 const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REFERRAL_CONFIG.games;
 
-async function rig(db: pg.Pool = pool) {
-  await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances,match_tickets,referral_codes,referrals CASCADE');
+async function rig(db: pg.Pool = pool, economy = { economyLive: true }, openEpoch = true) {
+  await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances,match_tickets,referral_codes,referrals,economy_epochs,economy_openings CASCADE');
   let now = Date.UTC(2026, 10, 3), serial = 0, tickets = 0;   // a Tuesday: no weekend factor
-  const store = pgStore(db), auth = pgAuthStore(db), devices = new Map<string, string>();
+  const store = pgStore(db, economy), auth = pgAuthStore(db), devices = new Map<string, string>();
+  if (openEpoch) await store.cutover.open(now - 10_000);
   store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
   const account = async (): Promise<AccountProof> => {
     const n = ++serial;
@@ -139,6 +140,34 @@ describe('1703 payout after the invitee settlement on PostgreSQL', () => {
     expect((await r.store.referrals.list(inviter.accountId))[0]).toMatchObject({ seen: true });
   });
 
+  it.each([false, true])('keeps shadow rewards unpaid and pays once at the next match after the switch (open epoch: %s)', async openEpoch => {
+    const economy = { economyLive: false };
+    const r = await rig(pool, economy, openEpoch), { inviter, invitee } = await r.bound();
+    for (let i = 0; i < GAMES; i++) await r.play(invitee);
+    expect(await r.store.referrals.payoutIfDue(invitee.accountId, r.now())).toBe(false);
+    expect(await r.referralRows(inviter.accountId)).toEqual([]);
+    expect(await r.referralRows(invitee.accountId)).toEqual([]);
+    expect((await pool.query('SELECT paid_at FROM referrals WHERE invitee_account_id=$1', [invitee.accountId])).rows).toEqual([{ paid_at: null }]);
+    expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ games: GAMES, paid: false, seen: false }]);
+    economy.economyLive = true;
+    if (!openEpoch) await r.store.cutover.open(r.now());
+    r.advance(2000);
+    await r.play(invitee);
+    await r.play(invitee);
+    expect(await r.referralRows(inviter.accountId)).toMatchObject([{ gold: GOLD }]);
+    expect(await r.referralRows(invitee.accountId)).toMatchObject([{ gold: GOLD }]);
+    expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ paid: true }]);
+  });
+
+  it('waits for an open epoch even when the economy switch is on', async () => {
+    const r = await rig(), { inviter, invitee } = await r.bound();
+    await r.store.cutover.close(r.now());
+    for (let i = 0; i < GAMES; i++) await r.play(invitee);
+    expect(await r.referralRows(inviter.accountId)).toEqual([]);
+    expect(await r.referralRows(invitee.accountId)).toEqual([]);
+    expect((await pool.query('SELECT paid_at FROM referrals WHERE invitee_account_id=$1', [invitee.accountId])).rows).toEqual([{ paid_at: null }]);
+  });
+
   it('pays once: a repeat commit, a later match and a direct call book nothing more', async () => {
     const r = await rig(), { inviter, invitee } = await r.bound();
     for (let i = 0; i < GAMES; i++) await r.play(invitee, 'p1', `g${i}`);
@@ -173,6 +202,14 @@ describe('1703 payout after the invitee settlement on PostgreSQL', () => {
     await r.play(invitee);
     expect(await r.referralRows(inviter.accountId)).toMatchObject([{ profileId: 'a9', gold: GOLD }]);
     expect(await r.referralRows(invitee.accountId)).toHaveLength(1);
+  });
+
+  it.each([true, false])('prefers the latest paid profile, then the account profile, then the board (paid row: %s)', async hasPaid => {
+    const r = await rig(), { inviter, invitee } = await r.bound();
+    await pool.query("INSERT INTO board_entries(account_id,profile_id,name,country,chosen,hidden,updated_at) VALUES($1,'bp','Bea','DE',true,false,1)", [inviter.accountId]);
+    if (hasPaid) await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'old','x1','match',5,10,1,1),($1,'lp','x2','match',5,10,1,2),($1,'gone','x3','held',5,10,1,3)", [inviter.accountId]);
+    for (let i = 0; i < GAMES; i++) await r.play(invitee);
+    expect(await r.referralRows(inviter.accountId)).toMatchObject([{ profileId: hasPaid ? 'lp' : 'a1', gold: GOLD }]);
   });
 
   it('pays an inviter without a saved collection on its latest paid profile, else its board-entry profile', async () => {

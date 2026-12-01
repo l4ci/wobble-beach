@@ -90,6 +90,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),r
     deviceState:id=>!rows.has(id)?'unknown':memberships.has(id)?'linked':'guest',
     entriesOf:id=>ledger.post(id,'',entries=>({result:entries})),
     post:ledger.post,
+    epochOpen:()=>ledger.cutover.epoch()!==null,
     collectionOf:id=>collections.get(id)?.collection,
     boardEntryOf:id=>{for(const [owner,entry]of boardEntries.entries())if(owner===id)return entry;return null;},
   },referral);

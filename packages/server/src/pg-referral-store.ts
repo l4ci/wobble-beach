@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
-import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from './config';
+import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig, type MatchConfig } from './config';
 import { lockBalances } from './pg-quest-ledger';
 import { withAccountRowsTransaction } from './pg-account-transaction';
 import { newReferralCode, referralReceipt, referralRequest, type PendingResult, type ReferralStore } from './referral-store';
@@ -41,15 +41,15 @@ export async function deleteAccountReferrals(client: Client, accountId: string):
 }
 
 /**
- * The profile that receives the inviter's gold (`inviterProfileOf`): the first live profile of the saved collection, else the
- * profile of the most recent paid ledger row, else the board-entry profile; null with none of these.
+ * The profile that receives the inviter's gold (`inviterProfileOf`): the most recent paid ledger row's profile, else the
+ * first live profile of the saved collection, else the board-entry profile; null with none of these.
  */
 async function inviterProfileIn(client: Client, accountId: string): Promise<string | null> {
   const r = await client.query<{ profile_id: string | null }>(
     `SELECT COALESCE(
+       (SELECT profile_id FROM ledger_entries WHERE account_id=$1 AND ${PAID} ORDER BY id DESC LIMIT 1),
        (SELECT substr(d->>'key', 9) FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) WITH ORDINALITY AS x(d, n)
          WHERE c.account_id=$1 AND d->>'key' LIKE 'profile:%' AND jsonb_typeof(d->'body') <> 'null' ORDER BY n LIMIT 1),
-       (SELECT profile_id FROM ledger_entries WHERE account_id=$1 AND ${PAID} ORDER BY id DESC LIMIT 1),
        (SELECT profile_id FROM board_entries WHERE account_id=$1)) AS profile_id`, [accountId]);
   return r.rows[0]?.profile_id ?? null;
 }
@@ -61,7 +61,7 @@ async function inviterProfileIn(client: Client, accountId: string): Promise<stri
  * the referral row, then the two balance rows in (account, profile) order (step 6). A deletion takes the account row FOR UPDATE
  * first, so it and a payout never wait on each other in a cycle.
  */
-export function pgReferralStore(pool: pg.Pool, config: ReferralConfig = DEFAULT_REFERRAL_CONFIG): ReferralStore {
+export function pgReferralStore(pool: pg.Pool, config: ReferralConfig = DEFAULT_REFERRAL_CONFIG, economy: Partial<Pick<MatchConfig, 'economyLive'>> = { economyLive: false }): ReferralStore {
   const ttlMs = config.ttlDays * 86_400_000;
   return {
     async code(accountId) {
@@ -88,9 +88,11 @@ export function pgReferralStore(pool: pg.Pool, config: ReferralConfig = DEFAULT_
       });
     },
     async payoutIfDue(invitee, at) {
+      if (!economy.economyLive) return false;
       const seen = (await pool.query<{ inviter_account_id: string }>('SELECT inviter_account_id FROM referrals WHERE invitee_account_id=$1 AND paid_at IS NULL', [invitee])).rows[0];
       if (!seen) return false;
       return withAccountRowsTransaction(pool, async client => {
+        if (!(await client.query('SELECT 1 FROM economy_epochs WHERE closed_at IS NULL')).rowCount) return false;
         const accounts = [seen.inviter_account_id, invitee].sort();
         await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR KEY SHARE', [accounts]);
         if ((await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id = ANY($1::uuid[])', [accounts])).rowCount) return false;

@@ -30,6 +30,8 @@ const toDoc = (r: DocRow): SyncDoc => ({
 });
 
 export interface PgStoreOptions extends AccountTransactionOptions {
+  /** MatchConfig economy switch; referral rewards wait for this and an open epoch. */
+  economyLive?: boolean;
   /** Test hook: runs inside a push transaction right before COMMIT (used to hold a commit open). */
   beforeCommit?: (deviceId: string) => Promise<void>;
 }
@@ -38,7 +40,7 @@ const NEXT_SEQ = "nextval(pg_get_serial_sequence('docs', 'seq'))";
 
 export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
   // Invite friends (#1703): the payout runs after each settlement that booked, in a transaction of its own.
-  const referrals = pgReferralStore(pool, opts.referral);
+  const referrals = pgReferralStore(pool, opts.referral, opts);
   return {
     admin: pgAdminStore(pool),
     replays: pgReplayStore(pool),
