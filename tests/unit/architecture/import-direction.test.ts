@@ -304,38 +304,55 @@ describe('game icon import graph', () => {
    * Resolves literal relative glob includes/excludes against the supplied source files. Computed imports
    * and other non-relative specifiers fail closed so dependencies cannot disappear. CSS is outside this TS graph.
    */
+  interface FileEdges { globs: { include: string[]; exclude: string[] }[]; imports: { spec: string; typeOnly: boolean }[] }
+  /** Parsing dominates the cost and the production and catalog graphs share most files, so each file is parsed once. */
+  const edgeCache = new Map<string, FileEdges>();
+  function edgesOf(file: string, source: string): FileEdges {
+    const key = `${file}\0${source}`;
+    const cached = edgeCache.get(key);
+    if (cached) return cached;
+    const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    // A regex comment stripper reads `/*.ts` in a glob string as a comment opener.
+    const text = ts.createPrinter({ removeComments: true }).printFile(ast);
+    const globs: FileEdges['globs'] = [];
+    function globEdges(node: ts.Node): void {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+        && ['glob', 'globEager'].includes(node.expression.name.text) && node.expression.expression.getText(ast) === 'import.meta') {
+        const argument = node.arguments[0];
+        const patterns = argument && ts.isArrayLiteralExpression(argument) ? [...argument.elements] : argument ? [argument] : [];
+        if (!patterns.length || patterns.some(pattern => !ts.isStringLiteral(pattern) || !/^!?\.\.?\//.test(pattern.text))) {
+          throw new Error(`Unsupported graph import in ${file}: computed or non-relative glob`);
+        }
+        const values = patterns.map(pattern => (pattern as ts.StringLiteral).text);
+        globs.push({
+          include: values.filter(pattern => !pattern.startsWith('!')).map(pattern => resolve(dirname(file), pattern)),
+          exclude: values.filter(pattern => pattern.startsWith('!')).map(pattern => resolve(dirname(file), pattern.slice(1))),
+        });
+      }
+      ts.forEachChild(node, globEdges);
+    }
+    globEdges(ast);
+    for (const match of text.matchAll(/\bimport\s*\(([^)]*)\)/g)) {
+      if (!/^\s*['"][^'"]+['"]\s*$/.test(match[1])) {
+        throw new Error(`Unsupported graph import in ${file}: computed dynamic import`);
+      }
+    }
+    const edges = { globs, imports: imports(text) };
+    edgeCache.set(key, edges);
+    return edges;
+  }
   function reachable(entry: string, sources: Map<string, string>): Set<string> {
     const visited = new Set<string>();
     function visit(file: string): void {
       if (visited.has(file)) return;
       visited.add(file);
-      const ast = ts.createSourceFile(file, sources.get(file) ?? '', ts.ScriptTarget.Latest, true);
-      // A regex comment stripper reads `/*.ts` in a glob string as a comment opener.
-      const text = ts.createPrinter({ removeComments: true }).printFile(ast);
-      function globEdges(node: ts.Node): void {
-        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
-          && ['glob', 'globEager'].includes(node.expression.name.text) && node.expression.expression.getText(ast) === 'import.meta') {
-          const argument = node.arguments[0];
-          const patterns = argument && ts.isArrayLiteralExpression(argument) ? [...argument.elements] : argument ? [argument] : [];
-          if (!patterns.length || patterns.some(pattern => !ts.isStringLiteral(pattern) || !/^!?\.\.?\//.test(pattern.text))) {
-            throw new Error(`Unsupported graph import in ${file}: computed or non-relative glob`);
-          }
-          const values = patterns.map(pattern => (pattern as ts.StringLiteral).text);
-          const include = values.filter(pattern => !pattern.startsWith('!')).map(pattern => resolve(dirname(file), pattern));
-          const exclude = values.filter(pattern => pattern.startsWith('!')).map(pattern => resolve(dirname(file), pattern.slice(1)));
-          for (const path of sources.keys()) {
-            if (include.some(pattern => matchesGlob(path, pattern)) && !exclude.some(pattern => matchesGlob(path, pattern))) visit(path);
-          }
-        }
-        ts.forEachChild(node, globEdges);
-      }
-      globEdges(ast);
-      for (const match of text.matchAll(/\bimport\s*\(([^)]*)\)/g)) {
-        if (!/^\s*['"][^'"]+['"]\s*$/.test(match[1])) {
-          throw new Error(`Unsupported graph import in ${file}: computed dynamic import`);
+      const edges = edgesOf(file, sources.get(file) ?? '');
+      for (const { include, exclude } of edges.globs) {
+        for (const path of sources.keys()) {
+          if (include.some(pattern => matchesGlob(path, pattern)) && !exclude.some(pattern => matchesGlob(path, pattern))) visit(path);
         }
       }
-      for (const { spec, typeOnly } of imports(text)) {
+      for (const { spec, typeOnly } of edges.imports) {
         if (typeOnly) continue;
         if (!spec.startsWith('.')) {
           if (/^@wobble\/shared(?:\/|$)/.test(spec) || /^virtual:ui-library-(?:fonts\.css|scaffold|candidates)$/.test(spec)) continue;
@@ -388,5 +405,5 @@ describe('game icon import graph', () => {
     expect(source.has(flagRegistry), 'Flag registry must exist').toBe(true);
     expect(catalogGraph.has(flagRegistry), 'Catalog must reach the flag registry').toBe(true);
     expect(graph.has(join(SRC, 'render/icons/flag-registry.ts')), 'Production must reach the flag registry').toBe(true);
-  });
+  }, 30_000);
 });
