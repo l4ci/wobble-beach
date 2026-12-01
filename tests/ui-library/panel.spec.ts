@@ -423,8 +423,8 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     await expect(page.locator('#m-title')).toHaveText('Online');
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-default.png`) });
     await page.locator('#ol-rules button').last().click();
-    await expect(page.locator('#ol-custom [role=combobox]')).toHaveCount(9);
-    await expect(page.locator('#ol-custom .chip')).toHaveCount(2);
+    await expect(page.locator('#ol-custom [role=combobox]')).toHaveCount(10);
+    await expect(page.locator('#ol-custom .chip')).toHaveCount(6);
     await page.locator('#ol-join').scrollIntoViewIfNeeded();
     await expect(page.locator('#ol-join')).toBeInViewport();
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-custom.png`) });
