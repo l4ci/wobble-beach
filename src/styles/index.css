@@ -16,6 +16,7 @@
 @import './screens/profile-credits.css';
 @import './screens/leaderboard.css';
 @import './screens/admin.css';
+@import './screens/settings.css';
 @import './screens/stat-groups.css';
 @import './toast.css';
 @import './spinner.css';
