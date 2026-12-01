@@ -9,6 +9,12 @@ const MIN_PX = 9, STEP_PX = 0.5;
  *  put 0.02 px of noise into `getBoundingClientRect` (WebKit), and `offsetWidth`/`scrollWidth` round to whole pixels. */
 const layoutWidth = (el: HTMLElement): number => parseFloat(getComputedStyle(el).width) || 0;
 
+/** Root font size in CSS px: the shared control tokens are rem (#1801). */
+const rootPx = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+/** A computed length in CSS px. An unregistered custom property such as `--ctl-font` keeps its specified unit, so rem is resolved here. */
+const toPx = (value: string): number => parseFloat(value) * (value.trim().endsWith('rem') ? rootPx() : 1);
+
 /** Width the label would take without its `max-width` cap. A label that fits has the same width either way, so comparing
  *  one element under two constraints needs no allowance for text-range noise. */
 function naturalWidth(el: HTMLElement): number {
@@ -31,7 +37,7 @@ export function fitText(el: HTMLElement): void {
   const overflows = css.webkitLineClamp !== 'none' ? () => el.scrollHeight > el.clientHeight : () => naturalWidth(el) > box + 0.01;
   if (!overflows()) return;
   const min = Number(el.dataset.fitMin) || MIN_PX;
-  let size = parseFloat(property === 'font-size' ? css.fontSize : css.getPropertyValue(property));
+  let size = property === 'font-size' ? parseFloat(css.fontSize) : toPx(css.getPropertyValue(property));
   if (!Number.isFinite(size)) return;
   do {
     size = Math.max(min, size - STEP_PX);
