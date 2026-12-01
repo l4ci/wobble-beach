@@ -15,7 +15,7 @@
 :root{--quest-rule:rgba(29,35,64,.2);--quest-red:#e63946}
 .quest-lines{gap:0}
 .quest-line{padding:0;border-bottom:0}
-.quest-main{box-sizing:border-box;display:flex;align-items:center;gap:8px;height:36px;border-top:2px dashed var(--quest-rule)}
+.quest-main{box-sizing:border-box;display:flex;align-items:center;gap:8px;height:2.25rem;border-top:2px dashed var(--quest-rule)}
 .quest-line:first-child .quest-main{border-top:0}
 .quest-ico{flex:none;width:24px;height:24px;display:grid;place-items:center}
 .quest-ico svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -33,7 +33,7 @@
 .quest-line .quest-updated{margin:0 0 6px}
 /* Phones: the progress moves under the name (bar from the name's left edge, numbers at its right end), so the name keeps more room. Same 700px rule as the other phone layouts. */
 @media(max-width:700px){
-.quest-line .quest-main{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;column-gap:8px;row-gap:3px;height:auto;min-height:36px;padding:5px 0 7px}
+.quest-line .quest-main{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;column-gap:8px;row-gap:3px;height:auto;min-height:2.25rem;padding:5px 0 7px}
 .quest-main .quest-ico{grid-area:1/1}
 /* A long name wraps to a second line and text-fit shrinks it to 12px if two lines are not enough; only then the ellipsis (#1377). */
 .quest-main .quest-name{grid-area:1/2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:break-word}
