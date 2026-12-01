@@ -106,7 +106,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
         [t('menu.setup.net'), pick(labeled(CC.net, modifierKeys('net').map(key => t(key))), custom.net, v => { custom.net = v; })],
         [t('menu.setup.bounce'), pick(labeled(CC.bounce, modifierKeys('bounce').map(key => t(key))), custom.bounce, v => { custom.bounce = v; })],
         [t('menu.setup.wobble'), pick(labeled(CC.blob, modifierKeys('wobble').map(key => t(key))), custom.blob, v => { custom.blob = v; })],
-        [t('menu.setup.golden'), pick(switchOptions(), custom.golden, v => { custom.golden = v; render(); })],
+        [t('menu.setup.golden'), pick(switchOptions(), custom.golden, v => { custom.golden = v; })],
         [t('menu.setup.time'), pick(timeOptions(), custom.time, v => { custom.time = v; })],
         [t('menu.setup.catchup'), pick(switchOptions(), custom.catchup, v => { custom.catchup = v; })],
       ];
