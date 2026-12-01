@@ -214,6 +214,8 @@ export const enScreens = {
   'screens.leaderboard.meHidden': 'You are hidden. Your rating: {rating}',
   'screens.leaderboard.meNoEntry': 'You are not on the board yet. Your rating: {rating}',
   'screens.leaderboard.meUnrated': 'Play Ranked to get a rating.',
+  'screens.leaderboard.meInactive': 'No rank: no ranked duel in {days} days. Play a ranked duel to return.',
+  'screens.leaderboard.activeHint': 'The board lists only players with a ranked duel in the last {days} days.',
   'screens.leaderboard.provisional': 'Provisional rating',
   'screens.profile.rank': 'Rank #{rank}',
   'screens.stat.games': 'Games',

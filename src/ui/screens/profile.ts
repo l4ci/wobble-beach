@@ -44,20 +44,22 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
     </div>`;
 
 /** Kopfzeile des Profils: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
-/** `rank`: the leaderboard position, shown only when given, as a button that opens the leaderboard. */
-export function profileHeader(profile: Profile, xp: number, rank?: number | null): string {
+/** `rank`: the leaderboard position or the inactive standing (#1699), shown only when given, as a button that opens the leaderboard. */
+export function profileHeader(profile: Profile, xp: number, rank?: number | { idleDays: number } | null): string {
   const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10, m = nextMilestone(level);
   return `${levelRing(xp, 56)}<div class="meta"><span class="name">${esc(profile.name)} ${flagOf(profile.country)}</span>`
-    + (typeof rank === 'number' ? `<button type="button" id="pf-rank" class="pf-rank">${esc(t('screens.profile.rank', { rank }))}</button>` : '')
+    + (rank == null ? '' : `<button type="button" id="pf-rank" class="pf-rank">${esc(typeof rank === 'number' ? t('screens.profile.rank', { rank }) : t('screens.leaderboard.meInactive', { days: rank.idleDays }))}</button>`)
     + `<div class="xpbar"><i style="width:${pct}%"></i></div>`
     + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div>`
     + `<div class="xpline milestone">${t('screens.profile.milestone', { level: m.level, reward: esc(m.item ? itemLabel(m.item) : t('screens.common.gold', { n: m.gold })) })}</div></div>`;
 }
 
-/** The leaderboard rank the profile header shows: only for the board profile while the account is listed. */
-export function profileRank(view: LeaderboardView | null, boardProfileId: string | null, profileId: string): number | null {
-  const me = view?.reply?.me;
-  return me?.state === 'listed' && boardProfileId === profileId ? me.row.rank : null;
+/** The leaderboard standing the profile header shows, only for the board profile: the rank while listed, or the idle window while inactive. */
+export function profileRank(view: LeaderboardView | null, boardProfileId: string | null, profileId: string): number | { idleDays: number } | null {
+  const reply = view?.reply;
+  if (!reply || boardProfileId !== profileId) return null;
+  if (reply.me.state === 'inactive') return { idleDays: reply.activeDays };
+  return reply.me.state === 'listed' ? reply.me.row.rank : null;
 }
 
 /** Title of the player overlay: the pill header names the player; purist mode has no pill and shows "Spieler". */

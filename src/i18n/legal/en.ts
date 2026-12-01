@@ -117,6 +117,8 @@ If you are signed in, the server stores an entry for the leaderboard: name and f
 
 In the profile settings you can hide yourself from the leaderboard. Your entry then does not appear there. Your rating keeps counting; you see it and the number of your matches, but no rank. Rating and entry are deleted with the account.
 
+The leaderboard lists only accounts whose last ranked online duel is at most 30 days old; a duel that did not change the rating counts too. If it is older, your entry does not appear and does not count towards other players' ranks. Your rating is kept, and after your next ranked duel you are on the leaderboard again. For this the server uses the times of your ranked duels.
+
 Legal basis: Art. 6 (1) (b) GDPR.
 
 ## 8. Shared replays
@@ -166,5 +168,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 24 November 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 30 November 2026.
 `;

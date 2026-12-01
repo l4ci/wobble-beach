@@ -6,8 +6,14 @@ import { leaderboardReader } from '../leaderboard';
 
 /** Field by field: no e-mail, account id or profile id can reach the reply, whatever a store row carries. */
 const row = (r: LeaderboardRow): LeaderboardRow => ({ rank: r.rank, name: r.name, country: r.country, rating: r.rating, games: r.games, provisional: r.provisional, you: r.you });
-const mine = (m: LeaderboardMe): LeaderboardMe =>
-  m.state === 'listed' ? { state: 'listed', row: row(m.row) } : m.state === 'unrated' ? { state: 'unrated' } : { state: m.state, rating: m.rating, games: m.games, provisional: m.provisional };
+const mine = (m: LeaderboardMe): LeaderboardMe => {
+  switch (m.state) {
+    case 'listed': return { state: 'listed', row: row(m.row) };
+    case 'unrated': return { state: 'unrated' };
+    case 'inactive': return { state: 'inactive', rating: m.rating, games: m.games, provisional: m.provisional, hidden: m.hidden };
+    default: return { state: m.state, rating: m.rating, games: m.games, provisional: m.provisional };
+  }
+};
 
 /**
  * The ranked board (#1333): top 100 and the caller's own position. Signed-in only, through the same `authenticate` as
@@ -17,11 +23,11 @@ const mine = (m: LeaderboardMe): LeaderboardMe =>
  * state each, never another scan of the board.
  */
 export function leaderboardRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
-  const board = leaderboardReader(deps.store.leaderboard);
+  const board = leaderboardReader(deps.store.leaderboard, undefined, deps.leaderboard);
   app.get(ROUTES.leaderboard.path, { config: { rateLimit: false, surface: 'board' as const } }, async (req, reply): Promise<LeaderboardReply> => {
     reply.header('Cache-Control', 'no-store');
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
     const read = await board.read(proof, device);
-    return { top: read.top.map(row), me: mine(read.me), asOf: read.asOf };
+    return { top: read.top.map(row), me: mine(read.me), asOf: read.asOf, activeDays: read.activeDays };
   });
 }

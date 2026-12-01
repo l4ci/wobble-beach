@@ -27,11 +27,14 @@ export interface LeaderboardRow {
 /**
  * The caller's own position. `listed` can rank beyond the top 100; the other states carry no rank. Every rated state says
  * whether the rating is provisional, as the server decides it (#1438): the client keeps no threshold of its own.
+ * `inactive` (#1699): no ranked duel inside the activity window. It outranks `hidden` and `no-entry` and says whether
+ * "hide me" is on.
  */
 export type LeaderboardMe =
   | { state: 'listed'; row: LeaderboardRow }
   | { state: 'hidden'; rating: number; games: number; provisional: boolean }
   | { state: 'no-entry'; rating: number; games: number; provisional: boolean }
+  | { state: 'inactive'; rating: number; games: number; provisional: boolean; hidden: boolean }
   | { state: 'unrated' };
 
 export interface LeaderboardReply {
@@ -40,6 +43,8 @@ export interface LeaderboardReply {
   me: LeaderboardMe;
   /** Epoch ms of the snapshot both `top` and `me` were built from. */
   asOf: number;
+  /** The activity window in days (#1699): only accounts with a ranked duel inside it are listed and ranked. */
+  activeDays: number;
 }
 
 // The client puts `rank` and `rating` into innerHTML on the strength of this guard (#1334): every number is a finite integer.
@@ -51,6 +56,7 @@ export const isLeaderboardMe: Check<LeaderboardMe> = tagged<LeaderboardMe, 'stat
   listed: obj<{ state: 'listed'; row: LeaderboardRow }>({ state: lit('listed'), row: isLeaderboardRow }),
   hidden: obj<Extract<LeaderboardMe, { state: 'hidden' }>>({ state: lit('hidden'), ...standing }),
   'no-entry': obj<Extract<LeaderboardMe, { state: 'no-entry' }>>({ state: lit('no-entry'), ...standing }),
+  inactive: obj<Extract<LeaderboardMe, { state: 'inactive' }>>({ state: lit('inactive'), ...standing, hidden: bool }),
   unrated: obj<{ state: 'unrated' }>({ state: lit('unrated') }),
 });
-export const isLeaderboardReply: Check<LeaderboardReply> = obj<LeaderboardReply>({ top: list(isLeaderboardRow, LEADERBOARD_TOP), me: isLeaderboardMe, asOf: int(0) });
+export const isLeaderboardReply: Check<LeaderboardReply> = obj<LeaderboardReply>({ top: list(isLeaderboardRow, LEADERBOARD_TOP), me: isLeaderboardMe, asOf: int(0), activeDays: int(1) });

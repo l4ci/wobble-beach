@@ -204,6 +204,8 @@ export const daScreens = {
   'screens.leaderboard.meHidden': 'Du er skjult. Din rating: {rating}',
   'screens.leaderboard.meNoEntry': 'Du er ikke på ranglisten endnu. Din rating: {rating}',
   'screens.leaderboard.meUnrated': 'Spil Ranked for at få en rating.',
+  'screens.leaderboard.meInactive': 'Ingen placering: ingen rangeret duel i {days} dage. Spil en rangeret duel for at vende tilbage.',
+  'screens.leaderboard.activeHint': 'Ranglisten viser kun spillere med en rangeret duel inden for de seneste {days} dage.',
   'screens.leaderboard.provisional': 'Foreløbig rating',
   'screens.profile.rank': 'Placering #{rank}',
   'screens.stat.games': "Kampe",
