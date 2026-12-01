@@ -2,8 +2,6 @@ import { overlayHeadHtml } from '../components/gold-chip';
 import type { EconomyPorts } from '../contracts/economy';
 import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
-import { drawItemThumb } from '../../render/skins/thumbnail';
-import { paletteFor } from '../../data/colors';
 import type { CosmeticSetUi, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
@@ -11,7 +9,7 @@ import { FEATURED_TAB, SEASONAL_TAB, SETS_TAB, buyStatus, featuredShop, isShopTa
 import { setSeason, setSections, type SetOffer } from '../../profile/cosmetic-sets';
 import type { SetCategory } from '../../data/cosmetic-sets';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
-import { SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, paintItemThumbs, setPartsHtml, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
@@ -160,16 +158,12 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
    * Screen readers get one line instead of the visual pieces: set name, each part with its state, then the price once. */
   function setCardHtml(o: SetOffer): string {
     const on = sel?.part === SET_PART + o.set.id;
-    const parts = o.set.items.map(id => {
-      const owned = o.owned.includes(id);
-      return `<span class="shop-set-part${owned ? ' owned' : ''}" title="${esc(itemLabel(id))}"><canvas class="ic" width="64" height="64" data-thumb="${esc(id)}"></canvas>` +
-        (owned ? '<span class="shop-set-mark"></span>' : '') + '</span>';
-    }).join('');
-    const spoken = [setName(o), ...o.set.items.map(id => `${itemLabel(id)}: ${t(o.owned.includes(id) ? 'screens.shop.owned' : 'screens.shop.notOwned')}`),
+    const parts = o.set.items.map(id => ({ id, owned: o.owned.includes(id) }));
+    const spoken = [setName(o), ...setPartsSpoken(parts),
       ...o.complete ? [] : [t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })]].join(', ');
     // A seasonal set outside Holidays (Ski, Penguin) keeps its theme and shows its season (#1734).
     const season = o.set.category === 'holidays' ? undefined : setSeason(o.set, ctx.catalog);
-    const body = `<span class="shop-set-parts" aria-hidden="true">${parts}</span><b aria-hidden="true">${esc(setName(o))}</b>` +
+    const body = `${setPartsHtml(parts, 'owned')}<b aria-hidden="true">${esc(setName(o))}</b>` +
       (season ? `<small class="shop-season">${esc(t(seasonKey(season)))}</small>` : '');
     const sr = `<span class="sr-only">${esc(spoken)}</span>`;
     if (o.complete) return `<div class="shopitem shop-set complete" data-part="${SET_PART}${esc(o.set.id)}">${body}<small class="shop-set-done" aria-hidden="true">${esc(t('screens.shop.owned'))}</small>${sr}</div>`;
@@ -283,12 +277,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     else if (!want && ticker !== undefined) { clearInterval(ticker); ticker = undefined; }
   }
   function paintThumbs(): void {
-    const p = s.profile; if (!p) return;
-    const pal = paletteFor(ctx.query?.blobColor?.(0) ?? ''), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
-    for (const cv of $('shop-grid').querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
-      cv.width = cv.height = Math.round(64 * dpr);
-      const c = cv.getContext('2d'); if (c) drawItemThumb(c, cv.width, cv.dataset.thumb!, pal);
-    }
+    if (s.profile) paintItemThumbs($('shop-grid'), ctx.query?.blobColor?.(0) ?? '', 64);
   }
   bindChipRow($('shop-cats'), id => {
     if (!isShopTab(id)) return;

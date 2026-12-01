@@ -7,7 +7,9 @@ import { rarityKey } from './text-keys';
 import { GOLD_CSS } from '../render/gold';
 import { patternOf } from '../render/patterns';
 import { patternSwatchCss } from '../render/patterns/swatch';
-import { COLORS, PALETTES, type ColorName } from '../data/colors';
+import { COLORS, PALETTES, paletteFor, type ColorName } from '../data/colors';
+import { drawItemThumb } from '../render/skins/thumbnail';
+import { itemLabel } from './item-label';
 import { partSwatch } from '../render/skins/registry';
 import type { Tint } from '../data/items';
 import { esc } from './dom';
@@ -61,6 +63,37 @@ export function variantSwatchHtml(w: VariantSwatch): string {
   const { bg, edge } = swatchColors(w.part, w.tint);
   return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.dim ? ' dim' : ''}" data-part="${esc(w.part)}" data-id="${esc(w.id)}" style="--inv-swatch:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(w.label)}"${w.disabled ? ' disabled' : ''}></button>` +
     (w.note ? `<small aria-hidden="true">${w.locked ? icon('mark:lock', marks) + ' ' : ''}${esc(w.note)}</small>` : '') + `</span>`;
+}
+
+/** Which parts of a set card are dimmed (#1765): the shop dims the parts you own, the wardrobe the parts you miss. */
+export type SetPartDim = 'owned' | 'missing';
+/** One part of a set card. */
+export interface SetPart { id: string; owned: boolean }
+/**
+ * The parts strip of a set card, shared by shop and wardrobe (#1765): one 64px thumb per part (painted by `paintItemThumbs`),
+ * the part name as its title and a check mark on owned parts. A dimmed part carries the `dim` class. Hidden from screen readers;
+ * `setPartsSpoken` is its text.
+ */
+export function setPartsHtml(parts: readonly SetPart[], dim: SetPartDim): string {
+  return `<span class="shop-set-parts" aria-hidden="true">${parts.map(part => {
+    const dimmed = dim === 'owned' ? part.owned : !part.owned;
+    return `<span class="shop-set-part${dimmed ? ` ${dim}` : ''}" title="${esc(itemLabel(part.id))}"><canvas class="ic" width="64" height="64" data-thumb="${esc(part.id)}"></canvas>` +
+      `${part.owned ? '<span class="shop-set-mark"></span>' : ''}</span>`;
+  }).join('')}</span>`;
+}
+/** The spoken parts list of a set card: each part with its state, in strip order. */
+export const setPartsSpoken = (parts: readonly SetPart[]): string[] =>
+  parts.map(part => `${itemLabel(part.id)}: ${t(part.owned ? 'screens.shop.owned' : 'screens.shop.notOwned')}`);
+/**
+ * Paints every `canvas[data-thumb]` under `root` with player 1's palette (`blobColor`), at `cssSize` px (the shop's fixed 64),
+ * or at the laid-out width when omitted (the wardrobe scales its tiles), times the device pixel ratio capped at 2.
+ */
+export function paintItemThumbs(root: ParentNode, blobColor: string, cssSize?: number): void {
+  const pal = paletteFor(blobColor), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+  for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
+    cv.width = cv.height = Math.round((cssSize ?? cv.getBoundingClientRect().width) * dpr);
+    const c = cv.getContext('2d'); if (c) drawItemThumb(c, cv.width, cv.dataset.thumb!, pal);
+  }
 }
 
 /** The four approved beach icons; the tier name remains available to assistive technology. */

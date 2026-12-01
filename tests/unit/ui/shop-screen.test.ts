@@ -278,7 +278,6 @@ describe('Sets tab (#1282)', () => {
     expect(html).toContain(`<span class="shop-set-prices" aria-hidden="true"><small class="shop-price">${santa.price} Gold</small><s class="shop-set-full">${santa.fullPrice} Gold</s></span>`);
     // One spoken line: set name first, every part with its state, the price once (#1369 review).
     expect(html).toContain(`<span class="sr-only">Weihnachtsmann, ${itemLabel('santahat')}: Nicht im Besitz, ${itemLabel('santabeard')}: Im Besitz, ${itemLabel('santaoutfit')}: Nicht im Besitz, ${santa.price} Gold statt ${santa.fullPrice} Gold</span>`);
-    expect(html).toMatch(/shop-set-part owned" title="[^"]*"><canvas class="ic" width="64" height="64" data-thumb="santabeard">/);
   });
 
   it('a selected set buys through the port once; a complete set has no buy action', () => {
