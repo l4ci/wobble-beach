@@ -21,15 +21,16 @@ import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, 
 import { wins } from '@wobble/shared';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
+import { memoryReferralBook, type MemoryReferralBook, type ReferralDeps } from './referral-store';
 import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type GrowthBase, type StoreResult, type SyncDoc } from './store';
 
 interface Row { doc: SyncDoc; seq: number; base?: GrowthBase }
 
 /** The memory doc store; `admin.linkedDevices` feeds `memoryAuthStore`, since PostgreSQL joins the count in the page query. */
-export type MemoryDocStore = DocStore & { admin: AdminStore & { linkedDevices(accountId:string):number } };
+export type MemoryDocStore = DocStore & { admin: AdminStore & { linkedDevices(accountId:string):number }; referrals: MemoryReferralBook };
 
-/** `ledger`: tests pass their own to fund balances through `post`. */
-export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()): MemoryDocStore {
+/** `ledger`: tests pass their own to fund balances through `post`. `referral`: the invite reward's config and code source (#1703). */
+export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),referral:ReferralDeps={}): MemoryDocStore {
   const deviceCreatedAt=new Map<string,number>();
   const devices = new Map<string, string>(); // secretHash -> deviceId
   const rows = new Map<string, Map<DocKey, Row>>(); // deviceId -> key -> row
@@ -84,6 +85,15 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     // The rollback's writes (#1532): the next revision, and the written stats documents start new growth bases.
     write:(accountId,collection,keys,at)=>{const save=collections.get(accountId)!;collections.set(accountId,{collection:clone(collection),revision:save.revision+1});growthBases.set(accountId,serverWrittenBases(growthBases.get(accountId)??{},collection,keys,at));},
   });
+  // Invite friends (#1703): the binding runs in `select`, the payout right after each ledger booking, never inside it.
+  const referrals=memoryReferralBook({
+    deviceState:id=>!rows.has(id)?'unknown':memberships.has(id)?'linked':'guest',
+    entriesOf:id=>ledger.post(id,'',entries=>({result:entries})),
+    post:ledger.post,
+    collectionOf:id=>collections.get(id)?.collection,
+    boardEntryOf:id=>{for(const [owner,entry]of boardEntries.entries())if(owner===id)return entry;return null;},
+  },referral);
+  ledger.onBooked(ids=>{for(const id of ids)referrals.payoutNow(id,now());});
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await boardEntries.deleteAllForAccount(intent.accountId);
@@ -94,8 +104,9 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     await quests.deleteAllForAccount(intent.accountId);
     await progress.deleteAllForAccount(intent.accountId);
     await tournaments.deleteAllForAccount(intent.accountId);
+    await referrals.deleteAllForAccount(intent.accountId);
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
-      revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);
+      revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);referrals.dropDevice(id);
     }
     for(const hash of intent.deviceHashes)revokedHashes.add(hash);
     collections.delete(intent.accountId);growthBases.delete(intent.accountId);unpurged.delete(intent.accountId);
@@ -113,6 +124,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
     achievements,
     tournaments,
     cutover,
+    referrals,
     admin: {
       linkedDevices:accountId=>[...memberships].filter(([id,owner])=>owner===accountId&&rows.has(id)&&!fenced(accountId)).length,
       async devicesPerDay(at){
@@ -178,6 +190,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
         const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};
         const result={collection:clone(chosen),revision:revision+1};
         // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
+        referrals.bind(device,proof.accountId,proof.now(),![...memberships.values()].includes(proof.accountId));
         collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);rows.get(device)!.clear();memberships.set(device,proof.accountId);
         return clone(result);
       },
@@ -204,7 +217,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()):
       let n = 0;
       for (const [hash, id] of devices) {
         if (memberships.has(id) || (rows.get(id)?.size ?? 0) > 0 || deviceCreatedAt.get(id)! > createdBefore) continue;
-        devices.delete(hash); rows.delete(id); deviceCreatedAt.delete(id); revisions.delete(id); n++;
+        devices.delete(hash); rows.delete(id); deviceCreatedAt.delete(id); revisions.delete(id); referrals.dropDevice(id); n++;
       }
       return n;
     },

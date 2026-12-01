@@ -16,10 +16,11 @@ import type { CutoverEpoch, Opening, OpeningValues } from './economy-cutover';
  * so the unique key pays it once, and its `requestId` the claim's; entries without one were booked at settlement by #1345), a claimed achievement tier (#1409; receipt `achievement:<id>:<tier>`) or a held ticket
  * (#1445: the gold and XP the seat would have been paid, never paid) or a tournament podium (#1346; receipt `tournament:<final ticket id>`)
  * or a ticket issued before the economy opened and settled after (`preopen`, #1347 T1: what the seat would have been paid; the
- * pre-cutover client already paid it, so it counts nowhere). The current source list is widened by additive migrations
- * of `ledger_entries_source_check` (037 added `preopen`, 042 added `weekend`).
+ * pre-cutover client already paid it, so it counts nowhere) or an invite reward (`referral`, #1703; receipt `referral:<id>`,
+ * request id `referral/<id>`, booked on both accounts). The current source list is widened by additive migrations
+ * of `ledger_entries_source_check` (037 added `preopen`, 042 added `weekend`, 043 adds `referral`).
  */
-export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'weekend', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held', 'preopen'] as const;
+export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'weekend', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held', 'preopen', 'referral'] as const;
 export type LedgerSource = typeof LEDGER_SOURCES[number];
 /** The sources whose rows are never paid: they count in no balance, no read and no revision. */
 export const UNPAID_SOURCES: readonly LedgerSource[] = ['held', 'preopen'];
@@ -175,12 +176,19 @@ export interface MemoryCutoverBook {
   setWrittenThrough(accountId: string, profileId: string, epoch: number, id: number): void;
 }
 
+/**
+ * Memory only: called after a `book` wrote rows, with the accounts it wrote them for and the booking time: the step after the
+ * settlement (the invite reward's payout, #1703), as the PostgreSQL store runs it after the settlement's transaction commits.
+ */
+export type BookedListener = (accountIds: readonly string[], at: number) => void;
+
 /** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write, `post` the memory shop's and the claims'. */
-export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost; cutover: MemoryCutoverBook } {
+export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost; cutover: MemoryCutoverBook; onBooked(listener: BookedListener): void } {
   // Each entry keeps the id PostgreSQL's bigserial would give it, so an epoch's boundary means the same on both stores.
   const balances = new Map<string, LedgerBalance>(), rows: { id: number; e: LedgerEntry }[] = [];
   const epochs: CutoverEpoch[] = [], openings = new Map<string, Opening>(), written = new Map<string, number | null>();
   let lastId = 0;
+  const listeners: BookedListener[] = [];
   const append = (list: readonly LedgerEntry[]): void => { for (const e of list) rows.push({ id: ++lastId, e: { ...e } }); };
   const all = (): LedgerEntry[] => rows.map(r => r.e);
   const open = (): CutoverEpoch | null => epochs.find(e => e.closedAt === null) ?? null;
@@ -214,14 +222,19 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
   };
   return {
     cutover,
+    onBooked(listener) { listeners.push(listener); },
     book(t, result, at, idle, held = null) {
+      let accounts: string[];
       try {
         // Computed in full before anything is written, so a fault leaves no half booking.
         const e = open(), preopen = e !== null && t.issuedAt < e.openedAt;
         const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held, preopen)
           .filter(b => !rows.some(r => r.e.ticketId === t.id && r.e.accountId === b.accountId && r.e.profileId === b.profileId));
         for (const b of booked) { append(b.entries); if (b.balance) balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
-      } catch (e) { onError(e); }
+        accounts = [...new Set(booked.map(b => b.accountId))];
+      } catch (e) { onError(e); return; }
+      // After the booking, never part of it: a listener's fault leaves the booked rows as they are.
+      for (const listener of listeners) try { listener(accounts, at); } catch (e) { onError(e); }
     },
     post(accountId, profileId, run) {
       const out = run(all().filter(e => e.accountId === accountId).map(e => ({ ...e })), balances.has(key(accountId, profileId)) ? { ...balances.get(key(accountId, profileId))! } : null);

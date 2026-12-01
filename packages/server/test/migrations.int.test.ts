@@ -704,6 +704,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
       match: ['m1', null, null, 5, 10], afk: ['m2', null, null, 5, 10], departure: ['m3', null, null, 5, 10], streak: ['m4', null, null, 5, 10], level: ['m5', null, null, 5, 0],
       purchase: [null, 'r1', 'cap:rot', -60, 0], quest: ['quest:d1', null, null, 30, 0], achievement: ['achievement:games:1', 'r2', null, 20, 0],
       tournament: ['tournament:t2', null, null, 60, 0], held: ['m6', null, null, 5, 10], preopen: ['m7', null, null, 5, 10], weekend: ['m8', null, null, 5, 10],
+      referral: ['referral:x1', 'referral/x1', null, 200, 0],
     };
     for (const source of LEDGER_SOURCES) {
       const [t, request, item, gold, xp] = shapes[source];
