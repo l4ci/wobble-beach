@@ -67,7 +67,7 @@ describe('decodeSettings', () => {
     const raw = fixture('settings-current.json');
     const { ballChoice: _obsolete, ...retained } = JSON.parse(raw);
     expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings,
-      custom: { ...retained.custom, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false } });   // the fixture predates #838 and #1691 to #1696: today's keys
+      custom: { ...retained.custom, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } });   // the fixture predates #838 and #1691 to #1698: today's keys
   });
   it('coopUseProfile:false without coopProf keeps the default (legacy 2552)', () => {
     expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual(D.coopProf);

@@ -113,4 +113,5 @@ export const esOnline = {
   'online.msg.simultaneous': 'Se han agotado ambas pausas. El partido termina sin resultado.',
   'online.msg.desync': 'Los estados del juego difieren (tick {tick}). Se ha terminado el partido.',
   "online.rule.time": "Límite {n} s",
+  "online.rule.jump": "Fuerza de salto ×{n}",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

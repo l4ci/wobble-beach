@@ -38,6 +38,8 @@ export function changedRuleRows(r: CustomRules): RuleRow[] {
   if (r.golden) rows.push({ label: t('menu.setup.golden'), value: t('menu.setup.on') });
   if (r.time) rows.push({ label: t('menu.setup.time'), value: t('menu.setup.time.seconds', { n: r.time }) });
   if (r.catchup) rows.push({ label: t('menu.setup.catchup'), value: t('menu.setup.on') });
+  if (r.speedup) rows.push({ label: t('menu.setup.speedup'), value: t('menu.setup.on') });
+  if (r.jump !== d.jump) rows.push({ label: t('menu.setup.jump'), value: t(modifierKeys('jump')[idx(CC.jump, r.jump)]) });
   return rows;
 }
 

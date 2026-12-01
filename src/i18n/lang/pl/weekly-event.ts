@@ -16,4 +16,6 @@ export const plWeeklyEvent = {
   "event.time": "Limit czasu: {value} s na seta",
   "event.catchup": "Pościg: prowadzący biega wolniej",
   "event.formatGolden": "1 set · złoty punkt · najwyżej 3 odbicia",
+  "event.speedup": "Szybka wymiana: piłka przyspiesza z każdym odbiciem",
+  "event.jump": "Siła skoku: {value}×",
 } as const;

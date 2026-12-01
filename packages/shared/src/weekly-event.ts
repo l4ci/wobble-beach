@@ -26,6 +26,8 @@ export interface WeeklyEventRules {
   readonly golden: boolean;
   readonly time: 0 | 60 | 90 | 120;
   readonly catchup: boolean;
+  readonly speedup: boolean;
+  readonly jump: 1 | 0.75 | 1.25;
 }
 
 export interface WeeklyEventDescriptor extends EventPlaylist {
@@ -44,7 +46,7 @@ export interface WeeklyEventPreset {
 
 const BASE_RULES: WeeklyEventRules = Object.freeze({
   on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1,
-  golden: false, time: 0, catchup: false,
+  golden: false, time: 0, catchup: false, speedup: false, jump: 1,
 });
 
 function preset(eventId: WeeklyEventId, overrides: Partial<WeeklyEventRules>): WeeklyEventPreset {
@@ -141,13 +143,13 @@ export function sameEventPlaylist(a: unknown, b: unknown): boolean {
 }
 
 export interface EventRulePredicate {
-  readonly property: 'speed' | 'gravity' | 'ball' | 'net' | 'bounce' | 'blob' | 'golden' | 'time' | 'catchup';
+  readonly property: 'speed' | 'gravity' | 'ball' | 'net' | 'bounce' | 'blob' | 'golden' | 'time' | 'catchup' | 'speedup' | 'jump';
   readonly value: number | boolean;
 }
 
 /** Stable order; excludes the Custom toggle and unchanged format/contact settings. */
 export function eventRulePredicates(event: WeeklyEventDescriptor): readonly EventRulePredicate[] {
-  return Object.freeze((['speed', 'gravity', 'ball', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup'] as const)
+  return Object.freeze((['speed', 'gravity', 'ball', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup', 'speedup', 'jump'] as const)
     .filter(property => event.rules[property] !== BASE_RULES[property])
     .map(property => Object.freeze({ property, value: event.rules[property] })));
 }

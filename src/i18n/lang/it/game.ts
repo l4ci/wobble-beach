@@ -77,4 +77,5 @@ export const itGame = {
   'ball.snowball': 'Palla di neve',
   "hud.time.nextPoint": "Vince il prossimo",
   "hud.catchup": "Corsa −{n}%",
+  "hud.speedup": "Palla +{n}%",
 } as const satisfies Record<keyof typeof deGame, Msg>;

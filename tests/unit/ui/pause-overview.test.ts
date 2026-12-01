@@ -99,27 +99,27 @@ it('translates facts each render without changing names or labelling Custom as T
   expect(overviewHtml({ ...f.ctx.query.matchOverview, maxSets: 7 })).toContain('Best of 7');
 });
 
-const RULES = { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 1_000, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false };
+const RULES = { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 1_000, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 };
 const rows = (html: string) => [...html.matchAll(/<dt>([^<]*)<\/dt><dd>([\s\S]*?)<\/dd>/g)].map(m => [m[1], m[2].replace(/<[^>]+>/g, '').trim()]);
 it('lists every changed custom rule with the setup labels', () => {
   const f = fixture();
   const base = { ...f.ctx.query.matchOverview, speedFactor: 1.5 };
   setLang('en');
-  const r = rows(overviewHtml({ ...base, customRules: { ...RULES, touches: 2, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false } }));
+  const r = rows(overviewHtml({ ...base, customRules: { ...RULES, touches: 2, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } }));
   expect(r).toEqual([['Sets', 'Best of 5'], ['Speed', 'Hyper · 1.5×'], ['Points', 'to 21'], ['Lead', 'Any'], ['Gravity', 'Moon'], ['Ball size', 'Huge'], ['Touches', '2']]);
   setLang('de');
-  expect(rows(overviewHtml({ ...base, customRules: { ...RULES, touches: 2, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false } })).map(x => x[0])).toContain('Berührungen');
+  expect(rows(overviewHtml({ ...base, customRules: { ...RULES, touches: 2, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } })).map(x => x[0])).toContain('Berührungen');
 });
 it('shows unlimited touches as infinity', () => {
   const f = fixture();
   setLang('en');
-  expect(rows(overviewHtml({ ...f.ctx.query.matchOverview, customRules: { ...RULES, touches: TOUCHES_UNLIMITED, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false } })).at(-1)).toEqual(['Touches', '∞']);
+  expect(rows(overviewHtml({ ...f.ctx.query.matchOverview, customRules: { ...RULES, touches: TOUCHES_UNLIMITED, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } })).at(-1)).toEqual(['Touches', '∞']);
 });
 it('adds no row for rules left at their default', () => {
   const f = fixture();
   const base = { ...f.ctx.query.matchOverview, speedFactor: 1 };
   setLang('en');
-  expect(rows(overviewHtml({ ...base, customRules: { ...RULES, speed: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false } })).map(x => x[0])).toEqual(['Sets', 'Speed']);
+  expect(rows(overviewHtml({ ...base, customRules: { ...RULES, speed: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } })).map(x => x[0])).toEqual(['Sets', 'Speed']);
   expect(rows(overviewHtml({ ...base, custom: false, customRules: null })).map(x => x[0])).toEqual(['Sets', 'Speed']);
 });
 

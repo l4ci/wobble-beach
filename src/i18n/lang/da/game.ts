@@ -78,4 +78,5 @@ export const daGame = {
   'ball.snowball': 'Snebold',
   "hud.time.nextPoint": "Næste point vinder",
   "hud.catchup": "Fart −{n} %",
+  "hud.speedup": "Bold +{n} %",
 } as const satisfies Record<keyof typeof deGame, Msg>;

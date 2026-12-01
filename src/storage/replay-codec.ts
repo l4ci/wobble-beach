@@ -59,8 +59,10 @@ function rules(v: unknown): boolean {
   // Replays from before #1691 to #1693 lack these three; they play as the default
   for (const k of ['net', 'bounce', 'blob']) if (c[k] !== undefined && (!finite(c[k]) || c[k] <= 0)) return false;
   // and from before #1694 to #1696 these
-  for (const k of ['golden', 'catchup']) if (c[k] !== undefined && typeof c[k] !== 'boolean') return false;
+  // and from before #1697 and #1698 these
+  for (const k of ['golden', 'catchup', 'speedup']) if (c[k] !== undefined && typeof c[k] !== 'boolean') return false;
   if (c.time !== undefined && (!finite(c.time) || c.time < 0)) return false;
+  if (c.jump !== undefined && (!finite(c.jump) || c.jump <= 0)) return false;
   return (v.level === undefined || natural(v.level)) && (v.ballR === undefined || (finite(v.ballR) && v.ballR > 0))
     && (v.maxTouches === undefined || (natural(v.maxTouches) && v.maxTouches > 0));
 }

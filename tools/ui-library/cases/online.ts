@@ -482,7 +482,7 @@ const ratingCase: LibraryCase = {
 // ---------------------------------------------------------------- Rule pills (#1623)
 const PILL_RULES: Record<'none' | 'turbo' | 'best-of' | 'custom', RuleInputs> = {
   none: QUICK_RULES, turbo: { ...QUICK_RULES, turbo: true }, 'best-of': { ...QUICK_RULES, setsMode: 5 },
-  custom: { ...QUICK_RULES, custom: { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false } },
+  custom: { ...QUICK_RULES, custom: { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } },
 };
 const rulePillsCase: LibraryCase = {
   ...decl('rule-pills'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Rule pills · changed rules and the tournament rule line', group: 'Controls',
@@ -517,8 +517,8 @@ const rulePillsCase: LibraryCase = {
     cell('some-changed', rulePills(customRulePills({ ...CUSTOM_DEFAULT, on: true, points: 21, gravity: 0.55 })));
     const lang = getLang();
     setLang('de'); cell('long-locale', rulePills(customRulePills(PILL_RULES.custom.custom)), '272px'); setLang(lang);
-    // Golden point drops the points and lead pills; time limit and catch-up join only while set (#1694 to #1696).
-    cell('late-rules', rulePills(customRulePills({ ...CUSTOM_DEFAULT, on: true, golden: true, time: 90, catchup: true })));
+    // Golden point drops the points and lead pills; time limit, catch-up, speed-up rally and jump power join only while set (#1694 to #1698).
+    cell('late-rules', rulePills(customRulePills({ ...CUSTOM_DEFAULT, on: true, golden: true, time: 90, catchup: true, speedup: true, jump: 1.25 })));
   },
 };
 

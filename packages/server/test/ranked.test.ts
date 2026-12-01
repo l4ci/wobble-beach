@@ -14,7 +14,7 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 const BUILD = 'a'.repeat(12), OTHER_BUILD = 'b'.repeat(12);
 const RANKED = ROUTES.matchRankedPass.path;
 /** The standard online rules, written out: what quick match plays and what a ranked ticket must carry. */
-const STANDARD_RULES = { mode: 'online', turbo: false, setsMode: 1, level: ONLINE_LEVEL, custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false } };
+const STANDARD_RULES = { mode: 'online', turbo: false, setsMode: 1, level: ONLINE_LEVEL, custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } };
 
 async function setup(matches: Partial<NonNullable<AppDeps['matches']>> | null = {}) {
   let now = 10_000_000, n = 0;

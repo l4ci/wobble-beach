@@ -16,4 +16,6 @@ export const daWeeklyEvent = {
   "event.time": "Tidsgrænse: {value} s pr. sæt",
   "event.catchup": "Indhentning: den førende løber langsommere",
   "event.formatGolden": "1 sæt · golden point · højst 3 berøringer",
+  "event.speedup": "Hurtig rally: bolden bliver hurtigere ved hver berøring",
+  "event.jump": "Springkraft: {value}×",
 } as const;

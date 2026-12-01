@@ -78,4 +78,5 @@ export const esGame = {
   'ball.snowball': 'Bola de nieve',
   "hud.time.nextPoint": "Próximo punto gana",
   "hud.catchup": "Ritmo −{n} %",
+  "hud.speedup": "Balón +{n} %",
 } as const satisfies Record<keyof typeof deGame, Msg>;

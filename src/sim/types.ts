@@ -50,6 +50,8 @@ export interface MatchConfig {
   netTop: number; bounceK: number; blobK: number;
   /** Ticks of play per set, 0 = no limit (#1695); whether the leader runs slower (#1696). */
   timeLimit: number; catchUp: boolean;
+  /** Whether each touch of a rally speeds the ball up (#1697); factor on the jump take-off speed (#1698). */
+  speedUp: boolean; jumpK: number;
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
   /** Anzeigenamen (legacy `nameOf(i)`); seit #1 liest die Sim sie nicht mehr, der HUD-Text entsteht in game/hud-text.ts. */
   names: [string, string];

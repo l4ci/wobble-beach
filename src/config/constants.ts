@@ -26,3 +26,7 @@ export const CONTROL_HINT_GAME_LIMIT = 10;
 /** Catch-up (#1696): share of its run speed the leader loses per point of lead in the set, and the most it can lose. */
 export const CATCHUP_STEP = 0.05;
 export const CATCHUP_MAX = 0.25;
+
+/** Speed-up rally (#1697): share of the first hit's speed each further touch adds, and the most a rally reaches (double speed). */
+export const RALLY_STEP = 0.05;
+export const RALLY_MAX = 2;
