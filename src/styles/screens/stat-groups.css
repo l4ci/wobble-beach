@@ -6,7 +6,7 @@
   .sg[data-g="play"]{--g:var(--grp-play);--gt:var(--grp-play-t)}
   .sg[data-g="foe"]{--g:var(--grp-foe);--gt:var(--grp-foe-t)}
   .sg[data-g="time"]{--g:var(--grp-time);--gt:var(--grp-time-t)}
-  .sg-h{margin:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-3) 6px 6px;background:var(--gt);border-bottom:3px solid var(--ink);font:700 15px/1.2 Fredoka,system-ui,sans-serif;color:var(--ink)}
+  .sg-h{margin:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-3) 6px 6px;background:var(--gt);border-bottom:3px solid var(--ink);font:700 15px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink)}
   .sg-ic,.stat .si{flex:none;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;background:var(--g);color:#fff}
   .sg-ic{width:30px;height:30px}
   .stat .si{width:28px;height:28px}
@@ -19,7 +19,7 @@
   .stat.hl{background:var(--gt)}
   /* The value shrinks with its length so six digits or a points pair stay inside the tile: --n is the character count, .6em a digit of the display face with its outline. */
   .stat .sv{min-width:0;flex:1 1 0;container-type:inline-size}
-  .stat b{--fs:var(--stat-font);display:block;font:400 min(var(--fs),calc(100cqw / (var(--n,1) * .6)))/1.15 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
+  .stat b{--fs:var(--stat-font);display:block;font:400 min(var(--fs),calc(100cqw / (var(--n,1) * .6)))/1.15 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
   .stat.hl b{--fs:calc(var(--stat-font) * 1.25)}
-  .stat .sl{display:block;hyphens:manual;overflow-wrap:anywhere;font:600 12px/1.25 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
+  .stat .sl{display:block;hyphens:manual;overflow-wrap:anywhere;font:600 12px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint)}
   @media (min-width:700px){.sg .statgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}

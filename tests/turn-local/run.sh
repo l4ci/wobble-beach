@@ -37,8 +37,11 @@ server_root=$root
 client_root=$root
 if [[ -n $server_ref ]]; then server_root=$(snapshot_source "$server_ref" server); fi
 if [[ -n $client_ref ]]; then client_root=$(snapshot_source "$client_ref" client); fi
-server_aliases=("--alias:@wobble/shared=$server_root/packages/shared/index.ts" "--alias:@wobble/shared/protocol=$server_root/packages/shared/src/protocol/index.ts" "--alias:@wobble/shared/text=$server_root/packages/shared/src/text.ts")
-client_aliases=("--alias:@wobble/shared=$client_root/packages/shared/index.ts" "--alias:@wobble/shared/protocol=$client_root/packages/shared/src/protocol/index.ts" "--alias:@wobble/shared/text=$client_root/packages/shared/src/text.ts")
+# Aliases come from each tree's own exports map, so a new export or an older snapshot ref needs no edit here.
+server_aliases=()
+while IFS= read -r line; do server_aliases+=("$line"); done < <(node "$root/tests/turn-local/aliases.mjs" "$server_root")
+client_aliases=()
+while IFS= read -r line; do client_aliases+=("$line"); done < <(node "$root/tests/turn-local/aliases.mjs" "$client_root")
 pnpm -F @wobble/server exec esbuild "$server_root/tests/turn-local/runner.ts" "${server_aliases[@]}" --bundle --platform=node --format=cjs --target=node22 --external:fastify '--external:@fastify/*' --external:pg --external:nodemailer --external:@playwright/test --outfile="$out/runner.cjs"
 pnpm -F @wobble/server exec esbuild "$client_root/tests/turn-local/browser.ts" "${client_aliases[@]}" --bundle --platform=browser --target=es2022 --outfile="$out/browser.js"
 

@@ -1,13 +1,13 @@
   /* The tagline is outside the logo's image role so assistive tech can read it. */
-  .logo,.menu-brand{position:absolute;left:0;right:0;top:max(5vh,calc(env(safe-area-inset-top) + 52px));text-align:center;transform:rotate(-4deg);font-size:clamp(40px,6vw,64px);font-family:"Luckiest Guy",Impact,sans-serif;line-height:.92;letter-spacing:.01em;white-space:nowrap}
+  .logo,.menu-brand{position:absolute;left:0;right:0;top:max(5vh,calc(env(safe-area-inset-top) + 52px));text-align:center;transform:rotate(-4deg);font-size:clamp(40px,6vw,64px);font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;line-height:.92;letter-spacing:.01em;white-space:nowrap}
   .menu-brand .logo{position:relative;left:auto;right:auto;top:auto;transform:none;animation:none;font-size:inherit}
   .menu-brand{width:auto;max-width:none;padding:0 24px;pointer-events:none}
   .menu-brand .logo{pointer-events:auto}
   /* Version sticker above the logo, centred over it; out of flow so the brand keeps its height (#1232). Same ink outline as the logo letters. */
-  .menu-brand .menu-version{position:absolute;left:0;right:0;bottom:100%;display:block;width:max-content;margin:0 auto .5em;font:700 clamp(13px,1.2vw,16px)/1 Fredoka,sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:.22em var(--ink);paint-order:stroke fill;transform:rotate(-3deg);pointer-events:none}
+  .menu-brand .menu-version{position:absolute;left:0;right:0;bottom:100%;display:block;width:max-content;margin:0 auto .5em;font:700 clamp(13px,1.2vw,16px)/1 Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:.22em var(--ink);paint-order:stroke fill;transform:rotate(-3deg);pointer-events:none}
   .menu-brand .menu-version:empty{display:none}
-  .purist-badge{pointer-events:auto;position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;margin:6px 0 0;padding:2px 10px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);font:700 12px/1.4 Fredoka,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
-  .menu-subtitle{font:600 clamp(15px,1.6vw,19px)/1.3 Fredoka,sans-serif;color:var(--ink);margin:20px 0 0;white-space:normal;text-wrap:balance}
+  .purist-badge{pointer-events:auto;position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;margin:6px 0 0;padding:2px 10px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);font:700 12px/1.4 Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+  .menu-subtitle{font:600 clamp(15px,1.6vw,19px)/1.3 Fredoka,"Fredoka Fallback",sans-serif;color:var(--ink);margin:20px 0 0;white-space:normal;text-wrap:balance}
   .menu-brand .menu-subtitle{max-width:28ch;min-height:2.6em;margin-left:auto;margin-right:auto}
   /* Desktop (#741): a wider, centred line wraps the longer taglines less. Phones keep 28ch from transitions-mobile.css. */
   @media (min-width:701px){.menu-brand .menu-subtitle{max-width:42ch;text-align:center;min-height:0;margin-top:12px}}
@@ -34,7 +34,7 @@
   .pfpill>span:not(.lvring){min-width:0;overflow:hidden;text-overflow:ellipsis}
   /* Signed in: the check mark takes the place of the player-colour dot in front of the name; guests keep the dot. */
   .pfpill.account-signed-in i{display:none}
-  .pfpill.account-signed-in::after{content:"✓";order:-1;display:grid;place-items:center;width:18px;height:18px;flex:none;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:#35c780;font:700 11px/1 Fredoka;pointer-events:none}
+  .pfpill.account-signed-in::after{content:"✓";order:-1;display:grid;place-items:center;width:18px;height:18px;flex:none;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:#35c780;font:700 11px/1 Fredoka,"Fredoka Fallback";pointer-events:none}
   .lvring{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center}
   .lvring svg{position:absolute;inset:0;transform:rotate(-90deg)}
   .lvring b{font-variant-numeric:tabular-nums;font-size:13px;color:#fff;background:var(--ink);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;line-height:1}
@@ -44,10 +44,10 @@
   .pfpill i{width:18px;height:18px;border-radius:50%;background:var(--p);border:2px solid var(--ink);flex:none}
   .back{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));z-index:2}
 
-  .news-badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
+  .news-badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
   .news-badge[hidden]{display:none}
 
-  #m-account-nudge{position:relative;width:100%;height:auto;min-height:54px;padding:12px 16px;border-radius:16px;background:#fff;color:var(--ink);font:600 17px/1.3 Fredoka,sans-serif;text-align:left;box-shadow:0 4px 0 var(--ink);text-wrap:pretty}
+  #m-account-nudge{position:relative;width:100%;height:auto;min-height:54px;padding:12px 16px;border-radius:16px;background:#fff;color:var(--ink);font:600 17px/1.3 Fredoka,"Fredoka Fallback",sans-serif;text-align:left;box-shadow:0 4px 0 var(--ink);text-wrap:pretty}
   #m-account-nudge:focus-visible{outline:3px solid var(--o);outline-offset:5px}
 
   /* Lobby home (#1126): thin top bar, the player's wobble on the canvas, quick-play row, bottom bar with a raised Spielen. */
@@ -75,7 +75,7 @@
 
   /* Quick-play row above the bar: the weekly event banner between the history chips; a narrow portrait puts the banner on its own row. */
   .home-quick{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(var(--nav-h) + max(0px,env(safe-area-inset-bottom)) + 26px);display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;align-items:center;justify-items:stretch}
-  .home-quick button{box-sizing:border-box;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 15px/1.1 Fredoka,sans-serif;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+  .home-quick button{box-sizing:border-box;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 15px/1.1 Fredoka,"Fredoka Fallback",sans-serif;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
   .home-quick button.locked{filter:grayscale(.8) opacity(.6)}
   .home-quick button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   @media (hover:hover){.home-quick button:hover{background:#fff4dc}}
@@ -86,8 +86,8 @@
   .event-chip-icon{display:grid;place-items:center;flex:none}
   .event-chip-icon .mode-icon{box-sizing:content-box;width:24px;height:24px;padding:2px;border:2px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);font-size:24px}
   .event-chip-text{display:flex;flex-direction:column;gap:3px;min-width:0}
-  .event-chip-text b{font:700 15px/1.1 Fredoka,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .event-chip-text small{font:600 12.5px/1.1 Fredoka,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .event-chip-text b{font:700 15px/1.1 Fredoka,"Fredoka Fallback",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .event-chip-text small{font:600 12.5px/1.1 Fredoka,"Fredoka Fallback",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* Bottom bar: entries left and right of a raised Spielen. A hidden entry leaves no gap: the rest moves up to Spielen, which stays centred. */
   .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));box-sizing:border-box;padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr var(--go-w) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
@@ -95,7 +95,7 @@
   .home-nav-side{display:flex;align-items:center;min-width:0}
   .home-nav-side:first-child{grid-column:1;justify-content:flex-end}
   .home-nav-side:last-child{grid-column:3;justify-content:flex-start}
-  .home-nav-side>button{position:relative;display:flex;flex:0 1 72px;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:0;min-height:48px;height:calc(var(--nav-h) - 14px);margin:0 2px;padding:0 2px;border:0;border-radius:14px;background:transparent;color:var(--ink);cursor:pointer;font:700 12.5px/1 Fredoka,sans-serif;transition:background .12s,transform .08s}
+  .home-nav-side>button{position:relative;display:flex;flex:0 1 72px;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:0;min-height:48px;height:calc(var(--nav-h) - 14px);margin:0 2px;padding:0 2px;border:0;border-radius:14px;background:transparent;color:var(--ink);cursor:pointer;font:700 12.5px/1 Fredoka,"Fredoka Fallback",sans-serif;transition:background .12s,transform .08s}
   .home-nav-side>button[hidden]{display:none}
   .home-nav-side>button .dock-icon{width:26px;height:26px;flex:none}
   .nav-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -103,7 +103,7 @@
   .home-nav-side>button:active{transform:translateY(2px)}
   .home-nav-side>button.locked{opacity:.5}
   .home-nav .home-go{grid-column:2;align-self:end;justify-self:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;width:var(--go-w);height:var(--go-h);margin:0 0 12px;padding:0;border:4px solid var(--ink);border-radius:38px;background:linear-gradient(#fff09a,var(--sun));color:var(--ink);cursor:pointer;
-    font:400 22px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:1px;text-shadow:0 2px 0 rgba(255,255,255,.7);box-shadow:0 6px 0 var(--ink),0 14px 18px rgba(0,0,0,.25);transition:transform .12s cubic-bezier(.3,1.6,.6,1),box-shadow .12s,background .12s}
+    font:400 22px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:1px;text-shadow:0 2px 0 rgba(255,255,255,.7);box-shadow:0 6px 0 var(--ink),0 14px 18px rgba(0,0,0,.25);transition:transform .12s cubic-bezier(.3,1.6,.6,1),box-shadow .12s,background .12s}
   .home-nav .home-go .go-icon{display:block;animation:go-bob 1.8s ease-in-out infinite}
   .home-nav .home-go .dock-icon{width:22px;height:22px}
   @keyframes go-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px) scale(1.08)}}
@@ -147,7 +147,7 @@
   }
 
 /* The weekend notice shares the event chip's ink, sun and rounded outline. */
-.weekend-bonus{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:3px 10px;padding:7px 12px;border:2px solid var(--ink);border-radius:14px;background:var(--sun);color:var(--ink);font:700 13px/1.2 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.weekend-bonus{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:3px 10px;padding:7px 12px;border:2px solid var(--ink);border-radius:14px;background:var(--sun);color:var(--ink);font:700 13px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .weekend-bonus strong{font-size:14px}
 .weekend-bonus small{font-size:12px;white-space:nowrap}
 .home-quick > .weekend-bonus{grid-column:1/-1;grid-row:1}
