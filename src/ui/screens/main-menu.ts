@@ -135,6 +135,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   const invitation = ctx.referralOffer ? mountReferralOffer(document.body, ctx.referralOffer) : null;
   /** Both offers open only on the visible start menu and wait behind any other open dialog; the invitation goes first (#1806). */
   const syncOffer = (): void => {
+    if (!offer && !invitation) return;
     const visible = !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
     if (invitation) {
       if (!visible || document.querySelector('dialog[open]:not(#referral-offer)')) invitation.hide();
