@@ -13,6 +13,9 @@ afterAll(async () => { await pool.end(); });
 const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances,ratings,board_entries CASCADE');
 
 leaderboardContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); },
-  async (_f, accountId, rating, games) => {
-    await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,$2,$3,1) ON CONFLICT (account_id) DO UPDATE SET rating=excluded.rating,games=excluded.games', [accountId, rating, games]);
+  async (f, accountId, rating, games, at = f.proof.now()) => {
+    await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,$2,$3,$4) ON CONFLICT (account_id) DO UPDATE SET rating=excluded.rating,games=excluded.games,updated_at=excluded.updated_at', [accountId, rating, games, at]);
+  },
+  async (_f, accountId, at) => {
+    await pool.query('INSERT INTO rating_changes(ticket_id,account_id,created_at) VALUES($1,$2,$3)', [`held-${accountId}`, accountId, at]);
   });

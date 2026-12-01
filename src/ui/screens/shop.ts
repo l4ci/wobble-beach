@@ -8,7 +8,8 @@ import type { CosmeticSetUi, SessionQuery, SessionView, UiActions } from '../con
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
 import { FEATURED_TAB, SEASONAL_TAB, SETS_TAB, buyStatus, featuredShop, isShopTab, nextShopTab, seasonalShop, setBuyStatus, setsShop, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
-import type { SetOffer } from '../../profile/cosmetic-sets';
+import { setSeason, setSections, type SetOffer } from '../../profile/cosmetic-sets';
+import type { SetCategory } from '../../data/cosmetic-sets';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
 import { SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
@@ -16,7 +17,7 @@ import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
-import { cosmeticSetKey, seasonKey } from '../text-keys';
+import { cosmeticSetKey, seasonKey, setCategoryKey } from '../text-keys';
 import { itemLabel, variantName } from '../item-label';
 import { footAction } from '../item-foot-model';
 import type { Profile, ProfileStats } from '../../config/types';
@@ -29,6 +30,7 @@ const BAR_IDS = { strip: 'shop-colors', buy: 'shop-buy' } as const;
 const HTML = `<div id="m-shop" class="cv" hidden>
       ${overlayHeadHtml('shop')}
       <div class="chip-row" id="shop-cats" data-i18n-aria-label="screens.shop.categories"></div>
+      <div class="chip-row shop-setcats" id="shop-setcats" data-i18n-aria-label="screens.shop.setCategories" hidden></div>
       <div class="shopgrid" id="shop-grid" role="tabpanel"></div>
       <div class="sr-only" id="shop-status" role="status" aria-live="polite"></div>
       <div class="actions shop-foot item-bar" id="shop-foot" hidden></div>
@@ -53,12 +55,13 @@ export function countdownText(ms: number): string {
 }
 
 export { shopButton };
-/** The shop control that had focus before a rebuild: a chip, a tile (`part`) or a footer control (`foot`: a colour's id, '' for the buy button). */
-export type ShopFocus = { chip: string } | { part: string } | { foot: string };
+/** The shop control that had focus before a rebuild: a chip, a set category jump chip (`jump`), a tile (`part`) or a footer control (`foot`: a colour's id, '' for the buy button). */
+export type ShopFocus = { chip: string } | { jump: string } | { part: string } | { foot: string };
 /** Selectors to try in order to put focus back after a rebuild: the active chip, then the back button, which is always there (#1121 review). */
 export function focusCandidates(f: ShopFocus, activeTab: ShopTab): string[] {
   const chip = `#shop-cats [data-chip="${activeTab}"]`, back = '#shop-back';
   if ('chip' in f) return [`#shop-cats [data-chip="${f.chip}"]`, chip, back];
+  if ('jump' in f) return [`#shop-setcats [data-chip="${f.jump}"]`, '#shop-setcats .chip.on', chip, back];
   if ('part' in f) return [`#shop-grid .shopitem[data-part="${f.part}"]`, chip, back];
   return [...(f.foot ? [`#shop-foot [data-id="${f.foot}"]:not(:disabled)`] : []), '#shop-buy:not(:disabled)', chip, back];
 }
@@ -87,6 +90,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const s = ctx.session;
   let tab: ShopTab = FEATURED;   // Screen-lokaler Zustand
   let sel: { part: string; id: string } | null = null;   // the selected tile and the colour Kaufen buys
+  let jump: SetCategory | undefined;   // the Sets view's category in view (#1734): the active jump chip
   const legend = rarityLegend($('shop-rarity-help'));
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.shop'); }
   const seasons = () => ctx.query?.itemSeasons?.() ?? [];
@@ -163,7 +167,10 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     }).join('');
     const spoken = [setName(o), ...o.set.items.map(id => `${itemLabel(id)}: ${t(o.owned.includes(id) ? 'screens.shop.owned' : 'screens.shop.notOwned')}`),
       ...o.complete ? [] : [t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })]].join(', ');
-    const body = `<span class="shop-set-parts" aria-hidden="true">${parts}</span><b aria-hidden="true">${esc(setName(o))}</b>`;
+    // A seasonal set outside Holidays (Ski, Penguin) keeps its theme and shows its season (#1734).
+    const season = o.set.category === 'holidays' ? undefined : setSeason(o.set, ctx.catalog);
+    const body = `<span class="shop-set-parts" aria-hidden="true">${parts}</span><b aria-hidden="true">${esc(setName(o))}</b>` +
+      (season ? `<small class="shop-season">${esc(t(seasonKey(season)))}</small>` : '');
     const sr = `<span class="sr-only">${esc(spoken)}</span>`;
     if (o.complete) return `<div class="shopitem shop-set complete" data-part="${SET_PART}${esc(o.set.id)}">${body}<small class="shop-set-done" aria-hidden="true">${esc(t('screens.shop.owned'))}</small>${sr}</div>`;
     return `<button type="button" class="shopitem shop-set${on ? ' on' : ''}" data-part="${SET_PART}${esc(o.set.id)}" aria-pressed="${on}">${body}` +
@@ -195,6 +202,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const a = document.activeElement as HTMLElement | null | undefined;
     if (!a?.dataset) return null;
     if ($('shop-cats').contains(a) && a.dataset.chip) return { chip: a.dataset.chip };
+    if ($('shop-setcats').contains(a) && a.dataset.chip) return { jump: a.dataset.chip };
     if ($('shop-foot').contains(a)) return { foot: a.dataset.id ?? '' };
     const part = a.closest<HTMLElement>('.shopitem')?.dataset.part;
     return $('shop-grid').contains(a) && part ? { part } : null;
@@ -216,6 +224,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (visible.length) $('shop-grid').setAttribute('aria-labelledby', chipId('shop-grid', tab)); else $('shop-grid').removeAttribute('aria-labelledby');
     revealActiveChip(cats);
     if (visible.length && tab === SETS_TAB) { renderSets(focus); return; }
+    $('shop-setcats').hidden = true; $('shop-setcats').innerHTML = '';
     const groups = visible.length ? groupsOf() : [];
     const group = sel ? groups.find(g => g.part === sel!.part) : undefined;
     if (sel && group && !unbought(group).some(i => i.id === sel!.id)) sel.id = unbought(group)[0]!.id;
@@ -230,24 +239,36 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     } else $('shop-grid').innerHTML = groups.map(tileHtml).join('');
     paintThumbs();
     syncCountdown();
-    if (focus) for (const sel of focusCandidates(focus, tab)) {
+    if (focus) restoreFocus(focus);
+  }
+  /** Focuses the first of `focusCandidates` that exists. */
+  function restoreFocus(focus: ShopFocus): void {
+    for (const sel of focusCandidates(focus, tab)) {
       const target = el.querySelector<HTMLElement>(sel);
-      if (target) { target.focus({ preventScroll: true }); break; }
+      if (target) { target.focus({ preventScroll: true }); return; }
     }
   }
-  /** The Sets tab (#1282): set cards; a selected set fills the footer. */
+  const setSectionId = (category: string) => `shop-setsec-${category}`;
+  /** The jump row of the Sets view (#1734): one chip per category on offer, the one in view active. */
+  function renderJumps(categories: readonly SetCategory[]): void {
+    const row = $('shop-setcats'), scrollLeft = row.scrollLeft;
+    if (!jump || !categories.includes(jump)) jump = categories[0];
+    row.hidden = categories.length < 2;   // one category needs no control
+    row.innerHTML = row.hidden ? '' : chipRowHtml(categories.map((id): ChipSpec => ({ id, icon: '', label: t(setCategoryKey(id)) })), jump ?? '', 'shop-grid', 'shop-setcats');
+    row.scrollLeft = scrollLeft;
+  }
+  /** The Sets tab (#1282): set cards under one heading per category (#1734); a selected set fills the footer. */
   function renderSets(focus: ShopFocus | null): void {
-    const offers = setOffers(), chosen = selectedSet(offers);
+    const offers = setOffers(), chosen = selectedSet(offers), sections = setSections(offers, o => o.set, seasons(), ctx.catalog);
     if (!chosen) sel = null;
     renderItemBar($('shop-foot'), chosen ? setFootView(chosen) : null, BAR_IDS);
     $('shop-status').textContent = chosen ? setStatusText(chosen) : '';
-    $('shop-grid').innerHTML = offers.map(setCardHtml).join('');
+    $('shop-grid').innerHTML = sections.map(sec =>
+      `<h2 class="shop-sec" id="${setSectionId(sec.category)}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(setCardHtml).join('')}`).join('');
+    renderJumps(sections.map(sec => sec.category));
     paintThumbs();
     syncCountdown();
-    if (focus) for (const sel of focusCandidates(focus, tab)) {
-      const target = el.querySelector<HTMLElement>(sel);
-      if (target) { target.focus({ preventScroll: true }); break; }
-    }
+    if (focus) restoreFocus(focus);
   }
   /** The Seasonal tab ticks every second while it shows; a season that ends meanwhile drops its tiles (and the tab) through a re-render. */
   let ticker: ReturnType<typeof setInterval> | undefined;
@@ -271,8 +292,33 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   }
   bindChipRow($('shop-cats'), id => {
     if (!isShopTab(id)) return;
-    tab = id; sel = null; render(); el.scrollTop = 0;
+    tab = id; sel = null; jump = undefined; render(); el.scrollTop = 0;
   });
+  let pinned = false;
+  /** Bottom edge of the sticky jump row: a section heading at or above it is the one in view. */
+  const jumpEdge = (): number => $('shop-setcats').getBoundingClientRect().bottom;
+  /** A jump chip scrolls its section heading up to the sticky jump row (#1734). */
+  bindChipRow($('shop-setcats'), id => {
+    const heading = el.querySelector<HTMLElement>(`#${setSectionId(id)}`); if (!heading) return;
+    jump = id as SetCategory; pinned = true;
+    renderJumps(setSections(setOffers(), o => o.set, seasons(), ctx.catalog).map(sec => sec.category));
+    el.scrollTop += heading.getBoundingClientRect().top - jumpEdge() - 4;
+  });
+  /** Scrolling by hand moves the active jump chip to the last heading that reached the row. */
+  el.addEventListener('scroll', () => {
+    const row = $('shop-setcats'); if (tab !== SETS_TAB || row.hidden) return;
+    if (pinned) { pinned = false; return; }   // the jump's own scroll: the chosen chip stays, also for a last section too short to reach the row
+    const edge = jumpEdge() + 8, headings = [...el.querySelectorAll<HTMLElement>('#shop-grid .shop-sec')];
+    const inView = headings.filter(h => h.getBoundingClientRect().top <= edge).at(-1) ?? headings[0];
+    const id = inView?.id.slice('shop-setsec-'.length) as SetCategory | undefined;
+    if (!id || id === jump) return;
+    jump = id;
+    for (const chip of row.querySelectorAll<HTMLElement>('[data-chip]')) {
+      const on = chip.dataset.chip === id;
+      chip.classList.toggle('on', on); chip.setAttribute('aria-selected', String(on)); chip.tabIndex = on ? 0 : -1;
+    }
+    revealActiveChip(row);
+  }, { passive: true });
   /** Brings a selected tile into view above the sticky footer, which only now takes its height. */
   function revealTile(part: string): void {
     const tile = el.querySelector<HTMLElement>(`#shop-grid .shopitem[data-part="${part}"]`); if (!tile) return;
@@ -308,10 +354,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
         sel = null; render(null);
         // Focus: the tile again while colours are left, else the neighbour after it, else the one before, else the active chip.
         const left = new Set(groupsOf().map(g => g.part)), next = [part, ...before.slice(at + 1), ...before.slice(0, at).reverse()].find(x => left.has(x));
-        for (const sel of focusCandidates({ part: next ?? '' }, tab)) {
-          const target = el.querySelector<HTMLElement>(sel);
-          if (target) { target.focus({ preventScroll: true }); break; }
-        }
+        restoreFocus({ part: next ?? '' });
       };
       // A live profile buys through the server: the answer comes later (#1346); a local purchase answers at once.
       const bought = ctx.actions.buyItem(id);
@@ -323,7 +366,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (sw?.part && sw.id && sel?.part === sw.part) { sel.id = sw.id; render({ foot: sw.id }); }
   });
   $('shop-back').addEventListener('click', () => ctx.home.to('m-step1'));
-  function open(next?: string): void { tab = isShopTab(next) ? next : FEATURED; sel = null; ctx.router.show('m-shop'); render(null); el.scrollTop = 0; }
+  function open(next?: string): void { tab = isShopTab(next) ? next : FEATURED; sel = null; jump = undefined; ctx.router.show('m-shop'); render(null); el.scrollTop = 0; }
   applyI18n(el);
   return { el, def: SHOP_DEF, render, open };
 }

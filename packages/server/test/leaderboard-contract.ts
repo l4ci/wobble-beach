@@ -12,12 +12,16 @@ type Proof = Harness['proof'];
 interface Seat { proof: Proof; device: string; email: string; profileId: string }
 
 /** Writes an account's rating directly (memory: the store's seed; PostgreSQL: the row), the way a settled ranked game leaves it. */
-export type SeedRating = (f: Harness, accountId: string, rating: number, games: number) => Promise<void>;
+export type SeedRating = (f: Harness, accountId: string, rating: number, games: number, at?: number) => Promise<void>;
+/** Writes a held (unrated) ranked duel of the account at `at`: a `rating_changes` row without a step, the rating row untouched. */
+export type SeedHeld = (f: Harness, accountId: string, at: number) => Promise<void>;
+
+const DAY = 86_400_000;
 
 const write = (s: Seat, name: string, country = 'DE'): BoardEntryWrite => ({ profileId: s.profileId, name, country, chosen: false });
 const harnessSeat = (f: Harness): Seat => ({ proof: f.proof, device: f.device, email: 'one@example.com', profileId: 'prof-one' });
 
-export function leaderboardContract(name: string, make: () => Promise<Harness>, seed: SeedRating): void {
+export function leaderboardContract(name: string, make: () => Promise<Harness>, seed: SeedRating, held: SeedHeld): void {
   contractSuite(`1333 ${name} leaderboard contract`, () => {
     /** Another signed-in account `tag` with its own device; its session lives as long as the harness's. */
     async function account(f: Harness, tag: string): Promise<Seat> {
@@ -77,7 +81,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
 
     it('answers an empty board with top [] and the caller\'s own state, never listed', async () => {
       const f = await make(), me = harnessSeat(f);
-      expect(await read(f, me)).toEqual({ top: [], me: { state: 'unrated' }, asOf: f.proof.now() });
+      expect(await read(f, me)).toEqual({ top: [], me: { state: 'unrated' }, asOf: f.proof.now(), activeDays: 30 });
       await seed(f, me.proof.accountId, 1000, 1);
       expect((await read(f, me)).me).toEqual({ state: 'no-entry', rating: 1000, games: 1, provisional: true });
     });
@@ -152,6 +156,57 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       const s = await rated(f, 'switcher', 1100, 6);
       await f.store.boardEntries.publish(s.proof, s.device, { profileId: 'prof-second', name: 'Second', country: 'JP', chosen: true });
       expect((await read(f, me)).top).toEqual([{ rank: 1, name: 'Second', country: 'JP', rating: 1100, games: 6, provisional: true, you: false }]);
+    });
+
+    it('1699 AC-1 AC-11 lists and ranks only accounts with a ranked duel in the last 30 days; the 30th day still counts', async () => {
+      const f = await make(), me = harnessSeat(f), now = f.proof.now();
+      const idle = await rated(f, 'idle', 1500, 12);
+      await seed(f, idle.proof.accountId, 1500, 12, now - 30 * DAY - 1);
+      const edge = await rated(f, 'edge', 1200, 12);
+      await seed(f, edge.proof.accountId, 1200, 12, now - 30 * DAY);
+      await rated(f, 'fresh', 1100, 12);
+
+      const board = await read(f, me);
+      expect(board.top.map(r => [r.rank, r.name])).toEqual([[1, 'edge'], [2, 'fresh']]);
+      expect(board.activeDays).toBe(30);
+      expect((await read(f, edge)).me).toMatchObject({ state: 'listed', row: { rank: 1, name: 'edge' } });
+      const own = await read(f, idle);
+      expect(own.me).toEqual({ state: 'inactive', rating: 1500, games: 12, provisional: false, hidden: false });
+      expect(own.top.some(r => r.you || r.name === 'idle')).toBe(false);
+      expect(isLeaderboardReply(own)).toBe(true);
+      // After the next ranked duel the account is listed again with the kept rating.
+      await seed(f, idle.proof.accountId, 1500, 13);
+      expect((await read(f, idle)).me).toMatchObject({ state: 'listed', row: { rank: 1, name: 'idle', rating: 1500 } });
+    });
+
+    it('1699 AC-1 a held (unrated) ranked duel keeps the account active', async () => {
+      const f = await make(), me = harnessSeat(f), now = f.proof.now();
+      const s = await rated(f, 'held', 1200, 12);
+      await seed(f, s.proof.accountId, 1200, 12, now - 40 * DAY);
+      expect((await read(f, me)).top).toEqual([]);
+      await held(f, s.proof.accountId, now - DAY);
+      expect(names(await read(f, me))).toEqual(['held']);
+      expect((await read(f, s)).me).toMatchObject({ state: 'listed', row: { name: 'held' } });
+    });
+
+    it('1699 AC-11 inactive outranks hidden and no-entry, and says whether the account is hidden', async () => {
+      const f = await make(), old = f.proof.now() - 31 * DAY;
+      const hidden = await rated(f, 'hidden', 1200, 3);
+      await f.store.boardEntries.setHidden(hidden.proof, hidden.device, true);
+      await seed(f, hidden.proof.accountId, 1200, 3, old);
+      const entryless = await rated(f, 'entryless', 1100, 12, null);
+      await seed(f, entryless.proof.accountId, 1100, 12, old);
+      expect((await read(f, hidden)).me).toEqual({ state: 'inactive', rating: 1200, games: 3, provisional: true, hidden: true });
+      expect((await read(f, entryless)).me).toEqual({ state: 'inactive', rating: 1100, games: 12, provisional: false, hidden: false });
+    });
+
+    it('1699 measures activity at the time of the ranking and takes the window from the configuration', async () => {
+      const f = await make(), me = harnessSeat(f);
+      const s = await rated(f, 'week', 1200, 12);
+      await seed(f, s.proof.accountId, 1200, 12, f.proof.now() - 8 * DAY);
+      const short = await leaderboardReader(f.store.leaderboard, 0, { activeDays: 7 }).read(me.proof, me.device);
+      expect([short.top, short.activeDays]).toEqual([[], 7]);
+      expect(names(await read(f, me))).toEqual(['week']);
     });
 
     it('refuses a caller without a live session, like every account read', async () => {

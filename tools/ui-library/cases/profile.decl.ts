@@ -23,6 +23,7 @@ export const caseDecls = [
   kase('profile-board-error', 'board-error'),
   kase('profile-board-signed-out', 'board-signed-out'),
   kase('profile-rank', 'default', 'focus'),
+  kase('profile-rank-inactive', 'inactive'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
@@ -56,12 +57,13 @@ export const caseDecls = [
   kase('shop-too-expensive', 'too-expensive'),
   kase('shop-variants-bought', 'variants-bought', 'colour-choice'),
   kase('shop-all-owned', 'new-tab-kept', 'owned-marked'),
-  kase('shop-sets', 'sets-chip', 'set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought'),
+  kase('shop-sets', 'sets-chip', 'set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought', 'set-categories', 'set-jump', 'set-season-mark'),
+  kase('shop-sets-one-category', 'set-one-category'),
   kase('shop-sets-complete', 'set-complete'),
   kase('shop-sets-too-expensive', 'set-too-expensive'),
   kase('shop-sets-out-of-season', 'sets-out-of-season'),
   kase('shop-sets-all-complete', 'sets-chip-absent'),
-  kase('wardrobe-sets', 'wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn'),
+  kase('wardrobe-sets', 'wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn', 'wardrobe-set-sections'),
   kase('wardrobe-sets-none', 'wardrobe-sets-absent')
 ];
 export const decl = caseDeclaration(caseDecls);

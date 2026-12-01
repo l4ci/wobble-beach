@@ -80,13 +80,14 @@ function makePanel(): HTMLDivElement {
 }
 
 /** Baut Symbol-Button und Panel in `host`. Das Panel richtet sich an `host.closest('.row')` aus (position:relative, siehe controls.css) und schwebt über der Karte (`placeFloating`). */
-export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: TextKey }): void {
+export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: TextKey }): HTMLElement {
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'helpbtn'; btn.textContent = '?';
   const panel = makePanel(); panel.setAttribute('data-i18n', opts.text); panel.textContent = t(opts.text);
   btn.setAttribute('data-i18n-aria-label', opts.label); btn.setAttribute('aria-label', t(opts.label)); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
   host.append(btn, panel);
   bindTip(btn, panel, n => host.contains(n), true, undefined, () => placeFloating(panel), true);
+  return panel;
 }
 
 /** Nächster Vorfahr, der seinen Inhalt beschneidet oder scrollt (sonst null): dort endet der Platz, den das Panel bevorzugt. */

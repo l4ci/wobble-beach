@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { COSMETIC_SETS, completeSets, cosmeticSetById } from '../../../src/data/cosmetic-sets';
+import { COSMETIC_SETS, SET_CATEGORIES, completeSets, cosmeticSetById, type CosmeticSet } from '../../../src/data/cosmetic-sets';
 import { itemById } from '../../../src/data/items';
 import { priceOf } from '../../../src/data/rarity';
 
@@ -111,6 +111,23 @@ it('ships the permanent Shark set of a new hood and a new finned body', () => {
   expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
   expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
   expect(['sharkhood', 'sharkbody'].map(id => priceOf(id))).toEqual([130, 240]);
+});
+
+// #1734: one category per set; the type makes `category` required, so a set without one does not compile.
+it('every set belongs to exactly one known category, and every category holds a set', () => {
+  for (const set of COSMETIC_SETS) expect(SET_CATEGORIES, set.id).toContain(set.category);
+  for (const category of SET_CATEGORIES) expect(COSMETIC_SETS.some(s => s.category === category), category).toBe(true);
+  // @ts-expect-error a set without a category cannot be registered
+  const missing: CosmeticSet = { id: 'x', items: ['santahat', 'elfhat'] };
+  expect(missing.id).toBe('x');
+});
+
+it('holiday sets sit in Holidays; Ski and Penguin keep their theme (settled in round 29)', () => {
+  const of = (id: string) => cosmeticSetById(id)?.category;
+  expect(['santa', 'elf', 'snowman', 'leprechaun', 'easterbunny'].map(of)).toEqual(Array(5).fill('holidays'));
+  expect([of('ski'), of('penguin'), of('shark'), of('seagull')]).toEqual(['sport', 'animals', 'animals', 'animals']);
+  expect(['frog', 'panda', 'cat', 'chicken', 'crab', 'octopus', 'giraffe', 'lion'].map(of)).toEqual(Array(8).fill('animals'));
+  expect(['surfer', 'sandcastle', 'icecream', 'snorkeller', 'hawaii', 'tourist', 'olddiver'].map(of)).toEqual(Array(7).fill('beach'));
 });
 
 // #1730: the Ice cream seller beach set, three new items, each in its only colour (#1686 ruling 5); permanent, each sells alone.

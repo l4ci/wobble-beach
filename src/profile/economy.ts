@@ -125,6 +125,8 @@ export interface GameAwardView {
   name: string; xp: number; gold: number; goldPoints?: number; goldSets?: number; goldGame?: number; goldFactor?: number; xpBefore: number; xpAfter: number;
   /** Set only for a won streak-eligible match: win count, multiplier in tenths (10 = 1.0x) and the extras already inside `xp`/`gold`. */
   streakCount?: number; streakTenths?: number; streakExtraXp?: number; streakExtraGold?: number;
+  /** Match-start weekend boost, applied after the streak and already included in the totals. */
+  weekendExtraXp?: number; weekendExtraGold?: number;
   /** Gold of the level-ups this settlement paid (already inside the profile, not inside `gold`); absent without one. */
   levelGold?: number;
   /** Cosmetic ids granted by the milestone levels of this settlement; absent without one. */

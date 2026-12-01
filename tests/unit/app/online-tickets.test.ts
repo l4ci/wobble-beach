@@ -152,7 +152,7 @@ describe('host: the ticket comes before hello', () => {
 describe('rematch', () => {
   it('a rematch is a new match on a new ticket', async () => {
     let n = 0;
-    const tickets = fakeTickets({ issue: vi.fn(() => Promise.resolve(ok(ticket(0, 700 + ++n, `T${n}`), 201))) }), t = setup(tickets);
+    const tickets = fakeTickets({ issue: vi.fn(() => Promise.resolve(ok({ ...ticket(0, 700 + ++n, `T${n}`), weekendFactor: n === 1 ? 2 : 1 }, 201))) }), t = setup(tickets);
     const link = await hostLinked(t);
     const hello = helloOf(link)!;
     link.channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
@@ -160,17 +160,56 @@ describe('rematch', () => {
     await flush();
     t.svc.start();
     expect(t.app.session.online.seed).toBe(701);
+    expect(t.app.session.weekendFactor).toBe(2);
     link.channel.deliver({ t: 'leave', match: 701 });
     expect(t.app.session.online.phase).toBe('ended');
     const before = link.channel.sent.length;
     t.svc.rematch();
     await flush();
     expect(tickets.issue).toHaveBeenCalledTimes(2);
-    expect(link.channel.sent.slice(before).find(m => m.t === 'hello')).toMatchObject({ seed: 702, ticket: 'T2' });
+    const rematchHello = link.channel.sent.slice(before).find(m => m.t === 'hello')!;
+    expect(rematchHello).toMatchObject({ seed: 702, ticket: 'T2' });
+    link.channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
+    for (let i = 0; i < 5; i++) link.channel.deliver({ t: 'pong', n: i });
+    await flush();
+    t.svc.start();
+    expect(t.app.session.online.seed).toBe(702);
+    expect(t.app.session.weekendFactor).toBe(1);
   });
 });
 
 describe('guest: joins before welcome', () => {
+  it('pins the joined ticket factor against the device clock through the match and rematch', async () => {
+    vi.setSystemTime(new Date('2026-11-30T00:00:01Z'));
+    let factor = 2;
+    const tickets = fakeTickets({ join: vi.fn(() => Promise.resolve(ok({ ...ticket(1), weekendFactor: factor }))) });
+    const t = setup(tickets);
+    const link = await guestHello(t, { ticket: 'T1' });
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    expect(t.app.session.weekendFactor).toBe(2);
+    factor = 1;
+    vi.setSystemTime(new Date('2026-12-05T00:00:01Z'));
+    expect(t.app.session.weekendFactor).toBe(2);
+    link.channel.deliver({ t: 'leave', match: 777 });
+    t.svc.rematch();
+    link.channel.deliver({ t: 'hello', build: 'b', rules: RULES, seed: 777, daytime: 'dusk', seasons: [], cosmetics: HOST_COSMETICS, ticket: 'T1' } as NetMsg);
+    await flush();
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    expect(t.app.session.weekendFactor).toBe(1);
+  });
+
+  it('pins the device UTC factor for a guest match without a ticket', async () => {
+    vi.setSystemTime(new Date('2026-11-29T23:59:59Z'));
+    const t = setup(undefined), link = await guestHello(t);
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    expect(t.app.session.weekendFactor).toBe(2);
+    vi.setSystemTime(new Date('2026-11-30T00:00:01Z'));
+    expect(t.app.session.weekendFactor).toBe(2);
+  });
+
   it('joins the named ticket and only then sends welcome; its seat reads status while the link is down', async () => {
     let answer!: (r: Reply<MatchTicket>) => void;
     const tickets = fakeTickets({ join: vi.fn(() => new Promise<Reply<MatchTicket>>(resolve => { answer = resolve; })) }), t = setup(tickets);

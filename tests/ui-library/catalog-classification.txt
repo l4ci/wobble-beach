@@ -156,6 +156,7 @@ profile-board-signed-out composition
 profile-delete-confirm composition
 profile-purist composition
 profile-rank composition
+profile-rank-inactive composition
 profile-settings composition
 profile-tabs composition
 quests-countdown-daily composition
@@ -262,6 +263,7 @@ shop-selected composition
 shop-sets composition
 shop-sets-all-complete composition
 shop-sets-complete composition
+shop-sets-one-category composition
 shop-sets-out-of-season composition
 shop-sets-too-expensive composition
 shop-too-expensive composition
@@ -309,6 +311,15 @@ wardrobe-snowman-hidden composition
 wardrobe-snowman-owned composition
 wardrobe-tile-states composition
 wardrobe-variant-bar composition
+weekend-bonus-home-active composition
+weekend-bonus-home-inactive composition
+weekend-bonus-home-purist composition
+weekend-bonus-play-active composition
+weekend-bonus-play-inactive composition
+weekend-bonus-play-purist composition
+weekend-bonus-summary-purist composition
+weekend-bonus-summary-with composition
+weekend-bonus-summary-without composition
 weekly-event-boundary composition
 weekly-event-compound composition
 weekly-event-error composition

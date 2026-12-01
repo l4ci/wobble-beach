@@ -23,7 +23,7 @@ export type Outcome =
   | { kind: 'forfeit'; name: string; side: 0 | 1; winner: 0 | 1; full: boolean };
 
 export interface Settlement {
-  /** The reward after the streak boost; null when the outcome pays none. */
+  /** The match reward after streak and weekend boosts; null when the outcome pays none. */
   award: Award | null;
   /** The game-over card of the reward; null when there is no reward. */
   view: GameAwardView | null;
@@ -68,7 +68,7 @@ function grantMilestoneItems(st: ProfileStats, inventory: string[], seasons: rea
  * Settles one finished game into `st` (mutated in place: the service holds the live document, and a pending AFK write keeps
  * the same object). No save, no toast, no clock: the caller persists, announces `unlocks` and passes the local `hour`.
  */
-export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[] }): Settlement {
+export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number }): Settlement {
   const mode = modeOf(o), streaming = streakEligible(mode, o.full);
   const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
 
@@ -90,7 +90,10 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       if (o.kind === 'game' && o.result.houseRules && won) bumpSecret(st, 'houserules');
 
       const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
-      const boosted = streaming && won ? streakAward(o.base, next) : null, award = boosted?.award ?? o.base;
+      const boosted = streaming && won ? streakAward(o.base, next) : null, beforeWeekend = boosted?.award ?? o.base;
+      const factor = ctx.weekendFactor ?? 1;
+      const award = factor === 1 ? beforeWeekend : { ...beforeWeekend, xp: Math.round(beforeWeekend.xp * factor), gold: Math.round(beforeWeekend.gold * factor) };
+      const weekendExtraXp = award.xp - beforeWeekend.xp, weekendExtraGold = award.gold - beforeWeekend.gold;
       applyAward(st, award);
       const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);
       if (streaming) setRewardStreak(st, next);
@@ -100,6 +103,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
         ...(levelGold ? { levelGold } : {}),
         ...(levelItems.length ? { levelItems } : {}),
         ...streakFields(boosted),
+        ...(weekendExtraXp || weekendExtraGold ? { weekendExtraXp, weekendExtraGold } : {}),
       };
       return { award, view };
     },

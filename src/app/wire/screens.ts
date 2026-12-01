@@ -45,6 +45,7 @@ import { toast } from '../../ui/components/toast';
 import { mountSaveConflict } from '../../ui/components/save-conflict';
 import { menuEl } from '../../ui/device';
 import { attachCardDialog } from '../card-dialog';
+import { attachCardSnap } from '../card-snap';
 import type { UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
 import type { RoutingGroup } from './routing';
@@ -176,6 +177,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   const shop = mountShop(cardwrap, uiCtx);
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
+  attachCardSnap(menuEl, cardwrap);
   return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, zoomBar, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay };
 }
 

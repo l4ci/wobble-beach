@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leaderboardBody } from '../../../src/ui/screens/leaderboard';
+import { leaderboardBody, leaderboardHelp } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardRow } from '@wobble/shared/protocol';
 import { t } from '../../../src/i18n';
@@ -9,7 +9,7 @@ const row = (rank: number, name: string, extra: Partial<LeaderboardRow> = {}): L
 const top = [row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy', { provisional: true })];
 /** The same top when the own account is not part of it (the server marks `you` only on the own row). */
 const others = top.map(r => ({ ...r, you: false }));
-const ready = (me: LeaderboardMe, rows: LeaderboardRow[] = top): LeaderboardView => ({ status: 'ready', reply: { top: rows, me, asOf: 1000 } });
+const ready = (me: LeaderboardMe, rows: LeaderboardRow[] = top): LeaderboardView => ({ status: 'ready', reply: { top: rows, me, asOf: 1000, activeDays: 30 } });
 
 const messages: Record<string, string> = {
   signin: t('screens.leaderboard.signin'),
@@ -19,6 +19,7 @@ const messages: Record<string, string> = {
   hidden: t('screens.leaderboard.meHidden', { rating: 1234 }),
   noEntry: t('screens.leaderboard.meNoEntry', { rating: 1100 }),
   unrated: t('screens.leaderboard.meUnrated'),
+  inactive: t('screens.leaderboard.meInactive', { days: 30 }),
 };
 
 describe('leaderboard screen body (#1334 AC-2)', () => {
@@ -31,6 +32,7 @@ describe('leaderboard screen body (#1334 AC-2)', () => {
     hidden: () => leaderboardBody(ready({ state: 'hidden', rating: 1234, games: 12, provisional: false }, others)),
     noEntry: () => leaderboardBody(ready({ state: 'no-entry', rating: 1100, games: 12, provisional: false }, others)),
     unrated: () => leaderboardBody(ready({ state: 'unrated' }, others)),
+    inactive: () => leaderboardBody(ready({ state: 'inactive', rating: 1100, games: 12, provisional: false, hidden: false }, others)),
   };
   it.each(Object.keys(rendered))('the %s state renders its message and no other', state => {
     const html = rendered[state]();
@@ -116,5 +118,20 @@ describe('leaderboard list (#1334 AC-1)', () => {
     const html = leaderboardBody(ready({ state: 'unrated' }, [row(1, '<img src=x>')]));
     expect(html).toContain('&lt;img src=x&gt;');
     expect(html).not.toContain('<img src=x>');
+  });
+});
+
+describe('inactive own line and the 30-day rule (#1699 AC-9, AC-11)', () => {
+  it('says there is no rank, why, and how to return', () => {
+    const html = leaderboardBody(ready({ state: 'inactive', rating: 1100, games: 3, provisional: true, hidden: false }, others));
+    expect(html).toContain('Kein Rang');
+    expect(html).toContain('30 Tagen');
+    expect(html).toMatch(/Spiel[e]? ein gewertetes Duell/);
+    expect(html).not.toContain('lb-row you');
+  });
+  it('the help tip names the rule with the window of the reply, and only the hide hint without one', () => {
+    expect(leaderboardHelp(14)).toContain(t('screens.profile.boardHiddenHint'));
+    expect(leaderboardHelp(14)).toContain('14');
+    expect(leaderboardHelp(null)).toBe(t('screens.profile.boardHiddenHint'));
   });
 });

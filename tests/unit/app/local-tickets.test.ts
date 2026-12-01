@@ -81,6 +81,39 @@ function sinksOf(r: ReturnType<typeof rig>): G.TickDeps['sinks'] {
 function rematch(r: ReturnType<typeof rig>): void { r.s.match.phase = 'over'; r.facade.startOrRestart(); }
 
 describe('local bot match tickets (#1346 slice 1)', () => {
+  it.each(['bot', '2p', 'tournament'] as const)('pins the device factor for %s and leaves it unchanged on resume', mode => {
+    const r = rig({ withTickets: false, mode });
+    let factor = 2;
+    r.deps.weekendFactor = () => factor;
+    r.facade.startMatch();
+    expect(r.s).toHaveProperty('weekendFactor', 2);
+    factor = 1;
+    r.facade.pauseGame(); r.facade.resumeGame();
+    expect(r.s).toHaveProperty('weekendFactor', 2);
+    r.facade.newGame();
+    expect(r.s).toHaveProperty('weekendFactor', 1);
+  });
+
+  it('pins the same factor for a weekly event match', () => {
+    const r = rig({ withTickets: false });
+    const event = weeklyEventAt(Date.UTC(2026, 10, 28, 12))!;
+    selectWeeklyEvent(r.s, event, r.s.level);
+    r.deps.weekendFactor = () => 2;
+    r.facade.startMatch();
+    clearWeeklyEvent(r.s);
+    expect(r.s).toHaveProperty('weekendFactor', 2);
+  });
+
+  it('pins a cached ticket server factor even when the device has crossed Monday', async () => {
+    const r = rig({ issue: async () => ({ ok: true, status: 201, body: { ...ticketFor(r.app), weekendFactor: 2 } }) });
+    r.deps.weekendFactor = () => 1;
+    r.facade.startMatch();
+    await tick();
+    rematch(r);
+    expect(r.s.ticketLog?.id).toBe('t1');
+    expect(r.s).toHaveProperty('weekendFactor', 2);
+  });
+
   it('a guest or a start without a ticket client stays synchronous and draws the seed exactly as before', () => {
     const plain = rig({ withTickets: false }), guest = rig({ usable: false });
     plain.facade.startMatch(); guest.facade.startMatch();

@@ -32,14 +32,21 @@ export function leaderboardRow(row: LeaderboardRow): string {
 }
 
 /** The own line under the list for an account that is not listed; empty when the own row is part of the list. */
-export function leaderboardMe(me: LeaderboardMe): string {
+export function leaderboardMe(me: LeaderboardMe, activeDays: number): string {
   const line = (text: string, provisional = false) => `<p class="lb-me">${esc(text)}${provisional ? provMark() : ''}</p>`;
   switch (me.state) {
     case 'listed': return '';
     case 'hidden': return line(t('screens.leaderboard.meHidden', { rating: rating(me.rating) }), me.provisional);
     case 'no-entry': return line(t('screens.leaderboard.meNoEntry', { rating: rating(me.rating) }), me.provisional);
     case 'unrated': return line(t('screens.leaderboard.meUnrated'));
+    case 'inactive': return line(t('screens.leaderboard.meInactive', { days: activeDays }));
   }
+}
+
+/** The leaderboard's help tip: the hide rule, then the activity rule with the window the server reports (#1699). */
+export function leaderboardHelp(activeDays: number | null): string {
+  const hide = t('screens.profile.boardHiddenHint');
+  return activeDays === null ? hide : `${hide} ${t('screens.leaderboard.activeHint', { days: activeDays })}`;
 }
 
 /** The per-state body of the leaderboard screen: status line (signin, loading, error with Retry, empty), list and own line. */
@@ -51,10 +58,10 @@ export function leaderboardBody(view: LeaderboardView): string {
     : '';
   const reply = view.reply;
   if (!reply) return head;
-  if (reply.top.length === 0) return head + status(t('screens.leaderboard.empty')) + leaderboardMe(reply.me);
+  if (reply.top.length === 0) return head + status(t('screens.leaderboard.empty')) + leaderboardMe(reply.me, reply.activeDays);
   const outside = reply.me.state === 'listed' && !reply.top.some(r => r.you)
     ? `<li class="lb-gap" aria-hidden="true">⋯</li>${leaderboardRow({ ...reply.me.row, you: true })}` : '';
-  return head + `<ol class="lb-list" aria-label="${esc(t('screens.title.leaderboard'))}">${reply.top.map(leaderboardRow).join('')}${outside}</ol>` + leaderboardMe(reply.me);
+  return head + `<ol class="lb-list" aria-label="${esc(t('screens.title.leaderboard'))}">${reply.top.map(leaderboardRow).join('')}${outside}</ol>` + leaderboardMe(reply.me, reply.activeDays);
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
@@ -73,7 +80,9 @@ export type LeaderboardHandle = ScreenHandle & {
 /** `back` receives the opener, so Back returns where the player came from. */
 export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back: (from: LeaderboardFrom) => void): LeaderboardHandle {
   const el = insertCard(root, LEADERBOARD_DEF.id, HTML);
-  mountHelpTip($('lb-hidden-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
+  const help = mountHelpTip($('lb-hidden-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
+  // The panel text carries the activity window, so `render` writes it: `data-i18n` would put the bare hint back.
+  help.removeAttribute('data-i18n');
   let opener: LeaderboardFrom = 'direct';
   const refresh = (): void => { void ctx.leaderboard?.refresh(); };
   let shown: string | null = null, shownHide: string | null = null;
@@ -85,6 +94,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
     if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector('#lb-retry')?.addEventListener('click', refresh); }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
+    help.textContent = leaderboardHelp(view.reply?.activeDays ?? null);
     renderHide(view);
   }
   /** "Hide me": only for a signed-in account whose board entry is in place. */

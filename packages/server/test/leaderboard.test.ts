@@ -3,14 +3,27 @@ import { LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, ROUTES, isLeaderboardReply, 
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
-import type { MemoryRatings } from '../src/rating';
+import type { MemoryRatings, RatingBooker } from '../src/rating';
+import type { StoredTicket } from '../src/match-store';
+import { loadLeaderboardConfig } from '../src/config';
 import { accountHarness } from './account-saves-contract';
 import { authDeps, login } from './match-http';
 import { leaderboardContract } from './leaderboard-contract';
 import { boardReply } from '../src/leaderboard';
 
-leaderboardContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()), async (f, accountId, rating, games) => {
-  (f.store.ratings as typeof f.store.ratings & MemoryRatings).seed(accountId, { rating, games }, f.proof.now());
+leaderboardContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()), async (f, accountId, rating, games, at = f.proof.now()) => {
+  (f.store.ratings as typeof f.store.ratings & MemoryRatings).seed(accountId, { rating, games }, at);
+}, async (f, accountId, at) => {
+  (f.store.ratings as typeof f.store.ratings & RatingBooker).hold({ id: `held-${accountId}`, accountId, opponentAccountId: accountId } as StoredTicket, at);
+});
+
+describe('1699 LEADERBOARD_ACTIVE_DAYS', () => {
+  it('defaults to 30, takes a positive integer and refuses anything else', () => {
+    expect(loadLeaderboardConfig({})).toEqual({ activeDays: 30 });
+    expect(loadLeaderboardConfig({ LEADERBOARD_ACTIVE_DAYS: '' })).toEqual({ activeDays: 30 });
+    expect(loadLeaderboardConfig({ LEADERBOARD_ACTIVE_DAYS: '7' })).toEqual({ activeDays: 7 });
+    for (const bad of ['0', '-1', '1.5', 'x', '1e3']) expect(() => loadLeaderboardConfig({ LEADERBOARD_ACTIVE_DAYS: bad }), bad).toThrow('LEADERBOARD_ACTIVE_DAYS');
+  });
 });
 
 describe('1333 GET /leaderboard', () => {
@@ -27,7 +40,7 @@ describe('1333 GET /leaderboard', () => {
     const accounts = [];
     for (const [name, rating, profileId] of players) {
       const a = await login(app, store, auth.token, name), id = await idOf(a.headers);
-      seeded.seed(id, { rating, games: 3 }, 1);
+      seeded.seed(id, { rating, games: 3 }, Date.now());
       const put = await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId, name: `Board ${name}`, country: 'NL', chosen: false } });
       expect(put.statusCode).toBe(200);
       accounts.push({ ...a, id, name, profileId });
@@ -41,7 +54,7 @@ describe('1333 GET /leaderboard', () => {
     expect(isLeaderboardReply(body)).toBe(true);
     expect(body.top.map((r: { name: string }) => r.name)).toEqual(['Board alice', 'Board bob', 'Board carol']);
     expect(body.me).toEqual({ state: 'listed', row: { rank: 2, name: 'Board bob', country: 'NL', rating: 1100, games: 3, provisional: true, you: true } });
-    expect(Object.keys(body)).toEqual(['top', 'me', 'asOf']);
+    expect(Object.keys(body)).toEqual(['top', 'me', 'asOf', 'activeDays']);
     expect(Object.keys(body.top[0])).toEqual(['rank', 'name', 'country', 'rating', 'games', 'provisional', 'you']);
     for (const a of accounts) for (const secret of [`${a.name}@example.com`, a.id, a.profileId]) expect(res.body, secret).not.toContain(secret);
     expect(res.body).not.toMatch(/@/);
@@ -126,12 +139,12 @@ describe('1411 GET /leaderboard reads the ranked board from a cache of at most 3
 
 describe('1333 isLeaderboardReply', () => {
   const row = { rank: 1, name: 'Nina', country: 'DE', rating: 1000, games: 3, provisional: true, you: false };
-  const reply = { top: [row], me: { state: 'unrated' }, asOf: 5 };
+  const reply = { top: [row], me: { state: 'unrated' }, asOf: 5, activeDays: 30 };
 
   it('accepts every caller state and an empty board', () => {
-    for (const me of [{ state: 'listed', row: { ...row, you: true } }, { state: 'hidden', rating: 990, games: 2, provisional: true }, { state: 'no-entry', rating: 1010, games: 1, provisional: true }, { state: 'unrated' }])
+    for (const me of [{ state: 'listed', row: { ...row, you: true } }, { state: 'hidden', rating: 990, games: 2, provisional: true }, { state: 'no-entry', rating: 1010, games: 1, provisional: true }, { state: 'inactive', rating: 1010, games: 1, provisional: true, hidden: false }, { state: 'unrated' }])
       expect(isLeaderboardReply({ ...reply, me }), JSON.stringify(me)).toBe(true);
-    expect(isLeaderboardReply({ top: [], me: { state: 'unrated' }, asOf: 0 })).toBe(true);
+    expect(isLeaderboardReply({ top: [], me: { state: 'unrated' }, asOf: 0, activeDays: 30 })).toBe(true);
     expect(isLeaderboardReply({ ...reply, top: Array.from({ length: LEADERBOARD_TOP }, (_, i) => ({ ...row, rank: i + 1 })) })).toBe(true);
   });
 
@@ -153,16 +166,16 @@ describe('1333 isLeaderboardReply', () => {
       Array.from({ length: LEADERBOARD_TOP + 1 }, () => row)])
       expect(isLeaderboardReply({ ...reply, top }), JSON.stringify(top).slice(0, 80)).toBe(false);
     for (const me of [{ state: 'gone' }, { state: 'listed' }, { state: 'hidden', rating: 1000 }, { state: 'hidden', rating: 1000, games: 1 },
-      { state: 'no-entry', rating: 1000, games: 1, provisional: 'yes' }, null, 'unrated'])
+      { state: 'no-entry', rating: 1000, games: 1, provisional: 'yes' }, { state: 'inactive', rating: 1000, games: 1, provisional: true }, null, 'unrated'])
       expect(isLeaderboardReply({ ...reply, me }), JSON.stringify(me)).toBe(false);
-    for (const v of [null, [], { top: [row], me: reply.me }, { ...reply, asOf: 1.5 }, { ...reply, top: null }]) expect(isLeaderboardReply(v), JSON.stringify(v)).toBe(false);
+    for (const v of [null, [], { top: [row], me: reply.me }, { ...reply, asOf: 1.5 }, { ...reply, top: null }, { ...reply, activeDays: 0 }, { top: [row], me: reply.me, asOf: 5 }]) expect(isLeaderboardReply(v), JSON.stringify(v)).toBe(false);
   });
 });
 
 describe('1438 the own line carries provisional from the server', () => {
-  const own = (games: number, hidden: boolean) => ({ rating: { rating: 1100, games }, hidden, listed: null });
+  const own = (games: number, hidden: boolean) => ({ rating: { rating: 1100, games }, hidden, listed: null, lastRankedAt: 1 });
   it.each([['hidden', true], ['no-entry', false]] as const)('%s is provisional below RATING_PROVISIONAL_GAMES rated games', (state, hidden) => {
-    expect(boardReply([], 'me', own(RATING_PROVISIONAL_GAMES - 1, hidden), 1).me).toEqual({ state, rating: 1100, games: RATING_PROVISIONAL_GAMES - 1, provisional: true });
-    expect(boardReply([], 'me', own(RATING_PROVISIONAL_GAMES, hidden), 1).me).toEqual({ state, rating: 1100, games: RATING_PROVISIONAL_GAMES, provisional: false });
+    expect(boardReply([], 'me', own(RATING_PROVISIONAL_GAMES - 1, hidden), 1, 30).me).toEqual({ state, rating: 1100, games: RATING_PROVISIONAL_GAMES - 1, provisional: true });
+    expect(boardReply([], 'me', own(RATING_PROVISIONAL_GAMES, hidden), 1, 30).me).toEqual({ state, rating: 1100, games: RATING_PROVISIONAL_GAMES, provisional: false });
   });
 });
