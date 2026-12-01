@@ -1,14 +1,29 @@
+import { BOT_PERSONALITIES, type PlanTuple } from '../config/bot-personality';
 import { BLOB_R_UP, BLOB_UP_Y, GROUND, NET_X, W } from '../config/constants';
 import { predict } from './predict';
 import type { Rng } from './rng';
 import { difficultyOf, opp } from './side';
 import type { BotPlan, BotState, Control, MatchConfig, MatchState, Side } from './types';
 
-// Bot-Persönlichkeit: Schlagplan pro Ballwechsel (Abstand zum Ball bestimmt den Winkel)
-const PLAN_OFF: Record<BotPlan, number> = { flat: 22, lob: 9, wall: 36 };
-const PLANS: readonly BotPlan[] = ['flat', 'flat', 'flat', 'lob', 'wall'];
+/** The numbers side `idx`'s bot plays with: its level's difficulty under its personality (#1724). `classic` returns the level's own numbers. */
+export interface BotProfile { react: number; err: number; jumpP: number; speed: number; planWeights: PlanTuple; planOff: PlanTuple; home: number }
 
-export function pickPlan(m: MatchState, idx: Side, rng: Rng): void { m.bots[idx].plan = PLANS[Math.floor(rng.next() * 5)] ?? 'flat'; }  // Index ist durch floor(<1 * 5) immer gültig; Fallback nur fürs Typsystem
+export function botProfileOf(cfg: MatchConfig, idx: Side): BotProfile {
+  const d = difficultyOf(cfg), p = BOT_PERSONALITIES[cfg.personality[idx]];
+  if (!p) throw new Error(`Unknown bot personality ${cfg.personality[idx]}`);
+  return {
+    react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * p.errK, jumpP: d.jumpP * p.jumpK, speed: d.speed * p.speedK,
+    planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : 620 - p.homeShift,
+  };
+}
+
+const PLAN_INDEX: Record<BotPlan, 0 | 1 | 2> = { flat: 0, lob: 1, wall: 2 };
+
+/** Schlagplan pro Ballwechsel (Abstand zum Ball bestimmt den Winkel). One draw; with classic's weights 3:1:1 the same split as `floor(r * 5)` over flat, flat, flat, lob, wall. */
+export function pickPlan(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): void {
+  const [flat, lob, wall] = botProfileOf(cfg, idx).planWeights, u = rng.next() * (flat + lob + wall);
+  m.bots[idx].plan = u < flat ? 'flat' : u < flat + lob ? 'lob' : 'wall';
+}
 
 // Rubber-Banding: Bot wird bei Rückstand etwas besser, bei Vorsprung etwas schlechter
 export function rubber(m: MatchState, idx: Side): number { const d = m.score[idx] - m.score[opp(idx)]; return Math.max(0.5, Math.min(1.8, 1 + 0.12 * d)); }
@@ -27,13 +42,13 @@ function rollIdle(bt: BotState, mood: Mood, rng: Rng): boolean {
 }
 
 export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): Control {
-  const d = difficultyOf(cfg), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR, k = cfg.blobK;
+  const d = botProfileOf(cfg, idx), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR, k = cfg.blobK;
   const reach = (BLOB_R_UP * k + BALL_R) / (BLOB_R_UP + BALL_R);   // 1 at the default size: offsets follow the wobble (#1693)
   const sg = idx === 0 ? -1 : 1;              // Seite: -1 = links, +1 = rechts
   const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
   const afterPoint = m.phase === 'point' || m.phase === 'setend';
   if (m.phase !== 'play' && m.phase !== 'serve' && !afterPoint) return ctl;
-  const home = idx === 0 ? 180 : 620;
+  const home = d.home;
   const mood = afterPoint ? (m.server === idx ? CHEER : SULK) : bt.waiting ? WAIT : null;
   let hop = false;
   if (mood) {
@@ -52,7 +67,7 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
     bt.waiting = !comingToMe;
     if (comingToMe) {
       // Auf der netzabgewandten Seite des Balls stehen, damit der Schlag zum Gegner geht
-      let off = PLAN_OFF[bt.plan];
+      let off = d.planOff[PLAN_INDEX[bt.plan]];
       if (Math.abs(p.x - NET_X) < 90) off = 34;   // nah am Netz: steiler drüber
       bt.target = p.x + sg * off * reach + bt.noise;
     } else {

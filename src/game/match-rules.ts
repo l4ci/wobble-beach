@@ -1,3 +1,4 @@
+import { CLASSIC_PAIR } from '../config/bot-personality';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
 import type { MatchConfig } from '../sim/types';
@@ -44,7 +45,9 @@ export function matchConfig(app: AppState): MatchConfig {
   const s = app.session;
   return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : effectiveBotLevel(s), setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
     ballR: s.ballR, maxTouches: s.maxTouches,
-    netTop: R.netTop(ruleInputs(s)), bounceK: R.bounceK(ruleInputs(s)), blobK: R.blobK(ruleInputs(s)), timeLimit: R.timeLimitTicks(ruleInputs(s)), catchUp: R.catchUpOn(ruleInputs(s)), isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
+    netTop: R.netTop(ruleInputs(s)), bounceK: R.bounceK(ruleInputs(s)), blobK: R.blobK(ruleInputs(s)), timeLimit: R.timeLimitTicks(ruleInputs(s)), catchUp: R.catchUpOn(ruleInputs(s)), isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)],
+    // Until the setup offers a choice (#1724 T3), every local bot plays the bot of before.
+    personality: CLASSIC_PAIR };
 }
 /** Gemeinsamer Match-Reset (newGame, onMatchRestarted): Regeln, Nachricht, Konfetti. */
 export function resetMatchHud(app: AppState): void {
