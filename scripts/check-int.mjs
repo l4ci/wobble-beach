@@ -14,7 +14,10 @@ if (docker(['info']).status !== 0) {
 
 const password = randomBytes(12).toString('hex');
 const run = docker(['run', '-d', '--rm', '--name', name, '-e', 'POSTGRES_USER=wobble_test', '-e', `POSTGRES_PASSWORD=${password}`,
-  '-e', 'POSTGRES_DB=wobble_test', '-p', '127.0.0.1::5432', IMAGE]);
+  '-e', 'POSTGRES_DB=wobble_test', '-p', '127.0.0.1::5432', IMAGE,
+  // The database is thrown away after the run, so durable commits only cost time (about 3x on OrbStack).
+  // Production keeps full durability: deploy/docker-compose.yml does not set these.
+  '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off']);
 if (run.status !== 0) fail(`could not start ${IMAGE}: ${run.stderr.trim()}`);
 
 let code = 1;
