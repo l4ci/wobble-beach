@@ -15,6 +15,7 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { toast } from '../components/toast';
 import { mountFullscreenOffer } from '../components/fullscreen-offer';
+import { mountReferralOffer } from '../components/referral-offer';
 import { describeLock } from '../components/lock-reason';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
@@ -121,6 +122,7 @@ export interface MainMenuPorts {
   account?: AccountUi;
   accountNudge?: UiContext['accountNudge'];
   fullscreen?: UiContext['fullscreen'];
+  referralOffer?: UiContext['referralOffer'];
   weeklyEvent?: UiContext['weeklyEvent'];
   deviceEnv: UiContext['deviceEnv'];
 }
@@ -130,13 +132,21 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
   const offer = ctx.fullscreen ? mountFullscreenOffer(document.body, ctx.fullscreen) : null;
+  const invitation = ctx.referralOffer ? mountReferralOffer(document.body, ctx.referralOffer) : null;
+  /** Both offers open only on the visible start menu and wait behind any other open dialog; the invitation goes first (#1806). */
   const syncOffer = (): void => {
-    if (!offer) return;
     const visible = !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
-    if (!visible || document.querySelector('dialog[open]:not(#fullscreen-offer)')) offer.close();
+    if (invitation) {
+      if (!visible || document.querySelector('dialog[open]:not(#referral-offer)')) invitation.hide();
+      else invitation.open();
+    }
+    if (!offer) return;
+    // A pending invitation also holds back a fullscreen offer that is not open yet; an open one keeps its turn.
+    if (!visible || document.querySelector('dialog[open]:not(#fullscreen-offer)') || (invitation?.due && !offer.isOpen())) offer.close();
     else offer.open();
   };
-  if (offer) {
+  ctx.referralOffer?.subscribe(syncOffer);
+  if (offer || invitation) {
     // Routing and menu visibility can change without a render. Wait behind another modal without consuming the offer.
     const visibility = new MutationObserver(syncOffer);
     visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });

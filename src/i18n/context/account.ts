@@ -119,4 +119,9 @@ export const ctxAccount = {
   "referral.open": "State of one invited player: the reward is not paid yet (matches still missing). Keep under 18 characters.",
   "referral.toast": "Bold title of the toast at the next visit after an invitation paid its gold reward. Keep under 28 characters.",
   "referral.toastSub": "Second line of that toast: {n} invitations paid their reward; tapping the toast opens the invite tab. Keep {n} unchanged. Keep under 70 characters.",
+  "referral.offer.title": "Heading of the dialog that asks a player who opened someone's invite link whether to accept the invitation. One word, keep under 16 characters.",
+  "referral.offer.body": "Question in that dialog: {name} is the inviting player's leaderboard name, {gold} the gold each of the two players gets. Nothing is stored unless the player accepts. Address the player informally. Keep {name} and {gold} unchanged. Keep under 110 characters.",
+  "referral.offer.bodyNameless": "The same question when the inviting player has no leaderboard name. Keep {gold} unchanged. Keep under 100 characters.",
+  "referral.offer.accept": "Primary button in that dialog: accepts the invitation and stores the invite code. Keep under 16 characters.",
+  "referral.offer.decline": "Button in that dialog: declines the invitation; nothing is stored. Keep under 16 characters.",
 } as const satisfies Record<keyof typeof deAccount, string>;

@@ -32,7 +32,7 @@ export interface UiContextGroup {
 interface UiContextInputs {
   core: AppCore;
   destination: { dest: DestinationState };
-  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi'>;
+  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist'>;
@@ -81,6 +81,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         };
       },
     }),
+    referralOffer: h.account.referralOffer,
     weeklyEvent: weeklyEvent.ports,
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,

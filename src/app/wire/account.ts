@@ -18,7 +18,8 @@ import type { ResultQueue } from '../result-queue';
 import { createServerEconomy } from '../server-economy';
 import { localStorageKv } from '../../storage/local-storage-repository';
 import { KEYS } from '../../storage/keys';
-import { createReferralIntake, createReferrals, takeReferralLink, type ReferralIntake, type Referrals } from '../../net/referral';
+import { createReferralIntake, createReferrals, readReferralInvitation, takeReferralLink, type ReferralIntake, type Referrals } from '../../net/referral';
+import { createReferralOffer, type ReferralOffer } from '../referral-offer';
 import { toast } from '../../ui/components/toast';
 import { referralRewardToast } from '../../ui/screens/referral';
 import { visibleFeatures } from '../../profile/features';
@@ -52,8 +53,10 @@ export interface AccountGroup {
   achievementRewards?: UiContext['achievementRewards'];
   /** Finished matches whose log the server has not taken yet; null without an account API. */
   resultQueue: ResultQueue | null;
-  /** The invite link code taken at boot (#1703), handed to the server at the start and whenever the browser is online again. */
+  /** The accepted invite code (#1703), handed to the server at the start and whenever the browser is online again. */
   referralIntake: ReferralIntake;
+  /** The question before an invite link's code is stored (#1806); its start runs after the cloud start. */
+  referralOffer: ReferralOffer;
   /** The signed-in account's invite code and invited players; marking a payout seen re-reads the economy. */
   referrals: Referrals;
   /** The invite tab's view and the reward toast at a signed-in visit (#1703). */
@@ -100,9 +103,17 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   // Signed in as the identity, with the device secret of the account cloud.
   const credentials = { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null };
   const api = createAccountRequests({ origin: http.origin ?? '', fetch: http.fetch, build: http.build, ...credentials });
-  // `?ref=` leaves the address before the navigation reads it; the code waits locally until the guest device sends it.
-  const referralIntake = createReferralIntake({ kv: localStorageKv(), key: KEYS.referral, api: http.origin === null ? null : api, now: () => Date.now() });
-  referralIntake.capture(takeReferralLink(location, history));
+  // `?ref=` leaves the address before the navigation reads it. The code stays in memory until the guest accepts the offer
+  // (#1806); only then is it kept locally until the guest device sends it.
+  const referralKv = localStorageKv();
+  const referralApi = http.origin === null ? null : api;
+  const referralIntake = createReferralIntake({ kv: referralKv, key: KEYS.referral, api: referralApi, now: () => Date.now() });
+  const referralOffer = createReferralOffer({
+    code: takeReferralLink(location, history), intake: referralIntake, kv: referralKv, key: KEYS.referral,
+    guest: () => identity.view.session === null, read: code => readReferralInvitation(referralApi, code),
+  });
+  // A sign-in drops an open offer: an account takes no invite code.
+  identity.subscribe(who => { if (who) referralOffer.decline(); });
   if (typeof window !== 'undefined') window.addEventListener('online', () => { void referralIntake.flush(); });
   const board = createBoardEntry({
     api, session: () => identity.view.session,
@@ -196,7 +207,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.profileScreen.reopen('invite'); }, shown)),
   });
   identity.subscribe(who => { referralUi.reset(); if (who) void referralUi.visit(); });
-  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referrals, referralUi };
+  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */

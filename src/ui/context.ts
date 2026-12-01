@@ -1,5 +1,6 @@
 import type { ViewZoomUi } from './contracts/view-zoom';
 import type { FullscreenUi } from './contracts/fullscreen';
+import type { ReferralOfferUi } from './contracts/referral-offer';
 import type { WeeklyEventPorts } from './contracts/weekly-event';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { InputSelection } from '../profile/input-selection';
@@ -231,6 +232,8 @@ export interface BindingPadPort {
 
 export interface UiContext {
   fullscreen?: FullscreenUi;
+  /** The question before an invite link's code is stored (#1806); the start menu shows it. */
+  referralOffer?: ReferralOfferUi;
   /** Read-only server tiers for the claim view; null is unknown, and read never rejects. */
   achievementRewards?: { scope?(): string | null; read(profileId: string): Promise<AchievementRewardTiers | null> };
 
