@@ -6,6 +6,7 @@ import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as saveLimits, type AccountProof } from '../src/account-save-store';
 import { REFERRAL_ALPHABET } from '../src/referral-store';
+import { pgReferralStore } from '../src/pg-referral-store';
 import { input, limits, ok, ticket } from './ledger-contract';
 import { profileBody } from './quest-fixtures';
 
@@ -90,6 +91,35 @@ describe('1703 referral codes and pending codes on PostgreSQL', () => {
     await r.link(one, linked);
     expect(await r.store.referrals.setPending(linked, c2, r.now())).toBe('not-a-guest');
     expect(await r.store.referrals.setPending('00000000-0000-4000-8000-000000000000', c2, r.now())).toBe('unknown-device');
+  });
+});
+
+describe('1806 the invitation of a code on PostgreSQL', () => {
+  it('names the inviter by its board entry, null without one, with the configured gold; null for unknown or retired codes', async () => {
+    const r = await rig(), named = await r.account(), nameless = await r.account(), book = pgReferralStore(pool, { ...DEFAULT_REFERRAL_CONFIG, gold: 350 });
+    const code = await r.store.referrals.code(named.accountId), other = await r.store.referrals.code(nameless.accountId);
+    expect(await book.invitation(code, null, r.now())).toEqual({ name: null, gold: 350 });
+    await r.store.boardEntries.publish(named, await r.device(), { profileId: 'p1', name: 'Ines', country: 'DE', chosen: true });
+    expect(await book.invitation(code, null, r.now())).toEqual({ name: 'Ines', gold: 350 });
+    expect(await r.store.referrals.invitation(code, null, r.now())).toEqual({ name: 'Ines', gold: DEFAULT_REFERRAL_CONFIG.gold });
+    expect(await book.invitation(other, null, r.now())).toEqual({ name: null, gold: 350 });
+    for (const c of ['ZZZZZZZZ', 'abc', code.toLowerCase(), '']) expect(await book.invitation(c, null, r.now()), c).toBeNull();
+    await r.deleteAccount(named.accountId);
+    expect(await book.invitation(code, null, r.now())).toBeNull();
+  });
+  it('answers not-a-guest for a linked device and kept for a device with an unexpired code; asks an unknown or fresh device', async () => {
+    const r = await rig(), { inviter, code, guest } = await r.invited(), ask = { name: null, gold: GOLD };
+    const linked = r.deviceOf(inviter);
+    expect(await r.store.referrals.invitation(code, linked, r.now())).toBe('not-a-guest');
+    expect(await r.store.referrals.invitation(code, guest, r.now())).toBe('kept');
+    expect(await r.store.referrals.invitation(code, await r.device(), r.now())).toEqual(ask);
+    expect(await r.store.referrals.invitation(code, '00000000-0000-0000-0000-000000000000', r.now())).toEqual(ask);
+    expect(await r.store.referrals.invitation(code, null, r.now())).toEqual(ask);
+    r.advance(30 * DAY - 1);
+    expect(await r.store.referrals.invitation(code, guest, r.now())).toBe('kept');
+    r.advance(1);
+    expect(await r.store.referrals.invitation(code, guest, r.now())).toEqual(ask);
+    expect(await r.store.referrals.invitation('ZZZZZZZZ', linked, r.now())).toBeNull();
   });
 });
 

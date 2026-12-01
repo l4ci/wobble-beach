@@ -91,6 +91,38 @@ describe('referral codes and pending codes', () => {
   });
 });
 
+describe('1806 the invitation of a code', () => {
+  it('names the inviter by its board entry, null without one, with the configured gold', async () => {
+    const r = await rig({ config: { ...DEFAULT_REFERRAL_CONFIG, gold: 350 }, economyLive: true }), named = await r.account(), nameless = await r.account();
+    const code = await r.store.referrals.code(named.accountId);
+    expect(await r.store.referrals.invitation(code, null, r.now())).toEqual({ name: null, gold: 350 });
+    await r.store.boardEntries.publish(named, await r.device(), { profileId: 'p1', name: 'Ines', country: 'DE', chosen: true });
+    expect(await r.store.referrals.invitation(code, null, r.now())).toEqual({ name: 'Ines', gold: 350 });
+    expect(await r.store.referrals.invitation(await r.store.referrals.code(nameless.accountId), null, r.now())).toEqual({ name: null, gold: 350 });
+  });
+  it('is null for an unknown, malformed or retired code', async () => {
+    const r = await rig(), inviter = await r.account(), code = await r.store.referrals.code(inviter.accountId);
+    for (const c of ['ZZZZZZZZ', 'abc', code.toLowerCase(), '']) expect(await r.store.referrals.invitation(c, null, r.now()), c).toBeNull();
+    await r.deleteAccount(inviter.accountId);
+    expect(await r.store.referrals.invitation(code, null, r.now())).toBeNull();
+  });
+  it('answers not-a-guest for a linked device and kept for a device with an unexpired code; asks an unknown or fresh device', async () => {
+    const r = await rig(), { inviter, code, guest } = await r.invited(), linked = await r.device();
+    await r.link(inviter, linked);
+    const ask = { name: null, gold: GOLD };
+    expect(await r.store.referrals.invitation(code, linked, r.now())).toBe('not-a-guest');
+    expect(await r.store.referrals.invitation(code, guest, r.now())).toBe('kept');
+    expect(await r.store.referrals.invitation(code, await r.device(), r.now())).toEqual(ask);
+    expect(await r.store.referrals.invitation(code, 'nobody', r.now())).toEqual(ask);
+    expect(await r.store.referrals.invitation(code, null, r.now())).toEqual(ask);
+    r.advance(30 * DAY - 1);
+    expect(await r.store.referrals.invitation(code, guest, r.now())).toBe('kept');
+    r.advance(1);
+    expect(await r.store.referrals.invitation(code, guest, r.now())).toEqual(ask);
+    expect(await r.store.referrals.invitation('ZZZZZZZZ', linked, r.now())).toBeNull();
+  });
+});
+
 describe('binding at the first device link', () => {
   it('binds a new account whose guest device holds a valid code, and clears the device code', async () => {
     const r = await rig(), { inviter, guest } = await r.invited(), invitee = await r.account();

@@ -3,7 +3,7 @@ import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply,
 import { isIceReply } from './ice';
 import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite } from './board';
 import { isAccountRating } from './rating';
-import { isReferralPendingRequest, isReferralsReply } from './referral';
+import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply } from './referral';
 import { isLeaderboardReply } from './leaderboard';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
@@ -69,6 +69,8 @@ export const ROUTES = {
   accountRating: { method: 'GET', path: '/account/rating', res: isAccountRating },
   /** Invite friends (#1703): a guest device keeps the code of an invite link (device key only). 204; 409 `not-a-guest` for a linked device. */
   referralPending: { method: 'PUT', path: `${SAVE_ROUTE_PREFIX}/referral/pending`, req: isReferralPendingRequest },
+  /** The invite question of a `?ref=` link (#1806): the inviter's board name and the reward gold. Public read; 404 `unknown-referral`. */
+  referralInvitation: { method: 'GET', path: `${SAVE_ROUTE_PREFIX}/referral/invitation/:code`, res: isReferralInvitationReply },
   /** The signed-in account's invite code, link and invited players (session and device). */
   accountReferrals: { method: 'GET', path: `${SAVE_ROUTE_PREFIX}/account/referrals`, res: isReferralsReply },
   /** Marks the account's paid referrals as seen, so the reward toast shows once; 204. */
@@ -117,12 +119,14 @@ export const routePath = (path: string, params: Record<string, string> = {}): st
     return encodeURIComponent(value);
   });
 
+/** The invitation route's fixed part; its `:code` segment makes it a prefix, not an exact path. */
+const INVITATIONS = ROUTES.referralInvitation.path.slice(0, -':code'.length);
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.adminAccounts.path, ROUTES.replayShare.path, ROUTES.leaderboard.path,
   ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
 ]);
 /** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard and referral routes. */
-export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/');
+export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith(INVITATIONS);
 
 type Guarded<K extends keyof typeof ROUTES, F extends 'req' | 'res'> = (typeof ROUTES)[K] extends { [P in F]: (v: unknown) => v is infer T } ? T : never;
 /** Request body / reply type of a route, as its guard narrows it. */

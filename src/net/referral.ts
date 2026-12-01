@@ -1,4 +1,4 @@
-import { ROUTES, isReferralCode, type ReferralsReply } from '@wobble/shared/protocol';
+import { ROUTES, isReferralCode, routePath, type ReferralInvitationReply, type ReferralsReply } from '@wobble/shared/protocol';
 
 /**
  * Invite friends (#1703), client side. An invite link `/?ref=<code>` is taken off the address at boot and kept locally until
@@ -133,4 +133,20 @@ export function createReferrals(deps: ReferralsDeps): Referrals {
       return true;
     },
   };
+}
+
+/**
+ * `GET /v4/referral/invitation/:code` (#1806): the inviter's name and the reward gold for the invite question, sent without
+ * session and with the device key if one is held (the server answers 409 for a linked device or one that already holds a
+ * code). Null without an API, on any refusal (409 included) or failure, or for an invalid reply; never throws.
+ */
+export async function readReferralInvitation(api: ReferralApi | null, code: string): Promise<ReferralInvitationReply | null> {
+  if (!api) return null;
+  try {
+    const route = ROUTES.referralInvitation;
+    const res = await api.send({ method: route.method, path: routePath(route.path, { code }) }, { auth: { session: 'none', device: 'if-held' } });
+    return res.kind === 'ok' && route.res(res.body) ? res.body : null;
+  } catch {
+    return null;
+  }
 }
