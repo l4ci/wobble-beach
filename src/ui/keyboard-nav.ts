@@ -60,6 +60,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     const items = menuFocusables(v);
     const cur = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : null;
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+      if (e.isComposing) return;   // This Enter commits an IME composition (#1784 F8).
       if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') {
         if (cur.tagName !== 'A') kbRefocus(v.id);   // Buttons: nativ; Links folgen nativ, ohne Refocus
         return;

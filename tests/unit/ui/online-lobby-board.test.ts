@@ -11,7 +11,7 @@ class ElementFake {
   dataset = {}; style = {};
   attrs = new Map<string, string>();
   classList = { toggle() {}, add() {}, remove() {} };
-  listeners = new Map<string, () => void>();
+  listeners = new Map<string, (event?: unknown) => void>();
   set innerHTML(_html: string) { this.children = []; }
   append(...nodes: ElementFake[]) { for (const node of nodes) { node.parentElement = this; this.children.push(node); } }
   appendChild(node: ElementFake) { this.append(node); }
@@ -20,13 +20,13 @@ class ElementFake {
   querySelectorAll(selector: string) { return selector === 'button' ? this.children : []; }
   setAttribute(k: string, v: string) { this.attrs.set(k, v); }
   getAttribute(k: string) { return this.attrs.get(k) ?? null; }
-  addEventListener(k: string, fn: () => void) { this.listeners.set(k, fn); }
+  addEventListener(k: string, fn: (event?: unknown) => void) { this.listeners.set(k, fn); }
   click() { this.listeners.get('click')?.(); }
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('uses the registered back action for the board X and returns to Play', () => {
+function mount() {
   const nodes = new Map<string, ElementFake>(['m-title', 'm-sub'].map(id => [id, new ElementFake()]));
   let markup = '';
   const root = {
@@ -49,10 +49,26 @@ it('uses the registered back action for the board X and returns to Play', () => 
     router: { show }, home: { to }, actions: { online: { host: vi.fn(), join: vi.fn() } },
     screens: { onlineStatus: { open: vi.fn() } },
   } as unknown as OnlineLobbyPorts);
+  return { nodes, markup, show, to };
+}
+
+it('uses the registered back action for the board X and returns to Play', () => {
+  const { nodes, markup, show, to } = mount();
   expect(markup).toContain(`id="${screenMeta('m-online').backButton}" class="pclose"`);
   expect(markup).toContain('class="cv"');
   expect(markup).not.toContain('class="back btn"');
   nodes.get(screenMeta('m-online').backButton!)!.click();
   expect(to).toHaveBeenCalledExactlyOnceWith('m-sub');
   expect(show).not.toHaveBeenCalled();
+});
+
+it('does not join on the Enter that commits an IME composition', () => {
+  const { nodes } = mount();
+  const code = nodes.get('ol-code')!, join = nodes.get('ol-join')!;
+  join.disabled = false;
+  const click = vi.spyOn(join, 'click');
+  code.listeners.get('keydown')!({ key: 'Enter', isComposing: true });
+  expect(click).not.toHaveBeenCalled();
+  code.listeners.get('keydown')!({ key: 'Enter', isComposing: false });
+  expect(click).toHaveBeenCalledOnce();
 });

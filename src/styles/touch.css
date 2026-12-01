@@ -1,6 +1,8 @@
   select,button{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.5);color:#fff}
   :where(#tilthud,.reaction-wheel.touch) button:active,.reactbtn:active{background:rgba(255,255,255,.25)}
   *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* Reading text stays selectable and copyable (#1784 F5); game chrome (canvas, sticks, buttons) keeps `none`. */
+  :is(.news-article,.credits,.pause-rules),:is(.news-article,.credits,.pause-rules) *{-webkit-user-select:text;user-select:text}
   [hidden]{display:none !important}
   /* Echte Touch-Steuerung und Starthinweis teilen sich dieselben sicheren Anker. */
   .stickbox,.jumpbtn,#ctrlhint,.reactbtn{--touch-left:max(24px, calc(env(safe-area-inset-left) + 24px));--touch-right:max(24px, calc(env(safe-area-inset-right) + 24px));--touch-bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
