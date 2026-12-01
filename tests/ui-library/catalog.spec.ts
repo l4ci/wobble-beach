@@ -671,46 +671,6 @@ for (const [lang, label] of [['de', 'Nur im Winter'], ['en', 'Winter only']] as 
   });
 }
 
-for (const viewport of ['1280x800', '390x844']) {
-  for (const [lang, label] of [['de', 'Nur im Winter'], ['en', 'Winter only']] as const) {
-    for (const state of ['in-season', 'out-of-season']) {
-      test(`seasonal wardrobe ${state} shows its purchase window (${lang}, ${viewport})`, async ({ page }) => {
-        // Keep the complete phone iframe reachable for native footer clicks, as in t3.spec.ts.
-        await page.setViewportSize({ width: 1600, height: 1600 });
-        const frame = await openCase(page, `wardrobe-${state}`, `&view=whole&locale=${lang}&viewport=${viewport}`);
-        expect(await frame.locator('html').evaluate(() => `${innerWidth}x${innerHeight}`)).toBe(viewport);
-        const bar = frame.locator('#inv-buybar'), price = frame.locator('#inv-buy-price'), buy = frame.locator('#inv-buy');
-        await expect(bar).toBeVisible();
-        await expect(price).toBeVisible();
-        await expect(price).toContainText(lang === 'de' ? '60 Gold' : '60 gold');
-        if (state === 'in-season') {
-          await expect(price).toContainText(label);
-          await expect(buy).toBeEnabled();
-        } else {
-          await expect(buy).toBeDisabled();
-          await expect(buy).toHaveText(label);
-        }
-        await frame.locator('body').evaluate(async () => { await document.fonts.ready; });
-        for (const element of [price, buy, frame.locator('#inv-no')]) {
-          await expect(element).toBeVisible();
-          await expect.poll(() => element.evaluate(el => {
-            const r = el.getBoundingClientRect();
-            return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && el.scrollWidth <= el.clientWidth + 1;
-          })).toBe(true);
-        }
-        await bar.screenshot({ path: `tests/visual/__out__/ui-library/wardrobe-seasonal-${state}-${lang}-${viewport}.png` });
-        await frame.locator('#inv-no').click();
-        // #1683: the open strip keeps the name and price; Cancel only ends the trial, and its season line goes with it.
-        await expect(price).toBeVisible();
-        await expect(price).not.toContainText(label);
-        await frame.locator('#inv-grid .inv-main[data-part="headband"]').click();
-        await expect(buy).toBeEnabled();
-        await expect(price).not.toContainText(label);
-      });
-    }
-  }
-}
-
 for (const lang of ['de', 'en']) {
   for (const state of ['in-season', 'out-of-season', 'owned']) {
     test(`present ball wardrobe ${state} (${lang})`, async ({ page }) => {

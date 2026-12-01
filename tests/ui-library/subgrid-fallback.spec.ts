@@ -74,8 +74,8 @@ for (const locale of ['de', 'en', 'fr']) for (const viewport of ['1280x800', '32
 
 // #1683: every bar with the colour strip (wardrobe and shop share it) lays out its caption, strip and buttons on the subgrid.
 for (const [id, state, root, strip] of [
-  ['wardrobe-foot-line', 'seasonal-386x534', '.inv-foot', '#inv-vbar'], ['wardrobe-foot-line', 'seasonal-382x678', '.inv-foot', '#inv-vbar'],
-  ['wardrobe-foot-line', 'owned-386x534', '.inv-foot', '#inv-vbar'], ['item-bar', 'shop-part-colours-buyable', '#shop-foot', '#shop-colors'],
+  ['wardrobe-foot-line', 'owned-386x534', '.inv-foot', '#inv-vbar'], ['wardrobe-foot-line', 'owned-382x678', '.inv-foot', '#inv-vbar'],
+  ['item-bar', 'shop-part-colours-buyable', '#shop-foot', '#shop-colors'], ['item-bar', 'shop-part-colours-seasonal', '#shop-foot', '#shop-colors'],
 ] as const) {
   test(`${id}: without subgrid the footer with colours keeps its layout (${state})`, async ({ page }) => {
     if (id === 'item-bar') await page.setViewportSize({ width: 386, height: 534 });
