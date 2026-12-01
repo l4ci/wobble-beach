@@ -115,7 +115,10 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
 
   const sync = (): void => { code.value = normalizeCode(code.value); join.disabled = !isCompleteCode(code.value); };
   code.addEventListener('input', sync);
-  code.addEventListener('keydown', e => { if (e.key === 'Enter' && !join.disabled) join.click(); });
+  code.addEventListener('keydown', e => {
+    if (e.isComposing) return;   // This Enter commits an IME composition (#1784 F8).
+    if (e.key === 'Enter' && !join.disabled) join.click();
+  });
   const showStatus = (): void => ctx.screens.onlineStatus.open('lobby');
   $('ol-create').addEventListener('click', () => {
     ctx.actions.online.host({ ...rules, custom: { ...custom } });
