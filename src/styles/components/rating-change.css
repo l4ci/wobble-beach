@@ -1,10 +1,10 @@
 /* Rating change of a ranked end screen (src/ui/components/rating-change.ts): one box, so a restyle only touches this file.
    A row of the online end board under the ribbon (#1204 T11, mockup I): label, old and new value, the delta pill. */
-.rating{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 var(--space-3);padding:8px 12px;border:3px solid var(--ink);border-radius:14px;background:#fff;font-family:Fredoka,system-ui,sans-serif;font-weight:700;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
+.rating{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 var(--space-3);padding:8px 12px;border:3px solid var(--ink);border-radius:14px;background:#fff;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-weight:700;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
 .rating[hidden]{display:none}
-.rating .rv{font:400 24px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.rating .rv{font:400 24px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums}
 /* `.rl` is also the form row label (controls.css): the row keeps its own plain label, never the display type or its 110px column. */
-.rating .rl{flex:0 1 auto;min-width:0;margin-right:2px;font:700 16px/1.25 Fredoka,system-ui,sans-serif;letter-spacing:0}
+.rating .rl{flex:0 1 auto;min-width:0;margin-right:2px;font:700 16px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:0}
 .rating .delta{display:inline-block;margin-left:4px;padding:1px 9px;border-radius:999px;background:var(--ok-fill);color:var(--ink);font-variant-numeric:tabular-nums}
 .rating .delta.neg{background:var(--danger-text);color:#fff}
 .rating .delta.even{background:var(--panel-shade);color:var(--ink)}

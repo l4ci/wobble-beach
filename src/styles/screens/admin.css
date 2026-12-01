@@ -11,8 +11,8 @@
 #m-admin .admin-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px;margin:0 0 12px}
 .admin-tile{min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:var(--edge-w) solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
 .admin-tile dt{font-size:13px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
-.admin-tile dd{margin:5px 0 0;font:30px/1.15 "Luckiest Guy",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.admin-tile dd[data-unavailable]{font:700 18px/1.25 Fredoka,sans-serif}
+.admin-tile dd{margin:5px 0 0;font:30px/1.15 "Luckiest Guy","Luckiest Guy Fallback",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.admin-tile dd[data-unavailable]{font:700 18px/1.25 Fredoka,"Fredoka Fallback",sans-serif}
 #m-admin [data-admin-group=storage] .admin-tiles{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 .admin-tile small{display:block;margin-top:4px;font-size:12px;overflow-wrap:anywhere}
 #m-admin .admin-home{max-width:420px;margin:28px auto 22px;text-align:center}

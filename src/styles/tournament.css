@@ -1,8 +1,8 @@
   /* Tournament bracket (#1204 T7, mockup section E): a wide board on the game overlay host (board-overlay.css).
      The class `hidden` is the overlay's state; the hidden attribute follows it. */
-  #tour{z-index:21;font-family:Fredoka,system-ui,sans-serif;color:var(--ink)}
+  #tour{z-index:21;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink)}
   #tour.hidden{display:none}
-  #tour .board-body > .hint{margin:0 0 var(--space-2);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,system-ui,sans-serif}
+  #tour .board-body > .hint{margin:0 0 var(--space-2);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   #tour #t-rule-pills{margin:0 0 var(--space-3)}
   #tour .label{font-size:20px;margin:var(--space-4) 0 var(--space-2)}
   #tour .tnote{margin:0 0 var(--space-3);font-size:14.5px;font-weight:600;line-height:1.4}
@@ -11,16 +11,16 @@
   .vsrow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center}
   @media (min-width:640px){.vsrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}}
   .mini{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:16px;padding:10px 12px;box-shadow:0 3px 0 var(--ink)}
-  .mini .pl{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0;font:700 16px/1.2 Fredoka,system-ui,sans-serif}
+  .mini .pl{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0;font:700 16px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   .mini .pl b{font-weight:700;overflow-wrap:anywhere}
-  .mini .sl{font:700 12.5px/1.2 Fredoka,system-ui,sans-serif;color:var(--text-hint);margin:2px 0 -2px}
-  .vsbig{text-align:center;font:400 26px/1 "Luckiest Guy",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
-  #t-input-conflict:not(:empty){margin:var(--space-2) 0 0;font:600 13px/1.35 Fredoka,system-ui,sans-serif;color:var(--danger-text)}
+  .mini .sl{font:700 12.5px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint);margin:2px 0 -2px}
+  .vsbig{text-align:center;font:400 26px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
+  #t-input-conflict:not(:empty){margin:var(--space-2) 0 0;font:600 13px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--danger-text)}
   /* The bracket scrolls sideways inside the board; round titles in ink. */
   .bracket{display:flex;gap:14px;overflow-x:auto;padding:4px 4px 12px;margin:0 -4px}
   .round{display:flex;flex-direction:column;gap:10px;min-width:170px;flex:none}
   .round > .match:nth-child(2){margin-top:auto}.round > .match:last-child{margin-bottom:auto}
-  .round h4{margin:0 0 2px;font:400 16px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;color:var(--ink)}
+  .round h4{margin:0 0 2px;font:400 16px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;color:var(--ink)}
   .match{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:14px;padding:6px 10px;font-size:14px;box-shadow:0 3px 0 var(--ink)}
   .match.next{background:#fff4cc;box-shadow:0 3px 0 var(--ink),0 0 0 4px var(--sun)}
   .match.done{opacity:.8}
@@ -32,7 +32,7 @@
   /* Finished: podium and stats in the same board. */
   .podium{display:flex;gap:10px;justify-content:center;align-items:flex-end;margin:4px 0 var(--space-3)}
   .pod{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:16px;padding:8px 12px;text-align:center;min-width:92px;font-weight:700;box-shadow:0 4px 0 var(--ink)}
-  .pod .place{display:block;font:400 22px/1 "Luckiest Guy",Impact,sans-serif;color:var(--ink)}
+  .pod .place{display:block;font:400 22px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--ink)}
   .pod.p1{padding-bottom:26px;background:#fff4cc}
   #t-statsbox{max-width:100%;min-width:0}
   .statscroll{max-width:100%;overflow-x:auto}
@@ -51,7 +51,7 @@
   #tour .board-foot-start:has(> #t-abort-box:not([hidden])){grid-column:1 / -1}
   #tour .board:has(#t-abort-box:not([hidden])) > .board-foot{display:none}
   #t-abort-box:not([hidden]){display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:center;gap:var(--ctl-gap)}
-  #t-abort-box > p{flex:1 1 100%;margin:0;font:600 13px/1.35 Fredoka,system-ui,sans-serif;color:var(--danger-text)}
+  #t-abort-box > p{flex:1 1 100%;margin:0;font:600 13px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--danger-text)}
   #t-abort-cancel{margin-right:auto}
   .board-foot-start:has(> #t-abort-box:not([hidden])){padding-right:var(--space-6)}
   #menu .actions:not(.item-bar) .primary{color:#1a1a1a}

@@ -1,11 +1,11 @@
-  .head{font-family:"Luckiest Guy",Impact,sans-serif;letter-spacing:1px;line-height:.9;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .3em rgba(0,0,0,.35)}
+  .head{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:1px;line-height:.9;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .3em rgba(0,0,0,.35)}
   /* Page title as the blue ribbon on the card's top edge (#1112): the band is in front, the darker ends fold away behind it. */
-  .ptitle{position:absolute;left:50%;top:0;z-index:2;transform:translate(-50%,-50%);max-width:calc(100% - 76px);height:44px;display:flex;margin:0;font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;letter-spacing:.5px;white-space:nowrap;text-align:center;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .ptitle{position:absolute;left:50%;top:0;z-index:2;transform:translate(-50%,-50%);max-width:calc(100% - 76px);height:44px;display:flex;margin:0;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:24px;letter-spacing:.5px;white-space:nowrap;text-align:center;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .ptitle::before,.ptitle::after{content:"";position:absolute;z-index:0;top:9px;box-sizing:border-box;width:24px;height:100%;background:var(--ribbon-end);border:3px solid var(--ink)}
   .ptitle::before{left:-16px;border-radius:8px 0 0 8px}
   .ptitle::after{right:-16px;border-radius:0 8px 8px 0}
   .ptitle > h1{position:relative;z-index:1;display:block;box-sizing:border-box;min-width:0;height:100%;margin:0;padding:0 var(--space-4);font:inherit;letter-spacing:inherit;line-height:38px;overflow:hidden;text-overflow:ellipsis;background:var(--ribbon-fill);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink)}
-  .label{font-family:"Luckiest Guy",Impact,sans-serif;font-size:22px;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:12px 0 6px}
+  .label{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:22px;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:12px 0 6px}
   /* Not the page title: its ribbon has room for one line, and `text-wrap` would undo its `nowrap` (#1377). */
   .head,.label,.slot .sh{text-wrap:balance}
   .helppanel,#toast .ts,#account-status,#account-del-text{text-wrap:pretty}
