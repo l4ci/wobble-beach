@@ -13,7 +13,12 @@ import { profileBody } from './quest-fixtures';
 // save's linking transaction, the payout in its own transaction after the invitee's settlement commits, and the purge.
 let pool: pg.Pool, quick: pg.Pool;
 beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); quick = createPool(process.env.DATABASE_URL, undefined, { ...DEFAULT_POOL_CONFIG, statementTimeoutMs: 1_500 }); });
-afterAll(async () => { await quick.end(); await pool.end(); });
+afterAll(async () => {
+  await quick.end();
+  // Other shared-schema suites reset accounts, not epochs: leaving ours open turns their tickets into preopen rows.
+  await pool.query('TRUNCATE economy_epochs,economy_openings CASCADE');
+  await pool.end();
+});
 
 const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REFERRAL_CONFIG.games;
 
