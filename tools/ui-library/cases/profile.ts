@@ -72,7 +72,7 @@ const boardCases: LibraryCase[] = [
       { state: 'focus', selector: '#pf-head #pf-rank', focused: true, act: () => { document.getElementById('menu')?.classList.add('kb'); document.getElementById('pf-rank')!.focus(); } },
     ],
     mount: fixture => mountProfileScreen(fixture, 'settings', { account: 'signed-in', board: { status: 'ready' }, leaderboard: { status: 'ready', reply: {
-      top: [], asOf: 0, activeDays: 30, me: { state: 'listed', row: { rank: 12, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true } },
+      top: [], asOf: 0, activeDays: 30, regional: [], me: { state: 'listed', row: { rank: 12, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true } },
     } } }) },
   // #1699: an inactive player has no rank; the same button says why and how to return.
   { ...profileMeta, ...decl('profile-rank-inactive'), title: 'Profile · header of an inactive player', sources: [...profileSources, { file: 'src/ui/contracts/leaderboard.ts', symbol: 'LeaderboardView' }],
@@ -82,7 +82,7 @@ const boardCases: LibraryCase[] = [
       { state: 'inactive', selector: '#pf-head .meta button#pf-rank.pf-rank[type="button"]', text: () => t('screens.leaderboard.meInactive', { days: 30 }) },
     ],
     mount: fixture => mountProfileScreen(fixture, 'settings', { account: 'signed-in', board: { status: 'ready' }, leaderboard: { status: 'ready', reply: {
-      top: [], asOf: 0, activeDays: 30, me: { state: 'inactive', rating: 1500, games: 30, provisional: false, hidden: false },
+      top: [], asOf: 0, activeDays: 30, regional: [], me: { state: 'inactive', rating: 1500, games: 30, provisional: false, hidden: false },
     } } }) },
 ];
 

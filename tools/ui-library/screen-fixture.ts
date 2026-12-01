@@ -1,6 +1,6 @@
 import type { AccountUi } from '../../src/ui/contracts/account';
 import type { BoardView } from '../../src/ui/contracts/board';
-import type { LeaderboardView } from '../../src/ui/contracts/leaderboard';
+import type { LeaderboardScope, LeaderboardView } from '../../src/ui/contracts/leaderboard';
 import type { ReferralView } from '../../src/ui/contracts/referral';
 import type { UiContext } from '../../src/ui/context';
 import type { GameMode } from '../../src/config/rules';
@@ -30,6 +30,8 @@ export interface ScreenOptions {
   board?: { hidden?: boolean; status?: BoardView['status'] };
   /** The public leaderboard port (#1334): `view()` returns this object, so a case may mutate it and re-render; `refresh()` and the read of `open()` emit `leaderboard.refresh`; the fixture runs no reload. */
   leaderboard?: LeaderboardView;
+  /** The board selected on the leaderboard screen (#1699); Global when the view carries no such board. */
+  leaderboardScope?: LeaderboardScope;
   /** The invite port (#1703): `view()` returns this object; `refresh()` emits `referrals.refresh` and changes nothing. */
   referral?: ReferralView;
   /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
@@ -158,7 +160,13 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   }
   if (options.leaderboard) {
     const view = options.leaderboard;
-    ctx.leaderboard = { view: () => view, refresh: async () => emit('leaderboard.refresh'), open: () => emit('leaderboard.refresh'), close() {} };
+    let scope: LeaderboardScope = options.leaderboardScope ?? 'global';
+    const carries = (s: LeaderboardScope) => s === 'global' || !!view.reply?.regional.some(b => b.scope === s);
+    ctx.leaderboard = {
+      view: () => view, refresh: async () => emit('leaderboard.refresh'), open: () => emit('leaderboard.refresh'), close() {},
+      scope: () => carries(scope) ? scope : 'global',
+      select: s => { emit('leaderboard.select', s); scope = carries(s) ? s : 'global'; },
+    };
   }
   if (options.referral) {
     const view = options.referral;

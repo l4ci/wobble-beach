@@ -1,4 +1,7 @@
   /* Leaderboard (#1334): rank · flag · name · rating; long names wrap to two lines at a 12px floor, then ellipsis. */
+  /* Scope tabs (#1699): Global, continent, country; only while the server sends a regional board. */
+  #lb-scopes{margin:0 0 8px}
+  #lb-scopes[hidden]{display:none}
   .lb-status,.lb-me{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
   .lb-me{font-weight:700}
   #lb-retry{margin:4px 0 8px}

@@ -31,7 +31,7 @@ function screen(board?: LeaderboardPorts['board']) {
   const open = vi.fn((_state: () => LeaderboardScreenState) => {}), svcClose = vi.fn(), left = vi.fn();
   const ctx = {
     router: { show: (id: string) => { dom.get(id).hidden = false; } },
-    leaderboard: { view: () => ({ status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30 } }), refresh, open, close: svcClose },
+    leaderboard: { view: () => ({ status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] } }), refresh, open, close: svcClose, scope: () => 'global', select: () => {} },
     ...(board ? { board } : {}),
   } as unknown as LeaderboardPorts;
   const handle = mountLeaderboard(dom.root, ctx, left);

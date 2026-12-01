@@ -23,7 +23,7 @@ const TOP: LeaderboardRow[] = [
   row(1, 'Malik', 'TR', 1712), row(2, 'Ada', 'DE', 1688), row(3, 'Juno', 'XX', 1650), row(4, 'Bo', 'AT', 1604, { provisional: true, games: 4 }), row(5, 'Kenji', 'JP', 1590),
 ];
 const LONG = 'Wolfgang Amadeus W';
-const reply = (me: LeaderboardMe, top: LeaderboardRow[] = TOP): LeaderboardReply => ({ top, me, asOf: Date.parse('2026-11-22T10:00:00Z'), activeDays: 30 });
+const reply = (me: LeaderboardMe, top: LeaderboardRow[] = TOP): LeaderboardReply => ({ top, me, asOf: Date.parse('2026-11-22T10:00:00Z'), activeDays: 30, regional: [] });
 const mine = (rank: number): LeaderboardMe => ({ state: 'listed', row: row(rank, 'Ada', 'DE', rank === 2 ? 1688 : 1180, { you: true }) });
 const withMe = (me: LeaderboardMe): LeaderboardRow[] => TOP.map(r => me.state === 'listed' && r.rank === me.row.rank ? { ...r, you: true } : r);
 

@@ -7,7 +7,7 @@ import { t } from '../../../src/i18n';
 
 const p = { id: 'p1', name: 'Malik <b>', country: 'DE', color: 'Orange' } as Profile;
 const rankText = (rank: number): string => t('screens.profile.rank', { rank });
-const view = (me: LeaderboardMe, status: LeaderboardView['status'] = 'ready'): LeaderboardView => ({ status, reply: { top: [], me, asOf: 1, activeDays: 30 } });
+const view = (me: LeaderboardMe, status: LeaderboardView['status'] = 'ready'): LeaderboardView => ({ status, reply: { top: [], me, asOf: 1, activeDays: 30, regional: [] } });
 const listed = (rank: number): LeaderboardMe => ({ state: 'listed', row: { rank, name: 'Malik', country: 'DE', rating: 1500, games: 20, provisional: false, you: true } });
 
 describe('profileHeader (#73 AC-2)', () => {

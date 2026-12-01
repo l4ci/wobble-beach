@@ -6,6 +6,8 @@ export interface LeaderboardView {
   readonly status: 'off' | 'signin' | 'loading' | 'ready' | 'error';
   readonly reply: LeaderboardReply | null;
 }
+/** The board the screen shows (#1699): Global, or one of the regional boards the reply carries. */
+export type LeaderboardScope = 'global' | 'continent' | 'country';
 /** Where the open leaderboard screen is: `closed` ends its reload, `covered` (the menu is closed over it) skips one. */
 export type LeaderboardScreenState = 'shown' | 'covered' | 'closed';
 export interface LeaderboardUi {
@@ -19,4 +21,8 @@ export interface LeaderboardUi {
   open(screen: () => LeaderboardScreenState): void;
   /** The screen closed: ends the reload. */
   close(): void;
+  /** The selected board; `global` whenever the shown reply carries no board of the selected scope (#1699 AC-10). */
+  scope(): LeaderboardScope;
+  /** Selects a board; a scope the shown reply does not carry selects Global. */
+  select(scope: LeaderboardScope): void;
 }

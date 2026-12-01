@@ -1,5 +1,5 @@
 import type { AccountSession } from '../ui/contracts/account';
-import type { LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../ui/contracts/leaderboard';
+import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../ui/contracts/leaderboard';
 import { ROUTES, type LeaderboardReply } from '@wobble/shared/protocol';
 import type { AccountRequests } from './account-request';
 
@@ -41,7 +41,15 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
   /** The generation of the read in flight; a newer generation (identity change, sign-out, foreground refresh) supersedes it. */
   let reading: number | null = null;
 
-  const set = (s: LeaderboardView['status'], r: LeaderboardReply | null): void => { status = s; reply = r; deps.changed(); };
+  /** The selected board (#1699): session-local, Global after `connect`. */
+  let selected: LeaderboardScope = 'global';
+  const carries = (r: LeaderboardReply | null, s: LeaderboardScope): boolean => s === 'global' || !!r?.regional.some(b => b.scope === s);
+  const set = (s: LeaderboardView['status'], r: LeaderboardReply | null): void => {
+    status = s; reply = r;
+    // A board that is gone (its region fell to the threshold) selects Global for good (AC-10); a returning board is not reselected.
+    if (r !== null && !carries(r, selected)) selected = 'global';
+    deps.changed();
+  };
   /** The open screen's state, or null while none is open. */
   let screen: (() => LeaderboardScreenState) | null = null;
   let reloader: ReturnType<typeof setInterval> | undefined;
@@ -85,6 +93,7 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
     },
     connect(session) {
       generation++;
+      selected = 'global';
       set(session ? 'loading' : 'signin', null);
     },
     open(state) {
@@ -95,6 +104,11 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
     close() {
       screen = null;
       stopReload();
+    },
+    scope: () => carries(reply, selected) ? selected : 'global',
+    select(scope) {
+      selected = carries(reply, scope) ? scope : 'global';
+      deps.changed();
     },
   };
   return svc;
