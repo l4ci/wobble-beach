@@ -1,7 +1,6 @@
-import type { SeasonId } from '../../data/seasons';
 import type { BallId } from '../../data/balls';
 import type { ColorName } from '../../data/colors';
-import type { Item, ItemSlot, Tint } from '../../data/items';
+import type { ItemSlot, Tint } from '../../data/items';
 import type { Profile, ProfileStats, SkinRef } from '../../config/types';
 import type { BuyStatus } from '../../profile/shop';
 import type { CosmeticCategory } from '../../profile/categories';
@@ -27,9 +26,6 @@ export interface InventoryLabels {
   gold(price: number): string;
 }
 export interface InventoryFacts {
-  /** Optional catalog context for canonical UI-library samples. */
-  catalog?: readonly Item[];
-  seasons?: readonly SeasonId[];
   profile: Profile;
   stats: ProfileStats | undefined;
   category: CosmeticCategory;
@@ -42,5 +38,5 @@ export interface InventoryView {
   none: { slot: ItemSlot; worn: boolean } | null;
   barTile: Tile | undefined;
   variants: Swatch[] | null;
-  buyBar: BuyBar & { season?: SeasonId; status: BuyStatus | null; action: FootAction; disabled: boolean; price: number; cancelVisible: boolean };
+  buyBar: BuyBar & { status: BuyStatus | null; action: FootAction; disabled: boolean; price: number; cancelVisible: boolean };
 }

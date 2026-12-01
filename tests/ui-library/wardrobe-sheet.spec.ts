@@ -127,7 +127,7 @@ for (const size of SIZES) {
 
 // #1683 (replaces the one-height rule of #1556): one footer height, the same in shop and wardrobe; since the PR #1745 review the
 // caption (name, rarity, price) stands above the buttons for every content type, so the bar has one height with and without colours.
-const STRIP_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'seasonal'] as const;
+const STRIP_KINDS = ['worn', 'owned', 'lock-price', 'level-lock'] as const;
 const footHeight = async (page: Page, selector: string) => Math.round((await box(page, selector)).h);
 test('one footer height with and without the colour strip, the same in the shop; the strip scrolls and shows the picked colour', async ({ page }) => {
   await page.setViewportSize({ width: 386, height: 534 });
@@ -146,9 +146,9 @@ test('one footer height with and without the colour strip, the same in the shop;
     await openVerifiedFrame(page, 'item-bar', state);
     expect(await footHeight(page, '#shop-foot'), state).toBe(height);
   }
-  // A seasonal part with colours adds its season to the caption above the one row; one full row of items still shows.
-  await openVerifiedFrame(page, 'wardrobe-foot-line', 'seasonal-386x534');
-  const seasonal = await page.evaluate(() => {
+  // A part with colours keeps one full row of items above its caption and its one row (the wardrobe shows no season, #1764).
+  await openVerifiedFrame(page, 'wardrobe-foot-line', 'owned-386x534');
+  const colours = await page.evaluate(() => {
     const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
     const card = r('#m-inventory'), grid = r('#inv-grid'), foot = r('.inv-foot'), tile = r('#inv-grid .inv-tile');
     return { foot: Math.round(foot.height), rowShows: tile.top >= Math.max(card.top, grid.top) - 0.5 && tile.bottom <= foot.top + 0.5,
@@ -159,11 +159,11 @@ test('one footer height with and without the colour strip, the same in the shop;
       // The bar's box lies over the strip; a tap on a swatch still reaches the swatch.
       swatchTaps: (() => { const sw = r('#inv-vbar .inv-sw'); return document.elementFromPoint(sw.left + sw.width / 2, sw.top + sw.height / 2)?.closest('.inv-sw') != null; })() };
   });
-  expect(seasonal.barHolds, '#inv-buybar is a box around the price and both buttons').toBe(true);
-  expect(seasonal.swatchTaps, 'a tap on a swatch reaches it through the bar').toBe(true);
-  expect(seasonal.foot, 'the seasonal footer: caption plus one row').toBe(82);
-  expect(seasonal.rowShows, 'one full row of items above the seasonal footer').toBe(true);
-  expect(seasonal.oneRow, 'the strip and the buttons share one row').toBe(true);
+  expect(colours.barHolds, '#inv-buybar is a box around the price and both buttons').toBe(true);
+  expect(colours.swatchTaps, 'a tap on a swatch reaches it through the bar').toBe(true);
+  expect(colours.foot, 'the footer of a part with colours: caption plus one row').toBe(82);
+  expect(colours.rowShows, 'one full row of items above the footer').toBe(true);
+  expect(colours.oneRow, 'the strip and the buttons share one row').toBe(true);
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'level-lock-386x534');
   const strip = await page.locator('#inv-vbar').evaluate(el => {
     const row = el.getBoundingClientRect(), on = el.querySelector('.inv-sw.on')!.getBoundingClientRect();
@@ -176,7 +176,7 @@ test('one footer height with and without the colour strip, the same in the shop;
 });
 
 // #1682: a part with colours names its item and rarity too, as a colour, a ball and a part without colours do.
-for (const kind of ['worn', 'owned', 'lock-price', 'level-lock', 'purchase', 'seasonal']) {
+for (const kind of ['worn', 'owned', 'lock-price', 'level-lock', 'purchase']) {
   test(`${kind}: the footer shows the item name and its rarity`, async ({ page }) => {
     await page.setViewportSize({ width: 386, height: 534 });
     await openVerifiedFrame(page, 'wardrobe-foot-line', `${kind}-386x534`);

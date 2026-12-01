@@ -86,7 +86,8 @@
   .shopitem.shop-set.complete:active,.shopitem.owned:active{transform:none;box-shadow:0 3px 0 var(--ink)}
   .shop-set-parts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
   .shop-set-part{position:relative;display:block}
-  .shop-set-part.owned canvas.ic{opacity:.55}
+  /* One strip for shop and wardrobe (#1765): the shop dims the parts you own, the wardrobe the parts you miss. */
+  .shop-set-part:is(.owned,.missing) canvas{opacity:.55}
   .shop-set-mark{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:var(--ok-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.6 2.6L12 5.5' fill='none' stroke='%231d2340' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
   .shop-set-prices{display:flex;align-items:baseline;justify-content:center;gap:8px}
   .shopitem .shop-set-full{color:var(--text-hint);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -151,7 +152,6 @@
   .inv-set.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
   .inv-set b{max-width:100%;overflow-wrap:anywhere}
   .inv-set canvas{position:static;display:block;width:56px;height:56px;touch-action:auto}
-  .inv-set-part.missing canvas{opacity:.55}
   .inv-set-done{color:var(--ink);font-weight:700}
   .inv-set .inv-check{top:8px;right:8px}
   .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}

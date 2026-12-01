@@ -8,12 +8,9 @@ import { equipBall, rerollPick } from '../../../src/profile/inventory';
 import { newProfileStats } from '../../../src/profile/model';
 import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
 import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-codec';
-import { inventoryView } from '../../../src/ui/screens/inventory-model';
 
 const profile = (): Profile => ({ id: 'p', name: 'Ada', color: 'Blau', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2,
   country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] });
-const labels = { random: 'Random', item: (id: string) => id, part: (id: string) => id, color: (id: string) => id,
-  gold: (n: number) => `${n} gold`, state: (state: string) => state };
 
 describe('winter present ball', () => {
   it('uses the Shell price and winter metadata', () => {
@@ -33,15 +30,6 @@ describe('winter present ball', () => {
       expect(() => buy(p, stats, 'ball:present', seasons)).toThrow('außerhalb der Saison');
       expect(stats.gold).toBe(110);
       expect(p.inventory).not.toContain('ball:present');
-    }
-  });
-
-  it('labels the wardrobe preview in winter and disables its purchase in summer', () => {
-    for (const seasons of [['winter'] as const, []]) {
-      const view = inventoryView({ profile: profile(), stats: { ...newProfileStats(), gold: 500 }, category: 'ball',
-        picked: 'ball:present', preview: 'ball:present', seasons }, labels);
-      expect(view.buyBar).toMatchObject({ hidden: false, season: 'winter', price: 110,
-        disabled: seasons.length === 0, status: seasons.length ? { kind: 'buyable' } : { kind: 'season', season: 'winter' } });
     }
   });
 

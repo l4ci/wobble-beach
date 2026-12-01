@@ -2,7 +2,6 @@ import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOP_STATES, ITEM_
 import type { ReferralRow } from '@wobble/shared/protocol';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import { referralDate } from '../../../src/ui/screens/referral';
-import type { Item } from '../../../src/data/items';
 import type { ShopHandle } from '../../../src/ui/screens/shop';
 import type { InventoryHandle } from '../../../src/ui/screens/inventory';
 export { order } from './profile.decl';
@@ -243,14 +242,12 @@ const WARDROBE_SIZES = {
   'size-768x1024': { width: 768, height: 1024 }, 'size-1280x800': { width: 1280, height: 800 },
 } as const;
 /** The footer (#1556, one bar with the shop since #1683) in each of its states, on both front-display sizes. */
-const FOOT_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'purchase', 'seasonal'] as const;
+const FOOT_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'purchase'] as const;
 const FOOT_SIZES = { '386x534': { width: 386, height: 534 }, '382x678': { width: 382, height: 678, insetBottom: 34 } } as const;
 /** Head-top category with the cap's colour strip open; idempotent, so every state frame can run it on its own. */
 function openCapStrip(): void { click('#inv-cats [data-chip="head-top"]'); openVariantBar(); }
 /** One footer state: the worn cap colour, an owned colour, a colour with a price, a colour behind a level, or a part without colours. */
 function footState(kind: typeof FOOT_KINDS[number]): void {
-  // A seasonal part with colours (#1556 review): the headband is a winter sample here, so its footer keeps the name and season line.
-  if (kind === 'seasonal') { click('#inv-cats [data-chip="head-top"]'); if ((document.getElementById('inv-vbar')?.hidden ?? true)) click('#inv-grid .inv-main[data-part="headband"]'); return; }
   if (kind === 'purchase') { click('#inv-cats [data-chip="head-top"]'); click('#inv-grid .inv-tile.locked:not(:has(.inv-dots.hint)) .inv-main'); return; }
   openCapStrip();
   if (kind === 'owned') click('#inv-vbar .inv-sw[data-id="cap"]');
@@ -263,7 +260,6 @@ const footExpectation = (kind: typeof FOOT_KINDS[number], state: string): StateE
   'lock-price': { state, selector: '#inv-vbar .inv-sw.on.dim', also: '#inv-no' },
   'level-lock': { state, selector: '#inv-buy:disabled', text: () => t('screens.inv.levelLocked', { n: 10 }) },
   purchase: { state, selector: '#inv-foot:not([hidden]) .item-foot-price:not(:empty)', absent: '#inv-vbar:not([hidden])' },
-  seasonal: { state, selector: '#inv-foot:not([hidden]) #inv-buy-price', text: () => t('screens.shop.season.winter'), also: '#inv-vbar:not([hidden])' },
 }[kind]);
 const wardrobeSizeCases: LibraryCase[] = [
   {
@@ -276,19 +272,16 @@ const wardrobeSizeCases: LibraryCase[] = [
   },
   {
     ...invMeta, ...decl('wardrobe-foot-line'), title: 'Wardrobe · footer at the front-display sizes',
-    description: `The footer (#1556) on the two front-display sizes of the iPhone Duo: the worn colour (Equipped), an owned colour (Equip, Cancel), a colour with its price (Buy, Cancel), a colour behind a level, and a part without colours. The name, its rarity and the price (or "Owned") stand as a caption above the strip (when the part has colours) and the buttons, 82 px in every state (#1683); a name too long for one line wraps to a second caption line instead of being cut; a seasonal part with colours (the headband as a winter sample, in season) adds the season to that caption. The strip scrolls sideways and fades where more colours hide. ${NOTE}`,
+    description: `The footer (#1556) on the two front-display sizes of the iPhone Duo: the worn colour (Equipped), an owned colour (Equip, Cancel), a colour with its price (Buy, Cancel), a colour behind a level, and a part without colours. The name, its rarity and the price (or "Owned") stand as a caption above the strip (when the part has colours) and the buttons, 82 px in every state (#1683); a name too long for one line wraps to a second caption line instead of being cut. The strip scrolls sideways and fades where more colours hide. ${NOTE}`,
     obligations: ['The previewed colour on the menu figure is outside this frame.'],
     viewports: Object.fromEntries(FOOT_KINDS.flatMap(kind => Object.entries(FOOT_SIZES).map(([size, box]) => [`${kind}-${size}`, box]))),
     expectations: FOOT_KINDS.flatMap(kind => Object.keys(FOOT_SIZES).map(size => ({ ...footExpectation(kind, `${kind}-${size}`), act: () => footState(kind) }))),
     async mount(fixture) {
-      const [{ mountInventory }, { ITEMS }, { activeSeasons }, model] = await Promise.all([
-        import('../../../src/ui/screens/inventory'), import('../../../src/data/items'), import('../../../src/data/seasons'),
+      const [{ mountInventory }, model] = await Promise.all([
+        import('../../../src/ui/screens/inventory'),
         screenModel(fixture, { profile: true, inventory: ['bumps', 'cap', 'cap:rot'], skinParts: ['cap:rot'], gold: 500 }),
       ]);
-      const inventory = mountInventory(cardRoot(), { ...model.ctx,
-        query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, 12, 1) },
-        catalog: ITEMS.map(item => item.id === 'headband' ? { ...item, season: 'winter' } : item),
-      });
+      const inventory = mountInventory(cardRoot(), model.ctx);
       model.ctx.router.register(inventory.def, inventory.el); inventory.show();
     },
   },
@@ -740,28 +733,6 @@ const shopLive: LibraryCase[] = [
 ];
 const shopCases: LibraryCase[] = [shopInSeason, shopSeasonalTab, shopOutOfSeason, ...shopSelected, ...shopSets, ...shopLive];
 
-const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const).map(state => ({
-  ...invMeta, ...decl(`wardrobe-${state}`), title: `Wardrobe · winter sample · ${state}`,
-  description: `Unowned winter cap preview in the production wardrobe, with a fixed calendar date and sample metadata. Inspect at desktop (1280×800) and phone (390×844) viewport presets. ${NOTE}`,
-
-  expectations: state === 'in-season'
-    ? [{ state: `seasonal-${state}`, selector: '#inv-foot:not([hidden]) #inv-buy-price', text: () => t('screens.shop.season.winter') },
-       { state: `seasonal-${state}`, selector: '#inv-buy:not(:disabled)' }]
-    : [{ state: `seasonal-${state}`, selector: '#inv-foot:not([hidden]) #inv-buy:disabled', text: () => t('screens.shop.season.winter') }],
-  async mount(fixture) {
-    const [{ mountInventory }, { ITEMS }, { activeSeasons }, model] = await Promise.all([
-      import('../../../src/ui/screens/inventory'), import('../../../src/data/items'), import('../../../src/data/seasons'),
-      screenModel(fixture, { profile: true, inventory: ['bumps'], gold: 500 }),
-    ]);
-    const inventory = mountInventory(cardRoot(), { ...model.ctx,
-      query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, state === 'in-season' ? 12 : 7, 1) },
-      catalog: ITEMS.map(item => item.id === 'cap' ? { ...item, season: 'winter' } : item),
-    });
-    model.ctx.router.register(inventory.def, inventory.el); inventory.show();
-    click('#inv-cats [data-chip="head-top"]'); click('#inv-grid .inv-main[data-part="cap"]');
-  },
-}));
-
 const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] as const).map(state => ({
   ...invMeta, ...decl(`wardrobe-present-${state}`), title: `Wardrobe · present ball · ${state}`,
   description: state === 'owned'
@@ -849,8 +820,8 @@ const wardrobeSetCases: LibraryCase[] = [
     expectations: [
       { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
       { state: 'set-card-parts', selector: invSet('santa', ' b'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-card-parts', selector: invSet('elf', ' b'), text: () => t('screens.cosmeticSet.elf') },
-      { state: 'set-card-parts', selector: invSet('santa', ' .inv-set-part:not(.missing) canvas[data-thumb="santahat"] + .shop-set-mark') },
-      { state: 'set-part-missing', selector: invSet('santa', ' .inv-set-part.missing canvas[data-thumb="santaoutfit"]'), absent: invSet('elf', ' .inv-set-part.missing') },
+      { state: 'set-card-parts', selector: invSet('santa', ' .shop-set-part:not(.missing) canvas[data-thumb="santahat"] + .shop-set-mark') },
+      { state: 'set-part-missing', selector: invSet('santa', ' .shop-set-part.missing canvas[data-thumb="santaoutfit"]'), absent: invSet('elf', ' .shop-set-part.missing') },
       { state: 'set-complete-mark', selector: invSet('elf', '.complete .inv-set-done'), text: () => t('screens.inv.setComplete'), absent: invSet('santa', ' .inv-set-done') },
       { state: 'set-worn', selector: invSet('santa', '.on .inv-check'), absent: invSet('elf', '.on'), act: () => click(`${invSet('santa')} button[data-wear-set="santa"]`) },
       { state: 'set-worn', selector: `${invSet('santa')} button.inv-set-wear`, text: () => t('screens.inv.wearSet') },
@@ -873,17 +844,17 @@ const wardrobeSetCases: LibraryCase[] = [
 // ---------------------------------------------------------------- Item bar · shop and wardrobe (#1683)
 type BarScreen = 'shop' | 'wardrobe';
 type BarContent = typeof ITEM_BAR_CONTENTS[number];
-type BarState = typeof ITEM_BAR_WARDROBE_STATES[number];
+type BarState = typeof ITEM_BAR_WARDROBE_STATES[number] | typeof ITEM_BAR_SHOP_STATES[number];
 /**
- * The item each state shows. Seasonal: the wardrobe lists a seasonal item only once it is owned (#1236), so it shows a winter
- * sample on an item it lists (pirate hat, laurel wreath, Weiß, sunset ball); the shop sells the same part samples and the real
- * winter colour (Raureif) and ball (present), whose rarity the wardrobe samples share. Worn and owned exist only in the wardrobe: an owned item leaves the shop.
+ * The item each state shows. Seasonal exists only in the shop: the wardrobe lists a seasonal item only once it is owned (#1236,
+ * #1764). The shop shows winter samples on the pirate hat and laurel wreath and the real winter colour (Raureif) and ball
+ * (present). Worn and owned exist only in the wardrobe: an owned item leaves the shop.
  */
-const BAR_ITEMS: Record<BarContent, { buy: string; shopBuy: string; seasonal: string; shopSeasonal: string; owned: string; worn: string }> = {
-  'part-colours': { buy: 'surferhair', shopBuy: 'surferhair', seasonal: 'pirate', shopSeasonal: 'pirate', owned: 'napoleon', worn: 'headband:rot' },
-  'part-plain': { buy: 'headmirror', shopBuy: 'shellnecklace', seasonal: 'laurelwreath', shopSeasonal: 'laurelwreath', owned: 'whitescarf', worn: 'goldmedal' },
-  colour: { buy: 'color:Schwarz', shopBuy: 'color:Raureif', seasonal: 'color:Weiß', shopSeasonal: 'color:Raureif', owned: 'color:Sand', worn: 'color:Pfirsich' },
-  ball: { buy: 'ball:pizza', shopBuy: 'ball:present', seasonal: 'ball:sunset', shopSeasonal: 'ball:present', owned: 'ball:beach', worn: 'ball:panels' },
+const BAR_ITEMS: Record<BarContent, { buy: string; shopBuy: string; seasonal: string; owned: string; worn: string }> = {
+  'part-colours': { buy: 'surferhair', shopBuy: 'surferhair', seasonal: 'pirate', owned: 'napoleon', worn: 'headband:rot' },
+  'part-plain': { buy: 'headmirror', shopBuy: 'shellnecklace', seasonal: 'laurelwreath', owned: 'whitescarf', worn: 'goldmedal' },
+  colour: { buy: 'color:Schwarz', shopBuy: 'color:Raureif', seasonal: 'color:Raureif', owned: 'color:Sand', worn: 'color:Pfirsich' },
+  ball: { buy: 'ball:pizza', shopBuy: 'ball:present', seasonal: 'ball:present', owned: 'ball:beach', worn: 'ball:panels' },
 };
 /**
  * The shop sells only the newest release and the seasonal offer (#1684): its buy samples are parts of the New tab, cut at this
@@ -896,7 +867,7 @@ const BAR_GOLD = 9999;
 let itemBar: { shop: ShopHandle; inventory: InventoryHandle; stats: { gold: number }; mode: 'local' | 'offline'; price(id: string): number; chip(id: string): string; shopTab(id: string): 'featured' | 'seasonal' } | null = null;
 const barItem = (screen: BarScreen, content: BarContent, state: BarState): string => {
   const items = BAR_ITEMS[content];
-  return state === 'seasonal' ? (screen === 'shop' ? items.shopSeasonal : items.seasonal) : state === 'owned' || state === 'worn' ? items[state] : screen === 'shop' ? items.shopBuy : items.buy;
+  return state === 'seasonal' ? items.seasonal : state === 'owned' || state === 'worn' ? items[state] : screen === 'shop' ? items.shopBuy : items.buy;
 };
 /** The tile's `data-part`: a part id (colours of one part share it), a ball id, the colour name in the wardrobe and the colour id in the shop. */
 const barTile = (screen: BarScreen, id: string): string =>
@@ -927,9 +898,7 @@ function itemBarExpectations(screen: BarScreen, content: BarContent, state: BarS
   if (state === 'worn' && content !== 'part-colours') {
     return [{ state: name, selector: `#inv-grid .inv-tile.on .inv-main[data-part="${barTile(screen, id)}"] .inv-check`, absent: bar, act }];
   }
-  const price = state === 'owned' || state === 'worn' ? () => t('screens.shop.owned')
-    : state === 'seasonal' && screen === 'wardrobe' ? () => t('screens.shop.season.winter')
-      : () => t('screens.common.gold', { n: itemBar!.price(id) });
+  const price = state === 'owned' || state === 'worn' ? () => t('screens.shop.owned') : () => t('screens.common.gold', { n: itemBar!.price(id) });
   const button = BAR_BUTTON[state];
   return [
     { state: name, selector: `${bar} .item-foot-name .cosmetic-name .rarity-pill`, act },
@@ -946,12 +915,12 @@ const itemBarCase: LibraryCase = {
   sources: [{ file: 'src/ui/item-foot.ts', symbol: 'itemBarHtml / renderItemBar', selector: '.item-bar' }, src('shop.ts', 'footView', '#shop-foot'), src('inventory.ts', 'render', '#inv-foot'),
     { file: 'src/styles/screens/profile-credits.css', symbol: '.item-bar' }],
   title: 'Item bar · shop and wardrobe',
-  description: `One selected-item bar for shop and wardrobe (#1683), from one markup and one stylesheet: for a part with colours, a part without colours, a colour and a ball, the shop states buyable, too dear, seasonal and offline and the wardrobe states buyable, too dear, owned, worn, seasonal and offline. The name and its rarity show in every state, also with the colour strip open. One height in both screens and for every content type: 82 px, with name, rarity and price as a caption above the strip (when there are colours) and the buttons; a name too long for one line wraps to a second caption line (98 px) instead of being cut. Seasonal is a winter item in December. ${NOTE}`,
+  description: `One selected-item bar for shop and wardrobe (#1683), from one markup and one stylesheet: for a part with colours, a part without colours, a colour and a ball, the shop states buyable, too dear, seasonal and offline and the wardrobe states buyable, too dear, owned, worn and offline. The name and its rarity show in every state, also with the colour strip open. One height in both screens and for every content type: 82 px, with name, rarity and price as a caption above the strip (when there are colours) and the buttons; a name too long for one line wraps to a second caption line (98 px) instead of being cut. Seasonal is a winter item in December. ${NOTE}`,
   capabilities: 'Production shop and wardrobe factories in one frame on one fixture profile; each state sets the gold (none when too dear) and the connection of a server-owned economy (offline), then opens its screen and picks its item.',
   obligations: [
     'An owned item leaves the shop, so owned and worn exist only in the wardrobe.',
     'A worn item without colours has no bar in the wardrobe: a tap takes the part off or wears the colour or ball again, so those worn states show the worn tile and no bar. Equipped shows only with the colour strip open.',
-    'The wardrobe lists seasonal items only once owned (#1236): its seasonal states use winter samples on listed items; the shop shows the same part samples and the real winter colour (Raureif) and ball (present).',
+    'The wardrobe lists seasonal items only once owned (#1236), so seasonal exists only in the shop (#1764): winter samples on the pirate hat and laurel wreath, and the real winter colour (Raureif) and ball (present).',
     'The shop sells only its New and Seasonal tabs (#1684): its buy states use parts of the New tab (surfer hair, shell necklace) and the winter colour and ball, its only colour and ball on sale. The wardrobe buy samples share the rarity of each shop sample, so the pills compare.',
     'Shop and wardrobe heights, element order and type are compared in tests/ui-library/item-bar.spec.ts. Inspect at the phone (390×844) and desktop (1280×800) viewport presets.',
   ],
@@ -960,23 +929,20 @@ const itemBarCase: LibraryCase = {
     ...ITEM_BAR_WARDROBE_STATES.flatMap(state => itemBarExpectations('wardrobe', content, state)),
   ]),
   async mount(fixture) {
-    const [{ mountShop }, { mountInventory }, { ITEMS, COLOR_ITEMS, itemById, cosmeticById }, { BALL_ITEMS }, { activeSeasons }, { compareRelease, releaseOf }, { featuredShop }, model] = await Promise.all([
-      import('../../../src/ui/screens/shop'), import('../../../src/ui/screens/inventory'), import('../../../src/data/items'), import('../../../src/data/balls'),
+    const [{ mountShop }, { mountInventory }, { ITEMS, itemById, cosmeticById }, { activeSeasons }, { compareRelease, releaseOf }, { featuredShop }, model] = await Promise.all([
+      import('../../../src/ui/screens/shop'), import('../../../src/ui/screens/inventory'), import('../../../src/data/items'),
       import('../../../src/data/seasons'), import('../../../src/data/releases'), import('../../../src/profile/shop'), screenModel(fixture, { profile: true, gold: BAR_GOLD, inventory: BAR_OWNED, skinParts: ['headband:rot', 'goldmedal'] }),
     ]);
     const p = model.ctx.session.profile!;
     p.color = 'Pfirsich'; p.ball = 'ball:panels';
     const seasons = activeSeasons(2026, 12, 1);
     const parts = ITEMS.map(item => (item.part === 'pirate' || item.id === 'laurelwreath' ? { ...item, season: 'winter' as const } : item));
-    // The wardrobe looks a previewed id up in its catalog first (buy status and season line), so a colour and a ball sample can ride along.
-    const samples = [...COLOR_ITEMS, ...BALL_ITEMS].filter(item => item.id === BAR_ITEMS.colour.seasonal || item.id === BAR_ITEMS.ball.seasonal)
-      .map(item => ({ ...item, season: 'winter' as const })) as unknown as Item[];
     const economy = { shown: () => null, mode: () => itemBar?.mode ?? 'local' };
     const query = { ...model.ctx.query, itemSeasons: () => seasons, itemSeasonRemaining: () => SHOP_REMAINING_MS };
     const shopCatalog = parts.filter(i => { const r = releaseOf(i); return r === undefined || compareRelease(r, BAR_NEW_RELEASE) <= 0; });
     const newest = new Set(featuredShop(seasons, shopCatalog).newest?.items.map(i => i.id));
     const shop = mountShop(cardRoot(), { ...model.ctx, query, economy, catalog: shopCatalog });
-    const inventory = mountInventory(cardRoot(), { ...model.ctx, query, economy, catalog: [...parts, ...samples] });
+    const inventory = mountInventory(cardRoot(), { ...model.ctx, query, economy });
     model.ctx.router.register(shop.def, shop.el); model.ctx.router.register(inventory.def, inventory.el);
     itemBar = { shop, inventory, stats: model.ctx.session.stats[p.id], mode: 'local', price: id => cosmeticById(id)!.price,
       chip: id => itemById(id)?.slot ?? (id.startsWith('ball:') ? 'ball' : 'color'), shopTab: id => newest.has(id) ? 'featured' : 'seasonal' };
@@ -984,7 +950,7 @@ const itemBarCase: LibraryCase = {
   },
 };
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...wardrobeSizeCases, ...shopCases, ...seasonalWardrobe, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...wardrobeSizeCases, ...shopCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = profileCases;
