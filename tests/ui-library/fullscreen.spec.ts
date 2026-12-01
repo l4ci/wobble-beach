@@ -87,6 +87,16 @@ test('fullscreen offer: a drag that starts on the board and ends on the dim keep
   await expect(page.locator('#fullscreen-offer')).toBeVisible();
 });
 
+test('fullscreen offer: a press on the dim released inside the board keeps it open', async ({ page }) => {
+  await open(page, 'fullscreen-offer', 'shown', 'en', false);
+  const box = (await page.locator('#fullscreen-offer .board').boundingBox())!;
+  await page.mouse.move(8, 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.up();
+  await expect(page.locator('#fullscreen-offer')).toBeVisible();
+});
+
 test('fullscreen offer accept requests synchronously and stays dismissed after refusal', async ({ page }) => {
   await open(page, 'fullscreen-offer', 'shown', 'en', false);
   await page.evaluate(() => document.dispatchEvent(new Event('fixture-fullscreen-refuse')));

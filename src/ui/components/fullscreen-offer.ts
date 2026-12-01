@@ -20,9 +20,15 @@ export function mountFullscreenOffer(root: HTMLElement, port: FullscreenUi) {
   // A tap outside the board declines (#1784 F6). The host fills the viewport, so `closedby="any"` never sees a backdrop
   // tap here: the dim is the dialog's own box. Like the native light dismiss, press and release must both land on it.
   dialog.setAttribute('closedby', 'any');
-  let pressedOnDim = false;
+  // A click on a press that starts or ends inside the board still targets the dialog (their common ancestor), so the
+  // pointerdown and pointerup targets decide, not the click's.
+  let pressedOnDim = false, releasedOnDim = false;
   dialog.addEventListener('pointerdown', event => { pressedOnDim = event.target === dialog; });
-  dialog.addEventListener('click', event => { if (pressedOnDim && event.target === dialog) close(); pressedOnDim = false; });
+  dialog.addEventListener('pointerup', event => { releasedOnDim = event.target === dialog; });
+  dialog.addEventListener('click', event => {
+    if (pressedOnDim && releasedOnDim && event.target === dialog) close();
+    pressedOnDim = releasedOnDim = false;
+  });
   dialog.setAttribute('aria-describedby', 'fullscreen-offer-body');
   let origin: HTMLElement | null = null;
   const decline = dialog.querySelector<HTMLButtonElement>('#fullscreen-decline')!;
