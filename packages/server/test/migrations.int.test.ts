@@ -22,7 +22,7 @@ async function dirWith(names: string[]): Promise<string> {
   return dir + '/';
 }
 /** The reserved source list as the files before 037 write it: 037 (#1347 T1) added preopen. */
-const BEFORE_037 = LEDGER_SOURCES.filter(x => x !== 'preopen').sort();
+const BEFORE_037 = LEDGER_SOURCES.filter(x => x !== 'preopen' && x !== 'weekend').sort();
 /**
  * 037 (#1347 T1) recreates the source check with preopen and lands after the whole 029-034 batch (Eve is at 028, every file
  * applies in name order at the dark deploy). A test of a late file among that batch stops before 037 and applies it last.
@@ -580,11 +580,11 @@ describe('migration 032 (held match gold, #1445)', () => {
   });
   it('allows held after every migration in name order, whichever file recreates the check last', async () => {
     // 029 (#1409, on main), 030 and 031 (other branches) each recreate the source check; the last file in name order decides it
-    // (037 since #1347 T1, which adds preopen).
+    // (042 since #1705, which adds weekend).
     const files = await realFiles();
     const pool = await schemas.fresh();
     expect(await migrate(pool, await dirWith(files))).toEqual(files);
-    expect(await allowed(pool)).toEqual(['achievement', 'afk', 'departure', 'held', 'level', 'match', 'preopen', 'purchase', 'quest', 'streak', 'tournament']);
+    expect(await allowed(pool)).toEqual([...LEDGER_SOURCES].sort());
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('o@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','t1','held',5,0,1,3)", [acc]);
   });
@@ -703,7 +703,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
     const shapes: Record<(typeof LEDGER_SOURCES)[number], [ticket: string | null, request: string | null, item: string | null, gold: number, xp: number]> = {
       match: ['m1', null, null, 5, 10], afk: ['m2', null, null, 5, 10], departure: ['m3', null, null, 5, 10], streak: ['m4', null, null, 5, 10], level: ['m5', null, null, 5, 0],
       purchase: [null, 'r1', 'cap:rot', -60, 0], quest: ['quest:d1', null, null, 30, 0], achievement: ['achievement:games:1', 'r2', null, 20, 0],
-      tournament: ['tournament:t2', null, null, 60, 0], held: ['m6', null, null, 5, 10], preopen: ['m7', null, null, 5, 10],
+      tournament: ['tournament:t2', null, null, 60, 0], held: ['m6', null, null, 5, 10], preopen: ['m7', null, null, 5, 10], weekend: ['m8', null, null, 5, 10],
     };
     for (const source of LEDGER_SOURCES) {
       const [t, request, item, gold, xp] = shapes[source];
@@ -908,27 +908,28 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
     expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
   });
 
-  it('applied last on a database with every other file gives the name-order schema; every file from 035 on writes the full list', async () => {
-    const files = await realFiles();
+  it('applied last on a database with every other file gives the name-order schema; files from 035 to 041 write the historical list', async () => {
+    const files = (await realFiles()).filter(f => f < '042');
+    const historicalDir = await dirWith(files);
     const reference = await schemas.fresh();
-    expect(await migrate(reference)).toEqual(files);
+    expect(await migrate(reference, historicalDir)).toEqual(files);
     const pool = await schemas.fresh();
     const others = files.filter(f => f !== CUTOVER);
     expect(await migrate(pool, await dirWith(others))).toEqual(others);
-    expect(await migrate(pool)).toEqual([CUTOVER]);
+    expect(await migrate(pool, historicalDir)).toEqual([CUTOVER]);
     expect(await schemaOf(pool)).toEqual(await schemaOf(reference));
     // Any file from 035 on that recreates the source check writes the list with preopen, so whichever is applied last leaves
     // the same check (the plan's reserved list). 035 (T4) adds only its table; #1511 shipped without a migration.
     for (const f of files.filter(x => x >= '035')) {
       const sql = await readFile(REAL + f, 'utf8');
       const add = /ADD CONSTRAINT ledger_entries_source_check CHECK \(source IN \(([^)]*)\)\)/.exec(sql);
-      if (add) expect([...add[1]!.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort(), f).toEqual([...LEDGER_SOURCES].sort());
+      if (add) expect([...add[1]!.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort(), f).toEqual(LEDGER_SOURCES.filter(x => x !== 'weekend').sort());
     }
   });
 
   it('is idempotent as a script: its statements run a second time and leave the schema as it was', async () => {
     const pool = await schemas.fresh();
-    await migrate(pool);
+    await migrate(pool, await dirWith((await realFiles()).filter(f => f < '042')));
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + CUTOVER, 'utf8'));
     expect(await schemaOf(pool)).toEqual(once);
@@ -1030,5 +1031,31 @@ describe('migration 041 (fixed account numbers, #1702)', () => {
     await pool.query('DELETE FROM accounts WHERE id=$1', [account]);
     expect(await numbers(pool)).toEqual([{ number: 4821, account_id: null }]);
     await expect(pool.query('INSERT INTO account_numbers(number) VALUES(4821)')).rejects.toMatchObject({ code: '23505' });
+  });
+});
+
+
+describe('migration 042 (weekend bonus)', () => {
+  it('preserves rows, accepts one weekend row per ticket and requires the ticket shape', async () => {
+    const files = await realFiles(), pool = await schemas.fresh();
+    await migrate(pool, await dirWith(files.filter(f => f < '042')));
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('weekend@example.com') RETURNING id")).id;
+    const insert = (ticket: string | null, request: string | null = null, item: string | null = null) => pool.query(
+      "INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1',$2,$3,$4,'weekend',5,10,2,3)", [a, ticket, request, item]);
+    await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','old','match',7,11,1,1)", [a]);
+    const before = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
+    await expect(insert('before')).rejects.toThrow(/ledger_entries_source_check/);
+    expect(await migrate(pool)).toEqual(files.filter(f => f >= '042'));
+    expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(before);
+    await insert('weekend');
+    await expect(insert('weekend')).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
+    await expect(insert(null)).rejects.toThrow(/ledger_entries_ticket_sources/);
+    await expect(insert('other', 'request')).rejects.toThrow(/ledger_entries_ticket_sources/);
+    await expect(insert('other', null, 'item')).rejects.toThrow(/ledger_entries_ticket_sources/);
+    expect(await migrate(pool)).toEqual([]);
+    const once = await schemaOf(pool);
+    await pool.query(await readFile(REAL + '042_weekend_bonus.sql', 'utf8'));
+    expect(await schemaOf(pool)).toEqual(once);
+    expect((await one(pool, "SELECT count(*)::int AS n FROM ledger_entries WHERE source='weekend'")).n).toBe(1);
   });
 });

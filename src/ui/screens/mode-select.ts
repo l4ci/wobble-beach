@@ -1,3 +1,4 @@
+import { mountWeekendBonus } from '../components/weekend-bonus';
 import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
@@ -79,6 +80,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     quick: event => { returnFocus('weekly-event-toggle'); events.quick(event); },
     host: event => { returnFocus('weekly-event-toggle'); events.host(event); },
   }, el) : null;
+  const weekend = mountWeekendBonus(weeklyEvent?.el ?? cards, () => ctx.weeklyEvent?.now() ?? ctx.actions.online.eventNow?.() ?? Date.now(), () => s.purist);
   /** A search started here returns here on cancel (origin `play`), with the focus on the button that started it. */
   const showSearch = (): void => ctx.screens.onlineStatus.open('play');
   // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.
@@ -120,6 +122,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
     weeklyEvent?.render();
+    weekend.render();
     onlineCard.render();
     const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));

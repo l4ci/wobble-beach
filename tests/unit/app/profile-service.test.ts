@@ -71,7 +71,7 @@ const afterToasts = () => vi.advanceTimersByTimeAsync(700);
 
 afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); });
 // A match result settles once per match identity (297); every test plays a fresh match.
-beforeEach(() => { S.matchIdentity++; });
+beforeEach(() => { S.matchIdentity++; S.weekendFactor = 1; });
 
 describe('Screensaver watching through the host path', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
@@ -448,6 +448,22 @@ describe('online statistics count the played rules, not the local settings', () 
       }
     }
     S.mode = 'bot';
+  });
+
+  it('uses the pinned start factor for normal awards after the weekend ends', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-30T00:00:01Z'));
+    const views = [1, 2].map(factor => {
+      const p = createProfile({ name: `Weekend ${factor}`, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+      S.mode = 'bot'; S.level = 1; S.custom = { ...CUSTOM_DEFAULT, on: false }; S.setsMode = 1;
+      S.match.score = [15, 8]; S.match.sets = [1, 0]; S.match.setScores = [[15, 8]];
+      S.matchIdentity++; S.weekendFactor = factor;
+      S.stats[p.id].rewardStreak = 2;
+      recordProfileGame(0, ST);
+      return S.lastAwards[0]!;
+    });
+    expect(views[1]).toMatchObject({ xp: views[0].xp * 2, gold: views[0].gold * 2, weekendExtraXp: views[0].xp, weekendExtraGold: views[0].gold });
+    S.weekendFactor = 1;
   });
 
   it.each([[0, 0], [0, 1], [1, 0], [1, 1]] as const)('275 Custom online side %i winner %i keeps stats and pays XP and gold by the target of 5', async (side, winner) => {

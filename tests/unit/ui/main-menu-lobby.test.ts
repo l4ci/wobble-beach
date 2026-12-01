@@ -15,14 +15,14 @@ function dom() {
   function node() {
     const listeners = new Map<string, () => void>();
     const classes = new Set<string>();
-    return { hidden: true, disabled: false, textContent: '', innerHTML: '', style: { display: '' }, title: '', dataset: {},
+    return { appendChild() {}, remove() {}, hidden: true, disabled: false, textContent: '', innerHTML: '', style: { display: '' }, title: '', dataset: {},
       classes, classList: { toggle: (c: string, on?: boolean) => { if (on) classes.add(c); else classes.delete(c); } },
       attrs: new Map<string, string>(), setAttribute(name: string, value: string) { this.attrs.set(name, value); }, removeAttribute() {},
       addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
       querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { html += h; for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
+  vi.stubGlobal('document', { createElement: node, addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, html: () => html, root: node() as unknown as HTMLElement };
 }
 function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiContext['quests'], quickButtons = false) {

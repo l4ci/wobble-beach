@@ -59,7 +59,7 @@ describe('a match start and its ticket, from a session snapshot (#1540)', () => 
     expect(r.asked).toHaveLength(1);
     await r.answer(BOT);
     expect(await settled((a as { until: Promise<void> }).until)).toBe(true);
-    expect(r.tickets.startAfterWait(snap())).toEqual({ kind: 'now', ticket: { id: 't1', seed: 424242, initialFrame: 777 }, unpaid: false });
+    expect(r.tickets.startAfterWait(snap())).toEqual({ kind: 'now', ticket: { id: 't1', seed: 424242, initialFrame: 777, weekendFactor: 1 }, unpaid: false });
     expect(r.asked, 'the rematch ticket is asked next').toHaveLength(2);
   });
 

@@ -1,4 +1,4 @@
-import type { VerifiedResult } from '@wobble/shared';
+import { weekendBonusAt, type VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, newProfileStats, settleVerified } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
@@ -11,15 +11,15 @@ import type { CutoverEpoch, Opening, OpeningValues } from './economy-cutover';
  */
 
 /**
- * Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, the gold of the levels reached,
+ * Why an entry was booked: the base award of the ticket's ending, the reward-streak and weekend extras, the gold of the levels reached,
  * a shop purchase (#1344, negative gold), a claimed quest (#1408; its `ticketId` is the quest receipt `quest:<instance id>`,
  * so the unique key pays it once, and its `requestId` the claim's; entries without one were booked at settlement by #1345), a claimed achievement tier (#1409; receipt `achievement:<id>:<tier>`) or a held ticket
  * (#1445: the gold and XP the seat would have been paid, never paid) or a tournament podium (#1346; receipt `tournament:<final ticket id>`)
  * or a ticket issued before the economy opened and settled after (`preopen`, #1347 T1: what the seat would have been paid; the
- * pre-cutover client already paid it, so it counts nowhere). The full reserved list: every migration that recreates
- * `ledger_entries_source_check` (029 on) writes exactly these, so the migrations give the same check in any order (037 added `preopen`).
+ * pre-cutover client already paid it, so it counts nowhere). The current source list is widened by additive migrations
+ * of `ledger_entries_source_check` (037 added `preopen`, 042 added `weekend`).
  */
-export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held', 'preopen'] as const;
+export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'weekend', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held', 'preopen'] as const;
 export type LedgerSource = typeof LEDGER_SOURCES[number];
 /** The sources whose rows are never paid: they count in no balance, no read and no revision. */
 export const UNPAID_SOURCES: readonly LedgerSource[] = ['held', 'preopen'];
@@ -108,7 +108,7 @@ export const seatHeld = (held: HeldSeats | null, side: 0 | 1): boolean => held?.
 /**
  * What a ticket settled with `result` books, per seat that holds an (account, profile): the shared settlement
  * (`settleVerified`, the client's rules) run on the seat's current balance, split into the base award of the ending, the
- * streak extra and the level gold. `idle`: the local two-player rule from the re-simulation (null for online tickets and
+ * streak and weekend extras and the level gold. `idle`: the local two-player rule from the re-simulation (null for online tickets and
  * whenever the caller did not re-simulate). Nothing for a ticket of another economy version: this server has only its own rules.
  * `held`: the seats the suspicious-pair rule holds (#1445, decision on #1480; `heldSeats` in ending-counts.ts), null for none:
  * a held seat books one `held` row with the gold and XP it would have been paid, and its balance (streak and level included)
@@ -127,13 +127,15 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
     const before = balanceOf(accountId, profileId) ?? EMPTY_BALANCE;
     const st = { ...newProfileStats(), gold: before.gold, xp: before.xp, goldEarned: before.goldEarned, rewardStreak: before.rewardStreak, rewardLevel: before.rewardLevel };
     // The hour feeds only a secret counter, the inventory only milestone items: neither is booked (gold and XP only).
-    const s = settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], ...(idle ? { idle } : {}) });
+    const s = settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], weekendFactor: weekendBonusAt(t.issuedAt).factor, ...(idle ? { idle } : {}) });
     if (!s?.award) continue;
     const view = s.view, extraGold = view?.streakExtraGold ?? 0, extraXp = view?.streakExtraXp ?? 0, levelGold = view?.levelGold ?? 0;
+    const weekendGold = view?.weekendExtraGold ?? 0, weekendXp = view?.weekendExtraXp ?? 0;
     const entry = (source: LedgerSource, gold: number, xp: number): LedgerEntry => ({ ticketId: t.id, accountId, profileId, source, gold, xp, economyVersion, bookedAt: at });
     if (seatHeld(held, side) || preopen) { out.push({ accountId, profileId, entries: [entry(seatHeld(held, side) ? 'held' : 'preopen', s.award.gold + levelGold, s.award.xp)], balance: null }); continue; }
-    const entries = [entry(result.ending === 'afk' || result.ending === 'departure' ? result.ending : 'match', s.award.gold - extraGold, s.award.xp - extraXp)];
+    const entries = [entry(result.ending === 'afk' || result.ending === 'departure' ? result.ending : 'match', s.award.gold - extraGold - weekendGold, s.award.xp - extraXp - weekendXp)];
     if (extraGold || extraXp) entries.push(entry('streak', extraGold, extraXp));
+    if (weekendGold || weekendXp) entries.push(entry('weekend', weekendGold, weekendXp));
     if (levelGold) entries.push(entry('level', levelGold, 0));
     out.push({ accountId, profileId, entries, balance: { gold: st.gold, xp: st.xp, goldEarned: st.goldEarned ?? 0, rewardStreak: st.rewardStreak ?? 0, rewardLevel: st.rewardLevel ?? 1 } });
   }
