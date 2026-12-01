@@ -43,7 +43,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // once they are loaded. The start screen waits for them, so the first frames draw no name without its mark. Other flags and
   // the reaction drawings decode on demand, and the canvas holds a label or bubble back until its drawing is ready (#1460).
   const bootMarks = prepareParticipantMarks([{ kind: 'bot' }, countryMark(null)]);
-  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard } = wireApp(core);
+  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard, sendReferral } = wireApp(core);
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const inputsReady = await repo.initializeInputs(localInputCapabilities());
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
@@ -111,7 +111,8 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   });
   // Identity resolves in the background: play never waits, but guest uploads must wait so a
   // returning account or an email fragment cannot lose an existing device-cloud candidate.
-  void startAccount().then(() => (inputsReady?.ok !== false ? startCloud() : undefined)).catch(() => {
+  // The invite link code goes out after the cloud start: a first-visit guest only has its device key then.
+  void startAccount().then(() => (inputsReady?.ok !== false ? startCloud().then(sendReferral) : undefined)).catch(() => {
     // Unknown identity leaves cloud paused. The account screen exposes retry; local play continues.
   });
 }

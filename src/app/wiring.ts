@@ -28,6 +28,8 @@ export interface Wired {
   /** `?room=CODE` in the address, if any: joins that waiting room, after the onboarding when there is no profile yet. */
   openRoomLink(): void;
   startAccount(): Promise<void>;
+  /** Hands a kept invite link code to the server (#1703); after the cloud start, so a first-visit guest has its device key. */
+  sendReferral(): void;
   /** Publishes the account's public board entry when it changed (after an incoming collection replaced the profiles). */
   syncBoard(): void;
   refreshAccountViews(): void;
@@ -103,6 +105,7 @@ export function wire(core: AppCore): Wired {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     openRoomLink: () => { h.navigation.start(); },
     startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, dest, navigation: match.navigation }),
+    sendReferral: () => { void account.referralIntake.flush(); },
     syncBoard: () => { void account.board.sync(); },
     refreshAccountViews: () => { h.rerenderMenuCards(); h.rerenderAllVisible(); },
     prepareCollectionReload: () => {
