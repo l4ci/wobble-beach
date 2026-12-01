@@ -213,7 +213,7 @@ export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>
  * The ranked board (#1699): `activeDays` (`LEADERBOARD_ACTIVE_DAYS`) is how long ago the last ranked duel may be for an account to
  * be listed and ranked. The privacy pages name the default of 30; another value needs a text edit there. A regional board shows
  * while its region has more active listed accounts than its threshold: `countryThreshold` (`LEADERBOARD_COUNTRY_THRESHOLD`) and
- * `continentThreshold` (`LEADERBOARD_CONTINENT_THRESHOLD`), separate values (ruling 4), 0 allowed (a board from the first account).
+ * `continentThreshold` (`LEADERBOARD_CONTINENT_THRESHOLD`), separate values (ruling 4), 0 allowed (a board from the first account). The privacy pages name 25.
  */
 export interface LeaderboardConfig { activeDays: number; countryThreshold: number; continentThreshold: number }
 export const DEFAULT_LEADERBOARD_CONFIG: LeaderboardConfig = { activeDays: 30, countryThreshold: 25, continentThreshold: 25 };

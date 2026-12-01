@@ -36,7 +36,7 @@ async function openCase(page: Page, id: string, extra = '') {
 const hideHelpSurfaces = [
   { id: 'profile-board', row: '#pf-board-hiddenrow', below: '#m-profile > .actions', text: () => t('screens.profile.boardHiddenHint') },
   // The leaderboard's tip also names the 30-day rule (#1699).
-  { id: 'leaderboard-hidden', row: '#lb-hiddenrow', below: '#lb-back', text: () => `${t('screens.profile.boardHiddenHint')} ${t('screens.leaderboard.activeHint', { days: 30 })}` },
+  { id: 'leaderboard-hidden', row: '#lb-hiddenrow', below: '#lb-back', text: () => `${t('screens.profile.boardHiddenHint')} ${t('screens.leaderboard.activeHint', { days: 30 })} ${t('screens.leaderboard.regionHint')}` },
 ];
 for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
   test(`leaderboard hide help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
