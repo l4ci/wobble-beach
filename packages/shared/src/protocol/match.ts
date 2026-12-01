@@ -34,7 +34,7 @@ export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomR
  * A bot personality (#1724), as the client's `BotPersonalityId` (`src/config/bot-personality.ts`): the wire contract cannot import
  * the client. The shape guards accept any short id; the ticket route refuses an id the canonical boundary does not know.
  */
-export type MatchBotPersonality = 'classic' | 'lobber';
+export type MatchBotPersonality = 'classic' | 'wall' | 'smasher' | 'lobber' | 'trickster' | 'sprinter';
 /** Rules as the server stores and the verifier replays them. `personality` per side; absent (tickets from before #1724, online) plays `classic`. */
 export interface MatchStoredRules extends MatchRequestRules { level: number; personality?: [MatchBotPersonality, MatchBotPersonality] }
 
