@@ -5,7 +5,7 @@
  */
 /**
  * The categories of the Sets view (#1734), in their fixed display order. Holidays moves to the front while one of its sets is in
- * season (`setSections`); seasonal sets outside Holidays (Ski, Penguin, Halloween ghost) keep their theme and show a season mark.
+ * season (`setSections`); seasonal sets outside Holidays (Ski, Penguin, Halloween ghost, Mummy, Vampire) keep their theme and show a season mark.
  */
 export const SET_CATEGORIES = ['beach', 'jobs', 'heroes', 'animals', 'spooky', 'sport', 'style', 'holidays'] as const;
 export type SetCategory = typeof SET_CATEGORIES[number];

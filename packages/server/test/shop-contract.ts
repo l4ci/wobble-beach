@@ -89,10 +89,12 @@ export function shopContract(name: string, make: () => Promise<{ f: Harness; fun
       const { f, fund } = await make(), s = f.store.shop, me = f.proof.accountId;
       await withProfile(f, f.proof, f.device, 'p1');
       await fund(me, 'p1', 1000);
-      // 24 October 10:00 UTC is already 25 October in UTC+14: on sale.
-      expect(await s.purchase(f.proof, f.device, buy({ itemId: WITCH, requestId: 'early', at: Date.UTC(2026, 9, 24, 10) }))).toMatchObject({ kind: 'ok', purchase: { price: WITCH_PRICE } });
-      // 24 October 09:59 UTC is 24 October everywhere.
-      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'ghostsheet', requestId: 'too-early', at: Date.UTC(2026, 9, 24, 9, 59) }))).toEqual({ kind: 'out-of-season' });
+      // 17 October 10:00 UTC is already 18 October in UTC+14: on sale (#1735: Halloween runs 18 to 31 October).
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: WITCH, requestId: 'early', at: Date.UTC(2026, 9, 17, 10) }))).toMatchObject({ kind: 'ok', purchase: { price: WITCH_PRICE } });
+      // 17 October 09:59 UTC is 17 October everywhere.
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'ghostsheet', requestId: 'too-early', at: Date.UTC(2026, 9, 17, 9, 59) }))).toEqual({ kind: 'out-of-season' });
+      // The Vampire parts are Halloween parts since catalogue version 12 (#1735): refused in November.
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'fangs', requestId: 'vampire-late', at: Date.UTC(2026, 10, 15, 12) }))).toEqual({ kind: 'out-of-season' });
       // 1 November 11:59 UTC is still 31 October in UTC-12; 12:00 is 1 November everywhere.
       expect(await s.purchase(f.proof, f.device, buy({ itemId: 'ghostsheet', requestId: 'late', at: Date.UTC(2026, 10, 1, 11, 59) }))).toMatchObject({ kind: 'ok' });
       expect(await s.purchase(f.proof, f.device, buy({ itemId: 'neckbolts', requestId: 'too-late', at: Date.UTC(2026, 10, 1, 12) }))).toEqual({ kind: 'out-of-season' });

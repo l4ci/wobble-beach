@@ -38,7 +38,7 @@ export type CosmeticRecord = PartRecord | VariantRecord | BallRecord | ColorReco
  * price, season or sale status (a new or changed record below), and to a cosmetic set's parts or the set discount (#1433);
  * `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
  */
-export const CATALOGUE_VERSION = 11;
+export const CATALOGUE_VERSION = 12;
 
 /** Hair colours shared by hairstyles and moustaches; the tints are `HAIR_TINTS` in `colors.ts`. */
 const HAIR = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
@@ -78,7 +78,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'biggrin', slot: 'mouth', variants: ['rosa', 'lila', 'schwarz', 'braun'], tints: 'lip', rarity: 'pebble', release: '0.11.0' },
   { kind: 'part', id: 'tongue', slot: 'mouth', variants: ['rosa', 'lila'], tints: 'lip', rarity: 'pebble', release: '0.12.0' },
   { kind: 'part', id: 'lollipop', slot: 'mouth', variants: ['rot', 'blau', 'grün'], rarity: 'pebble', release: '0.12.0' },
-  { kind: 'part', id: 'fangs', slot: 'mouth', variants: ['gelb', 'grau'], rarity: 'shell', release: '0.12.0' },
+  { kind: 'part', id: 'fangs', slot: 'mouth', variants: ['gelb', 'grau'], rarity: 'shell', season: 'halloween', release: '0.12.0' },
   { kind: 'part', id: 'whistle', slot: 'neck', variants: ['rot', 'blau', 'gelb'], rarity: 'pebble', release: '0.12.0' },
   { kind: 'part', id: 'bowtie', slot: 'neck', variants: ['blau', 'gelb', 'lila'], rarity: 'pebble', release: '0.12.0', variantRarity: { lila: 'shell' } },
   { kind: 'part', id: 'goldmedal', slot: 'neck', rarity: 'shell', release: '0.12.0' },
@@ -87,7 +87,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'piratebelt', slot: 'body', variants: ['blau', 'lila', 'gelb'], rarity: 'shell', release: '0.3.0' },
   { kind: 'part', id: 'tutu', slot: 'body', variants: ['weiß', 'lila'], rarity: 'starfish', release: '0.4.0' },
   { kind: 'part', id: 'overalls', slot: 'body', variants: ['grün', 'braun'], rarity: 'shell', release: '0.4.0' },
-  { kind: 'part', id: 'vampirecape', slot: 'body', variants: ['rot', 'lila'], rarity: 'pearl', release: '0.4.0' },
+  { kind: 'part', id: 'vampirecape', slot: 'body', variants: ['rot', 'lila'], rarity: 'pearl', season: 'halloween', release: '0.4.0' },
   { kind: 'part', id: 'leatherbelt', slot: 'body', variants: ['schwarz', 'braun'], tints: 'leather', rarity: 'pebble', release: '0.3.0' },
   { kind: 'part', id: 'nerdglasses', slot: 'eye-line', variants: ['rot', 'blau', 'grün'], rarity: 'pebble', release: '0.11.0' },
   { kind: 'part', id: 'monocle', slot: 'eye-line', variants: ['silber', 'roségold'], tints: 'metal', rarity: 'shell', release: '0.11.0', variantRarity: { 'roségold': 'starfish' } },
@@ -144,8 +144,8 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'stethoscope', slot: 'neck', variants: ['blau', 'rot'], rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'kabuto', slot: 'head-top', variants: ['rot', 'blau'], rarity: 'starfish', release: '0.17.0' },
   { kind: 'part', id: 'samuraiarmor', slot: 'body', variants: ['rot', 'blau'], rarity: 'pearl', release: '0.17.0' },
-  { kind: 'part', id: 'mummywrap', slot: 'head-top', rarity: 'shell', release: '0.17.0' },
-  { kind: 'part', id: 'mummybody', slot: 'body', rarity: 'starfish', release: '0.17.0' },
+  { kind: 'part', id: 'mummywrap', slot: 'head-top', rarity: 'shell', season: 'halloween', release: '0.17.0' },
+  { kind: 'part', id: 'mummybody', slot: 'body', rarity: 'starfish', season: 'halloween', release: '0.17.0' },
   { kind: 'part', id: 'aviatorcap', slot: 'head-top', variants: ['schwarz'], tints: 'leather', rarity: 'shell', release: '0.17.0' },
   { kind: 'part', id: 'whitescarf', slot: 'neck', rarity: 'pebble', release: '0.17.0' },
   { kind: 'part', id: 'laurelwreath', slot: 'head-top', rarity: 'shell', release: '0.17.0' },
