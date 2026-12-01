@@ -14,7 +14,7 @@ import type { InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } f
 import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSetSections } from './inventory-model';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar } from '../item-foot';
@@ -25,7 +25,7 @@ import { insertCard, type ScreenHandle } from './types';
 import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
-import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey } from '../text-keys';
+import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, setCategoryKey } from '../text-keys';
 
 /** The wardrobe's element ids in the shared selected-item bar (#1683). */
 const BAR_IDS = { strip: 'inv-vbar', row: 'inv-buybar', line: 'inv-buy-line', name: 'inv-buy-name', price: 'inv-buy-price', buy: 'inv-buy', cancel: 'inv-no' } as const;
@@ -148,8 +148,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `${cosmeticNameHtml(tile.name, isRandom ? RANDOM_PART : thumb, 'card')}${tile.owned ? '' : `<span class="inv-lock">${icon('mark:lock', marks, { label: t('screens.ach.markLocked') })} ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
       (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
-  /** Sets with an owned part (#1282); empty without the sets port. */
-  const ownedSets = (): WardrobeSet[] => ctx.sets && s.profile ? wardrobeSets(s.profile, ctx.sets.list) : [];
+  /** Sets with an owned part (#1282) by category (#1734); empty without the sets port. */
+  const ownedSets = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? []) : [];
   /** One card per set (#1282): every part (missing ones dimmed, owned ones checked), "Set complete" when nothing is missing, and Wear set.
    * Screen readers get the set name as the group name, then one line with each part and its state, then the button. */
   function setCardHtml(w: WardrobeSet): string {
@@ -200,7 +200,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       legend.render();
       renderItemBar($('inv-foot'), null, BAR_IDS); footAction = null;
       renderChips(true);
-      $('inv-grid').innerHTML = sets.map(setCardHtml).join('');
+      $('inv-grid').innerHTML = sets.map(sec => `<h2 class="shop-sec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(setCardHtml).join('')}`).join('');
       $('inv-grid').scrollTop = gridScroll;
       focusTile(focusedTile);
       sizeGrid();

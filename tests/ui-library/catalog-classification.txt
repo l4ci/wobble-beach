@@ -263,6 +263,7 @@ shop-selected composition
 shop-sets composition
 shop-sets-all-complete composition
 shop-sets-complete composition
+shop-sets-one-category composition
 shop-sets-out-of-season composition
 shop-sets-too-expensive composition
 shop-too-expensive composition

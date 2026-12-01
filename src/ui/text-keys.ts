@@ -7,7 +7,7 @@ import { RARITIES, type Rarity } from '../data/rarity';
 import { SEASON_IDS, type SeasonId } from '../config/sky';
 import { ITEMS, ITEM_SLOT_ORDER } from '../data/items';
 import { BALL_IDS, type BallId } from '../data/balls';
-import { COSMETIC_SETS } from '../data/cosmetic-sets';
+import { COSMETIC_SETS, SET_CATEGORIES, type SetCategory } from '../data/cosmetic-sets';
 import { DIFF } from '../config/difficulty';
 import { CUSTOM_CHOICES } from '../config/rules';
 import type { FxFlags } from '../config/types';
@@ -28,6 +28,8 @@ type BallSlug<T> = T extends `ball:${infer S}` ? S : never;
 export const ballKey = (id: BallId): `ball.${BallSlug<BallId>}` => `ball.${id.slice('ball:'.length) as BallSlug<BallId>}`;
 /** Name of a cosmetic set (#1282). */
 export const cosmeticSetKey = (id: string): TextKey => textKey(`screens.cosmeticSet.${id}`);
+/** Name of a set category (#1734). */
+export const setCategoryKey = (category: SetCategory): TextKey => textKey(`screens.setCategory.${category}`);
 /** Bot level index into `DIFF`. */
 export const diffKey = (level: number): TextKey => textKey(`menu.diff.${level}`);
 /** Index into `CUSTOM_CHOICES.speed`. */
@@ -93,6 +95,7 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   family('rarity', () => Object.keys(RARITIES) as Rarity[], rarityKey),
   family('season', () => SEASON_IDS, seasonKey),
   family('cosmeticSet', () => COSMETIC_SETS.map(s => s.id), cosmeticSetKey),
+  family('setCategory', () => SET_CATEGORIES, setCategoryKey),
   family('inventoryCategory', () => unique(['color', 'ball', ...ITEM_SLOT_ORDER.map(categoryOfSlot)] as const), inventoryCategoryKey),
   family('headShape', () => ['bumps', 'plain'] as const, headShapeKey),
   // `bumps` (the free default head shape) has no item name yet and shows its id in `itemLabel`; copy is a follow-up of #1251.

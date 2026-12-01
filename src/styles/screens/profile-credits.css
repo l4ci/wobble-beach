@@ -73,6 +73,12 @@
   .shop-more{font-size:11px;font-weight:700;color:var(--text-hint);font-variant-numeric:tabular-nums}
   .shop-sec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
   .shop-sec:first-child{margin-top:0}
+  /* #1734: the Sets view's jump row stays under the tabs while the sections scroll; text chips without icons. */
+  /* It sticks at the card's top edge, above the card padding, so no card scrolls through a gap over it. */
+  .shop-setcats{position:sticky;top:calc(-1 * var(--space-2));z-index:1;margin-top:calc(-1 * var(--space-2));padding-top:calc(4px + var(--space-2));background:var(--panel-shade)}
+  .shop-setcats .chip .ci:empty{display:none}
+  /* A card focused by arrows or the pad scrolls into view below the sticky row, not under it. */
+  #m-shop:has(> .shop-setcats:not([hidden])){scroll-padding-top:calc(var(--ctl-h) + var(--space-5))}
   .shop-empty{grid-column:1/-1;margin:24px 0;text-align:center;font-weight:800;font-size:1.1rem;color:var(--text-hint)}
   /* Set cards (#1282): one full-width card per set; parts side by side, owned parts carry a check mark. */
   .shopitem.shop-set{grid-column:1/-1;gap:4px}
