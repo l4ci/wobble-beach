@@ -154,6 +154,13 @@ profile-board-hidden composition
 profile-board-loading composition
 profile-board-signed-out composition
 profile-delete-confirm composition
+profile-invite composition
+profile-invite-error composition
+profile-invite-loading composition
+profile-invite-purist composition
+profile-invite-rows composition
+profile-invite-signed-out composition
+profile-invite-toast composition
 profile-purist composition
 profile-rank composition
 profile-rank-inactive composition

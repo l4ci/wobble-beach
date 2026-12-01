@@ -1,0 +1,150 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { afterEach, describe, expect, it } from 'vitest';
+import { isReferralsReply } from '@wobble/shared';
+import { buildApp } from '../src/app';
+import { memoryStore } from '../src/memory-store';
+import { memoryLedgerStore } from '../src/ledger';
+import { memoryAuthStore } from '../src/auth-store';
+import { loadAuthPolicy } from '../src/auth-config';
+import { initializeDeletionJournal } from '../src/deletion-journal';
+import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
+import { DEFAULT_REFERRAL_CONFIG } from '../src/config';
+import { profileBody } from './quest-fixtures';
+import { result, ticket } from './referral-fixtures';
+
+// Invite friends (#1703) over HTTP: the guest device's pending code, the inviter's list and the seen mark.
+const origin = 'https://wobble-beach.gg', DAY = 86_400_000, GAMES = DEFAULT_REFERRAL_CONFIG.games;
+const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+const closers: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+
+async function fixture() {
+  const dir = await mkdtemp(join(tmpdir(), 'wobble-referral-')); const journalPath = join(dir, 'journal'); await initializeDeletionJournal(journalPath);
+  let now = Date.UTC(2026, 10, 3), tickets = 0; const links: string[] = [];
+  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, { economyLive: true }), auth = memoryAuthStore();
+  await store.cutover.open(now - 10_000);
+  const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'), deletion: { journalPath }, now: () => now,
+    auth: { store: auth, policy: loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '20', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' }), mailer: { async sendLogin(_email, link) { links.push(link); } } } });
+  closers.push(async () => { await app.close(); await rm(dir, { recursive: true, force: true }); });
+  /** A signed-in account whose requests carry the device `bearer` (created here, not linked). */
+  const login = async (email: string, bearer: string) => {
+    const requested = await app.inject({ method: 'POST', url: '/account/login', headers: { origin }, payload: { email } });
+    const bound = String(requested.headers['set-cookie']).split(';')[0]!;
+    const token = links.at(-1)!.split('=')[1]!.split('&')[0]!;
+    const r = await app.inject({ method: 'POST', url: '/account/confirm', headers: { origin, 'x-wobble-confirm': '1', cookie: bound }, payload: { token } });
+    const cookie = String(r.headers['set-cookie']).split(';')[0]!;
+    const deviceId = await store.createDevice(hash(bearer));
+    const proof: AccountProof = { accountId: r.json().accountId as string, sessionHash: hash(cookie.split('=')[1]!), now: () => now };
+    return { proof, deviceId, headers: { origin, cookie, 'x-csrf-token': r.json().csrfToken as string, authorization: `Bearer ${bearer}` } as Record<string, string> };
+  };
+  type Who = Awaited<ReturnType<typeof login>>;
+  /** Links the account's device with profile `p1` (the first device link binds a pending code). */
+  const link = async (who: Who) => {
+    const read = await store.accounts.read(who.proof, who.deviceId);
+    await store.accounts.select(who.proof, who.deviceId, { local: [{ key: 'profile:p1', body: profileBody('p1'), updatedAt: now }], accountRevision: read.account?.revision ?? 0, deviceRevision: read.device.revision, choice: 'local' }, limits);
+  };
+  const publish = (who: Who, name: string) => app.inject({ method: 'PUT', url: '/account/board-entry', headers: who.headers, payload: { profileId: 'p1', name, country: 'DE', chosen: false } });
+  const pending = (bearer: string | null, body: unknown) => app.inject({ method: 'PUT', url: '/v4/referral/pending', headers: bearer ? { authorization: `Bearer ${bearer}` } : {}, payload: body as object });
+  const read = (headers: Record<string, string>) => app.inject({ url: '/v4/account/referrals', headers });
+  const seen = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/v4/account/referrals/seen', headers, payload: {} });
+  /** Books one settled bot match of the account's profile `p1`. */
+  const play = (who: Who) => { const id = `t${++tickets}`; ledger.book(ticket(id, who.proof.accountId, 'p1', now - 1000), result(id), now, null, null); };
+  const remove = async (who: Who) => {
+    await app.inject({ method: 'POST', url: '/account/delete-link', headers: who.headers, payload: {} });
+    const token = links.at(-1)!.split('=')[1]!.split('&')[0]!;
+    return app.inject({ method: 'POST', url: '/account/delete', headers: who.headers, payload: { token, confirm: true } });
+  };
+  /** An inviter with a linked device and a published board entry, and its code. */
+  const inviter = async () => {
+    const who = await login('inviter@example.com', 'inviter-device');
+    await link(who); expect((await publish(who, 'Ines')).statusCode).toBe(200);
+    const reply = await read(who.headers); expect(reply.statusCode).toBe(200);
+    return { ...who, code: reply.json().code as string };
+  };
+  return { app, store, login, link, publish, pending, read, seen, play, remove, inviter, advance: (ms: number) => { now += ms; }, now: () => now };
+}
+
+describe('1703 PUT /v4/referral/pending', () => {
+  it('keeps the first code of a guest device and stores nothing for an unknown code', async () => {
+    const f = await fixture(), a = await f.inviter(), b = await f.login('second@example.com', 'second-device');
+    const codeB = (await f.read(b.headers)).json().code as string;
+    const guest = await f.store.createDevice(hash('guest'));
+    expect((await f.pending('guest', { code: 'ZZZZZZZZ' })).statusCode).toBe(204);
+    expect(f.store.referrals.pending(guest)).toBeNull();
+    const first = await f.pending('guest', { code: a.code });
+    expect(first.statusCode).toBe(204); expect(first.headers['cache-control']).toBe('no-store');
+    f.advance(29 * DAY);
+    expect((await f.pending('guest', { code: codeB })).statusCode).toBe(204);
+    expect(f.store.referrals.pending(guest)?.code).toBe(a.code);
+  });
+  it('replaces an expired code with a later link, dated by the server clock', async () => {
+    const f = await fixture(), a = await f.inviter(), b = await f.login('second@example.com', 'second-device');
+    const codeB = (await f.read(b.headers)).json().code as string;
+    const guest = await f.store.createDevice(hash('guest'));
+    expect((await f.pending('guest', { code: a.code, at: 0 })).statusCode).toBe(204);
+    f.advance(30 * DAY);
+    expect((await f.pending('guest', { code: codeB })).statusCode).toBe(204);
+    expect(f.store.referrals.pending(guest)).toEqual({ code: codeB, at: f.now() });
+  });
+  it('answers 409 not-a-guest for a device linked to an account', async () => {
+    const f = await fixture(), a = await f.inviter();
+    const r = await f.pending('inviter-device', { code: a.code });
+    expect(r.statusCode).toBe(409); expect(r.json()).toEqual({ error: 'not-a-guest' });
+  });
+  it('refuses a missing or unknown device with 401 and a malformed code with 400', async () => {
+    const f = await fixture(), a = await f.inviter();
+    expect((await f.pending(null, { code: a.code })).statusCode).toBe(401);
+    expect((await f.pending('nobody', { code: a.code })).statusCode).toBe(401);
+    await f.store.createDevice(hash('guest'));
+    for (const body of [{}, { code: 'abc' }, { code: a.code.toLowerCase() }, { code: 'O0000000' }, { code: 12345678 }]) {
+      const r = await f.pending('guest', body); expect(r.statusCode, JSON.stringify(body)).toBe(400); expect(r.json()).toEqual({ error: 'invalid-referral' });
+    }
+  });
+});
+
+describe('1703 GET /v4/account/referrals and POST .../seen', () => {
+  it('returns the code, the invite link and an empty list for a new inviter', async () => {
+    const f = await fixture(), a = await f.inviter();
+    const r = await f.read(a.headers);
+    expect(r.statusCode).toBe(200); expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.json()).toEqual({ code: a.code, link: `${origin}/?ref=${a.code}`, unseen: 0, rows: [] });
+    expect(isReferralsReply(r.json())).toBe(true);
+  });
+  it('lists an invitee with name, date and games; seen clears unseen after the payout; a deleted invitee reads name null', async () => {
+    const f = await fixture(), a = await f.inviter();
+    expect((await f.pending('invitee-device', { code: a.code })).statusCode).toBe(401); // no device yet
+    const invitee = await f.login('invitee@example.com', 'invitee-device');
+    expect((await f.pending('invitee-device', { code: a.code })).statusCode).toBe(204);
+    const boundAt = f.now();
+    await f.link(invitee);
+    expect((await f.read(a.headers)).json().rows).toEqual([{ name: null, invitedAt: boundAt, games: 0, needed: GAMES, paid: false }]);
+    expect((await f.publish(invitee, 'Mia')).statusCode).toBe(200);
+    f.advance(1000); f.play(invitee);
+    expect((await f.read(a.headers)).json()).toMatchObject({ unseen: 0, rows: [{ name: 'Mia', invitedAt: boundAt, games: 1, needed: GAMES, paid: false }] });
+    for (let i = 1; i < GAMES; i++) { f.advance(1000); f.play(invitee); }
+    const paid = (await f.read(a.headers)).json();
+    expect(paid).toMatchObject({ unseen: 1, rows: [{ name: 'Mia', games: GAMES, paid: true }] });
+    expect(isReferralsReply(paid)).toBe(true);
+    const marked = await f.seen(a.headers);
+    expect(marked.statusCode).toBe(204); expect(marked.headers['cache-control']).toBe('no-store');
+    expect((await f.read(a.headers)).json()).toMatchObject({ unseen: 0, rows: [{ name: 'Mia', paid: true }] });
+    // The invitee's own list is empty: the rows belong to the inviter.
+    expect((await f.read(invitee.headers)).json()).toMatchObject({ unseen: 0, rows: [] });
+    expect((await f.remove(invitee)).statusCode).toBe(204);
+    expect((await f.read(a.headers)).json().rows).toEqual([{ name: null, invitedAt: boundAt, games: GAMES, needed: GAMES, paid: true }]);
+  });
+  it('requires session and device; seen also requires CSRF and the allowed origin', async () => {
+    const f = await fixture(), a = await f.inviter();
+    const { authorization: _device, ...noDevice } = a.headers;
+    for (const headers of [{}, { authorization: a.headers.authorization! }, noDevice, { ...a.headers, authorization: 'Bearer invalid' }] as Record<string, string>[]) {
+      expect((await f.read(headers)).statusCode, JSON.stringify(Object.keys(headers))).toBe(401);
+      expect((await f.seen(headers)).statusCode).toBe(401);
+    }
+    expect((await f.seen({ ...a.headers, 'x-csrf-token': '' })).statusCode).toBe(403);
+    expect((await f.seen({ ...a.headers, origin: 'https://evil.example' })).statusCode).toBe(403);
+    expect((await f.seen(a.headers)).statusCode).toBe(204);
+  });
+});

@@ -46,6 +46,7 @@ const wired = (): Wired => ({
   openRoomLink: vi.fn(), prepareCollectionReload: vi.fn(), fpsVisible: () => true,
   startAccount: vi.fn(async () => { calls.push('startAccount'); }),
   syncBoard: vi.fn(),
+  sendReferral: vi.fn(() => { calls.push('sendReferral'); }),
   refreshAccountViews: vi.fn(),
 });
 
@@ -136,6 +137,11 @@ describe('boot error boundary (#13 AC-3)', () => {
     release();
     await Promise.resolve();
     expect(calls).toContain('startCloud');
+  });
+  it('sends a kept invite link code only after the cloud start, when a first-visit guest has its device key', async () => {
+    await start(wired);
+    await new Promise(r => setTimeout(r, 0));
+    expect(calls.slice(calls.indexOf('startAccount'))).toEqual(['startAccount', 'startCloud', 'sendReferral']);
   });
   it('223 refreshes account identity only after the local game is ready', async () => {
     await start(wired);

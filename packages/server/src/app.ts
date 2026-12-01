@@ -20,6 +20,7 @@ import { accountDeletionRoutes, type AccountDeletionDeps } from './routes/accoun
 import type { AccountSaveLimits } from './account-save-store';
 import { replaysRoutes } from './routes/replays';
 import { boardEntryRoutes } from './routes/board-entry';
+import { referralRoutes } from './routes/referral';
 import { ratingRoutes } from './routes/rating';
 import { leaderboardRoutes } from './routes/leaderboard';
 import { matchesRoutes } from './routes/matches';
@@ -168,6 +169,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn, ranked);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);
+  referralRoutes(app, deps, deviceOf);
   ratingRoutes(app, deps, deviceOf);
   leaderboardRoutes(app, deps, deviceOf);
   shopRoutes(app, deps, deviceOf);

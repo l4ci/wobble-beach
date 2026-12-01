@@ -17,7 +17,8 @@ export type ToastIconId = GainIconId | NoticeIconId;
 
 /** `show` is evaluated when a slot opens, and again when the UI context changes (Purist). */
 /** `note` is an optional third line, so a long `sub` never pushes it out of the fixed toast width (#1406 reward line). */
-interface ToastCopy { title: string; sub: string; note?: string; show?: () => boolean }
+/** `open`: a tap also opens the place the toast is about (the invite tab, #1703); it closes the toast either way. */
+interface ToastCopy { title: string; sub: string; note?: string; show?: () => boolean; open?: () => void }
 /** A toast about a thing the player just got (gold, an unlock, an item): always the icon of that thing, never a notice mark (#1715). */
 export interface GainToast extends ToastCopy { gain: GainIconId }
 /** A toast that reports no gain: an error, a warning or a plain notice. */
@@ -106,7 +107,7 @@ function mountQueue(): ToastPresenter {
       const previous = event.relatedTarget;
       if (previous instanceof HTMLElement && previous !== document.body && !root.contains(previous)) returnFocus = previous;
     });
-    button.addEventListener('click', () => controller.dismiss(id));
+    button.addEventListener('click', () => { controller.dismiss(id); if (structured) msg.open?.(); });
     nodes.set(id, button); root.append(button); update();
   }, id => {
     const button = nodes.get(id), focused = document.activeElement === button;

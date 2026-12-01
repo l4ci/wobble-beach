@@ -74,6 +74,8 @@ The game keeps save state, profile, settings and replays in your browser storage
 
 Even without an account the server keeps a copy of your profile (name, flag, inventory) and of your statistics and streaks. For this your device holds a random secret device key. The server stores only a hash value of it. No e-mail address is attached to the copy. It contains your real name only if you entered it as your profile name. It serves to restore your progress and to keep online matches fair. Legal basis: Art. 6 (1) (f) GDPR. If you clear your browser storage, the link to this copy is cut.
 
+Invite links ("Invite friends"): if you open an invite link, the game keeps the invite code with the time in your browser storage (local storage). As soon as your device is online, it sends the code to the server; the server keeps it with the copy of your device and uses it for at most 30 days, and the game deletes its local copy. If you open an account within that time, the server links your new account to the account that invited you and deletes the code from the device. In their list of invitations, the person who invited you sees the name of your leaderboard profile (without the player number), the day of the invitation, how many of your matches count towards the reward and whether the gold was paid. They do not see your e-mail address or your account ID. The link serves to book the gold for the invitation to both accounts. If you delete your account, your name disappears from the inviting person's list; if they delete their account, the link is deleted.
+
 When you sign in, the server sets two cookies. During sign-in a sign-in cookie lasts as long as the sign-in link. After that a session cookie keeps you signed in, for at most 30 days and 7 days without use. The cookies serve only to sign you in and keep you signed in.
 
 Browser storage and cookies are strictly necessary for the service you asked for (§ 25 (2) no. 2 TDDDG). Consent is therefore not required, and there is no cookie banner.
@@ -89,7 +91,8 @@ An account is optional. If you create one, I store:
 - the time of your last use and of the visit before it,
 - the save state synced with the account and your collection,
 - per profile, the in-game currency on the server: balance, bookings, purchases with in-game currency and the state of your quests,
-- your match results and your rating.
+- your match results and your rating,
+- your invite code and, if you came through an invite link or invited others, the link between the accounts with the time of the invitation and of the payout (section 4).
 
 This data is deleted with the account; the player number is kept without a link to the account (section 10).
 
@@ -168,5 +171,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 30 November 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 1 December 2026.
 `;
