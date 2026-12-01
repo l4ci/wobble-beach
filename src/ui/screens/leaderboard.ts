@@ -19,6 +19,7 @@ import { t } from '../../i18n';
 const HTML = `<div id="m-leaderboard" class="cv" hidden>
   <div id="lb-scopes" hidden></div>
   <div id="lb-body"></div>
+  <div class="row tipped" id="lb-rulesrow" hidden><span class="rl" id="l-lb-rules" data-i18n="screens.leaderboard.rules"></span><span id="lb-rules-help"></span></div>
   <div class="row tipped" id="lb-hiddenrow" hidden><span class="rl" id="l-lb-hidden" data-i18n="screens.profile.boardHidden"></span><span id="lb-hidden-help"></span><span class="swhost" id="lb-hidden"></span></div>
   ${closeButton('lb-back', 'screens.common.close')}
 </div>`;
@@ -47,10 +48,9 @@ export function leaderboardMe(me: LeaderboardMe, activeDays: number): string {
   }
 }
 
-/** The leaderboard's help tip: the hide rule, then the activity rule with the window the server reports and the regional boards (#1699). */
-export function leaderboardHelp(activeDays: number | null): string {
-  const hide = t('screens.profile.boardHiddenHint');
-  return activeDays === null ? hide : `${hide} ${t('screens.leaderboard.activeHint', { days: activeDays })} ${t('screens.leaderboard.regionHint')}`;
+/** The rules tip (#1699): who is listed, with the window the server reports, and when the regional boards appear. */
+export function leaderboardHelp(activeDays: number): string {
+  return `${t('screens.leaderboard.activeHint', { days: activeDays })} ${t('screens.leaderboard.regionHint')}`;
 }
 
 /** The scope tabs for a reply (#1699): none without a regional board, else Global and each regional board the reply carries. */
@@ -93,9 +93,11 @@ export type LeaderboardHandle = ScreenHandle & {
 /** `back` receives the opener, so Back returns where the player came from. */
 export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back: (from: LeaderboardFrom) => void): LeaderboardHandle {
   const el = insertCard(root, LEADERBOARD_DEF.id, HTML);
-  const help = mountHelpTip($('lb-hidden-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
+  mountHelpTip($('lb-hidden-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
+  // The rules tip sits in its own row, so a player without a board entry (no Hide-me row) reads it too (#1699 AC-9).
+  const rules = mountHelpTip($('lb-rules-help'), { label: 'screens.leaderboard.rules', text: 'screens.leaderboard.activeHint' });
   // The panel text carries the activity window, so `render` writes it: `data-i18n` would put the bare hint back.
-  help.removeAttribute('data-i18n');
+  rules.removeAttribute('data-i18n');
   let opener: LeaderboardFrom = 'direct';
   const refresh = (): void => { void ctx.leaderboard?.refresh(); };
   let shown: string | null = null, shownHide: string | null = null;
@@ -109,7 +111,9 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
     if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector('#lb-retry')?.addEventListener('click', refresh); }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
-    help.textContent = leaderboardHelp(view.reply?.activeDays ?? null);
+    const signedIn = view.status !== 'off' && view.status !== 'signin';
+    $('lb-rulesrow').hidden = !signedIn || !view.reply;
+    if (view.reply) rules.textContent = leaderboardHelp(view.reply.activeDays);
     renderHide(view);
   }
   /** The scope tabs (#1699): only while the reply carries a regional board; the service keeps the selection. */

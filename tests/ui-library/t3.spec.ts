@@ -35,8 +35,8 @@ async function openCase(page: Page, id: string, extra = '') {
 
 const hideHelpSurfaces = [
   { id: 'profile-board', row: '#pf-board-hiddenrow', below: '#m-profile > .actions', text: () => t('screens.profile.boardHiddenHint') },
-  // The leaderboard's tip also names the 30-day rule (#1699).
-  { id: 'leaderboard-hidden', row: '#lb-hiddenrow', below: '#lb-back', text: () => `${t('screens.profile.boardHiddenHint')} ${t('screens.leaderboard.activeHint', { days: 30 })} ${t('screens.leaderboard.regionHint')}` },
+  // The 30-day rule has its own tip in #lb-rulesrow (#1699), so a player without an entry reads it too.
+  { id: 'leaderboard-hidden', row: '#lb-hiddenrow', below: '#lb-back', text: () => t('screens.profile.boardHiddenHint') },
 ];
 for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
   test(`leaderboard hide help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
@@ -902,3 +902,31 @@ test('settings: Purist Display state verifies directly for review', async ({ pag
   await expect(page.getByRole('switch', { name: 'Gimmicks' })).toHaveAttribute('aria-checked', 'false');
   await page.screenshot({ path: info.outputPath('display-purist.png') });
 });
+
+// #1699 (relay round 29): the inactive rank in the profile header wrapped over several lines in the narrow column. The short
+// label must keep one line in every language, on the narrowest phone too; the full reason stays in its title.
+for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
+  test(`profile header inactive rank fits one line (${locale}, ${width} px)`, async ({ page }) => {
+    await loadLangWithFallback(locale); setLang(locale);
+    const frame = await openCase(page, 'profile-rank-inactive', `&locale=${locale}&viewport=${width}x700&verify=off`);
+    const rank = frame.locator('#pf-rank');
+    await expect(rank).toBeVisible();
+    // One client rect per line box of the label text.
+    const lines = await rank.evaluate(el => { const r = el.ownerDocument.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; });
+    expect(lines, 'line count of the header rank').toBe(1);
+  });
+}
+
+// #1699: the 30-day rule and the regional boards have their own tip, outside the Hide-me row, so every signed-in player reads it.
+for (const locale of LANGS) {
+  test(`leaderboard rules tip fits the phone row and names the rules (${locale})`, async ({ page }) => {
+    await loadLangWithFallback(locale); setLang(locale);
+    const frame = await openCase(page, 'leaderboard', `&locale=${locale}&viewport=320x700&verify=off`);
+    const row = frame.locator('#lb-rulesrow'), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
+    await expect(row).toBeVisible();
+    await expect(help).toHaveAccessibleName(t('screens.leaderboard.rules'));
+    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth), 'the label and help control fit the phone row').toBe(true);
+    await help.click();
+    await expect(panel).toHaveText(`${t('screens.leaderboard.activeHint', { days: 30 })} ${t('screens.leaderboard.regionHint')}`);
+  });
+}

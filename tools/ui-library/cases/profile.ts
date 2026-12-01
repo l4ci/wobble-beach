@@ -79,7 +79,8 @@ const boardCases: LibraryCase[] = [
     description: `No ranked duel in the last 30 days: the header shows no rank but the reason and how to return, wrapping under the name, on the same button into the leaderboard. ${NOTE}`,
     obligations: [...profileObligations, 'Which profile carries the line (only the board profile) is covered by tests/unit/ui/profile-header.test.ts.'],
     expectations: [
-      { state: 'inactive', selector: '#pf-head .meta button#pf-rank.pf-rank[type="button"]', text: () => t('screens.leaderboard.meInactive', { days: 30 }) },
+      { state: 'inactive', selector: '#pf-head .meta button#pf-rank.pf-rank[type="button"]', text: () => t('screens.profile.rankInactive') },
+      { state: 'inactive', selector: '#pf-head .meta button#pf-rank', attribute: ['title', t('screens.leaderboard.meInactive', { days: 30 })] },
     ],
     mount: fixture => mountProfileScreen(fixture, 'settings', { account: 'signed-in', board: { status: 'ready' }, leaderboard: { status: 'ready', reply: {
       top: [], asOf: 0, activeDays: 30, regional: [], me: { state: 'inactive', rating: 1500, games: 30, provisional: false, hidden: false },

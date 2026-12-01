@@ -53,6 +53,12 @@ describe('leaderboard screen and its reload (#1414, #1438)', () => {
     s.close();
     expect(state()).toBe('closed');
   });
+  it('#1699 the rules tip shows for a signed-in player without a board entry, the Hide-me row does not', () => {
+    const s = screen();
+    s.handle.show();
+    expect(s.get('lb-rulesrow').hidden).toBe(false);
+    expect(s.get('lb-hiddenrow').hidden).toBe(true);
+  });
   it('Back closes the reload through the service before it leaves (AC-3)', () => {
     const s = screen();
     s.handle.show('direct');

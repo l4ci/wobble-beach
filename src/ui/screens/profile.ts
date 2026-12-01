@@ -46,12 +46,16 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
       ${closeButton('pf-back', 'screens.common.close')}
     </div>`;
 
+// Inactive (#1699): a short label fits the narrow column; the title and the board's own line give the reason and the way back.
+const rankLabel = (rank: number | { idleDays: number }): string => typeof rank === 'number' ? t('screens.profile.rank', { rank }) : t('screens.profile.rankInactive');
+const rankTitle = (rank: number | { idleDays: number }): string => typeof rank === 'number' ? '' : ` title="${esc(t('screens.leaderboard.meInactive', { days: rank.idleDays }))}"`;
+
 /** Kopfzeile des Profils: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
 /** `rank`: the leaderboard position or the inactive standing (#1699), shown only when given, as a button that opens the leaderboard. */
 export function profileHeader(profile: Profile, xp: number, rank?: number | { idleDays: number } | null): string {
   const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10, m = nextMilestone(level);
   return `${levelRing(xp, 56)}<div class="meta"><span class="name">${esc(profile.name)} ${flagOf(profile.country)}</span>`
-    + (rank == null ? '' : `<button type="button" id="pf-rank" class="pf-rank">${esc(typeof rank === 'number' ? t('screens.profile.rank', { rank }) : t('screens.leaderboard.meInactive', { days: rank.idleDays }))}</button>`)
+    + (rank == null ? '' : `<button type="button" id="pf-rank" class="pf-rank"${rankTitle(rank)}>${esc(rankLabel(rank))}</button>`)
     + `<div class="xpbar"><i style="width:${pct}%"></i></div>`
     + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div>`
     + `<div class="xpline milestone">${t('screens.profile.milestone', { level: m.level, reward: esc(m.item ? itemLabel(m.item) : t('screens.common.gold', { n: m.gold })) })}</div></div>`;
