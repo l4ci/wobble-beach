@@ -15,7 +15,7 @@ function fakeDom() {
   const node = () => {
     const listeners = new Map<string, () => void>();
     return { hidden: true, textContent: '', innerHTML: '', addEventListener: (event: string, fn: () => void) => { listeners.set(event, fn); },
-      fire: (event: string) => listeners.get(event)?.(), querySelector: () => null, setAttribute() {}, append() {},
+      fire: (event: string) => listeners.get(event)?.(), querySelector: () => null, setAttribute() {}, removeAttribute() {}, append() {},
       closest: (sel: string) => (sel === '.hidden' && menu.closed ? {} : null) };
   };
   const nodes = new Map<string, ReturnType<typeof node>>();
@@ -31,7 +31,7 @@ function screen(board?: LeaderboardPorts['board']) {
   const open = vi.fn((_state: () => LeaderboardScreenState) => {}), svcClose = vi.fn(), left = vi.fn();
   const ctx = {
     router: { show: (id: string) => { dom.get(id).hidden = false; } },
-    leaderboard: { view: () => ({ status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1 } }), refresh, open, close: svcClose },
+    leaderboard: { view: () => ({ status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30 } }), refresh, open, close: svcClose },
     ...(board ? { board } : {}),
   } as unknown as LeaderboardPorts;
   const handle = mountLeaderboard(dom.root, ctx, left);

@@ -16,7 +16,7 @@ type Reply = { status: number; body?: unknown } | 'throw';
 function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; replies?: Reply[] } = {}) {
   const st = { session: opts.signedIn === false ? null : session, device: opts.device === undefined ? 'device' : opts.device, pageHidden: false };
   const visibility: Array<() => void> = [];
-  const replies = opts.replies ?? [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000 } }];
+  const replies = opts.replies ?? [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000, activeDays: 30 } }];
   const { api, requests } = memoryAccount(() => {
     const r = replies[Math.min(requests.length - 1, replies.length - 1)];
     return r === 'throw' ? replyOf(0) : replyOf(r.status, r.body ?? {});
@@ -74,27 +74,27 @@ describe('leaderboard service (#1334)', () => {
   });
   it('listed outside the top (rank 140)', async () => {
     const me = row(140, 'Zed', { you: true });
-    const r = rig({ replies: ok({ top, me: { state: 'listed', row: me }, asOf: 1 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'listed', row: me }, asOf: 1, activeDays: 30 }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'listed', row: { rank: 140 } } } });
   });
   it('hidden', async () => {
-    const r = rig({ replies: ok({ top, me: { state: 'hidden', rating: 1234, games: 12, provisional: false }, asOf: 1 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'hidden', rating: 1234, games: 12, provisional: false }, asOf: 1, activeDays: 30 }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'hidden', rating: 1234 } } });
   });
   it('no-entry', async () => {
-    const r = rig({ replies: ok({ top, me: { state: 'no-entry', rating: 1100, games: 3, provisional: true }, asOf: 1 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'no-entry', rating: 1100, games: 3, provisional: true }, asOf: 1, activeDays: 30 }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'no-entry', rating: 1100 } } });
   });
   it('unrated', async () => {
-    const r = rig({ replies: ok({ top, me: { state: 'unrated' }, asOf: 1 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'unrated' }, asOf: 1, activeDays: 30 }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'unrated' } } });
   });
   it('empty board', async () => {
-    const r = rig({ replies: ok({ top: [], me: { state: 'unrated' }, asOf: 1 }) });
+    const r = rig({ replies: ok({ top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30 }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { top: [] } });
   });
@@ -124,7 +124,7 @@ describe('leaderboard service (#1334)', () => {
     expect(r.svc.view().status).toBe('error');
   });
   // Each malformed reply breaks exactly one part; the rest is a valid reply.
-  const valid = { top, me: { state: 'listed', row: top[1] }, asOf: 1000 };
+  const valid = { top, me: { state: 'listed', row: top[1] }, asOf: 1000, activeDays: 30 };
   const { rating: _rating, ...rowWithoutRating } = top[0];
   const { asOf: _asOf, ...withoutAsOf } = valid;
   it.each([
@@ -149,7 +149,7 @@ describe('leaderboard service (#1334)', () => {
   });
   it('accepts tied ranks and keeps them as the server sent them', async () => {
     const tied = [row(1, 'Ada'), row(2, 'Bo'), row(2, 'Cy'), row(4, 'Di')];
-    const r = rig({ replies: ok({ top: tied, me: { state: 'unrated' }, asOf: 1 }) });
+    const r = rig({ replies: ok({ top: tied, me: { state: 'unrated' }, asOf: 1, activeDays: 30 }) });
     await r.svc.refresh();
     expect(r.svc.view().status).toBe('ready');
     expect(r.svc.view().reply?.top.map(x => x.rank)).toEqual([1, 2, 2, 4]);
@@ -170,7 +170,7 @@ describe('leaderboard service (#1334)', () => {
 });
 
 describe('leaderboard background reload (#1414)', () => {
-  const board = (name: string): LeaderboardReply => ({ top: [row(1, name)], me: { state: 'unrated' }, asOf: 1000 });
+  const board = (name: string): LeaderboardReply => ({ top: [row(1, name)], me: { state: 'unrated' }, asOf: 1000, activeDays: 30 });
   it('keeps the shown board while a background reload is in flight, then shows the new one (AC-1)', async () => {
     const r = rig({ replies: [...ok(board('Ada')), ...ok(board('Bo'))] });
     await r.svc.refresh();

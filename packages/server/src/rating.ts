@@ -75,13 +75,15 @@ export const logRatingSkip = (t: StoredTicket, why: string, log: (line: string) 
 export interface RatingBooker { rate(t: StoredTicket, result: VerifiedResult, at: number): void; hold(t: StoredTicket, at: number): void }
 
 /** The memory store's extras: every stored rating (the memory leaderboard, #1333) and a direct write, which tests use to seed ratings the Elo steps reach only slowly. */
-export interface MemoryRatings { all(): Iterable<[accountId: string, rating: Rating]>; seed(accountId: string, rating: Rating, at: number): void }
+export interface MemoryRatings { all(): Iterable<[accountId: string, rating: Rating, lastRankedAt: number]>; seed(accountId: string, rating: Rating, at: number): void }
 
 /** In-memory twin of `pgRatingStore`; `authorize` is the account-save store's session, device and fence check. */
 export function memoryRatingStore(authorize: (proof: AccountProof, device: string) => void, wait: () => Promise<void> | undefined = () => undefined): RatingStore & RatingBooker & MemoryRatings {
   const rows = new Map<string, Rating & { updatedAt: number }>();
   /** Each seat's step per ticket (#1424), keyed by account id, then ticket id. */
   const changes = new Map<string, Map<string, RatingChange>>();
+  /** Each account's last held duel (#1699): it changes no rating row, but it keeps the account active on the board. */
+  const heldAt = new Map<string, number>();
   const current = (accountId: string): Rating => { const r = rows.get(accountId); return r ? { rating: r.rating, games: r.games } : { rating: RATING_START, games: 0 }; };
   return {
     rate(t, result, at) {
@@ -96,9 +98,10 @@ export function memoryRatingStore(authorize: (proof: AccountProof, device: strin
         changes.set(seats[side], own);
       }
     },
-    hold(t) {
+    hold(t, at) {
       if (t.opponentAccountId === null) return;
       for (const seat of [t.accountId, t.opponentAccountId]) {
+        heldAt.set(seat, Math.max(at, heldAt.get(seat) ?? at));
         const own = changes.get(seat) ?? new Map<string, RatingChange>();
         own.set(t.id, { kind: 'unrated' });
         changes.set(seat, own);
@@ -118,8 +121,8 @@ export function memoryRatingStore(authorize: (proof: AccountProof, device: strin
       const c = changes.get(proof.accountId)?.get(ticketId);
       return c ? { ...c } : null;
     },
-    async deleteAllForAccount(accountId) { rows.delete(accountId); changes.delete(accountId); },
-    *all() { for (const [id, r] of rows) yield [id, { rating: r.rating, games: r.games }]; },
+    async deleteAllForAccount(accountId) { rows.delete(accountId); changes.delete(accountId); heldAt.delete(accountId); },
+    *all() { for (const [id, r] of rows) yield [id, { rating: r.rating, games: r.games }, Math.max(r.updatedAt, heldAt.get(id) ?? r.updatedAt)]; },
     seed(accountId, rating, at) { rows.set(accountId, { ...rating, updatedAt: at }); },
   };
 }

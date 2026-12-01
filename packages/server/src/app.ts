@@ -2,7 +2,7 @@ import { ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, SIGNAL_PING_MS, type Limits, type TurnConfig } from './config';
+import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, SIGNAL_PING_MS, type LeaderboardConfig, type Limits, type TurnConfig } from './config';
 import { clientKey } from './client-ip';
 import { clientBuild } from './client-build';
 import { iceRoutes } from './routes/ice';
@@ -51,6 +51,8 @@ export interface AppDeps {
   newSecret(): string;
   limits?: Limits;
   turn?: TurnConfig;
+  /** The ranked board's activity window (#1699). Absent: the defaults. */
+  leaderboard?: LeaderboardConfig;
   /** Proxy addresses or CIDRs whose X-Forwarded-For is believed (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
   trustProxy?: string[] | false;
   /** The one server clock (#1506, #1672): every route, sessions, signalling and room metrics read it (`app.now`). Absent: `Date.now`. Tests pass a fake clock. */

@@ -212,6 +212,8 @@ export const deScreens = {
   'screens.leaderboard.meHidden': 'Du bist versteckt. Deine Wertung: {rating}',
   'screens.leaderboard.meNoEntry': 'Du stehst noch nicht in der Bestenliste. Deine Wertung: {rating}',
   'screens.leaderboard.meUnrated': 'Spiel Ranked, um eine Wertung zu bekommen.',
+  'screens.leaderboard.meInactive': 'Kein Rang: seit {days} Tagen kein gewertetes Duell. Spiel ein gewertetes Duell, um zurückzukehren.',
+  'screens.leaderboard.activeHint': 'In der Bestenliste stehen nur Konten mit einem gewerteten Duell in den letzten {days} Tagen.',
   'screens.leaderboard.provisional': 'Vorläufige Wertung',
   'screens.profile.rank': 'Rang #{rank}',
   'screens.stat.games': 'Spiele',
