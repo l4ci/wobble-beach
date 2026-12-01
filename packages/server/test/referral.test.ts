@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CANONICAL_VERSION } from '@wobble/shared/match';
-import type { MatchEnding, VerifiedResult } from '@wobble/shared';
+import type { MatchEnding } from '@wobble/shared';
 import { memoryStore } from '../src/memory-store';
 import { memoryLedgerStore } from '../src/ledger';
 import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { DEFAULT_REFERRAL_CONFIG, loadReferralConfig } from '../src/config';
 import { REFERRAL_ALPHABET } from '../src/referral-store';
-import type { StoredTicket } from '../src/match-store';
+import { result, ticket } from './referral-fixtures';
 import type { HeldSeats } from '../src/ending-counts';
 import { profileBody } from './quest-fixtures';
 import { reconcileProfile } from '../src/economy-reconcile';
@@ -15,14 +14,6 @@ import { lateLabelOf } from '../src/economy-cutover';
 
 // Invite friends (#1703) on the memory stores: binding at the first device link, the payout after the invitee's settlement.
 const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REFERRAL_CONFIG.games;
-
-const ticket = (id: string, accountId: string, profileId: string, issuedAt: number, second: [string, string] | null = null): StoredTicket => ({
-  id, accountId, profileId, opponentAccountId: second?.[0] ?? null, opponentProfileId: second?.[1] ?? null,
-  version: CANONICAL_VERSION, issuedAt, expiresAt: issuedAt + 1_000_000, initialFrame: 0, seed: 1, mode: 'bot',
-  rules: { mode: 'bot', level: 2, turbo: false, setsMode: 1, custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 } },
-  declared: { loadout: { skin: 'plain', parts: [], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-28', weekly: '2026-11-23' } },
-} as unknown as StoredTicket);
-const result = (id: string, ending?: MatchEnding): VerifiedResult => ({ ticketId: id, version: CANONICAL_VERSION, mode: 'bot', winner: 0, score: [15, 5], sets: [1, 0], setScores: [[15, 5]], smashes: [2, 0], ticks: 600, playSeconds: 10, checksum: 1, ...(ending ? { ending } : {}) });
 
 async function rig() {
   let now = Date.UTC(2026, 10, 3), serial = 0;   // a Tuesday: no weekend factor

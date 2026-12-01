@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { AccountCollection, BoardEntry } from '@wobble/shared';
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type AccountCollection, type BoardEntry } from '@wobble/shared';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from './config';
 import { EMPTY_BALANCE, UNPAID_SOURCES, type LedgerEntry, type LedgerPost } from './ledger';
@@ -35,9 +35,9 @@ export interface ReferralView { name: string | null; invitedAt: number; games: n
 /** A stored referral: `inviteeAccountId` is null once the invitee's account was deleted. */
 export interface ReferralRecord { id: string; inviterAccountId: string; inviteeAccountId: string | null; boundAt: number; paidAt: number | null; seenAt: number | null }
 
-/** Codes: 8 characters from an alphabet without 0/O/1/I. */
-export const REFERRAL_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const newReferralCode = (): string => Array.from({ length: 8 }, () => REFERRAL_ALPHABET[randomInt(REFERRAL_ALPHABET.length)]).join('');
+/** Codes: 8 characters from an alphabet without 0/O/1/I (the wire check `isReferralCode` reads the same constants). */
+export const REFERRAL_ALPHABET = REFERRAL_CODE_ALPHABET;
+export const newReferralCode = (): string => Array.from({ length: REFERRAL_CODE_LENGTH }, () => REFERRAL_ALPHABET[randomInt(REFERRAL_ALPHABET.length)]).join('');
 export const referralReceipt = (id: string): string => `referral:${id}`;
 export const referralRequest = (id: string): string => `referral/${id}`;
 
