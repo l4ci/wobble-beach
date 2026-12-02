@@ -65,7 +65,7 @@ export const itAccount = {
   'account.action.connect': 'Collega dispositivo',
   'account.action.reactivate': 'Ricollega il cloud',
   'account.action.refresh': 'Controlla di nuovo',
-  'account.save.summary': '{count} {count|profilo|profili}: {names} · {games} {games|partita|partite} · {wins} {wins|vittoria|vittorie} · {xp} XP · serie record {best}',
+  'account.save.summary': '{count} {count|profilo|profili}: {names} · {games} {games|partita|partite} · {wins} {wins|vittoria|vittorie} · {xp} XP · serie record {best} · tappa di carriera {career}/{careerMax}',
   'account.status.conflict': 'Conflitto di sincronizzazione',
   'account.status.conflict.hint': 'Il salvataggio su questo dispositivo è diverso da quello nell’account. Scegli quale conservare.',
   'account.action.resolve': 'Scegli salvataggio',

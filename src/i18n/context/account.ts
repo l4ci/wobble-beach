@@ -69,7 +69,7 @@ export const ctxAccount = {
   'account.action.connect': 'Button: links this device to the account. Keep under 22 characters.',
   'account.action.reactivate': 'Button: re-enables halted cloud sync. Keep under 24 characters.',
   'account.action.refresh': 'Button: checks the sync state again. Keep under 18 characters.',
-  'account.save.summary': 'One-line summary of a save game in the conflict dialog. {count} profiles (plural {count|Profil|Profile}), {names} comma list of profile names, {games} games, {wins} wins, {xp} XP (experience points), {best} best win streak. Keep structure and middle dots; keep under 110 characters plus names.',
+  'account.save.summary': 'One-line summary of a save game in the conflict dialog. {count} profiles (plural {count|Profil|Profile}), {names} comma list of profile names, {games} games, {wins} wins, {xp} XP (experience points), {best} best win streak, {career} highest career ladder step reached (0 to {careerMax}, {careerMax} is the ladder length). Keep structure and middle dots; keep under 110 characters plus names.',
   'account.status.conflict': 'Headline: the save game on this device and in the account differ. Keep under 36 characters.',
   'account.status.conflict.hint': 'Hint: player must pick which save to keep. Keep under 130 characters.',
   'account.action.resolve': 'Button that opens the save-conflict dialog. Keep under 22 characters.',

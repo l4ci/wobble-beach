@@ -64,7 +64,7 @@ export const plAccount = {
   "account.action.connect": "Połącz urządzenie",
   "account.action.reactivate": "Połącz z chmurą",
   "account.action.refresh": "Sprawdź ponownie",
-  "account.save.summary": "Profile: {count}{count||}: {names} · mecze: {games}{games||} · wygrane: {wins}{wins||} · {xp} XP · najlepsza seria: {best}",
+  "account.save.summary": "Profile: {count}{count||}: {names} · mecze: {games}{games||} · wygrane: {wins}{wins||} · {xp} XP · najlepsza seria: {best} · etap kariery {career}/{careerMax}",
   "account.status.conflict": "Konflikt synchronizacji",
   "account.status.conflict.hint": "Zapisy na tym urządzeniu i na koncie różnią się. Wybierz, który zachować.",
   "account.action.resolve": "Wybierz zapis",

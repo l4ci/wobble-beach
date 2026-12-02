@@ -67,7 +67,7 @@ export const trAccount = {
   "account.action.connect": "Cihazı bağla",
   "account.action.reactivate": "Bulutu yeniden bağla",
   "account.action.refresh": "Tekrar kontrol et",
-  "account.save.summary": "{count} profil{count||}: {names} · {games} oyun{games||} · {wins} galibiyet{wins||} · {xp} XP · en iyi seri {best}",
+  "account.save.summary": "{count} profil{count||}: {names} · {games} oyun{games||} · {wins} galibiyet{wins||} · {xp} XP · en iyi seri {best} · kariyer adımı {career}/{careerMax}",
   "account.status.conflict": "Eşitleme çakışması",
   "account.status.conflict.hint": "Bu cihazdaki kayıt ile hesaptaki kayıt farklı. Tutacağın kaydı seç.",
   "account.action.resolve": "Kaydı seç",

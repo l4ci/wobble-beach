@@ -67,7 +67,7 @@ export const esAccount = {
   'account.action.connect': 'Vincular dispositivo',
   'account.action.reactivate': 'Reconectar la nube',
   'account.action.refresh': 'Comprobar de nuevo',
-  'account.save.summary': '{count} {count|perfil|perfiles}: {names} · {games} {games|partido|partidos} · {wins} {wins|victoria|victorias} · {xp} XP · mejor racha {best}',
+  'account.save.summary': '{count} {count|perfil|perfiles}: {names} · {games} {games|partido|partidos} · {wins} {wins|victoria|victorias} · {xp} XP · mejor racha {best} · etapa de carrera {career}/{careerMax}',
   'account.status.conflict': 'Conflicto de sincronización',
   'account.status.conflict.hint': 'El progreso de este dispositivo y el de la cuenta son distintos. Elige cuál conservar.',
   'account.action.resolve': 'Elegir progreso',
