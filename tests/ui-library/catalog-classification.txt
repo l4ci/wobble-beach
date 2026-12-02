@@ -352,3 +352,4 @@ wardrobe-needs-connection composition
 wardrobe-buy-pending composition
 stats-achievement-no-gold composition
 zoom-bar composition
+shop-overlapping-seasons composition

@@ -273,6 +273,14 @@ export const plScreens = {
 
   // ----- shop, wardrobe -----
   'screens.shop.season.newYear': "Tylko na Nowy Rok",
+  "screens.shop.seasonName.newYear": "Nowy Rok",
+  "screens.shop.seasonName.valentine": "Walentynki",
+  "screens.shop.seasonName.stPatrick": "Św. Patryk",
+  "screens.shop.seasonName.easter": "Wielkanoc",
+  "screens.shop.seasonName.midsummer": "Przesilenie",
+  "screens.shop.seasonName.halloween": "Halloween",
+  "screens.shop.seasonName.christmas": "Boże Narodzenie",
+  "screens.shop.seasonName.winter": "Zima",
   'screens.shop.season.valentine': "Tylko na walentynki",
   'screens.shop.season.stPatrick': "Tylko na dzień św. Patryka",
   'screens.shop.season.easter': "Tylko na Wielkanoc",

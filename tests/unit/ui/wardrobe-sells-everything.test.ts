@@ -29,7 +29,7 @@ describe('every item on sale stays buyable after the shop lost its category tabs
     const missing: string[] = [];
     for (const item of sale.filter(i => 'season' in i && i.season)) {
       const season = (item as { season: (typeof SEASON_IDS)[number] }).season;
-      const onTab = shopTabs([], [season]).includes('seasonal') && seasonalShop([season]).some(i => i.id === item.id);
+      const onTab = shopTabs([], [season]).includes(`seasonal:${season}`) && seasonalShop([season]).some(i => i.id === item.id);
       if (!onTab || buyStatus(profile, rich, item.id, [season]).kind !== 'buyable') missing.push(item.id);
     }
     expect(missing).toEqual([]);

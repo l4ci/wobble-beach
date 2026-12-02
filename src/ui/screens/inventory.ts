@@ -1,7 +1,7 @@
 import { icon } from '../components/icon';
 import type { EconomyPorts } from '../contracts/economy';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, paintItemThumbs, setPartsHtml, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
@@ -147,17 +147,19 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   /** Sets with an owned part (#1282) by category (#1734); empty without the sets port. */
   const ownedSets = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? []) : [];
-  /** One card per set (#1282): every part (missing ones dimmed, owned ones checked), "Set complete" when nothing is missing, and Wear set.
-   * Screen readers get the set name as the group name, then one line with each part and its state, then the button. */
+  /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
+   * Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
   function setCardHtml(w: WardrobeSet): string {
     const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`;
     const spoken = [...setPartsSpoken(w.parts),
       ...w.complete ? [t('screens.inv.setComplete')] : [], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
-    return `<div class="inv-set${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}" role="group" aria-labelledby="${nameId}">` +
-      `${setPartsHtml(w.parts, 'missing')}<b id="${nameId}" aria-hidden="true">${esc(name)}</b>` +
-      (w.complete ? `<small class="inv-set-done" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
-      `<span class="sr-only">${esc(spoken)}</span>${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}` +
-      `<button type="button" class="primary inv-set-wear" data-wear-set="${esc(w.id)}" data-part="set:${esc(w.id)}">${esc(t('screens.inv.wearSet'))}</button></div>`;
+    const items = w.parts.map(p => p.id), rarityItem = setRarityItem(items);
+    return `<div class="inv-tile inv-set${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}"${rarityAttributes(rarityItem)} role="group" aria-labelledby="${nameId}">` +
+      `<button type="button" class="inv-main inv-set-wear" data-wear-set="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc(t('screens.inv.wearSet') + ': ' + name)}">` +
+      `${setThumbHtml(items)}<span id="${nameId}">${cosmeticNameHtml(name, rarityItem, 'card')}</span>` +
+      `${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
+      (w.complete ? `<small class="inv-set-done sr-only" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
+      `<span class="sr-only">${esc(spoken)}</span></div>`;
   }
   /** The category chips; the Sets chip comes last, so the wardrobe still opens on its first category. */
   function renderChips(withSets: boolean): void {

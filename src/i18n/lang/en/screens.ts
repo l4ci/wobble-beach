@@ -273,6 +273,14 @@ export const enScreens = {
 
   // ----- shop, wardrobe -----
   'screens.shop.season.newYear': 'New Year only',
+  "screens.shop.seasonName.newYear": "New Year",
+  "screens.shop.seasonName.valentine": "Valentine’s",
+  "screens.shop.seasonName.stPatrick": "St Patrick’s",
+  "screens.shop.seasonName.easter": "Easter",
+  "screens.shop.seasonName.midsummer": "Midsummer",
+  "screens.shop.seasonName.halloween": "Halloween",
+  "screens.shop.seasonName.christmas": "Christmas",
+  "screens.shop.seasonName.winter": "Winter",
   'screens.shop.season.valentine': 'Valentine’s only',
   'screens.shop.season.stPatrick': 'St Patrick’s only',
   'screens.shop.season.easter': 'Easter only',
