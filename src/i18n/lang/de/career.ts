@@ -15,6 +15,7 @@ export const deCareer = {
   'screens.career.firstWin': 'Erster Sieg: +{n} Gold',
   'screens.career.complete': 'Karriere geschafft! Du hast alle 20 Gegner geschlagen.',
   'screens.career.noProfile': 'Leg ein Profil an, um die Karriere zu spielen.',
+  'screens.career.entryNext': 'Als Nächstes: {name}', 'screens.career.entryDone': 'Geschafft',
   'screens.career.rule.sets': 'Best of {n}', 'screens.career.rule.points': 'Bis {n} Punkte', 'screens.career.rule.net': 'Hohes Netz',
   'screens.career.rule.catchup': 'Aufholhilfe', 'screens.career.rule.speedup': 'Rallye-Tempo',
   'screens.career.rule.speed': 'Tempo ×{value}', 'screens.career.rule.jump': 'Sprungkraft ×{value}',

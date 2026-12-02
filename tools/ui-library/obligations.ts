@@ -335,6 +335,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes', 'group-solo', 'group-local', 'group-online', 'no-event', 'banner-long-name'], ['mode-select', 'mode-select-two-player-locked', 'mode-select-event-long-name']),
   at(`${U}mode-select.ts`, 'control:button#m-sub-back', 'back button', ['all-modes'], ['mode-select']),
   at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament'], ['mode-select', 'mode-select-two-player-locked']),
+  // The career entry (#1725): the next opponent, the complete career, hidden in Purist.
+  at(`${U}mode-select.ts`, 'control:button#mode-career', 'career entry', ['career', 'career-complete', 'purist'], ['mode-select', 'mode-select-career-complete', 'mode-select-purist']),
   // Online card (#1426): Quick-Match and Freund einladen in the Online group.
   ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out', 'accounts-off'], ['online-card', 'online-card-signed-out', 'online-card-accounts-off'])),
   // Ranked and the leaderboard link (#1426 T2): signed in, signed out (Ranked opens sign-in); not rendered with accounts off.

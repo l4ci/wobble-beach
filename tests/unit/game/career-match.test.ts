@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { matchConfig, newGame, ruleInputs, toMainMenu } from '../../../src/game/session';
-import { clearCareer, selectCareer } from '../../../src/game/career';
+import { careerStartable, clearCareer, selectCareer } from '../../../src/game/career';
 import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { CAREER } from '../../../src/data/career';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -66,5 +66,17 @@ describe('career match', () => {
     const { app } = setup();
     expect(() => selectCareer(app.session, 'nobody')).toThrow(RangeError);
     expect(app.session.careerOpponent).toBeNull();
+  });
+
+  it('the start guard needs a profile, refuses in Purist and refuses a locked opponent (#1725 T3)', () => {
+    const profile = { id: 'p1' } as never;
+    const at = (step: number, purist = false) => ({ profile, stats: { p1: { careerStep: step } } as never, purist });
+    const [first, second] = CAREER[0].opponents;
+    expect(careerStartable(at(0), first.id)).toBe(true);
+    expect(careerStartable(at(0), second.id)).toBe(false);
+    expect(careerStartable(at(1), first.id)).toBe(true);
+    expect(careerStartable(at(0, true), first.id)).toBe(false);
+    expect(careerStartable({ profile: null, stats: {}, purist: false }, first.id)).toBe(false);
+    expect(careerStartable(at(0), 'nobody')).toBe(false);
   });
 });

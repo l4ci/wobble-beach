@@ -33,6 +33,8 @@ export const plCareer = {
   'screens.career.firstWin': "Pierwsze zwycięstwo: złoto +{n}",
   'screens.career.complete': "Kariera ukończona! Pokonałeś wszystkich 20 rywali.",
   'screens.career.noProfile': "Utwórz profil, aby grać w karierze.",
+  'screens.career.entryNext': "Następny: {name}",
+  'screens.career.entryDone': "Ukończona",
   'screens.career.rule.sets': "Do {n} wygranych setów",
   'screens.career.rule.points': "Do {n} punktów",
   'screens.career.rule.net': "Wysoka siatka",

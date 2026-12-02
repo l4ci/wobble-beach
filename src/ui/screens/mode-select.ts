@@ -13,10 +13,19 @@ import { applyI18n } from '../i18n-dom';
 import { modeIcon, type ModeIconId } from '../components/mode-icons';
 import { mountOnlineCard } from '../components/online-card';
 import { insertScreen, type ScreenHandle } from './types';
+import { paintItemThumbs } from '../cosmetic-tiles';
+import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career';
 
 /** One tile: icon and name. The one-line subtitle is the tile's title (the 2-player tile's title is its lock reason while locked). */
 const tile = (mode: GameMode, icon: ModeIconId, name: TextKey, sub: TextKey) =>
   `<button class="modebtn" data-mode="${mode}"${mode === '2p' ? '' : ` data-i18n-title="${sub}"`}><span class="mode-art" aria-hidden="true">${modeIcon(icon)}</span><span class="mode-name" data-i18n="${name}"></span></button>`;
+
+/**
+ * The career entry (#1725): a pill in the Allein heading row with the next opponent's look and name. It sits out of flow
+ * (career.css), so the play screen keeps its no-scroll fit; a third tile wrapped the bot tiles' names. It opens the career
+ * screen, never a match setup, and Purist hides it.
+ */
+const careerEntryHtml = `<button type="button" class="mode-career" id="mode-career" data-mode="career"><canvas class="ic" width="20" height="20" aria-hidden="true"></canvas><span class="mode-career-title" data-i18n="screens.career.title"></span><span class="mode-sub" id="mode-career-next"></span></button>`;
 
 /** One group of the play menu (#1439): a visible heading that names the group, then its content. */
 const group = (id: string, title: TextKey, body: string, heading = `${id}-title`) =>
@@ -28,7 +37,7 @@ const HTML = `<div id="m-sub" hidden>
       <div class="screentitle head" data-i18n="menu.mode.title"></div>
     </div>
     <div class="cards">
-      ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'bot', 'menu.mode.bot', 'menu.mode.botSub')}${tile('bots', 'bots', 'menu.mode.bots', 'menu.mode.botsSub')}</div>`)}
+      ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'bot', 'menu.mode.bot', 'menu.mode.botSub')}${tile('bots', 'bots', 'menu.mode.bots', 'menu.mode.botsSub')}</div>${careerEntryHtml}`)}
       ${group('mg-local', 'menu.mode.groupLocal', `<div class="tiles">${tile('2p', '2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'tournament', 'menu.mode.tour', 'menu.mode.tourSub')}</div>`)}
       ${group('mg-online', 'menu.online.title', '', 'oc-title')}
     </div>
@@ -61,7 +70,8 @@ export interface ModeSelectPorts {
   actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openLeaderboard'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
-  query: Pick<UiContext['query'], 'online'>;
+  query: Pick<UiContext['query'], 'online' | 'features'>;
+  career?: Pick<CareerPorts, 'open'>;
   account?: UiContext['account'];
   deviceEnv: UiContext['deviceEnv'];
 }
@@ -118,12 +128,25 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     return true;
   }
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); }));
+  const career = $('mode-career'), careerNext = $('mode-career-next'), careerArt = career.querySelector<HTMLCanvasElement>('canvas')!;
+  career.addEventListener('click', () => { returnFocus('mode-career'); ctx.career?.open(); });
+  /** The entry names the next opponent of the shown profile; Purist hides it, and so does a context without the career port. */
+  function renderCareer(): void {
+    career.hidden = !ctx.career || !ctx.query.features.career;
+    if (career.hidden) return;
+    const p = s.profile, { name, label, thumb } = careerEntry(p ? s.stats[p.id]?.careerStep ?? 0 : 0);
+    careerNext.textContent = name;
+    career.setAttribute('aria-label', `${t('screens.career.title')}, ${label}`);
+    career.title = label;
+    if (careerArt.dataset.thumb !== thumb) { careerArt.dataset.thumb = thumb; paintItemThumbs(career, CAREER_LOOK_COLOR, 20); }
+  }
   $('m-sub-back').addEventListener('click', () => ctx.home.to('m-step1'));
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
     weeklyEvent?.render();
     weekend.render();
     onlineCard.render();
+    renderCareer();
     const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     b.title = reason ?? t('menu.mode.2pSub');

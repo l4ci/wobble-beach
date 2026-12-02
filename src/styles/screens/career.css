@@ -1,0 +1,36 @@
+  /* Career (#1725): the ladder on the menu card, the beach board's menu host (one board style with .board, board-overlay.css).
+     One row per opponent: look · name, level and state · Play. The next opponent is the sun row, like the own leaderboard row. */
+  #m-career .career{display:flex;flex-direction:column;gap:var(--space-4)}
+  .career-league h3{margin:0 0 var(--space-2);color:var(--ink);font:400 18px/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+  .career-league ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+  .career-opp{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:var(--space-2);padding:6px 10px;border-radius:12px;color:var(--ink)}
+  .career-opp:nth-child(odd){background:rgba(29,35,64,.06)}
+  .career-opp[data-state="next"]{background:var(--sun);border:2px solid var(--ink);padding:4px 8px}
+  .career-opp[data-state="locked"] :is(.career-look,.career-who){opacity:.55}
+  /* base.css fixes every canvas over the screen (the court): the looks are static thumbs that hand touch to the list. */
+  .career-look{position:static;display:block;width:40px;height:40px;touch-action:auto}
+  .career-who{min-width:0;font-size:13px;line-height:1.3}
+  .career-who b{font-size:15px;overflow-wrap:anywhere}
+  /* The boss mark: a small ink pill after the name. */
+  .career-boss{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;line-height:1.4;letter-spacing:.3px;text-transform:uppercase;vertical-align:1px}
+  .career-opp[data-state="beaten"] .career-state{font-weight:700}
+  .career-gold{font-weight:700}
+  .career-opp .btn{white-space:nowrap}
+  /* The closing state of a complete career, above the leagues. */
+  .career-done{padding:var(--space-2) var(--space-3);border-radius:12px;background:var(--sun);border:2px solid var(--ink);color:var(--ink);font-weight:700;text-align:center}
+  .career-note{margin:0;color:var(--ink);font-size:15px}
+
+  /* The career entry on the play screen (mode-select.ts, #1725): a 32px pill at the right of the Allein heading, out of flow
+     and centred on the heading's 18px line, so the play screen keeps its no-scroll fit at 390x844, 375x667 and 844x390.
+     The next opponent's look, "Karriere", then that opponent's name (ellipsis when long). */
+  #mg-solo{position:relative}
+  #mode-career{position:absolute;top:-7px;right:0;display:flex;align-items:center;gap:6px;box-sizing:border-box;max-width:72%;height:var(--ctl-h);margin:0;padding:0 var(--space-3) 0 6px;
+    color:var(--ink);font:inherit;font-size:14px;line-height:1;cursor:pointer;
+    background:linear-gradient(var(--panel-fill),var(--panel-shade));border:2px solid var(--edge);border-radius:999px;box-shadow:0 2px 0 var(--ink)}
+  #mode-career[hidden]{display:none}
+  #mode-career canvas{position:static;flex:none;display:block;width:20px;height:20px;touch-action:auto}
+  #mode-career .mode-career-title{flex:none;font-weight:700}
+  #mode-career .mode-sub{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (hover:hover){#mode-career:hover{transform:translateY(-1px);box-shadow:0 3px 0 var(--ink)}}
+  #mode-career:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink)}
+  #mode-career:focus-visible{outline:3px solid #fff;outline-offset:2px}

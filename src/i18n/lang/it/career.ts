@@ -33,6 +33,8 @@ export const itCareer = {
   'screens.career.firstWin': "Prima vittoria: +{n} oro",
   'screens.career.complete': "Carriera completata! Hai battuto tutti i 20 avversari.",
   'screens.career.noProfile': "Crea un profilo per giocare la carriera.",
+  'screens.career.entryNext': "Prossimo: {name}",
+  'screens.career.entryDone': "Completata",
   'screens.career.rule.sets': "Al meglio dei {n}",
   'screens.career.rule.points': "A {n} punti",
   'screens.career.rule.net': "Rete alta",

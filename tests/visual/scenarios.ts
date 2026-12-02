@@ -720,6 +720,21 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 2);
     },
   })),
+  // The career (#1725) from its play-screen entry, in the middle of league 2: beaten rows with Play again, the sun row with
+  // Play, locked rows, the bosses with their rules. The step is seeded in the live stats, as the settlement would leave it.
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: 'career',
+    preset: 'player',
+    viewport,
+    compare: 'ref',
+    query: '?wbdebug=1',
+    run: async (page) => {
+      await page.evaluate(() => { const S = window.__wbDebug!.core!.host.S; S.stats[S.profile!.id]!.careerStep = 7; });
+      await openModes(page);
+      await click(page, '#mode-career');
+      await tick(page, 2);
+    },
+  })),
   { name: 'not-found', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await page.evaluate(() => { location.hash = '#/foo'; }); await expect(page.locator('#m-notfound')).toBeVisible(); await tick(page, 2); } },
   { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '#m-news-icon'); for (let i = 1; i < NEWS.length; i++) await click(page, '#m-news-prev'); await tick(page, 2); } },   // the first panel card is the newest post; the older posts are reached by stepping back to the oldest
   {

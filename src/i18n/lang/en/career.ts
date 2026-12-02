@@ -33,6 +33,8 @@ export const enCareer = {
   'screens.career.firstWin': "First win: +{n} gold",
   'screens.career.complete': "Career complete! You beat all 20 opponents.",
   'screens.career.noProfile': "Create a profile to play the career.",
+  'screens.career.entryNext': "Next: {name}",
+  'screens.career.entryDone': "Complete",
   'screens.career.rule.sets': "Best of {n}",
   'screens.career.rule.points': "To {n} points",
   'screens.career.rule.net': "High net",

@@ -154,7 +154,8 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === '/credits') { show('m-credits'); return; }
-    if (path === '/career') { show('m-career'); return; }
+    // Purist hides the career (#1725): its address leads to the play screen, where its entry would be.
+    if (path === '/career') { show(visibleFeatures(s).career ? 'm-career' : 'm-sub'); return; }
     if (path.startsWith('/news/')) {
       // Home stays the origin of the overlay; an unknown or malformed id opens nothing.
       const news = newsIdFromPath(path);

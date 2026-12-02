@@ -33,7 +33,8 @@ const SCREEN_META = {
   'm-onboard': { path: '/onboarding', deviceBound: true, rerender: true },
   'm-inventory': { path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
   'm-credits': { path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
-  'm-career': { path: '/career', backButton: 'career-back', brand: true, rerender: true },
+  // Opened from the play screen (#1725), like the leaderboard: no logo behind it.
+  'm-career': { path: '/career', backButton: 'career-back', rerender: true },
   'm-replays': { path: '/replays', backButton: 'm-replays-back', brand: true, zoom: true, rerender: true },
   'm-replay-viewer': { path: '/replays/view', backButton: 'replay-close', rerender: true },
   // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.

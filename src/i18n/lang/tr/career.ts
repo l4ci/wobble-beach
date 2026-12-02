@@ -33,6 +33,8 @@ export const trCareer = {
   'screens.career.firstWin': "İlk galibiyet: +{n} altın",
   'screens.career.complete': "Kariyer tamamlandı! 20 rakibin hepsini yendin.",
   'screens.career.noProfile': "Kariyer oynamak için bir profil oluştur.",
+  'screens.career.entryNext': "Sıradaki: {name}",
+  'screens.career.entryDone': "Tamamlandı",
   'screens.career.rule.sets': "{n} setin en iyisi",
   'screens.career.rule.points': "{n} sayıya kadar",
   'screens.career.rule.net': "Yüksek file",

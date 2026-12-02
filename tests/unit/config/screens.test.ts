@@ -34,7 +34,7 @@ describe('screen registry', () => {
   });
   it('derives the screen lookup tables', () => {
     expect(screensWhere('zoom')).toEqual(['m-step1', 'm-settings', 'm-inventory', 'm-replays', 'm-quests-screen', 'm-stats', 'm-news', 'm-shop']);
-    expect(screensWhere('brand').sort()).toEqual(['m-career', 'm-credits', 'm-news', 'm-profile', 'm-quests-screen', 'm-replays', 'm-settings', 'm-stats']);
+    expect(screensWhere('brand').sort()).toEqual(['m-credits', 'm-news', 'm-profile', 'm-quests-screen', 'm-replays', 'm-settings', 'm-stats']);
     const back = { 'm-quests-screen': 'quest-close', 'm-admin': 'admin-back', 'm-leaderboard': 'lb-back', 'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-stats': 'st-back',
       'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-career': 'career-back', 'm-notfound': 'm-notfound-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-shop': 'shop-back', 'm-tour': 't-back', 'm-pause': 'p-close', 'm-zoom': 'zoom-cancel' };
     for (const id of SCREEN_IDS) expect(backStep(id, false)).toEqual(id in back ? { click: back[id as keyof typeof back] } : null);

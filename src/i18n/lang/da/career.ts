@@ -33,6 +33,8 @@ export const daCareer = {
   'screens.career.firstWin': "Første sejr: +{n} guld",
   'screens.career.complete': "Karrieren er klaret! Du har slået alle 20 modstandere.",
   'screens.career.noProfile': "Opret en profil for at spille karrieren.",
+  'screens.career.entryNext': "Næste: {name}",
+  'screens.career.entryDone': "Klaret",
   'screens.career.rule.sets': "Bedst af {n}",
   'screens.career.rule.points': "Til {n} point",
   'screens.career.rule.net': "Højt net",

@@ -23,6 +23,8 @@ export const ctxCareer = {
   'screens.career.firstWin': 'Reward line of a career opponent: gold paid once for the first win. {n} is a number. Keep under 32 characters.',
   'screens.career.complete': 'Closing line once all 20 career opponents are beaten. Keep under 80 characters.',
   'screens.career.noProfile': 'Hint on the career screen without a player profile: progress is kept per profile. Keep under 60 characters.',
+  'screens.career.entryNext': 'Second line of the career tile on the play screen, under "Career": names the opponent to play now ({name}). Short; the tile is about 90 px wide on a phone.',
+  'screens.career.entryDone': 'Second line of the career tile on the play screen once every opponent is beaten. Keep under 12 characters.',
   'screens.career.rule.sets': rule + ' Match format: the first to win the majority of {n} sets (best of 3).',
   'screens.career.rule.points': rule + ' A set is played to {n} points.',
   'screens.career.rule.net': rule + ' The net is higher than normal.',

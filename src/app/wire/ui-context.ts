@@ -4,8 +4,7 @@ import { createFullscreen } from '../fullscreen';
 import { matchOverview } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearWeeklyEvent } from '../../game/weekly-event';
-import { clearCareer, selectCareer } from '../../game/career';
-import { careerState } from '../../profile/career';
+import { careerStartable, clearCareer, selectCareer } from '../../game/career';
 import * as G from '../../game/session';
 import { onlineMatch, onlineView } from '../../game/online-match';
 import { assignSkins } from '../../game/skins';
@@ -39,7 +38,7 @@ interface UiContextInputs {
   online: Pick<OnlineGroup, 'onlineActions'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'shop' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'news' | 'leaderboardScreen'>;
+  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'shop' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'leaderboardScreen'>;
   matchScreens: Pick<MatchScreens, 'gameOver'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
   navigation: Pick<MatchGroup, 'navigation'>;
@@ -85,15 +84,14 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     }),
     referralOffer: h.account.referralOffer,
     weeklyEvent: weeklyEvent.ports,
-    // A career match (#1725) needs a profile, and only the next or a beaten opponent of its progress starts.
+    // A career match (#1725) needs a profile and no Purist, and only the next or a beaten opponent of its progress starts.
     career: {
       start: id => {
-        const p = S.profile, view = careerState(p ? S.stats[p.id]?.careerStep ?? 0 : 0);
-        const slot = view.leagues.flatMap(l => l.opponents).find(o => o.opponent.id === id);
-        if (!p || !slot || slot.state === 'locked') return;
+        if (!careerStartable(S, id)) return;
         selectCareer(S, id);
         h.match.session.startMatch();
       },
+      open: () => h.profileScreens.career.open(),
     },
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
