@@ -5,7 +5,7 @@ import type { SeatLog, SeatTimers, TicketClient } from './online/match-ticket';
 import { createTicketIssuer, LOCAL_BACKOFF, type TicketFailure } from './ticket-issuer';
 import { matchSubmission, registrationOutcome, uploadOutcome } from './match-upload';
 import type { Session } from '../game/state';
-import { ruleInputs } from '../game/match-rules';
+import { ruleInputs, samePersonality, startPersonality, type PersonalityPair } from '../game/match-rules';
 import { effectiveBotLevel } from '../game/weekly-event';
 
 /**
@@ -33,7 +33,8 @@ export const SPARE_MAX_AGE_MS = 5 * 60_000;
 /** The profile on each side (null: a guest or a bot). Bot: `[profile, null]`; 2p and tournament need at least one profile, never the same on both. */
 export type SideProfiles = [string | null, string | null];
 /** What a match start asks for: its mode, rules and bot level, the scene frame now, the profile on each side, a tournament's server bracket. */
-export interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; bracketId?: string; event?: EventPlaylist }
+/** `personality`: the concrete bot pair the match plays (#1724), resolved before the request; Classic on both sides is not sent. */
+export interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist }
 /** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, once per profile side. */
 export interface UnsentLocal { accountId: string; ticketId: string; profileId: string; side: 0 | 1; submission: MatchSubmission; expiresAt: number }
 /** The profile id on a side of the match a ticket is for; null: a guest or a bot. */
@@ -44,6 +45,8 @@ export interface StartSnapshot {
   ticketing: boolean;
   /** This start's request, or null when it wants none: guests only, the same profile on both sides, a tournament without its bracket. */
   req: LocalTicketRequest | null;
+  /** The request of the start after this one, for the spare ticket a take asks ahead (#1724: it plays the next queued personality draw). */
+  next?: LocalTicketRequest | null;
   /** The server's economy is live for a seated profile (#1540). */
   live: boolean;
 }
@@ -53,25 +56,25 @@ export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid
 export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void> };
 
 /** The ticket request of the match the session would start now, or null when it wants none (see `StartSnapshot.req`). */
-function startRequest(s: Session, seat: SeatOf): LocalTicketRequest | null {
-  const mode = s.mode;
+function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): LocalTicketRequest | null {
+  const mode = s.mode, personality = startPersonality(s, draw);
   if (!isTicketMode(mode) || s.attract) return null;
   const profiles: SideProfiles = mode === 'bot' ? [seat(0), null] : [seat(0), seat(1)];
   // a local match needs a profile on a side, and the server takes no profile twice
   if (mode !== 'bot' && ((profiles[0] === null && profiles[1] === null) || profiles[0] === profiles[1])) return null;
   if (mode !== 'tournament') {
     const e = mode === 'bot' ? s.weeklyEvent : null;
-    return { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles,
+    return { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, personality,
       ...(e ? { event: { kind: e.kind, catalogVersion: e.catalogVersion, weekId: e.weekId, eventId: e.eventId } } : {}) };
   }
   // a tournament match belongs to the server bracket of its run (#1497); without one it asks for nothing
   const bracketId = s.tour.bracketId;
-  return bracketId === undefined ? null : { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, bracketId };
+  return bracketId === undefined ? null : { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, personality, bracketId };
 }
 /** The ticket side of the match the session would start now. `live` is read only for a ticket mode outside the attract match. */
 export function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): StartSnapshot {
   const ticketing = isTicketMode(s.mode) && !s.attract;
-  return ticketing ? { ticketing, req: startRequest(s, seat), live: live() } : { ticketing, req: null, live: false };
+  return ticketing ? { ticketing, req: startRequest(s, seat), next: startRequest(s, seat, s.personalityDraws[1]), live: live() } : { ticketing, req: null, next: null, live: false };
 }
 
 /** Waits before the retries of a tournament registration that the server could not take yet (unsettled ticket, network, busy). */
@@ -84,9 +87,9 @@ export interface LocalTickets {
    * Sync, never throws, never waits: the ticket an earlier request fetched when it fits `req` (mode, rules, level, both
    * profiles), the claim of each side `declared(side)` makes now (loadout, quest period), the account signed in now, and is
    * fresh; else null. The fetched ticket is dropped either way. Then, except for a tournament, asks in the background for the
-   * ticket of the next start with `req`.
+   * ticket of the next start with `next` (default `req`; it differs in the bot personality the next start draws, #1724).
    */
-  take(req: LocalTicketRequest): MatchTicketGrant | null;
+  take(req: LocalTicketRequest, next?: LocalTicketRequest): MatchTicketGrant | null;
   /**
    * Asks for the server bracket of a tournament run of `players` entrants; resolves to its id, or null (guest, no client, the
    * backoff window, no answer in time, a refusal). A failure backs off like a failed ticket.
@@ -172,7 +175,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   async function fetchOne(req: LocalTicketRequest): Promise<void> {
     if (!issuer) return;
     const account = deps.account(), d0 = deps.declared(0), d1 = req.profiles[1] === null ? null : deps.declared(1);
-    const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, ...(req.bracketId ? { bracketId: req.bracketId } : {}), ...(req.event ? { event: req.event } : {}) });
+    const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, personality: req.personality, ...(req.bracketId ? { bracketId: req.bracketId } : {}), ...(req.event ? { event: req.event } : {}) });
     if (got.kind === 'failed') { fail(got.failure); return; }
     wasOffline = false;
     const t = got.ticket;
@@ -193,7 +196,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const sameEvent = (a?: EventPlaylist, b?: EventPlaylist): boolean => (a === undefined && b === undefined) || sameEventPlaylist(a, b);
   const sameProfiles = (a: SideProfiles, b: SideProfiles): boolean => a[0] === b[0] && a[1] === b[1];
   const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameEvent(s.req.event, req.event) && sameProfiles(s.req.profiles, req.profiles)
-    && samePlayRules(s.req.rules, req.rules) && deps.now() - s.at < SPARE_MAX_AGE_MS && s.account === deps.account() && s.declared === claimNow(req);
+    && samePlayRules(s.req.rules, req.rules) && samePersonality(s.req.personality, req.personality) && deps.now() - s.at < SPARE_MAX_AGE_MS && s.account === deps.account() && s.declared === claimNow(req);
   /** The server did not take the log (no answer, network error, busy): hand it over once per profile side, under the account that took the ticket. */
   function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined): void {
     if (!t || t.account === null) return;
@@ -237,10 +240,10 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       await wait(REGISTER_RETRY_MS[attempt]);
     }
   }
-  function take(req: LocalTicketRequest): MatchTicketGrant | null {
+  function take(req: LocalTicketRequest, next: LocalTicketRequest = req): MatchTicketGrant | null {
     const s = spare; spare = null;
     const fit = !!s && fits(s, req);
-    if (req.mode !== 'tournament') fetchNext(req);
+    if (req.mode !== 'tournament') fetchNext(next);
     if (!fit) return null;
     taken.clear(); taken.set(s.grant.id, { account: s.account, profiles: req.profiles, expiresAt: s.expiresAt });
     return s.grant;
@@ -262,7 +265,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   /** The ticket at hand when it fits (a bot or 2p take asks for the next one), else none; a ticket-mode start without one while offline or live pays nothing. */
   function startNow(snap: StartSnapshot): StartNow {
     if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
-    const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req) : null;
+    const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req, snap.next ?? snap.req) : null;
     return { kind: 'now', ticket, unpaid: !ticket && ((wasOffline && snap.req !== null) || snap.live) };
   }
   /** The one deadline of a waiting start: it ends on whichever comes first, the requests in flight or the deadline. Never rejects. */

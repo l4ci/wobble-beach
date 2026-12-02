@@ -26,7 +26,7 @@ import { t } from '../i18n';
 import { clearReason, clearZoom, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
 import { resetCamera } from './camera';
 import { onlineMatch } from './online-match';
-import { applyCustomRules, isBot, isLive, matchConfig, nameOf, resetMatchHud, ruleInputs, twoHumans } from './match-rules';
+import { applyCustomRules, drawPersonalities, isBot, isLive, matchConfig, nameOf, personalityField, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
 export { applyCustomRules, bothNamed, customRulesOn, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, resetMatchHud, ruleInputs, speedFactor, twoHumans } from './match-rules';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
@@ -43,6 +43,8 @@ export interface SessionDeps {
   replay?: { meta(): { id: string; createdAt: number; build: string }; save(doc: ReplayDoc): void };
   /** Independent app-owned cosmetic entropy. Optional for headless hosts without cosmetic presentation. */
   generateBot?(): BotIdentity;
+  /** App-owned draw of a bot personality (#1724); absent (headless hosts, tests), the queued draws are not renewed. */
+  pickPersonality?: PersonalityPick;
   burstConfetti(x: number, y: number, colors: string[], n: number): void;
   buzz(ms: number | number[]): void;
   tourRecord(winIdx: number, ms: MatchStats): void;
@@ -74,7 +76,7 @@ export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [In
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
@@ -146,6 +148,10 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
       return false;
     }
   }
+  // #1724: the pair this start plays comes from the first queued draw, the one its ticket was asked for (app/local-tickets);
+  // a start with a bot consumes it and queues a new draw behind the one the spare ticket was asked for.
+  s.personality = startPersonality(s, s.personalityDraws[0]);
+  if ((s.mode === 'bot' || s.mode === 'bots') && !s.attract && deps.pickPersonality) s.personalityDraws = [s.personalityDraws[1], drawPersonalities(deps.pickPersonality)];
   if (!s.botsPrepared || s.botIdentities.some((b, i) => !!b !== isBot(app, i))) prepareBotIdentities(app, deps.generateBot);
   s.botsPrepared = false;
   resetMatchHud(app);
@@ -168,7 +174,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const recorder = deps.replay && !s.attract ? new ReplayRecorder() : null;   // the attract match records nothing
   // Metadata is completed below once skins and ball style have been assigned.
   const inputs = ruleInputs(s);
-  const replayRules = { ...inputs, custom: { ...inputs.custom }, level: effectiveBotLevel(s), ballR: s.ballR, maxTouches: s.maxTouches };
+  const replayRules = { ...inputs, custom: { ...inputs.custom }, level: effectiveBotLevel(s), ballR: s.ballR, maxTouches: s.maxTouches, ...personalityField(s.personality) };
   s.matchIdentity++;
   s.weekendFactor = ticket ? ticket.weekendFactor ?? 1 : deps.weekendFactor?.() ?? 1;
   s.botWatchRecordedSeconds = 0; s.inputSeen = [false, false];

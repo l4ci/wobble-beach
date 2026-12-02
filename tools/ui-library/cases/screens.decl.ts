@@ -27,7 +27,7 @@ export const caseDecls = [
   kase('online-card-offline', 'offline'),
   kase('online-card-search-running', 'search-running'),
   kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
-  kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'),
+  kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x', 'personality-random', 'personality-picked'),
   kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free', 'input-dropdown', 'input-open'),
   kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),

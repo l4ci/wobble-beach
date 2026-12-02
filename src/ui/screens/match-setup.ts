@@ -8,7 +8,7 @@ import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
 import { accessibleParticipantLabel, participantLabel, participantLines, type Participant, type ParticipantLines } from '../../profile/participant-label';
-import { setupConflict, setupSides, setupView } from './match-setup-model';
+import { personalityChoices, setupConflict, setupSides, setupView } from './match-setup-model';
 import { $, esc } from '../dom';
 import { chips } from '../components/chips';
 import { customRuleRowsHtml, LOCK_MARK, renderCustomRuleControls } from '../components/custom-rule-controls';
@@ -27,7 +27,7 @@ import { insertCard, type ScreenHandle } from './types';
 
 /** The chip rows of the "Game" section: row id, chips id, label key. The seven Custom rows (`custom-rule-controls`, prefix `cu-`) sit between Tempo and the bot level and replace Sets and Tempo in custom mode. Locked, each label carries the lock mark. */
 const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKey])[] = [
-  ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'], ['r-diff', 'c-diff', 'menu.setup.bot'],
+  ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'], ['r-diff', 'c-diff', 'menu.setup.bot'], ['r-pers', 'c-pers', 'menu.setup.personality'],
 ];
 const rowLabelId = (row: string): string => 'l-' + row.slice(2);
 const gameRow = ([row, chipsId]: (typeof GAME_ROWS)[number]): string => `<div class="row" id="${row}"><span class="rl" id="${rowLabelId(row)}"></span><span class="chips" id="${chipsId}"></span></div>`;
@@ -38,7 +38,8 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     <div class="sect" id="m-game">
       <div class="label" data-i18n="menu.setup.game"></div>
       <p class="hint" id="m-locked-hint" hidden></p>
-      ${[...GAME_ROWS.slice(0, 3).map(gameRow), customRuleRowsHtml('cu-'), gameRow(GAME_ROWS[3])].join('\n      ')}
+      ${[...GAME_ROWS.slice(0, 3).map(gameRow), customRuleRowsHtml('cu-'), ...GAME_ROWS.slice(3).map(gameRow)].join('\n      ')}
+      <p class="hint" id="m-pers-hint" hidden></p>
     </div>
     <div class="sect" id="m-names">
       <div class="label" data-i18n="menu.setup.players"></div>
@@ -137,6 +138,12 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
     $('r-diff').style.display = layout.botLevel ? '' : 'none';
     chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(diffKey(i)) })), s.level, v => s.level = v, locked);
+    // Bot personality (#1724): Random draws anew at every match start; the line under the row tells the chosen style.
+    $('r-pers').style.display = layout.botPersonality ? '' : 'none';
+    const persChoices = personalityChoices(), pers = persChoices.find(c => c.value === s.botPersonality) ?? persChoices[0]!;
+    chips($('c-pers'), persChoices.map(c => ({ value: c.value, label: t(c.label), title: t(c.hint) })), pers.value, v => s.botPersonality = v, locked);
+    $('m-pers-hint').hidden = !layout.botPersonality;
+    $('m-pers-hint').textContent = layout.botPersonality ? t(pers.hint) : '';
     // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, vs Bot in den Profil-Einstellungen)
     $('m-input').style.display = layout.inputRows ? '' : 'none';
     $('m-names').style.display = layout.nameRows ? '' : 'none';   // vs Bot: Gerät und Spieler kommen aus Profil/Einstellungen

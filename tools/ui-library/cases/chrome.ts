@@ -2,6 +2,7 @@ import { decl } from './chrome.decl';
 export { order } from './chrome.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { GameAwardView } from '../../../src/profile/economy';
+import type { BotPersonalityId } from '../../../src/config/bot-personality';
 import type { UiContext } from '../../../src/ui/context';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { screenModel, tourPlayers } from '../screen-fixture';
@@ -41,7 +42,7 @@ function wire(ctx: UiContext, fixture: FixtureContext): void {
 // ---------------------------------------------------------------- Pause
 type Participant = UiContext['query']['matchOverview']['participants'][number];
 const human = (name: string, color: string): Participant => ({ name, color, difficulty: null });
-const bot = (difficulty: number): Participant => ({ name: 'Bot', color: '#2ecc71', difficulty });
+const bot = (difficulty: number, personality: BotPersonalityId = 'classic'): Participant => ({ name: 'Bot', color: '#2ecc71', difficulty, personality });
 interface OverviewPatch { participants: [Participant, Participant]; maxSets?: number; custom?: boolean; speedFactor?: number; mode?: 'bot' | 'bots' | '2p' | 'online' }
 /** Replaces the whole overview so a state never inherits a field from the previous one. */
 const overview = (patch: OverviewPatch) => (): void => {
@@ -74,9 +75,11 @@ const pauseOverview: LibraryCase = {
   obligations: ['The overview is the same markup for online matches; only the participant names come from the online lobby rules.'],
   capabilities: 'Real pause factory; the fixture replaces the MatchOverview and re-renders.',
   expectations: [
-    { state: 'bot', selector: '#p-overview .pause-participants .pause-bot', text: key('menu.setup.bot'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)] }) },
+    { state: 'bot', selector: '#p-overview .pause-participants .pause-bot', text: key('menu.setup.bot'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1, 'lobber')] }) },
+    // #1724: the started match's concrete personality follows the difficulty.
+    { state: 'bot', selector: '#p-overview .pause-participants .pause-bot', text: key('menu.setup.personality.lobber'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1, 'lobber')] }) },
     { state: '2p', selector: '#p-overview .pause-participants', text: 'Bo', absent: '.pause-bot', act: overview({ participants: [human('Ada', '#ff7a1a'), human('Bo', '#2f8cff')], mode: '2p' }) },
-    { state: 'bots', selector: '#p-overview .pause-participants > :nth-child(3) .pause-bot', act: overview({ participants: [bot(0), bot(2)], mode: 'bots' }) },
+    { state: 'bots', selector: '#p-overview .pause-participants > :nth-child(3) .pause-bot', act: overview({ participants: [bot(0, 'wall'), bot(2, 'sprinter')], mode: 'bots' }) },
     { state: 'online', selector: '#p-overview .pause-participants', text: 'Ada', absent: '.pause-bot', act: overview({ participants: [human('Ada', '#ff7a1a'), human('Bo', '#2f8cff')], mode: 'online' }) },
     { state: 'custom-rules', selector: '#p-overview .pause-rules > div:nth-child(3) dt', text: key('menu.setup.points'), also: '#p-overview .inline-icon svg[aria-hidden="true"]', act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], custom: true, speedFactor: 1.5 }) },
     { state: 'bo1', selector: rule(1), text: key('menu.setup.oneSet'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 1 }) },

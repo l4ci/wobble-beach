@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameMode } from '../../../src/config/rules';
 import type { Profile } from '../../../src/config/types';
 import type { CurrentMatch } from '../../../src/tournament/model';
+import * as Model from '../../../src/ui/screens/match-setup-model';
 import { setupConflict, setupLayout, setupSides, setupView, type SideSources, type SetupViewFacts } from '../../../src/ui/screens/match-setup-model';
 
 const MODES: GameMode[] = ['bot', '2p', 'bots', 'tournament', 'online'];
@@ -12,7 +13,7 @@ function legacy(mode: GameMode, two: boolean, tn: boolean, customOn: boolean, p:
   const botsM = mode === 'bots', p0 = mode === 'bot' ? p : null, coop = two && !tn;
   const cu = (two || mode === 'bot') && !tn;
   return {
-    rulesSwitch: cu, customRows: cu && customOn, botLevel: !two,
+    rulesSwitch: cu, customRows: cu && customOn, botLevel: !two, botPersonality: mode === 'bot',
     inputRows: mode !== 'bot' && !botsM && (!two || tn),
     nameRows: !(mode === 'bot' || botsM || tn || two), coopSlots: coop,
     profileChip: !(coop || botsM || !p0), nameField: !(coop || botsM || !!p0), secondInput: two,
@@ -135,5 +136,22 @@ describe('setupConflict', () => {
     expect(conflict('tournament', true, false)).toBe('shared');
     expect(conflict('tournament', true, true)).toBeNull();
     expect(conflict('bot', false, false)).toBeNull();
+  });
+});
+
+// #1724 T3: versus a bot the setup offers the personality, Random first; two humans and bot versus bot have no choice.
+describe('personality row', () => {
+  const base = { twoHumans: false, bracketMatch: false, customOn: false, profile: null } as const;
+  it('shows the personality row versus a bot only', () => {
+    expect((setupLayout({ ...base, mode: 'bot' }) as unknown as Record<string, unknown>).botPersonality, 'personality row missing').toBe(true);
+    for (const mode of ['bots', '2p', 'tournament', 'online'] as const) {
+      expect((setupLayout({ ...base, mode, twoHumans: mode === '2p' || mode === 'tournament' }) as unknown as Record<string, unknown>).botPersonality, mode).toBe(false);
+    }
+  });
+  it('lists Random, Classic and the five personalities, each with its name and one line about its style', () => {
+    const choices = (Model as Record<string, unknown>).personalityChoices as (() => unknown) | undefined;
+    expect(typeof choices, 'personality row missing').toBe('function');
+    const ids = ['random', 'classic', 'wall', 'smasher', 'lobber', 'trickster', 'sprinter'];
+    expect(choices!()).toEqual(ids.map(id => ({ value: id, label: `menu.setup.personality.${id}`, hint: `menu.setup.personality.${id}.hint` })));
   });
 });
