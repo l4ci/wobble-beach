@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { MatchEnding } from '@wobble/shared';
-import { memoryStore } from '../src/memory-store';
+import { REFERRAL_CODE_ALPHABET, type MatchEnding } from '@wobble/shared';
+import { memoryStore, type MemoryStoreOptions } from '../src/memory-store';
 import { memoryLedgerStore } from '../src/ledger';
 import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { DEFAULT_REFERRAL_CONFIG, loadReferralConfig } from '../src/config';
-import { REFERRAL_ALPHABET } from '../src/referral-store';
+import { codeUnexpired } from '../src/referral-store';
 import { result, ticket } from './referral-fixtures';
 import { referralPayoutContract } from './referral-payout-contract';
 import type { HeldSeats } from '../src/ending-counts';
@@ -17,7 +17,7 @@ import { DeletionPendingError } from '../src/deletion-store';
 // Invite friends (#1703) on the memory stores: binding at the first device link, the payout after the invitee's settlement.
 const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REFERRAL_CONFIG.games;
 
-async function rig(economy = { config: DEFAULT_REFERRAL_CONFIG, economyLive: true }, openEpoch = true) {
+async function rig(economy: MemoryStoreOptions = { referral: { config: DEFAULT_REFERRAL_CONFIG }, economyLive: true }, openEpoch = true) {
   let now = Date.UTC(2026, 10, 3), serial = 0;   // a Tuesday: no weekend factor
   const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, economy), auth = memoryAuthStore();
   if (openEpoch) await store.cutover.open(now - 10_000);
@@ -65,16 +65,25 @@ describe('referral config', () => {
   });
 });
 
+describe('1822 the referral TTL rule', () => {
+  it('keeps a code unexpired until exactly ttlDays after it was kept', () => {
+    const day = 86_400_000;
+    expect(codeUnexpired(1_000, 1_000, 7)).toBe(true);
+    expect(codeUnexpired(1_000, 1_000 + 7 * day - 1, 7)).toBe(true);
+    expect(codeUnexpired(1_000, 1_000 + 7 * day, 7)).toBe(false);
+  });
+});
+
 describe('referral codes and pending codes', () => {
   it('mints one stable 8-character code per account from the unambiguous alphabet', async () => {
     const r = await rig(), a = await r.account(), b = await r.account();
     const code = await r.store.referrals.code(a.accountId);
-    expect(code).toMatch(new RegExp(`^[${REFERRAL_ALPHABET}]{8}$`));
+    expect(code).toMatch(new RegExp(`^[${REFERRAL_CODE_ALPHABET}]{8}$`));
     expect(code).not.toMatch(/[0O1I]/);
     expect(await r.store.referrals.code(a.accountId)).toBe(code);
     expect(await r.store.referrals.code(b.accountId)).not.toBe(code);
-    expect(await r.store.referrals.ownerOf(code)).toBe(a.accountId);
-    expect(await r.store.referrals.ownerOf('ZZZZZZZZ')).toBeNull();
+    expect(await r.store.referrals.invitation(code, null, 0)).not.toBeNull();
+    expect(await r.store.referrals.invitation('ZZZZZZZZ', null, 0)).toBeNull();
   });
 
   it('keeps the first code for the TTL, then takes a later one; refuses unknown codes and linked devices', async () => {
@@ -95,7 +104,7 @@ describe('referral codes and pending codes', () => {
 
 describe('1806 the invitation of a code', () => {
   it('names the inviter by its board entry, null without one, with the configured gold', async () => {
-    const r = await rig({ config: { ...DEFAULT_REFERRAL_CONFIG, gold: 350 }, economyLive: true }), named = await r.account(), nameless = await r.account();
+    const r = await rig({ referral: { config: { ...DEFAULT_REFERRAL_CONFIG, gold: 350 } }, economyLive: true }), named = await r.account(), nameless = await r.account();
     const code = await r.store.referrals.code(named.accountId);
     expect(await r.store.referrals.invitation(code, null, r.now())).toEqual({ name: null, gold: 350 });
     await r.store.boardEntries.publish(named, await r.device(), { profileId: 'p1', name: 'Ines', country: 'DE', chosen: true });
@@ -103,7 +112,7 @@ describe('1806 the invitation of a code', () => {
     expect(await r.store.referrals.invitation(await r.store.referrals.code(nameless.accountId), null, r.now())).toEqual({ name: null, gold: 350 });
   });
   it('names no inviter whose entry is hidden or whose deletion is pending (the leaderboard rule); the code still asks', async () => {
-    const r = await rig({ config: { ...DEFAULT_REFERRAL_CONFIG, gold: 350 }, economyLive: true }), hidden = await r.account(), deleting = await r.account();
+    const r = await rig({ referral: { config: { ...DEFAULT_REFERRAL_CONFIG, gold: 350 } }, economyLive: true }), hidden = await r.account(), deleting = await r.account();
     r.store.deletions.bindAuth?.(r.auth.memoryDeletion!);
     const hd = await r.device(), dd = await r.device();
     await r.store.boardEntries.publish(hidden, hd, { profileId: 'p1', name: 'Hana', country: 'DE', chosen: true });
@@ -212,7 +221,7 @@ describe('payout after the invitee settlement', () => {
   });
 
   it.each([false, true])('keeps shadow rewards unpaid and pays once at the next match after the switch (open epoch: %s)', async openEpoch => {
-    const economy = { config: DEFAULT_REFERRAL_CONFIG, economyLive: false };
+    const economy = { referral: { config: DEFAULT_REFERRAL_CONFIG }, economyLive: false };
     const r = await rig(economy, openEpoch), { inviter, guest } = await r.invited(), invitee = await r.account();
     await r.link(invitee, guest);
     r.advance(1000);
@@ -363,7 +372,7 @@ describe('deletion of either side', () => {
     for (let i = 0; i < GAMES; i++) r.play(invitee);
     expect(await r.referralRows(invitee.accountId)).toEqual([]);
     expect(await r.store.referrals.list(inviter.accountId)).toEqual([]);
-    expect(await r.store.referrals.ownerOf(code)).toBeNull();
+    expect(await r.store.referrals.invitation(code, null, 0)).toBeNull();
   });
 });
 
@@ -384,6 +393,6 @@ describe('referral gold in the economy reports', () => {
 
 referralPayoutContract('memory', async () => {
   let clock = Date.UTC(2026, 10, 3);
-  const store = memoryStore(() => clock, memoryLedgerStore(), { config: DEFAULT_REFERRAL_CONFIG, economyLive: true });
+  const store = memoryStore(() => clock, memoryLedgerStore(), { referral: { config: DEFAULT_REFERRAL_CONFIG }, economyLive: true });
   return { store, auth: memoryAuthStore(), setClock: at => { clock = at; } };
 });

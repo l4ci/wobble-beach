@@ -35,14 +35,34 @@ export function configureChips(cfg: { afterPick: (el: HTMLElement) => void }): v
 /** The after-pick hook for controls that are not chips (the toggle switch). */
 export function runAfterPick(el: HTMLElement): void { afterPick(el); }
 
-export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[], value: unknown, onPick: (v: T) => void, locked?: boolean): void {
+/** Keep a rule pick in place while its owner synchronously rebuilds the controls (including the host in the online lobby). */
+export function preserveControlPosition(el: HTMLElement, button: HTMLButtonElement, pick: () => void): void {
+  const index = [...el.querySelectorAll('button')].indexOf(button);
+  const offsets: { node: HTMLElement; top: number; left: number }[] = [];
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    offsets.push({ node, top: node.scrollTop, left: node.scrollLeft });
+  }
+  pick();
+  const host = el.id ? document.getElementById(el.id) : el;
+  const replacement = host?.querySelectorAll('button')[index];
+  // Use the picked button rather than activeElement: Safari taps do not always focus buttons.
+  if (replacement && !replacement.disabled && !replacement.closest('[hidden], [inert]')) replacement.focus({ preventScroll: true });
+  // Rebuilding a long list can temporarily shrink its scroll range; focus restoration alone cannot undo that clamp.
+  for (const { node, top, left } of offsets) { node.scrollTop = top; node.scrollLeft = left; }
+}
+
+export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[], value: unknown, onPick: (v: T) => void, locked?: boolean, preservePosition = false): void {
   el.innerHTML = ''; el.classList.toggle('locked', !!locked);
   for (const o of options) {
     const b = document.createElement('button'); b.className = 'chip' + (o.value === value ? ' on' : '') + (o.cls ? ' ' + o.cls : '');
     renderChipLabel(b, o); if (o.color) b.style.background = o.color; if (o.img) b.style.backgroundImage = `url(${o.img})`; b.title = o.title || o.label;
     if (o.disabled) { disableChip(b, o); b.classList.add('off'); if (!o.tip) b.title += t('menu.chip.taken'); }
     // A locked row (the pause, a running bracket) keeps its chips focusable for reading but never picks: pointer-events:none stops only the mouse.
-    b.addEventListener('click', () => { if (locked) return; onPick(o.value); afterPick(el); });
+    b.addEventListener('click', () => {
+      if (locked) return;
+      const pick = (): void => { onPick(o.value); afterPick(el); };
+      if (preservePosition) preserveControlPosition(el, b, pick); else pick();
+    });
     el.appendChild(b);
   }
 }

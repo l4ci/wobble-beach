@@ -1,6 +1,7 @@
 // The setup fixture declares the Window test port used below.
 import type {} from '../../tools/ui-library/cases/screens';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
 
 // Dropdown (#1092): select-only combobox with a listbox popup. Keyboard, focus return, picks and the open list
 // staying inside a phone in landscape (about 360px high).
@@ -296,3 +297,42 @@ test('tournament-setup sets and device dropdowns pick with keys; add and remove 
   await frame.locator('#t-players .add').click();
   await expect(players).toHaveCount(3); await expect(frame.locator('#t-start')).toBeEnabled();
 });
+
+
+for (const [screen, id, state, root, chip, dropdown] of [
+  ['solo', 'setup-custom-rules', 'custom-rules', '#m-step2', '#cu-speedup', '#cu-jump'],
+  ['tournament', 'tournament-rules-popup', 'open', '#t-rules-pop', '#tcu-speedup', '#tcu-jump'],
+  ['online', 'online-lobby', 'custom-rules', '#m-online', '#ol-custom-13', '#ol-custom-14'],
+] as const) {
+  test(`${screen} custom rules keep scroll and focus after chip and dropdown picks`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openVerifiedFrame(page, id, state);
+    const scroll = () => page.locator(root).evaluate(el => {
+      const positions: number[] = [];
+      for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) positions.push(node.scrollTop);
+      // The tournament popup scrolls its body inside the root.
+      if (el.querySelector('.board-body')) positions.push(el.querySelector('.board-body')!.scrollTop);
+      return positions;
+    });
+    const button = page.locator(`${chip} button`).last();
+    await button.scrollIntoViewIfNeeded();
+    await button.focus();
+    const before = await scroll();
+    expect(Math.max(...before), 'rule list is scrolled far down').toBeGreaterThan(100);
+    await button.click();
+    expect(await scroll(), 'chip keeps every scroll offset').toEqual(before);
+    await expect(button).toBeFocused();
+    await expect(button).toHaveClass(/on/);
+
+    const select = page.locator(`${dropdown} [role=combobox]`);
+    await select.scrollIntoViewIfNeeded();
+    await select.focus();
+    await select.press('Enter');
+    await select.press('End');
+    const beforeDropdown = await scroll();
+    await select.press('Enter');
+    expect(await scroll(), 'dropdown keeps every scroll offset').toEqual(beforeDropdown);
+    await expect(select).toBeFocused();
+    await expect(select).toHaveAttribute('aria-expanded', 'false');
+  });
+}
