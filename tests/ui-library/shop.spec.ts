@@ -259,3 +259,31 @@ test.describe('wardrobe-sets (#1282)', () => {
     await expect(page.locator('#expectations [data-status="pass"]').first()).toBeVisible();
   });
 });
+
+// #1816: a set card is one item-sized card with one dressed wobble and its rarest part's border, in the shop and the wardrobe.
+for (const [id, gridId, cardSelector, regularClass] of [
+  ['shop-sets', 'shop-grid', '.shop-set[data-part="set:santa"]', 'shopitem'],
+  ['wardrobe-sets', 'inv-grid', '.inv-set[data-set="santa"]', 'inv-tile'],
+] as const) {
+  test(`${id}: one dressed wobble, item-sized card and rarest-part border (#1816)`, async ({ page }) => {
+    const frame = await open(page, id, '390x844');
+    const facts = await frame.locator(`#${gridId}`).evaluate((grid, { cardSelector, regularClass }) => {
+      const card = grid.querySelector<HTMLElement>(cardSelector)!;
+      const peer = document.createElement('div'); peer.className = regularClass;
+      peer.innerHTML = regularClass === 'shopitem' ? '<canvas class="ic"></canvas><span class="cosmetic-name"><b>Item</b></span><small>100 Gold</small>' : '<button class="inv-main"><canvas></canvas><span class="cosmetic-name"><b>Item</b></span></button>';
+      grid.insertBefore(peer, card);
+      const a = card.getBoundingClientRect(), b = peer.getBoundingClientRect();
+      const result = { canvas: card.querySelectorAll('canvas').length, width: a.width, height: a.height, regularWidth: b.width, regularHeight: b.height, rarity: card.dataset.rarity ?? null };
+      peer.remove(); return result;
+    }, { cardSelector, regularClass });
+    expect(facts.canvas).toBe(1);
+    expect(facts.width).toBeCloseTo(facts.regularWidth, 1);
+    expect(facts.height).toBeCloseTo(facts.regularHeight, 1);
+    expect(facts.rarity).toBe('pearl');
+    const card = frame.locator(`#${gridId} ${cardSelector}`).first();
+    await expect(card.locator('canvas[data-set-thumb]')).toHaveAttribute('data-set-thumb', 'santahat santabeard santaoutfit');
+    await expect(card).toContainText('Weihnachtsmütze:');
+    await expect(card).toContainText('Weißer Weihnachtsbart:');
+    await expect(card).toContainText('Weihnachtsmannanzug:');
+  });
+}
