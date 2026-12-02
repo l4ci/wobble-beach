@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLOR_NAMES, COLORS, playerTextColor } from '../../../src/data/colors';
+import { COLOR_NAMES, COLORS, playerTextColor, playerTextColorOnWhite } from '../../../src/data/colors';
 import { INK } from '../../../src/config/constants';
 import { contrast, type Rgb } from '../../support/contrast';
 
@@ -24,5 +24,23 @@ describe('playerTextColor (#1838)', () => {
     expect(playerTextColor('#f80')).toBe('#f80');
     expect(contrast(rgb(playerTextColor('#000')), ink)).toBeGreaterThanOrEqual(3);
     expect(playerTextColor('orange')).toBe('orange');
+  });
+});
+
+describe('playerTextColorOnWhite (#1851)', () => {
+  const white = rgb('#ffffff');
+  // Every palette colour against the white pill of the online status names.
+  it.each(COLOR_NAMES)('%s: name keeps at least 3:1 against white', name => {
+    expect(contrast(rgb(playerTextColorOnWhite(COLORS[name][0])), white)).toBeGreaterThanOrEqual(3);
+  });
+  it.each(COLOR_NAMES.filter(n => contrast(rgb(COLORS[n][0]), white) >= 3))('%s: an already readable colour stays unchanged', name => {
+    expect(playerTextColorOnWhite(COLORS[name][0])).toBe(COLORS[name][0]);
+  });
+  it('the light colours named in the issue get a darker shade', () => {
+    for (const name of ['Gelb', 'Weiß', 'Mint'] as const) expect(playerTextColorOnWhite(COLORS[name][0])).not.toBe(COLORS[name][0]);
+  });
+  it('short hex and non-hex inputs', () => {
+    expect(contrast(rgb(playerTextColorOnWhite('#fff')), white)).toBeGreaterThanOrEqual(3);
+    expect(playerTextColorOnWhite('orange')).toBe('orange');
   });
 });

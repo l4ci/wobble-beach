@@ -7,7 +7,7 @@ import { languageFromPath, langPath } from '../../i18n/registry';
 import { accessibleParticipantLabel, participantLabel, type Participant, type ParticipantLabel } from '../../profile/participant-label';
 import { visibleFeatures } from '../../profile/features';
 import { effSets, customOn, type RuleInputs } from '../../config/rules';
-import { COLORS } from '../../data/colors';
+import { COLORS, playerTextColorOnWhite } from '../../data/colors';
 import { ROOM_CODE_LENGTH } from '../../config/net';
 import { $, esc, replay } from '../dom';
 import { toast } from '../components/toast';
@@ -272,7 +272,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     set('os-title', m.title);
     set('os-detail', m.detail);
     set('os-code', m.code);
-    set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}" role="img" aria-label="${esc(p.spoken)}">${participantLabelHtml(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
+    set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${playerTextColorOnWhite(COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8')}" role="img" aria-label="${esc(p.spoken)}">${participantLabelHtml(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
     set('os-rules', m.rules.length ? rulePills(m.rules) : null, true);
     set('os-link', m.link);
     $('os-spinner').hidden = !m.spinning;
