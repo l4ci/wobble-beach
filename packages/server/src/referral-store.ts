@@ -70,6 +70,8 @@ export interface ReferralWiring {
   epochOpen(): boolean;
   collectionOf(accountId: string): AccountCollection | undefined;
   boardEntryOf(accountId: string): BoardEntry | null;
+  /** The read-side deletion fence (#1665): the account's deletion is pending. */
+  fenced(accountId: string): boolean;
 }
 
 /** Memory only: the steps the memory doc store runs inside its own synchronous writes. */
@@ -153,7 +155,9 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
         if (state === 'linked') return 'not-a-guest';
         if (state === 'guest' && live(pending.get(deviceId), at)) return 'kept';
       }
-      return { name: wiring.boardEntryOf(owner)?.name ?? null, gold: config.gold };
+      // The leaderboard's rule: no name for a hidden entry or an account whose deletion is pending.
+      const entry = wiring.fenced(owner) ? null : wiring.boardEntryOf(owner);
+      return { name: entry && !entry.hidden ? entry.name : null, gold: config.gold };
     },
     async setPending(deviceId, code, at) {
       const state = wiring.deviceState(deviceId);

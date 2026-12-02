@@ -13,6 +13,7 @@ import { initializeDeletionJournal } from '../src/deletion-journal';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from '../src/config';
 import { profileBody } from './quest-fixtures';
+import { DeletionPendingError } from '../src/deletion-store';
 import { result, ticket } from './referral-fixtures';
 
 // Invite friends (#1703) over HTTP: the guest device's pending code, the inviter's list and the seen mark.
@@ -65,7 +66,7 @@ async function fixture(config: ReferralConfig = DEFAULT_REFERRAL_CONFIG) {
     const reply = await read(who.headers); expect(reply.statusCode).toBe(200);
     return { ...who, code: reply.json().code as string };
   };
-  return { app, store, login, link, publish, pending, read, invitation, seen, play, remove, inviter, advance: (ms: number) => { now += ms; }, now: () => now };
+  return { app, store, auth, login, link, publish, pending, read, invitation, seen, play, remove, inviter, advance: (ms: number) => { now += ms; }, now: () => now };
 }
 
 describe('1703 PUT /v4/referral/pending', () => {
@@ -190,5 +191,21 @@ describe('1806 GET /v4/referral/invitation/:code', () => {
     f.advance(30 * DAY);
     const expired = await f.invitation(a.code, 'guest');
     expect(expired.statusCode).toBe(200); expect(expired.json()).toEqual(ask);
+  });
+  it('names no inviter who hid the entry or whose deletion is pending, and still asks with the gold', async () => {
+    const f = await fixture({ ...DEFAULT_REFERRAL_CONFIG, gold: 350 }), a = await f.inviter();
+    const hide = await f.app.inject({ method: 'PUT', url: '/account/board-entry/hidden', headers: a.headers, payload: { hidden: true } });
+    expect(hide.statusCode).toBe(200);
+    const hidden = await f.invitation(a.code);
+    expect(hidden.statusCode).toBe(200); expect(hidden.json()).toEqual({ name: null, gold: 350 });
+    const d = await f.login('dora@example.com', 'dora-device');
+    await f.link(d); expect((await f.publish(d, 'Dora')).statusCode).toBe(200);
+    const code = (await f.read(d.headers)).json().code as string;
+    expect((await f.invitation(code)).json()).toEqual({ name: 'Dora', gold: 350 });
+    expect(await f.auth.issueDeletion('delete-dora', d.proof, f.now() + DAY)).not.toBeNull();
+    const halted = f.store.deletions.delete(d.proof, 'delete-dora', { read: async () => [], append: async () => {} }, { beforePurge: async () => { throw new Error('halt after fence'); } });
+    await expect(halted).rejects.toBeInstanceOf(DeletionPendingError);
+    const deleting = await f.invitation(code);
+    expect(deleting.statusCode).toBe(200); expect(deleting.json()).toEqual({ name: null, gold: 350 });
   });
 });

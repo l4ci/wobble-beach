@@ -121,6 +121,19 @@ describe('1806 the invitation of a code on PostgreSQL', () => {
     expect(await r.store.referrals.invitation(code, guest, r.now())).toEqual(ask);
     expect(await r.store.referrals.invitation('ZZZZZZZZ', linked, r.now())).toBeNull();
   });
+  it('names no inviter whose entry is hidden or whose deletion is pending (the leaderboard rule); the code still asks', async () => {
+    const r = await rig(), hidden = await r.account(), deleting = await r.account(), book = pgReferralStore(pool, { ...DEFAULT_REFERRAL_CONFIG, gold: 350 });
+    const hd = await r.device(), dd = await r.device();
+    await r.store.boardEntries.publish(hidden, hd, { profileId: 'p1', name: 'Hana', country: 'DE', chosen: true });
+    await r.store.boardEntries.publish(deleting, dd, { profileId: 'p1', name: 'Dora', country: 'DE', chosen: true });
+    const hiddenCode = await r.store.referrals.code(hidden.accountId), deletingCode = await r.store.referrals.code(deleting.accountId);
+    expect(await book.invitation(hiddenCode, null, r.now())).toEqual({ name: 'Hana', gold: 350 });
+    expect(await book.invitation(deletingCode, null, r.now())).toEqual({ name: 'Dora', gold: 350 });
+    await r.store.boardEntries.setHidden(hidden, hd, true);
+    expect(await book.invitation(hiddenCode, null, r.now())).toEqual({ name: null, gold: 350 });
+    await pool.query('INSERT INTO pending_account_deletions(account_id,device_hashes) VALUES($1,$2)', [deleting.accountId, []]);
+    expect(await book.invitation(deletingCode, null, r.now())).toEqual({ name: null, gold: 350 });
+  });
 });
 
 describe('1703 binding in the linking transaction on PostgreSQL', () => {
