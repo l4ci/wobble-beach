@@ -223,6 +223,11 @@ describe('device play history (#1104)', () => {
       playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0 },
     });
   });
+  it('loads a save from before the career counter with every count kept and career at 0 (#1839)', () => {
+    const old = { playCounts: { bot: 9, online: 4, '2p': 1, tournament: 3, bots: 2, event: 5 }, lastPlayedMode: 'bot' };
+    expect(dec(old)).toMatchObject({ lastPlayedMode: 'bot', playCounts: { bot: 9, online: 4, '2p': 1, tournament: 3, bots: 2, event: 5, career: 0 } });
+    expect(dec({ playCounts: { ...old.playCounts, career: 6 }, lastPlayedMode: 'career' })).toMatchObject({ lastPlayedMode: 'career', playCounts: { bot: 9, career: 6 } });
+  });
   it('validates each count and the last played mode independently', () => {
     expect(dec({ playCounts: { bot: 3, online: -1, '2p': 1.5, tournament: '4', bots: 2, event: 7, surprise: 99 }, lastPlayedMode: 'event' })).toMatchObject({
       lastPlayedMode: 'event', playCounts: { bot: 3, online: 0, '2p': 0, tournament: 0, bots: 2, event: 7 },

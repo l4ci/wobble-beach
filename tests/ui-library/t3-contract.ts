@@ -13,6 +13,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'home-history-empty': ['history-empty'],
   'home-history-full': ['history-full'],
   'home-history-locked': ['history-locked'],
+  'home-history-career': ['history-career'],
   'home-profile': ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'purist-label-hidden'],
   'home-event': ['event-chip'],
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge

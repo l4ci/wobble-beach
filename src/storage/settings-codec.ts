@@ -23,7 +23,7 @@ export function defaultSettings(): Settings {
     muted: false, volume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
-    playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0 },
+    playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 },
     lastPlayedMode: null,
     playerNames: ['', ''],
     tourFormat: 'single',

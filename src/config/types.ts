@@ -20,7 +20,8 @@ export type PointSoundStyle = 'whistle' | 'bell' | 'bubup';
 export const POINT_SOUND_STYLES: readonly PointSoundStyle[] = ['whistle', 'bell', 'bubup'];
 
 /** Count ties use this order; Bot and Online are also the empty-history fallbacks. */
-export const PLAY_HISTORY_MODES = ['bot', 'online', '2p', 'tournament', 'bots', 'event'] as const;
+/** Appended modes keep old saves valid: the codec reads a missing counter as 0 (`career`, #1839). */
+export const PLAY_HISTORY_MODES = ['bot', 'online', '2p', 'tournament', 'bots', 'event', 'career'] as const;
 export type PlayHistoryMode = typeof PLAY_HISTORY_MODES[number];
 
 export interface Settings {
