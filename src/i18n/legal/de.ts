@@ -124,6 +124,8 @@ In den Profileinstellungen kannst du dich in der Rangliste verbergen. Dann ersch
 
 Die Rangliste führt nur Konten, deren letztes gewertetes Online-Duell höchstens 30 Tage zurückliegt; das gilt auch für ein Duell, das die Wertung nicht geändert hat. Liegt es länger zurück, erscheint dein Eintrag nicht und zählt nicht für die Ränge anderer. Deine Wertung bleibt erhalten, und nach dem nächsten gewerteten Duell stehst du wieder in der Rangliste. Dafür nutzt der Server die Zeitpunkte deiner gewerteten Duelle.
 
+Neben der weltweiten Rangliste gibt es Ranglisten für Kontinente und Länder. Der Server ordnet dich über die Flagge deines Eintrags einem Land und einem Kontinent zu; ohne Flagge gehörst du zu keiner Region. Eine Länder- oder Kontinentrangliste siehst du nur für deine eigene Region und nur, solange dort mehr als 25 Konten nach den Regeln oben in der Rangliste stehen. Spieler deiner Region sehen dort deinen Rang in der Region und dieselben Angaben wie in der weltweiten Rangliste. Verborgene und inaktive Konten erscheinen auch dort nicht.
+
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
 ## 8. Geteilte Wiederholungen

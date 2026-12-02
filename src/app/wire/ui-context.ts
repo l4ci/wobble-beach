@@ -102,6 +102,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     leaderboard: {
       view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts),
       open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
+      scope: () => h.account.leaderboard.scope(), select: scope => h.account.leaderboard.select(scope),
     },
     rating: h.account.rating,
     referrals: { view: () => h.account.referralUi.view(), refresh: () => h.account.referralUi.refresh() },

@@ -26,7 +26,7 @@ const SESSION: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: '
 const P1 = { id: 'p1', name: 'Ada', country: 'DE' } as Profile, P2 = { id: 'p2', name: 'Bo', country: 'DE' } as Profile;
 const ENTRY = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false };
 const ROW = { rank: 1, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true };
-const BOARD = { top: [ROW], me: { state: 'listed', row: ROW }, asOf: 1000, activeDays: 30 };
+const BOARD = { top: [ROW], me: { state: 'listed', row: ROW }, asOf: 1000, activeDays: 30, regional: [] };
 const OPEN = { status: 'open', verdict: { status: 'pending' } };
 const NOT_JSON = Symbol('not json');
 

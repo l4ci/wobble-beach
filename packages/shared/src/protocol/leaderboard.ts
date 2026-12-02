@@ -1,4 +1,4 @@
-import { BOARD_NAME_MAX, isBoardCountry } from './board';
+import { BOARD_CONTINENTS, BOARD_NAME_MAX, isBoardCountry } from './board';
 import { bool, int, list, lit, obj, str, tagged, type Check } from './check';
 
 /** Rows `GET /leaderboard` lists at most (#1333). */
@@ -37,14 +37,30 @@ export type LeaderboardMe =
   | { state: 'inactive'; rating: number; games: number; provisional: boolean; hidden: boolean }
   | { state: 'unrated' };
 
+/**
+ * A regional board (#1699): the caller's own continent or country, built by the global rules (active, not hidden, published)
+ * from the accounts of that region only, with ranks inside the region. `region` is a `BOARD_CONTINENTS` id or a board country.
+ */
+export interface LeaderboardRegion {
+  scope: 'continent' | 'country';
+  region: string;
+  top: LeaderboardRow[];
+  me: LeaderboardMe;
+}
+
 export interface LeaderboardReply {
-  /** At most `LEADERBOARD_TOP` rows, sorted by rank; ties by games desc, then by entry update time. */
+  /** The global board: at most `LEADERBOARD_TOP` rows, sorted by rank; ties by games desc, then by entry update time. */
   top: LeaderboardRow[];
   me: LeaderboardMe;
   /** Epoch ms of the snapshot both `top` and `me` were built from. */
   asOf: number;
   /** The activity window in days (#1699): only accounts with a ranked duel inside it are listed and ranked. */
   activeDays: number;
+  /**
+   * The regional boards the caller sees (#1699), continent before country: only its own regions, and only while a region has
+   * more active listed accounts than its threshold. The server decides; the client counts nothing. Empty: Global only.
+   */
+  regional: LeaderboardRegion[];
 }
 
 // The client puts `rank` and `rating` into innerHTML on the strength of this guard (#1334): every number is a finite integer.
@@ -59,4 +75,11 @@ export const isLeaderboardMe: Check<LeaderboardMe> = tagged<LeaderboardMe, 'stat
   inactive: obj<Extract<LeaderboardMe, { state: 'inactive' }>>({ state: lit('inactive'), ...standing, hidden: bool }),
   unrated: obj<{ state: 'unrated' }>({ state: lit('unrated') }),
 });
-export const isLeaderboardReply: Check<LeaderboardReply> = obj<LeaderboardReply>({ top: list(isLeaderboardRow, LEADERBOARD_TOP), me: isLeaderboardMe, asOf: int(0), activeDays: int(1) });
+const isRegion: Check<string> = (v): v is string => (BOARD_CONTINENTS as readonly unknown[]).includes(v) || (isBoardCountry(v) && v !== 'XX');
+const isLeaderboardRegion: Check<LeaderboardRegion> = (v): v is LeaderboardRegion =>
+  obj<LeaderboardRegion>({ scope: lit('continent', 'country'), region: isRegion, top: list(isLeaderboardRow, LEADERBOARD_TOP), me: isLeaderboardMe })(v)
+  // A continent board names a continent, a country board a country.
+  && (v.scope === 'continent') === (BOARD_CONTINENTS as readonly string[]).includes(v.region);
+export const isLeaderboardReply: Check<LeaderboardReply> = obj<LeaderboardReply>({
+  top: list(isLeaderboardRow, LEADERBOARD_TOP), me: isLeaderboardMe, asOf: int(0), activeDays: int(1), regional: list(isLeaderboardRegion, 2),
+});

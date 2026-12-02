@@ -1,4 +1,4 @@
-import { LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, type BoardEntry, type LeaderboardMe, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared';
+import { BOARD_CONTINENT, LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, type BoardEntry, type LeaderboardMe, type LeaderboardRegion, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { DEFAULT_LEADERBOARD_CONFIG, type LeaderboardConfig } from './config';
 import type { Rating } from './rating';
@@ -26,9 +26,10 @@ export interface LeaderboardStore {
 export interface Listed { id: string; rating: number; games: number; at: number; name: string; country: string; lastRankedAt: number }
 /**
  * The caller's own state: its rating, its hide-me flag, its last ranked duel (null without one) and its listing when it qualifies
- * (rating, published entry, not hidden). Neither read applies the activity window: that needs the time of the ranking.
+ * (rating, published entry, not hidden), and its entry's country (null without one), hidden or not: it picks the regional boards
+ * (#1699). Neither read applies the activity window: that needs the time of the ranking.
  */
-export interface Own { rating: Rating | null; hidden: boolean; listed: Listed | null; lastRankedAt: number | null }
+export interface Own { rating: Rating | null; hidden: boolean; listed: Listed | null; lastRankedAt: number | null; country: string | null }
 
 /**
  * How long one ranking serves every caller: a settled match shows within it, as does a hidden or deleted account (#1411). Plus the
@@ -47,11 +48,9 @@ const provisional = (games: number): boolean => games < RATING_PROVISIONAL_GAMES
 const wireRow = (l: Listed, rank: number, you: boolean): LeaderboardRow =>
   ({ rank, name: l.name, country: l.country, rating: l.rating, games: l.games, provisional: provisional(l.games), you });
 
-/** The reply for `callerId` from the ranked list (sorted by `boardOrder`) with the caller's own live listing put in its place. */
-export function boardReply(ranked: readonly Listed[], callerId: string, own: Own, asOf: number, activeDays: number): LeaderboardReply {
-  const board = ranked.filter(l => l.id !== callerId);
-  const inactive = own.lastRankedAt !== null && !isActive(own.lastRankedAt, asOf, activeDays);
-  const listed = inactive ? null : own.listed;
+/** A board from `ranked` (sorted by `boardOrder`, the caller left out) with the caller's live listing put in its place. */
+function placed(ranked: readonly Listed[], callerId: string, listed: Listed | null): { top: LeaderboardRow[]; mine: LeaderboardRow | null } {
+  const board = [...ranked];
   if (listed) {
     const at = board.findIndex(l => boardOrder(listed, l) < 0);
     board.splice(at < 0 ? board.length : at, 0, listed);
@@ -68,8 +67,20 @@ export function boardReply(ranked: readonly Listed[], callerId: string, own: Own
     }
     if (i >= LEADERBOARD_TOP && (mine || !listed)) break;
   }
+  return { top, mine };
+}
+
+/**
+ * The reply for `callerId` from the ranked list (sorted by `boardOrder`) with the caller's own live listing put in its place.
+ * Regional boards (#1699): the caller's own continent and country (from its entry, hidden or inactive too), each only while the
+ * region has more active listed accounts than its threshold, the caller's live listing included. `XX` has neither.
+ */
+export function boardReply(ranked: readonly Listed[], callerId: string, own: Own, asOf: number, config: LeaderboardConfig): LeaderboardReply {
+  const others = ranked.filter(l => l.id !== callerId);
+  const inactive = own.lastRankedAt !== null && !isActive(own.lastRankedAt, asOf, config.activeDays);
+  const listed = inactive ? null : own.listed;
   const standing = own.rating && { rating: own.rating.rating, games: own.rating.games, provisional: provisional(own.rating.games) };
-  const me: LeaderboardMe = mine ? { state: 'listed', row: mine }
+  const meOf = (mine: LeaderboardRow | null): LeaderboardMe => mine ? { state: 'listed', row: mine }
     : !standing ? { state: 'unrated' }
     // Inactive wins over hidden and no entry (#1699): it is why the account would not be listed even after fixing those.
     : inactive ? { state: 'inactive', ...standing, hidden: own.hidden }
@@ -77,7 +88,22 @@ export function boardReply(ranked: readonly Listed[], callerId: string, own: Own
     : own.hidden ? { state: 'hidden', ...standing }
     // Rated, not hidden and not listed: no published entry.
     : { state: 'no-entry', ...standing };
-  return { top, me, asOf, activeDays };
+  const global = placed(others, callerId, listed);
+  const country = own.country !== null && own.country !== 'XX' ? own.country : null;
+  const continent = country === null ? null : BOARD_CONTINENT[country] ?? null;
+  const scopes = [
+    { scope: 'continent' as const, region: continent, threshold: config.continentThreshold, of: (l: Listed) => BOARD_CONTINENT[l.country] === continent },
+    { scope: 'country' as const, region: country, threshold: config.countryThreshold, of: (l: Listed) => l.country === country },
+  ];
+  const regional: LeaderboardRegion[] = [];
+  for (const { scope, region, threshold, of } of scopes) {
+    if (region === null) continue;
+    const members = others.filter(of), mineHere = listed && of(listed) ? listed : null;
+    if (members.length + (mineHere ? 1 : 0) <= threshold) continue;
+    const board = placed(members, callerId, mineHere);
+    regional.push({ scope, region, top: board.top, me: meOf(board.mine) });
+  }
+  return { top: global.top, me: meOf(global.mine), asOf, activeDays: config.activeDays, regional };
 }
 
 /**
@@ -86,11 +112,11 @@ export function boardReply(ranked: readonly Listed[], callerId: string, own: Own
  * clock every account read already uses. `ttlMs` 0 ranks on every read. `asOf` is the time the ranking was taken, and activity is
  * measured at it (#1699).
  */
-export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_CACHE_MS, { activeDays }: LeaderboardConfig = DEFAULT_LEADERBOARD_CONFIG) {
+export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_CACHE_MS, config: LeaderboardConfig = DEFAULT_LEADERBOARD_CONFIG) {
   let cached: { at: number; ranked: Promise<Listed[]> } | null = null;
   const ranking = (now: number) => {
     if (cached && now >= cached.at && now - cached.at < ttlMs) return cached;
-    const entry = { at: now, ranked: store.listed().then(all => all.filter(l => isActive(l.lastRankedAt, now, activeDays)).sort(boardOrder)) };
+    const entry = { at: now, ranked: store.listed().then(all => all.filter(l => isActive(l.lastRankedAt, now, config.activeDays)).sort(boardOrder)) };
     entry.ranked.catch(() => { if (cached === entry) cached = null; });
     return (cached = entry);
   };
@@ -99,7 +125,7 @@ export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_C
       // The caller's own read comes first: it is the session and device check, so a refused caller never starts a ranking.
       const own = await store.own(proof, device);
       const { at, ranked } = ranking(proof.now());
-      return boardReply(await ranked, proof.accountId, own, at, activeDays);
+      return boardReply(await ranked, proof.accountId, own, at, config);
     },
   };
 }
@@ -132,7 +158,7 @@ export function memoryLeaderboardStore(authorize: (proof: AccountProof, device: 
       if (pending) await pending;
       authorize(proof, device);
       const id = proof.accountId, r = rated().get(id), entry = entries().get(id);
-      return { rating: r ? { rating: r.rating, games: r.games } : null, hidden: entry?.entry.hidden ?? false, listed: listing(id, r, entry), lastRankedAt: r?.lastRankedAt ?? null };
+      return { rating: r ? { rating: r.rating, games: r.games } : null, hidden: entry?.entry.hidden ?? false, listed: listing(id, r, entry), lastRankedAt: r?.lastRankedAt ?? null, country: entry?.entry.country ?? null };
     },
   };
 }

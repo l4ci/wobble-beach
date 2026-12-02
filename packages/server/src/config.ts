@@ -211,16 +211,25 @@ export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>
 
 /**
  * The ranked board (#1699): `activeDays` (`LEADERBOARD_ACTIVE_DAYS`) is how long ago the last ranked duel may be for an account to
- * be listed and ranked. The privacy pages name the default of 30; another value needs a text edit there.
+ * be listed and ranked. The privacy pages name the default of 30; another value needs a text edit there. A regional board shows
+ * while its region has more active listed accounts than its threshold: `countryThreshold` (`LEADERBOARD_COUNTRY_THRESHOLD`) and
+ * `continentThreshold` (`LEADERBOARD_CONTINENT_THRESHOLD`), separate values (ruling 4), 0 allowed (a board from the first account). The privacy pages name 25.
  */
-export interface LeaderboardConfig { activeDays: number }
-export const DEFAULT_LEADERBOARD_CONFIG: LeaderboardConfig = { activeDays: 30 };
+export interface LeaderboardConfig { activeDays: number; countryThreshold: number; continentThreshold: number }
+export const DEFAULT_LEADERBOARD_CONFIG: LeaderboardConfig = { activeDays: 30, countryThreshold: 25, continentThreshold: 25 };
+const LEADERBOARD_ENV_NAMES: Record<keyof LeaderboardConfig, string> = {
+  activeDays: 'LEADERBOARD_ACTIVE_DAYS', countryThreshold: 'LEADERBOARD_COUNTRY_THRESHOLD', continentThreshold: 'LEADERBOARD_CONTINENT_THRESHOLD',
+};
 export function loadLeaderboardConfig(env: Readonly<Record<string, string | undefined>>): LeaderboardConfig {
-  const raw = env.LEADERBOARD_ACTIVE_DAYS;
-  if (raw === undefined || raw === '') return { ...DEFAULT_LEADERBOARD_CONFIG };
-  const n = Number(raw);
-  if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) throw new Error(`LEADERBOARD_ACTIVE_DAYS must be a positive integer, got "${raw}"`);
-  return { activeDays: n };
+  const out = { ...DEFAULT_LEADERBOARD_CONFIG };
+  for (const k of Object.keys(LEADERBOARD_ENV_NAMES) as (keyof LeaderboardConfig)[]) {
+    const name = LEADERBOARD_ENV_NAMES[k], raw = env[name];
+    if (raw === undefined || raw === '') continue;
+    const n = Number(raw), min = k === 'activeDays' ? 1 : 0;
+    if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(n) || n < min) throw new Error(`${name} must be ${min ? 'a positive' : 'a non-negative'} integer, got "${raw}"`);
+    out[k] = n;
+  }
+  return out;
 }
 
 /**

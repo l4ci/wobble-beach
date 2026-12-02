@@ -4,7 +4,7 @@ import { liveAccount } from './pg-read-fence';
 import type { LeaderboardStore, Listed } from './leaderboard';
 
 interface Row { account_id: string; rating: number; games: number; at: string | number; name: string; country: string; last_ranked_at: string | number }
-interface OwnRow { rating: number | null; games: number | null; hidden: boolean | null; last_ranked_at: string | null; listed: Row | null }
+interface OwnRow { rating: number | null; games: number | null; hidden: boolean | null; country: string | null; last_ranked_at: string | null; listed: Row | null }
 
 /**
  * The last ranked duel of the `ratings` row `r` (#1699): its last rated one (`updated_at`) or a later held one, which writes only
@@ -18,9 +18,9 @@ FROM ratings r JOIN board_entries e ON e.account_id = r.account_id
 WHERE e.name IS NOT NULL AND NOT e.hidden
   AND ${liveAccount('r.account_id')}`;
 
-/** The caller's rating and entry, and its listing under the same conditions as `LISTED` (one row, nulls when it has none). */
+/** The caller's rating and entry (its country hidden or not), and its listing under the same conditions as `LISTED` (one row, nulls when it has none). */
 const OWN = `
-SELECT r.rating, r.games, e.hidden, ${LAST_RANKED} AS last_ranked_at,
+SELECT r.rating, r.games, e.hidden, e.country, ${LAST_RANKED} AS last_ranked_at,
   (SELECT row_to_json(l) FROM (${LISTED} AND r.account_id = a.id) l) AS listed
 FROM (SELECT $1::uuid AS id) a LEFT JOIN ratings r ON r.account_id = a.id LEFT JOIN board_entries e ON e.account_id = a.id`;
 
@@ -40,7 +40,7 @@ export function pgLeaderboardStore(pool: pg.Pool): LeaderboardStore {
     own(proof, device) {
       return withAccountTransaction(pool, proof, device, async client => {
         const me = (await client.query<OwnRow>(OWN, [proof.accountId])).rows[0]!;
-        return { rating: me.rating === null ? null : { rating: me.rating, games: me.games! }, hidden: me.hidden ?? false, listed: me.listed && listed(me.listed), lastRankedAt: me.rating === null ? null : Number(me.last_ranked_at) };
+        return { rating: me.rating === null ? null : { rating: me.rating, games: me.games! }, hidden: me.hidden ?? false, listed: me.listed && listed(me.listed), lastRankedAt: me.rating === null ? null : Number(me.last_ranked_at), country: me.country };
       }, 'share');
     },
   };

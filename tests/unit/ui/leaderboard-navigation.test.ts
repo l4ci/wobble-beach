@@ -30,7 +30,7 @@ function leaderboard(enabled: boolean | null) {
   const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
   const open = vi.fn(), back = vi.fn();
   const ctx = {
-    router: { show }, leaderboard: { view: () => ({ status: 'signin', reply: null }), refresh: vi.fn(async () => {}), open, close: vi.fn() },
+    router: { show }, leaderboard: { view: () => ({ status: 'signin', reply: null }), refresh: vi.fn(async () => {}), open, close: vi.fn(), scope: () => 'global', select: vi.fn() },
     ...(enabled === null ? {} : { account: { view: { enabled } } }),
   } as unknown as LeaderboardPorts;
   const handle = mountLeaderboard(dom.root, ctx, back);
