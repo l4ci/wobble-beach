@@ -1,26 +1,28 @@
+import { mountHelpTip } from './help-tip';
+import { tabRow } from './tab-row';
 import { dropdown, type DropdownOption } from './dropdown';
 import { chips, type ChipOption } from './chips';
 import { ruleLabel } from './rule-icons';
 import { modifierKeys } from '../text-keys';
 import { icon } from './icon';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { CUSTOM_CHOICES as CC, type CustomRules } from '../../config/rules';
+import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type CustomRules } from '../../config/rules';
 import { DEUCE_MARGIN } from '../../config/constants';
 import { t, type TextKey } from '../../i18n';
 import { $, esc } from '../dom';
 
 /**
- * The fifteen Custom rule controls (#1667): one implementation for the solo match setup and the tournament rules popup.
+ * The fifteen Custom rule controls (#1667): one implementation for solo setup, tournament rules and the online lobby.
  * Each screen places the rows with `customRuleRowsHtml(prefix)` and fills them with `renderCustomRuleControls`; the prefix
  * keeps the ids apart while both screens sit in #cardwrap (solo `cu-`, tournament popup `tcu-`). Row `r-<prefix><key>`,
  * label `l-<prefix><key>`, control host `<prefix><key>`.
  */
-const RULE_ROWS: readonly (readonly [key: string, label: TextKey])[] = [
-  ['speed', 'menu.setup.speed'], ['sets', 'menu.setup.sets'], ['points', 'menu.setup.points'], ['deuce', 'menu.setup.lead'],
-  ['grav', 'menu.setup.gravity'], ['ball', 'menu.setup.ballSize'], ['touch', 'menu.setup.touches'],
-  ['net', 'menu.setup.net'], ['bounce', 'menu.setup.bounce'], ['wobble', 'menu.setup.wobble'],
-  ['golden', 'menu.setup.golden'], ['time', 'menu.setup.time'], ['catchup', 'menu.setup.catchup'],
-  ['speedup', 'menu.setup.speedup'], ['jump', 'menu.setup.jump'],
+const RULE_ROWS: readonly (readonly [key: string, label: TextKey, help: TextKey])[] = [
+  ['speed', 'menu.setup.speed', 'menu.setup.help.speed'], ['sets', 'menu.setup.sets', 'menu.setup.help.sets'], ['points', 'menu.setup.points', 'menu.setup.help.points'], ['deuce', 'menu.setup.lead', 'menu.setup.help.deuce'],
+  ['grav', 'menu.setup.gravity', 'menu.setup.help.grav'], ['ball', 'menu.setup.ballSize', 'menu.setup.help.ball'], ['touch', 'menu.setup.touches', 'menu.setup.help.touch'],
+  ['net', 'menu.setup.net', 'menu.setup.help.net'], ['bounce', 'menu.setup.bounce', 'menu.setup.help.bounce'], ['wobble', 'menu.setup.wobble', 'menu.setup.help.wobble'],
+  ['golden', 'menu.setup.golden', 'menu.setup.help.golden'], ['time', 'menu.setup.time', 'menu.setup.help.time'], ['catchup', 'menu.setup.catchup', 'menu.setup.help.catchup'],
+  ['speedup', 'menu.setup.speedup', 'menu.setup.help.speedup'], ['jump', 'menu.setup.jump', 'menu.setup.help.jump'],
 ];
 /** The two-option rows, drawn as chips; every other row is a dropdown. */
 const CHIP_ROWS: readonly string[] = ['deuce', 'golden', 'catchup', 'speedup'];
@@ -41,9 +43,46 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
   });
 };
 
-/** The fifteen rows (class `row cu`), empty; the two-option rows are chips, the others dropdowns. */
+/** Groups follow the common settings first; keys map to the unchanged persisted CustomRules fields. */
+const GROUPS = {
+  basic: ['speed', 'sets', 'points', 'deuce', 'touch'],
+  environment: ['grav', 'ball', 'net', 'bounce', 'wobble', 'jump'],
+  special: ['golden', 'time', 'catchup', 'speedup'],
+} as const;
+type RuleTab = keyof typeof GROUPS;
+const FIELDS: Record<string, keyof CustomRules> = { grav: 'gravity', touch: 'touches', wobble: 'blob' };
+const activeTabs = new WeakMap<HTMLElement, RuleTab>();
+
+/** Stable rows, tips and tab panels: redraws after a pick retain the selected tab and help-button focus. */
 export function customRuleRowsHtml(prefix: string, separator = '\n      '): string {
-  return RULE_ROWS.map(([key]) => `<div class="row cu" id="r-${prefix}${key}"><span class="rl" id="l-${prefix}${key}"></span><span class="${CHIP_ROWS.includes(key) ? 'chips' : 'ddhost'}" id="${prefix}${key}"></span></div>`).join(separator);
+  const row = (key: string) => `<div class="row cu tipped" id="r-${prefix}${key}"><span class="rule-label"><span class="rl" id="l-${prefix}${key}"></span><span id="h-${prefix}${key}"></span></span><span class="${CHIP_ROWS.includes(key) ? 'chips' : 'ddhost'}" id="${prefix}${key}"></span></div>`;
+  return `<div class="custom-rule-controls" id="rules-${prefix}"><div id="tabs-${prefix}"></div>${(Object.keys(GROUPS) as RuleTab[]).map(group => `<div role="tabpanel" id="panel-${prefix}${group}" aria-labelledby="tab-${prefix}${group}"${group === 'basic' ? '' : ' hidden'}>${GROUPS[group].map(row).join(separator)}</div>`).join(separator)}</div>`;
+}
+
+function renderTabs(prefix: string, rules: CustomRules): void {
+  const host = $(`tabs-${prefix}`);
+  const groups = Object.keys(GROUPS) as RuleTab[];
+  if (!activeTabs.has(host)) host.addEventListener('keydown', e => {
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) e.stopPropagation();
+  });
+  const select = (group: RuleTab): void => {
+    activeTabs.set(host, group);
+    tabRow(host, groups.map(id => ({ id, label: t(`menu.setup.tab.${id}`), elId: `tab-${prefix}${id}`, controls: `panel-${prefix}${id}` })), group, id => select(id as RuleTab));
+    host.setAttribute('aria-label', t('menu.setup.rules'));
+    host.setAttribute('data-pad-tabs', '');
+    for (const id of groups) {
+      $(`panel-${prefix}${id}`).hidden = group !== id;
+      const changed = GROUPS[id].some(key => {
+        const field = FIELDS[key] ?? key as keyof CustomRules;
+        return rules[field] !== CUSTOM_DEFAULT[field];
+      });
+      for (const button of host.querySelectorAll<HTMLElement>(`[data-tab="${id}"]`)) {
+        button.setAttribute('data-changed', String(changed));
+        button.setAttribute('aria-label', t(`menu.setup.tab.${id}`) + (changed ? `, ${t('menu.tsetup.ruleChanged')}` : ''));
+      }
+    }
+  };
+  select(activeTabs.get(host) ?? 'basic');
 }
 
 /**
@@ -52,7 +91,12 @@ export function customRuleRowsHtml(prefix: string, separator = '\n      '): stri
  * never writes (the pause, a running bracket's copy).
  */
 export function renderCustomRuleControls(prefix: string, rules: CustomRules, locked: boolean): void {
-  for (const [key, label] of RULE_ROWS) $(`l-${prefix}${key}`).innerHTML = esc(t(label)) + (locked ? LOCK_MARK : '');
+  renderTabs(prefix, rules);
+  for (const [key, label, help] of RULE_ROWS) {
+    $(`l-${prefix}${key}`).innerHTML = esc(t(label)) + (locked ? LOCK_MARK : '');
+    const host = $(`h-${prefix}${key}`);
+    if (!host.firstElementChild) mountHelpTip(host, { label, text: help });
+  }
   const ruleDropdown = (key: string, options: readonly DropdownOption<number>[], value: number, pick: (v: number) => void): void => {
     dropdown($(prefix + key), options, value, pick, { labelledBy: `l-${prefix}${key}`, disabled: locked, preservePosition: true });
   };

@@ -57,6 +57,7 @@ test('the popup traps focus, closes on Escape and the X, and returns focus to th
   for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); expect(await inside(), `Tab ${i + 1} stays inside`).toBe(true); }
   for (let i = 0; i < 12; i++) { await page.keyboard.press('Shift+Tab'); expect(await inside(), `Shift+Tab ${i + 1} stays inside`).toBe(true); }
   // Escape on an open rule list closes only the list; a second Escape closes the popup.
+  await page.locator('#tab-tcu-environment').click();
   await page.locator('#tcu-grav [role=combobox]').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#tcu-grav [role=listbox]')).toBeVisible();
@@ -123,6 +124,7 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
     expect(facts.inside, `${where}: popup inside the viewport`).toBe(true);
     expect(facts.wide, `${where}: popup body has no sideways scroll`).toBe(false);
     for (const control of await page.locator('#t-rules-pop :is([role=combobox], .chip, .pclose)').all()) {
+      await control.evaluate(el => { const panel = el.closest('[role=tabpanel]'); if (panel) document.querySelector<HTMLButtonElement>(`[aria-controls="${panel.id}"]`)!.click(); });
       await control.scrollIntoViewIfNeeded();
       await expect(control, `${where}: control in view`).toBeInViewport({ ratio: 1 });
       expect(await control.evaluate(el => {
@@ -172,7 +174,7 @@ const STATES: readonly (readonly [string, readonly string[]])[] = [
   ['tournament-rules-popup', ['open', 'changed', 'no-prize-hint', 'long-locale']],
   ['setup-tournament-match', ['tournament-match', 'custom-run-locked']],
   ['tournament-setup', ['rules-standard', 'rules-custom']],
-  ['setup-custom-rules', ['custom-rules', 'points-open', 'gravity-open', 'locked-controls']],
+  ['setup-custom-rules', ['environment-tab', 'special-tab', 'rule-help', 'changed-tabs', 'custom-rules', 'points-open', 'gravity-open', 'locked-controls']],
   ['setup-paused', ['paused-resume', 'locked-hint', 'custom-locked']],
   ['rule-pills', ['all-standard', 'some-changed', 'long-locale']],
 ];
