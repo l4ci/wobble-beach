@@ -41,14 +41,10 @@ describe('startSnapshot: the start and the spare ask for the pairs the matches w
   it('asks this start for the first draw and the spare for the next one', () => {
     const app = createAppState({ createFxState, rng: seededRng(1) });
     const s = app.session;
-    s.mode = 'bot'; s.botPersonality = 'random';
+    s.mode = 'bot';
     s.personalityDraws = [['wall', 'sprinter'], ['smasher', 'lobber']];
     const snap = startSnapshot(s, () => 'p0', () => false);
     expect(snap.req?.personality).toEqual(['classic', 'sprinter']);
     expect(snap.next?.personality).toEqual(['classic', 'lobber']);
-    s.botPersonality = 'trickster';
-    const fixed = startSnapshot(s, () => 'p0', () => false);
-    expect(fixed.req?.personality).toEqual(['classic', 'trickster']);
-    expect(fixed.next?.personality).toEqual(['classic', 'trickster']);
   });
 });

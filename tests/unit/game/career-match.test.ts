@@ -14,7 +14,7 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 function setup() {
   const rng = seededRng(1);
   const app = createAppState({ createFxState, rng });
-  Object.assign(app.session, { mode: 'bot', level: 0, botPersonality: 'wall', turbo: true, setsMode: 5, custom: { ...CUSTOM_DEFAULT, on: true, ball: 1.6 } });
+  Object.assign(app.session, { mode: 'bot', level: 0, turbo: true, setsMode: 5, custom: { ...CUSTOM_DEFAULT, on: true, ball: 1.6 } });
   const deps = { rng, profileOf: () => null, openMenu: () => {}, generateBot: () => ({ name: 'Random Bot', skin: { id: 'bumps', parts: [] } }) };
   return { app, deps };
 }
@@ -47,7 +47,7 @@ describe('career match', () => {
     const { app, deps } = setup(), s = app.session, custom = s.custom;
     selectCareer(s, boss.id);
     newGame(app, deps);
-    expect([s.level, s.botPersonality, s.turbo, s.setsMode, s.custom]).toEqual([0, 'wall', true, 5, custom]);
+    expect([s.level, s.turbo, s.setsMode, s.custom]).toEqual([0, true, 5, custom]);
     toMainMenu(app, deps);
     expect(s.careerOpponent).toBeNull();
     expect(matchConfig(app).level).toBe(0);

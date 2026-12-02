@@ -30,7 +30,7 @@ for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses
   await expect(page).toHaveURL(/#\/match\/bot$/);
   await expect.poll(() => page.evaluate(() => window.__wbDebug?.online.world().phase)).toMatch(/countdown|serve|play/);
   const before = decodeSettings(settings, defaultSettings());
-  // Compared decoded: the stored form leaves out defaults the codec omits (a Random bot personality, #1724)
+  // Compared decoded: the stored form leaves out defaults the codec omits (undefined fields such as viewZoom)
   await expect.poll(async () => decodeSettings(await page.evaluate(() => localStorage.getItem('bv.settings')), defaultSettings())).toEqual({
     ...before, playCounts: { ...before.playCounts, event: 1 }, lastPlayedMode: 'event',
   });

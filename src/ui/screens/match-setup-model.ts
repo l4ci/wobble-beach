@@ -5,8 +5,6 @@ import { visibleFeatures } from '../../profile/features';
 import { showLocalIdentity, type LabelPolicy, type Participant } from '../../profile/participant-label';
 import { inputConflict, type InputConflict, type InputEnvironment } from '../../profile/player-slots';
 import type { TextKey } from '../../i18n';
-import type { BotPersonalityChoice } from '../../config/types';
-import { PERSONALITY_CHOICES, personalityHintKey, personalityKey } from '../text-keys';
 import type { CurrentMatch } from '../../tournament/model';
 
 /** What the setup screen shows for the current mode: which rows exist and which of them are replaced by the Custom rows. */
@@ -17,8 +15,6 @@ export interface SetupLayout {
   customRows: boolean;
   /** The bot difficulty row; two humans have no bot. */
   botLevel: boolean;
-  /** The bot personality row (#1724): only versus one bot; bot versus bot draws a random personality per side. */
-  botPersonality: boolean;
   /** Input rows: only in a bracket match (coop keeps them in the slots, versus a bot they live in the profile settings). */
   inputRows: boolean;
   /** The player name rows; versus a bot, device and player come from the profile and settings. */
@@ -61,7 +57,6 @@ export function setupLayout(f: SetupFacts): SetupLayout {
     rulesSwitch: customAllowed || run,
     customRows: (customAllowed && f.customOn) || run,
     botLevel: !two,
-    botPersonality: vsBot,
     inputRows: !vsBot && !bots && (!two || bracket),
     nameRows: !(vsBot || bots || bracket || two),
     coopSlots,
@@ -144,11 +139,4 @@ export function setupConflict(f: {
   devices: readonly Device[]; environment: InputEnvironment;
 }): InputConflict | null {
   return f.twoHumans && (!f.paused || f.mode === '2p') ? inputConflict(f.devices, f.environment) : null;
-}
-
-/** One chip of the personality row: the choice, its name and the one line about its style shown under the row. */
-export interface PersonalityChoiceView { value: BotPersonalityChoice; label: TextKey; hint: TextKey }
-/** The personality row (#1724): Random first (the default), then Classic and the five personalities. */
-export function personalityChoices(): PersonalityChoiceView[] {
-  return PERSONALITY_CHOICES.map(value => ({ value, label: personalityKey(value), hint: personalityHintKey(value) }));
 }
