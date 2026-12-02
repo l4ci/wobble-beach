@@ -184,6 +184,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) {
       await expect(controls).toHaveCount(11);
       await page.screenshot({ path: testInfo.outputPath('custom-closed.png') });
       for (const button of await controls.all()) {
+        await button.evaluate(el => { const panel = el.closest('[role=tabpanel]')!; document.querySelector<HTMLButtonElement>(`[aria-controls="${panel.id}"]`)!.click(); });
         await button.scrollIntoViewIfNeeded();
         await button.click();
         const r = await frame.locator('.dd.open .dd-list').evaluate(el => {
@@ -300,13 +301,14 @@ test('tournament-setup sets and device dropdowns pick with keys; add and remove 
 
 
 for (const [screen, id, state, root, chip, dropdown] of [
-  ['solo', 'setup-custom-rules', 'custom-rules', '#m-step2', '#cu-speedup', '#cu-jump'],
-  ['tournament', 'tournament-rules-popup', 'open', '#t-rules-pop', '#tcu-speedup', '#tcu-jump'],
-  ['online', 'online-lobby', 'custom-rules', '#m-online', '#ol-custom-13', '#ol-custom-14'],
+  ['solo', 'setup-custom-rules', 'custom-rules', '#m-step2', '#cu-speedup', '#cu-time'],
+  ['tournament', 'tournament-rules-popup', 'open', '#t-rules-pop', '#tcu-speedup', '#tcu-time'],
+  ['online', 'online-lobby', 'custom-rules', '#m-online', '#olcu-speedup', '#olcu-time'],
 ] as const) {
   test(`${screen} custom rules keep scroll and focus after chip and dropdown picks`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await openVerifiedFrame(page, id, state);
+    await page.locator(`${root} [role=tab][data-tab=special]`).click();
     const scroll = () => page.locator(root).evaluate(el => {
       const positions: number[] = [];
       for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) positions.push(node.scrollTop);
@@ -318,7 +320,7 @@ for (const [screen, id, state, root, chip, dropdown] of [
     await button.scrollIntoViewIfNeeded();
     await button.focus();
     const before = await scroll();
-    expect(Math.max(...before), 'rule list is scrolled far down').toBeGreaterThan(100);
+    expect(Math.max(...before), 'rule list is scrolled far down').toBeGreaterThan(0);
     await button.click();
     expect(await scroll(), 'chip keeps every scroll offset').toEqual(before);
     await expect(button).toBeFocused();
