@@ -198,6 +198,7 @@ export const frScreens = {
   "screens.profile.boardHidden": 'Me masquer du classement',
   "screens.profile.boardHiddenHint": "Ton score est conservé ; tu n'apparais simplement plus dans le classement.",
   "screens.profile.boardError": "Impossible d'enregistrer le réglage du classement. Réessaie.",
+  "screens.profile.countryLocked": 'Tu pourras à nouveau changer ton pays du classement le {date}.',
   "screens.leaderboard.signin": "Connecte-toi pour voir le classement.",
   "screens.leaderboard.loading": "Chargement du classement…",
   "screens.leaderboard.error": "Impossible de charger le classement.",

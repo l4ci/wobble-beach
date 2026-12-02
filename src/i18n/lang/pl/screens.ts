@@ -208,6 +208,7 @@ export const plScreens = {
   'screens.profile.boardHidden': 'Ukryj mnie w rankingu',
   'screens.profile.boardHiddenHint': 'Twoja ocena zostaje; po prostu nie pojawiasz się w rankingu.',
   'screens.profile.boardError': 'Nie udało się zapisać ustawienia rankingu. Spróbuj ponownie.',
+  'screens.profile.countryLocked': 'Kraj w rankingu możesz znowu zmienić dnia {date}.',
   'screens.leaderboard.signin': 'Zaloguj się, aby zobaczyć ranking.',
   'screens.leaderboard.loading': 'Wczytywanie rankingu…',
   'screens.leaderboard.error': 'Nie udało się wczytać rankingu.',

@@ -197,6 +197,7 @@ export const itScreens = {
   'screens.profile.boardHidden': 'Nascondimi dalla classifica',
   'screens.profile.boardHiddenHint': 'Il tuo punteggio resta; semplicemente non compari in classifica.',
   'screens.profile.boardError': "Impossibile salvare l'impostazione della classifica. Riprova.",
+  'screens.profile.countryLocked': 'Potrai cambiare di nuovo il tuo paese in classifica il {date}.',
   'screens.leaderboard.signin': 'Accedi per vedere la classifica.',
   'screens.leaderboard.loading': 'Caricamento della classifica…',
   'screens.leaderboard.error': 'Impossibile caricare la classifica.',

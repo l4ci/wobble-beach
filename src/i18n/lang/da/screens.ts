@@ -198,6 +198,7 @@ export const daScreens = {
   'screens.profile.boardHidden': 'Skjul mig på ranglisten',
   'screens.profile.boardHiddenHint': 'Din rating bevares; du vises bare ikke på listen.',
   'screens.profile.boardError': 'Indstillingen for ranglisten kunne ikke gemmes. Prøv igen.',
+  'screens.profile.countryLocked': 'Du kan ændre dit land på ranglisten igen den {date}.',
   'screens.leaderboard.signin': 'Log ind for at se ranglisten.',
   'screens.leaderboard.loading': 'Indlæser ranglisten…',
   'screens.leaderboard.error': 'Ranglisten kunne ikke indlæses.',

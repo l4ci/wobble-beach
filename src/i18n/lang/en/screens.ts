@@ -208,6 +208,7 @@ export const enScreens = {
   'screens.profile.boardHidden': 'Hide me on the leaderboard',
   'screens.profile.boardHiddenHint': "Your rating is kept; you just don't appear on the board.",
   'screens.profile.boardError': 'Could not save the leaderboard setting. Try again.',
+  'screens.profile.countryLocked': 'You can change your leaderboard country again on {date}.',
   'screens.leaderboard.signin': 'Sign in to see the leaderboard.',
   'screens.leaderboard.loading': 'Loading the leaderboard…',
   'screens.leaderboard.error': 'Could not load the leaderboard.',

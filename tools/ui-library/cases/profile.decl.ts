@@ -25,6 +25,7 @@ export const caseDecls = [
   kase('profile-board-loading', 'board-loading'),
   kase('profile-board-error', 'board-error'),
   kase('profile-board-signed-out', 'board-signed-out'),
+  kase('profile-board-country-locked', 'country-locked', 'country-locked-toast'),
   kase('profile-rank', 'default', 'focus'),
   kase('profile-rank-inactive', 'inactive'),
   // Invite friends (#1703): the invite tab next to Konto, its states and the reward toast.

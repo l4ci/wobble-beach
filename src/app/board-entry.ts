@@ -1,6 +1,6 @@
-import { ROUTES, boardName, type BoardEntry, type BoardEntryWrite } from '@wobble/shared/protocol';
+import { ROUTES, boardName, isBoardCountryLocked, type BoardEntry, type BoardEntryWrite } from '@wobble/shared/protocol';
 import type { AccountSession } from '../ui/contracts/account';
-import type { BoardView } from '../ui/contracts/board';
+import type { BoardCountryLockedRejection, BoardView } from '../ui/contracts/board';
 import type { Profile } from '../config/types';
 import type { AccountRequests } from './account-request';
 
@@ -24,6 +24,10 @@ export interface BoardEntryService {
 }
 class BoardRequestError extends Error {
   constructor(readonly status: number) { super(`board request ${status}`); }
+}
+/** The server refused a country change inside the lock (409 `country-locked`, #1699); nothing of the write was kept. */
+class BoardCountryLockedError extends Error implements BoardCountryLockedRejection {
+  constructor(readonly countryChangeAt: number) { super('board country locked'); }
 }
 
 /**
@@ -57,12 +61,16 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
   const sameAsConfirmed = (b: BoardEntryWrite): boolean => !!confirmed && confirmed.profileId === b.profileId && confirmed.name === (boardName(b.name) ?? b.name) && confirmed.country === b.country && confirmed.chosen === b.chosen;
 
   async function call(route: { method: string; path: string }, body?: unknown): Promise<BoardEntry> {
-    const r = await deps.api.send(route, { body });
+    const r = await deps.api.send(route, { body, errorBody: route === ROUTES.boardEntryWrite });
     if (r.kind === 'signed-out') throw new Error('no account device');
+    if (r.kind === 'failed' && r.status === 409 && isBoardCountryLocked(r.body)) throw new BoardCountryLockedError(r.body.countryChangeAt);
     if (r.kind !== 'ok') throw new BoardRequestError(r.status);
     if (!ROUTES.boardEntryRead.res(r.body)) throw new Error('invalid board entry');
     return r.body;
   }
+
+  /** The refusal names the end of the lock; the confirmed entry stays as the server holds it. */
+  const locked = (e: BoardCountryLockedError): void => { if (confirmed) confirmed = { ...confirmed, countryChangeAt: e.countryChangeAt }; };
 
   async function publish(body: BoardEntryWrite, gen: number): Promise<void> {
     const key = JSON.stringify(body);
@@ -73,7 +81,9 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
       confirmed = entry; status = 'ready';
     } catch (e) {
       if (gen !== generation) return;
-      if (e instanceof BoardRequestError && e.status === 400) { refused = key; status = 'ready'; } else status = 'error';
+      // A locked country change keeps the confirmed entry and is not resent: the view shows the date instead (#1699).
+      if (e instanceof BoardCountryLockedError) { locked(e); refused = key; status = 'ready'; }
+      else if (e instanceof BoardRequestError && e.status === 400) { refused = key; status = 'ready'; } else status = 'error';
     }
     deps.changed();
   }
@@ -105,13 +115,16 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
       const entry = await call(route, body);
       if (gen !== generation) return;
       confirmed = entry; status = 'ready';
+    } catch (e) {
+      if (gen === generation && e instanceof BoardCountryLockedError) locked(e);
+      throw e;
     } finally { if (gen === generation) { saving--; deps.changed(); } }
   }
 
   return {
     view: () => {
-      if (!active()) return { status: 'off', hidden: false, boardProfileId: null, saving: false };
-      return { status, hidden: confirmed?.hidden ?? false, boardProfileId: target()?.profile.id ?? null, saving: saving > 0 };
+      if (!active()) return { status: 'off', hidden: false, boardProfileId: null, saving: false, countryChangeAt: null };
+      return { status, hidden: confirmed?.hidden ?? false, boardProfileId: target()?.profile.id ?? null, saving: saving > 0, countryChangeAt: confirmed?.countryChangeAt ?? null };
     },
     sync() {
       if (running) { again = true; return running; }

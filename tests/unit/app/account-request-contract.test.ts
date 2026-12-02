@@ -24,7 +24,7 @@ import { BUILD_ID } from '../../../src/config/build';
 const ORIGIN = 'https://api.test';
 const SESSION: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
 const P1 = { id: 'p1', name: 'Ada', country: 'DE' } as Profile, P2 = { id: 'p2', name: 'Bo', country: 'DE' } as Profile;
-const ENTRY = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false };
+const ENTRY = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
 const ROW = { rank: 1, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true };
 const BOARD = { top: [ROW], me: { state: 'listed', row: ROW }, asOf: 1000, activeDays: 30, regional: [] };
 const OPEN = { status: 'open', verdict: { status: 'pending' } };
@@ -189,6 +189,15 @@ describe('replies of today (#1435)', () => {
       await svc.sync();
       expect(r.sent.length).toBe(2 + again);
     }
+  });
+
+  it('1699 board entry: a 409 country-locked publish reads the body, keeps the entry, shows the date and is not resent', async () => {
+    const r = rig([{ status: 200, body: { ...ENTRY, country: 'FR' } }, { status: 409, body: { error: 'country-locked', countryChangeAt: 5_000 } }]);
+    const svc = make.board(r); svc.connect(SESSION);
+    await svc.sync(); await svc.sync();
+    expect(r.sent.length).toBe(2);
+    expect(r.sent[1].json!.mock.calls.length).toBe(1);
+    expect(svc.view()).toMatchObject({ status: 'ready', countryChangeAt: 5_000 });
   });
 
   it('board entry: a failed write rejects and keeps the old value', async () => {

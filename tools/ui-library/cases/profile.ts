@@ -41,6 +41,11 @@ const boardCase = (id: string, title: string, description: string, expectations:
   ({ ...profileMeta, ...decl(id), title: `Profile · leaderboard · ${title}`, description: `${description} The fixture port mutates its own view and emits \`board.*\` events. ${NOTE}`, sources: boardSources, obligations: boardObligations, expectations, mount });
 const boardMount = (board: NonNullable<ScreenOptions['board']> | undefined, account: ScreenOptions['account'] = 'signed-in') => (fixture: FixtureContext): Promise<void> =>
   mountProfileScreen(fixture, 'settings', { account, ...(board ? { board } : {}) });
+const COUNTRY_LOCK = Date.UTC(2099, 0, 15, 12);
+const chooseBoardProfile = (id: string): void => {
+  const sel = document.querySelector<HTMLSelectElement>('#pf-board-profile')!;
+  sel.value = id; sel.dispatchEvent(new Event('change'));
+};
 const boardCases: LibraryCase[] = [
   boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the board-profile picker lists both profiles with the board profile selected, and the "Hide me" switch is off with its help popup.', [
     { state: 'board-visible', selector: SWITCH, attribute: ['aria-checked', 'false'] },
@@ -63,6 +68,12 @@ const boardCases: LibraryCase[] = [
     { state: 'board-signed-out', selector: '#pf-pane-settings #pf-name', absent: '#pf-board-hiddenrow:not([hidden])' },
     { state: 'board-signed-out', selector: '#pf-board-headrow[hidden]' },
   ], boardMount({ status: 'off' })),
+  // #1699: after the first ranked duel the board country changes at most once in 30 days; the fixture's lock ends on a fixed date.
+  boardCase('profile-board-country-locked', 'country locked', 'The server locks a change of the board country: the country select of the board profile is disabled with a note naming the date, and choosing a board profile of another country (Bo, AT) is refused with a toast naming it.', [
+    { state: 'country-locked', selector: '#pf-country-lock:not([hidden])', text: () => t('screens.profile.countryLocked', { date: referralDate(COUNTRY_LOCK) }) },
+    { state: 'country-locked', selector: '#pf-country:disabled[aria-describedby="pf-country-lock"]' },
+    { state: 'country-locked-toast', selector: '#toast.show .toast-item', text: () => t('screens.profile.countryLocked', { date: referralDate(COUNTRY_LOCK) }), act: () => chooseBoardProfile('p-bo') },
+  ], boardMount({ status: 'ready', countryChangeAt: COUNTRY_LOCK })),
   // #1334: the header names the leaderboard rank while the board profile is listed.
   { ...profileMeta, ...decl('profile-rank'), title: 'Profile · header with leaderboard rank', sources: [...profileSources, { file: 'src/ui/contracts/leaderboard.ts', symbol: 'LeaderboardView' }],
     description: `The account is listed at rank 12 and the open profile is its board profile: the header shows the rank under the name as a button into the leaderboard (a click emits \`leaderboard.open\` with the opener \`profile\`); \`focus\` shows its keyboard focus ring. ${NOTE}`,

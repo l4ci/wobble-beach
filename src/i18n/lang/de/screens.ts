@@ -206,6 +206,7 @@ export const deScreens = {
   'screens.profile.boardHidden': 'In der Bestenliste verstecken',
   'screens.profile.boardHiddenHint': 'Deine Wertung bleibt erhalten; du erscheinst nur nicht in der Liste.',
   'screens.profile.boardError': 'Die Einstellung zur Bestenliste ließ sich nicht speichern. Versuch es noch einmal.',
+  'screens.profile.countryLocked': 'Du kannst dein Bestenlisten-Land am {date} wieder ändern.',
   'screens.leaderboard.signin': 'Melde dich an, um die Bestenliste zu sehen.',
   'screens.leaderboard.loading': 'Bestenliste wird geladen …',
   'screens.leaderboard.error': 'Die Bestenliste ließ sich nicht laden.',
