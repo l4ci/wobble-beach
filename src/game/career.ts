@@ -1,5 +1,5 @@
 import { careerIndex, careerOpponent, type CareerOpponent } from '../data/career';
-import { clampCareerStep } from '../profile/career';
+import { careerState, clampCareerStep } from '../profile/career';
 import { visibleFeatures } from '../profile/features';
 import type { Session } from './state';
 import { botVariant } from './match-variant';
@@ -30,4 +30,16 @@ export function careerStartable(session: Pick<Session, 'profile' | 'stats' | 'pu
   if (!p || !visibleFeatures(session).career) return false;
   const index = careerIndex(opponentId);
   return index >= 0 && index <= clampCareerStep(session.stats[p.id]?.careerStep ?? 0);
+}
+
+/**
+ * Before "New round" after a career match (#1836): the rematch plays the profile's current next opponent, so a won step climbs
+ * the ladder and a loss or a beaten opponent's replay meets the next one. A complete career (no next opponent) keeps the opponent
+ * just played. Outside a career match nothing changes.
+ */
+export function climbCareer(session: Session): void {
+  const played = careerMatch(session), p = session.profile;
+  if (!played || !p) return;
+  const next = careerState(session.stats[p.id]?.careerStep ?? 0).next;
+  if (next && next.id !== played.id && careerStartable(session, next.id)) selectCareer(session, next.id);
 }
