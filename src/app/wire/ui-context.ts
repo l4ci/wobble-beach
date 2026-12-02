@@ -4,6 +4,8 @@ import { createFullscreen } from '../fullscreen';
 import { matchOverview } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearWeeklyEvent } from '../../game/weekly-event';
+import { clearCareer, selectCareer } from '../../game/career';
+import { careerState } from '../../profile/career';
 import * as G from '../../game/session';
 import { onlineMatch, onlineView } from '../../game/online-match';
 import { assignSkins } from '../../game/skins';
@@ -83,6 +85,16 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     }),
     referralOffer: h.account.referralOffer,
     weeklyEvent: weeklyEvent.ports,
+    // A career match (#1725) needs a profile, and only the next or a beaten opponent of its progress starts.
+    career: {
+      start: id => {
+        const p = S.profile, view = careerState(p ? S.stats[p.id]?.careerStep ?? 0 : 0);
+        const slot = view.leagues.flatMap(l => l.opponents).find(o => o.opponent.id === id);
+        if (!p || !slot || slot.state === 'locked') return;
+        selectCareer(S, id);
+        h.match.session.startMatch();
+      },
+    },
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
     replayViewer: replayViewerContext(h.core, replayState),
@@ -176,7 +188,7 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
     h.menu.menu.refreshHelp();
     return (await saveSettings()).ok;
   };
-  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, saveBindings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearWeeklyEvent(S); h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
+  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, saveBindings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearWeeklyEvent(S); clearCareer(S); h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
     showProfile: (from: ProfileFrom) => h.profileScreens.profileScreen.show(from), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
     openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: from => h.profileScreens.leaderboardScreen.show(from), openShop: h.routing.screenNav.openShop, openInventory: h.routing.screenNav.openInventory, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,

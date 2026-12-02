@@ -23,7 +23,7 @@ import type { SimEvent } from '../sim/events';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
 import { t } from '../i18n';
-import { clearReason, clearZoom, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
+import { clearReason, clearZoom, showReason, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
 import { resetCamera } from './camera';
 import { onlineMatch } from './online-match';
 import { applyCustomRules, drawPersonalities, isBot, isLive, matchConfig, nameOf, personalityField, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
@@ -31,6 +31,8 @@ export { applyCustomRules, bothNamed, customRulesOn, effCustom, effSets, effTarg
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 import { clearWeeklyEvent, effectiveBotLevel } from './weekly-event';
+import { careerMatch, clearCareer } from './career';
+import { careerRuleLines } from '../profile/career';
 import { isMatchRunning, isPausableOffline } from '../sim/phase-class';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
@@ -84,11 +86,12 @@ export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRec
 /** Leaving a match for the main menu. */
 export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>;
 
-/** Deliberate setup entry only; rendering and Settings/Profile return paths never call this. */
+/** Deliberate setup entry only; rendering and Settings/Profile return paths never call this. A career match dresses the bot as its opponent (#1725). */
 export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity): void {
-  const s = app.session;
+  const s = app.session, career = careerMatch(s);
   s.botIdentities = [null, null];
-  for (const i of [0, 1] as const) if (isBot(app, i) && generate) {
+  if (career) s.botIdentities[1] = { name: t(career.nameKey), skin: { id: career.skin.id, parts: [...career.skin.parts] } };
+  else for (const i of [0, 1] as const) if (isBot(app, i) && generate) {
     const b = generate();
     s.botIdentities[i] = { name: b.name, skin: { id: b.skin.id, parts: [...b.skin.parts] } };
   }
@@ -194,9 +197,11 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   restartMatch(s.match, matchConfig(app), s.localRng);
   return true;
 }
-/** Countdown zoom text; equipment is snapshotted by the match start. */
+/** Countdown zoom text; equipment is snapshotted by the match start. A career boss names its rules under it (#1725). */
 function newGameFx(app: AppState): void {
   showZoom(app.session.hud, '3', '#ffffff');
+  const career = careerMatch(app.session), rules = career ? careerRuleLines(career) : [];
+  if (career && rules.length) showReason(app.session.hud, [t(career.nameKey), ...rules.map(r => t(r.key, r.params))].join(' · '));
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */
 export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'replay' | 'weekendFactor'>): void {
@@ -320,7 +325,7 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
 }
 export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   if (!endAttract(app.session) && app.session.mode === 'bots') deps.recordBotWatchTime?.();
-  clearWeeklyEvent(app.session);
+  clearWeeklyEvent(app.session); clearCareer(app.session);
   applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);

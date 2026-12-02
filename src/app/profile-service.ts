@@ -1,4 +1,5 @@
 import { effectiveBotLevel } from '../game/weekly-event';
+import { careerMatch } from '../game/career';
 import { itemSeasons } from './seasons';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
@@ -464,6 +465,12 @@ export function createProfileService(d: ProfileServiceDeps) {
     return previewRunningGame(st, side, { points, stats: match.stats, playSeconds: match.playSeconds });
   }
 
+  /** The career opponent of the running bot match (#1725) for the human's settlement; nothing outside a career match. */
+  function careerOf(): { career: string; careerName: string } | Record<string, never> {
+    const o = careerMatch(S);
+    return o ? { career: o.id, careerName: t(o.nameKey) } : {};
+  }
+
   function recordProfileGame(winIdx: number, ms: MatchStats): void {
     if (S.mode === 'bots') {
       recordBotWatchTime();
@@ -481,7 +488,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     for (let i = 0; i < 2; i++) {
       const p = profiles[i], base = awards[i]; if (!p || !base) continue;
       const st = statsOf(p);
-      const settled = keepServerEconomy(p, st, () => settleGame(st, { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { weekendFactor: S.weekendFactor, hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() }));
+      const settled = keepServerEconomy(p, st, () => settleGame(st, { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { weekendFactor: S.weekendFactor, hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons(), ...(i === 0 ? careerOf() : {}) }));
       saveStatsOf(p.id);
       if (settled.view?.levelItems) saveProfile();   // the milestone items are in the inventory now
       announceUnlocks(p.id, settled.unlocks);

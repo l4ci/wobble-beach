@@ -154,6 +154,7 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === '/credits') { show('m-credits'); return; }
+    if (path === '/career') { show('m-career'); return; }
     if (path.startsWith('/news/')) {
       // Home stays the origin of the overlay; an unknown or malformed id opens nothing.
       const news = newsIdFromPath(path);

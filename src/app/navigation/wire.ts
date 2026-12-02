@@ -48,7 +48,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: DestinationState } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'credits' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'credits' | 'career' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
@@ -94,7 +94,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, quests: h.questScreen, settings: h.settingsScreen, settingsUi: h.settingsUi,
     selectMode: mode => h.modeSelect.select(mode, false),
     render: id => {
-      const screens = [h.mainMenu, h.modeSelect, h.matchSetup, h.tournamentSetup, h.onlineLobby, h.onlineStatus, h.credits, h.notFound, h.replayViewer, h.tournamentOverlay];
+      const screens = [h.mainMenu, h.modeSelect, h.matchSetup, h.tournamentSetup, h.onlineLobby, h.onlineStatus, h.credits, h.career, h.notFound, h.replayViewer, h.tournamentOverlay];
       screens.find(screen => screen.def.id === id)?.render();
       if (id === 'm-step1') h.uiCtx.home.title();
     },

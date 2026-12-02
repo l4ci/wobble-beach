@@ -35,6 +35,10 @@ canvas-present-ball single-sheet-atom
 canvas-santa-beard single-sheet-atom
 canvas-seasons single-sheet-atom
 canvas-winter single-sheet-atom
+career-complete composition
+career-fresh composition
+career-league-complete composition
+career-mid-league composition
 chip-row per-state-atom
 chips-basic per-state-atom
 chips-colors per-state-atom

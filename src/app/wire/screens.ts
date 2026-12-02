@@ -23,6 +23,7 @@ import { mountProfile } from '../../ui/screens/profile';
 import { mountQuests } from '../../ui/screens/quests';
 import { mountStats } from '../../ui/screens/stats';
 import { mountCredits } from '../../ui/screens/credits';
+import { mountCareer } from '../../ui/screens/career';
 import { mountNotFound } from '../../ui/screens/not-found';
 import { mountNews } from '../../ui/screens/news';
 import { mountInventory } from '../../ui/screens/inventory';
@@ -83,6 +84,7 @@ export interface ProfileScreens {
   statsScreen: ReturnType<typeof mountStats>;
   questScreen: ReturnType<typeof mountQuests>;
   credits: ReturnType<typeof mountCredits>;
+  career: ReturnType<typeof mountCareer>;
   notFound: ReturnType<typeof mountNotFound>;
   news: ReturnType<typeof mountNews>;
   inventory: ReturnType<typeof mountInventory>;
@@ -158,6 +160,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   const questScreen = mountQuests(cardwrap, uiCtx, from => uiCtx.home.back(from));
   const credits = mountCredits(cardwrap, uiCtx);
+  const career = mountCareer(cardwrap, uiCtx);
   const notFound = mountNotFound(cardwrap, uiCtx);
   const news = mountNews(cardwrap, uiCtx);
   news.onChange = () => h.match.navigation.schedule();
@@ -179,7 +182,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const shop = mountShop(cardwrap, uiCtx);
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, zoomBar, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay };
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays, replayViewer, zoomBar, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {

@@ -19,6 +19,7 @@ import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
 import type { CosmeticSet } from '../data/cosmetic-sets';
 import type { ShopHandle } from './screens/shop';
+import type { CareerPorts } from './screens/career';
 import type { OnlineStatusHandle } from './screens/online-status';
 import type { TwoPlayerEnv } from './device-lock';
 import type { RecentUnlocks } from '../profile/recent-unlocks';
@@ -244,6 +245,8 @@ export interface UiContext {
   sets?: CosmeticSetUi;
   quests?: QuestUi;
   weeklyEvent?: WeeklyEventPorts;
+  /** Starts a career match (#1725); absent, the career screen offers no Play. */
+  career?: CareerPorts;
   replayViewer?: ReplayViewerUi;
   /** In-game zoom-out (#1559); absent hides nothing but disables the zoom entry. */
   viewZoom?: ViewZoomUi;

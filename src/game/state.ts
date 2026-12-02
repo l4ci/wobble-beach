@@ -191,6 +191,8 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   weeklyEvent: WeeklyEventDescriptor | null;
   /** Selected event bot difficulty, separate from the saved ordinary level. */
   eventBotLevel: number | null;
+  /** Id of the career opponent of this bot match (#1725, `data/career`); never persisted with ordinary settings. */
+  careerOpponent: string | null;
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
   /** Economy multiplier captured at this match start, independent of later clock changes. */
@@ -270,7 +272,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    weeklyEvent: null, eventBotLevel: null,
+    weeklyEvent: null, eventBotLevel: null, careerOpponent: null,
     matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
