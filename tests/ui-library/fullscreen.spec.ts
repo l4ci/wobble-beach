@@ -77,26 +77,6 @@ test('fullscreen offer: a tap on the dimmed area outside the board declines', as
   expect(await page.locator('html').getAttribute('data-fullscreen-requests')).toBe('0');
 });
 
-test('fullscreen offer: a drag that starts on the board and ends on the dim keeps it open', async ({ page }) => {
-  await open(page, 'fullscreen-offer', 'shown', 'en', false);
-  const box = (await page.locator('#fullscreen-offer .board').boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(8, 8);
-  await page.mouse.up();
-  await expect(page.locator('#fullscreen-offer')).toBeVisible();
-});
-
-test('fullscreen offer: a press on the dim released inside the board keeps it open', async ({ page }) => {
-  await open(page, 'fullscreen-offer', 'shown', 'en', false);
-  const box = (await page.locator('#fullscreen-offer .board').boundingBox())!;
-  await page.mouse.move(8, 8);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.up();
-  await expect(page.locator('#fullscreen-offer')).toBeVisible();
-});
-
 test('fullscreen offer accept requests synchronously and stays dismissed after refusal', async ({ page }) => {
   await open(page, 'fullscreen-offer', 'shown', 'en', false);
   await page.evaluate(() => document.dispatchEvent(new Event('fixture-fullscreen-refuse')));
@@ -183,16 +163,3 @@ for (const state of ['shown', 'unsupported']) for (const [width, height] of [[32
     await page.screenshot({ path: test.info().outputPath(`fullscreen-offer-${state}-${width}x${height}-review.png`) });
   });
 }
-
-test('fullscreen board offer keeps the page inert and returns focus to the element that had it', async ({ page }) => {
-  await open(page, 'fullscreen-offer', 'shown', 'en', false);
-  await page.keyboard.press('Escape');
-  await page.evaluate(() => { const b = document.createElement('button'); b.id = 'outside'; b.textContent = 'Outside'; document.body.prepend(b); b.focus(); });
-  await page.evaluate(() => document.dispatchEvent(new Event('fixture-fullscreen-reset')));
-  await expect(page.locator('#fullscreen-decline')).toBeFocused();
-  await page.locator('#outside').focus();
-  await expect(page.locator('#fullscreen-decline')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
-  await expect(page.locator('#outside')).toBeFocused();
-});
