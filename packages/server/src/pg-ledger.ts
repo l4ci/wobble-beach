@@ -5,6 +5,11 @@ import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
+
+/** Whether an economy epoch is open, read in the caller's transaction (the epoch half of `liveEconomy`). */
+export async function epochOpenIn(client: Client): Promise<boolean> {
+  return !!(await client.query('SELECT 1 FROM economy_epochs WHERE closed_at IS NULL')).rowCount;
+}
 interface BalanceRow { account_id: string; profile_id: string; gold: string; xp: string; gold_earned: string; reward_streak: string; reward_level: number }
 interface EntryRow { ticket_id: string | null; request_id: string | null; item_id: string | null; account_id: string; profile_id: string; source: LedgerSource; gold: string; xp: string; economy_version: number; booked_at: string }
 

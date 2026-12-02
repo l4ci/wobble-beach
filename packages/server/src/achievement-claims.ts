@@ -1,7 +1,7 @@
 import type { AccountCollection } from '@wobble/shared';
 import { ACH_TIERS, achTierGold } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
-import { EMPTY_BALANCE, type LedgerEntry, type LedgerPost } from './ledger';
+import { postEntries, type LedgerEntry, type LedgerPost } from './ledger';
 import { holdsProfile } from './match-store';
 import { baselineClaimed, reachedTier, type AchievementBaseline, type ProgressRow } from './achievement-progress';
 
@@ -110,8 +110,7 @@ export function memoryAchievementClaimStore(
           facts: () => ({ row: progress.read(me, input.profileId), purchased: purchasedItems(entries, input.profileId) }),
         });
         if (result.kind !== 'ok' || priorEntry) return { result };
-        const b = balance ?? EMPTY_BALANCE, gold = result.claim.gold;
-        return { result, entries: [claimEntry(me, result.claim, economyVersion)], balance: { ...b, gold: b.gold + gold, goldEarned: b.goldEarned + gold } };
+        return postEntries(result, entries, balance, [claimEntry(me, result.claim, economyVersion)]);
       });
     },
   };

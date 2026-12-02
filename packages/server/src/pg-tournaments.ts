@@ -3,7 +3,7 @@ import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { decideRegistration, registrationEntry, type StoredBracket, type TournamentStore } from './tournaments';
 import { withAccountTransaction } from './pg-account-transaction';
 import { holdsProfile, loadOwnTickets } from './pg-match-store';
-import { lockBalances } from './pg-quest-ledger';
+import { lockBalances, pgPostEntries } from './pg-quest-ledger';
 
 interface BracketRow { id: string; account_id: string; format: StoredBracket['format']; players: number; issued_at: string; paid_at: string | null; paid_profile_id: string | null; final_ticket_id: string | null }
 const rowBracket = (r: BracketRow): StoredBracket => ({
@@ -49,10 +49,8 @@ export function pgTournamentStore(pool: pg.Pool): TournamentStore {
         const final = tickets.find(t => t.id === ids[ids.length - 1])!;
         const e = registrationEntry(me, input.profileId, input.bracketId, input.at, ECONOMY_VERSION, opened !== undefined && final.issuedAt < Number(opened.opened_at));
         await client.query('UPDATE tournament_brackets SET paid_at=$2, paid_profile_id=$3, final_ticket_id=$4 WHERE id=$1', [input.bracketId, input.at, input.profileId, ids[ids.length - 1]]);
-        await client.query(
-          'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,NULL,NULL,$4,$5,$6,$7,$8)',
-          [e.accountId, e.profileId, e.ticketId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
-        if (e.source !== 'preopen') await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [me, input.profileId, e.gold, input.at]);
+        // A `preopen` row books and moves nothing (the posting step's unpaid rule).
+        await pgPostEntries(client, [e], input.at, 'throw');
         return { kind: 'booked' as const };
       });
     },

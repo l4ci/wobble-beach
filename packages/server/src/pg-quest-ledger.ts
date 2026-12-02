@@ -3,7 +3,7 @@ import type { AccountCollection, VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, type QuestState } from '@wobble/shared/match';
 import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
 import type { HeldSeats } from './ending-counts';
-import { seatHeld } from './ledger';
+import { seatHeld, UNPAID_SOURCES, type LedgerEntry } from './ledger';
 import type { StoredTicket } from './match-store';
 import {
   closeAtOpening, decideQuestClaim, questClaimEntry, questClaimOf, questCreditOf, questDocsOf, questReceipt, questVisitOf, type QuestDocs, type QuestStore,
@@ -39,6 +39,28 @@ export async function lockBalances(client: Client, pairs: readonly (readonly [st
     await client.query('SELECT 1 FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [a, p]);
   }
   return fresh;
+}
+
+/**
+ * The one posting step of a reward on PostgreSQL (#1821): inserts `rows` in order and adds each inserted paid row's gold to its
+ * balance row's `gold` and `gold_earned`, `updated_at` = `at`; an unpaid row (`held`, `preopen`) moves nothing. The caller holds the
+ * balance rows (`lockBalances`). `repeat`: `skip` lets a row whose receipt or request id the unique keys already hold insert nothing
+ * and move nothing (ON CONFLICT DO NOTHING, `postEntries` of the memory ledger); `throw` lets the unique violation fail the
+ * transaction, the last fence of a source whose own reads under its locks already exclude a repeat. The number of rows inserted.
+ */
+export async function pgPostEntries(client: Client, rows: readonly LedgerEntry[], at: number, repeat: 'skip' | 'throw'): Promise<number> {
+  let inserted = 0;
+  for (const e of rows) {
+    const booked = await client.query(
+      `INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)${repeat === 'skip' ? ' ON CONFLICT DO NOTHING' : ''}`,
+      [e.accountId, e.profileId, e.ticketId, e.requestId ?? null, e.itemId ?? null, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
+    if (!booked.rowCount) continue;
+    inserted++;
+    if (!UNPAID_SOURCES.includes(e.source)) {
+      await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [e.accountId, e.profileId, e.gold, at]);
+    }
+  }
+  return inserted;
 }
 
 /** The profile's server quest state; the caller holds its balance row lock. */
@@ -153,10 +175,7 @@ export function pgQuestStore(pool: pg.Pool): QuestStore {
         const decided = decideQuestClaim(input, { prior: null, holdsProfile: true, state, booked });
         if (decided.result.kind !== 'ok' || !decided.state) { await dropUnpaid(client, fresh, pair); return decided.result; }
         const e = questClaimEntry(me, decided.result.claim, ECONOMY_VERSION);
-        await client.query(
-          'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9)',
-          [e.accountId, e.profileId, e.ticketId, e.requestId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
-        await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [me, input.profileId, e.gold, input.at]);
+        await pgPostEntries(client, [e], input.at, 'throw');
         await writeQuestState(client, me, input.profileId, decided.state, input.at);
         return decided.result;
       });

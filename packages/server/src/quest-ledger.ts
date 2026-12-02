@@ -4,7 +4,7 @@ import {
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
-import { EMPTY_BALANCE, seatHeld, type LedgerEntry, type LedgerPost } from './ledger';
+import { postEntries, seatHeld, type LedgerEntry, type LedgerPost } from './ledger';
 import { holdsProfile, type StoredTicket } from './match-store';
 import type { AccountProof } from './account-save-store';
 
@@ -281,8 +281,7 @@ export function memoryQuestStore(
         });
         if (result.kind !== 'ok' || priorEntry || !state) return { result };
         states.set(k, copy(state));
-        const b = balance ?? EMPTY_BALANCE, gold = result.claim.gold;
-        return { result, entries: [questClaimEntry(me, result.claim, economyVersion)], balance: { ...b, gold: b.gold + gold, goldEarned: b.goldEarned + gold } };
+        return postEntries(result, entries, balance, [questClaimEntry(me, result.claim, economyVersion)]);
       });
     },
     closeAtOpening(accountId, profileId, claimed, at) {
