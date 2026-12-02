@@ -147,10 +147,10 @@ test.describe('interaction polish', () => {
 
   test('shop keeps keyboard focus on the chip, tile or colour it rebuilt (#1074 review, #1121)', async ({ page }) => {
     const frame = await open(page, 'shop-featured-in-season');
-    await frame.locator('#shop-cats [data-chip="seasonal"]').focus();
+    await frame.locator('#shop-cats [data-chip="seasonal:winter"]').focus();
     await page.keyboard.press('Enter');
-    await expect(frame.locator('#shop-cats [data-chip="seasonal"]')).toHaveClass(/\bon\b/);
-    await expect(frame.locator('#shop-cats [data-chip="seasonal"]')).toBeFocused();
+    await expect(frame.locator('#shop-cats [data-chip="seasonal:winter"]')).toHaveClass(/\bon\b/);
+    await expect(frame.locator('#shop-cats [data-chip="seasonal:winter"]')).toBeFocused();
     await frame.locator('#shop-cats [data-chip="featured"]').focus();
     await page.keyboard.press('Enter');
     const tile = frame.locator('#shop-grid .shopitem[data-part="tophat"]');
