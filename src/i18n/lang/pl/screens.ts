@@ -291,7 +291,6 @@ export const plScreens = {
   'screens.shop.owned': "Posiadasz",
   'screens.shop.notOwned': 'Nieposiadane',
   'screens.shop.new': "Nowości",
-  'screens.shop.seasonal': 'Sezonowe',
   'screens.shop.sets': 'Zestawy',
   'screens.shop.setPrice': '{price} zamiast {full}',
   'screens.shop.endsIn': 'Kończy się za {time}',

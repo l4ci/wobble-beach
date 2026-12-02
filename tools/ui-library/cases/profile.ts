@@ -2,6 +2,7 @@ import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOP_STATES, ITEM_
 import type { ReferralRow } from '@wobble/shared/protocol';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import { referralDate } from '../../../src/ui/screens/referral';
+import { itemLabel } from '../../../src/ui/item-label';
 import type { ShopTabId } from '../../../src/profile/shop';
 import type { ShopHandle } from '../../../src/ui/screens/shop';
 import type { InventoryHandle } from '../../../src/ui/screens/inventory';
@@ -632,6 +633,8 @@ const shopSelected: LibraryCase[] = [
 ];
 // ---------------------------------------------------------------- Shop · cosmetic sets (#1282, T1: library only)
 const goldText = (n: number) => t('screens.common.gold', { n });
+/** The spoken state of one set part, as setPartsSpoken writes it. */
+const partSpoken = (id: string, owned: boolean) => () => `${itemLabel(id)}: ${t(owned ? 'screens.shop.owned' : 'screens.shop.notOwned')}`;
 const setPrice = (id: string) => () => goldText(setOffers.get(id)!.price);
 const setFull = (id: string) => () => goldText(setOffers.get(id)!.fullPrice);
 const setCard = (id: string, tag = '') => `#shop-grid ${tag}.shop-set[data-part="set:${id}"]`;
@@ -650,7 +653,9 @@ const shopSets: LibraryCase[] = [
       { state: 'set-cards', selector: `${setCard('santa')} canvas[data-set-thumb="santahat santabeard santaoutfit"]` }, { state: 'set-cards', selector: `${setCard('elf')} canvas[data-set-thumb="elfhat elfoutfit"]` },
       // A permanent set (#1686) is on sale in December too; a set names one colour, the Lifeguard the red cap.
       { state: 'set-cards', selector: setCard('lifeguard'), text: () => t('screens.cosmeticSet.lifeguard') }, { state: 'set-cards', selector: `${setCard('lifeguard')} canvas[data-set-thumb="cap:rot lifeguardswimsuit whistle"]` },
-      { state: 'set-part-owned', selector: `${setCard('santa')} .sr-only`, absent: `${setCard('elf')} .shop-set-done` },
+      // The spoken line names each part with its state: the owned beard and the missing hat (#1835).
+      { state: 'set-part-owned', selector: `${setCard('santa')} > .sr-only`, text: partSpoken('santabeard', true), absent: `${setCard('elf')} .shop-set-done` },
+      { state: 'set-part-owned', selector: `${setCard('santa')} > .sr-only`, text: partSpoken('santahat', false) },
       { state: 'set-price', selector: `${setCard('santa')} .shop-price`, text: setPrice('santa') }, { state: 'set-price', selector: `${setCard('santa')} s.shop-set-full`, text: setFull('santa') },
       { state: 'set-price', selector: `${setCard('elf')} .shop-price`, text: setPrice('elf') }, { state: 'set-price', selector: `${setCard('elf')} s.shop-set-full`, text: setFull('elf') },
       { state: 'set-selected', selector: `${setCard('santa')}.on[aria-pressed="true"]`, act: () => click(setCard('santa')) },
@@ -845,8 +850,11 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
       { state: 'set-card-parts', selector: invSet('santa', ' b'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-card-parts', selector: invSet('elf', ' b'), text: () => t('screens.cosmeticSet.elf') },
       { state: 'set-card-parts', selector: invSet('santa', ' canvas[data-set-thumb="santahat santabeard santaoutfit"]') },
-      { state: 'set-part-missing', selector: invSet('santa', ' .sr-only'), absent: invSet('elf', ' canvas[data-thumb]') },
-      { state: 'set-complete-mark', selector: invSet('elf', '.complete .inv-set-done'), text: () => t('screens.inv.setComplete'), absent: invSet('santa', ' .inv-set-done') },
+      // The spoken line names each part with its state: the missing outfit and the owned hat (#1835).
+      { state: 'set-part-missing', selector: invSet('santa', ' > span.sr-only'), text: partSpoken('santaoutfit', false) },
+      { state: 'set-part-missing', selector: invSet('santa', ' > span.sr-only'), text: partSpoken('santahat', true) },
+      // Complete is announced in the card's spoken line, not by a hidden mark (#1835).
+      { state: 'set-complete-mark', selector: invSet('elf', '.complete > span.sr-only'), text: () => t('screens.inv.setComplete'), absent: invSet('santa', '.complete') },
       { state: 'set-worn', selector: invSet('santa', '.on .inv-check'), absent: invSet('elf', '.on'), act: () => click(`${invSet('santa')} button[data-wear-set="santa"]`) },
       { state: 'set-worn', selector: `${invSet('santa')} button.inv-set-wear`, text: () => t('screens.cosmeticSet.santa') },
       // #1734: the shop's categories, one heading per category with an owned set.
