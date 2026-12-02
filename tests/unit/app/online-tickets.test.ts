@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MatchTicket } from '@wobble/shared/protocol';
+import { weekendBonusAt } from '@wobble/shared';
+import { weeklyEventAt, type MatchTicket } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import { createOnlineService } from '../../../src/app/online-service';
 import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
@@ -207,6 +208,19 @@ describe('guest: joins before welcome', () => {
     await flush();
     expect(t.app.session.weekendFactor).toBe(2);
     vi.setSystemTime(new Date('2026-11-30T00:00:01Z'));
+    expect(t.app.session.weekendFactor).toBe(2);
+  });
+
+  it('#1827: a match without a ticket pays by the known server time, the clock the weekend notice reads', async () => {
+    vi.setSystemTime(new Date('2026-11-27T22:00:01Z'));   // device two hours behind: still Friday
+    const serverTime = Date.parse('2026-11-28T00:00:01Z'), t = setup(undefined);
+    const known = t.svc.currentEvent();
+    t.sockets.at(-1)!.emit({ t: 'event-info', playlist: weeklyEventAt(serverTime), serverTime });
+    await known;
+    expect(weekendBonusAt(t.svc.eventNow()).factor).toBe(2);
+    const link = await guestHello(t);
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
     expect(t.app.session.weekendFactor).toBe(2);
   });
 

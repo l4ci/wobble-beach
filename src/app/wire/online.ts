@@ -22,6 +22,8 @@ import type { AccountGroup } from './account';
 export interface OnlineGroup {
   online: { service: ReturnType<typeof createOnlineService> | null };
   onlineActions: UiContext['actions']['online'];
+  /** The event clock (#1827): known server time, else device time. The weekend notice and the unticketed pay read it. */
+  eventNow(): number;
 }
 
 interface OnlineInputs {
@@ -40,8 +42,9 @@ interface OnlineInputs {
 /** Online area: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
 export function buildOnline(h: OnlineInputs): OnlineGroup {
   const online: OnlineGroup['online'] = { service: null };
-  const onlineActions = createOnlineActions({ ...h, online });
-  return { online, onlineActions };
+  const eventNow = (): number => online.service?.eventNow() ?? Date.now();
+  const onlineActions = createOnlineActions({ ...h, online, eventNow });
+  return { online, onlineActions, eventNow };
 }
 
 function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineService> {
@@ -93,12 +96,12 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
   });
 }
 
-function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online'>): UiContext['actions']['online'] {
+function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online' | 'eventNow'>): UiContext['actions']['online'] {
   const svc = () => h.online.service ??= createOnlineService_(h);
   // Installed at start, not with the lazy service: the card must show an offline browser before any online attempt.
   const reach = watchReach(window, {
     set: r => onlineMatch(h.core.host.app).setReach(r),
     changed: () => { const modes = h.menuScreens.modeSelect; if (!modes.el.hidden) modes.render(); },
   });
-  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), ranked: () => svc().ranked(), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: () => h.online.service?.eventNow() ?? Date.now() };
+  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), ranked: () => svc().ranked(), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: h.eventNow };
 }

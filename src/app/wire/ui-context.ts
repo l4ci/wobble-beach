@@ -35,7 +35,7 @@ interface UiContextInputs {
   destination: { dest: DestinationState };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'careerScreenSlot'>;
-  online: Pick<OnlineGroup, 'onlineActions'>;
+  online: Pick<OnlineGroup, 'onlineActions' | 'eventNow'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
   profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'shop' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'leaderboardScreen'>;
@@ -55,7 +55,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const economy = h.account.economy;   // only with an account API; the screens then show their own numbers
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
   const weeklyEvent = createWeeklyEventPorts({
-    session: S, now: () => h.online.onlineActions.eventNow?.() ?? Date.now(),
+    session: S, now: h.online.eventNow,
     online: {
       currentEvent: () => h.online.onlineActions.currentEvent?.() ?? Promise.reject(new Error('Event server is unavailable')),
       quick: playlist => h.online.onlineActions.quick(playlist),
