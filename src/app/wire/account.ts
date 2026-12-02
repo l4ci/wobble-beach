@@ -18,7 +18,7 @@ import type { ResultQueue } from '../result-queue';
 import { createServerEconomy } from '../server-economy';
 import { localStorageKv } from '../../storage/local-storage-repository';
 import { KEYS } from '../../storage/keys';
-import { createReferralIntake, createReferrals, readReferralInvitation, takeReferralLink, type ReferralIntake, type Referrals } from '../../net/referral';
+import { createReferralIntake, createReferrals, readReferralInvitation, takeReferralLink, type ReferralIntake, type Referrals } from '../referral';
 import { createReferralOffer, type ReferralOffer } from '../referral-offer';
 import { toast } from '../../ui/components/toast';
 import { referralDate } from '../../ui/screens/referral';
@@ -106,11 +106,10 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const api = createAccountRequests({ origin: http.origin ?? '', fetch: http.fetch, build: http.build, ...credentials });
   // `?ref=` leaves the address before the navigation reads it. The code stays in memory until the guest accepts the offer
   // (#1806); only then is it kept locally until the guest device sends it.
-  const referralKv = localStorageKv();
   const referralApi = http.origin === null ? null : api;
-  const referralIntake = createReferralIntake({ kv: referralKv, key: KEYS.referral, api: referralApi, now: () => Date.now() });
+  const referralIntake = createReferralIntake({ kv: localStorageKv(), key: KEYS.referral, api: referralApi, now: () => Date.now() });
   const referralOffer = createReferralOffer({
-    code: takeReferralLink(location, history), intake: referralIntake, kv: referralKv, key: KEYS.referral,
+    code: takeReferralLink(location, history), intake: referralIntake,
     guest: () => identity.view.session === null, read: code => readReferralInvitation(referralApi, code),
   });
   // A sign-in drops an open offer: an account takes no invite code.

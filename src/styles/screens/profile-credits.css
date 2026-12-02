@@ -83,16 +83,12 @@
   /* A card focused by arrows or the pad scrolls into view below the sticky row, not under it. */
   #m-shop:has(> .shop-setcats:not([hidden])){scroll-padding-top:calc(var(--ctl-h) + var(--space-5))}
   .shop-empty{grid-column:1/-1;margin:24px 0;text-align:center;font-weight:800;font-size:1.1rem;color:var(--text-hint)}
-  /* Set cards (#1282): one full-width card per set; parts side by side, owned parts carry a check mark. */
-  .shopitem.shop-set{grid-column:1/-1;gap:4px}
+  /* Sets share the item grid's single-cell footprint and thumbnail. */
+  .shop-countdown{grid-column:1/-1;margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
   .shopitem.shop-set.complete,.shopitem.owned{cursor:default}
   .shopitem.shop-set.complete:active,.shopitem.owned:active{transform:none;box-shadow:0 3px 0 var(--ink)}
-  .shop-set-parts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-  .shop-set-part{position:relative;display:block}
-  /* One strip for shop and wardrobe (#1765): the shop dims the parts you own, the wardrobe the parts you miss. */
-  .shop-set-part:is(.owned,.missing) canvas{opacity:.55}
-  .shop-set-mark{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:var(--ok-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.6 2.6L12 5.5' fill='none' stroke='%231d2340' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
-  .shop-set-prices{display:flex;align-items:baseline;justify-content:center;gap:8px}
+  .shop-set > span[aria-hidden]{max-width:100%;min-width:0}
+  .shop-set-prices{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 6px}
   .shopitem .shop-set-full{color:var(--text-hint);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
   .shopitem .shop-set-done,.shopitem .shop-owned{color:var(--ink)}
   /* An owned part of the newest release stays on New (#1684): its picture dims like an owned set part. */
@@ -150,13 +146,8 @@
   /* Worn mark: a sun disc with a check, drawn, on the tile corner. */
   .inv-check{position:absolute;top:-14px;right:-10px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:2px solid var(--ink);background:var(--sun)}
   .inv-check::after{content:"";position:absolute;left:6px;top:3px;width:5px;height:9px;box-sizing:border-box;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-  /* Set cards (#1282): one full-width card per set with an owned part; missing parts dimmed, owned parts carry the shop's check mark. */
-  .inv-set{grid-column:1/-1;position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px 12px;border-radius:14px;border:3px solid var(--ink);background:#f1f3f8;box-shadow:0 3px 0 var(--ink);font-size:13px;text-align:center}
-  .inv-set.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
-  .inv-set b{max-width:100%;overflow-wrap:anywhere}
-  .inv-set canvas{position:static;display:block;width:56px;height:56px;touch-action:auto}
-  .inv-set-done{color:var(--ink);font-weight:700}
-  .inv-set .inv-check{top:8px;right:8px}
+  .inv-set{text-align:center}
+  .inv-set .inv-main > span[id]{min-width:0;max-width:100%}
   .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}
   /* Variant dots on the tile are a hint only; the colours are picked in the footer. */
   .inv-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
@@ -214,8 +205,7 @@
   .item-bar .item-bar-row button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
   .item-bar .item-bar-row button.item-bar-cancel{padding:0 12px;font-size:13px;border-width:2px;box-shadow:none;background:transparent}
   .item-bar .item-bar-row button:disabled{opacity:.55;cursor:default}
-  .inv-set .inv-set-wear{box-sizing:border-box;min-height:var(--ctl-h);transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:linear-gradient(#ffe45c,#ffc61a);color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
-  .inv-set .inv-set-wear:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+
 
   /* The wardrobe places the bar at the sheet's bottom edge, across its full width. */
   .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding-inline:var(--inv-pad)}

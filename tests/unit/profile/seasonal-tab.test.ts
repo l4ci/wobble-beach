@@ -25,13 +25,13 @@ describe('featuredShop', () => {
 
 describe('shopTabs seasonal tab', () => {
   it('sits right after New while a season has buyable items', () => {
-    expect(shopTabs([], winter).slice(0, 2)).toEqual(['featured', 'seasonal']);
+    expect(shopTabs([], winter).slice(0, 2)).toEqual(['featured', 'seasonal:winter']);
   });
   it('is absent out of season', () => {
-    expect(shopTabs([], summer)).not.toContain('seasonal');
+    expect(shopTabs([], summer)).not.toContain('seasonal:winter');
   });
-  it('is absent once every seasonal item is owned', () => {
+  it('stays while its season is active, even when every seasonal item is owned', () => {
     const owned = shopGroups(seasonalShop(winter), []).flatMap(g => g.items.map(i => i.id));
-    expect(shopTabs(owned, winter)).not.toContain('seasonal');
+    expect(shopTabs(owned, winter)).toContain('seasonal:winter');
   });
 });

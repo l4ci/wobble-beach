@@ -8,7 +8,7 @@ import { GOLD_CSS } from '../render/gold';
 import { patternOf } from '../render/patterns';
 import { patternSwatchCss } from '../render/patterns/swatch';
 import { COLORS, PALETTES, paletteFor, type ColorName } from '../data/colors';
-import { drawItemThumb } from '../render/skins/thumbnail';
+import { drawItemThumb, drawSetThumb } from '../render/skins/thumbnail';
 import { itemLabel } from './item-label';
 import { partSwatch } from '../render/skins/registry';
 import type { Tint } from '../data/items';
@@ -65,21 +65,14 @@ export function variantSwatchHtml(w: VariantSwatch): string {
     (w.note ? `<small aria-hidden="true">${w.locked ? icon('mark:lock', marks) + ' ' : ''}${esc(w.note)}</small>` : '') + `</span>`;
 }
 
-/** Which parts of a set card are dimmed (#1765): the shop dims the parts you own, the wardrobe the parts you miss. */
-export type SetPartDim = 'owned' | 'missing';
-/** One part of a set card. */
+/** Ownership stays available in the spoken part list; the picture previews the whole set. */
 export interface SetPart { id: string; owned: boolean }
-/**
- * The parts strip of a set card, shared by shop and wardrobe (#1765): one 64px thumb per part (painted by `paintItemThumbs`),
- * the part name as its title and a check mark on owned parts. A dimmed part carries the `dim` class. Hidden from screen readers;
- * `setPartsSpoken` is its text.
- */
-export function setPartsHtml(parts: readonly SetPart[], dim: SetPartDim): string {
-  return `<span class="shop-set-parts" aria-hidden="true">${parts.map(part => {
-    const dimmed = dim === 'owned' ? part.owned : !part.owned;
-    return `<span class="shop-set-part${dimmed ? ` ${dim}` : ''}" title="${esc(itemLabel(part.id))}"><canvas class="ic" width="64" height="64" data-thumb="${esc(part.id)}"></canvas>` +
-      `${part.owned ? '<span class="shop-set-mark"></span>' : ''}</span>`;
-  }).join('')}</span>`;
+export const setThumbHtml = (items: readonly string[]): string =>
+  `<canvas class="ic" width="64" height="64" data-set-thumb="${esc(items.join(' '))}" aria-hidden="true"></canvas>`;
+/** The item supplying a set's border and spoken rarity: the rarest member, independent of ownership. */
+export function setRarityItem(items: readonly string[]): string {
+  const tiers = Object.keys(RARITIES);
+  return items.reduce((best, id) => tiers.indexOf(rarityOf(id) ?? '') > tiers.indexOf(rarityOf(best) ?? '') ? id : best, '');
 }
 /** The spoken parts list of a set card: each part with its state, in strip order. */
 export const setPartsSpoken = (parts: readonly SetPart[]): string[] =>
@@ -90,6 +83,10 @@ export const setPartsSpoken = (parts: readonly SetPart[]): string[] =>
  */
 export function paintItemThumbs(root: ParentNode, blobColor: string, cssSize?: number): void {
   const pal = paletteFor(blobColor), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+  for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas[data-set-thumb]')) {
+    cv.width = cv.height = Math.round((cssSize ?? cv.getBoundingClientRect().width) * dpr);
+    const c = cv.getContext('2d'); if (c) drawSetThumb(c, cv.width, cv.dataset.setThumb!.split(' '), pal);
+  }
   for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
     cv.width = cv.height = Math.round((cssSize ?? cv.getBoundingClientRect().width) * dpr);
     const c = cv.getContext('2d'); if (c) drawItemThumb(c, cv.width, cv.dataset.thumb!, pal);

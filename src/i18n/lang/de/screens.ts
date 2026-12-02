@@ -271,6 +271,14 @@ export const deScreens = {
 
   // ----- Shop, Umkleide -----
   'screens.shop.season.newYear': 'Nur zu Neujahr',
+  "screens.shop.seasonName.newYear": "Neujahr",
+  "screens.shop.seasonName.valentine": "Valentinstag",
+  "screens.shop.seasonName.stPatrick": "St. Patrick",
+  "screens.shop.seasonName.easter": "Ostern",
+  "screens.shop.seasonName.midsummer": "Mittsommer",
+  "screens.shop.seasonName.halloween": "Halloween",
+  "screens.shop.seasonName.christmas": "Weihnachten",
+  "screens.shop.seasonName.winter": "Winter",
   'screens.shop.season.valentine': 'Nur zu Valentinstag',
   'screens.shop.season.stPatrick': 'Nur zu St. Patrick',
   'screens.shop.season.easter': 'Nur zu Ostern',

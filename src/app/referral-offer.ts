@@ -1,14 +1,12 @@
 import type { ReferralInvitationReply } from '@wobble/shared/protocol';
-import { readPendingReferral, type ReferralIntake, type ReferralKv } from '../net/referral';
+import type { ReferralIntake } from './referral';
 import type { ReferralOfferUi, ReferralOfferView } from '../ui/contracts/referral-offer';
 
 export interface ReferralOfferDeps {
   /** The invite link's code taken off the address at boot; it lives in memory only until the player answers. */
   code: string | null;
-  intake: Pick<ReferralIntake, 'capture' | 'flush'>;
-  /** The store and key the intake keeps its code under: a code kept there already wins, so the link asks nothing. */
-  kv: ReferralKv;
-  key: string;
+  /** A code the intake already keeps (`pending`) wins, so the link asks nothing. */
+  intake: Pick<ReferralIntake, 'capture' | 'flush' | 'pending'>;
   /** True while no account is signed in (`identity.view.session === null`). */
   guest(): boolean;
   /** The inviter's name and the gold (`readReferralInvitation`); null for an unknown code, offline or without an API. */
@@ -41,7 +39,7 @@ export function createReferralOffer(deps: ReferralOfferDeps): ReferralOffer {
     async start() {
       const taken = link;
       link = null;
-      const kept = readPendingReferral(deps.kv, deps.key) !== null;
+      const kept = deps.intake.pending();
       void deps.intake.flush();
       if (!taken || kept || !deps.guest()) return;
       const reply = await deps.read(taken);

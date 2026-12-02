@@ -17,6 +17,7 @@ import { categoryOfSlot, type CosmeticCategory } from '../profile/categories';
 
 export const rarityKey = (r: Rarity): TextKey => `rarity.${r}`;
 export const seasonKey = (s: SeasonId): TextKey => `screens.shop.season.${s}`;
+export const seasonNameKey = (s: SeasonId): TextKey => `screens.shop.seasonName.${s}`;
 export const inventoryCategoryKey = (c: CosmeticCategory): TextKey => `screens.inv.cat.${c}`;
 /** Wardrobe tile name of a head shape. */
 export const headShapeKey = (p: 'bumps' | 'plain'): TextKey => `screens.part.${p}`;

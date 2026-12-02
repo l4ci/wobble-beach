@@ -1338,6 +1338,23 @@ export const SCENARIOS: Scenario[] = [
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
     await settleMenuScene(page);
   } },
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => [
+    { name: `shop-season-winter-${viewport}`, preset: 'playerGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
+      await openShop(page);
+      await click(page, '#shop-cats [data-chip="seasonal:winter"]');
+      await tick(page, 2);
+    } },
+    { name: `shop-sets-${viewport}`, preset: 'playerGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
+      await openShop(page);
+      await click(page, '#shop-cats [data-chip="sets"]');
+      await tick(page, 2);
+    } },
+    { name: `inventory-sets-${viewport}`, preset: 'playerInventory', viewport, compare: 'ref' as const, run: async (page: Page) => {
+      await click(page, '#m-inv1');
+      await click(page, '#inv-cats [data-chip="sets"]');
+      await settleMenuScene(page);
+    } },
+  ]),
   { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },
   { name: 'shop-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', run: openShop },
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
