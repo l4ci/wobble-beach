@@ -107,6 +107,7 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Visual Tests: Reference images: Scenario coverage
 - Visual Tests: Harness clock & geometry
 - Visual Tests: Online & input actions
+- Bots and career
 - Deploy
 - Effects
 - Navigation
@@ -118,7 +119,8 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Testing: Browser spec traps: Timing and load
 - Testing: Browser spec traps: Accounts and live harness
 - Testing: Browser spec traps: Input and assertions
-- Testing: Fixtures & catalog cases: Frame and spec harness
+- Testing: Fixtures & catalog cases: Frame and spec harness: Case registration and checks
+- Testing: Fixtures & catalog cases: Frame and spec harness: Frames and measuring
 - Testing: Fixtures & catalog cases: Fixture data and content
 - Testing: Fixtures & catalog cases: Case setup and DOM doubles
 - Match verification
