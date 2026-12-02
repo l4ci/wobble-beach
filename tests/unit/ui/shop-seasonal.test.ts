@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { countdownText, mountShop, type ShopPorts } from '../../../src/ui/screens/shop';
-import { activeSeasons } from '../../../src/data/seasons';
+import { activeSeasons, type SeasonId } from '../../../src/data/seasons';
 import { stubDom } from '../../support/dom-stub';
 
 vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await importOriginal<object>()), ballThumb: () => 'thumb' }));
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-function mount(seasons: ReturnType<typeof activeSeasons>, remaining: () => number | undefined) {
+function mount(seasons: ReturnType<typeof activeSeasons>, remaining: (season: SeasonId) => number | undefined) {
   const d = stubDom();
   const profile = { id: 'p1', inventory: [] } as unknown as NonNullable<ShopPorts['session']['profile']>;
   const ctx: ShopPorts = {
@@ -77,4 +77,13 @@ it('drops an expired season while another active season remains', () => {
   vi.advanceTimersByTime(1000);
   expect(chips(m.d)).toEqual(['featured', 'seasonal:winter']);
   expect(m.d.get('shop-grid').innerHTML).not.toContain('data-season="christmas"');
+});
+
+
+it('uses the selected season’s own end time for its single countdown', () => {
+  const m = mount(['christmas', 'winter'], season => season === 'christmas' ? 3600_000 : 86400_000);
+  m.screen.open('seasonal:christmas');
+  expect(m.d.get('shop-grid').innerHTML).toContain('Endet in 01:00:00');
+  m.screen.open('seasonal:winter');
+  expect(m.d.get('shop-grid').innerHTML).toContain('Endet in 1d 00:00:00');
 });

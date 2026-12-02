@@ -2,6 +2,7 @@ import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOP_STATES, ITEM_
 import type { ReferralRow } from '@wobble/shared/protocol';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import { referralDate } from '../../../src/ui/screens/referral';
+import type { ShopTabId } from '../../../src/profile/shop';
 import type { ShopHandle } from '../../../src/ui/screens/shop';
 import type { InventoryHandle } from '../../../src/ui/screens/inventory';
 export { order } from './profile.decl';
@@ -216,7 +217,7 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, wi
     const home = mountMainMenu(document.getElementById('menu')!, model.ctx);
     model.ctx.router.register(home.def, home.el);
   }
-  // #1346 slice 4: the server owns this profile's economy; the screen only reads the mode and the server's gold.
+  // #1346: the server owns this profile's economy; the screen only reads the mode and the server's gold.
   const gold = model.ctx.session.stats[model.ctx.session.profile!.id]?.gold ?? 0;
   const inventory = mountInventory(cardRoot(), live ? { ...model.ctx, economy: { shown: () => ({ gold, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } } : model.ctx);
   model.ctx.router.register(inventory.def, inventory.el);
@@ -232,7 +233,7 @@ function openVariantBar(): void {
 }
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'ball:white'] as const;
 const firstLocked = '#inv-grid .inv-tile:has(.inv-lock) .inv-main';
-/** A locked cap previewed with enough gold, on a profile the server owns (#1346 slice 4). */
+/** A locked cap previewed with enough gold, on a profile the server owns (#1346). */
 const wardrobeLive = (id: string, state: string, title: string, what: string, label: string, live: { mode: 'live' | 'offline'; busy?: boolean }): LibraryCase => ({
   ...invMeta, ...decl(id), title,
   description: `${what} The buy bar keeps the item and its price; the polite label is the button's. ${NOTE}`,
@@ -475,7 +476,7 @@ const featuredOwnership = [
   { state: 'fully-owned-marked', selector: '#shop-grid div.shopitem.owned[data-part="robinhoodhat"] .shop-owned', text: () => t('screens.shop.owned'),
     absent: '#shop-grid button.shopitem[data-part="robinhoodhat"], #shop-grid .shopitem[data-part="robinhoodhat"] .shop-price' },
 ];
-interface ShopCaseOptions { /** The server owns the profile's economy (#1346 slice 4): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: 'featured' | `seasonal:${import('../../../src/data/seasons').SeasonId}` | 'sets'; day?: number; gold?: number;
+interface ShopCaseOptions { /** The server owns the profile's economy (#1346): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopTabId; day?: number; gold?: number;
   /** Catalogue cut at this release: New then lists that release, a fixed long sample whose states need variants (#1729). */
   featuredUpTo?: string; everythingBought?: boolean; select?: string; sets?: { own?: readonly string[]; ownAll?: boolean; /** Only these sets in the port (#1734 one-category sample). */ only?: readonly string[] } }
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
@@ -718,7 +719,7 @@ const shopSets: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'out-of-season', { sets: { ownAll: true } }),
   },
 ];
-// ---------------------------------------------------------------- Shop · server economy (#1346 slice 4, sets #1523)
+// ---------------------------------------------------------------- Shop · server economy (#1346, sets #1523)
 const shopLive: LibraryCase[] = [
   {
     ...shopMeta, ...decl('shop-needs-connection'), title: 'Shop · offline, server economy',
