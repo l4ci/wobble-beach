@@ -107,6 +107,7 @@ mode-select-career-complete composition
 mode-select-event-long-name composition
 mode-select-purist composition
 mode-select-two-player-locked composition
+native-dialog per-state-atom
 navigation-leave per-state-atom
 news composition
 news-long composition

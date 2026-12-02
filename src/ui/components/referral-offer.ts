@@ -1,6 +1,7 @@
 import { t } from '../../i18n';
 import type { ReferralOfferUi } from '../contracts/referral-offer';
 import { boardHtml } from './board';
+import { nativeDialog } from './native-dialog';
 
 /** The beach board on its native modal host, like the fullscreen offer (#1806); decline comes first, the safe first focus. */
 const HTML = boardHtml({
@@ -17,24 +18,12 @@ export function mountReferralOffer(root: HTMLElement, port: ReferralOfferUi) {
   root.insertAdjacentHTML('beforeend', HTML);
   const dialog = root.lastElementChild as HTMLDialogElement;
   dialog.dataset.offerState = 'pending';
-  // A tap outside the board declines, as on the fullscreen offer (#1784 F6): press and release must both land on the dim.
-  dialog.setAttribute('closedby', 'any');
-  let pressedOnDim = false, releasedOnDim = false;
-  dialog.addEventListener('pointerdown', event => { pressedOnDim = event.target === dialog; });
-  dialog.addEventListener('pointerup', event => { releasedOnDim = event.target === dialog; });
-  dialog.addEventListener('click', event => {
-    if (pressedOnDim && releasedOnDim && event.target === dialog) answer(false);
-    pressedOnDim = releasedOnDim = false;
-  });
-  dialog.setAttribute('aria-describedby', 'referral-offer-body');
-  let origin: HTMLElement | null = null;
   const decline = dialog.querySelector<HTMLButtonElement>('#referral-decline')!;
   const accept = dialog.querySelector<HTMLButtonElement>('#referral-accept')!;
-  function hide(): void {
-    if (!dialog.open) return;
-    dialog.close();
-    if (origin?.isConnected) origin.focus({ preventScroll: true });
-  }
+  // Escape and a tap outside the board answer no, as on the fullscreen offer (#1784 F6).
+  const modal = nativeDialog(dialog, { dismiss: () => answer(false), dimTap: true });
+  dialog.setAttribute('aria-describedby', 'referral-offer-body');
+  const hide = (): void => modal.close();
   function answer(yes: boolean): void {
     if (!dialog.open) return;
     hide();
@@ -43,8 +32,6 @@ export function mountReferralOffer(root: HTMLElement, port: ReferralOfferUi) {
   }
   decline.addEventListener('click', () => answer(false));
   accept.addEventListener('click', () => answer(true));
-  dialog.addEventListener('cancel', event => { event.preventDefault(); answer(false); });
-  dialog.addEventListener('keydown', event => event.stopPropagation());
   function open(): void {
     const offer = port.offer;
     if (dialog.open || !offer) return;
@@ -54,10 +41,8 @@ export function mountReferralOffer(root: HTMLElement, port: ReferralOfferUi) {
       : t('referral.offer.body', { name: offer.name, gold: offer.gold });
     decline.textContent = t('referral.offer.decline');
     accept.textContent = t('referral.offer.accept');
-    origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog.showModal();
+    modal.show(decline);
     dialog.dataset.offerState = 'open';
-    decline.focus();
   }
   return { open, hide, isOpen: () => dialog.open, get due() { return port.offer !== null; } };
 }
