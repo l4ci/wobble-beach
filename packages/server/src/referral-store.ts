@@ -70,7 +70,7 @@ export interface ReferralWiring {
   epochOpen(): boolean;
   collectionOf(accountId: string): AccountCollection | undefined;
   boardEntryOf(accountId: string): BoardEntry | null;
-  /** The read-side deletion fence (#1665): the account's deletion is pending. */
+  /** The deletion fence (#1665): the account's deletion is pending. The invitation reads it, and the payout refuses on it. */
   fenced(accountId: string): boolean;
 }
 
@@ -127,7 +127,8 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
   const payoutNow = (invitee: string, at: number): boolean => {
     if (deps.economyLive !== true || !wiring.epochOpen()) return false;
     const r = records.find(x => x.inviteeAccountId === invitee && x.paidAt === null);
-    if (!r) return false;
+    // PostgreSQL's rule: no payout while either side's deletion is pending (#1665, #1820).
+    if (!r || wiring.fenced(r.inviterAccountId) || wiring.fenced(invitee)) return false;
     const counted = countedMatches(wiring.entriesOf(invitee), r.boundAt);
     if (gamesOf(counted) < config.games) return false;
     const inviterProfile = inviterProfileOf(wiring.collectionOf(r.inviterAccountId), wiring.entriesOf(r.inviterAccountId), wiring.boardEntryOf(r.inviterAccountId));

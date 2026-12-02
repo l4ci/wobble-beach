@@ -9,6 +9,7 @@ import { REFERRAL_ALPHABET } from '../src/referral-store';
 import { pgReferralStore } from '../src/pg-referral-store';
 import { input, limits, ok, ticket } from './ledger-contract';
 import { profileBody } from './quest-fixtures';
+import { referralPayoutContract } from './referral-payout-contract';
 
 // Invite friends (#1703) on PostgreSQL: the rules of referral.test.ts (memory) on migration 043, the binding inside the account
 // save's linking transaction, the payout in its own transaction after the invitee's settlement commits, and the purge.
@@ -327,4 +328,9 @@ describe('1703 deletion of either side on PostgreSQL', () => {
     expect((await pool.query('SELECT account_id FROM referral_codes WHERE code=$1', [code])).rows).toEqual([{ account_id: null }]);
     expect((await pool.query('SELECT count(*)::int AS n FROM referrals')).rows[0]).toEqual({ n: 0 });
   });
+});
+
+referralPayoutContract('PostgreSQL', async () => {
+  await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances,match_tickets,referral_codes,referrals,economy_epochs,economy_openings CASCADE');
+  return { store: pgStore(pool, { economyLive: true }), auth: pgAuthStore(pool), setClock: () => {} };
 });
