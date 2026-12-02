@@ -7,6 +7,8 @@ import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { CAREER } from '../../../src/data/career';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { t } from '../../../src/i18n';
+import { careerRuleInputs } from '../../../src/profile/career';
+import { ruleChanges } from '../../../src/ui/components/rule-pills';
 import { seededRng } from '../../../src/sim/rng';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 
@@ -19,6 +21,8 @@ function setup() {
   return { app, deps };
 }
 const regular = CAREER[1].opponents[0], boss = CAREER[3].opponents[4];
+/** The wording port the app wires (#1823): the rule pills' labels. */
+const ruleWords = (r: Parameters<typeof ruleChanges>[0]): string[] => ruleChanges(r).map(p => p.label);
 
 describe('career match', () => {
   it('a regular opponent plays one set by the default rules at its level and personality, under its name and look', () => {
@@ -34,14 +38,20 @@ describe('career match', () => {
     expect(cfg.names[1]).toBe(t(regular.nameKey));
     expect(s.hud.reason).toBe('');   // a regular opponent has no rule to name
   });
-  it('a boss plays its longer match with its rules and names them at the start', () => {
+  it('a boss plays its longer match with its rules and names them at the start in the rule-pill words (#1823)', () => {
+    const { app, deps } = setup(), s = app.session;
+    selectCareer(s, boss.id);
+    newGame(app, { ...deps, ruleWords });
+    const cfg = matchConfig(app);
+    expect([cfg.level, cfg.sets, cfg.targetScore, cfg.jumpK]).toEqual([boss.level, 3, 21, 1.25]);
+    expect(s.hud.reason).toBe([t(boss.nameKey), ...ruleWords(careerRuleInputs(boss))].join(' · '));
+    expect(s.hud.reason).toContain(t('menu.setup.to', { n: 21 }));
+  });
+  it('without a wording port (a headless host) the match start names no rule', () => {
     const { app, deps } = setup(), s = app.session;
     selectCareer(s, boss.id);
     newGame(app, deps);
-    const cfg = matchConfig(app);
-    expect([cfg.level, cfg.sets, cfg.targetScore, cfg.jumpK]).toEqual([boss.level, 3, 21, 1.25]);
-    expect(s.hud.reason).toContain(t(boss.nameKey));
-    expect(s.hud.reason).toContain(t('screens.career.rule.points', { n: 21 }));
+    expect(s.hud.reason).toBe('');
   });
   it('the saved settings stay untouched and leaving the match ends the career context', () => {
     const { app, deps } = setup(), s = app.session, custom = s.custom;

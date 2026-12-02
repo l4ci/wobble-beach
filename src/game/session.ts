@@ -32,7 +32,7 @@ import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 import { clearWeeklyEvent, effectiveBotLevel } from './weekly-event';
 import { careerMatch, clearCareer } from './career';
-import { careerRuleLines } from '../profile/career';
+import { careerRuleInputs } from '../profile/career';
 import { isMatchRunning, isPausableOffline } from '../sim/phase-class';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
@@ -47,6 +47,8 @@ export interface SessionDeps {
   generateBot?(): BotIdentity;
   /** App-owned draw of a bot personality (#1724); absent (headless hosts, tests), the queued draws are not renewed. */
   pickPersonality?: PersonalityPick;
+  /** The words of each rule `r` changes, as the rule pills word them (#1823); absent (headless hosts), the match start names no career rule. */
+  ruleWords?(r: R.RuleInputs): string[];
   burstConfetti(x: number, y: number, colors: string[], n: number): void;
   buzz(ms: number | number[]): void;
   tourRecord(winIdx: number, ms: MatchStats): void;
@@ -78,7 +80,7 @@ export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [In
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
@@ -185,7 +187,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   for (const i of [0, 1] as const) s.ballBySide[i] = isBot(app, i) ? DEFAULT_BALL : equippedBall(deps.profileOf(i));
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; s.playerCountries[i] = p ? p.country : null; }
   s.lastAwards = [null, null];
-  newGameFx(app);
+  newGameFx(app, deps);
   pickSetDaytime(app, deps.rng);
   s.replayRecorder = null;
   if (recorder && deps.replay) try {
@@ -197,14 +199,14 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   restartMatch(s.match, matchConfig(app), s.localRng);
   return true;
 }
-/** Countdown zoom text; equipment is snapshotted by the match start. A career boss names its rules under it (#1725). */
-function newGameFx(app: AppState): void {
+/** Countdown zoom text; equipment is snapshotted by the match start. A career boss names its rules under it (#1725) in the rule pills' words (#1823). */
+function newGameFx(app: AppState, deps: Pick<MatchStartDeps, 'ruleWords'>): void {
   showZoom(app.session.hud, '3', '#ffffff');
-  const career = careerMatch(app.session), rules = career ? careerRuleLines(career) : [];
-  if (career && rules.length) showReason(app.session.hud, [t(career.nameKey), ...rules.map(r => t(r.key, r.params))].join(' · '));
+  const career = careerMatch(app.session), words = career && deps.ruleWords ? deps.ruleWords(careerRuleInputs(career)) : [];
+  if (career && words.length) showReason(app.session.hud, [t(career.nameKey), ...words].join(' · '));
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */
-export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'replay' | 'weekendFactor'>): void {
+export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'replay' | 'weekendFactor' | 'ruleWords'>): void {
   prepareBotIdentities(app, deps.generateBot);
   newGame(app, deps);
 }

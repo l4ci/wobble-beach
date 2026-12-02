@@ -1,6 +1,4 @@
-import type { CustomRules, RuleInputs } from '../config/rules';
-import { CUSTOM_DEFAULT } from '../config/rules';
-import type { TextKey } from '../i18n/keys';
+import type { RuleInputs } from '../config/rules';
 import { CAREER, CAREER_LENGTH, CAREER_OPPONENTS, careerIndex, type CareerOpponent } from '../data/career';
 
 /**
@@ -51,22 +49,4 @@ export function careerAdvance(step: number, opponentId: string, won: boolean): C
 /** The rule inputs of a match against `o`: its own rules, one set mode, no turbo. Never the player's settings. */
 export function careerRuleInputs(o: CareerOpponent): RuleInputs {
   return { mode: 'bot', custom: { ...o.rules }, turbo: false, setsMode: 1 };
-}
-
-/** Rule lines the career names, in display order; a boss rule outside this table would go unnamed (the table test pins every boss). */
-const RULE_LINES: readonly { key: Exclude<keyof CustomRules, 'on'>; text: TextKey; param: 'n' | 'value' | null }[] = [
-  { key: 'sets', text: 'screens.career.rule.sets', param: 'n' },
-  { key: 'points', text: 'screens.career.rule.points', param: 'n' },
-  { key: 'net', text: 'screens.career.rule.net', param: null },
-  { key: 'catchup', text: 'screens.career.rule.catchup', param: null },
-  { key: 'speedup', text: 'screens.career.rule.speedup', param: null },
-  { key: 'speed', text: 'screens.career.rule.speed', param: 'value' },
-  { key: 'jump', text: 'screens.career.rule.jump', param: 'value' },
-];
-
-/** The text keys (with their parameter) of every non-default rule of `o`; empty for a regular opponent. */
-export function careerRuleLines(o: CareerOpponent): { key: TextKey; params: Record<string, number> }[] {
-  if (!o.rules.on) return [];
-  return RULE_LINES.filter(l => o.rules[l.key] !== CUSTOM_DEFAULT[l.key])
-    .map(l => ({ key: l.text, params: l.param ? { [l.param]: Number(o.rules[l.key]) } : {} }));
 }

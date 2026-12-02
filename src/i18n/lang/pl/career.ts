@@ -35,12 +35,5 @@ export const plCareer = {
   'screens.career.noProfile': "Utwórz profil, aby grać w karierze.",
   'screens.career.entryNext': "Następny: {name}",
   'screens.career.entryDone': "Ukończona",
-  'screens.career.rule.sets': "Do {n} wygranych setów",
-  'screens.career.rule.points': "Do {n} punktów",
-  'screens.career.rule.net': "Wysoka siatka",
-  'screens.career.rule.catchup': "Pościg",
-  'screens.career.rule.speedup': "Szybka wymiana",
-  'screens.career.rule.speed': "Tempo ×{value}",
-  'screens.career.rule.jump': "Siła skoku ×{value}",
   'screens.go.careerGold': "Pierwsze zwycięstwo nad {name}: złoto +{n}",
 };

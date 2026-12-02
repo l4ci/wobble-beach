@@ -8,7 +8,8 @@ import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
 import { COLORS } from '../../data/colors';
 import { CAREER_OPPONENTS, type CareerOpponent } from '../../data/career';
-import { careerRuleLines, careerState, type CareerSlot } from '../../profile/career';
+import { careerRuleInputs, careerState, type CareerSlot } from '../../profile/career';
+import { ruleChanges } from '../components/rule-pills';
 
 /**
  * The career ladder (#1725) on the menu card (the beach board's menu host): four leagues of five opponents, each with its
@@ -49,7 +50,8 @@ export const CAREER_LOOK_COLOR = COLORS.Blau[0];
 const lookOf = (o: CareerOpponent): string => o.skin.parts[0] ?? '';
 
 function opponentHtml(o: CareerOpponent, state: CareerSlot, playable: boolean): string {
-  const rules = careerRuleLines(o).map(r => esc(t(r.key, r.params))).join(' · ');
+  // The rule pills' words (#1823), one unbroken span each: a narrow row wraps between rules, never inside one.
+  const rules = ruleChanges(careerRuleInputs(o)).map(p => `<span>${esc(p.label)}</span>`).join(' · ');
   const play = playable && state !== 'locked'
     ? `<button type="button" class="btn${state === 'next' ? ' primary' : ''}" data-career="${o.id}">${t(state === 'next' ? 'screens.career.play' : 'screens.career.replay')}</button>` : '';
   return `<li class="career-opp" data-opponent="${o.id}" data-state="${state}"${o.boss ? ' data-boss' : ''}>`
