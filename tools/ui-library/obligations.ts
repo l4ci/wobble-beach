@@ -555,8 +555,10 @@ export const obligations: readonly Obligation[] = [
   ...(['accounts', 'devices', 'storage'] as const).map(group => at('src/ui/text-keys.ts', `registry:ADMIN_FIELDS.${group}`, 'admin figure rows', [group], ['admin-figures'])),
   ...['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'].map(flag => at('src/ui/text-keys.ts', `registry:FX_FLAG_ORDER.${flag}`, flag === 'gimmicks' || flag === 'fps' ? 'settings effect switch' : 'settings graphics chip', ['tab-display'], ['settings-default'])),
   ...['bot', 'quick', 'host'].map(action => at('src/ui/text-keys.ts', `registry:EVENT_ACTIONS.${action}`, 'weekly event start button', ['supported'], ['weekly-event-supported'])),
+  // Bot personality row (#1724): every choice is a chip of the bot setup; Random is the default, a picked one shows its line under the row.
+  ...['random', 'classic', 'wall', 'smasher', 'lobber', 'trickster', 'sprinter'].map(id => at('src/ui/text-keys.ts', `registry:PERSONALITY_CHOICES.${id}`, 'setup personality chip', ['personality-random', 'personality-picked'], ['setup-bot'])),
   at('src/ui/text-keys.ts', 'registry:EVENT_ACTIONS.retry', 'weekly event start button', ['unsupported'], ['weekly-event-unsupported']),
-  ...['rarity', 'season', 'cosmeticSet', 'setCategory', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'setupSpeed', 'fxFlag', '*computed', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']
+  ...['rarity', 'season', 'cosmeticSet', 'setCategory', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'personality', 'personalityHint', 'setupSpeed', 'fxFlag', '*computed', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']
     .map(name => exclusion(`src/ui/text-keys.ts#registry:TEXT_KEY_FAMILIES.${name}`, 'Test-only list of runtime-built text key families read by tests/unit/i18n/dynamic-keys.test.ts; it renders nothing, and each key is shown by the case of the screen that calls its builder.')),
   // Wardrobe Sets tab (#1282): the chip, the set card and its Wear set button.
   at(`${U}inventory.ts`, 'control:button[data-part=set: ]', 'wear set button (#1282)', ['set-worn'], ['wardrobe-sets']),

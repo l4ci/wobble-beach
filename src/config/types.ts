@@ -4,9 +4,12 @@ import type { CustomRules, GameMode } from './rules';
 import type { Lang } from '../i18n';
 import type { InputPreferences } from '../profile/input-selection';
 import type { Bindings } from './bindings';
+import type { BotPersonalityId } from './bot-personality';
 
 export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch' | 'tilt' | 'gamepad';
 export type TouchJump = 'button' | 'stick';
+/** The bot setup's personality choice (#1724): a concrete personality, or Random, drawn anew for every match start. */
+export type BotPersonalityChoice = BotPersonalityId | 'random';
 /** Profile id, '__active' (= whoever is active at boot) or no profile. */
 export type ProfileRef = string | '__active' | null;
 
@@ -70,6 +73,8 @@ export interface Settings {
   tourFormat: 'single' | 'double';
   coopProf: [ProfileRef, ProfileRef];
   custom: CustomRules;
+  /** Bot personality versus a bot (#1724); Random is the default and is not written, so old saves keep their bytes. */
+  botPersonality: BotPersonalityChoice;
 }
 
 export interface TourPlayerSeed { name: string; color: ColorName; device: Device; profileId: ProfileRef }

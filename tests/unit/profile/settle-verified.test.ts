@@ -75,3 +75,23 @@ describe('settleVerified: a server-verified result settled with the client rules
     expect(settleVerified(newProfileStats(), result, { ...local, mode: 'bots' }, 0, { ...ctx, weekendFactor: 2 })).toBeNull();
   });
 });
+
+// #1724 T3: rewards, quests and statistics follow the level and the result only; the bot's personality changes none of them.
+describe('settleVerified: a personality match pays what a Classic match pays', () => {
+  it.each([0, 1, 2])('level %i, won and lost, full and AFK', level => {
+    const bot: ReplayRules = { mode: 'bot', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: false }, level };
+    const ends = [
+      facts({ winner: 0, score: [15, 9], sets: [1, 0], setScores: [[15, 9]] }),
+      facts({ winner: 1, score: [6, 15], sets: [0, 1], setScores: [[6, 15]] }),
+      facts({ ending: 'afk', score: [8, 3] }),
+    ];
+    for (const end of ends) {
+      const classicStats = { ...newProfileStats(), rewardStreak: 1 }, smasherStats = { ...newProfileStats(), rewardStreak: 1 };
+      const classic = settleVerified(classicStats, end, { ...bot, personality: ['classic', 'classic'] }, 0, ctx);
+      const smasher = settleVerified(smasherStats, end, { ...bot, personality: ['classic', 'smasher'] }, 0, ctx);
+      expect(smasher).toEqual(classic);
+      expect(smasherStats).toEqual(classicStats);
+      expect(classic?.award?.xp).toBeGreaterThan(0);
+    }
+  });
+});

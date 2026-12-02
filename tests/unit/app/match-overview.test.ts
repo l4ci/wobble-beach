@@ -12,12 +12,14 @@ it.each([0, 1, 2])('shows actual identities and difficulty %i only for bots', le
   const app = fixture(), s = app.session;
   s.mode = 'bot'; s.level = level; s.playerNames = ['Human', 'Draft'];
   s.botIdentities[1] = { name: 'Actual Robot', skin: { id: 'bumps', parts: [] } };
+  s.personality = ['wall', 'lobber'];   // #1724: the concrete pair the started match plays, for bot sides only
   expect(matchOverview(app).participants).toEqual([
-    { name: 'Human', color: s.match.blobs[0].color, difficulty: null },
-    { name: 'Actual Robot', color: s.match.blobs[1].color, difficulty: level },
+    { name: 'Human', color: s.match.blobs[0].color, difficulty: null, personality: null },
+    { name: 'Actual Robot', color: s.match.blobs[1].color, difficulty: level, personality: 'lobber' },
   ]);
   s.mode = 'bots';
   expect(matchOverview(app).participants.map(p => p.difficulty)).toEqual([level, level]);
+  expect(matchOverview(app).participants.map(p => p.personality)).toEqual(['wall', 'lobber']);
   s.mode = '2p';
   expect(matchOverview(app).participants.map(p => p.difficulty)).toEqual([null, null]);
 });

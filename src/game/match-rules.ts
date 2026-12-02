@@ -1,3 +1,5 @@
+import { CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
+import type { BotPersonalityChoice } from '../config/types';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
 import type { MatchConfig } from '../sim/types';
@@ -44,7 +46,45 @@ export function matchConfig(app: AppState): MatchConfig {
   const s = app.session;
   return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : effectiveBotLevel(s), setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
     ballR: s.ballR, maxTouches: s.maxTouches,
-    netTop: R.netTop(ruleInputs(s)), bounceK: R.bounceK(ruleInputs(s)), blobK: R.blobK(ruleInputs(s)), timeLimit: R.timeLimitTicks(ruleInputs(s)), catchUp: R.catchUpOn(ruleInputs(s)), speedUp: R.speedUpOn(ruleInputs(s)), jumpK: R.jumpK(ruleInputs(s)), isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
+    netTop: R.netTop(ruleInputs(s)), bounceK: R.bounceK(ruleInputs(s)), blobK: R.blobK(ruleInputs(s)), timeLimit: R.timeLimitTicks(ruleInputs(s)), catchUp: R.catchUpOn(ruleInputs(s)), speedUp: R.speedUpOn(ruleInputs(s)), jumpK: R.jumpK(ruleInputs(s)), isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)],
+    // The pair fixed at the match start (`newGame`); online has no bot and always plays Classic.
+    personality: s.mode === 'bot' || s.mode === 'bots' ? s.personality : CLASSIC_PAIR };
+}
+
+// ---------- Bot personality (#1724) ----------
+export type PersonalityPair = readonly [BotPersonalityId, BotPersonalityId];
+/** Draws one personality from `pool`; injected from app/ (game/ draws no random number of its own). */
+export type PersonalityPick = (pool: readonly BotPersonalityId[]) => BotPersonalityId;
+/** What Random draws from: the five named personalities. Classic is the bot of before and is only played when chosen. */
+export const RANDOM_PERSONALITIES: readonly BotPersonalityId[] = ['wall', 'smasher', 'lobber', 'trickster', 'sprinter'];
+
+/** The concrete personality of a choice: itself, or for Random one drawn by `pick`. Never `random`. */
+export function resolvePersonality(choice: BotPersonalityChoice, pick: PersonalityPick): BotPersonalityId {
+  return choice === 'random' ? pick(RANDOM_PERSONALITIES) : choice;
+}
+/** One Random draw per side. */
+export function drawPersonalities(pick: PersonalityPick): PersonalityPair {
+  return [resolvePersonality('random', pick), resolvePersonality('random', pick)];
+}
+/**
+ * The pair a match started now plays, from the session and one queued draw: versus a bot side 1 plays the choice (Random: the
+ * draw), bot versus bot plays the draw on both sides. A weekly event (kept comparable), the onboarding background match and
+ * every match without a bot play Classic.
+ */
+export function startPersonality(s: Session, draw: PersonalityPair): PersonalityPair {
+  if (s.attract) return CLASSIC_PAIR;
+  if (s.mode === 'bots') return [draw[0], draw[1]];
+  if (s.mode === 'bot' && !s.weeklyEvent) return ['classic', s.botPersonality === 'random' ? draw[1] : s.botPersonality];
+  return CLASSIC_PAIR;
+}
+export const isClassicPair = (p: PersonalityPair): boolean => p[0] === 'classic' && p[1] === 'classic';
+export const samePersonality = (a: PersonalityPair | undefined, b: PersonalityPair | undefined): boolean => {
+  const x = a ?? CLASSIC_PAIR, y = b ?? CLASSIC_PAIR;
+  return x[0] === y[0] && x[1] === y[1];
+};
+/** The `personality` field of replay rules and ticket requests: absent for Classic on both sides, as before #1724. */
+export function personalityField(p: PersonalityPair): { personality?: [BotPersonalityId, BotPersonalityId] } {
+  return isClassicPair(p) ? {} : { personality: [p[0], p[1]] };
 }
 /** Gemeinsamer Match-Reset (newGame, onMatchRestarted): Regeln, Nachricht, Konfetti. */
 export function resetMatchHud(app: AppState): void {

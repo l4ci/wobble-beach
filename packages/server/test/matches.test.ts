@@ -210,7 +210,7 @@ describe('match tickets: issue', () => {
     expect(res.json()).toEqual({ error: 'version-mismatch', expected: CANONICAL_VERSION });
   });
 
-  it('answers 400 invalid-ticket for bots mode, a bad custom value, mode mismatch, a bad level or frame', async () => {
+  it('answers 400 invalid-ticket for bots mode, a bad custom value, mode mismatch, a bad level, personality or frame', async () => {
     const r = await setup({ limits: { issueJoinPerMinute: 1000 } });
     const a = await r.account('invalid');
     const base = request(fixtureOf('bot-hard-win'));
@@ -223,6 +223,11 @@ describe('match tickets: issue', () => {
       { ...base, mode: 'nope' },
       { ...base, level: 99 },
       { ...base, level: 1.5 },
+      // a bot personality (#1724): a known id per side, like the level
+      { ...base, personality: ['classic', 'grumpy'] },
+      { ...base, personality: ['lobber'] },
+      { ...base, personality: 'lobber' },
+      { ...base, personality: ['toString', 'classic'] },
       { ...base, initialFrame: -1 },
       { ...base, initialFrame: MATCH_MAX_INITIAL_FRAME + 1 },
       { ...base, profileId: 'bad id!' },
@@ -301,7 +306,7 @@ describe('match tickets: issue', () => {
 });
 
 describe('match results: verification of recorded matches', () => {
-  const cases = ['bot-hard-win', 'bot-easy-loss', 'tournament-match', 'bot-best-of-five', 'bot-touch-limit-one', 'bot-initial-frame'];
+  const cases = ['bot-hard-win', 'bot-easy-loss', 'tournament-match', 'bot-best-of-five', 'bot-touch-limit-one', 'bot-initial-frame', 'bot-lobber'];
   for (const name of cases) {
     it(`${name}: accepts the recorded log with the fixture's end state`, async () => {
       const r = await setup();
@@ -319,6 +324,20 @@ describe('match results: verification of recorded matches', () => {
       expect(res.headers['cache-control']).toBe('no-store');
     });
   }
+
+  it('bot-lobber: the ticket stores the personality; without it the same log plays classic and is rejected (#1724)', async () => {
+    const r = await setup();
+    const a = await r.account('fx-lobber-classic');
+    const fx = fixtureOf('bot-lobber');
+    const t = await issue(r, a, fx);
+    expect(t.rules.personality).toEqual(['classic', 'lobber']);
+    const { personality: _p, ...rules } = fx.rules;
+    const plain = await issue(r, a, { ...fx, rules });
+    expect(plain.rules).not.toHaveProperty('personality');
+    const res = await r.post(a, resultUrl(plain.id), submissionOf(fx));
+    expect(res.statusCode).toBe(422);
+    expect((res.json() as MatchVerdict).status).toBe('rejected');
+  });
 
   it('rejects a tampered log: checksum, no-finish or trailing-frames, and closes the ticket', async () => {
     const r = await setup();

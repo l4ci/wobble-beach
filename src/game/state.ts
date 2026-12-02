@@ -23,6 +23,7 @@ import type { InputFrame, MatchState, Phase, Side } from '../sim/types';
 import { defaultSkinRef } from '../config/skin';
 import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
+import { CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
@@ -220,6 +221,13 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   /** Award des letzten Spiels je Seite für das Game-Over-Overlay; null = Seite ohne Profil/Award. Pro Spiel ein NEUES Tupel (Referenzvergleich). Nicht gespeichert. */
   lastAwards: [GameAwardView | null, GameAwardView | null];
   resolvedColor: [ColorName | null, ColorName | null];
+  /** The concrete personality pair of the running (or last) local match (#1724), set at its start; never `random`. */
+  personality: readonly [BotPersonalityId, BotPersonalityId];
+  /**
+   * Random draws for the next two match starts (#1724): the first feeds the start now, the second the spare ticket asked ahead
+   * for the start after it. A start with a bot consumes the first and queues a new draw. Not saved.
+   */
+  personalityDraws: [readonly [BotPersonalityId, BotPersonalityId], readonly [BotPersonalityId, BotPersonalityId]];
   /** Match-start equipment in canonical side order; never simulation state. */
   ballBySide: [BallId, BallId];
   /** Legacy globals BALL_R / MAX_TOUCHES, set by applyCustomRules(). */
@@ -270,6 +278,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
     botIdentities: [null, null], botsPrepared: false, attract: null,
     lastAwards: [null, null],
     resolvedColor: [null, null],
+    personality: CLASSIC_PAIR, personalityDraws: [CLASSIC_PAIR, CLASSIC_PAIR],
     ballBySide: [DEFAULT_BALL, DEFAULT_BALL],
     ballR: BALL_R0,
     maxTouches: DEFAULT_MAX_TOUCHES,

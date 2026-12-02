@@ -1,3 +1,4 @@
+import type { BotPersonalityId } from '../config/bot-personality';
 import type { Difficulty } from '../config/difficulty';
 import type { GameMode } from '../config/rules';
 
@@ -53,6 +54,8 @@ export interface MatchConfig {
   /** Whether each touch of a rally speeds the ball up (#1697); factor on the jump take-off speed (#1698). */
   speedUp: boolean; jumpK: number;
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
+  /** Bot personality per side (#1724); `classic` is the bot of before, and what a match without a choice plays. */
+  personality: readonly [BotPersonalityId, BotPersonalityId];
   /** Anzeigenamen (legacy `nameOf(i)`); seit #1 liest die Sim sie nicht mehr, der HUD-Text entsteht in game/hud-text.ts. */
   names: [string, string];
 }

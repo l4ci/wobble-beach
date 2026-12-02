@@ -2,6 +2,7 @@ import { DAYTIMES, type Daytime } from '../data/daytime';
 import { SEASON_IDS, type SeasonId } from '../data/seasons';
 import { isBallId, type BallId } from '../data/balls';
 import { countryCode } from '../data/countries';
+import { isBotPersonality } from '../config/bot-personality';
 import type { SkinRef } from '../config/types';
 import type { InputLog, ReplayRules } from '../sim/replay';
 import type { Side } from '../sim/types';
@@ -64,7 +65,9 @@ function rules(v: unknown): boolean {
   if (c.time !== undefined && (!finite(c.time) || c.time < 0)) return false;
   if (c.jump !== undefined && (!finite(c.jump) || c.jump <= 0)) return false;
   return (v.level === undefined || natural(v.level)) && (v.ballR === undefined || (finite(v.ballR) && v.ballR > 0))
-    && (v.maxTouches === undefined || (natural(v.maxTouches) && v.maxTouches > 0));
+    && (v.maxTouches === undefined || (natural(v.maxTouches) && v.maxTouches > 0))
+    // Replays from before #1724 have no personality: they play classic
+    && (v.personality === undefined || pair(v.personality, isBotPersonality));
 }
 
 /** Strict shape validation before expanding frame runs from persisted or remote input. */

@@ -1,14 +1,35 @@
+import { BOT_PERSONALITIES, type PlanTuple } from '../config/bot-personality';
 import { BLOB_R_UP, BLOB_UP_Y, GROUND, NET_X, W } from '../config/constants';
+import { ballG } from './ball';
 import { predict } from './predict';
 import type { Rng } from './rng';
 import { difficultyOf, opp } from './side';
 import type { BotPlan, BotState, Control, MatchConfig, MatchState, Side } from './types';
 
-// Bot-Persönlichkeit: Schlagplan pro Ballwechsel (Abstand zum Ball bestimmt den Winkel)
-const PLAN_OFF: Record<BotPlan, number> = { flat: 22, lob: 9, wall: 36 };
-const PLANS: readonly BotPlan[] = ['flat', 'flat', 'flat', 'lob', 'wall'];
+/** The numbers side `idx`'s bot plays with: its level's difficulty under its personality (#1724). `classic` returns the level's own numbers. */
+export interface BotProfile { react: number; err: number; jumpP: number; speed: number; planWeights: PlanTuple; planOff: PlanTuple; home: number; timedJump: readonly [boolean, boolean, boolean]; noAttackJump: boolean; feint: boolean; lobMisread: number; flatMisread: number }
 
-export function pickPlan(m: MatchState, idx: Side, rng: Rng): void { m.bots[idx].plan = PLANS[Math.floor(rng.next() * 5)] ?? 'flat'; }  // Index ist durch floor(<1 * 5) immer gültig; Fallback nur fürs Typsystem
+export function botProfileOf(cfg: MatchConfig, idx: Side): BotProfile {
+  const d = difficultyOf(cfg), p = BOT_PERSONALITIES[cfg.personality[idx]];
+  if (!p) throw new Error(`Unknown bot personality ${cfg.personality[idx]}`);
+  return {
+    react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * p.errK + p.errAdd, jumpP: d.jumpP * p.jumpPK, speed: d.speed * p.speedK,
+    planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : 620 - p.homeShift, timedJump: p.timedJump, noAttackJump: p.noAttackJump, feint: p.feint, lobMisread: p.lobMisread, flatMisread: p.flatMisread,
+  };
+}
+
+const PLAN_INDEX: Record<BotPlan, 0 | 1 | 2> = { flat: 0, lob: 1, wall: 2 };
+/** Timed jump (#1724): the ball is predicted this much higher (px), and the jump starts while the ball is this far above the wobble's top (px). */
+const JUMP_LIFT = 80;
+const JUMP_BAND = [100, 170] as const;
+/** For the misread switches, a ball from the opponent whose flight peaks above LOB_APEX (px from the top; the court's top edge is 0) is a lob, one that peaks below FLAT_APEX a flat ball. */
+const LOB_APEX = -50, FLAT_APEX = 200;
+
+/** Schlagplan pro Ballwechsel (Abstand zum Ball bestimmt den Winkel). One draw; with classic's weights 3:1:1 the same split as `floor(r * 5)` over flat, flat, flat, lob, wall. */
+export function pickPlan(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): void {
+  const [flat, lob, wall] = botProfileOf(cfg, idx).planWeights, u = rng.next() * (flat + lob + wall);
+  m.bots[idx].plan = u < flat ? 'flat' : u < flat + lob ? 'lob' : 'wall';
+}
 
 // Rubber-Banding: Bot wird bei Rückstand etwas besser, bei Vorsprung etwas schlechter
 export function rubber(m: MatchState, idx: Side): number { const d = m.score[idx] - m.score[opp(idx)]; return Math.max(0.5, Math.min(1.8, 1 + 0.12 * d)); }
@@ -27,13 +48,14 @@ function rollIdle(bt: BotState, mood: Mood, rng: Rng): boolean {
 }
 
 export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): Control {
-  const d = difficultyOf(cfg), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR, k = cfg.blobK;
+  const d = botProfileOf(cfg, idx), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR, k = cfg.blobK;
   const reach = (BLOB_R_UP * k + BALL_R) / (BLOB_R_UP + BALL_R);   // 1 at the default size: offsets follow the wobble (#1693)
   const sg = idx === 0 ? -1 : 1;              // Seite: -1 = links, +1 = rechts
   const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
   const afterPoint = m.phase === 'point' || m.phase === 'setend';
+  const timed = d.timedJump[PLAN_INDEX[bt.plan]];
   if (m.phase !== 'play' && m.phase !== 'serve' && !afterPoint) return ctl;
-  const home = idx === 0 ? 180 : 620;
+  const home = d.home;
   const mood = afterPoint ? (m.server === idx ? CHEER : SULK) : bt.waiting ? WAIT : null;
   let hop = false;
   if (mood) {
@@ -47,14 +69,23 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
 
   const onMySide = (x: number) => sg > 0 ? x > NET_X : x < NET_X;
   if (!afterPoint && (m.frame + idx * 3) % d.react === 0) {
-    const p = predict(m, cfg, GROUND - BLOB_UP_Y * k - BLOB_R_UP * k - BALL_R + 10);
+    // A timed jump meets the ball higher up: aim the stand-off at the ball where it will be at that height
+    const lift = timed ? JUMP_LIFT * cfg.jumpK : 0;
+    const p = predict(m, cfg, GROUND - BLOB_UP_Y * k - BLOB_R_UP * k - BALL_R + 10 - lift);
     const comingToMe = (sg > 0 ? p.x > NET_X + 20 : p.x < NET_X - 20) || (onMySide(ball.x) && ball.vx * sg <= 0 && onMySide(p.x));
     bt.waiting = !comingToMe;
     if (comingToMe) {
+      // A feinting bot re-picks its plan at every look at the ball, so its stand-off, and with it its run, keeps changing (one draw each)
+      if (d.feint) pickPlan(m, idx, cfg, rng);
       // Auf der netzabgewandten Seite des Balls stehen, damit der Schlag zum Gegner geht
-      let off = PLAN_OFF[bt.plan];
+      let off = d.planOff[PLAN_INDEX[bt.plan]];
       if (Math.abs(p.x - NET_X) < 90) off = 34;   // nah am Netz: steiler drüber
       bt.target = p.x + sg * off * reach + bt.noise;
+      // Misread switches: the flight's apex (where the ball's speed upwards runs out; the same before and after it) tells a lob from a flat ball, and the bot stands off by the misjudged depth
+      if ((d.lobMisread !== 0 || d.flatMisread !== 0) && ball.lastHitBy !== idx) {
+        const apex = ball.y - ball.vy * ball.vy / (2 * ballG(cfg));
+        bt.target -= sg * (apex < LOB_APEX ? d.lobMisread : apex > FLAT_APEX ? d.flatMisread : 0) * reach;
+      }
     } else {
       bt.target = home + bt.wig;
     }
@@ -65,7 +96,10 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   // Springen, wenn der Ball in Reichweite von oben kommt; die Reichweite folgt der Sprungkraft (#1698)
   const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y * k);
   if (hop && b.onGround && bt.hitCd <= 0) ctl.jump = true;
-  if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * cfg.jumpK && b.onGround) {
+  if (timed) {
+    // Timed jump: no random draw; jump once the ball is in a fixed band above, so the contact comes while the wobble still rises and the ball leaves fast
+    if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -JUMP_BAND[0] * k && by > -JUMP_BAND[1] * cfg.jumpK && b.onGround && bt.hitCd <= 0) { ctl.jump = true; bt.hitCd = 25; }
+  } else if (!d.noAttackJump && !afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * cfg.jumpK && b.onGround) {
     const jp = d.jumpP * Math.max(0.7, Math.min(1.15, 1 - 0.03 * (m.score[idx] - m.score[opp(idx)])));
     if (bt.hitCd <= 0 && rng.next() < jp) { ctl.jump = true; bt.hitCd = 25; }
   }

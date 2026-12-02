@@ -42,6 +42,7 @@ import type { OnlineGroup } from './online';
 import type { MatchScreens } from './screens';
 import type { AppCore } from '../core';
 import type { AccountGroup } from './account';
+import { pickPersonality } from '../personality-pick';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
@@ -135,7 +136,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
     weekendFactor: () => weekendBonusAt(Date.now()).factor,
-    rng: mathRng, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
+    rng: mathRng, profileOf: profileAt, generateBot: () => createBotIdentity(botRng), pickPersonality,
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),
     buzz, recordProfileGame, recordBotWatchTime,

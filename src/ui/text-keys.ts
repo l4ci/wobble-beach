@@ -10,7 +10,7 @@ import { BALL_IDS, type BallId } from '../data/balls';
 import { COSMETIC_SETS, SET_CATEGORIES, type SetCategory } from '../data/cosmetic-sets';
 import { DIFF } from '../config/difficulty';
 import { CUSTOM_CHOICES } from '../config/rules';
-import type { FxFlags } from '../config/types';
+import type { BotPersonalityChoice, FxFlags } from '../config/types';
 import type { QuestParams, QuestTypeId } from '../config/quests';
 import { QUEST_CATALOGUE, QUEST_MODIFIERS, questDefinition } from '../profile/quest-catalogue';
 import { categoryOfSlot, type CosmeticCategory } from '../profile/categories';
@@ -32,6 +32,12 @@ export const cosmeticSetKey = (id: string): TextKey => textKey(`screens.cosmetic
 export const setCategoryKey = (category: SetCategory): TextKey => textKey(`screens.setCategory.${category}`);
 /** Bot level index into `DIFF`. */
 export const diffKey = (level: number): TextKey => textKey(`menu.diff.${level}`);
+/** The bot personality choices of the setup row (#1724), in row order: Random first, then Classic and the five personalities. */
+export const PERSONALITY_CHOICES: readonly BotPersonalityChoice[] = ['random', 'classic', 'wall', 'smasher', 'lobber', 'trickster', 'sprinter'];
+/** Name of a personality choice. */
+export const personalityKey = (choice: BotPersonalityChoice): TextKey => textKey(`menu.setup.personality.${choice}`);
+/** One line about the style of a personality choice. */
+export const personalityHintKey = (choice: BotPersonalityChoice): TextKey => textKey(`menu.setup.personality.${choice}.hint`);
 /** Index into `CUSTOM_CHOICES.speed`. */
 export const setupSpeedKey = (index: number): TextKey => textKey(`menu.setup.speed.${index}`);
 
@@ -103,6 +109,8 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   family('variant', () => unique(ITEMS.flatMap(i => i.id.split(':')[1] ?? [])), variantKey),
   family('ball', () => BALL_IDS, ballKey),
   family('diff', () => DIFF.map((_d, i) => i), diffKey),
+  family('personality', () => PERSONALITY_CHOICES, personalityKey),
+  family('personalityHint', () => PERSONALITY_CHOICES, personalityHintKey),
   family('setupSpeed', () => CUSTOM_CHOICES.speed.map((_s, i) => i), setupSpeedKey),
   ...(['net', 'bounce', 'wobble', 'jump'] as const).map(row => family(`modifier.${row}`, () => [0, 1, 2], i => modifierKeys(row)[i])),
   family('fxFlag', () => FX_FLAG_ORDER, fxFlagKey),

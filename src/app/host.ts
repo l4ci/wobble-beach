@@ -1,5 +1,6 @@
 import { createFxState } from '../fx/state';
 import { createAppState } from '../game/state';
+import { seedPersonalityDraws } from './personality-pick';
 import * as G from '../game/session';
 import { onlineView } from '../game/online-match';
 import { mathRng } from '../sim/rng';
@@ -61,6 +62,7 @@ export async function createHost() {
   // Browser language before the first random name: createAppState rolls the names (they are saved with the profile).
   await applyLanguage(null);
   const app = createAppState({ rng: mathRng, createFxState });
+  seedPersonalityDraws(app.session);   // #1724: the queued Random draws of the first two bot matches
   const S = app.session;
   const { devs, playerNames, fx, streaks, tour, match, fxState, hud } = S;
   const { confetti, particles, puffs, ripples, flagFlapT, gimmicks } = fxState;

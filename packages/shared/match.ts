@@ -12,6 +12,8 @@ export { CUSTOM_CHOICES, ONLINE_LEVEL, speedFactor } from '../../src/config/rule
 // The podium rule of a Custom tournament (#1667 D1): the server refuses a registration the client would not pay.
 export { PRIZE_MIN_POINTS, podiumCounts } from '../../src/config/rules';
 export { DIFF } from '../../src/config/difficulty';
+// Bot personalities (#1724): the ticket route admits only an id the client's table knows.
+export { isBotPersonality } from '../../src/config/bot-personality';
 // The grid helpers the server digest of an input log reads, so two encodings of the same frames digest alike.
 export { flagsOf } from '../../src/sim/input-frame';
 export { axisUnits, dragUnits } from '../../src/sim/input-grid';

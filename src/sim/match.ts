@@ -1,12 +1,12 @@
 import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, MAX_FALL, W } from '../config/constants';
 import { ballG, updateBall } from './ball';
 import { mkBlob, updateBlob } from './blob';
-import { botControl, pickPlan, rubber } from './bot';
+import { botControl, botProfileOf, pickPlan, rubber } from './bot';
 import { blobBallCollision } from './collision';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
 import { hypot, sin } from './math';
-import { catchUpFactor, difficultyOf } from './side';
+import { catchUpFactor } from './side';
 import type { BlobState, Control, InputFrame, MatchConfig, MatchState, Side } from './types';
 
 export function newMatchState(colors: [[string, string], [string, string]], names: [string, string]): MatchState {
@@ -28,7 +28,7 @@ export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void 
   ball.x = m.server === 0 ? 200 : 600;
   ball.y = 200; ball.vx = 0; ball.vy = 0; ball.lastHitBy = -1; ball.grounded = false;
   m.touches = [0, 0];
-  for (const i of [0, 1] as const) { m.bots[i].noise = (rng.next() - 0.5) * 2 * difficultyOf(cfg).err * rubber(m, i); pickPlan(m, i, rng); }
+  for (const i of [0, 1] as const) { m.bots[i].noise = (rng.next() - 0.5) * 2 * botProfileOf(cfg, i).err * rubber(m, i); pickPlan(m, i, cfg, rng); }
   m.stats.rally = 0; m.trail.length = 0; m.hitStop = 0;
 }
 

@@ -338,6 +338,12 @@ const setupCases: LibraryCase[] = [
       { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
       { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary.big' },
       { state: 'close-x', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.back') },
+      // #1724: the personality row, Random selected for a new player, each choice named with its style as the chip title; the line under the row tells the chosen one.
+      { state: 'personality-random', selector: '#r-pers #c-pers button.chip.on', text: () => t('menu.setup.personality.random') },
+      { state: 'personality-random', selector: '#m-pers-hint:not([hidden])', text: () => t('menu.setup.personality.random.hint') },
+      { state: 'personality-random', selector: '#c-pers button.chip:nth-child(7)[title]', text: () => t('menu.setup.personality.sprinter') },
+      { state: 'personality-picked', selector: '#r-pers #c-pers button.chip.on', text: () => t('menu.setup.personality.smasher'), act: () => { const api = setupApi(); api.ctx.session.botPersonality = 'smasher'; api.render(); } },
+      { state: 'personality-picked', selector: '#m-pers-hint:not([hidden])', text: () => t('menu.setup.personality.smasher.hint') },
     ]),
   setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, [{ state: 'bots', selector: '#m-vs.bot-vs' }]),
   setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },

@@ -40,7 +40,7 @@ export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rn
     if (smash) { m.hitStop = 3; m.stats.smashes[idx]++; }
     out.push({ kind: 'hit', idx, smash, x: ball.x, y: ball.y });
     wobble(b, smash ? 0.36 : 0.28); b.swayV += (ball.vx > 0 ? -1 : 1) * 2.5;
-    if (cfg.isBot[idx]) pickPlan(m, idx, rng);
+    if (cfg.isBot[idx]) pickPlan(m, idx, cfg, rng);
     if (m.touches[idx] > cfg.maxTouches) {
       m.stats.faults[idx]++;
       pointFor(m, (1 - idx) as Side, cfg, out, 'touches', true);

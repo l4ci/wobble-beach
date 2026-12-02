@@ -1,5 +1,6 @@
 import type { EventPlaylist, MatchDeclared, MatchJoinRequest, MatchStoredRules, MatchTicket, MatchTicketRequest, TournamentBracket, TournamentBracketRequest } from '@wobble/shared/protocol';
 import { samePlayRules, type RuleInputs } from '../config/rules';
+import { personalityField, samePersonality, type PersonalityPair } from '../game/match-rules';
 import type { TicketMode } from '../game/session';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from './online/match-ticket';
@@ -18,7 +19,7 @@ import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '
  */
 export type TicketAsk =
   | { mode: 'online'; rules: RuleInputs; declared: MatchDeclared; event?: EventPlaylist }
-  | { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; declared: MatchDeclared; profiles: [string | null, string | null]; declared1: MatchDeclared | null; bracketId?: string; event?: EventPlaylist };
+  | { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; declared: MatchDeclared; profiles: [string | null, string | null]; declared1: MatchDeclared | null; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist };
 
 /** Why no ticket came. `status` is 0 without a reply (no answer in time, a network error, a throw, signed out). */
 export interface TicketFailure { why: string; status: number; offline: boolean }
@@ -45,14 +46,15 @@ export function ticketRequest(ask: TicketAsk): MatchTicketRequest {
   const rules = { mode: ask.mode, custom: { ...ask.rules.custom }, turbo: ask.rules.turbo, setsMode: ask.rules.setsMode };
   const event = ask.event ? { event: { kind: ask.event.kind, catalogVersion: ask.event.catalogVersion, weekId: ask.event.weekId, eventId: ask.event.eventId } } : {};
   if (ask.mode === 'online') return { version: CANONICAL_VERSION, declared: ask.declared, mode: 'online', rules, ...event };
-  const base = { version: CANONICAL_VERSION, declared: ask.declared, mode: ask.mode, rules, level: ask.level, initialFrame: ask.initialFrame, ...event };
+  // #1724: the concrete bot pair the match plays; Classic on both sides is left out (the server reads absent as Classic).
+  const base = { version: CANONICAL_VERSION, declared: ask.declared, mode: ask.mode, rules, level: ask.level, initialFrame: ask.initialFrame, ...personalityField(ask.personality ?? ['classic', 'classic']), ...event };
   if (ask.mode === 'bot') return { ...base, ...(ask.profiles[0] === null ? {} : { profileId: ask.profiles[0] }) };
   return { ...base, profiles: ask.profiles, ...(ask.declared1 ? { declared1: ask.declared1 } : {}), ...(ask.mode === 'tournament' && ask.bracketId ? { bracketId: ask.bracketId } : {}) };
 }
 
-/** The ticket's stored rules are `mode` and `rules`, and `level` when one is named. */
-export function ticketRulesAre(t: MatchStoredRules, mode: MatchStoredRules['mode'], rules: RuleInputs, level?: number): boolean {
-  return t.mode === mode && samePlayRules(rules, t) && (level === undefined || t.level === level);
+/** The ticket's stored rules are `mode`, `rules` and the bot personality pair (absent: Classic, #1724), and `level` when one is named. */
+export function ticketRulesAre(t: MatchStoredRules, mode: MatchStoredRules['mode'], rules: RuleInputs, level?: number, personality?: PersonalityPair): boolean {
+  return t.mode === mode && samePlayRules(rules, t) && (level === undefined || t.level === level) && samePersonality(t.personality, personality);
 }
 
 /**
@@ -61,7 +63,7 @@ export function ticketRulesAre(t: MatchStoredRules, mode: MatchStoredRules['mode
  */
 export function ticketFits(t: MatchTicket, ask: TicketAsk): boolean {
   const local = ask.mode === 'online' ? null : ask;
-  return t.side === 0 && t.mode === ask.mode && t.initialFrame === (local?.initialFrame ?? 0) && ticketRulesAre(t.rules, ask.mode, ask.rules, local?.level);
+  return t.side === 0 && t.mode === ask.mode && t.initialFrame === (local?.initialFrame ?? 0) && ticketRulesAre(t.rules, ask.mode, ask.rules, local?.level, local?.personality);
 }
 
 /** What the online guest expects of the host's ticket it joins: the id and seed of hello, under hello's rules. */

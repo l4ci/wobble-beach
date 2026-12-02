@@ -3,6 +3,7 @@ import { DIFF } from '../config/difficulty';
 import { DEFAULT_TILT_SENSITIVITY, MAX_VOLUME, VIEW_ZOOM_MIN } from '../config/constants';
 import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
 import { isLang } from '../i18n';
+import { isBotPersonality } from '../config/bot-personality';
 import { BIND_SETS, DEFAULT_BINDINGS, KEY_ACTIONS, cloneBindings, type Bindings } from '../config/bindings';
 import { validValue, validateBindings } from '../profile/bindings-rules';
 import { COLORS } from '../data/colors';
@@ -34,6 +35,7 @@ export function defaultSettings(): Settings {
     viewZoom: undefined, // Default court size (#1559); absent like fullscreenOffered, so old saves keep their bytes
     newsRead: [],
     bindings: cloneBindings(DEFAULT_BINDINGS),
+    botPersonality: 'random', // #1724: Random is never written (see encodeSettings), so old saves keep their bytes
   };
 }
 
@@ -116,14 +118,15 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (Array.isArray(st.coopProf)) out.coopProf = [st.coopProf[0] || null, st.coopProf[1] || null];
   else if (st.coopUseProfile !== false) out.coopProf = ['__active', null];   // migration: old flag -> active profile
   // legacy 2552: coopUseProfile === false assigns nothing, so coopProf keeps its default
+  out.botPersonality = isBotPersonality(st.botPersonality) ? st.botPersonality : 'random';
   if (Array.isArray(st.playerNames)) st.playerNames.forEach((n: unknown, i: number) => { if (i < 2 && n) out.playerNames[i] = String(n).slice(0, 18); });
   return out;
 }
 
-/** Writes exactly the fields of `defaultSettings()`, in its order; a new field needs no edit here. */
+/** Writes exactly the fields of `defaultSettings()`, in its order; a new field needs no edit here. The default Random personality is left out (#1724). */
 export function encodeSettings(s: Settings): string {
   const out: Record<string, unknown> = {};
-  for (const k of Object.keys(defaultSettings()) as (keyof Settings)[]) out[k] = s[k];
+  for (const k of Object.keys(defaultSettings()) as (keyof Settings)[]) out[k] = k === 'botPersonality' && s[k] === 'random' ? undefined : s[k];
   return JSON.stringify(out);
 }
 
