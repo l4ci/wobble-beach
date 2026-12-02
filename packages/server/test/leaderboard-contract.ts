@@ -256,13 +256,17 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       expect(await regions(f, harnessSeat(f), open)).toEqual([]);
     });
 
-    it('1699 S2 AC-13 a country change moves the caller to the new region\'s boards on the next ranking', async () => {
+    it('1699 S2 S3 AC-13 an accepted country change moves the caller to the new region\'s boards on the next ranking', async () => {
       const f = await make(), open = { countryThreshold: 0, continentThreshold: 0 };
       const s = await rated(f, 'mover', 1300, 12, 'mover', 'DE');
       expect((await regions(f, s, open)).map(b => [b.scope, b.region])).toEqual([['continent', 'EU'], ['country', 'DE']]);
-      await f.store.boardEntries.publish(s.proof, s.device, write(s, 'mover', 'JP'));
+      // A ranked account's change is accepted once and locks the next one for 30 days (S3, AC-12).
+      expect((await f.store.boardEntries.publish(s.proof, s.device, write(s, 'mover', 'JP'))).countryChangeAt).toBe(f.proof.now() + 30 * DAY);
       const moved = await regions(f, s, open);
       expect(moved.map(b => [b.scope, b.region, ranked(b)])).toEqual([['continent', 'AS', [[1, 'mover']]], ['country', 'JP', [[1, 'mover']]]]);
+      // A refused change moves nothing: the caller stays on the boards of the accepted country.
+      await expect(f.store.boardEntries.publish(s.proof, s.device, write(s, 'mover', 'FR'))).rejects.toMatchObject({ code: 'country-locked' });
+      expect((await regions(f, s, open)).map(b => [b.scope, b.region])).toEqual([['continent', 'AS'], ['country', 'JP']]);
       expect(isLeaderboardReply(await leaderboardReader(f.store.leaderboard, 0, { ...DEFAULT_LEADERBOARD_CONFIG, ...open }).read(s.proof, s.device))).toBe(true);
     });
 

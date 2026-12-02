@@ -1,32 +1,39 @@
 import type pg from 'pg';
 import type { BoardEntry } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
-import { emptyBoardEntry, storedName, type BoardEntryStore } from './board-entry-store';
+import { countryChangeAt, emptyBoardEntry, nextCountryChange, storedName, type BoardEntryStore } from './board-entry-store';
 
-interface Row { profile_id:string|null; name:string|null; country:string|null; chosen:boolean; hidden:boolean }
-const COLUMNS='profile_id,name,country,chosen,hidden';
+interface Row { profile_id:string|null; name:string|null; country:string|null; chosen:boolean; hidden:boolean; country_changed_at:string|null }
+const COLUMNS='profile_id,name,country,chosen,hidden,country_changed_at';
+const changedAt=(r:Row|undefined):number|null=>r?.country_changed_at==null?null:Number(r.country_changed_at);
 /** Field by field: the reply never carries more than the entry. */
-const entry=(r:Row):BoardEntry=>({profileId:r.profile_id,name:r.name,country:r.country,chosen:r.chosen,hidden:r.hidden});
+const entry=(r:Row,now:number):BoardEntry=>({profileId:r.profile_id,name:r.name,country:r.country,chosen:r.chosen,hidden:r.hidden,countryChangeAt:countryChangeAt(changedAt(r),now)});
 
 /** The row goes with the account row (FK cascade), so the deletion store needs no explicit purge; `deleteAllForAccount` is the explicit twin. */
 export function pgBoardEntryStore(pool:pg.Pool):BoardEntryStore {
   return {
     read(proof,device){return withAccountTransaction(pool,proof,device,async client=>{
       const rows=await client.query<Row>(`SELECT ${COLUMNS} FROM board_entries WHERE account_id=$1`,[proof.accountId]);
-      return rows.rows[0]?entry(rows.rows[0]):emptyBoardEntry();
+      return rows.rows[0]?entry(rows.rows[0],proof.now()):emptyBoardEntry();
     },'share');},
+    // The account row's write lock (withAccountTransaction) serialises every write of the account, so the prior row read here stays current.
     publish(proof,device,write){return withAccountTransaction(pool,proof,device,async client=>{
+      const now=proof.now();
+      const prior=(await client.query<Row>(`SELECT ${COLUMNS} FROM board_entries WHERE account_id=$1`,[proof.accountId])).rows[0];
+      // Ranked: a rated duel leaves a `ratings` row, a held one only a `rating_changes` row (#1699).
+      const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt(prior)},write.country,now,async()=>(await client.query<{ranked:boolean}>(
+        'SELECT EXISTS(SELECT 1 FROM ratings WHERE account_id=$1) OR EXISTS(SELECT 1 FROM rating_changes WHERE account_id=$1) AS ranked',[proof.accountId])).rows[0]!.ranked);
       // The conflict update never names `hidden`: it belongs to setHidden alone.
-      const rows=await client.query<Row>(`INSERT INTO board_entries(account_id,profile_id,name,country,chosen,updated_at) VALUES($1,$2,$3,$4,$5,$6)
-        ON CONFLICT(account_id) DO UPDATE SET profile_id=excluded.profile_id,name=excluded.name,country=excluded.country,chosen=excluded.chosen,updated_at=excluded.updated_at
-        RETURNING ${COLUMNS}`,[proof.accountId,write.profileId,storedName(write.name),write.country,write.chosen,proof.now()]);
-      return entry(rows.rows[0]!);
+      const rows=await client.query<Row>(`INSERT INTO board_entries(account_id,profile_id,name,country,chosen,updated_at,country_changed_at) VALUES($1,$2,$3,$4,$5,$6,$7)
+        ON CONFLICT(account_id) DO UPDATE SET profile_id=excluded.profile_id,name=excluded.name,country=excluded.country,chosen=excluded.chosen,updated_at=excluded.updated_at,country_changed_at=excluded.country_changed_at
+        RETURNING ${COLUMNS}`,[proof.accountId,write.profileId,storedName(write.name),write.country,write.chosen,now,stamp]);
+      return entry(rows.rows[0]!,now);
     });},
     setHidden(proof,device,hidden){return withAccountTransaction(pool,proof,device,async client=>{
       const rows=await client.query<Row>(`INSERT INTO board_entries(account_id,hidden,updated_at) VALUES($1,$2,$3)
         ON CONFLICT(account_id) DO UPDATE SET hidden=excluded.hidden,updated_at=excluded.updated_at
         RETURNING ${COLUMNS}`,[proof.accountId,hidden,proof.now()]);
-      return entry(rows.rows[0]!);
+      return entry(rows.rows[0]!,proof.now());
     });},
     async deleteAllForAccount(id){await pool.query('DELETE FROM board_entries WHERE account_id=$1',[id]);},
   };

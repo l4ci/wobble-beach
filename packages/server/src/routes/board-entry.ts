@@ -1,11 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { ROUTES, isBoardEntryWrite, isBoardHiddenWrite, type BoardEntry } from '@wobble/shared';
+import { ROUTES, isBoardEntryWrite, isBoardHiddenWrite, type BoardCountryLocked, type BoardEntry } from '@wobble/shared';
 import type { AppDeps } from '../app';
 import type { AccountProof } from '../account-save-store';
+import { CountryLockedError } from '../board-entry-store';
 import { authenticate } from '../http/auth';
 
 /** The account's own public board entry (#1342). Replies are built field by field, so no e-mail or account id can leak. */
-const allow=(e:BoardEntry):BoardEntry=>({profileId:e.profileId,name:e.name,country:e.country,chosen:e.chosen,hidden:e.hidden});
+const allow=(e:BoardEntry):BoardEntry=>({profileId:e.profileId,name:e.name,country:e.country,chosen:e.chosen,hidden:e.hidden,countryChangeAt:e.countryChangeAt});
 
 export function boardEntryRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
   const store=deps.store.boardEntries;
@@ -15,7 +16,13 @@ export function boardEntryRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:
     reply.header('Cache-Control','no-store');
     const {proof,device}=await authenticate(app,req,deps,deviceOf);
     const pending=action(proof,device);
-    return pending?allow(await pending):reply.code(400).send({error:'invalid-board-entry'});
+    if(!pending)return reply.code(400).send({error:'invalid-board-entry'});
+    try{return allow(await pending);}
+    catch(e){
+      // A country change inside the lock (#1699): nothing was written; the body names when the next change is accepted.
+      if(e instanceof CountryLockedError)return reply.code(409).send({error:'country-locked',countryChangeAt:e.countryChangeAt} satisfies BoardCountryLocked);
+      throw e;
+    }
   };
   app.get(ROUTES.boardEntryRead.path,options,(req,reply)=>run(req,reply,(proof,device)=>store.read(proof,device)));
   // Only the guard's fields reach the store: `hidden` or anything else in the body is dropped here.
