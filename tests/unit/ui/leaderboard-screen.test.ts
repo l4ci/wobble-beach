@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leaderboardBody, leaderboardHelp } from '../../../src/ui/screens/leaderboard';
+import { leaderboardBody, leaderboardHelp, leaderboardScopeTabs } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardRow } from '@wobble/shared/protocol';
 import { t } from '../../../src/i18n';
@@ -9,7 +9,7 @@ const row = (rank: number, name: string, extra: Partial<LeaderboardRow> = {}): L
 const top = [row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy', { provisional: true })];
 /** The same top when the own account is not part of it (the server marks `you` only on the own row). */
 const others = top.map(r => ({ ...r, you: false }));
-const ready = (me: LeaderboardMe, rows: LeaderboardRow[] = top): LeaderboardView => ({ status: 'ready', reply: { top: rows, me, asOf: 1000, activeDays: 30 } });
+const ready = (me: LeaderboardMe, rows: LeaderboardRow[] = top): LeaderboardView => ({ status: 'ready', reply: { top: rows, me, asOf: 1000, activeDays: 30, regional: [] } });
 
 const messages: Record<string, string> = {
   signin: t('screens.leaderboard.signin'),
@@ -129,9 +129,48 @@ describe('inactive own line and the 30-day rule (#1699 AC-9, AC-11)', () => {
     expect(html).toMatch(/Spiel[e]? ein gewertetes Duell/);
     expect(html).not.toContain('lb-row you');
   });
-  it('the help tip names the rule with the window of the reply, and only the hide hint without one', () => {
-    expect(leaderboardHelp(14)).toContain(t('screens.profile.boardHiddenHint'));
-    expect(leaderboardHelp(14)).toContain('14');
-    expect(leaderboardHelp(null)).toBe(t('screens.profile.boardHiddenHint'));
+  it('the rules tip names the activity rule with the window of the reply and the regional boards, not the hide hint', () => {
+    expect(leaderboardHelp(14)).toBe(`${t('screens.leaderboard.activeHint', { days: 14 })} ${t('screens.leaderboard.regionHint')}`);
+    expect(leaderboardHelp(14)).not.toContain(t('screens.profile.boardHiddenHint'));
+  });
+});
+
+describe('regional boards and scope tabs (#1699 S2)', () => {
+  const regional = [
+    { scope: 'continent' as const, region: 'EU', top: [row(1, 'Eve'), row(2, 'Bo', { you: true })], me: { state: 'listed' as const, row: row(2, 'Bo', { you: true }) } },
+    { scope: 'country' as const, region: 'DE', top: [row(1, 'Bo', { you: true })], me: { state: 'listed' as const, row: row(1, 'Bo', { you: true }) } },
+  ];
+  const withBoards = (): LeaderboardView => {
+    const v = ready({ state: 'listed', row: top[1]! });
+    return { ...v, reply: { ...v.reply!, regional } };
+  };
+
+  it('a reply without a regional board has no tabs', () => {
+    expect(leaderboardScopeTabs(ready({ state: 'unrated' }).reply)).toEqual([]);
+    expect(leaderboardScopeTabs(null)).toEqual([]);
+  });
+
+  it('a reply with regional boards gets Global, the continent name and the country name, in that order', () => {
+    const tabs = leaderboardScopeTabs(withBoards().reply);
+    expect(tabs.map(x => [x.id, x.label])).toEqual([
+      ['global', t('screens.leaderboard.scopeGlobal')], ['continent', t('screens.leaderboard.continent.EU')], ['country', t('country.DE')],
+    ]);
+    expect(tabs.every(x => x.controls === 'lb-body')).toBe(true);
+  });
+
+  it('the body shows the selected board: its rows, ranks and own row', () => {
+    const country = leaderboardBody(withBoards(), 'country');
+    expect(country).toContain('Bo');
+    expect(country).not.toContain('Ada');
+    expect(leaderboardBody(withBoards(), 'continent')).toContain('Eve');
+    expect(leaderboardBody(withBoards(), 'global')).toContain('Ada');
+  });
+
+  it('a scope the reply does not carry shows Global', () => {
+    expect(leaderboardBody(ready({ state: 'unrated' }), 'country')).toContain('Ada');
+  });
+
+  it('the help tip names the regional boards', () => {
+    expect(leaderboardHelp(30)).toContain(t('screens.leaderboard.regionHint'));
   });
 });

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { LEADERBOARD_TOP, isLeaderboardReply, type BoardEntryWrite, type LeaderboardReply } from '@wobble/shared';
 import { LEADERBOARD_CACHE_MS, leaderboardReader, type LeaderboardStore } from '../src/leaderboard';
+import { DEFAULT_LEADERBOARD_CONFIG } from '../src/config';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import { declared, input, limits, ok, opponent, ticket, withProfile } from './ledger-contract';
@@ -31,10 +32,10 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       return { proof: { accountId: a.accountId, sessionHash: `session-${tag}`, now: () => f.proof.now() }, device: await f.store.createDevice(`device-${tag}`), email, profileId: `prof-${tag}` };
     }
     /** An account with a rating and, unless `entry` is null, a published entry named `tag`. */
-    async function rated(f: Harness, tag: string, rating: number, games: number, entry: string | null = tag): Promise<Seat> {
+    async function rated(f: Harness, tag: string, rating: number, games: number, entry: string | null = tag, country = 'DE'): Promise<Seat> {
       const s = await account(f, tag);
       await seed(f, s.proof.accountId, rating, games);
-      if (entry !== null) await f.store.boardEntries.publish(s.proof, s.device, write(s, entry));
+      if (entry !== null) await f.store.boardEntries.publish(s.proof, s.device, write(s, entry, country));
       return s;
     }
     /** Uncached (`ttlMs` 0): every read ranks, so a write shows on the next read. The cache has its own cases below. */
@@ -81,7 +82,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
 
     it('answers an empty board with top [] and the caller\'s own state, never listed', async () => {
       const f = await make(), me = harnessSeat(f);
-      expect(await read(f, me)).toEqual({ top: [], me: { state: 'unrated' }, asOf: f.proof.now(), activeDays: 30 });
+      expect(await read(f, me)).toEqual({ top: [], me: { state: 'unrated' }, asOf: f.proof.now(), activeDays: 30, regional: [] });
       await seed(f, me.proof.accountId, 1000, 1);
       expect((await read(f, me)).me).toEqual({ state: 'no-entry', rating: 1000, games: 1, provisional: true });
     });
@@ -204,9 +205,65 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       const f = await make(), me = harnessSeat(f);
       const s = await rated(f, 'week', 1200, 12);
       await seed(f, s.proof.accountId, 1200, 12, f.proof.now() - 8 * DAY);
-      const short = await leaderboardReader(f.store.leaderboard, 0, { activeDays: 7 }).read(me.proof, me.device);
+      const short = await leaderboardReader(f.store.leaderboard, 0, { ...DEFAULT_LEADERBOARD_CONFIG, activeDays: 7 }).read(me.proof, me.device);
       expect([short.top, short.activeDays]).toEqual([[], 7]);
       expect(names(await read(f, me))).toEqual(['week']);
+    });
+
+    /** The regional boards of `s` as `[scope, region, [rank, name]...]`, read with `cfg` (uncached). */
+    const regions = async (f: Harness, s: Seat, cfg: Partial<typeof DEFAULT_LEADERBOARD_CONFIG>) =>
+      (await leaderboardReader(f.store.leaderboard, 0, { ...DEFAULT_LEADERBOARD_CONFIG, ...cfg }).read(s.proof, s.device)).regional;
+    const ranked = (b: { top: { rank: number; name: string }[] }) => b.top.map(r => [r.rank, r.name]);
+
+    it('1699 S2 AC-2 AC-3 AC-7 opens a regional board only above its own threshold; hidden and inactive accounts do not count, provisional ones do', async () => {
+      const f = await make(), cfg = { countryThreshold: 2, continentThreshold: 3 };
+      const de1 = await rated(f, 'de1', 1300, 12, 'de1', 'DE');
+      await rated(f, 'de2', 1200, 3, 'de2', 'DE');
+      await rated(f, 'at1', 1250, 12, 'at1', 'AT');
+      await rated(f, 'fr1', 1100, 12, 'fr1', 'FR');
+      const hid = await rated(f, 'hid', 1400, 12, 'hid', 'DE');
+      await f.store.boardEntries.setHidden(hid.proof, hid.device, true);
+      const idle = await rated(f, 'idle', 1500, 12, 'idle', 'DE');
+      await seed(f, idle.proof.accountId, 1500, 12, f.proof.now() - 31 * DAY);
+
+      // DE: 2 active listed accounts (not above 2): no country board. EU: 4 (above 3).
+      const mine = await regions(f, de1, cfg);
+      expect(mine.map(b => [b.scope, b.region])).toEqual([['continent', 'EU']]);
+      expect(ranked(mine[0]!)).toEqual([[1, 'de1'], [2, 'at1'], [3, 'de2'], [4, 'fr1']]);
+      expect(mine[0]!.me).toMatchObject({ state: 'listed', row: { rank: 1, name: 'de1', you: true } });
+
+      await rated(f, 'de3', 1000, 12, 'de3', 'DE');
+      const both = await regions(f, de1, cfg);
+      expect(both.map(b => [b.scope, b.region])).toEqual([['continent', 'EU'], ['country', 'DE']]);
+      expect(ranked(both[1]!)).toEqual([[1, 'de1'], [2, 'de2'], [3, 'de3']]);
+      expect(both[1]!.top[1]).toMatchObject({ provisional: true });
+      // A hidden and an inactive caller still see their region's boards, with their own state and not in the list.
+      for (const [s, state] of [[hid, 'hidden'], [idle, 'inactive']] as const) {
+        const theirs = await regions(f, s, cfg);
+        expect(theirs.map(b => [b.scope, b.region, b.me.state])).toEqual([['continent', 'EU', state], ['country', 'DE', state]]);
+        expect(theirs.flatMap(b => b.top.map(r => r.name))).not.toContain(s === hid ? 'hid' : 'idle');
+      }
+    });
+
+    it('1699 S2 AC-4 AC-6 shows only the caller\'s own regions; no flag or no entry: Global only', async () => {
+      const f = await make(), open = { countryThreshold: 0, continentThreshold: 0 };
+      await rated(f, 'de1', 1300, 12, 'de1', 'DE');
+      const fr = await rated(f, 'fr1', 1100, 12, 'fr1', 'FR');
+      const xx = await rated(f, 'xx1', 1200, 12, 'xx1', 'XX');
+      const theirs = await regions(f, fr, open);
+      expect(theirs.map(b => [b.scope, b.region, ranked(b)])).toEqual([['continent', 'EU', [[1, 'de1'], [2, 'fr1']]], ['country', 'FR', [[1, 'fr1']]]]);
+      expect(await regions(f, xx, open)).toEqual([]);
+      expect(await regions(f, harnessSeat(f), open)).toEqual([]);
+    });
+
+    it('1699 S2 AC-13 a country change moves the caller to the new region\'s boards on the next ranking', async () => {
+      const f = await make(), open = { countryThreshold: 0, continentThreshold: 0 };
+      const s = await rated(f, 'mover', 1300, 12, 'mover', 'DE');
+      expect((await regions(f, s, open)).map(b => [b.scope, b.region])).toEqual([['continent', 'EU'], ['country', 'DE']]);
+      await f.store.boardEntries.publish(s.proof, s.device, write(s, 'mover', 'JP'));
+      const moved = await regions(f, s, open);
+      expect(moved.map(b => [b.scope, b.region, ranked(b)])).toEqual([['continent', 'AS', [[1, 'mover']]], ['country', 'JP', [[1, 'mover']]]]);
+      expect(isLeaderboardReply(await leaderboardReader(f.store.leaderboard, 0, { ...DEFAULT_LEADERBOARD_CONFIG, ...open }).read(s.proof, s.device))).toBe(true);
     });
 
     it('refuses a caller without a live session, like every account read', async () => {

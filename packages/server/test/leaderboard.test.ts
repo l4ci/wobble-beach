@@ -5,11 +5,11 @@ import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import type { MemoryRatings, RatingBooker } from '../src/rating';
 import type { StoredTicket } from '../src/match-store';
-import { loadLeaderboardConfig } from '../src/config';
+import { DEFAULT_LEADERBOARD_CONFIG, loadLeaderboardConfig, type LeaderboardConfig } from '../src/config';
 import { accountHarness } from './account-saves-contract';
 import { authDeps, login } from './match-http';
 import { leaderboardContract } from './leaderboard-contract';
-import { boardReply } from '../src/leaderboard';
+import { boardOrder, boardReply, type Listed, type Own } from '../src/leaderboard';
 
 leaderboardContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()), async (f, accountId, rating, games, at = f.proof.now()) => {
   (f.store.ratings as typeof f.store.ratings & MemoryRatings).seed(accountId, { rating, games }, at);
@@ -19,9 +19,9 @@ leaderboardContract('memory', () => accountHarness(memoryStore(), memoryAuthStor
 
 describe('1699 LEADERBOARD_ACTIVE_DAYS', () => {
   it('defaults to 30, takes a positive integer and refuses anything else', () => {
-    expect(loadLeaderboardConfig({})).toEqual({ activeDays: 30 });
-    expect(loadLeaderboardConfig({ LEADERBOARD_ACTIVE_DAYS: '' })).toEqual({ activeDays: 30 });
-    expect(loadLeaderboardConfig({ LEADERBOARD_ACTIVE_DAYS: '7' })).toEqual({ activeDays: 7 });
+    expect(loadLeaderboardConfig({})).toEqual({ activeDays: 30, countryThreshold: 25, continentThreshold: 25 });
+    expect(loadLeaderboardConfig({ LEADERBOARD_ACTIVE_DAYS: '' })).toEqual({ activeDays: 30, countryThreshold: 25, continentThreshold: 25 });
+    expect(loadLeaderboardConfig({ LEADERBOARD_ACTIVE_DAYS: '7' })).toMatchObject({ activeDays: 7 });
     for (const bad of ['0', '-1', '1.5', 'x', '1e3']) expect(() => loadLeaderboardConfig({ LEADERBOARD_ACTIVE_DAYS: bad }), bad).toThrow('LEADERBOARD_ACTIVE_DAYS');
   });
 });
@@ -54,7 +54,7 @@ describe('1333 GET /leaderboard', () => {
     expect(isLeaderboardReply(body)).toBe(true);
     expect(body.top.map((r: { name: string }) => r.name)).toEqual(['Board alice', 'Board bob', 'Board carol']);
     expect(body.me).toEqual({ state: 'listed', row: { rank: 2, name: 'Board bob', country: 'NL', rating: 1100, games: 3, provisional: true, you: true } });
-    expect(Object.keys(body)).toEqual(['top', 'me', 'asOf', 'activeDays']);
+    expect(Object.keys(body)).toEqual(['top', 'me', 'asOf', 'activeDays', 'regional']);
     expect(Object.keys(body.top[0])).toEqual(['rank', 'name', 'country', 'rating', 'games', 'provisional', 'you']);
     for (const a of accounts) for (const secret of [`${a.name}@example.com`, a.id, a.profileId]) expect(res.body, secret).not.toContain(secret);
     expect(res.body).not.toMatch(/@/);
@@ -139,12 +139,12 @@ describe('1411 GET /leaderboard reads the ranked board from a cache of at most 3
 
 describe('1333 isLeaderboardReply', () => {
   const row = { rank: 1, name: 'Nina', country: 'DE', rating: 1000, games: 3, provisional: true, you: false };
-  const reply = { top: [row], me: { state: 'unrated' }, asOf: 5, activeDays: 30 };
+  const reply = { top: [row], me: { state: 'unrated' }, asOf: 5, activeDays: 30, regional: [] };
 
   it('accepts every caller state and an empty board', () => {
     for (const me of [{ state: 'listed', row: { ...row, you: true } }, { state: 'hidden', rating: 990, games: 2, provisional: true }, { state: 'no-entry', rating: 1010, games: 1, provisional: true }, { state: 'inactive', rating: 1010, games: 1, provisional: true, hidden: false }, { state: 'unrated' }])
       expect(isLeaderboardReply({ ...reply, me }), JSON.stringify(me)).toBe(true);
-    expect(isLeaderboardReply({ top: [], me: { state: 'unrated' }, asOf: 0, activeDays: 30 })).toBe(true);
+    expect(isLeaderboardReply({ top: [], me: { state: 'unrated' }, asOf: 0, activeDays: 30, regional: [] })).toBe(true);
     expect(isLeaderboardReply({ ...reply, top: Array.from({ length: LEADERBOARD_TOP }, (_, i) => ({ ...row, rank: i + 1 })) })).toBe(true);
   });
 
@@ -172,10 +172,72 @@ describe('1333 isLeaderboardReply', () => {
   });
 });
 
+describe('1699 isLeaderboardReply regional boards', () => {
+  const row = { rank: 1, name: 'Nina', country: 'DE', rating: 1000, games: 3, provisional: true, you: false };
+  const base = { top: [row], me: { state: 'unrated' }, asOf: 5, activeDays: 30 };
+  const board = (scope: string, region: string) => ({ scope, region, top: [row], me: { state: 'unrated' } });
+  it('accepts a continent board for a continent and a country board for a country', () => {
+    expect(isLeaderboardReply({ ...base, regional: [board('continent', 'EU'), board('country', 'DE')] })).toBe(true);
+  });
+  it('refuses a missing list, a mixed-up scope, XX, an unknown region and more than two boards', () => {
+    for (const regional of [undefined, null, [board('continent', 'DE')], [board('country', 'EU')], [board('country', 'XX')], [board('continent', 'AN')],
+      [board('city', 'DE')], [board('country', 'DE'), board('country', 'DE'), board('country', 'DE')], [{ ...board('country', 'DE'), me: null }]])
+      expect(isLeaderboardReply({ ...base, regional }), JSON.stringify(regional)).toBe(false);
+  });
+});
+
 describe('1438 the own line carries provisional from the server', () => {
-  const own = (games: number, hidden: boolean) => ({ rating: { rating: 1100, games }, hidden, listed: null, lastRankedAt: 1 });
+  const own = (games: number, hidden: boolean) => ({ rating: { rating: 1100, games }, hidden, listed: null, lastRankedAt: 1, country: null });
   it.each([['hidden', true], ['no-entry', false]] as const)('%s is provisional below RATING_PROVISIONAL_GAMES rated games', (state, hidden) => {
-    expect(boardReply([], 'me', own(RATING_PROVISIONAL_GAMES - 1, hidden), 1, 30).me).toEqual({ state, rating: 1100, games: RATING_PROVISIONAL_GAMES - 1, provisional: true });
-    expect(boardReply([], 'me', own(RATING_PROVISIONAL_GAMES, hidden), 1, 30).me).toEqual({ state, rating: 1100, games: RATING_PROVISIONAL_GAMES, provisional: false });
+    expect(boardReply([], 'me', own(RATING_PROVISIONAL_GAMES - 1, hidden), 1, DEFAULT_LEADERBOARD_CONFIG).me).toEqual({ state, rating: 1100, games: RATING_PROVISIONAL_GAMES - 1, provisional: true });
+    expect(boardReply([], 'me', own(RATING_PROVISIONAL_GAMES, hidden), 1, DEFAULT_LEADERBOARD_CONFIG).me).toEqual({ state, rating: 1100, games: RATING_PROVISIONAL_GAMES, provisional: false });
+  });
+});
+
+describe('1699 S2 regional boards from the ranked list', () => {
+  const listed = (id: string, rating: number, country: string): Listed => ({ id, rating, games: 12, at: 1, name: id, country, lastRankedAt: 1 });
+  const ownOf = (l: Listed | null, country: string | null = l?.country ?? null): Own =>
+    ({ rating: l ? { rating: l.rating, games: l.games } : null, hidden: false, listed: l, lastRankedAt: l ? 1 : null, country });
+  const reply = (all: Listed[], caller: Listed, cfg: Partial<LeaderboardConfig> = {}) =>
+    boardReply([...all].sort(boardOrder), caller.id, ownOf(caller), 1, { ...DEFAULT_LEADERBOARD_CONFIG, ...cfg });
+  const de = (n: number, from = 0) => Array.from({ length: n }, (_, i) => listed(`de${from + i}`, 1000 + i, 'DE'));
+
+  it('AC-2 AC-3 by default a region needs more than 25 active listed accounts, for the country and the continent alike', () => {
+    const at25 = de(25);
+    expect(reply(at25, at25[0]!).regional).toEqual([]);
+    const at26 = de(26);
+    const both = reply(at26, at26[0]!).regional;
+    expect(both.map(b => [b.scope, b.region, b.top.length])).toEqual([['continent', 'EU', 26], ['country', 'DE', 26]]);
+  });
+
+  it('AC-3 keeps the country and the continent threshold apart', () => {
+    const at26 = de(26);
+    expect(reply(at26, at26[0]!, { continentThreshold: 25, countryThreshold: 40 }).regional.map(b => b.scope)).toEqual(['continent']);
+    expect(reply(at26, at26[0]!, { continentThreshold: 40, countryThreshold: 25 }).regional.map(b => b.scope)).toEqual(['country']);
+  });
+
+  it('AC-5 ranks inside the region: 150th on Global, 3rd in DE; the top is capped like Global', () => {
+    const us = Array.from({ length: 147 }, (_, i) => listed(`us${i}`, 2000 + i, 'US'));
+    const me = listed('me', 1500, 'DE');
+    const all = [...us, listed('de-a', 1700, 'DE'), listed('de-b', 1600, 'DE'), me, ...de(200)];
+    const r = reply(all, me, { countryThreshold: 0, continentThreshold: 0 });
+    expect(r.me).toMatchObject({ state: 'listed', row: { rank: 150 } });
+    const country = r.regional.find(b => b.scope === 'country')!;
+    expect(country.me).toMatchObject({ state: 'listed', row: { rank: 3, name: 'me', you: true } });
+    expect(country.top.slice(0, 3).map(x => [x.rank, x.name, x.you])).toEqual([[1, 'de-a', false], [2, 'de-b', false], [3, 'me', true]]);
+    expect(country.top).toHaveLength(LEADERBOARD_TOP);
+    expect(r.regional.find(b => b.scope === 'continent')!.me).toMatchObject({ state: 'listed', row: { rank: 3 } });
+  });
+
+  it('AC-6 a caller without a flag or without an entry sees Global only', () => {
+    const xx = listed('xx', 1200, 'XX');
+    expect(reply([...de(30), xx], xx, { countryThreshold: 0, continentThreshold: 0 }).regional).toEqual([]);
+    expect(boardReply(de(30).sort(boardOrder), 'none', ownOf(null), 1, { ...DEFAULT_LEADERBOARD_CONFIG, countryThreshold: 0, continentThreshold: 0 }).regional).toEqual([]);
+  });
+
+  it('AC-4 counts only the caller\'s region: 30 DE accounts open nothing for an FR caller', () => {
+    const fr = listed('fr', 1200, 'FR');
+    expect(reply([...de(30), fr], fr, { continentThreshold: 40 }).regional).toEqual([]);
+    expect(reply([...de(30), fr], fr).regional.map(b => [b.scope, b.region])).toEqual([['continent', 'EU']]);
   });
 });
