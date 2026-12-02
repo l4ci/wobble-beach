@@ -1,5 +1,5 @@
-import { careerOpponent, type CareerOpponent } from '../data/career';
-import { careerState } from '../profile/career';
+import { careerIndex, careerOpponent, type CareerOpponent } from '../data/career';
+import { clampCareerStep } from '../profile/career';
 import { visibleFeatures } from '../profile/features';
 import type { Session } from './state';
 import { botVariant } from './match-variant';
@@ -28,6 +28,6 @@ export function careerMatch(session: Pick<Session, 'mode' | 'matchVariant'>): Ca
 export function careerStartable(session: Pick<Session, 'profile' | 'stats' | 'purist'>, opponentId: string): boolean {
   const p = session.profile;
   if (!p || !visibleFeatures(session).career) return false;
-  const slot = careerState(session.stats[p.id]?.careerStep ?? 0).leagues.flatMap(l => l.opponents).find(o => o.opponent.id === opponentId);
-  return !!slot && slot.state !== 'locked';
+  const index = careerIndex(opponentId);
+  return index >= 0 && index <= clampCareerStep(session.stats[p.id]?.careerStep ?? 0);
 }
