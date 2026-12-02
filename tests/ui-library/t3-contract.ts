@@ -96,6 +96,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
     ...['buyable', 'too-dear', 'owned', 'worn', 'offline'].map(state => `wardrobe-${content}-${state}`),
   ]),
   // #1346 slice 4: the server owns the economy.
+  'shop-overlapping-seasons': ['season-tabs', 'season-isolated', 'single-countdown'],
   'shop-needs-connection': ['needs-connection'], 'shop-buy-pending': ['buy-pending'], 'shop-sets-buy-pending': ['set-buy-pending'],
 };
 /** Registry case id -> the live registry whose every member must be a declared state of that case. */

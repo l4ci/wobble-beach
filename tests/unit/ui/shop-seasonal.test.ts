@@ -23,29 +23,58 @@ it('countdownText: days then a clock, clock only under a day', () => {
   expect(countdownText(59 * 60_000 + 1_000)).toBe('00:59:01');
   expect(countdownText(-5)).toBe('00:00:00');
 });
-it('in season the Seasonal tab follows Featured and lists the offer with a countdown each', () => {
+it('in season the Seasonal tab follows Featured and lists the offer with one countdown above the list', () => {
   const m = mount(activeSeasons(2026, 12, 1), () => 90_000_000);
-  m.screen.open('seasonal');
-  expect(chips(m.d).slice(0, 2)).toEqual(['featured', 'seasonal']);
+  m.screen.open('seasonal:winter');
+  expect(chips(m.d).slice(0, 2)).toEqual(['featured', 'seasonal:winter']);
   const html = m.d.get('shop-grid').innerHTML;
   expect(html).toContain('data-part="santahat"');
-  expect(html).toContain('class="shop-countdown"');
+  expect(html.match(/class="shop-countdown"/g)).toHaveLength(1);
+  expect(html).toMatch(/^<p class="shop-countdown"/);
   expect(html).not.toContain('screens.shop.onSale');
 });
 it('out of season there is no Seasonal tab', () => {
   const m = mount(activeSeasons(2026, 7, 1), () => undefined);
   m.screen.open();
-  expect(chips(m.d)).not.toContain('seasonal');
+  expect(chips(m.d)).not.toContain('seasonal:winter');
 });
 it('the countdown ticks live every second', () => {
   vi.useFakeTimers();
   let ms: number | undefined = 100_000;
   const m = mount(activeSeasons(2026, 12, 1), () => ms);
   m.screen.el.hidden = false;   // the mocked router does not unhide the card
-  m.screen.open('seasonal');
+  m.screen.open('seasonal:winter');
   // The DOM stub has no selector engine: hand the card one live countdown element.
   const c = { dataset: { season: 'winter' }, textContent: '' };
   (m.screen.el as unknown as { querySelectorAll: () => unknown[] }).querySelectorAll = () => [c];
   ms = 90_000; vi.advanceTimersByTime(1000);
   expect(c.textContent).toContain('00:01:30');
+});
+
+it.each([[], ['winter'], ['christmas', 'winter']].map(seasons => ({ seasons: seasons as ReturnType<typeof activeSeasons> })))(
+  'measures named season tabs and countdown placement for $seasons (#1817)', ({ seasons }) => {
+    const m = mount(seasons, () => 100_000);
+    m.screen.open();
+    const tabs = chips(m.d).filter(id => id.startsWith('seasonal'));
+    const measures = tabs.map(id => {
+      m.screen.open(id);
+      const html = m.d.get('shop-grid').innerHTML;
+      return { tab: id, countdowns: (html.match(/class="shop-countdown"/g) ?? []).length, headers: (html.match(/<p class="shop-countdown"/g) ?? []).length };
+    });
+    console.log(`MEASURE seasons=${seasons.length} ${JSON.stringify(measures)}`);
+    expect(tabs).toEqual(seasons.map(id => `seasonal:${id}`));
+    for (const measure of measures) { expect(measure.countdowns).toBe(1); expect(measure.headers).toBe(1); }
+  },
+);
+
+it('drops an expired season while another active season remains', () => {
+  vi.useFakeTimers();
+  const seasons: ReturnType<typeof activeSeasons> = ['christmas', 'winter'];
+  const m = mount(seasons, () => 1000);
+  m.screen.el.hidden = false;
+  m.screen.open('seasonal:christmas');
+  seasons.shift();
+  vi.advanceTimersByTime(1000);
+  expect(chips(m.d)).toEqual(['featured', 'seasonal:winter']);
+  expect(m.d.get('shop-grid').innerHTML).not.toContain('data-season="christmas"');
 });

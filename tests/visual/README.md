@@ -1,7 +1,7 @@
 # Visual regression harness
 
-302 pixel scenarios (202 desktop, 100 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
-The scenario matrix runs 602 comparisons (202 in desktop, 201 in webkit, 100 in mobile, 99 in webkit-mobile; the two streak crops skip webkit). `__refs__/` also holds the references of focused specs: 777 PNGs in all (259 desktop, 257 webkit, 131 mobile, 130 webkit-mobile).
+308 pixel scenarios (205 desktop, 103 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
+The scenario matrix runs 614 comparisons (205 in desktop, 204 in webkit, 103 in mobile, 102 in webkit-mobile; the two streak crops skip webkit). `__refs__/` also holds the references of focused specs: 789 PNGs in all (262 desktop, 260 webkit, 134 mobile, 133 webkit-mobile).
 Inventory: 2026-11-26. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
 
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
@@ -190,3 +190,5 @@ A full-frame capture protects a small icon weakly: PR #1222 swapped six shop cat
 | Home side rail (news, replays) | `.home-rail` | `main-menu` | 0.020399 |
 
 Add a crop when a new icon surface is small against its screen. The streak crops run in chromium only (`chromiumOnly`): the bot match takes 2.7 minutes in webkit.
+
+The `shop-season-winter-*`, `shop-sets-*` and `inventory-sets-*` scenarios cover the single season countdown and dressed set thumbnails at item-tile size (#1817, #1816).
