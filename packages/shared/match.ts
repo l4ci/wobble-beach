@@ -14,6 +14,10 @@ export { PRIZE_MIN_POINTS, podiumCounts } from '../../src/config/rules';
 export { DIFF } from '../../src/config/difficulty';
 // Bot personalities (#1724): the ticket route admits only an id the client's table knows.
 export { isBotPersonality } from '../../src/config/bot-personality';
+// The career ladder (#1725): the ticket route checks a career ticket against the opponent's record and the account's step.
+export { CAREER_LENGTH, careerIndex, careerOpponent } from '../../src/data/career';
+export type { CareerOpponent } from '../../src/data/career';
+export { careerAdvance, clampCareerStep } from '../../src/profile/career';
 // The grid helpers the server digest of an input log reads, so two encodings of the same frames digest alike.
 export { flagsOf } from '../../src/sim/input-frame';
 export { axisUnits, dragUnits } from '../../src/sim/input-grid';

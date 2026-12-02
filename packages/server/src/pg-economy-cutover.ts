@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { careerStepIn } from './pg-match-store';
 import type { AccountCollection } from '@wobble/shared';
 import type { AccountBases } from './account-save-store';
 import {
@@ -84,7 +85,7 @@ const basesOf = (save: SaveRow): AccountBases => (save.growth_base ? JSON.parse(
  */
 export function pgEconomyCutover(pool: pg.Pool): EconomyCutoverStore {
   // The close reads the server's views as the save fence does (T2), through the pool: the economy read sees the open epoch.
-  const readers = { ledger: pgLedgerStore(pool), achievements: pgAchievementClaimStore(pool) };
+  const readers = { ledger: pgLedgerStore(pool), achievements: pgAchievementClaimStore(pool), matches: { careerStep: (accountId: string, profileId: string) => careerStepIn(pool, accountId, profileId) } };
   return {
     async epoch() {
       const r = await pool.query<EpochRow>('SELECT * FROM economy_epochs WHERE closed_at IS NULL');

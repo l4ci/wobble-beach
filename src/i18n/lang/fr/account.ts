@@ -67,7 +67,7 @@ export const frAccount = {
   "account.action.connect": "Lier cet appareil",
   "account.action.reactivate": "Réactiver la synchro",
   "account.action.refresh": "Vérifier à nouveau",
-  "account.save.summary": "{count} {count|profil|profils} : {names} · {games} {games|match|matchs} · {wins} {wins|victoire|victoires} · {xp} XP · meilleure série {best}",
+  "account.save.summary": "{count} {count|profil|profils} : {names} · {games} {games|match|matchs} · {wins} {wins|victoire|victoires} · {xp} XP · meilleure série {best} · étape de carrière {career}/{careerMax}",
   "account.status.conflict": "Conflit de synchronisation",
   "account.status.conflict.hint": "Les sauvegardes de cet appareil et du compte diffèrent. Choisis celle à garder.",
   "account.action.resolve": "Choisir la sauvegarde",

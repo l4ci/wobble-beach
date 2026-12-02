@@ -1,4 +1,5 @@
 import { esQuests } from './quests';
+import { esCareer } from './career';
 import { esWeeklyEvent } from './weekly-event';
 import { esAdmin } from './admin';
 import { esLegal } from './legal';
@@ -12,4 +13,4 @@ import { esData } from './data';
 import { esMeta } from './meta';
 import { esOnline } from './online';
 
-export const es: Record<MsgKey, Msg> = { ...esQuests, ...esWeeklyEvent, ...esMeta, ...esMenu, ...esScreens, ...esGame, ...esData, ...esOnline, ...esAccount, ...esAdmin, ...esLegal };
+export const es: Record<MsgKey, Msg> = { ...esQuests, ...esCareer, ...esWeeklyEvent, ...esMeta, ...esMenu, ...esScreens, ...esGame, ...esData, ...esOnline, ...esAccount, ...esAdmin, ...esLegal };

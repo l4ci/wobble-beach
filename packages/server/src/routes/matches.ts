@@ -5,7 +5,7 @@ import {
   isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
   type EventPlaylist, type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchVerdict, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
-import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, careerOpponent, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
 import type { AccountProof } from '../account-save-store';
 import { matchChain, matchDigest } from '../match-digest';
@@ -14,6 +14,7 @@ import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimi
 import { storedVerdict, ticketOf, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
 import { createRanked, type Ranked } from '../ranked';
 import { commandAdmission } from '../http/command-admission';
+import { careerRules } from '../career';
 
 const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -147,8 +148,14 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     if (!isMatchTicketRequest(req.body)) return reply.code(400).send({ error: 'invalid-ticket' });
     const body = req.body;
     if (body.version !== serverVersion) return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
-    const rules = storedRules(body);
+    let rules = storedRules(body);
     if (!rules) return reply.code(400).send({ error: 'invalid-ticket' });
+    // A career ticket (#1725) plays exactly its opponent's record: level, personality and rules; the store checks the step.
+    if (body.career) {
+      const opponent = careerOpponent(body.career), record = opponent && careerRules(opponent, rules);
+      if (!record) return reply.code(400).send({ error: 'career-unavailable' });
+      rules = record;
+    }
     const at = now();
     // An API request cannot prove which button was pressed; it proves admission to the running event with its exact rules (#1586).
     let event: EventPlaylist | null = null;
@@ -165,13 +172,15 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
       id: newId(), ranked: false, profileId: body.profiles ? body.profiles[0] : body.profileId ?? null, declared: body.declared, mode: body.mode,
       // A local ticket names the profile of each side (#1346): side 1 is stored as a second seat of this account.
       localSeat: body.profiles?.[1] ? { profileId: body.profiles[1], declared: body.declared1! } : null, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
-      version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS, bracketId: body.bracketId ?? null, event,
+      version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS, bracketId: body.bracketId ?? null, event, career: body.career ?? null,
     }, limits.maxOpenTickets);
     switch (issued.kind) {
       case 'ok': return reply.code(201).send(ticketOf(issued.ticket, 0));
       case 'unknown-profile': return reply.code(400).send({ error: 'unknown-profile' });
       // A tournament ticket needs an unpaid bracket of this account (#1497): a missing, foreign or paid one is the same answer.
       case 'unknown-bracket': return reply.code(400).send({ error: 'unknown-bracket' });
+      // A career opponent beyond the profile's next one (#1725).
+      case 'career-locked': return reply.code(400).send({ error: 'career-locked' });
       case 'too-many': return reply.code(429).send({ error: 'too-many-tickets' });
     }
   });

@@ -45,7 +45,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     admin: pgAdminStore(pool),
     replays: pgReplayStore(pool),
     boardEntries: pgBoardEntryStore(pool),
-    matches: pgMatchStore(pool, async (accounts, at) => { for (const id of accounts) await referrals.payoutIfDue(id, at); }),
+    matches: pgMatchStore(pool, async (accounts, at) => { for (const id of accounts) await referrals.payoutIfDue(id, at); }, opts),
     ledger: pgLedgerStore(pool),
     ratings: pgRatingStore(pool),
     endings: pgEndingCountStore(pool),

@@ -4,7 +4,7 @@ import { CUSTOM_DEFAULT, samePlayRules, type CustomRules, type RuleInputs } from
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { failure } from './ticket-reply';
 import { createTicketIssuer, joinFits, LOCAL_BACKOFF, ONLINE_BACKOFF, ticketFits, ticketRequest, type BackoffRule, type TicketAsk } from '../../../src/app/ticket-issuer';
-import { weeklyEventAt } from '@wobble/shared/protocol';
+import { isMatchTicketRequest, weeklyEventAt } from '@wobble/shared/protocol';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 
 // #1599: the one issuer of online and local tickets. Deadline, backoff, request body and reply check are tested here, with a
@@ -144,6 +144,15 @@ describe('the request and its reply check', () => {
     expect(ticketRequest(two)).toEqual({ ...local, mode: '2p', rules: { mode: '2p', turbo: false, setsMode: 3, custom: CUSTOM_DEFAULT }, profiles: ['p0', 'p1'], declared1: DECLARED_1 });
     expect(ticketRequest({ ...two, mode: 'tournament', profiles: ['p0', null], declared1: null })).toMatchObject({ mode: 'tournament', profiles: ['p0', null], bracketId: 'br-9' });
     expect(ticketRequest({ ...two, mode: 'tournament', profiles: ['p0', null], declared1: null })).not.toHaveProperty('declared1');
+  });
+
+  it('sends the career opponent of a bot ask of a profile, which the wire guard admits; none without a profile or for 2p (#1725)', () => {
+    const body = ticketRequest({ ...BOT, career: 'sunny' });
+    expect(body).toMatchObject({ mode: 'bot', profileId: 'p0', career: 'sunny' });
+    expect(isMatchTicketRequest(body)).toBe(true);
+    expect(ticketRequest({ ...BOT, profiles: [null, null], career: 'sunny' })).not.toHaveProperty('career');
+    expect(ticketRequest({ ...BOT, mode: '2p', profiles: ['p0', 'p1'], declared1: DECLARED_1, career: 'sunny' })).not.toHaveProperty('career');
+    expect(ticketRequest(BOT)).not.toHaveProperty('career');
   });
 
   it('sends the event, exactly its four keys, for an online and a bot ask, and no event key otherwise (#1586)', () => {

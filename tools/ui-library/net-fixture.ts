@@ -76,7 +76,7 @@ export const demoAdminAccounts = (): AdminAccounts => ({
 });
 
 export const collection = (name: string, games: number): AccountSaveCandidate['collection'] => [
-  { key: 'profile:p1', body: { name }, updatedAt: 1 }, { key: 'stats:p1', body: { games, wins: Math.floor(games / 2), xp: games * 10 }, updatedAt: 2 },
+  { key: 'profile:p1', body: { name }, updatedAt: 1 }, { key: 'stats:p1', body: { games, wins: Math.floor(games / 2), xp: games * 10, careerStep: Math.ceil(games / 2) }, updatedAt: 2 },
   { key: 'streak:p1', body: { best: 4 }, updatedAt: 3 },
 ];
 

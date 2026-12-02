@@ -85,6 +85,13 @@ export interface MatchTicketRequest {
    * only with exactly its rules (Turbo off, one set), else `400 event-unavailable`. The event quest W15 counts only such a ticket.
    */
   event?: EventPlaylist;
+  /**
+   * The career opponent the match plays (#1725), bot only, with `profileId`, never with `event`: its id in the client's ladder (`src/data/career.ts`).
+   * The server admits the next opponent of the profile's career step and every beaten one, only with exactly the opponent's
+   * level, personality (`['classic', <its own>]`) and rules (Turbo off, one set); a locked opponent answers `400 career-locked`,
+   * an unknown one or other rules `400 career-unavailable`.
+   */
+  career?: string;
 }
 export interface MatchTicket {
   id: string;
@@ -102,6 +109,8 @@ export interface MatchTicket {
   declared: MatchDeclared;
   /** The event the server admitted the ticket to (#1586); absent for any other ticket and from servers before it. */
   event?: EventPlaylist;
+  /** The career opponent the server admitted the ticket for (#1725); absent for any other ticket and from servers before it. */
+  career?: string;
 }
 /**
  * The rules of every ranked ticket: what quick match plays online (the client's `QUICK_RULES` with the default custom rules).
@@ -225,13 +234,17 @@ const isPersonalityPair = (v: unknown): v is [MatchBotPersonality, MatchBotPerso
 
 /** An event names only its schedule identity in a request; the server holds the rules and bounds (#1586). */
 const EVENT_KEYS = ['kind', 'catalogVersion', 'weekId', 'eventId'] as const;
+/** A career opponent id (#1725): lower-case letters, digits and `-`, at most 32 characters; the server checks it against its ladder. */
+const isCareerId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9-]{1,32}$/.test(v);
 export const isMatchTicketRequest = (v: unknown): v is MatchTicketRequest =>
   isObj(v) && isVersion(v.version) && isMode(v.mode) && isRequestRules(v.rules, v.mode) && isMatchDeclared(v.declared)
   && (v.level === undefined || isInt(v.level, 0, 1000)) && (v.personality === undefined || isPersonalityPair(v.personality))
   && (v.initialFrame === undefined || isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME))
   && (v.profileId === undefined || isProfileId(v.profileId)) && localSidesOk(v)
   && (v.mode === 'tournament' ? isBracketId(v.bracketId) : v.bracketId === undefined)
-  && (v.event === undefined || (isEventPlaylist(v.event) && hasOnly(v.event as unknown as Record<string, unknown>, EVENT_KEYS) && (v.mode === 'bot' || v.mode === 'online')));
+  && (v.event === undefined || (isEventPlaylist(v.event) && hasOnly(v.event as unknown as Record<string, unknown>, EVENT_KEYS) && (v.mode === 'bot' || v.mode === 'online')))
+  // A career match is a plain bot match of a profile: never an event, never a bracket (#1725).
+  && (v.career === undefined || (isCareerId(v.career) && v.mode === 'bot' && v.profileId !== undefined && v.event === undefined && v.bracketId === undefined));
 
 const isSideProfile = (v: unknown): v is string | null => v === null || isProfileId(v);
 /** `profiles` and `declared1` of a ticket request: two-player and tournament only, never with `profileId`, two different profiles. */
@@ -257,7 +270,7 @@ export const isMatchTicket = (v: unknown): v is MatchTicket =>
   isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && isInt(v.seed, 0, 2 ** 31 - 1)
   && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && isMatchDeclared(v.declared)
   && (v.weekendFactor === undefined || v.weekendFactor === 1 || v.weekendFactor === WEEKEND_BONUS_FACTOR)
-  && (v.event === undefined || isEventPlaylist(v.event));
+  && (v.event === undefined || isEventPlaylist(v.event)) && (v.career === undefined || isCareerId(v.career));
 
 export const isMatchRankedPassRequest = (v: unknown): v is MatchRankedPassRequest =>
   isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId)) && isMatchDeclared(v.declared);

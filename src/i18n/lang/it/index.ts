@@ -1,4 +1,5 @@
 import { itQuests } from './quests';
+import { itCareer } from './career';
 import { itWeeklyEvent } from './weekly-event';
 import { itAdmin } from './admin';
 import { itLegal } from './legal';
@@ -11,4 +12,4 @@ import { itGame } from './game';
 import { itData } from './data';
 import { itMeta } from './meta';
 import { itOnline } from './online';
-export const it: Record<MsgKey, Msg> = { ...itQuests, ...itWeeklyEvent, ...itMeta, ...itMenu, ...itScreens, ...itGame, ...itData, ...itOnline, ...itAccount, ...itAdmin, ...itLegal };
+export const it: Record<MsgKey, Msg> = { ...itQuests, ...itCareer, ...itWeeklyEvent, ...itMeta, ...itMenu, ...itScreens, ...itGame, ...itData, ...itOnline, ...itAccount, ...itAdmin, ...itLegal };

@@ -17,7 +17,7 @@ function fakeServer() {
   const sent: EconomyCommand[] = [], claimed = new Set<number>();
   let gold = 0;
   const svc: ServerEconomy = {
-    mode: () => 'live',
+    mode: () => 'live', signedIn: () => true,
     view: () => ({ gold, xp: 0, owned: [], goldEarned: 0, rewardStreak: 0, rewardLevel: 1, economyVersion: 0 } as never),
     visit: async () => undefined,
     quests: () => undefined,

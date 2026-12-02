@@ -64,7 +64,7 @@ export const enAccount = {
   "account.action.connect": "Connect device",
   "account.action.reactivate": "Reconnect cloud",
   "account.action.refresh": "Check again",
-  "account.save.summary": "{count} {count|profile|profiles}: {names} · {games} {games|game|games} · {wins} {wins|win|wins} · {xp} XP · best streak {best}",
+  "account.save.summary": "{count} {count|profile|profiles}: {names} · {games} {games|game|games} · {wins} {wins|win|wins} · {xp} XP · best streak {best} · career step {career}/{careerMax}",
   "account.status.conflict": "Sync conflict",
   "account.status.conflict.hint": "The saves on this device and in the account differ. Choose the one you keep.",
   "account.action.resolve": "Choose save",

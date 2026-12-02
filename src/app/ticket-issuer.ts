@@ -19,7 +19,8 @@ import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '
  */
 export type TicketAsk =
   | { mode: 'online'; rules: RuleInputs; declared: MatchDeclared; event?: EventPlaylist }
-  | { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; declared: MatchDeclared; profiles: [string | null, string | null]; declared1: MatchDeclared | null; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist };
+  | { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; declared: MatchDeclared; profiles: [string | null, string | null]; declared1: MatchDeclared | null; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist;
+    /** Bot only (#1725): the career opponent; the server checks its record and the profile's step. */ career?: string };
 
 /** Why no ticket came. `status` is 0 without a reply (no answer in time, a network error, a throw, signed out). */
 export interface TicketFailure { why: string; status: number; offline: boolean }
@@ -48,7 +49,7 @@ export function ticketRequest(ask: TicketAsk): MatchTicketRequest {
   if (ask.mode === 'online') return { version: CANONICAL_VERSION, declared: ask.declared, mode: 'online', rules, ...event };
   // #1724: the concrete bot pair the match plays; Classic on both sides is left out (the server reads absent as Classic).
   const base = { version: CANONICAL_VERSION, declared: ask.declared, mode: ask.mode, rules, level: ask.level, initialFrame: ask.initialFrame, ...personalityField(ask.personality ?? ['classic', 'classic']), ...event };
-  if (ask.mode === 'bot') return { ...base, ...(ask.profiles[0] === null ? {} : { profileId: ask.profiles[0] }) };
+  if (ask.mode === 'bot') return { ...base, ...(ask.profiles[0] === null ? {} : { profileId: ask.profiles[0], ...(ask.career ? { career: ask.career } : {}) }) };
   return { ...base, profiles: ask.profiles, ...(ask.declared1 ? { declared1: ask.declared1 } : {}), ...(ask.mode === 'tournament' && ask.bracketId ? { bracketId: ask.bracketId } : {}) };
 }
 

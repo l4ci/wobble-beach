@@ -64,7 +64,7 @@ export const deAccount = {
   "account.action.connect": "Gerät verbinden",
   "account.action.reactivate": "Cloud wieder verbinden",
   "account.action.refresh": "Erneut prüfen",
-  "account.save.summary": "{count} {count|Profil|Profile}: {names} · {games} {games|Spiel|Spiele} · {wins} {wins|Sieg|Siege} · {xp} XP · beste Serie {best}",
+  "account.save.summary": "{count} {count|Profil|Profile}: {names} · {games} {games|Spiel|Spiele} · {wins} {wins|Sieg|Siege} · {xp} XP · beste Serie {best} · Karrierestufe {career}/{careerMax}",
   "account.status.conflict": "Synchronisierungskonflikt",
   "account.status.conflict.hint": "Der Spielstand auf diesem Gerät und der im Konto unterscheiden sich. Wähle den, den du behältst.",
   "account.action.resolve": "Spielstand wählen",

@@ -17,18 +17,20 @@ import type { CutoverEpoch, Opening, OpeningValues } from './economy-cutover';
  * (#1445: the gold and XP the seat would have been paid, never paid) or a tournament podium (#1346; receipt `tournament:<final ticket id>`)
  * or a ticket issued before the economy opened and settled after (`preopen`, #1347 T1: what the seat would have been paid; the
  * pre-cutover client already paid it, so it counts nowhere) or an invite reward (`referral`, #1703; receipt `referral:<id>`,
- * request id `referral/<id>`, booked on both accounts). The current source list is widened by additive migrations
- * of `ledger_entries_source_check` (037 added `preopen`, 042 added `weekend`, 043 adds `referral`).
+ * request id `referral/<id>`, booked on both accounts) or a career opponent's first-win gold (`career`, #1725; receipt
+ * `career:<opponent id>`, so the unique key pays it once per profile; `career.ts`). The current source list is widened by additive
+ * migrations of `ledger_entries_source_check` (037 added `preopen`, 042 added `weekend`, 043 `referral`, 045 adds `career`).
  */
-export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'weekend', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held', 'preopen', 'referral'] as const;
+export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'weekend', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held', 'preopen', 'referral', 'career'] as const;
 export type LedgerSource = typeof LEDGER_SOURCES[number];
 /** The sources whose rows are never paid: they count in no balance, no read and no revision. */
 export const UNPAID_SOURCES: readonly LedgerSource[] = ['held', 'preopen'];
 /**
  * The sources only the server books (#1703): no client pays them locally, so before the cutover the save never holds them. The
- * reconciliation report leaves them out of the server's change, and a rollback never lists them as late.
+ * reconciliation report leaves them out of the server's change, and a rollback never lists them as late. `career` (#1725): a
+ * signed-in client pays no first-win gold of its own; the server books it once the economy is live, also what waited before.
  */
-export const SERVER_ONLY_SOURCES: readonly LedgerSource[] = ['referral'];
+export const SERVER_ONLY_SOURCES: readonly LedgerSource[] = ['referral', 'career'];
 const paid = (s: LedgerSource): boolean => !UNPAID_SOURCES.includes(s);
 
 export interface LedgerEntry {

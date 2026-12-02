@@ -3,7 +3,8 @@ import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, 
 import { withAccountTransaction, withAccountsTransaction, withAccountRowsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, isConnectionFault, isLockConflict, issuedBeforeOpening } from './pg-ledger';
-import { creditQuests } from './pg-quest-ledger';
+import { creditQuests, lockBalances } from './pg-quest-ledger';
+import { careerAdmission, careerEntriesOf, careerStepOf } from './career';
 import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
@@ -22,7 +23,7 @@ export interface Row {
   digest0: Buffer | null; digest1: Buffer | null; pending: VerifiedResult | null; reason: StoredTicket['reason']; detail: StoredTicket['detail'];
   issued_at: string; expires_at: string; closed_at: string | null; result_json: VerifiedResult | null;
   checkpoints: StoredTicket['checkpoints'] | null; ends: StoredTicket['ends'] | null; mutual: StoredTicket['mutual']; due_at: string | null;
-  bracket_id: string | null; event: StoredTicket['event']; joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
+  bracket_id: string | null; event: StoredTicket['event']; career: StoredTicket['career'] | null; joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
 }
 export const rowTicket = (r: Row): StoredTicket => ({
   id: r.id, accountId: r.account_id, profileId: r.profile_id, opponentAccountId: r.opponent_account_id, ranked: r.ranked, opponentProfileId: r.opponent_profile_id,
@@ -33,7 +34,7 @@ export const rowTicket = (r: Row): StoredTicket => ({
   closedAt: r.closed_at === null ? null : Number(r.closed_at), result: r.result_json,
   checkpoints: r.checkpoints ?? [[], []], ends: r.ends ?? [null, null], mutual: r.mutual, dueAt: r.due_at === null ? null : Number(r.due_at),
   joinedAt: r.joined_at === null ? null : Number(r.joined_at), seen: r.seen ?? [null, null], received: r.received ?? [[], []], diverged: r.diverged, closing: r.closing,
-  evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at), bracketId: r.bracket_id, event: r.event ?? null,
+  evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at), bracketId: r.bracket_id, event: r.event ?? null, career: r.career ?? null,
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
 const seatAccounts = (r: { account_id: string; opponent_account_id: string | null }): string[] =>
@@ -110,13 +111,13 @@ export async function deleteAccountMatches(client: Client, accountId: string): P
  * Steps to run once the transaction commits: log lines (a rolled-back settlement logs nothing, and its retry logs once) and the
  * invite reward's payout (#1703), each a transaction of its own after the settlement's.
  */
-type AfterCommit = (() => void | Promise<void>)[] & { booked?: AfterBooked };
+type AfterCommit = (() => void | Promise<void>)[] & { booked?: AfterBooked; economyLive?: boolean };
 /**
  * Runs one transaction (`run`) with its after-commit list; the steps run only when it resolved, i.e. committed, in order.
  * `booked`: the step a settlement's booking adds (`AfterBooked`).
  */
-async function committed<T>(run: (after: AfterCommit) => Promise<T>, booked?: AfterBooked): Promise<T> {
-  const after: AfterCommit = Object.assign([], { booked }), out = await run(after);
+async function committed<T>(run: (after: AfterCommit) => Promise<T>, booked?: AfterBooked, economyLive = false): Promise<T> {
+  const after: AfterCommit = Object.assign([], { booked, economyLive }), out = await run(after);
   for (const step of after) await step();
   return out;
 }
@@ -158,7 +159,44 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
         await creditQuests(client, t, effect.result, at, uncounted);
         break;
       case 'progress': await creditProgress(client, t, effect.result, at, idle, uncounted); break;
+      case 'career': if (after.economyLive) await bookCareer(client, t, at); break;
     }
+  }
+}
+
+/**
+ * The server's career step of (account, profile) (#1725, `careerStepOf`): the `careerStep` of its stored save's stats document and
+ * the opponents of its verified career wins (a settled ticket seat 0 won with a finished log).
+ */
+export async function careerStepIn(client: Client, accountId: string, profileId: string): Promise<number> {
+  const r = await client.query<{ saved: unknown; won: string[] }>(
+    `SELECT (SELECT d->'body'->'careerStep' FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d
+        WHERE c.account_id=$1 AND d->>'key'=$3 LIMIT 1) AS saved,
+      ARRAY(${CAREER_WINS}) AS won`, [accountId, profileId, `stats:${profileId}`]);
+  return careerStepOf(r.rows[0]?.saved, r.rows[0]?.won ?? []);
+}
+/** The opponents of (account $1, profile $2)'s verified career wins. */
+const CAREER_WINS = `SELECT t.career->>'id' FROM match_tickets t JOIN match_results r ON r.ticket_id=t.id
+  WHERE t.account_id=$1 AND t.profile_id=$2 AND t.career IS NOT NULL AND t.status='settled' AND r.winner=0 AND NOT (r.result ? 'ending')`;
+
+/**
+ * Books the career gold a settled career ticket closes with (#1725), in its transaction, only while the economy is live: the
+ * switch (`after.economyLive`) and an open epoch. Every verified win over the then next opponent that the profile was not paid
+ * yet, the closing ticket's own included; the receipt's unique key makes a concurrent closing of the same opponent insert nothing.
+ */
+async function bookCareer(client: Client, t: StoredTicket, at: number): Promise<void> {
+  if (!t.career || t.profileId === null) return;
+  if (!(await client.query('SELECT 1 FROM economy_epochs WHERE closed_at IS NULL')).rowCount) return;
+  const earned = (await client.query<{ id: string }>(`SELECT id FROM (${CAREER_WINS} AND (t.career->>'next')::boolean) AS w(id)`, [t.accountId, t.profileId])).rows.map(r => r.id);
+  const paid = (await client.query<{ ticket_id: string }>("SELECT ticket_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='career'", [t.accountId, t.profileId])).rows;
+  const add = careerEntriesOf(t.accountId, t.profileId, earned, paid.map(r => ({ ticketId: r.ticket_id, accountId: t.accountId, profileId: t.profileId!, source: 'career' as const, gold: 0, xp: 0, economyVersion: 0, bookedAt: 0 })), at);
+  if (!add.length) return;
+  await lockBalances(client, [[t.accountId, t.profileId]], at);
+  for (const e of add) {
+    const booked = await client.query(
+      "INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,NULL,NULL,'career',$4,0,$5,$6) ON CONFLICT DO NOTHING",
+      [e.accountId, e.profileId, e.ticketId, e.gold, e.economyVersion, at]);
+    if (booked.rowCount) await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [e.accountId, e.profileId, e.gold, at]);
   }
 }
 
@@ -200,8 +238,10 @@ async function version(client: Client, after: AfterCommit, t: StoredTicket, now:
 }
 
 /** `afterBooked`: the invite reward's payout (#1703), run after each settlement that booked commits. */
-export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchStore {
+export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked, economy: { economyLive?: boolean } = {}): MatchStore {
   const failures = sweepFailures();
+  // Every settlement's transaction knows the economy switch: career gold is booked only while it is on (#1725).
+  const commit = <T>(run: (after: AfterCommit) => Promise<T>): Promise<T> => committed(run, afterBooked, economy.economyLive === true);
   return {
     issue(proof, device, t, maxOpen) {
       return withAccountTransaction(pool, proof, device, async client => {
@@ -213,6 +253,13 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchSto
           const bracket = await client.query<{ paid_at: string | null }>('SELECT paid_at FROM tournament_brackets WHERE id=$1 AND account_id=$2 FOR SHARE', [t.bracketId, proof.accountId]);
           if (t.mode !== 'tournament' || !bracket.rows[0] || bracket.rows[0].paid_at !== null) return { kind: 'unknown-bracket' as const };
         }
+        // A career ticket (#1725): the opponent must be the profile's next one or a beaten one.
+        let career: StoredTicket['career'] = null;
+        if (t.career) {
+          const admitted = careerAdmission(t.career, t.profileId === null ? 0 : await careerStepIn(client, proof.accountId, t.profileId));
+          if (admitted.kind !== 'ok') return admitted;
+          career = admitted.career;
+        }
         // The account row is locked by the transaction, so concurrent issues of one account count one after the other.
         // Local and online tickets have separate caps (`sameCap`).
         const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [proof.accountId, t.issuedAt, t.mode === 'online']);
@@ -221,16 +268,17 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchSto
         const seat = t.localSeat ? declaredCopy(t.localSeat.declared) : null;
         await client.query(
           `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,
-            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,bracket_id,event) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,bracket_id,event,career) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
           [t.id, proof.accountId, t.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt,
             JSON.stringify(declaredCopy(t.declared).loadout), JSON.stringify(declaredCopy(t.declared).questPeriod), t.ranked,
             seat ? proof.accountId : null, t.localSeat?.profileId ?? null, seat && JSON.stringify(seat.loadout), seat && JSON.stringify(seat.questPeriod), t.bracketId ?? null,
-            t.event ? JSON.stringify({ kind: t.event.kind, catalogVersion: t.event.catalogVersion, weekId: t.event.weekId, eventId: t.event.eventId }) : null]);
+            t.event ? JSON.stringify({ kind: t.event.kind, catalogVersion: t.event.catalogVersion, weekId: t.event.weekId, eventId: t.event.eventId }) : null,
+            career && JSON.stringify({ id: career.id, next: career.next })]);
         return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
       });
     },
     join(proof, device, id, input) {
-      return committed(after => withAccountTransaction(pool, proof, device, async client => {
+      return commit(after => withAccountTransaction(pool, proof, device, async client => {
         const step = joinStep(await load(client, id, true), proof.accountId, input);
         if (step.kind === 'ok') return step;
         if (step.kind === 'void-now') {
@@ -244,7 +292,7 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchSto
         await client.query('UPDATE match_tickets SET opponent_account_id=$2, opponent_profile_id=$3, opponent_declared_loadout=$4, opponent_declared_quest_period=$5, joined_at=$6 WHERE id=$1 AND opponent_account_id IS NULL',
           [id, proof.accountId, input.profileId, JSON.stringify(d.loadout), JSON.stringify(d.questPeriod), input.now]);
         return { kind: 'ok' as const, ticket: (await load(client, id, false))! };
-      }), afterBooked);
+      }));
     },
     issueRanked(host, guest, t, joinedAt, maxOpen) {
       if (host.proof.accountId === guest.proof.accountId) return Promise.resolve({ kind: 'same-account' as const });
@@ -263,26 +311,26 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchSto
     },
     voidOpen(id, now) {
       // The void line is logged after COMMIT, like every other closing (#1331).
-      return committed(after => withAccountRowsTransaction(pool, async client => {
+      return commit(after => withAccountRowsTransaction(pool, async client => {
         // `load` locks both seat accounts before the ticket, just like a request's write.
         const t = await load(client, id, true);
         const open = !!t && t.status === 'open';
         if (open) await writePatch(client, after, t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now, DEFAULT_ENDINGS);
         return open;
-      }), afterBooked);
+      }));
     },
     ownsProfile(proof, device, profileId) {
       return withAccountTransaction(pool, proof, device, client => holdsProfile(client, proof.accountId, profileId), 'share');
     },
     commit(proof, device, id, input0) {
-      return committed(after => withAccountTransaction(pool, proof, device, async client => {
+      return commit(after => withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, input = underLock(input0);
         if (!locked || seat === null) return { kind: 'not-found' as const };
         const t = await version(client, after, locked, input.now, input.serverVersion, input.endings);
         const step = commitStep(t, seat, input);
         if (step.act === 'write') await writePatch(client, after, t, step.patch, input.now, input.endings, idleOf(input));
         return step.result;
-      }), afterBooked);
+      }));
     },
     read(proof, device, id) {
       return withAccountTransaction(pool, proof, device, async client => {
@@ -291,7 +339,7 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchSto
       }, 'share');
     },
     status(proof, device, id, now0, serverVersion, endings, clock) {
-      return committed(after => withAccountTransaction(pool, proof, device, async client => {
+      return commit(after => withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, now = clock?.() ?? now0;
         if (!locked || seat === null) return null;
         const t = await version(client, after, locked, now, serverVersion, endings);
@@ -299,17 +347,17 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchSto
         if (!patch) return t;
         await writePatch(client, after, t, patch, now, endings);
         return (await load(client, id, false))!;
-      }), afterBooked);
+      }));
     },
     checkpoint(proof, device, id, input0, endings) {
-      return committed(after => withAccountTransaction(pool, proof, device, async client => {
+      return commit(after => withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, input = underLock(input0);
         if (!locked || seat === null) return { kind: 'not-found' as const };
         const t = await version(client, after, locked, input.now, input.serverVersion, endings);
         const { patch, result } = checkpointPatch(t, seat, input, endings);
         if (patch) await writePatch(client, after, t, patch, input.now, endings);
         return result;
-      }), afterBooked);
+      }));
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
       // Tickets with a seat inside a pending account deletion are left out of the selection, so they never starve the others;
@@ -327,7 +375,7 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchSto
       let n = 0;
       for (const { id } of due.rows) {
         try {
-          if (await committed(after => settleOne(pool, after, id, now, serverVersion, endings, clock), afterBooked)) { n++; failures.settled(id); }
+          if (await commit(after => settleOne(pool, after, id, now, serverVersion, endings, clock))) { n++; failures.settled(id); }
         } catch (e) {
           if (isLockConflict(e)) { logSweepSkip(id, e, true); continue; }
           if (isConnectionFault(e)) throw e;
@@ -338,6 +386,7 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked): MatchSto
       return n;
     },
     deleteAllForAccount(accountId) { return deleteAccountMatches(pool, accountId); },
+    careerStep(accountId, profileId) { return careerStepIn(pool, accountId, profileId); },
   };
 }
 

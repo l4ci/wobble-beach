@@ -10,6 +10,7 @@ import { memoryAuthStore } from '../../packages/server/src/auth-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
+import { CAREER_OPPONENTS } from '../../src/data/career';
 
 const port = Number(process.env.PORT ?? 20400);
 const origin = `http://localhost:${port}`;
@@ -910,4 +911,94 @@ test('936 signing out after keeping the account leaves a playable device', async
     await expect(page.locator('#m-profile1')).toBeVisible();
     await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
   } finally { await context.close(); }
+});
+
+// The career ladder (#1725) on an account: the step syncs like the other stats, a kept guest save brings its higher step, and a
+// signed-in device pays no first-win gold of its own (only the server books it, once its economy is live).
+type CareerStats = { careerStep?: number; gold: number; wins: number; careerGold: number };
+const completeCareer = (page: Page, winner: 0 | 1, career: string | null) => page.evaluate(([w, c]) =>
+  (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.complete(w, c) as Promise<CareerStats>, [winner, career] as const);
+const holdCareer = (page: Page) => page.evaluate(() => (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.holdMatch());
+const toMenu = (page: Page) => page.evaluate(() => (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.menu());
+const accountStats = (page: Page) => page.evaluate(() => {
+  const root = JSON.parse(localStorage.getItem('bv.accounts.v1') ?? 'null');
+  return root?.accounts?.[root.scope]?.collection?.find((doc: { key: string }) => doc.key.startsWith('stats:'))?.body as CareerStats | undefined;
+});
+/** A guest browser that beats the first `steps` career opponents, signs in to `email` and keeps its own save in the popup. */
+async function keptGuestCareer(browser: import('@playwright/test').Browser, email: string, steps: number) {
+  await seededAccount(browser, email, 'Cloud Career');
+  const b = await browser.newContext({ locale: 'en-US' });
+  const page = await b.newPage();
+  await profile(page, 'Guest Career');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+  await holdCareer(page);
+  let guest: CareerStats | undefined;
+  for (const o of CAREER_OPPONENTS.slice(0, steps)) guest = await completeCareer(page, 0, o.id);
+  expect(guest?.careerStep).toBe(steps);
+  // A guest owns its numbers: it paid each first-win gold itself (shown on the card).
+  expect(guest?.careerGold).toBe(CAREER_OPPONENTS[steps - 1]!.firstWinGold);
+  await toMenu(page);
+  await account(page);
+  await confirmLinkToPopup(page, await requestLink(page, email));
+  const popup = popupOf(page);
+  // The popup shows the career step of both saves.
+  await expect(popup.locator('[data-save="local"]')).toContainText(`${steps}/20`);
+  await expect(popup.locator('[data-save="other"]')).toContainText('0/20');
+  await resolveConflict(page, 'local');
+  await expect(page.locator('#m-profile1')).toContainText('Guest Career', { timeout: 20_000 });
+  return { b, page, guest: guest! };
+}
+
+test('1725 career step syncs to a second device', async ({ browser }) => {
+  const a = await browser.newContext({ locale: 'en-US' }), b = await browser.newContext({ locale: 'en-US' });
+  try {
+    const first = await a.newPage();
+    await profile(first, 'Career Sync');
+    await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(first);
+    await confirmLink(first, await requestLink(first, 'career-sync@example.test'));
+    await holdCareer(first);
+    const plain = await completeCareer(first, 0, null), won = await completeCareer(first, 0, 'sunny');
+    expect(won.careerStep).toBe(1);
+    // Signed in: the first-win gold is the server's to book; the device neither pays nor shows it.
+    expect(won.careerGold).toBe(0);
+    expect(won.wins).toBe(plain.wins + 1);
+    await toMenu(first);
+    await expect.poll(async () => (await accountStats(first))?.careerStep).toBe(1);
+    const second = await b.newPage();
+    await second.goto('/');
+    await expect(second.locator('#m-onboard')).toBeVisible();
+    const { link } = await loginMail(second, 'career-sync@example.test');
+    await second.goto(link);
+    await Promise.all([second.waitForNavigation({ waitUntil: 'load' }), second.locator('[data-action="confirm"]').click()]);
+    await expect(second.locator('#m-profile1')).toContainText('Career Sync');
+    await expect.poll(async () => (await accountStats(second))?.careerStep).toBe(1);
+  } finally { await a.close(); await b.close(); }
+});
+
+test('1725 save choice keeps the higher career step and pays nothing', async ({ browser }) => {
+  const { b, page, guest } = await keptGuestCareer(browser, 'career-keep@example.test', 2);
+  try {
+    // The kept save carries its step and exactly the gold it had: the steps that arrive this way pay no first-win gold.
+    await expect.poll(async () => (await accountStats(page))?.careerStep).toBe(2);
+    expect((await accountStats(page))?.gold).toBe(guest.gold);
+    await page.reload();
+    await expect(page.locator('#m-profile1')).toContainText('Guest Career');
+    expect(await accountStats(page)).toMatchObject({ careerStep: 2, gold: guest.gold });
+  } finally { await b.close(); }
+});
+
+test('1725 replay of an imported career step pays no career gold', async ({ browser }) => {
+  const { b, page } = await keptGuestCareer(browser, 'career-replay@example.test', 2);
+  try {
+    await expect.poll(async () => (await accountStats(page))?.careerStep).toBe(2);
+    await holdCareer(page);
+    const plain = await completeCareer(page, 0, null), replay = await completeCareer(page, 0, CAREER_OPPONENTS[0]!.id);
+    // A replay of an imported opponent pays the match reward only: no first-win gold, no step.
+    expect(replay.careerStep).toBe(2);
+    expect(replay.wins).toBe(plain.wins + 1);
+    expect(replay.careerGold).toBe(0);
+    await toMenu(page);
+    await expect.poll(async () => (await accountStats(page))?.careerStep).toBe(2);
+  } finally { await b.close(); }
 });

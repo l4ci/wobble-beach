@@ -279,7 +279,8 @@ for (const [width, height] of [[390, 844], [844, 390]] as const) for (const inpu
     await waitForStable(page, () => [...document.querySelectorAll('#m-sub button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(); }).join('|'), 'play layout');
     const all = await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#m-sub button')].filter(b => !b.disabled && b.getClientRects().length && !b.closest('[hidden], [inert]')).map(b => b.id || `mode-${b.dataset.mode}`));
     const idOf = () => page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return a ? a.id || `mode-${a.dataset.mode ?? ''}` : ''; });
-    const select = (id: string) => id.startsWith('mode-') ? `#m-sub .modebtn[data-mode="${id.slice(5)}"]` : `#${id}`;
+    // A tile has no id and is named by its mode; a control with its own id (the career entry `#mode-career`) is found by it.
+    const select = (id: string) => id.startsWith('mode-') ? `#m-sub #${id}, #m-sub .modebtn[data-mode="${id.slice(5)}"]` : `#${id}`;
     const moves = input === 'arrows' ? ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'] as const : [13, 12, 14, 15] as const;
     const reached = new Set(['mode-bot']), queue = ['mode-bot'];
     while (queue.length) {
@@ -293,6 +294,6 @@ for (const [width, height] of [[390, 844], [844, 390]] as const) for (const inpu
     }
     expect([...reached].sort(), `${input} ${width}x${height}`).toEqual([...all].sort());
     // This build has no account service, so Ranked and Bestenliste stay hidden; the unit test pins their place in the order.
-    expect(all).toEqual(['m-sub-back', 'weekly-event-toggle', 'mode-bot', 'mode-bots', 'mode-2p', 'mode-tournament', 'oc-quick', 'oc-friend']);
+    expect(all).toEqual(['m-sub-back', 'weekly-event-toggle', 'mode-bot', 'mode-bots', 'mode-career', 'mode-2p', 'mode-tournament', 'oc-quick', 'oc-friend']);
   });
 }

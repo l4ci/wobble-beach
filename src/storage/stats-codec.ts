@@ -2,6 +2,7 @@ import { newProfileStats } from '../profile/model';
 import type { ProfileStats } from '../config/types';
 import { clampStats } from './save-sanity';
 import { AFK_RECEIPT_CAP, AFK_RECEIPT_MAX_LEN, LINK_JOIN_CAP } from '../profile/stats';
+import { clampCareerStep } from '../profile/career';
 
 /** Bounds of the claimed-tier map: more ids, longer ids or higher tiers than any catalogue has. */
 const ACH_CLAIM_CAP = 128, ACH_CLAIM_ID_MAX_LEN = 64, ACH_CLAIM_MAX = 64;
@@ -38,6 +39,9 @@ export function normStats(raw: unknown, clamp = true): ProfileStats {
       .filter(([k, v]) => k.length > 0 && k.length <= ACH_CLAIM_ID_MAX_LEN && v > 0).slice(0, ACH_CLAIM_CAP);
     if (claims.length) st.achClaims = Object.fromEntries(claims); else delete st.achClaims;
   } else delete st.achClaims;
+  // Optional career step (#1725): absent until the first career win, so old documents keep their bytes; a stored number outside
+  // the ladder or not whole reads as the nearest valid step, anything else is dropped (read as 0).
+  if (typeof st.careerStep === 'number' && !Number.isNaN(st.careerStep)) st.careerStep = clampCareerStep(st.careerStep); else delete st.careerStep;
   // Edited saves: plausibility bounds clamp instead of rejecting, so an honest save is never lost (config/save-limits).
   if (clamp) clampStats(st);
   return st;

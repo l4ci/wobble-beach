@@ -5,6 +5,7 @@ import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture'
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS, newsText, type NewsEntry } from '../../../src/data/news';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
@@ -163,9 +164,13 @@ function countdownClocks(start: number): number[] {
   const end = weeklyEventAt(start).endsAt;
   return [start, end - (23 * 60 + 59) * 60000, end - 59 * 60000];
 }
-async function mountModes(fixture: FixtureContext, options: ServiceOptions, event: false | 'default' | 'long-name' = false): Promise<void> {
+async function mountModes(fixture: FixtureContext, options: ServiceOptions, event: false | 'default' | 'long-name' = false, careerStep?: number): Promise<void> {
   // The service model gives the Online card its online view and emitting online actions.
   const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
+  // The career entry (#1725) opens the career screen: emitted. A step needs the fixture profile's stats.
+  model.ctx.career = { start: id => fixture.emit({ name: 'career.start', value: id }), open: () => fixture.emit({ name: 'career.open' }) };
+  const p = model.ctx.session.profile;
+  if (p && careerStep !== undefined) model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, careerStep };
   let clock = event === 'long-name' ? longestEventClock() : Date.parse('2026-11-12T12:00:00Z');
   if (event) {
     model.ctx.weeklyEvent = {
@@ -187,10 +192,12 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, even
   }
 }
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
+const careerEntrySources = [src('mode-select.ts', 'mountModeSelect', '#mode-career'), { file: 'src/ui/screens/career.ts', symbol: 'careerEntry' }];
+const lastBoss = CAREER_OPPONENTS[CAREER_OPPONENTS.length - 1]!;
 const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
 const modeCases: LibraryCase[] = [
   {
-    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then the groups Allein (Gegen Bot, Bot vs Bot), Zu zweit an einem Gerät (2 Spieler, Turnier) and Online (the Online card under the group heading), nothing scrolls at 390×844. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then the groups Allein (Gegen Bot, Bot vs Bot; the Karriere pill in its heading row shows the next opponent's look and name), Zu zweit an einem Gerät (2 Spieler, Turnier) and Online (the Online card under the group heading), nothing scrolls at 390×844. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'],
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
@@ -198,14 +205,33 @@ const modeCases: LibraryCase[] = [
       { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-solo + #mg-local + #mg-online:last-child' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
+      { state: 'career', selector: '#mg-solo > .tiles + #mode-career[data-mode="career"]:last-child:not([hidden]) #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
+      { state: 'career', selector: `#mode-career > canvas[data-thumb="${CAREER_OPPONENTS[0]!.skin.parts[0]}"]:first-child` },
       { state: 'online-card', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby]) #oc-quick', role: 'button' },
       ...([['group-solo', 'mg-solo', 'mg-solo-title', 'menu.mode.groupSolo', ['bot', 'bots']], ['group-local', 'mg-local', 'mg-local-title', 'menu.mode.groupLocal', ['2p', 'tournament']]] as const).flatMap(([state, id, heading, key, modes]) => [
         { state, selector: `#${id}[role="group"][aria-labelledby="${heading}"] > h2#${heading}.mode-group-title:first-child`, text: () => t(key) },
-        { state, selector: `#${id} > .tiles > .modebtn[data-mode="${modes[0]}"]:first-child + .modebtn[data-mode="${modes[1]}"]:last-child`, role: 'button' },
+        { state, selector: `#${id} > .tiles > ${modes.map((m, i) => `.modebtn[data-mode="${m}"]${i === 0 ? ':first-child' : ''}${i === modes.length - 1 ? ':last-child' : ''}`).join(' + ')}`, role: 'button' },
       ]),
       { state: 'group-online', selector: '#mg-online[role="group"][aria-labelledby="oc-title"] > h2#oc-title.mode-group-title:first-child', text: () => t('menu.online.title'), absent: '.online-card #oc-title' },
     ],
     mount: fixture => mountModes(fixture, {}, 'default'),
+  },
+  {
+    ...decl('mode-select-career-complete'), title: 'Mode select · career complete', group: 'Screens', description: `The career entry (#1725) once every opponent is beaten: the second line reads the complete state, the art shows the final boss's look; it still opens the career (emits career.open). ${FIXTURE_NOTE}`,
+    sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory; fixture profile at career step 20, emitting career port.',
+    expectations: [
+      { state: 'career-complete', selector: '#mode-career #mode-career-next', text: () => t('screens.career.entryDone') },
+      { state: 'career-complete', selector: `#mode-career > canvas[data-thumb="${lastBoss.skin.parts[0]}"]` },
+    ],
+    mount: fixture => mountModes(fixture, { profile: true }, false, CAREER_OPPONENTS.length),
+  },
+  {
+    ...decl('mode-select-purist'), title: 'Mode select · Purist', group: 'Screens', description: `Purist hides the career with the rest of the progression (#1725): the Allein group keeps Gegen Bot and Bot vs Bot only. ${FIXTURE_NOTE}`,
+    sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory with the Purist setting on.',
+    expectations: [
+      { state: 'purist', selector: '#mg-solo > .tiles > .modebtn[data-mode="bot"]:first-child + .modebtn[data-mode="bots"]', absent: '#mode-career:not([hidden])' },
+    ],
+    mount: fixture => mountModes(fixture, { purist: true }),
   },
   {
     ...decl('mode-select-event-long-name'), title: 'Mode select · banner with the longest event name', group: 'Screens', description: `The 48 px event banner with the longest event name of the current language and its widest countdown (6 days, 23 h or 59 min, measured in the banner), name and countdown on one line, the badge on its edge. Pick Portrait 320×568 in the viewport control. ${FIXTURE_NOTE}`,

@@ -40,6 +40,7 @@ describe('profile codec: Hals/Körper ohne Speichermigration', () => {
     const stats = JSON.stringify({ ...JSON.parse(before.stats), goldEarned: 713 });
     expect(JSON.parse(encodeStats(decodeStats(stats)))).toEqual({ ...JSON.parse(stats), botWatchSeconds: 0 });
     expect(decodeStats(stats).gold).toBe(713);
+    expect('careerStep' in decodeStats(stats)).toBe(false);   // #1725: the career step stays absent until the first career win
   });
   it('leitet auch bei Profilen ohne Inventarliste den Besitz aus alten IDs ab', () => {
     for (const old of original) {

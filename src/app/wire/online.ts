@@ -5,6 +5,7 @@ import { saveFile } from '../download';
 import { recordStartedPlay } from '../play-history';
 import * as G from '../../game/session';
 import { clearWeeklyEvent, selectWeeklyEvent } from '../../game/weekly-event';
+import { clearCareer } from '../../game/career';
 import { mathRng } from '../../sim/rng';
 import { ICE_SERVERS } from '../../config/net';
 import { toast } from '../../ui/components/toast';
@@ -83,7 +84,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     download: saveFile,
     startBot: event => {
       if (event) selectWeeklyEvent(S, event, S.level);
-      else { clearWeeklyEvent(S); S.mode = 'bot'; h.menu.menu.applyModeDefaults(); }
+      else { clearWeeklyEvent(S); clearCareer(S); S.mode = 'bot'; h.menu.menu.applyModeDefaults(); }
       h.match.session.startMatch();
     },   // nothing saved: a bot match for the wait, not a new default
     notify: text => toast(text),

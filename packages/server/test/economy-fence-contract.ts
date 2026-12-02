@@ -97,7 +97,18 @@ contractSuite(`1516 ${name} economy fence while live`, () => {
     const f = await fixture(); const app = await f.appWith(true);
     const reply = (await select(app, f.headers, docs('G', { games: 1 }))).json() as { collection: AccountCollection };
     const stats = doc(reply.collection, 'stats:G');
-    for (const k of ['goldEarned', 'rewardStreak', 'rewardLevel', 'achClaims']) expect(stats, k).not.toHaveProperty(k);
+    for (const k of ['goldEarned', 'rewardStreak', 'rewardLevel', 'achClaims', 'careerStep']) expect(stats, k).not.toHaveProperty(k);
+  });
+
+  it('1725 save choice keeps the higher career step of a kept local save; a write never raises or lowers it', async () => {
+    const f = await fixture(); const app = await f.appWith(true);
+    const step = (res: { json(): unknown }) => doc((res.json() as { collection: AccountCollection }).collection, 'stats:G').careerStep;
+    const sel = await select(app, f.headers, docs('G', { games: 3, careerStep: 5 }));
+    expect(sel.statusCode).toBe(200);
+    expect(step(sel)).toBe(5);
+    expect(step(await write(app, f.headers, docs('G', { games: 4, careerStep: 9 }), 1))).toBe(5);
+    expect(step(await write(app, f.headers, docs('G', { games: 5, careerStep: 2 }), 2))).toBe(5);
+    expect(step(await write(app, f.headers, docs('G', { games: 6 }), 3))).toBe(5);
   });
 
   it('select account fences the stored account save written before the switch', async () => {

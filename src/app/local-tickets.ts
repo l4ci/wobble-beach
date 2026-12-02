@@ -7,6 +7,7 @@ import { matchSubmission, registrationOutcome, uploadOutcome } from './match-upl
 import type { Session } from '../game/state';
 import { ruleInputs, samePersonality, startPersonality, type PersonalityPair } from '../game/match-rules';
 import { effectiveBotLevel } from '../game/weekly-event';
+import { careerMatch } from '../game/career';
 
 /**
  * Server tickets for local matches against a bot, between two players and in a tournament (#1346 slices 1 and 3, shadow). A
@@ -34,7 +35,7 @@ export const SPARE_MAX_AGE_MS = 5 * 60_000;
 export type SideProfiles = [string | null, string | null];
 /** What a match start asks for: its mode, rules and bot level, the scene frame now, the profile on each side, a tournament's server bracket. */
 /** `personality`: the concrete bot pair the match plays (#1724), resolved before the request; Classic on both sides is not sent. */
-export interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist }
+export interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist; career?: string }
 /** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, once per profile side. */
 export interface UnsentLocal { accountId: string; ticketId: string; profileId: string; side: 0 | 1; submission: MatchSubmission; expiresAt: number }
 /** The profile id on a side of the match a ticket is for; null: a guest or a bot. */
@@ -63,9 +64,11 @@ function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): L
   // a local match needs a profile on a side, and the server takes no profile twice
   if (mode !== 'bot' && ((profiles[0] === null && profiles[1] === null) || profiles[0] === profiles[1])) return null;
   if (mode !== 'tournament') {
-    const e = mode === 'bot' ? s.weeklyEvent : null;
+    const e = mode === 'bot' ? s.weeklyEvent : null, career = careerMatch(s);
     return { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, personality,
-      ...(e ? { event: { kind: e.kind, catalogVersion: e.catalogVersion, weekId: e.weekId, eventId: e.eventId } } : {}) };
+      ...(e ? { event: { kind: e.kind, catalogVersion: e.catalogVersion, weekId: e.weekId, eventId: e.eventId } } : {}),
+      // A career match (#1725) names its opponent: the server books its step and first-win gold only on such a ticket.
+      ...(career ? { career: career.id } : {}) };
   }
   // a tournament match belongs to the server bracket of its run (#1497); without one it asks for nothing
   const bracketId = s.tour.bracketId;
@@ -175,7 +178,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   async function fetchOne(req: LocalTicketRequest): Promise<void> {
     if (!issuer) return;
     const account = deps.account(), d0 = deps.declared(0), d1 = req.profiles[1] === null ? null : deps.declared(1);
-    const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, personality: req.personality, ...(req.bracketId ? { bracketId: req.bracketId } : {}), ...(req.event ? { event: req.event } : {}) });
+    const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, personality: req.personality, ...(req.bracketId ? { bracketId: req.bracketId } : {}), ...(req.event ? { event: req.event } : {}), ...(req.career ? { career: req.career } : {}) });
     if (got.kind === 'failed') { fail(got.failure); return; }
     wasOffline = false;
     const t = got.ticket;
@@ -195,7 +198,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   // an event ticket serves only its event match: W15 counts from the ticket's event
   const sameEvent = (a?: EventPlaylist, b?: EventPlaylist): boolean => (a === undefined && b === undefined) || sameEventPlaylist(a, b);
   const sameProfiles = (a: SideProfiles, b: SideProfiles): boolean => a[0] === b[0] && a[1] === b[1];
-  const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameEvent(s.req.event, req.event) && sameProfiles(s.req.profiles, req.profiles)
+  const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameEvent(s.req.event, req.event) && s.req.career === req.career && sameProfiles(s.req.profiles, req.profiles)
     && samePlayRules(s.req.rules, req.rules) && samePersonality(s.req.personality, req.personality) && deps.now() - s.at < SPARE_MAX_AGE_MS && s.account === deps.account() && s.declared === claimNow(req);
   /** The server did not take the log (no answer, network error, busy): hand it over once per profile side, under the account that took the ticket. */
   function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined): void {

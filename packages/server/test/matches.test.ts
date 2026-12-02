@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { weeklyEventAt } from '@wobble/shared';
+import { CAREER, type CareerOpponent } from '../../../src/data/career';
 import { CANONICAL_VERSION, ONLINE_LEVEL, startResimulation, MAX_TICKS } from '@wobble/shared/match';
 import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_MAX_INITIAL_FRAME, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES, type MatchVerdict } from '@wobble/shared/protocol';
 import { decodeFrames, IDLE, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
@@ -168,6 +169,105 @@ describe('match tickets: issue', () => {
       expect(join.json().event).toEqual(identity(ev));
       const plain = await r.post(a, TICKETS, request(fixtureOf('bot-hard-win')));
       expect(plain.json()).not.toHaveProperty('event');
+    });
+  });
+
+  // #1725: a career ticket plays exactly its opponent's record, and only an opponent the profile has reached.
+  describe('career admission', () => {
+    const SUNNY = CAREER[0]!.opponents[0]!, SECOND = CAREER[0]!.opponents[1]!, BOSS = CAREER[0]!.opponents[4]!;
+    /** The ticket request of a career match against `o` for profile p1, as the client builds it (`careerRuleInputs`). */
+    const careerRequest = (o: CareerOpponent, over: Record<string, unknown> = {}) => {
+      const base = request(fixtureOf('bot-hard-win'));
+      return { ...base, rules: { mode: 'bot', custom: { ...o.rules }, turbo: false, setsMode: 1 }, level: o.level, personality: ['classic', o.personality], profileId: 'p1', career: o.id, ...over };
+    };
+    /** Stores profile p1 with a stats document holding `careerStep` (the save choice of a kept local save). */
+    const withStep = async (r: Rig, a: Account, careerStep?: number) => {
+      const read = await r.app.inject({ method: 'GET', url: ROUTES.accountSavesRead.path, headers: a.headers });
+      const local = [
+        { key: 'profile:p1', body: { id: 'p1', name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: 1 },
+        ...(careerStep === undefined ? [] : [{ key: 'stats:p1', body: { careerStep }, updatedAt: 1 }]),
+      ];
+      const res = await r.post(a, ROUTES.accountSavesSelect.path, { local, accountRevision: 0, deviceRevision: read.json().device.revision, choice: 'local' });
+      expect(res.statusCode).toBe(200);
+    };
+
+    it('admits the next opponent with its exact record and echoes the opponent', async () => {
+      const r = await setup(), a = await r.account('c1');
+      await withStep(r, a);
+      const res = await r.post(a, TICKETS, careerRequest(SUNNY));
+      expect(res.statusCode).toBe(201);
+      expect(res.json()).toMatchObject({ career: 'sunny', rules: { mode: 'bot', level: SUNNY.level, personality: ['classic', SUNNY.personality], turbo: false, setsMode: 1, custom: { ...SUNNY.rules } } });
+      const plain = await r.post(a, TICKETS, request(fixtureOf('bot-hard-win')));
+      expect(plain.json()).not.toHaveProperty('career');
+    });
+
+    it('refuses a locked opponent: career-locked', async () => {
+      const r = await setup(), a = await r.account('c2');
+      await withStep(r, a);
+      const res = await r.post(a, TICKETS, careerRequest(SECOND));
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: 'career-locked' });
+    });
+
+    it('admits beaten opponents and the next one of the stored step, refuses the one after', async () => {
+      const r = await setup(), a = await r.account('c3');
+      await withStep(r, a, 4);
+      for (const o of [SUNNY, SECOND, BOSS]) expect((await r.post(a, TICKETS, careerRequest(o))).statusCode, o.id).toBe(201);
+      const after = CAREER[1]!.opponents[0]!;
+      expect((await r.post(a, TICKETS, careerRequest(after))).json()).toEqual({ error: 'career-locked' });
+    });
+
+    it('refuses an unknown opponent: career-unavailable', async () => {
+      const r = await setup(), a = await r.account('c4');
+      await withStep(r, a);
+      const res = await r.post(a, TICKETS, careerRequest(SUNNY, { career: 'nobody' }));
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: 'career-unavailable' });
+    });
+
+    it('career ticket with a foreign level is refused', async () => {
+      const r = await setup(), a = await r.account('c5');
+      await withStep(r, a);
+      const res = await r.post(a, TICKETS, careerRequest(SUNNY, { level: SUNNY.level + 1 }));
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: 'career-unavailable' });
+    });
+
+    it('career ticket with a foreign personality is refused', async () => {
+      const r = await setup(), a = await r.account('c6');
+      await withStep(r, a);
+      const other = SUNNY.personality === 'wall' ? 'lobber' : 'wall';
+      for (const personality of [['classic', other], [SUNNY.personality === 'classic' ? 'wall' : 'classic', SUNNY.personality]]) {
+        const res = await r.post(a, TICKETS, careerRequest(SUNNY, { personality }));
+        expect(res.json(), JSON.stringify(personality)).toEqual({ error: 'career-unavailable' });
+      }
+    });
+
+    it('refuses other rules than the record: a custom value, Turbo, three sets', async () => {
+      const r = await setup(), a = await r.account('c7');
+      await withStep(r, a, 4);
+      const base = careerRequest(BOSS).rules;
+      for (const rules of [{ ...base, custom: { ...base.custom, points: 21 } }, { ...base, turbo: true }, { ...base, setsMode: 3 }, { ...base, custom: { ...base.custom, on: false } }]) {
+        const res = await r.post(a, TICKETS, careerRequest(BOSS, { rules }));
+        expect(res.json(), JSON.stringify(rules)).toEqual({ error: 'career-unavailable' });
+      }
+    });
+
+    it('is not combinable with the weekly event, a bracket, another mode or a ticket without a profile: invalid-ticket', async () => {
+      const r = await setup(), a = await r.account('c8');
+      await withStep(r, a);
+      const ev = weeklyEventAt(10_000_000);
+      const tour = request(fixtureOf('tournament-match'));
+      for (const body of [
+        careerRequest(SUNNY, { event: { kind: 'event', catalogVersion: 1, weekId: ev.weekId, eventId: ev.eventId } }),
+        { ...tour, profileId: undefined, profiles: ['p1', null], bracketId: await bracketOf(r, a), career: 'sunny' },
+        careerRequest(SUNNY, { mode: '2p', rules: { ...careerRequest(SUNNY).rules, mode: '2p' } }),
+        careerRequest(SUNNY, { profileId: undefined }),
+        careerRequest(SUNNY, { career: 'Sunny Side' }),
+      ]) {
+        const res = await r.post(a, TICKETS, body);
+        expect(res.json(), JSON.stringify(body).slice(0, 120)).toEqual({ error: 'invalid-ticket' });
+      }
     });
   });
 

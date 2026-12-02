@@ -79,11 +79,11 @@ describe('t / tList', () => {
     setLang('en');
     expect(t('hud.stats.longest', { n: 1 })).toBe('Longest rally: 1 touch');
     expect(t('menu.tour.doneSub', { n: 4, games: 1 })).toBe('4 players · 1 game');
-    expect(t('account.save.summary', { count: 1, names: 'A', games: 1, wins: 1, xp: 5, best: 1 })).toContain('1 profile: A · 1 game · 1 win');
+    expect(t('account.save.summary', { count: 1, names: 'A', games: 1, wins: 1, xp: 5, best: 1, career: 3, careerMax: 20 })).toContain('1 profile: A · 1 game · 1 win');
     setLang('de');
     expect(t('hud.stats.longest', { n: 1 })).toBe('Längster Ballwechsel: 1 Berührung');
     expect(t('menu.tour.doneSub', { n: 4, games: 1 })).toBe('4 Spieler · 1 Spiel');
-    expect(t('account.save.summary', { count: 1, names: 'A', games: 1, wins: 1, xp: 5, best: 1 })).toContain('1 Profil: A · 1 Spiel · 1 Sieg');
+    expect(t('account.save.summary', { count: 1, names: 'A', games: 1, wins: 1, xp: 5, best: 1, career: 3, careerMax: 20 })).toContain('1 Profil: A · 1 Spiel · 1 Sieg');
   });
   it.each([
     ['en', ['0 open quests', '1 open quest', '2 open quests']],
@@ -154,6 +154,6 @@ it.each([
 it.each([0, 1, 2, 5, 12, 22, 25])('renders Polish count labels without a false plural at %i', async n => {
   await loadLangWithFallback('pl'); setLang('pl');
   expect(t('hud.stats.longest', { n })).toBe(`Najdłuższa wymiana – odbicia: ${n}`);
-  expect(t('account.save.summary', { count: n, names: 'Ada', games: n, wins: n, xp: 5, best: 1 }))
-    .toBe(`Profile: ${n}: Ada · mecze: ${n} · wygrane: ${n} · 5 XP · najlepsza seria: 1`);
+  expect(t('account.save.summary', { count: n, names: 'Ada', games: n, wins: n, xp: 5, best: 1, career: 3, careerMax: 20 }))
+    .toBe(`Profile: ${n}: Ada · mecze: ${n} · wygrane: ${n} · 5 XP · najlepsza seria: 1 · etap kariery 3/20`);
 });

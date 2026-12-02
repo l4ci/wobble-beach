@@ -1,4 +1,5 @@
 import { plQuests } from './quests';
+import { plCareer } from './career';
 import { plWeeklyEvent } from './weekly-event';
 import { plAdmin } from './admin';
 import { plLegal } from './legal';
@@ -12,4 +13,4 @@ import { plData } from './data';
 import { plMeta } from './meta';
 import { plOnline } from './online';
 
-export const pl: Record<MsgKey, Msg> = { ...plQuests, ...plWeeklyEvent, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin, ...plLegal };
+export const pl: Record<MsgKey, Msg> = { ...plQuests, ...plCareer, ...plWeeklyEvent, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin, ...plLegal };

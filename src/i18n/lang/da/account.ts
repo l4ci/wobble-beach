@@ -67,7 +67,7 @@ export const daAccount = {
   'account.action.connect': "Forbind enhed",
   'account.action.reactivate': "Forbind cloud igen",
   'account.action.refresh': "Tjek igen",
-  'account.save.summary': "{count} {count|profil|profiler}: {names} · {games} {games|kamp|kampe} · {wins} {wins|sejr|sejre} · {xp} XP · bedste række {best}",
+  'account.save.summary': "{count} {count|profil|profiler}: {names} · {games} {games|kamp|kampe} · {wins} {wins|sejr|sejre} · {xp} XP · bedste række {best} · karrieretrin {career}/{careerMax}",
   'account.status.conflict': "Synkroniseringskonflikt",
   'account.status.conflict.hint': "Det gemte spil på denne enhed og det i kontoen er forskellige. Vælg det, du beholder.",
   'account.action.resolve': "Vælg gemt spil",

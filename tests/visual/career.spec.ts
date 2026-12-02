@@ -1,0 +1,99 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { BOOT_TIMEOUT_MS } from './wait-for-state';
+
+// #1725 T3: the career from the play-screen entry to a won match and the unlocked next opponent, and Purist (no entry,
+// `/career` leads to the play screen, the start port refuses).
+
+const entry = (page: Page) => page.locator('#m-sub #mode-career[data-mode="career"]');
+const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.core!.host.S.match.phase);
+
+async function boot(page: Page, purist = false, hash = '#/play'): Promise<void> {
+  await page.addInitScript(({ preset, purist }) => {
+    // Once per test: a reload keeps what the match wrote.
+    if (sessionStorage.getItem('career-seeded')) return;
+    sessionStorage.setItem('career-seeded', '1');
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    if (purist) localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), purist: true }));
+  }, { preset: PRESETS.player, purist });
+  await page.goto(`/dist/en/index.html?wbdebug=1${hash}`);
+  await expect.poll(() => page.evaluate(() => !!window.__wbDebug?.core), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
+}
+
+/** Wins the running match: the player's side holds 14 points and the ball lands on the bot's side until the result shows. */
+async function winMatch(page: Page): Promise<void> {
+  await expect.poll(() => phase(page), { timeout: 15_000 }).toBe('play');
+  await expect.poll(async () => {
+    await page.evaluate(() => {
+      const m = window.__wbDebug!.core!.host.S.match;
+      if (m.phase !== 'play') return;
+      m.score = [14, 0];
+      Object.assign(m.ball, { x: 760, y: 480, vx: 0, vy: 5, grounded: false });
+    });
+    return page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden);
+  }, { timeout: 30_000, intervals: [200] }).toBe(false);
+}
+
+test('the play-screen entry opens the career; a won match unlocks the next opponent @desktop @mobile', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await boot(page);
+  await expect(entry(page), 'career entry not found').toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+  await expect(entry(page)).toHaveAccessibleName('Career, Next: Sunny');
+  await expect(entry(page).locator('.mode-sub')).toHaveText('Sunny');
+  await entry(page).click();
+  await expect(page).toHaveURL(/#\/career$/);
+  await expect(page.locator('#m-career')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-career .career-opp[data-state="next"]')).toHaveAttribute('data-opponent', 'sunny');
+  await expect(page.locator('#m-career .career-opp[data-boss]')).toHaveCount(4);
+
+  await page.locator('#m-career .career-opp[data-state="next"] button[data-career]').click();
+  await expect(page).toHaveURL(/#\/match\/bot$/);
+  expect(await page.evaluate(() => window.__wbDebug!.core!.host.S.careerOpponent)).toBe('sunny');
+  await winMatch(page);
+  await expect(page.locator('#gameover .award .careergold')).toHaveText('First win over Sunny: +40 gold');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').careerStep)).toBe(1);
+
+  // Back on the play screen the entry names the unlocked opponent, and the career shows Sunny beaten.
+  await page.goto('/dist/en/index.html?wbdebug=1#/play');
+  await expect(entry(page)).toHaveAccessibleName('Career, Next: Chef Remy', { timeout: BOOT_TIMEOUT_MS });
+  await entry(page).click();
+  await expect(page.locator('#m-career .career-opp[data-opponent="sunny"]')).toHaveAttribute('data-state', 'beaten');
+  await expect(page.locator('#m-career .career-opp[data-state="next"]')).toHaveAttribute('data-opponent', 'remy');
+  expect(errors).toEqual([]);
+});
+
+test.describe('Purist', () => {
+  test('the play screen has no career entry @desktop @mobile', async ({ page }) => {
+    await boot(page, true);
+    await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
+    await expect(page.locator('#mg-solo .modebtn[data-mode="bot"]')).toBeVisible();
+    await expect(entry(page)).toBeHidden();
+  });
+
+  test('the route /career leads to the play screen @desktop @mobile', async ({ page }) => {
+    await boot(page, true, '#/career');
+    await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
+    await expect(page.locator('#m-career')).toHaveJSProperty('hidden', true);
+    await expect(page).toHaveURL(/#\/play$/);
+  });
+
+  test('the career start port refuses: a Play click starts no match @desktop @mobile', async ({ page }) => {
+    // The screen is never shown in Purist. Open it first, then switch Purist on underneath it: its Play button still
+    // reaches the start port, which must refuse, so no path starts a career match.
+    await boot(page, false, '#/career');
+    const play = page.locator('#m-career .career-opp[data-state="next"] button[data-career="sunny"]');
+    await expect(play).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+    const state = () => page.evaluate(() => {
+      const S = window.__wbDebug!.core!.host.S;
+      return { career: S.careerOpponent, identity: S.matchIdentity, menu: !document.getElementById('menu')!.classList.contains('hidden') };
+    });
+    await page.evaluate(() => { window.__wbDebug!.core!.host.S.purist = true; });
+    const before = await state();
+    expect(before.career).toBeNull();
+    await play.dispatchEvent('click');
+    await page.waitForTimeout(500);
+    expect(await state()).toEqual(before);
+    await expect(page).not.toHaveURL(/#\/match\//);
+  });
+});

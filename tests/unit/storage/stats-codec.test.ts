@@ -52,6 +52,18 @@ describe('stats codec', () => {
     expect(decodeStats('{"rewardLevel":4.9}')).toMatchObject({ rewardLevel: 4 });
     for (const v of [-1, 'x', null, true, [], {}, 1e999]) expect('rewardLevel' in decodeStats(JSON.stringify({ rewardLevel: v })), String(v)).toBe(false);
   });
+  it('careerStep stays absent until used, so a stats document without it re-encodes to identical bytes (1725)', () => {
+    const old = JSON.stringify({ ...newProfileStats(), games: 3, wins: 2 });
+    expect('careerStep' in decodeStats(old)).toBe(false);
+    expect(encodeStats(decodeStats(old))).toBe(old);
+    const used = JSON.stringify({ ...newProfileStats(), careerStep: 7 });
+    expect(encodeStats(decodeStats(used))).toBe(used);
+  });
+  it('reads a stored careerStep below zero, above twenty or not whole as the nearest valid step and drops non-numbers (1725)', () => {
+    const step = (v: unknown) => decodeStats(JSON.stringify({ careerStep: v })).careerStep;
+    expect([step(-3), step(25), step(3.4), step(3.6), step(0), step(20)]).toEqual([0, 20, 3, 4, 0, 20]);
+    for (const v of ['x', '5', null, true, [], {}]) expect('careerStep' in decodeStats(JSON.stringify({ careerStep: v })), String(v)).toBe(false);
+  });
   it('rewardStreak floors fractions, saturates at the safe bound and drops invalid values (297)', () => {
     expect(decodeStats('{"rewardStreak":3.7}')).toMatchObject({ rewardStreak: 3 });
     expect(decodeStats('{"rewardStreak":0}')).toMatchObject({ rewardStreak: 0 });

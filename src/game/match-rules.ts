@@ -7,6 +7,8 @@ import { eventRuleInputs } from '../config/weekly-event';
 import { clearMessage } from './hud-state';
 import type { AppState, OnlinePhase, Session } from './state';
 import { effectiveBotLevel } from './weekly-event';
+import { careerMatch } from './career';
+import { careerRuleInputs } from '../profile/career';
 
 // Leaf of game/: the rule inputs and match config both session and online-match read. Imports neither of them.
 
@@ -15,6 +17,9 @@ import { effectiveBotLevel } from './weekly-event';
 export function ruleInputs(s: Session): R.RuleInputs {
   if (s.mode === 'online') return s.online.rules;
   if (s.mode === 'bot' && s.weeklyEvent) return eventRuleInputs(s.weeklyEvent, 'bot');
+  // A career match plays its opponent's rules (#1725), never the local settings.
+  const career = careerMatch(s);
+  if (career) return careerRuleInputs(career);
   // A tournament plays by the copy its run took at the start (#1667), never the live shared set.
   if (s.mode === 'tournament') return { mode: s.mode, custom: s.tour.rules, turbo: s.turbo, setsMode: s.setsMode };
   return { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode };
@@ -68,12 +73,14 @@ export function drawPersonalities(pick: PersonalityPick): PersonalityPair {
 }
 /**
  * The pair a match started now plays, from the session and one queued draw: versus a bot side 1 plays the choice (Random: the
- * draw), bot versus bot plays the draw on both sides. A weekly event (kept comparable), the onboarding background match and
+ * draw), bot versus bot plays the draw on both sides, a career match its opponent's personality. A weekly event (kept comparable), the onboarding background match and
  * every match without a bot play Classic.
  */
 export function startPersonality(s: Session, draw: PersonalityPair): PersonalityPair {
   if (s.attract) return CLASSIC_PAIR;
   if (s.mode === 'bots') return [draw[0], draw[1]];
+  const career = careerMatch(s);
+  if (career) return ['classic', career.personality];   // the opponent's own personality (#1725), never a draw
   if (s.mode === 'bot' && !s.weeklyEvent) return ['classic', s.botPersonality === 'random' ? draw[1] : s.botPersonality];
   return CLASSIC_PAIR;
 }
