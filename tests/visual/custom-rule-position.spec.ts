@@ -15,7 +15,10 @@ for (const [screen, chip, dropdown, scroller] of [
     }, PRESETS.playerGold);
     await page.goto('/dist/index.html');
     await openPlay(page);
-    if (screen === 'online') await page.locator('#oc-friend').click();
+    if (screen === 'online') {
+      await page.locator('#oc-friend').click();
+      await page.locator('#ol-rules button').last().click();
+    }
     else {
       await page.locator(`[data-mode="${screen === 'solo' ? 'bot' : 'tournament'}"]`).click();
       await page.locator(screen === 'solo' ? '#c-rules button' : '#t-rules button').last().click();
@@ -40,8 +43,8 @@ for (const [screen, chip, dropdown, scroller] of [
     const selected = await option.textContent();
     const before = await offset();
     if (info.project.use.hasTouch) await option.tap(); else await option.click();
+    await expect(combo).toContainText(selected!.trim());
     expect(await offset()).toBe(before);
     await expect(combo).toBeFocused();
-    await expect(combo).toContainText(selected!.trim());
   });
 }

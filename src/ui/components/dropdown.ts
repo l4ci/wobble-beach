@@ -65,7 +65,8 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   b.append(val, caret);
   const list = document.createElement('ul'); list.className = 'dd-list'; list.id = `${id}-list`; list.setAttribute('role', 'listbox'); list.hidden = true; list.tabIndex = -1;
   if (opts.labelledBy) list.setAttribute('aria-labelledby', opts.labelledBy); else if (opts.ariaLabel) list.setAttribute('aria-label', opts.ariaLabel);
-  list.addEventListener('pointerdown', e => e.preventDefault());   // keep focus on the button, also on the scroll bar
+  // Cancel mouse focus transfer, including compatibility mouse events after touch. Cancelling pointerdown suppresses option clicks in mobile WebKit.
+  list.addEventListener('mousedown', e => e.preventDefault());
   const items = options.map((o, i) => {
     const li = document.createElement('li'); li.className = 'dd-opt'; li.id = `${id}-o${i}`; li.setAttribute('role', 'option'); li.title = o.label;
     if (withIcons) {
