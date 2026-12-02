@@ -25,7 +25,7 @@ import { icon } from '../components/icon';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { insertCard, type ScreenHandle } from './types';
 
-/** The chip rows of the "Game" section: row id, chips id, label key. The seven Custom rows (`custom-rule-controls`, prefix `cu-`) sit between Tempo and the bot level and replace Sets and Tempo in custom mode. Locked, each label carries the lock mark. */
+/** The chip rows of the "Game" section: row id, chips id, label key. The fifteen Custom rows (`custom-rule-controls`, prefix `cu-`) sit between Tempo and the bot level and replace Sets and Tempo in custom mode. Locked, each label carries the lock mark. */
 const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKey])[] = [
   ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'], ['r-diff', 'c-diff', 'menu.setup.bot'],
 ];

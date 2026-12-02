@@ -8,7 +8,7 @@ for (const [screen, chip, dropdown, scroller] of [
   ['online', '#olcu-speedup', '#olcu-time', '#m-online'],
 ] as const) {
   test(`${screen} custom rule picks keep position and focus in the app @desktop @mobile`, async ({ page }, info) => {
-    await page.setViewportSize({ width: 320, height: 568 });
+    await page.setViewportSize({ width: 320, height: 390 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(preset => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
@@ -41,7 +41,7 @@ for (const [screen, chip, dropdown, scroller] of [
       const button = page.locator(`${chip} button`).nth(index);
       await button.scrollIntoViewIfNeeded();
       const before = await offset();
-      expect(before, 'rule list is scrolled far down').toBeGreaterThanOrEqual(0);
+      expect(before, 'rule list is scrolled').toBeGreaterThan(0);
       if (info.project.use.hasTouch) await button.tap(); else await button.click();
       expect(await offset()).toBe(before);
       await expect(button).toBeFocused();
@@ -85,7 +85,9 @@ for (const screen of ['solo', 'tournament', 'online'] as const) {
     }
     const tabs = page.locator('[role=tab]:visible');
     await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
-    await tabs.first().focus(); await pad(15);
+    await tabs.first().focus();
+    await expect(tabs.first()).toBeFocused();
+    await pad(15);
     await expect(tabs.nth(1)).toBeFocused(); await pad(0);
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
     await expect(tabs.nth(1)).toBeFocused();

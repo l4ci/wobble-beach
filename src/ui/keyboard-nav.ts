@@ -113,6 +113,14 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       return;
     }
     const active = document.activeElement as HTMLInputElement | null;
+    // Custom-rule tabs keep horizontal pad moves within their group; nearby rule chips can otherwise win the spatial score.
+    if ((action === 'left' || action === 'right') && active?.getAttribute('role') === 'tab' && active.closest('[data-pad-tabs]')) {
+      const tabs = [...active.closest('[data-pad-tabs]')!.querySelectorAll<HTMLElement>('[role=tab]')];
+      const index = tabs.indexOf(active), step = action === 'left' ? -1 : 1;
+      const target = tabs[(index + step + tabs.length) % tabs.length];
+      target?.focus(); target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
     if ((action === 'left' || action === 'right') && active?.tagName === 'INPUT' && active.type === 'range' && active.hasAttribute('data-pad-adjust') && v.contains(active)) {
       // A slider that opts in (the zoom bar, #1559) takes pad left/right like the arrow keys; other sliders keep spatial focus moves.
       if (action === 'left') active.stepDown(); else active.stepUp();

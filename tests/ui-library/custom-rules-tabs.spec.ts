@@ -58,6 +58,10 @@ for (const [screen, id, state, prefix] of screens) for (const locale of ['de', '
       for (const [el, size] of sizes) el.style.fontSize = `${size * 1.3}px`;
     }, prefix);
     const root = page.locator(`#rules-${prefix}`);
+    if (locale === 'de') {
+      await root.locator('.tabrow').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(`${screen}-tabs-320-text130.png`) });
+    }
     for (const tab of await root.getByRole('tab').all()) {
       await tab.click();
       expect(await tab.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

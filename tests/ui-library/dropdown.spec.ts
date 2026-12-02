@@ -306,7 +306,7 @@ for (const [screen, id, state, root, chip, dropdown] of [
   ['online', 'online-lobby', 'custom-rules', '#m-online', '#olcu-speedup', '#olcu-time'],
 ] as const) {
   test(`${screen} custom rules keep scroll and focus after chip and dropdown picks`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
+    await page.setViewportSize({ width: 320, height: 390 });
     await openVerifiedFrame(page, id, state);
     await page.locator(`${root} [role=tab][data-tab=special]`).click();
     const scroll = () => page.locator(root).evaluate(el => {
@@ -320,7 +320,7 @@ for (const [screen, id, state, root, chip, dropdown] of [
     await button.scrollIntoViewIfNeeded();
     await button.focus();
     const before = await scroll();
-    expect(Math.max(...before), 'rule list is scrolled far down').toBeGreaterThan(0);
+    expect(Math.max(...before), 'rule list is scrolled').toBeGreaterThan(0);
     await button.click();
     expect(await scroll(), 'chip keeps every scroll offset').toEqual(before);
     await expect(button).toBeFocused();

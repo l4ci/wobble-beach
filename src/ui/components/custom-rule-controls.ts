@@ -69,6 +69,7 @@ function renderTabs(prefix: string, rules: CustomRules): void {
     activeTabs.set(host, group);
     tabRow(host, groups.map(id => ({ id, label: t(`menu.setup.tab.${id}`), elId: `tab-${prefix}${id}`, controls: `panel-${prefix}${id}` })), group, id => select(id as RuleTab));
     host.setAttribute('aria-label', t('menu.setup.rules'));
+    host.setAttribute('data-pad-tabs', '');
     for (const id of groups) {
       $(`panel-${prefix}${id}`).hidden = group !== id;
       const changed = GROUPS[id].some(key => {
