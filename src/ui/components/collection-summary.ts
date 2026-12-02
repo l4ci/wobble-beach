@@ -2,6 +2,7 @@ import type { AccountSaveCandidateSummary } from '../contracts/account';
 import { parseDocKey } from '../../storage/doc-keys';
 import { t } from '../../i18n';
 import { CAREER_LENGTH } from '../../data/career';
+import { clampCareerStep } from '../../profile/career';
 
 /** Progress summary uses only collection data and never interpolates HTML. */
 export function collectionSummary(candidate: AccountSaveCandidateSummary): string {
@@ -15,7 +16,7 @@ export function collectionSummary(candidate: AccountSaveCandidateSummary): strin
       games += typeof body.games === 'number' ? body.games : 0;
       wins += typeof body.wins === 'number' ? body.wins : 0;
       xp += typeof body.xp === 'number' ? body.xp : 0;
-      if (typeof body.careerStep === 'number' && Number.isFinite(body.careerStep)) career = Math.max(career, Math.min(CAREER_LENGTH, Math.max(0, Math.round(body.careerStep))));
+      if (typeof body.careerStep === 'number' && Number.isFinite(body.careerStep)) career = Math.max(career, clampCareerStep(body.careerStep));
     }
     if (key?.kind === 'streak' && typeof body.best === 'number') best = Math.max(best, body.best);
   }

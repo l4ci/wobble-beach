@@ -49,7 +49,7 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
 
   await page.locator('#m-career .career-opp[data-state="next"] button[data-career]').click();
   await expect(page).toHaveURL(/#\/match\/bot$/);
-  expect(await page.evaluate(() => window.__wbDebug!.core!.host.S.careerOpponent)).toBe('sunny');
+  expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.core!.host.S.matchVariant))).toBe('sunny');
   await winMatch(page);
   await expect(page.locator('#gameover .award .careergold')).toHaveText('First win over Sunny: +40 gold');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').careerStep)).toBe(1);
@@ -86,7 +86,8 @@ test.describe('Purist', () => {
     await expect(play).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
     const state = () => page.evaluate(() => {
       const S = window.__wbDebug!.core!.host.S;
-      return { career: S.careerOpponent, identity: S.matchIdentity, menu: !document.getElementById('menu')!.classList.contains('hidden') };
+      const v = S.matchVariant;
+      return { career: v?.kind === 'career' ? v.opponent : null, identity: S.matchIdentity, menu: !document.getElementById('menu')!.classList.contains('hidden') };
     });
     await page.evaluate(() => { window.__wbDebug!.core!.host.S.purist = true; });
     const before = await state();

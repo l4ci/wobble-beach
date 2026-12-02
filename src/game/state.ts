@@ -182,17 +182,22 @@ export function createOnlineState(): OnlineState {
 }
 
 /**
+ * The transient context of a local bot match (#1824), set by `selectWeeklyEvent` or `selectCareer` and cleared by `clearMatchVariant`.
+ * `event`: the captured weekly-event rules (#1586) with the chosen event bot level, separate from the saved level. `career`: the id of
+ * the career opponent (#1725, `data/career`), whose record supplies level, personality, rules, name and look.
+ */
+export type MatchVariant =
+  | { readonly kind: 'event'; readonly event: WeeklyEventDescriptor; readonly level: number }
+  | { readonly kind: 'career'; readonly opponent: string };
+
+/**
  * All mutable game state. Objects/arrays held by screens, render and input (`match`, `fxState`, `hud`, `tour`,
  * `devs`, `playerNames`, `fx`, `streaks`, `resolvedColor`) are created once and only mutated in place.
  * Reassignable fields (`custom`, `coopProf`, `profiles`, `profile`, ...) must be read live from `app.session`.
  */
 export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat'> {
-  /** Captured bot-event rules for this match; never persisted with ordinary settings. */
-  weeklyEvent: WeeklyEventDescriptor | null;
-  /** Selected event bot difficulty, separate from the saved ordinary level. */
-  eventBotLevel: number | null;
-  /** Id of the career opponent of this bot match (#1725, `data/career`); never persisted with ordinary settings. */
-  careerOpponent: string | null;
+  /** What this bot match plays instead of the ordinary settings (#1824): a weekly event or a career opponent, never both; never persisted. */
+  matchVariant: MatchVariant | null;
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
   /** Economy multiplier captured at this match start, independent of later clock changes. */
@@ -272,7 +277,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    weeklyEvent: null, eventBotLevel: null, careerOpponent: null,
+    matchVariant: null,
     matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],

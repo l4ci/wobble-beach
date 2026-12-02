@@ -3,7 +3,7 @@ import type { OnlineStatusOrigin } from '../ui/screens/online-status';
 import { eventRuleInputs } from '../config/weekly-event';
 import type { RuleInputs } from '../config/rules';
 import type { Session } from '../game/state';
-import { selectWeeklyEvent } from '../game/weekly-event';
+import { botEvent, selectWeeklyEvent } from '../game/weekly-event';
 import type { WeeklyEventPorts } from '../ui/contracts/weekly-event';
 
 interface EventActions {
@@ -66,7 +66,7 @@ export function createWeeklyEventPorts(d: {
   return {
     ports,
     admitNewMatch(): boolean {
-      const event = d.session.mode === 'bot' ? d.session.weeklyEvent : null;
+      const event = botEvent(d.session);
       return event === null || current(event) !== null;
     },
   };

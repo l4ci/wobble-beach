@@ -10,7 +10,8 @@ import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '
 import { failure } from './ticket-reply';
 import { seededRng } from '../../../src/sim/rng';
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import { selectWeeklyEvent, clearWeeklyEvent } from '../../../src/game/weekly-event';
+import { selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { clearMatchVariant } from '../../../src/game/match-variant';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { newPlayerStats } from '../../../src/tournament/model';
@@ -100,7 +101,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     selectWeeklyEvent(r.s, event, r.s.level);
     r.deps.weekendFactor = () => 2;
     r.facade.startMatch();
-    clearWeeklyEvent(r.s);
+    clearMatchVariant(r.s);
     expect(r.s).toHaveProperty('weekendFactor', 2);
   });
 
@@ -219,7 +220,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(a.s.ticketLog).toBeNull();
     expect(a.requests[1]).toMatchObject({ event: { weekId: event.weekId } });
     const b = rig(); selectWeeklyEvent(b.s, event, b.s.level); b.facade.startMatch(); await tick();
-    clearWeeklyEvent(b.s); b.s.mode = 'bot';
+    clearMatchVariant(b.s); b.s.mode = 'bot';
     rematch(b);
     expect(b.s.ticketLog).toBeNull();
     expect(b.requests[1]).not.toHaveProperty('event');

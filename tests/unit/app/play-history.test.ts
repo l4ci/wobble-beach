@@ -18,9 +18,9 @@ describe('recording actual play starts', () => {
   });
   it('distinguishes ordinary online and both ways of playing the weekly event', () => {
     const session = fresh(), save = vi.fn(), event = weeklyEventAt(1767571200000);
-    session.mode = 'bot'; session.weeklyEvent = event;
+    session.mode = 'bot'; session.matchVariant = { kind: 'event', event, level: 1 };
     recordStartedPlay(session, save);
-    session.mode = 'online'; session.weeklyEvent = null; session.online.playlist = event;
+    session.mode = 'online'; session.matchVariant = null; session.online.playlist = event;
     recordStartedPlay(session, save);
     session.online.playlist = null;
     recordStartedPlay(session, save);

@@ -5,7 +5,7 @@ import type { MatchConfig } from '../sim/types';
 import { eventRuleInputs } from '../config/weekly-event';
 import { clearMessage } from './hud-state';
 import type { AppState, OnlinePhase, Session } from './state';
-import { effectiveBotLevel } from './weekly-event';
+import { botEvent, effectiveBotLevel } from './weekly-event';
 import { careerMatch } from './career';
 import { careerRuleInputs } from '../profile/career';
 
@@ -15,9 +15,9 @@ import { careerRuleInputs } from '../profile/career';
 /** Online: the handshake rules, never the local settings (they survive the match untouched). */
 export function ruleInputs(s: Session): R.RuleInputs {
   if (s.mode === 'online') return s.online.rules;
-  if (s.mode === 'bot' && s.weeklyEvent) return eventRuleInputs(s.weeklyEvent, 'bot');
-  // A career match plays its opponent's rules (#1725), never the local settings.
-  const career = careerMatch(s);
+  // A weekly-event match plays the event's rules, a career match its opponent's (#1725), never the local settings.
+  const event = botEvent(s), career = careerMatch(s);
+  if (event) return eventRuleInputs(event, 'bot');
   if (career) return careerRuleInputs(career);
   // A tournament plays by the copy its run took at the start (#1667), never the live shared set.
   if (s.mode === 'tournament') return { mode: s.mode, custom: s.tour.rules, turbo: s.turbo, setsMode: s.setsMode };
@@ -73,10 +73,8 @@ export function drawPersonalities(pick: PersonalityPick): PersonalityPair {
 export function startPersonality(s: Session, draw: PersonalityPair): PersonalityPair {
   if (s.attract) return CLASSIC_PAIR;
   if (s.mode === 'bots') return [draw[0], draw[1]];
-  const career = careerMatch(s);
-  if (career) return ['classic', career.personality];   // the opponent's own personality (#1725), never a draw
-  if (s.mode === 'bot' && !s.weeklyEvent) return ['classic', draw[1]];
-  return CLASSIC_PAIR;
+  if (s.mode !== 'bot' || botEvent(s)) return CLASSIC_PAIR;
+  return ['classic', careerMatch(s)?.personality ?? draw[1]];   // a career opponent's own personality (#1725), never a draw
 }
 export const isClassicPair = (p: PersonalityPair): boolean => p[0] === 'classic' && p[1] === 'classic';
 export const samePersonality = (a: PersonalityPair | undefined, b: PersonalityPair | undefined): boolean => {
