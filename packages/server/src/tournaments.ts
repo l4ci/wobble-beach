@@ -2,7 +2,7 @@ import type { AccountCollection, TournamentFormat, TournamentMatchClaim } from '
 import { winnerPathFits } from '@wobble/shared';
 import { ECONOMY_VERSION, podiumCounts, tournamentAward } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
-import { EMPTY_BALANCE, economyOf, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
+import { economyOf, postEntries, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
 import { holdsProfile, type MatchStore, type StoredTicket } from './match-store';
 
 /**
@@ -145,16 +145,15 @@ export function memoryTournamentStore(
       const me = proof.accountId, ids = input.matches.map(m => m.ticketId);
       const read = await Promise.all(ids.map(async id => [id, await matches.read(proof, device, id)] as const));
       const inBracket = (await Promise.all(brackets.ticketsOf(input.bracketId).map(id => matches.read(proof, device, id)))).filter((t): t is StoredTicket => t !== null);
-      return ledger.post(me, input.profileId, (_entries, balance) => {
+      return ledger.post(me, input.profileId, (entries, balance) => {
         const bracket = brackets.get(input.bracketId) ?? null;
         const decision = decideRegistration(me, input, { holdsProfile: holdsProfile(collectionOf(me), input.profileId), bracket, tickets: new Map(read), bracketTickets: inBracket });
         if (decision.kind !== 'book') return { result: decision };
         const epoch = ledger.cutover.epoch(), final = read.find(([id]) => id === ids[ids.length - 1])![1]!;
         const entry = registrationEntry(me, input.profileId, input.bracketId, input.at, economyVersion, epoch !== null && final.issuedAt < epoch.openedAt);
         brackets.set({ ...bracket!, paid: { at: input.at, profileId: input.profileId, finalTicketId: ids[ids.length - 1]! } });
-        const b = balance ?? EMPTY_BALANCE;
-        const paid = entry.source === 'preopen' ? 0 : entry.gold;
-        return { result: { kind: 'booked' as const }, entries: [entry], balance: { ...b, gold: b.gold + paid, goldEarned: b.goldEarned + paid } };
+        // A `preopen` row books and moves nothing (the posting step's unpaid rule).
+        return postEntries({ kind: 'booked' as const }, entries, balance, [entry]);
       });
     },
     async deleteAllForAccount(accountId) { brackets.deleteAllForAccount(accountId); },

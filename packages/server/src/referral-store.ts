@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type AccountCollection, type BoardEntry } from '@wobble/shared';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from './config';
-import { EMPTY_BALANCE, UNPAID_SOURCES, type LedgerEntry, type LedgerPost } from './ledger';
+import { postEntries, UNPAID_SOURCES, type LedgerEntry, type LedgerPost } from './ledger';
 
 /**
  * Invite friends (#1703). An account's invite code is minted on its first read. A guest device keeps the first unexpired code
@@ -14,8 +14,6 @@ import { EMPTY_BALANCE, UNPAID_SOURCES, type LedgerEntry, type LedgerPost } from
 export interface ReferralStore {
   /** The account's invite code; minted on the first call, never changed or reused. */
   code(accountId: string): Promise<string>;
-  /** The account that owns `code`; null for an unknown code. */
-  ownerOf(code: string): Promise<string | null>;
   /**
    * The invite question of `code` (#1806): the owner's board-entry name (null without one) and the reward gold; null for an
    * unknown code. With the asking device: `not-a-guest` when it is linked, `kept` when it holds an unexpired code at `at` (the
@@ -45,17 +43,19 @@ export interface ReferralView { name: string | null; invitedAt: number; games: n
 export interface ReferralRecord { id: string; inviterAccountId: string; inviteeAccountId: string | null; boundAt: number; paidAt: number | null; seenAt: number | null }
 
 /** Codes: 8 characters from an alphabet without 0/O/1/I (the wire check `isReferralCode` reads the same constants). */
-export const REFERRAL_ALPHABET = REFERRAL_CODE_ALPHABET;
-export const newReferralCode = (): string => Array.from({ length: REFERRAL_CODE_LENGTH }, () => REFERRAL_ALPHABET[randomInt(REFERRAL_ALPHABET.length)]).join('');
+export const newReferralCode = (): string => Array.from({ length: REFERRAL_CODE_LENGTH }, () => REFERRAL_CODE_ALPHABET[randomInt(REFERRAL_CODE_ALPHABET.length)]).join('');
 export const referralReceipt = (id: string): string => `referral:${id}`;
 export const referralRequest = (id: string): string => `referral/${id}`;
+/**
+ * The referral TTL rule (#1822): a code a guest device kept at `keptAt` is unexpired at `at` until `ttlDays` have passed. The
+ * invitation, `setPending` and the binding of both adapters ask it, so a code the invitation treats as expired never binds.
+ */
+export const codeUnexpired = (keptAt: number, at: number, ttlDays: number): boolean => at < keptAt + ttlDays * 86_400_000;
 
-/** The memory referral book's options: reward config, economy switch and code source (tests). */
+/** The memory referral book's options: reward config and code source (tests). */
 export interface ReferralDeps {
   config?: ReferralConfig;
   newCode?: () => string;
-  /** The economy switch from MatchConfig; payout also requires an open epoch. Defaults to off. */
-  economyLive?: boolean;
 }
 
 /** What the memory referral book reads and writes of the memory stores beside it; every call is synchronous. */
@@ -66,8 +66,8 @@ export interface ReferralWiring {
   entriesOf(accountId: string): readonly LedgerEntry[];
   /** The ledger's synchronous step over one (account, profile). */
   post: LedgerPost;
-  /** The ledger has an open economy epoch. */
-  epochOpen(): boolean;
+  /** The economy is live (`liveEconomy`: the switch and an open epoch); the memory store's one rule, which career gold asks too. */
+  economyLive(): boolean;
   collectionOf(accountId: string): AccountCollection | undefined;
   boardEntryOf(accountId: string): BoardEntry | null;
   /** The deletion fence (#1665): the account's deletion is pending. The invitation reads it, and the payout refuses on it. */
@@ -109,23 +109,20 @@ export const countedMatches = (entries: readonly LedgerEntry[], boundAt: number)
 const gamesOf = (rows: readonly LedgerEntry[]): number => new Set(rows.map(e => e.ticketId)).size;
 
 export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = {}): MemoryReferralBook {
-  const config = deps.config ?? DEFAULT_REFERRAL_CONFIG, newCode = deps.newCode ?? newReferralCode, ttlMs = config.ttlDays * 86_400_000;
+  const config = deps.config ?? DEFAULT_REFERRAL_CONFIG, newCode = deps.newCode ?? newReferralCode;
   const codes = new Map<string, string>(), owners = new Map<string, string>(), retired = new Set<string>();
   const pending = new Map<string, { code: string; at: number }>();
   const records: ReferralRecord[] = [];
   let serial = 0;
-  const live = (p: { at: number } | undefined, at: number): boolean => p !== undefined && at < p.at + ttlMs;
-  /** Books one side's reward once: the request id makes a repeat a no-op, as the unique `(account_id, request_id)` does. */
+  const live = (p: { at: number } | undefined, at: number): boolean => p !== undefined && codeUnexpired(p.at, at, config.ttlDays);
+  /** Books one side's reward once: the posting step lets a repeated request id book nothing, as the unique `(account_id, request_id)` does. */
   const credit = (r: ReferralRecord, accountId: string, profileId: string, at: number): void => {
-    wiring.post(accountId, profileId, (entries, balance) => {
-      if (entries.some(e => e.requestId === referralRequest(r.id))) return { result: undefined };
-      const b = balance ?? EMPTY_BALANCE, gold = config.gold;
-      const entry: LedgerEntry = { ticketId: referralReceipt(r.id), requestId: referralRequest(r.id), accountId, profileId, source: 'referral', gold, xp: 0, economyVersion: ECONOMY_VERSION, bookedAt: at };
-      return { result: undefined, entries: [entry], balance: { ...b, gold: b.gold + gold, goldEarned: b.goldEarned + gold } };
-    });
+    wiring.post(accountId, profileId, (entries, balance) => postEntries(undefined, entries, balance, [
+      { ticketId: referralReceipt(r.id), requestId: referralRequest(r.id), accountId, profileId, source: 'referral', gold: config.gold, xp: 0, economyVersion: ECONOMY_VERSION, bookedAt: at },
+    ]));
   };
   const payoutNow = (invitee: string, at: number): boolean => {
-    if (deps.economyLive !== true || !wiring.epochOpen()) return false;
+    if (!wiring.economyLive()) return false;
     const r = records.find(x => x.inviteeAccountId === invitee && x.paidAt === null);
     // PostgreSQL's rule: no payout while either side's deletion is pending (#1665, #1820).
     if (!r || wiring.fenced(r.inviterAccountId) || wiring.fenced(invitee)) return false;
@@ -147,7 +144,6 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
       }
       return code;
     },
-    async ownerOf(code) { return owners.get(code) ?? null; },
     async invitation(code, deviceId, at) {
       const owner = owners.get(code);
       if (owner === undefined) return null;

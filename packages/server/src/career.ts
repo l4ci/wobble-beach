@@ -1,6 +1,6 @@
 import type { MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { careerIndex, careerOpponent, clampCareerStep, ECONOMY_VERSION, type CareerOpponent } from '@wobble/shared/match';
-import type { LedgerBalance, LedgerEntry } from './ledger';
+import type { LedgerEntry } from './ledger';
 
 /**
  * The career ladder on the server (#1725). A career ticket is a plain bot ticket that names an opponent of the shared ladder
@@ -55,11 +55,11 @@ export const careerWon = (result: VerifiedResult): boolean => result.winner === 
 
 /**
  * The career gold one closing books while the economy is live: every opponent of `earned` (verified wins over the then next
- * opponent, the closing ticket's own included) that `entries` (the account's ledger rows) has not paid on `profileId` yet.
+ * opponent, the closing ticket's own included) whose receipt is not in `receipts` (the ticket ids of the profile's `career` rows).
  * So the first career match after the switch pays all that waited; an opponent is never paid twice.
  */
-export function careerEntriesOf(accountId: string, profileId: string, earned: readonly string[], entries: readonly LedgerEntry[], at: number): LedgerEntry[] {
-  const paid = new Set(entries.filter(e => e.source === 'career' && e.profileId === profileId).map(e => careerOfReceipt(e.ticketId)));
+export function careerEntriesOf(accountId: string, profileId: string, earned: readonly string[], receipts: readonly (string | null)[], at: number): LedgerEntry[] {
+  const paid = new Set(receipts.map(careerOfReceipt));
   const out: LedgerEntry[] = [];
   for (const id of new Set(earned)) {
     const o = careerOpponent(id);
@@ -67,10 +67,4 @@ export function careerEntriesOf(accountId: string, profileId: string, earned: re
     out.push({ ticketId: careerReceipt(id), accountId, profileId, source: 'career', gold: o.firstWinGold, xp: 0, economyVersion: ECONOMY_VERSION, bookedAt: at });
   }
   return out;
-}
-
-/** The balance after career entries: their gold counts as paid and as earned, as the invite reward's does. */
-export function careerBalance(b: LedgerBalance, entries: readonly LedgerEntry[]): LedgerBalance {
-  const gold = entries.reduce((n, e) => n + e.gold, 0);
-  return { ...b, gold: b.gold + gold, goldEarned: b.goldEarned + gold };
 }

@@ -162,6 +162,30 @@ const key = (accountId: string, profileId: string): string => `${accountId}\u000
 export type LedgerPost = <T>(accountId: string, profileId: string, run: (entries: readonly LedgerEntry[], balance: LedgerBalance | null) => { result: T; entries?: LedgerEntry[]; balance?: LedgerBalance }) => T;
 
 /**
+ * The one posting step of a reward (#1821), memory side: the write a `LedgerPost` step returns for `rows` of its (account, profile).
+ * Each row goes in and a paid row's gold counts as paid and as earned (`gold`, `goldEarned`); an unpaid row (`held`, `preopen`) moves
+ * nothing. A row whose receipt (ticket, account, profile, source) or request id (per account) `entries` or an earlier row already
+ * holds goes in nowhere and moves nothing, as PostgreSQL's unique keys under ON CONFLICT DO NOTHING (`pgPostEntries`); when no row
+ * goes in, the balance is not written either.
+ */
+export function postEntries<T>(result: T, entries: readonly LedgerEntry[], balance: LedgerBalance | null, rows: readonly LedgerEntry[]): { result: T; entries?: LedgerEntry[]; balance?: LedgerBalance } {
+  const receipt = (e: LedgerEntry): string => `${e.ticketId}\u0000${e.accountId}\u0000${e.profileId}\u0000${e.source}`;
+  const request = (e: LedgerEntry): string | null => (e.requestId === undefined ? null : `${e.accountId}\u0000${e.requestId}`);
+  const receipts = new Set(entries.filter(e => e.ticketId !== null).map(receipt)), requests = new Set(entries.map(request));
+  const added: LedgerEntry[] = [];
+  let b = balance ?? EMPTY_BALANCE;
+  for (const e of rows) {
+    const r = e.ticketId === null ? null : receipt(e), q = request(e);
+    if ((r !== null && receipts.has(r)) || (q !== null && requests.has(q))) continue;
+    if (r !== null) receipts.add(r);
+    if (q !== null) requests.add(q);
+    added.push(e);
+    if (paid(e.source)) b = { ...b, gold: b.gold + e.gold, goldEarned: b.goldEarned + e.gold };
+  }
+  return added.length ? { result, entries: added, balance: b } : { result };
+}
+
+/**
  * Memory only: the epochs and openings of the cutover (#1347 T1), kept beside the entries they bound, as `economy_epochs` and
  * `economy_openings` sit beside `ledger_entries`. `open` writes epoch 1, the openings and their balance rows in one step (every
  * other balance row goes: a profile without an opening has the fresh economy); the boundary is the last entry's id.

@@ -9,10 +9,29 @@ import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submi
 import { accountHarness } from './account-saves-contract';
 import { ledgerContract } from './ledger-contract';
 import { careerContract } from './career-contract';
+import { ledgerPostContract } from './ledger-post-contract';
+import { memoryLedgerStore, postEntries } from '../src/ledger';
 
 // The shadow ledger (#1343): every ticket the server settles as verified books its awards per (account, profile), with the
 // client's own settlement rules. Nothing serves it yet; these tests read the store directly.
 ledgerContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
+ledgerPostContract('memory', async () => {
+  const ledger = memoryLedgerStore(), accountId = 'acc-1';
+  return {
+    accountId,
+    post: async rows => { ledger.post(accountId, 'p1', (entries, balance) => postEntries(undefined, entries, balance, rows)); },
+    balance: async profileId => (await ledger.balance(accountId, profileId)) ?? { gold: 0, xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 },
+    entries: () => ledger.entries(accountId),
+  };
+});
+describe('memory ledger posting step', () => {
+  it('writes no balance when every row is a repeat', () => {
+    const ledger = memoryLedgerStore(), row = { ticketId: 'referral:1', requestId: 'referral/1', accountId: 'a', profileId: 'p1', source: 'referral' as const, gold: 300, xp: 0, economyVersion: 1, bookedAt: 1 };
+    ledger.post('a', 'p2', () => ({ result: undefined, entries: [row] }));
+    expect(ledger.post('a', 'p1', (entries, balance) => postEntries('done', entries, balance, [{ ...row, profileId: 'p1' }]))).toBe('done');
+    expect(ledger.post('a', 'p1', (_entries, balance) => ({ result: balance }))).toBeNull();
+  });
+});
 careerContract('memory', async (economy, epoch = true) => {
   const store = memoryStore(undefined, undefined, economy);
   if (epoch) await store.cutover.open(50);

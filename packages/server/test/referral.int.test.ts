@@ -1,11 +1,11 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { REFERRAL_CODE_ALPHABET } from '@wobble/shared';
 import { createPool, migrate } from '../src/db';
 import { DEFAULT_POOL_CONFIG, DEFAULT_REFERRAL_CONFIG } from '../src/config';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as saveLimits, type AccountProof } from '../src/account-save-store';
-import { REFERRAL_ALPHABET } from '../src/referral-store';
 import { pgReferralStore } from '../src/pg-referral-store';
 import { input, limits, ok, ticket } from './ledger-contract';
 import { profileBody } from './quest-fixtures';
@@ -72,11 +72,11 @@ describe('1703 referral codes and pending codes on PostgreSQL', () => {
   it('mints one stable 8-character code per account from the unambiguous alphabet', async () => {
     const r = await rig(), a = await r.account(), b = await r.account();
     const code = await r.store.referrals.code(a.accountId);
-    expect(code).toMatch(new RegExp(`^[${REFERRAL_ALPHABET}]{8}$`));
+    expect(code).toMatch(new RegExp(`^[${REFERRAL_CODE_ALPHABET}]{8}$`));
     expect(await r.store.referrals.code(a.accountId)).toBe(code);
     expect(await r.store.referrals.code(b.accountId)).not.toBe(code);
-    expect(await r.store.referrals.ownerOf(code)).toBe(a.accountId);
-    expect(await r.store.referrals.ownerOf('ZZZZZZZZ')).toBeNull();
+    expect(await r.store.referrals.invitation(code, null, 0)).not.toBeNull();
+    expect(await r.store.referrals.invitation('ZZZZZZZZ', null, 0)).toBeNull();
   });
 
   it('keeps the first code for the TTL, then takes a later one; refuses unknown codes, linked and unknown devices', async () => {
@@ -324,7 +324,7 @@ describe('1703 deletion of either side on PostgreSQL', () => {
     for (let i = 0; i < GAMES; i++) await r.play(invitee);
     expect(await r.referralRows(invitee.accountId)).toEqual([]);
     expect(await r.store.referrals.list(inviter.accountId)).toEqual([]);
-    expect(await r.store.referrals.ownerOf(code)).toBeNull();
+    expect(await r.store.referrals.invitation(code, null, 0)).toBeNull();
     expect((await pool.query('SELECT account_id FROM referral_codes WHERE code=$1', [code])).rows).toEqual([{ account_id: null }]);
     expect((await pool.query('SELECT count(*)::int AS n FROM referrals')).rows[0]).toEqual({ n: 0 });
   });
