@@ -221,7 +221,7 @@
 .custom-rule-controls{min-width:0;max-width:100%}
 .custom-rule-controls[hidden],.custom-rule-controls [role=tabpanel][hidden]{display:none}
 .custom-rule-controls .tabrow{width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
-.custom-rule-controls .tabrow [role=tab]{flex:1;min-width:0;height:auto;padding:8px 4px;white-space:normal;overflow-wrap:anywhere;border-radius:12px}
+.custom-rule-controls .tabrow [role=tab]{flex:1;min-width:0;height:auto;padding:2px 4px;white-space:normal;overflow-wrap:anywhere;border-radius:12px}
 .custom-rule-controls [role=tab][data-changed=true]::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:4px;border-radius:50%;background:currentColor;vertical-align:middle}
 .custom-rule-controls [role=tabpanel]{display:grid;gap:8px}
 .custom-rule-controls .row.cu{margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,180px);gap:8px}
