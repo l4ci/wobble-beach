@@ -2,8 +2,8 @@ import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { memoryBoardEntryStore } from './board-entry-store';
 import { memoryMatchStore, type StoredTicket } from './match-store';
-import { EMPTY_BALANCE, memoryLedgerStore } from './ledger';
-import { careerBalance, careerEntriesOf, type CareerBooker } from './career';
+import { memoryLedgerStore, postEntries } from './ledger';
+import { careerEntriesOf, type CareerBooker } from './career';
 import { memoryRatingStore } from './rating';
 import { memoryEndingCounts } from './ending-counts';
 import { memoryLeaderboardStore } from './leaderboard';
@@ -13,7 +13,7 @@ import { memoryAchievementClaimStore } from './achievement-claims';
 import { memoryAchievementProgress, type ProgressCreditor } from './achievement-progress';
 import type { HeldSeats } from './ending-counts';
 import { memoryBracketBook, memoryTournamentStore } from './tournaments';
-import { memoryEconomyCutover, serverWrittenBases } from './economy-cutover';
+import { liveEconomy, memoryEconomyCutover, serverWrittenBases } from './economy-cutover';
 import { profileViews } from './economy-fence';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow, seriesStart, utcDay, type AdminStore, type DeviceDay } from './admin-store';
@@ -30,8 +30,15 @@ interface Row { doc: SyncDoc; seq: number; base?: GrowthBase }
 /** The memory doc store; `admin.linkedDevices` feeds `memoryAuthStore`, since PostgreSQL joins the count in the page query. */
 export type MemoryDocStore = DocStore & { admin: AdminStore & { linkedDevices(accountId:string):number }; referrals: MemoryReferralBook };
 
-/** `ledger`: tests pass their own to fund balances through `post`. `referral`: the invite reward's config and code source (#1703). */
-export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),referral:ReferralDeps={}): MemoryDocStore {
+/** The memory doc store's options, as `PgStoreOptions`: the invite reward's config and code source (#1703), and the economy switch. */
+export interface MemoryStoreOptions {
+  referral?: ReferralDeps;
+  /** The economy switch from MatchConfig, read on every ask; career gold and referral payout also need an open epoch (`liveEconomy`). */
+  economyLive?: boolean;
+}
+
+/** `ledger`: tests pass their own to fund balances through `post`. */
+export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),opts:MemoryStoreOptions={}): MemoryDocStore {
   const deviceCreatedAt=new Map<string,number>();
   const devices = new Map<string, string>(); // secretHash -> deviceId
   const rows = new Map<string, Map<DocKey, Row>>(); // deviceId -> key -> row
@@ -75,10 +82,13 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),r
   const progress=memoryAchievementProgress();
   const creditor:ProgressCreditor={credit:(t,result,at,idle,gaps,held)=>progress.credit(t,result,at,idle,gaps,uncounted(t,held))};
   const brackets=memoryBracketBook();
-  // Career gold (#1725): booked only while the economy is live (switch and open epoch), as the invite reward's payout; the receipt pays an opponent once.
+  // The one economy-live rule (#1822) that career gold and the invite reward's payout ask.
+  const economyOn=():boolean=>liveEconomy(opts.economyLive,()=>ledger.cutover.epoch()!==null);
+  // Career gold (#1725): booked only while the economy is live; the receipt pays an opponent once.
   const career:CareerBooker={book:(accountId,profileId,earned,at)=>{
-    if(referral.economyLive!==true||ledger.cutover.epoch()===null)return;
-    ledger.post(accountId,profileId,(entries,balance)=>{const add=careerEntriesOf(accountId,profileId,earned,entries,at);return add.length?{result:undefined,entries:add,balance:careerBalance(balance??EMPTY_BALANCE,add)}:{result:undefined};});
+    if(!economyOn())return;
+    ledger.post(accountId,profileId,(entries,balance)=>postEntries(undefined,entries,balance,
+      careerEntriesOf(accountId,profileId,earned,entries.filter(e=>e.source==='career'&&e.profileId===profileId).map(e=>e.ticketId),at)));
   }};
   const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests:questCreditor,progress:creditor,career},brackets);
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
@@ -97,11 +107,11 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),r
     deviceState:id=>!rows.has(id)?'unknown':memberships.has(id)?'linked':'guest',
     entriesOf:id=>ledger.post(id,'',entries=>({result:entries})),
     post:ledger.post,
-    epochOpen:()=>ledger.cutover.epoch()!==null,
+    economyLive:economyOn,
     collectionOf:id=>collections.get(id)?.collection,
     boardEntryOf:id=>{for(const [owner,entry]of boardEntries.entries())if(owner===id)return entry;return null;},
     fenced,
-  },referral);
+  },opts.referral);
   // At the settlement's booking time, as PostgreSQL's after-commit step pays (#1820), not at the store clock.
   ledger.onBooked((ids,at)=>{for(const id of ids)referrals.payoutNow(id,at);});
   async function purgeOwned(intent:DeletionIntent):Promise<void> {

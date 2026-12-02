@@ -157,11 +157,18 @@ export function openingOf(collection: AccountCollection, profileId: string, at: 
 }
 
 /**
- * Live: the env is set (`ECONOMY_LIVE=1`) AND an epoch is open. A read fault is not swallowed: the caller fails its request,
- * so the fence of a later task can never fail open on a database error.
+ * The economy-live rule (#1347 T1, #1822): the switch (`ECONOMY_LIVE=1`) AND an open epoch. The epoch is asked only with the switch
+ * on, and a synchronous ask answers synchronously, so the routes (`economyLive`), the career gold and the referral payout of both
+ * adapters ask this one rule.
+ */
+export const liveEconomy = <T extends boolean | Promise<boolean>>(on: boolean | undefined, epochOpen: () => T): T | false => (on === true ? epochOpen() : false);
+
+/**
+ * Live (`liveEconomy`) for a request. A read fault is not swallowed: the caller fails its request, so the fence of a later task can
+ * never fail open on a database error.
  */
 export async function economyLive(deps: { store: { cutover: Pick<EconomyCutoverStore, 'epoch'> }; matches?: { economyLive?: boolean } }): Promise<boolean> {
-  return deps.matches?.economyLive === true && (await deps.store.cutover.epoch()) !== null;
+  return liveEconomy(deps.matches?.economyLive, async () => (await deps.store.cutover.epoch()) !== null);
 }
 
 const iso = (ms: number): string => new Date(ms).toISOString();
