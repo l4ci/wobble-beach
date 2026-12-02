@@ -13,6 +13,8 @@ export interface BoardEntryDeps {
   profiles(): readonly Profile[];
   active(): Profile | null;
   changed(): void;
+  /** The background publish of a profile switch was refused as a locked country change (#1699): the host names the date (a toast). `choose` rejects instead. */
+  countryLocked?(countryChangeAt: number): void;
 }
 export interface BoardEntryService {
   view(): BoardView;
@@ -82,7 +84,7 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
     } catch (e) {
       if (gen !== generation) return;
       // A locked country change keeps the confirmed entry and is not resent: the view shows the date instead (#1699).
-      if (e instanceof BoardCountryLockedError) { locked(e); refused = key; status = 'ready'; }
+      if (e instanceof BoardCountryLockedError) { locked(e); refused = key; status = 'ready'; deps.countryLocked?.(e.countryChangeAt); }
       else if (e instanceof BoardRequestError && e.status === 400) { refused = key; status = 'ready'; } else status = 'error';
     }
     deps.changed();

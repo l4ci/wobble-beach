@@ -26,13 +26,15 @@ function rig(opts: { signedIn?: boolean; scope?: string | null; profiles?: Profi
     return replyOf(200, { ...server });
   }, () => !!st.session);
   let changes = 0;
+  const locks: number[] = [];
   const svc = createBoardEntry({
     api, session: () => st.session, scope: () => st.scope,
     profiles: () => st.profiles, active: () => st.active, changed: () => { changes++; },
+    countryLocked: at => { locks.push(at); },
   });
   svc.connect(st.session);
   const puts = (): SentRequest[] => requests.filter(r => r.method === 'PUT' && r.path === '/account/board-entry');
-  return { svc, st, server, requests, puts, gate, changes: () => changes };
+  return { svc, st, server, requests, puts, gate, locks, changes: () => changes };
 }
 
 describe('board entry service', () => {
@@ -102,12 +104,25 @@ describe('board entry service', () => {
     expect(r.server).toEqual(stored);
     expect(r.svc.view()).toMatchObject({ status: 'ready', countryChangeAt: 5_000 });
   });
+  it('1699 switching the active board profile to another country while locked announces the date once', async () => {
+    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
+    const r = rig({ stored: { ...stored }, profiles: [profile('p1', 'Ada'), profile('p2', 'Bo', 'FR')], lock: 5_000 });
+    await r.svc.sync();
+    expect(r.locks).toEqual([]);
+    r.st.active = r.st.profiles[1]!;
+    await r.svc.sync(); await r.svc.sync();
+    expect(r.puts()).toHaveLength(1);
+    expect(r.locks).toEqual([5_000]);
+    expect(r.server).toEqual(stored);
+  });
   it('1699 choosing a board profile of another country while locked sends one request and rejects with the date', async () => {
     const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
     const r = rig({ stored: { ...stored }, profiles: [profile('p1', 'Ada'), profile('p2', 'Bo', 'FR')], lock: 5_000 });
     await r.svc.sync();
     await expect(r.svc.choose('p2')).rejects.toMatchObject({ countryChangeAt: 5_000 });
     expect(r.puts()).toHaveLength(1);
+    // The rejection carries the date to the screen's toast; the sync announcement does not fire a second one.
+    expect(r.locks).toEqual([]);
     expect(r.server).toEqual(stored);
     expect(r.svc.view()).toMatchObject({ status: 'ready', saving: false, countryChangeAt: 5_000 });
   });

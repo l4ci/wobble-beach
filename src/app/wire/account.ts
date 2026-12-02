@@ -20,6 +20,7 @@ import { localStorageKv } from '../../storage/local-storage-repository';
 import { KEYS } from '../../storage/keys';
 import { createReferralIntake, createReferrals, takeReferralLink, type ReferralIntake, type Referrals } from '../../net/referral';
 import { toast } from '../../ui/components/toast';
+import { referralDate } from '../../ui/screens/referral';
 import { referralRewardToast } from '../../ui/screens/referral';
 import { visibleFeatures } from '../../profile/features';
 import { createReferralUi, type ReferralUiService } from '../referral-ui';
@@ -108,6 +109,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     api, session: () => identity.view.session,
     scope: () => accountCloud?.view.scope ?? null, profiles: () => S.profiles, active: () => S.profile,
     changed: () => h.profileScreens.profileScreen.renderBoard(),
+    countryLocked: at => toast(t('screens.profile.countryLocked', { date: referralDate(at) })),
   });
   h.core.boardHook.run = () => { void board.sync(); };
   const leaderboard = createLeaderboard({
