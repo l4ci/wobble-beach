@@ -4,6 +4,7 @@ import type { UiContext } from '../../../src/ui/context';
 import type { QuestState } from '../../../src/config/quests';
 import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
+import { CAREER_LENGTH } from '../../../src/data/career';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
@@ -181,5 +182,45 @@ describe('1406 achievement claims on the home entry', () => {
     (m.ctx.query.features as { progression: boolean }).progression = false;
     m.handle.render();
     expect(badge.hidden).toBe(true);
+  });
+});
+
+describe('1839 Career in the quick play row', () => {
+  /** Career last played; the click starts the next opponent or, with none startable, opens the career screen. */
+  function career(profile: object | null, careerStep: number) {
+    const m = mount(profile, undefined, true);
+    const start = vi.fn(), open = vi.fn();
+    Object.assign(m.ctx, { career: { start, open } });
+    Object.assign(m.ctx.query.features, { career: true });
+    Object.assign(m.ctx.session, { lastPlayedMode: 'career', playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 1 } });
+    m.ctx.session.stats.p!.careerStep = careerStep;
+    m.handle.render();
+    const button = m.d.get('quick-last');
+    expect(button.dataset).toMatchObject({ quick: 'career' });
+    button.fire('click');
+    return { start, open };
+  }
+  it('starts the next career opponent, the one the Career card names', () => {
+    const { start, open } = career({ id: 'p', inventory: [] }, 0);
+    expect(start).toHaveBeenCalledExactlyOnceWith('sunny');
+    expect(open).not.toHaveBeenCalled();
+  });
+  it('opens the career screen without a profile', () => {
+    const { start, open } = career(null, 0);
+    expect(open).toHaveBeenCalledOnce();
+    expect(start).not.toHaveBeenCalled();
+  });
+  it('opens the career screen once the ladder is done', () => {
+    const { start, open } = career({ id: 'p', inventory: [] }, CAREER_LENGTH);
+    expect(open).toHaveBeenCalledOnce();
+    expect(start).not.toHaveBeenCalled();
+  });
+  it('does not offer Career in Purist, where the career screen cannot open', () => {
+    const m = mount(undefined, undefined, true);
+    Object.assign(m.ctx, { career: { start: vi.fn(), open: vi.fn() } });
+    Object.assign(m.ctx.query.features, { career: false });
+    Object.assign(m.ctx.session, { lastPlayedMode: 'career', playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 4 } });
+    m.handle.render();
+    expect([m.d.get('quick-last').dataset, m.d.get('quick-most').dataset]).toMatchObject([{ quick: 'bot' }, { quick: 'online' }]);
   });
 });
