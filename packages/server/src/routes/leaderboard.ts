@@ -28,6 +28,9 @@ export function leaderboardRoutes(app: FastifyInstance, deps: AppDeps, deviceOf:
     reply.header('Cache-Control', 'no-store');
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
     const read = await board.read(proof, device);
-    return { top: read.top.map(row), me: mine(read.me), asOf: read.asOf, activeDays: read.activeDays };
+    return {
+      top: read.top.map(row), me: mine(read.me), asOf: read.asOf, activeDays: read.activeDays,
+      regional: read.regional.map(b => ({ scope: b.scope, region: b.region, top: b.top.map(row), me: mine(b.me) })),
+    };
   });
 }

@@ -1,7 +1,10 @@
 import type { LeaderboardFrom } from '../context';
 import type { BoardUi } from '../contracts/board';
-import type { LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardRow } from '@wobble/shared/protocol';
+import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
+import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
+import { tabRow, type TabSpec } from '../components/tab-row';
+import type { BoardContinent } from '@wobble/shared/protocol';
+import { countryName } from '../../data/countries';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { closeButton } from '../components/close-button';
 import { flagOf } from '../components/slot';
@@ -14,7 +17,9 @@ import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 
 const HTML = `<div id="m-leaderboard" class="cv" hidden>
+  <div id="lb-scopes" hidden></div>
   <div id="lb-body"></div>
+  <div class="row tipped" id="lb-rulesrow" hidden><span class="rl" id="l-lb-rules" data-i18n="screens.leaderboard.rules"></span><span id="lb-rules-help"></span></div>
   <div class="row tipped" id="lb-hiddenrow" hidden><span class="rl" id="l-lb-hidden" data-i18n="screens.profile.boardHidden"></span><span id="lb-hidden-help"></span><span class="swhost" id="lb-hidden"></span></div>
   ${closeButton('lb-back', 'screens.common.close')}
 </div>`;
@@ -43,21 +48,29 @@ export function leaderboardMe(me: LeaderboardMe, activeDays: number): string {
   }
 }
 
-/** The leaderboard's help tip: the hide rule, then the activity rule with the window the server reports (#1699). */
-export function leaderboardHelp(activeDays: number | null): string {
-  const hide = t('screens.profile.boardHiddenHint');
-  return activeDays === null ? hide : `${hide} ${t('screens.leaderboard.activeHint', { days: activeDays })}`;
+/** The rules tip (#1699): who is listed, with the window the server reports, and when the regional boards appear. */
+export function leaderboardHelp(activeDays: number): string {
+  return `${t('screens.leaderboard.activeHint', { days: activeDays })} ${t('screens.leaderboard.regionHint')}`;
+}
+
+/** The scope tabs for a reply (#1699): none without a regional board, else Global and each regional board the reply carries. */
+export function leaderboardScopeTabs(reply: LeaderboardReply | null): TabSpec[] {
+  if (!reply || reply.regional.length === 0) return [];
+  const tab = (id: LeaderboardScope, label: string): TabSpec => ({ id, label, controls: 'lb-body', elId: `lb-scope-${id}` });
+  return [tab('global', t('screens.leaderboard.scopeGlobal')), ...reply.regional.map(b =>
+    tab(b.scope, b.scope === 'continent' ? t(`screens.leaderboard.continent.${b.region as BoardContinent}`) : countryName(b.region)))];
 }
 
 /** The per-state body of the leaderboard screen: status line (signin, loading, error with Retry, empty), list and own line. */
-export function leaderboardBody(view: LeaderboardView): string {
+export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope = 'global'): string {
   const status = (text: string) => `<p class="lb-status" role="status" aria-live="polite">${esc(text)}</p>`;
   if (view.status === 'off' || view.status === 'signin') return status(t('screens.leaderboard.signin'));
   const head = view.status === 'loading' ? status(t('screens.leaderboard.loading'))
     : view.status === 'error' ? status(t('screens.leaderboard.error')) + `<button class="btn" id="lb-retry" type="button">${esc(t('screens.leaderboard.retry'))}</button>`
     : '';
-  const reply = view.reply;
-  if (!reply) return head;
+  if (!view.reply) return head;
+  // The selected board; Global when the reply does not carry it (#1699 AC-10).
+  const reply = { ...view.reply, ...view.reply.regional.find(b => b.scope === scope) };
   if (reply.top.length === 0) return head + status(t('screens.leaderboard.empty')) + leaderboardMe(reply.me, reply.activeDays);
   const outside = reply.me.state === 'listed' && !reply.top.some(r => r.you)
     ? `<li class="lb-gap" aria-hidden="true">⋯</li>${leaderboardRow({ ...reply.me.row, you: true })}` : '';
@@ -80,9 +93,11 @@ export type LeaderboardHandle = ScreenHandle & {
 /** `back` receives the opener, so Back returns where the player came from. */
 export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back: (from: LeaderboardFrom) => void): LeaderboardHandle {
   const el = insertCard(root, LEADERBOARD_DEF.id, HTML);
-  const help = mountHelpTip($('lb-hidden-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
+  mountHelpTip($('lb-hidden-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
+  // The rules tip sits in its own row, so a player without a board entry (no Hide-me row) reads it too (#1699 AC-9).
+  const rules = mountHelpTip($('lb-rules-help'), { label: 'screens.leaderboard.rules', text: 'screens.leaderboard.activeHint' });
   // The panel text carries the activity window, so `render` writes it: `data-i18n` would put the bare hint back.
-  help.removeAttribute('data-i18n');
+  rules.removeAttribute('data-i18n');
   let opener: LeaderboardFrom = 'direct';
   const refresh = (): void => { void ctx.leaderboard?.refresh(); };
   let shown: string | null = null, shownHide: string | null = null;
@@ -90,12 +105,24 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     applyI18n(el);
     if (!el.hidden) $('m-title').textContent = t('screens.title.leaderboard');
     const view = ctx.leaderboard?.view() ?? { status: 'off', reply: null };
-    const body = $('lb-body'), html = leaderboardBody(view);
+    const scope = ctx.leaderboard?.scope() ?? 'global';
+    renderScopes(view, scope);
+    const body = $('lb-body'), html = leaderboardBody(view, scope);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
     if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector('#lb-retry')?.addEventListener('click', refresh); }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
-    help.textContent = leaderboardHelp(view.reply?.activeDays ?? null);
+    const signedIn = view.status !== 'off' && view.status !== 'signin';
+    $('lb-rulesrow').hidden = !signedIn || !view.reply;
+    if (view.reply) rules.textContent = leaderboardHelp(view.reply.activeDays);
     renderHide(view);
+  }
+  /** The scope tabs (#1699): only while the reply carries a regional board; the service keeps the selection. */
+  function renderScopes(view: LeaderboardView, scope: LeaderboardScope): void {
+    const row = $('lb-scopes'), tabs = view.status === 'off' || view.status === 'signin' ? [] : leaderboardScopeTabs(view.reply);
+    row.hidden = tabs.length === 0;
+    if (tabs.length === 0) return;
+    row.setAttribute('aria-label', t('screens.leaderboard.scopes'));
+    tabRow(row, tabs, scope, id => { ctx.leaderboard?.select(id as LeaderboardScope); render(); });
   }
   /** "Hide me": only for a signed-in account whose board entry is in place. */
   function renderHide(view: LeaderboardView): void {

@@ -7,7 +7,7 @@ import { t } from '../../../src/i18n';
 
 const p = { id: 'p1', name: 'Malik <b>', country: 'DE', color: 'Orange' } as Profile;
 const rankText = (rank: number): string => t('screens.profile.rank', { rank });
-const view = (me: LeaderboardMe, status: LeaderboardView['status'] = 'ready'): LeaderboardView => ({ status, reply: { top: [], me, asOf: 1, activeDays: 30 } });
+const view = (me: LeaderboardMe, status: LeaderboardView['status'] = 'ready'): LeaderboardView => ({ status, reply: { top: [], me, asOf: 1, activeDays: 30, regional: [] } });
 const listed = (rank: number): LeaderboardMe => ({ state: 'listed', row: { rank, name: 'Malik', country: 'DE', rating: 1500, games: 20, provisional: false, you: true } });
 
 describe('profileHeader (#73 AC-2)', () => {
@@ -77,10 +77,12 @@ describe('profile header of an inactive player (#1699 AC-11)', () => {
     expect(profileRank(view(idle), 'p1', 'p1')).toEqual({ idleDays: 30 });
     expect(profileRank(view(idle), 'p2', 'p1')).toBeNull();
   });
-  it('says no rank, why and how to return, on the button that opens the leaderboard', () => {
+  it('shows a short "no rank" label that fits the narrow column; the reason and how to return are its title and the board\'s own line', () => {
     const html = profileHeader(p, 1240, { idleDays: 30 });
     expect(html).toMatch(/<button type="button" id="pf-rank" class="pf-rank"[^>]*>/);
-    expect(html).toContain(t('screens.leaderboard.meInactive', { days: 30 }));
-    expect(html).toContain('Kein Rang');
+    const label = html.match(/<button[^>]*id="pf-rank"[^>]*>([^<]*)<\/button>/)?.[1];
+    expect(label).toBe(t('screens.profile.rankInactive'));
+    expect(label!.length).toBeLessThanOrEqual(24);
+    expect(html).toContain(`title="${t('screens.leaderboard.meInactive', { days: 30 })}"`);
   });
 });

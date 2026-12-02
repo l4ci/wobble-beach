@@ -16,7 +16,7 @@ type Reply = { status: number; body?: unknown } | 'throw';
 function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; replies?: Reply[] } = {}) {
   const st = { session: opts.signedIn === false ? null : session, device: opts.device === undefined ? 'device' : opts.device, pageHidden: false };
   const visibility: Array<() => void> = [];
-  const replies = opts.replies ?? [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000, activeDays: 30 } }];
+  const replies = opts.replies ?? [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000, activeDays: 30, regional: [] } }];
   const { api, requests } = memoryAccount(() => {
     const r = replies[Math.min(requests.length - 1, replies.length - 1)];
     return r === 'throw' ? replyOf(0) : replyOf(r.status, r.body ?? {});
@@ -74,27 +74,27 @@ describe('leaderboard service (#1334)', () => {
   });
   it('listed outside the top (rank 140)', async () => {
     const me = row(140, 'Zed', { you: true });
-    const r = rig({ replies: ok({ top, me: { state: 'listed', row: me }, asOf: 1, activeDays: 30 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'listed', row: me }, asOf: 1, activeDays: 30, regional: [] }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'listed', row: { rank: 140 } } } });
   });
   it('hidden', async () => {
-    const r = rig({ replies: ok({ top, me: { state: 'hidden', rating: 1234, games: 12, provisional: false }, asOf: 1, activeDays: 30 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'hidden', rating: 1234, games: 12, provisional: false }, asOf: 1, activeDays: 30, regional: [] }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'hidden', rating: 1234 } } });
   });
   it('no-entry', async () => {
-    const r = rig({ replies: ok({ top, me: { state: 'no-entry', rating: 1100, games: 3, provisional: true }, asOf: 1, activeDays: 30 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'no-entry', rating: 1100, games: 3, provisional: true }, asOf: 1, activeDays: 30, regional: [] }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'no-entry', rating: 1100 } } });
   });
   it('unrated', async () => {
-    const r = rig({ replies: ok({ top, me: { state: 'unrated' }, asOf: 1, activeDays: 30 }) });
+    const r = rig({ replies: ok({ top, me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { me: { state: 'unrated' } } });
   });
   it('empty board', async () => {
-    const r = rig({ replies: ok({ top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30 }) });
+    const r = rig({ replies: ok({ top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] }) });
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { top: [] } });
   });
@@ -124,7 +124,7 @@ describe('leaderboard service (#1334)', () => {
     expect(r.svc.view().status).toBe('error');
   });
   // Each malformed reply breaks exactly one part; the rest is a valid reply.
-  const valid = { top, me: { state: 'listed', row: top[1] }, asOf: 1000, activeDays: 30 };
+  const valid = { top, me: { state: 'listed', row: top[1] }, asOf: 1000, activeDays: 30, regional: [] };
   const { rating: _rating, ...rowWithoutRating } = top[0];
   const { asOf: _asOf, ...withoutAsOf } = valid;
   it.each([
@@ -149,7 +149,7 @@ describe('leaderboard service (#1334)', () => {
   });
   it('accepts tied ranks and keeps them as the server sent them', async () => {
     const tied = [row(1, 'Ada'), row(2, 'Bo'), row(2, 'Cy'), row(4, 'Di')];
-    const r = rig({ replies: ok({ top: tied, me: { state: 'unrated' }, asOf: 1, activeDays: 30 }) });
+    const r = rig({ replies: ok({ top: tied, me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] }) });
     await r.svc.refresh();
     expect(r.svc.view().status).toBe('ready');
     expect(r.svc.view().reply?.top.map(x => x.rank)).toEqual([1, 2, 2, 4]);
@@ -170,7 +170,7 @@ describe('leaderboard service (#1334)', () => {
 });
 
 describe('leaderboard background reload (#1414)', () => {
-  const board = (name: string): LeaderboardReply => ({ top: [row(1, name)], me: { state: 'unrated' }, asOf: 1000, activeDays: 30 });
+  const board = (name: string): LeaderboardReply => ({ top: [row(1, name)], me: { state: 'unrated' }, asOf: 1000, activeDays: 30, regional: [] });
   it('keeps the shown board while a background reload is in flight, then shows the new one (AC-1)', async () => {
     const r = rig({ replies: [...ok(board('Ada')), ...ok(board('Bo'))] });
     await r.svc.refresh();
@@ -295,5 +295,45 @@ describe('leaderboard reload of the open screen (#1414, #1438)', () => {
     await r.tick(3 * LEADERBOARD_RELOAD_MS);
     expect(r.reads()).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('1699 S2 regional board selection', () => {
+  const region = (scope: 'continent' | 'country', name: string) =>
+    ({ scope, region: scope === 'continent' ? 'EU' : 'DE', top: [row(1, name)], me: { state: 'unrated' as const } });
+  const withBoards = (...regional: ReturnType<typeof region>[]): LeaderboardReply => ({ top, me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional });
+
+  it('starts on Global and selects a regional board the reply carries', async () => {
+    const r = rig({ replies: ok(withBoards(region('continent', 'Eu'), region('country', 'De'))) });
+    await r.svc.refresh();
+    expect(r.svc.scope()).toBe('global');
+    const before = r.changes();
+    r.svc.select('country');
+    expect(r.svc.scope()).toBe('country');
+    expect(r.changes()).toBe(before + 1);
+    r.svc.select('continent');
+    expect(r.svc.scope()).toBe('continent');
+  });
+
+  it('AC-10 a selected board missing from the next reply shows Global without an error, and stays Global when it returns', async () => {
+    const r = rig({ replies: [...ok(withBoards(region('continent', 'Eu'), region('country', 'De'))), ...ok(withBoards(region('continent', 'Eu'))), ...ok(withBoards(region('continent', 'Eu'), region('country', 'De')))] });
+    await r.svc.refresh();
+    r.svc.select('country');
+    await r.svc.refresh({ background: true });
+    expect(r.svc.view().status).toBe('ready');
+    expect(r.svc.scope()).toBe('global');
+    await r.svc.refresh({ background: true });
+    expect(r.svc.scope()).toBe('global');
+  });
+
+  it('selects Global for a scope the reply does not carry, and resets to Global on an identity change', async () => {
+    const r = rig({ replies: ok(withBoards(region('continent', 'Eu'))) });
+    await r.svc.refresh();
+    r.svc.select('country');
+    expect(r.svc.scope()).toBe('global');
+    r.svc.select('continent');
+    r.svc.connect(session);
+    await r.svc.refresh();
+    expect(r.svc.scope()).toBe('global');
   });
 });

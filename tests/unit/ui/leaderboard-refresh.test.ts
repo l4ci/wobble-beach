@@ -31,7 +31,7 @@ function screen(board?: LeaderboardPorts['board']) {
   const open = vi.fn((_state: () => LeaderboardScreenState) => {}), svcClose = vi.fn(), left = vi.fn();
   const ctx = {
     router: { show: (id: string) => { dom.get(id).hidden = false; } },
-    leaderboard: { view: () => ({ status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30 } }), refresh, open, close: svcClose },
+    leaderboard: { view: () => ({ status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] } }), refresh, open, close: svcClose, scope: () => 'global', select: () => {} },
     ...(board ? { board } : {}),
   } as unknown as LeaderboardPorts;
   const handle = mountLeaderboard(dom.root, ctx, left);
@@ -52,6 +52,12 @@ describe('leaderboard screen and its reload (#1414, #1438)', () => {
     expect(state()).toBe('covered');
     s.close();
     expect(state()).toBe('closed');
+  });
+  it('#1699 the rules tip shows for a signed-in player without a board entry, the Hide-me row does not', () => {
+    const s = screen();
+    s.handle.show();
+    expect(s.get('lb-rulesrow').hidden).toBe(false);
+    expect(s.get('lb-hiddenrow').hidden).toBe(true);
   });
   it('Back closes the reload through the service before it leaves (AC-3)', () => {
     const s = screen();

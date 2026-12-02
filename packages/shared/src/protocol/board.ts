@@ -2,6 +2,16 @@ import { bool, nullable, obj, str, type Check } from './check';
 
 /** Country codes of the public board, equal to the client's `COUNTRY_CODES` (same order; `XX` = no flag). A unit test guards the parity. */
 export const BOARD_COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
+/** Continents of the regional boards (#1699). */
+export type BoardContinent = 'EU' | 'NA' | 'SA' | 'AS' | 'OC' | 'AF';
+export const BOARD_CONTINENTS: readonly BoardContinent[] = ['EU', 'NA', 'SA', 'AS', 'OC', 'AF'];
+/** The continent board of each board country (#1699); `XX` (no flag) has none. A unit test holds the keys equal to `BOARD_COUNTRIES`. */
+export const BOARD_CONTINENT: Readonly<Record<string, BoardContinent | null>> = {
+  DE: 'EU', AT: 'EU', CH: 'EU', NL: 'EU', BE: 'EU', FR: 'EU', IT: 'EU', ES: 'EU', PT: 'EU', GB: 'EU', IE: 'EU', DK: 'EU', SE: 'EU', NO: 'EU',
+  FI: 'EU', PL: 'EU', CZ: 'EU', HU: 'EU', GR: 'EU', TR: 'EU', UA: 'EU',
+  US: 'NA', CA: 'NA', MX: 'NA', BR: 'SA', AR: 'SA', JP: 'AS', KR: 'AS', CN: 'AS', IN: 'AS', AU: 'OC', NZ: 'OC', ZA: 'AF',
+  XX: null,
+};
 /** Longest board name in UTF-16 code units, after trim and NFC. */
 export const BOARD_NAME_MAX = 18;
 
