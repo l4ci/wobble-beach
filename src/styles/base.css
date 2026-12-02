@@ -10,7 +10,7 @@
   #menubtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   #menubtn.hidden{display:none}
   /* ===== Menü-Theme: frei über der Szene, Jelly-Look ===== */
-  :root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb066;--o:#2f8cff;--o-fill:#2775d6;--sun:#ffd21f;--ok-fill:#35c780;--gold-text:#795000}
+  :root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb066;--p-text:var(--p);--o:#2f8cff;--o-fill:#2775d6;--sun:#ffd21f;--ok-fill:#35c780;--gold-text:#795000}
   /* Surface and control tokens (#1111), with the values the rules used before.
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
   :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:2rem;--ctl-gap:.5rem;--ctl-font:.9375rem;--ctl-pad:1rem}

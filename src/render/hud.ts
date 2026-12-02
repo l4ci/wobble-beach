@@ -11,6 +11,7 @@ import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
 import { drawFittedLabel, fittedLabelHeight, inkText, uiK } from './text';
+import { playerTextColor } from '../data/colors';
 import { hudMetrics, type HudMetrics, type HudSize } from './hud-layout';
 import type { View } from './view';
 import { drawBall } from './ball';
@@ -111,7 +112,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
       const f = scoreFx.t / 22;
       ctx.translate(cols[i] + (rng.next() - 0.5) * 6 * f, m.pulseY + (rng.next() - 0.5) * 6 * f); ctx.scale(1 + 0.45 * f, 1 + 0.45 * f); ctx.translate(-cols[i], -m.pulseY);
     }
-    inkText(ctx, String(result.score[i]), cols[i], 0, scoreFx && scoreFx.idx === i ? blobs[i].color : '#fff');
+    inkText(ctx, String(result.score[i]), cols[i], 0, scoreFx && scoreFx.idx === i ? playerTextColor(blobs[i].color) : '#fff');
     ctx.restore();
   }
   // 1/2 only help when both players look alike (#339); different colors read from the fill alone.
@@ -124,7 +125,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   let labelH = m.lineH;
   const badges = rules.sets > 1 && sameColor(result.blobs[0].color, result.blobs[1].color);
   for (let i = 0; i < 2; i++) {
-    ctx.fillStyle = blobs[i].color;
+    ctx.fillStyle = playerTextColor(blobs[i].color);
     if (badges) drawParticipantBadge(ctx, i, cols[i] + (i === 0 ? -64 : 64), m.nameY);
     // A mark still decoding holds its whole label back, but keeps its room: no frame draws a name without its mark (#1460).
     const mark = labelMark(labels[i].mark), text = labels[i].text;
@@ -191,7 +192,7 @@ function drawRuleLine(ctx: CanvasRenderingContext2D, rules: HudRules, match: Mat
   for (const i of [0, 1] as const) {
     const lost = Math.round((1 - catchUpFactor(match.score, i)) * 100);
     // Outside the clock's room: centred a little beyond the name column.
-    if (lost) inkText(ctx, t('hud.catchup', { n: lost }), cols[i]! * 1.2, y, match.blobs[i].color);
+    if (lost) inkText(ctx, t('hud.catchup', { n: lost }), cols[i]! * 1.2, y, playerTextColor(match.blobs[i].color));
   }
 }
 /** World units of `view` onto the canvas bitmap (CSS px times DPR). */
@@ -255,7 +256,7 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
   const m = ctx.measureText(lines[0]), yOff = ((m.actualBoundingBoxAscent || 46) - (m.actualBoundingBoxDescent || 0)) / 2 - (lines.length - 1) * LH / 2; // optische Mitte
   lines.forEach((ln, i) => {
     const y = yOff + i * LH;
-    inkText(ctx, ln, 0, y, z.name !== undefined && ln !== z.name ? '#fff' : z.color);
+    inkText(ctx, ln, 0, y, z.name !== undefined && ln !== z.name ? '#fff' : playerTextColor(z.color));
   });
   ctx.restore();
 }
@@ -284,7 +285,7 @@ function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomF
   ctx.scale(fit, fit); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   let y = -height / 2;
   font(nameSize);
-  for (const line of names) { inkText(ctx, line, 0, y, z.color); y += nameSize + 6; }
+  for (const line of names) { inkText(ctx, line, 0, y, playerTextColor(z.color)); y += nameSize + 6; }
   font(resultSize); inkText(ctx, result, 0, y + 6, '#fff');
 }
 
