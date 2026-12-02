@@ -3,11 +3,12 @@ import type { LockableSaveRepository, SaveResult } from '../storage/repository';
 import { defaultSettings } from '../storage/settings-codec';
 import type { Session } from '../game/state';
 import { onlineView } from '../game/online-match';
+import { botEvent } from '../game/weekly-event';
 import { recordPlay } from '../profile/play-history';
 
 /** Match-start callbacks already exclude refused starts and resumes. Weekly rules have distinct local/online captures. */
 export function recordStartedPlay(session: Session, save: (mode: PlayHistoryMode) => void): void {
-  const event = session.mode === 'online' ? onlineView(session).playlist : session.mode === 'bot' ? session.weeklyEvent : null;
+  const event = session.mode === 'online' ? onlineView(session).playlist : botEvent(session);
   const mode = event ? 'event' : session.mode;
   recordPlay(session, mode);
   save(mode);

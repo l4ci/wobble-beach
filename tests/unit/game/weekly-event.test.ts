@@ -3,7 +3,8 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { gameOver, matchConfig, newGame, onMatchRestarted, ruleInputs, toMainMenu } from '../../../src/game/session';
-import { clearWeeklyEvent, selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { botEvent, selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { clearMatchVariant } from '../../../src/game/match-variant';
 import { seededRng } from '../../../src/sim/rng';
 import { stepMatch } from '../../../src/sim/match';
 import { checksumMatch } from '../../../src/sim/checksum';
@@ -23,7 +24,7 @@ function setup() {
 it('uses captured weekly event rules in bot mode without changing saved Custom settings', () => {
   const { app } = setup(), session = app.session;
   const event = events[0];
-  Object.assign(session, { weeklyEvent: event });
+  session.matchVariant = { kind: 'event', event, level: 2 };
   expect(ruleInputs(session)).toEqual({ mode: 'bot', custom: event.rules, turbo: false, setsMode: 1 });
 });
 
@@ -31,13 +32,13 @@ describe('weekly bot event lifecycle', () => {
   it('starts without an event and captures canonical immutable rules at every difficulty', () => {
     for (const level of [0, 1, 2]) {
       const { app } = setup(), session = app.session, original = session.custom;
-      expect(session.weeklyEvent).toBeNull();
+      expect(botEvent(session)).toBeNull();
       const event = events[0];
       // Metadata/rules supplied by a caller cannot replace the scheduled preset.
       selectWeeklyEvent(session, { ...event, startsAt: 0, rules: { ...event.rules, ball: 1 } }, level);
-      expect(session.weeklyEvent).toEqual(event);
-      expect(Object.isFrozen(session.weeklyEvent)).toBe(true);
-      expect(Object.isFrozen(session.weeklyEvent?.rules)).toBe(true);
+      expect(botEvent(session)).toEqual(event);
+      expect(Object.isFrozen(botEvent(session))).toBe(true);
+      expect(Object.isFrozen(botEvent(session)?.rules)).toBe(true);
       expect(matchConfig(app).level).toBe(level);
       expect(session.mode).toBe('bot'); expect(session.level).toBe(1);
       expect(session.custom).toBe(original);
@@ -58,7 +59,7 @@ describe('weekly bot event lifecycle', () => {
     newGame(app, deps);
     expect(matchConfig(app).level).toBe(1);
     session.level = 2;
-    clearWeeklyEvent(session);
+    clearMatchVariant(session);
     expect(matchConfig(app).level).toBe(2);
     expect(session.level).toBe(2);
   });
@@ -67,12 +68,12 @@ describe('weekly bot event lifecycle', () => {
     const { app } = setup(), session = app.session;
     for (const level of [-1, 3, 0.5, NaN, Infinity]) {
       expect(() => selectWeeklyEvent(session, events[0], level)).toThrow(RangeError);
-      expect(session.weeklyEvent).toBeNull();
+      expect(botEvent(session)).toBeNull();
     }
     const invalid = { ...events[0] };
     Object.assign(invalid, { eventId: 'unknown' });
     expect(() => selectWeeklyEvent(session, invalid, 1)).toThrow('Invalid weekly event identity');
-    expect(session.weeklyEvent).toBeNull();
+    expect(botEvent(session)).toBeNull();
   });
 
   it('keeps online precedence and ignores a captured bot event in other modes', () => {
@@ -91,14 +92,14 @@ describe('weekly bot event lifecycle', () => {
     const { app, rng } = setup(), session = app.session;
     const original = structuredClone(session.custom);
     selectWeeklyEvent(session, events[0], 1);
-    clearWeeklyEvent(session);
-    expect(session.weeklyEvent).toBeNull();
+    clearMatchVariant(session);
+    expect(botEvent(session)).toBeNull();
     expect(ruleInputs(session)).toEqual({ mode: 'bot', custom: original, turbo: true, setsMode: 5 });
     selectWeeklyEvent(session, events[0], 1);
     newGame(app, { rng, profileOf: () => null });
     const openMenu = vi.fn();
     toMainMenu(app, { rng, openMenu });
-    expect(session.weeklyEvent).toBeNull();
+    expect(botEvent(session)).toBeNull();
     expect(session.custom).toEqual(original);
     expect([session.turbo, session.setsMode]).toEqual([true, 5]);
     expect(session.match.phase).toBe('menu'); expect(openMenu).toHaveBeenCalledWith('start');
@@ -117,7 +118,7 @@ describe('weekly bot event lifecycle', () => {
     expect(recordProfileGame).toHaveBeenCalledExactlyOnceWith(0, session.match.stats);
     expect(saveStreak).toHaveBeenCalledExactlyOnceWith(2, { cur: 2, best: 2 });
     expect(session.streaks[0]).toEqual({ cur: 7, best: 8 });
-    expect(session.mode).toBe('bot'); expect(session.weeklyEvent).toEqual(events[0]);
+    expect(session.mode).toBe('bot'); expect(botEvent(session)).toEqual(events[0]);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { EventPlaylist, MatchDeclared, MatchJoinRequest, MatchStoredRules, MatchTicket, MatchTicketRequest, TournamentBracket, TournamentBracketRequest } from '@wobble/shared/protocol';
 import { samePlayRules, type RuleInputs } from '../config/rules';
+import { CLASSIC_PAIR } from '../config/bot-personality';
 import { personalityField, samePersonality, type PersonalityPair } from '../game/match-rules';
 import type { TicketMode } from '../game/session';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
@@ -48,7 +49,7 @@ export function ticketRequest(ask: TicketAsk): MatchTicketRequest {
   const event = ask.event ? { event: { kind: ask.event.kind, catalogVersion: ask.event.catalogVersion, weekId: ask.event.weekId, eventId: ask.event.eventId } } : {};
   if (ask.mode === 'online') return { version: CANONICAL_VERSION, declared: ask.declared, mode: 'online', rules, ...event };
   // #1724: the concrete bot pair the match plays; Classic on both sides is left out (the server reads absent as Classic).
-  const base = { version: CANONICAL_VERSION, declared: ask.declared, mode: ask.mode, rules, level: ask.level, initialFrame: ask.initialFrame, ...personalityField(ask.personality ?? ['classic', 'classic']), ...event };
+  const base = { version: CANONICAL_VERSION, declared: ask.declared, mode: ask.mode, rules, level: ask.level, initialFrame: ask.initialFrame, ...personalityField(ask.personality ?? CLASSIC_PAIR), ...event };
   if (ask.mode === 'bot') return { ...base, ...(ask.profiles[0] === null ? {} : { profileId: ask.profiles[0], ...(ask.career ? { career: ask.career } : {}) }) };
   return { ...base, profiles: ask.profiles, ...(ask.declared1 ? { declared1: ask.declared1 } : {}), ...(ask.mode === 'tournament' && ask.bracketId ? { bracketId: ask.bracketId } : {}) };
 }
