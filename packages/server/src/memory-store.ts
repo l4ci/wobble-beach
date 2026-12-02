@@ -93,6 +93,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),r
     epochOpen:()=>ledger.cutover.epoch()!==null,
     collectionOf:id=>collections.get(id)?.collection,
     boardEntryOf:id=>{for(const [owner,entry]of boardEntries.entries())if(owner===id)return entry;return null;},
+    fenced,
   },referral);
   ledger.onBooked(ids=>{for(const id of ids)referrals.payoutNow(id,now());});
   async function purgeOwned(intent:DeletionIntent):Promise<void> {

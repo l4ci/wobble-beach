@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
+import { liveAccount } from './pg-read-fence';
 import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig, type MatchConfig } from './config';
 import { lockBalances } from './pg-quest-ledger';
 import { withAccountRowsTransaction } from './pg-account-transaction';
@@ -75,6 +76,20 @@ export function pgReferralStore(pool: pg.Pool, config: ReferralConfig = DEFAULT_
     },
     async ownerOf(code) {
       return (await pool.query<{ account_id: string | null }>('SELECT account_id FROM referral_codes WHERE code=$1', [code])).rows[0]?.account_id ?? null;
+    },
+    async invitation(code, deviceId, at) {
+      // One read: the code's owner and board name (the leaderboard's rule: none when hidden or the deletion is pending), and the asking device's link and pending code (no row for an unknown device).
+      // A retired code keeps its row without an account: it reads as unknown.
+      const row = (await pool.query<{ name: string | null; linked: boolean | null; referral_at: string | null }>(
+        `SELECT b.name, d.account_id IS NOT NULL AS linked, d.referral_at
+           FROM referral_codes c
+           LEFT JOIN board_entries b ON b.account_id = c.account_id AND NOT b.hidden AND ${liveAccount('c.account_id')}
+           LEFT JOIN devices d ON d.id = $2
+          WHERE c.code=$1 AND c.account_id IS NOT NULL`, [code, deviceId])).rows[0];
+      if (!row) return null;
+      if (row.linked === true) return 'not-a-guest';
+      if (row.referral_at !== null && at < Number(row.referral_at) + ttlMs) return 'kept';
+      return { name: row.name, gold: config.gold };
     },
     setPending(deviceId, code, at) {
       return withAccountRowsTransaction(pool, async (client): Promise<PendingResult> => {

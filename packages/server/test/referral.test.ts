@@ -11,6 +11,7 @@ import type { HeldSeats } from '../src/ending-counts';
 import { profileBody } from './quest-fixtures';
 import { reconcileProfile } from '../src/economy-reconcile';
 import { lateLabelOf } from '../src/economy-cutover';
+import { DeletionPendingError } from '../src/deletion-store';
 
 // Invite friends (#1703) on the memory stores: binding at the first device link, the payout after the invitee's settlement.
 const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REFERRAL_CONFIG.games;
@@ -51,7 +52,7 @@ async function rig(economy = { config: DEFAULT_REFERRAL_CONFIG, economyLive: tru
     expect(await store.referrals.setPending(guest, code, now)).toBe('stored');
     return { inviter, code, guest };
   };
-  return { store, account, device, link, play, referralRows, deleteAccount, invited, advance: (ms: number) => { now += ms; }, now: () => now };
+  return { store, auth, account, device, link, play, referralRows, deleteAccount, invited, advance: (ms: number) => { now += ms; }, now: () => now };
 }
 
 describe('referral config', () => {
@@ -88,6 +89,54 @@ describe('referral codes and pending codes', () => {
     await r.link(one, linked);
     expect(await r.store.referrals.setPending(linked, c2, r.now())).toBe('not-a-guest');
     expect(await r.store.referrals.setPending('dev-none', c2, r.now())).toBe('unknown-device');
+  });
+});
+
+describe('1806 the invitation of a code', () => {
+  it('names the inviter by its board entry, null without one, with the configured gold', async () => {
+    const r = await rig({ config: { ...DEFAULT_REFERRAL_CONFIG, gold: 350 }, economyLive: true }), named = await r.account(), nameless = await r.account();
+    const code = await r.store.referrals.code(named.accountId);
+    expect(await r.store.referrals.invitation(code, null, r.now())).toEqual({ name: null, gold: 350 });
+    await r.store.boardEntries.publish(named, await r.device(), { profileId: 'p1', name: 'Ines', country: 'DE', chosen: true });
+    expect(await r.store.referrals.invitation(code, null, r.now())).toEqual({ name: 'Ines', gold: 350 });
+    expect(await r.store.referrals.invitation(await r.store.referrals.code(nameless.accountId), null, r.now())).toEqual({ name: null, gold: 350 });
+  });
+  it('names no inviter whose entry is hidden or whose deletion is pending (the leaderboard rule); the code still asks', async () => {
+    const r = await rig({ config: { ...DEFAULT_REFERRAL_CONFIG, gold: 350 }, economyLive: true }), hidden = await r.account(), deleting = await r.account();
+    r.store.deletions.bindAuth?.(r.auth.memoryDeletion!);
+    const hd = await r.device(), dd = await r.device();
+    await r.store.boardEntries.publish(hidden, hd, { profileId: 'p1', name: 'Hana', country: 'DE', chosen: true });
+    await r.store.boardEntries.publish(deleting, dd, { profileId: 'p1', name: 'Dora', country: 'DE', chosen: true });
+    const hiddenCode = await r.store.referrals.code(hidden.accountId), deletingCode = await r.store.referrals.code(deleting.accountId);
+    expect(await r.store.referrals.invitation(hiddenCode, null, r.now())).toEqual({ name: 'Hana', gold: 350 });
+    expect(await r.store.referrals.invitation(deletingCode, null, r.now())).toEqual({ name: 'Dora', gold: 350 });
+    await r.store.boardEntries.setHidden(hidden, hd, true);
+    expect(await r.store.referrals.invitation(hiddenCode, null, r.now())).toEqual({ name: null, gold: 350 });
+    expect(await r.auth.issueDeletion('delete-dora', deleting, r.now() + DAY)).not.toBeNull();
+    const halted = r.store.deletions.delete(deleting, 'delete-dora', { read: async () => [], append: async () => {} }, { beforePurge: async () => { throw new Error('halt after fence'); } });
+    await expect(halted).rejects.toBeInstanceOf(DeletionPendingError);
+    expect(await r.store.referrals.invitation(deletingCode, null, r.now())).toEqual({ name: null, gold: 350 });
+  });
+  it('is null for an unknown, malformed or retired code', async () => {
+    const r = await rig(), inviter = await r.account(), code = await r.store.referrals.code(inviter.accountId);
+    for (const c of ['ZZZZZZZZ', 'abc', code.toLowerCase(), '']) expect(await r.store.referrals.invitation(c, null, r.now()), c).toBeNull();
+    await r.deleteAccount(inviter.accountId);
+    expect(await r.store.referrals.invitation(code, null, r.now())).toBeNull();
+  });
+  it('answers not-a-guest for a linked device and kept for a device with an unexpired code; asks an unknown or fresh device', async () => {
+    const r = await rig(), { inviter, code, guest } = await r.invited(), linked = await r.device();
+    await r.link(inviter, linked);
+    const ask = { name: null, gold: GOLD };
+    expect(await r.store.referrals.invitation(code, linked, r.now())).toBe('not-a-guest');
+    expect(await r.store.referrals.invitation(code, guest, r.now())).toBe('kept');
+    expect(await r.store.referrals.invitation(code, await r.device(), r.now())).toEqual(ask);
+    expect(await r.store.referrals.invitation(code, 'nobody', r.now())).toEqual(ask);
+    expect(await r.store.referrals.invitation(code, null, r.now())).toEqual(ask);
+    r.advance(30 * DAY - 1);
+    expect(await r.store.referrals.invitation(code, guest, r.now())).toBe('kept');
+    r.advance(1);
+    expect(await r.store.referrals.invitation(code, guest, r.now())).toEqual(ask);
+    expect(await r.store.referrals.invitation('ZZZZZZZZ', linked, r.now())).toBeNull();
   });
 });
 

@@ -16,6 +16,12 @@ export interface ReferralStore {
   code(accountId: string): Promise<string>;
   /** The account that owns `code`; null for an unknown code. */
   ownerOf(code: string): Promise<string | null>;
+  /**
+   * The invite question of `code` (#1806): the owner's board-entry name (null without one) and the reward gold; null for an
+   * unknown code. With the asking device: `not-a-guest` when it is linked, `kept` when it holds an unexpired code at `at` (the
+   * `setPending` rule), so the question is not asked where accepting would bind nothing. An unknown device reads as none.
+   */
+  invitation(code: string, deviceId: string | null, at: number): Promise<Invitation | null>;
   /** Keeps `code` on a guest device unless it holds an unexpired one already (first code wins, server clock). */
   setPending(deviceId: string, code: string, at: number): Promise<PendingResult>;
   /** Books a due, unpaid referral only while the economy is live (switch and open epoch); true when this call booked it. */
@@ -25,6 +31,9 @@ export interface ReferralStore {
   /** Marks every paid, unseen referral of the inviter as seen. */
   markSeen(inviterAccountId: string, at: number): Promise<void>;
 }
+
+/** What the invite question shows, or why the asking device is not asked. */
+export type Invitation = { name: string | null; gold: number } | 'not-a-guest' | 'kept';
 
 /** `stored`: the device now holds the code; `kept`: it holds another unexpired one; `not-a-guest`: it is linked to an account. */
 export type PendingResult = 'stored' | 'kept' | 'not-a-guest' | 'unknown-code' | 'unknown-device';
@@ -61,6 +70,8 @@ export interface ReferralWiring {
   epochOpen(): boolean;
   collectionOf(accountId: string): AccountCollection | undefined;
   boardEntryOf(accountId: string): BoardEntry | null;
+  /** The read-side deletion fence (#1665): the account's deletion is pending. */
+  fenced(accountId: string): boolean;
 }
 
 /** Memory only: the steps the memory doc store runs inside its own synchronous writes. */
@@ -136,6 +147,18 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
       return code;
     },
     async ownerOf(code) { return owners.get(code) ?? null; },
+    async invitation(code, deviceId, at) {
+      const owner = owners.get(code);
+      if (owner === undefined) return null;
+      if (deviceId !== null) {
+        const state = wiring.deviceState(deviceId);
+        if (state === 'linked') return 'not-a-guest';
+        if (state === 'guest' && live(pending.get(deviceId), at)) return 'kept';
+      }
+      // The leaderboard's rule: no name for a hidden entry or an account whose deletion is pending.
+      const entry = wiring.fenced(owner) ? null : wiring.boardEntryOf(owner);
+      return { name: entry && !entry.hidden ? entry.name : null, gold: config.gold };
+    },
     async setPending(deviceId, code, at) {
       const state = wiring.deviceState(deviceId);
       if (state === 'unknown') return 'unknown-device';

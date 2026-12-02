@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isReferralsReply } from '@wobble/shared';
+import { isReferralInvitationReply, isReferralsReply } from '@wobble/shared';
 import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryLedgerStore } from '../src/ledger';
@@ -11,8 +11,9 @@ import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal } from '../src/deletion-journal';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
-import { DEFAULT_REFERRAL_CONFIG } from '../src/config';
+import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from '../src/config';
 import { profileBody } from './quest-fixtures';
+import { DeletionPendingError } from '../src/deletion-store';
 import { result, ticket } from './referral-fixtures';
 
 // Invite friends (#1703) over HTTP: the guest device's pending code, the inviter's list and the seen mark.
@@ -21,10 +22,10 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); });
 
-async function fixture() {
+async function fixture(config: ReferralConfig = DEFAULT_REFERRAL_CONFIG) {
   const dir = await mkdtemp(join(tmpdir(), 'wobble-referral-')); const journalPath = join(dir, 'journal'); await initializeDeletionJournal(journalPath);
   let now = Date.UTC(2026, 10, 3), tickets = 0; const links: string[] = [];
-  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, { economyLive: true }), auth = memoryAuthStore();
+  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, { config, economyLive: true }), auth = memoryAuthStore();
   await store.cutover.open(now - 10_000);
   const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'), deletion: { journalPath }, now: () => now,
     auth: { store: auth, policy: loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '20', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' }), mailer: { async sendLogin(_email, link) { links.push(link); } } } });
@@ -49,6 +50,7 @@ async function fixture() {
   const publish = (who: Who, name: string) => app.inject({ method: 'PUT', url: '/account/board-entry', headers: who.headers, payload: { profileId: 'p1', name, country: 'DE', chosen: false } });
   const pending = (bearer: string | null, body: unknown) => app.inject({ method: 'PUT', url: '/v4/referral/pending', headers: bearer ? { authorization: `Bearer ${bearer}` } : {}, payload: body as object });
   const read = (headers: Record<string, string>) => app.inject({ url: '/v4/account/referrals', headers });
+  const invitation = (code: string, bearer?: string) => app.inject({ url: `/v4/referral/invitation/${code}`, headers: bearer ? { authorization: `Bearer ${bearer}` } : {} });
   const seen = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/v4/account/referrals/seen', headers, payload: {} });
   /** Books one settled bot match of the account's profile `p1`. */
   const play = (who: Who) => { const id = `t${++tickets}`; ledger.book(ticket(id, who.proof.accountId, 'p1', now - 1000), result(id), now, null, null); };
@@ -64,7 +66,7 @@ async function fixture() {
     const reply = await read(who.headers); expect(reply.statusCode).toBe(200);
     return { ...who, code: reply.json().code as string };
   };
-  return { app, store, login, link, publish, pending, read, seen, play, remove, inviter, advance: (ms: number) => { now += ms; }, now: () => now };
+  return { app, store, auth, login, link, publish, pending, read, invitation, seen, play, remove, inviter, advance: (ms: number) => { now += ms; }, now: () => now };
 }
 
 describe('1703 PUT /v4/referral/pending', () => {
@@ -146,5 +148,64 @@ describe('1703 GET /v4/account/referrals and POST .../seen', () => {
     expect((await f.seen({ ...a.headers, 'x-csrf-token': '' })).statusCode).toBe(403);
     expect((await f.seen({ ...a.headers, origin: 'https://evil.example' })).statusCode).toBe(403);
     expect((await f.seen(a.headers)).statusCode).toBe(204);
+  });
+});
+
+describe('1806 GET /v4/referral/invitation/:code', () => {
+  it('answers the inviter board name and the configured gold without auth, field by field and not cached', async () => {
+    const f = await fixture({ ...DEFAULT_REFERRAL_CONFIG, gold: 350 }), a = await f.inviter();
+    const r = await f.invitation(a.code);
+    expect(r.statusCode).toBe(200); expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.json()).toEqual({ name: 'Ines', gold: 350 });
+    expect(isReferralInvitationReply(r.json())).toBe(true);
+    expect(r.body).not.toContain(a.proof.accountId); expect(r.body).not.toContain('@');
+  });
+  it('answers name null for an inviter without a board entry', async () => {
+    const f = await fixture(), b = await f.login('second@example.com', 'second-device');
+    const code = (await f.read(b.headers)).json().code as string;
+    const r = await f.invitation(code);
+    expect(r.statusCode).toBe(200); expect(r.json()).toEqual({ name: null, gold: DEFAULT_REFERRAL_CONFIG.gold });
+  });
+  it('answers 404 unknown-referral for an unknown, malformed or deleted inviter code', async () => {
+    const f = await fixture(), a = await f.inviter();
+    for (const code of ['ZZZZZZZZ', 'abc', a.code.toLowerCase(), 'O0000000', `${a.code}2`]) {
+      const r = await f.invitation(code);
+      expect(r.statusCode, code).toBe(404); expect(r.json()).toEqual({ error: 'unknown-referral' }); expect(r.headers['cache-control']).toBe('no-store');
+    }
+    expect((await f.remove(a)).statusCode).toBe(204);
+    const gone = await f.invitation(a.code);
+    expect(gone.statusCode).toBe(404); expect(gone.json()).toEqual({ error: 'unknown-referral' });
+  });
+  it('answers 409 not-a-guest for a linked device and 409 kept for a device with an unexpired code; no or unknown device is asked', async () => {
+    const f = await fixture(), a = await f.inviter(), ask = { name: 'Ines', gold: DEFAULT_REFERRAL_CONFIG.gold };
+    const linked = await f.invitation(a.code, 'inviter-device');
+    expect(linked.statusCode).toBe(409); expect(linked.json()).toEqual({ error: 'not-a-guest' }); expect(linked.headers['cache-control']).toBe('no-store');
+    await f.store.createDevice(hash('guest'));
+    expect((await f.invitation(a.code, 'guest')).json()).toEqual(ask);
+    expect((await f.pending('guest', { code: a.code })).statusCode).toBe(204);
+    const kept = await f.invitation(a.code, 'guest');
+    expect(kept.statusCode).toBe(409); expect(kept.json()).toEqual({ error: 'kept' });
+    for (const bearer of [undefined, 'nobody']) {
+      const r = await f.invitation(a.code, bearer); expect(r.statusCode, String(bearer)).toBe(200); expect(r.json()).toEqual(ask);
+    }
+    f.advance(30 * DAY);
+    const expired = await f.invitation(a.code, 'guest');
+    expect(expired.statusCode).toBe(200); expect(expired.json()).toEqual(ask);
+  });
+  it('names no inviter who hid the entry or whose deletion is pending, and still asks with the gold', async () => {
+    const f = await fixture({ ...DEFAULT_REFERRAL_CONFIG, gold: 350 }), a = await f.inviter();
+    const hide = await f.app.inject({ method: 'PUT', url: '/account/board-entry/hidden', headers: a.headers, payload: { hidden: true } });
+    expect(hide.statusCode).toBe(200);
+    const hidden = await f.invitation(a.code);
+    expect(hidden.statusCode).toBe(200); expect(hidden.json()).toEqual({ name: null, gold: 350 });
+    const d = await f.login('dora@example.com', 'dora-device');
+    await f.link(d); expect((await f.publish(d, 'Dora')).statusCode).toBe(200);
+    const code = (await f.read(d.headers)).json().code as string;
+    expect((await f.invitation(code)).json()).toEqual({ name: 'Dora', gold: 350 });
+    expect(await f.auth.issueDeletion('delete-dora', d.proof, f.now() + DAY)).not.toBeNull();
+    const halted = f.store.deletions.delete(d.proof, 'delete-dora', { read: async () => [], append: async () => {} }, { beforePurge: async () => { throw new Error('halt after fence'); } });
+    await expect(halted).rejects.toBeInstanceOf(DeletionPendingError);
+    const deleting = await f.invitation(code);
+    expect(deleting.statusCode).toBe(200); expect(deleting.json()).toEqual({ name: null, gold: 350 });
   });
 });

@@ -26,7 +26,7 @@ it('705 percent-encoded spellings of every cloud route stay closed while the clo
   const app = await buildApp({ store: memoryStore(), hashSecret: secret => secret, newSecret: () => 'test-705', cloudReady: () => false }); apps.push(app);
   const routes = Object.values(ROUTES).filter(r => r.path !== ROUTES.connectFailure.path && r.path !== ROUTES.visit.path && r.path !== ROUTES.ice.path && r.path !== ROUTES.replayShared.path); // ice, visit and shared-replay reads are not cloud paths
   for (const { method, path } of routes) {
-    const concrete = routePath(path, { id: 'abc', shareId: 'abc' });
+    const concrete = routePath(path, { id: 'abc', shareId: 'abc', code: 'ABCD2345' });
     for (const url of [concrete, encodeOne(concrete), encodeLetters(concrete)]) {
       const res = await app.inject({ method, url });
       expect(res.statusCode, `${method} ${url}`).toBe(503);

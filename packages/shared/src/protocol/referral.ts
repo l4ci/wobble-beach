@@ -24,3 +24,10 @@ export const isReferralRow: Check<ReferralRow> = obj<ReferralRow>({ name: nullab
 /** Reply of `GET /v4/account/referrals`: the account's code, its invite link, the paid rows not yet seen, and the rows oldest first. */
 export interface ReferralsReply { code: string; link: string; unseen: number; rows: ReferralRow[] }
 export const isReferralsReply: Check<ReferralsReply> = obj<ReferralsReply>({ code: isReferralCode, link: str(1), unseen: int(0), rows: list(isReferralRow) });
+
+/**
+ * Reply of `GET /v4/referral/invitation/:code` (#1806): what the invite question shows before the code is kept. `name` is the
+ * inviter's board-entry name, null when there is none; `gold` is the server's reward per side (`REFERRAL_GOLD`).
+ */
+export interface ReferralInvitationReply { name: string | null; gold: number }
+export const isReferralInvitationReply: Check<ReferralInvitationReply> = obj<ReferralInvitationReply>({ name: nullable(str(1)), gold: int(1) });

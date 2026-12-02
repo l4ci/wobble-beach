@@ -118,4 +118,9 @@ export const trAccount = {
   "referral.open": "Devam ediyor",
   "referral.toast": "Davet ödüllendirildi",
   "referral.toastSub": "{n} {n|davet|davet} sana altın kazandırdı. Görmek için dokun.",
+  "referral.offer.title": "Davet",
+  "referral.offer.body": "{name} adlı oyuncunun davetini kabul ediyor musun? Kabul edersen ikiniz de {gold} altın alırsınız.",
+  "referral.offer.bodyNameless": "Daveti kabul ediyor musun? Kabul edersen ikiniz de {gold} altın alırsınız.",
+  "referral.offer.accept": "Kabul et",
+  "referral.offer.decline": "Reddet",
 } as const satisfies Record<keyof typeof deAccount, Msg>;
