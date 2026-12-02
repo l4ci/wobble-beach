@@ -25,20 +25,22 @@ export interface BotPersonality {
   noAttackJump: boolean;
   /** Behaviour switch: re-pick the shot plan at every look at the incoming ball (one draw each), so the run keeps changing direction. */
   feint: boolean;
-  /** Weakness switch: its timed jump starts too early at a fast-falling lob, so lobs get past it. */
-  earlyOnLob: boolean;
-  /** Weakness switch: while a fast flat ball flies, the bot looks at it only every `flatLag`-th reaction (1: none), so hard flat balls catch it out. */
-  flatLag: number;
+  /** Weakness switches: the bot misjudges where an opponent's lob, or flat ball, comes down by this many px towards the net (negative: away from it); 0 reads it right and draws nothing. */
+  lobMisread: number; flatMisread: number;
 }
 
 export const BOT_PERSONALITIES: Readonly<Record<BotPersonalityId, BotPersonality>> = {
-  classic: { planWeights: [3, 1, 1], planOff: [22, 9, 36], homeShift: 0, reactK: 1, errK: 1, errAdd: 0, jumpPK: 1, speedK: 1, timedJump: [false, false, false], noAttackJump: false, feint: false, earlyOnLob: false, flatLag: 1 },
-  wall: { planWeights: [3, 0, 2], planOff: [22, 9, 36], homeShift: 80, reactK: 1, errK: 0.6, errAdd: 0, jumpPK: 1, speedK: 1, timedJump: [false, false, false], noAttackJump: true, feint: false, earlyOnLob: false, flatLag: 1 },
-  smasher: { planWeights: [1, 0, 4], planOff: [22, 9, 30], homeShift: 30, reactK: 1, errK: 0.5, errAdd: 20, jumpPK: 1, speedK: 0.9, timedJump: [false, false, true], noAttackJump: false, feint: false, earlyOnLob: true, flatLag: 1 },
-  // Mostly high, careful lobs from a timed jump; slow to react and to run, so a quick flat ball catches it out.
-  lobber: { planWeights: [1, 4, 0], planOff: [22, 12, 36], homeShift: 0, reactK: 2, errK: 0.75, errAdd: 12, jumpPK: 1, speedK: 0.8, timedJump: [false, true, false], noAttackJump: false, feint: false, earlyOnLob: false, flatLag: 6 },
-  trickster: { planWeights: [1, 1, 1], planOff: [22, 9, 36], homeShift: 0, reactK: 1, errK: 1, errAdd: 0, jumpPK: 1, speedK: 1, timedJump: [false, false, false], noAttackJump: false, feint: true, earlyOnLob: false, flatLag: 1 },
-  sprinter: { planWeights: [3, 1, 1], planOff: [22, 9, 36], homeShift: -40, reactK: 0.5, errK: 1.4, errAdd: 0, jumpPK: 1, speedK: 1.25, timedJump: [false, false, false], noAttackJump: false, feint: false, earlyOnLob: false, flatLag: 1 },
+  classic: { planWeights: [3, 1, 1], planOff: [22, 9, 36], homeShift: 0, reactK: 1, errK: 1, errAdd: 0, jumpPK: 1, speedK: 1, timedJump: [false, false, false], noAttackJump: false, feint: false, lobMisread: 0, flatMisread: 0 },
+  // Stands near the net, returns nearly everything flat and never jumps to attack; an attacker gets free swings at it.
+  wall: { planWeights: [3, 0, 2], planOff: [22, 9, 36], homeShift: 80, reactK: 1, errK: 0.6, errAdd: 0, jumpPK: 1, speedK: 1, timedJump: [false, false, false], noAttackJump: true, feint: false, lobMisread: 0, flatMisread: 0 },
+  // Stands near the net and meets most balls with a timed jump; reads a lob too short, so a lob drops behind it.
+  smasher: { planWeights: [1, 0, 4], planOff: [22, 9, 30], homeShift: 60, reactK: 1, errK: 0.5, errAdd: 10, jumpPK: 1, speedK: 1.1, timedJump: [true, false, true], noAttackJump: false, feint: false, lobMisread: 60, flatMisread: 0 },
+  // Mostly high, careful lobs from a timed jump, slow to react and to run; reads a flat ball too short, so it gets past.
+  lobber: { planWeights: [1, 4, 0], planOff: [22, 12, 36], homeShift: 0, reactK: 1.5, errK: 0.2, errAdd: 0, jumpPK: 1, speedK: 0.8, timedJump: [false, true, false], noAttackJump: false, feint: false, lobMisread: 0, flatMisread: 110 },
+  // Re-picks its plan at every look at the ball, so its run keeps changing; a flat ball catches it wrong-footed.
+  trickster: { planWeights: [1, 1, 1], planOff: [22, 9, 36], homeShift: 0, reactK: 1, errK: 1, errAdd: 0, jumpPK: 1, speedK: 1, timedJump: [false, false, false], noAttackJump: false, feint: true, lobMisread: 0, flatMisread: 70 },
+  // Stands back, reacts and runs fast; runs too deep under a lob, so a lob drops in front of it.
+  sprinter: { planWeights: [3, 1, 1], planOff: [22, 9, 36], homeShift: -40, reactK: 0.5, errK: 1, errAdd: 0, jumpPK: 1, speedK: 1.25, timedJump: [false, false, false], noAttackJump: false, feint: false, lobMisread: -20, flatMisread: 0 },
 };
 
 /** Whether `v` names a known personality. */

@@ -1,19 +1,20 @@
 import { BOT_PERSONALITIES, type PlanTuple } from '../config/bot-personality';
 import { BLOB_R_UP, BLOB_UP_Y, GROUND, NET_X, W } from '../config/constants';
+import { ballG } from './ball';
 import { predict } from './predict';
 import type { Rng } from './rng';
 import { difficultyOf, opp } from './side';
 import type { BotPlan, BotState, Control, MatchConfig, MatchState, Side } from './types';
 
 /** The numbers side `idx`'s bot plays with: its level's difficulty under its personality (#1724). `classic` returns the level's own numbers. */
-export interface BotProfile { react: number; err: number; jumpP: number; speed: number; planWeights: PlanTuple; planOff: PlanTuple; home: number; timedJump: readonly [boolean, boolean, boolean]; noAttackJump: boolean; feint: boolean; earlyOnLob: boolean; flatLag: number }
+export interface BotProfile { react: number; err: number; jumpP: number; speed: number; planWeights: PlanTuple; planOff: PlanTuple; home: number; timedJump: readonly [boolean, boolean, boolean]; noAttackJump: boolean; feint: boolean; lobMisread: number; flatMisread: number }
 
 export function botProfileOf(cfg: MatchConfig, idx: Side): BotProfile {
   const d = difficultyOf(cfg), p = BOT_PERSONALITIES[cfg.personality[idx]];
   if (!p) throw new Error(`Unknown bot personality ${cfg.personality[idx]}`);
   return {
     react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * p.errK + p.errAdd, jumpP: d.jumpP * p.jumpPK, speed: d.speed * p.speedK,
-    planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : 620 - p.homeShift, timedJump: p.timedJump, noAttackJump: p.noAttackJump, feint: p.feint, earlyOnLob: p.earlyOnLob, flatLag: p.flatLag,
+    planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : 620 - p.homeShift, timedJump: p.timedJump, noAttackJump: p.noAttackJump, feint: p.feint, lobMisread: p.lobMisread, flatMisread: p.flatMisread,
   };
 }
 
@@ -21,10 +22,8 @@ const PLAN_INDEX: Record<BotPlan, 0 | 1 | 2> = { flat: 0, lob: 1, wall: 2 };
 /** Timed jump (#1724): the ball is predicted this much higher (px), and the jump starts while the ball is this far above the wobble's top (px). */
 const JUMP_LIFT = 80;
 const JUMP_BAND = [100, 170] as const;
-/** A ball falling faster than LOB_VY (px per tick) counts as a lob; one coming over the net lower than FLAT_Y (px from the top) as a flat ball. */
-const LOB_VY = 13, FLAT_Y = 150;
-/** How much earlier (px of ball height) a bot that misreads lobs starts its timed jump at a falling lob. */
-const EARLY_LIFT = 90;
+/** For the misread switches, a ball from the opponent whose flight peaks above LOB_APEX (px from the top; the court's top edge is 0) is a lob, one that peaks below FLAT_APEX a flat ball. */
+const LOB_APEX = -50, FLAT_APEX = 200;
 
 /** Schlagplan pro Ballwechsel (Abstand zum Ball bestimmt den Winkel). One draw; with classic's weights 3:1:1 the same split as `floor(r * 5)` over flat, flat, flat, lob, wall. */
 export function pickPlan(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): void {
@@ -69,10 +68,7 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   }
 
   const onMySide = (x: number) => sg > 0 ? x > NET_X : x < NET_X;
-  const flatComing = !onMySide(ball.x) && ball.y > FLAT_Y && ball.vx * sg > 0;
-  // A bot with a flat-ball lag looks at a flat ball on its way only every `flatLag`-th reaction (`flatLag` 1: no lag, the classic bot)
-  const react = d.flatLag > 1 && flatComing ? d.react * d.flatLag : d.react;
-  if (!afterPoint && (m.frame + idx * 3) % react === 0) {
+  if (!afterPoint && (m.frame + idx * 3) % d.react === 0) {
     // A timed jump meets the ball higher up: aim the stand-off at the ball where it will be at that height
     const lift = timed ? JUMP_LIFT * cfg.jumpK : 0;
     const p = predict(m, cfg, GROUND - BLOB_UP_Y * k - BLOB_R_UP * k - BALL_R + 10 - lift);
@@ -85,6 +81,11 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
       let off = d.planOff[PLAN_INDEX[bt.plan]];
       if (Math.abs(p.x - NET_X) < 90) off = 34;   // nah am Netz: steiler drüber
       bt.target = p.x + sg * off * reach + bt.noise;
+      // Misread switches: the flight's apex (where the ball's speed upwards runs out; the same before and after it) tells a lob from a flat ball, and the bot stands off by the misjudged depth
+      if ((d.lobMisread !== 0 || d.flatMisread !== 0) && ball.lastHitBy !== idx) {
+        const apex = ball.y - ball.vy * ball.vy / (2 * ballG(cfg));
+        bt.target -= sg * (apex < LOB_APEX ? d.lobMisread : apex > FLAT_APEX ? d.flatMisread : 0) * reach;
+      }
     } else {
       bt.target = home + bt.wig;
     }
@@ -96,10 +97,8 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y * k);
   if (hop && b.onGround && bt.hitCd <= 0) ctl.jump = true;
   if (timed) {
-    // A bot that misreads lobs jumps at a falling lob too early and meets it on the way down, or misses it
-    const early = d.earlyOnLob && ball.vy > LOB_VY ? EARLY_LIFT : 0;
     // Timed jump: no random draw; jump once the ball is in a fixed band above, so the contact comes while the wobble still rises and the ball leaves fast
-    if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -(JUMP_BAND[0] + early) * k && by > -(JUMP_BAND[1] + early) * cfg.jumpK && b.onGround && bt.hitCd <= 0) { ctl.jump = true; bt.hitCd = 25; }
+    if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -JUMP_BAND[0] * k && by > -JUMP_BAND[1] * cfg.jumpK && b.onGround && bt.hitCd <= 0) { ctl.jump = true; bt.hitCd = 25; }
   } else if (!d.noAttackJump && !afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * cfg.jumpK && b.onGround) {
     const jp = d.jumpP * Math.max(0.7, Math.min(1.15, 1 - 0.03 * (m.score[idx] - m.score[opp(idx)])));
     if (bt.hitCd <= 0 && rng.next() < jp) { ctl.jump = true; bt.hitCd = 25; }
