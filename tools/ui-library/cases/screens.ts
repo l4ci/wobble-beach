@@ -197,7 +197,7 @@ const lastBoss = CAREER_OPPONENTS[CAREER_OPPONENTS.length - 1]!;
 const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
 const modeCases: LibraryCase[] = [
   {
-    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then the groups Allein (Gegen Bot, Bot vs Bot; the Karriere pill in its heading row shows the next opponent's look and name), Zu zweit an einem Gerät (2 Spieler, Turnier) and Online (the Online card under the group heading), nothing scrolls at 390×844. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then the groups Allein (Gegen Bot, Bot vs Bot and the Karriere card, as big as the bot tiles, with the next opponent's look and name, #1818), Zu zweit an einem Gerät (2 Spieler, Turnier) and Online (the Online card under the group heading), nothing scrolls at 390×844. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'],
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
@@ -205,19 +205,20 @@ const modeCases: LibraryCase[] = [
       { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-solo + #mg-local + #mg-online:last-child' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
-      { state: 'career', selector: '#mg-solo > .tiles + #mode-career[data-mode="career"]:last-child:not([hidden]) #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
+      { state: 'career', selector: '#mg-solo > .tiles > .modebtn[data-mode="bots"] + #mode-career[data-mode="career"]:last-child:not([hidden]) > .mode-name + #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
       { state: 'career', selector: `#mode-career > canvas[data-thumb="${CAREER_OPPONENTS[0]!.skin.parts[0]}"]:first-child` },
       { state: 'online-card', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby]) #oc-quick', role: 'button' },
       ...([['group-solo', 'mg-solo', 'mg-solo-title', 'menu.mode.groupSolo', ['bot', 'bots']], ['group-local', 'mg-local', 'mg-local-title', 'menu.mode.groupLocal', ['2p', 'tournament']]] as const).flatMap(([state, id, heading, key, modes]) => [
         { state, selector: `#${id}[role="group"][aria-labelledby="${heading}"] > h2#${heading}.mode-group-title:first-child`, text: () => t(key) },
-        { state, selector: `#${id} > .tiles > ${modes.map((m, i) => `.modebtn[data-mode="${m}"]${i === 0 ? ':first-child' : ''}${i === modes.length - 1 ? ':last-child' : ''}`).join(' + ')}`, role: 'button' },
+        // Allein ends in the career card (#1818), Zu zweit in its last mode tile.
+        { state, selector: `#${id} > .tiles > ${modes.map((m, i) => `.modebtn[data-mode="${m}"]${i === 0 ? ':first-child' : ''}${i === modes.length - 1 && id === 'mg-local' ? ':last-child' : ''}`).join(' + ')}`, role: 'button' },
       ]),
       { state: 'group-online', selector: '#mg-online[role="group"][aria-labelledby="oc-title"] > h2#oc-title.mode-group-title:first-child', text: () => t('menu.online.title'), absent: '.online-card #oc-title' },
     ],
     mount: fixture => mountModes(fixture, {}, 'default'),
   },
   {
-    ...decl('mode-select-career-complete'), title: 'Mode select · career complete', group: 'Screens', description: `The career entry (#1725) once every opponent is beaten: the second line reads the complete state, the art shows the final boss's look; it still opens the career (emits career.open). ${FIXTURE_NOTE}`,
+    ...decl('mode-select-career-complete'), title: 'Mode select · career complete', group: 'Screens', description: `The career card (#1725, #1818) once every opponent is beaten: the name line reads the complete state, the art shows the final boss's look; it still opens the career (emits career.open). ${FIXTURE_NOTE}`,
     sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory; fixture profile at career step 20, emitting career port.',
     expectations: [
       { state: 'career-complete', selector: '#mode-career #mode-career-next', text: () => t('screens.career.entryDone') },
@@ -226,7 +227,7 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { profile: true }, false, CAREER_OPPONENTS.length),
   },
   {
-    ...decl('mode-select-purist'), title: 'Mode select · Purist', group: 'Screens', description: `Purist hides the career with the rest of the progression (#1725): the Allein group keeps Gegen Bot and Bot vs Bot only. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-purist'), title: 'Mode select · Purist', group: 'Screens', description: `Purist hides the career with the rest of the progression (#1725): the Allein group keeps Gegen Bot and Bot vs Bot only, which share the row again. ${FIXTURE_NOTE}`,
     sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory with the Purist setting on.',
     expectations: [
       { state: 'purist', selector: '#mg-solo > .tiles > .modebtn[data-mode="bot"]:first-child + .modebtn[data-mode="bots"]', absent: '#mode-career:not([hidden])' },

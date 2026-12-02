@@ -20,17 +20,14 @@
   .career-done{padding:var(--space-2) var(--space-3);border-radius:12px;background:var(--sun);border:2px solid var(--ink);color:var(--ink);font-weight:700;text-align:center}
   .career-note{margin:0;color:var(--ink);font-size:15px}
 
-  /* The career entry on the play screen (mode-select.ts, #1725): a 32px pill at the right of the Allein heading, out of flow
-     and centred on the heading's 18px line, so the play screen keeps its no-scroll fit at 390x844, 375x667 and 844x390.
-     The next opponent's look, "Karriere", then that opponent's name (ellipsis when long). */
-  #mg-solo{position:relative}
-  #mode-career{position:absolute;top:-7px;right:0;display:flex;align-items:center;gap:6px;box-sizing:border-box;max-width:72%;height:var(--ctl-h);margin:0;padding:0 var(--space-3) 0 6px;
-    color:var(--ink);font:inherit;font-size:14px;line-height:1;cursor:pointer;
-    background:linear-gradient(var(--panel-fill),var(--panel-shade));border:2px solid var(--edge);border-radius:999px;box-shadow:0 2px 0 var(--ink)}
-  #mode-career[hidden]{display:none}
-  #mode-career canvas{position:static;flex:none;display:block;width:20px;height:20px;touch-action:auto}
-  #mode-career .mode-career-title{flex:none;font-weight:700}
-  #mode-career .mode-sub{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  @media (hover:hover){#mode-career:hover{transform:translateY(-1px);box-shadow:0 3px 0 var(--ink)}}
-  #mode-career:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink)}
-  #mode-career:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  /* The career card on the play screen (mode-select.ts, #1725, #1818): the third tile of the Allein row, the board look and
+     size of the mode tiles (mode-select.css). The next opponent's look, "Karriere", then that opponent's name (ellipsis when
+     long). Three lines in the tile height: a smaller look, tighter gaps and a 12 px name line than a mode tile's icon and name. */
+  .mode-career{gap:2px}
+  .mode-career[hidden]{display:none}
+  /* base.css fixes every canvas over the screen (the court): the look is a static thumb that hands touch to the button. */
+  .mode-career .mode-look{position:static;flex:none;display:block;width:32px;height:32px;touch-action:auto;pointer-events:none}
+  .mode-career .mode-sub{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1.2;pointer-events:none}
+  @media (max-height:700px){.mode-career{gap:2px;padding-block:4px}.mode-career .mode-look{width:28px;height:28px}}
+  @media (max-height:600px) and (max-width:639px){.mode-career .mode-look{width:24px;height:24px}}
+  @media (max-height:520px){.mode-career .mode-look{width:24px;height:24px}}
