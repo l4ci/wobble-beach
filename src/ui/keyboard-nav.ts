@@ -38,6 +38,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
   // Nach einem Ansichtswechsel ohne Zeiger (Tastatur, Screenreader, Schalter): Fokus auf das Hauptelement der neuen Ansicht
   function kbRefocus(preserveScreen?: string): void {
     if (pointerInput) return;
+    const scheduledOn = document.activeElement;
     setTimeout(() => {
       // The menu may have closed, or a pointer may have taken over, during the delay: never steal focus from the game then.
       if (pointerInput || menuEl.classList.contains('hidden')) return;
@@ -49,6 +50,9 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       if ((document.activeElement as HTMLElement | null)?.getAttribute('aria-haspopup') === 'dialog' && items.includes(document.activeElement as HTMLElement)) return;
       // Native Enter may rerender a control and restore its focus without navigating.
       if (v.id === preserveScreen && items.includes(document.activeElement as HTMLElement)) return;
+      // The new screen already placed the focus after this refocus was scheduled (the play screen's return target, #1818):
+      // keep it. A Back by Escape schedules one refocus and the screen change another, and a one-shot primary is spent by the second.
+      if (document.activeElement !== scheduledOn && items.includes(document.activeElement as HTMLElement)) return;
       const p = primaryOf(v), target = p && items.includes(p) ? p : items[0];
       if (target) { target.focus(); menuEl.classList.add('kb'); }
     }, 30);
