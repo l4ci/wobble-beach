@@ -1,4 +1,5 @@
-import { ROUTES, isReferralCode, routePath, type ReferralInvitationReply, type ReferralsReply } from '@wobble/shared/protocol';
+import { ROUTES, isReferralCode, type ReferralInvitationReply, type ReferralsReply } from '@wobble/shared/protocol';
+import type { AccountRequests } from './account-request';
 
 /**
  * Invite friends (#1703), client side. An invite link `/?ref=<code>` is taken off the address at boot and kept locally until
@@ -11,15 +12,6 @@ export interface PendingReferral { code: string; at: number }
 /** The string store the code is kept in (the local KeyValueStore); any call may throw. */
 export interface ReferralKv { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void }
 
-/** The account adapter's reply as this module reads it (a subset of `app/account-request.ts`'s `AccountReply`). */
-export type ReferralReply =
-  | { kind: 'ok'; status: number; body: unknown }
-  | { kind: 'unauthorized' | 'failed'; status: number; body: unknown }
-  | { kind: 'signed-out' };
-type Need = 'required' | 'if-held' | 'none';
-export interface ReferralSendOptions { body?: unknown; errorBody?: boolean; auth?: { session: Need; device: Need } }
-/** The account adapter (`AccountRequests` fits): the device secret as Bearer, the session cookie and CSRF token. */
-export interface ReferralApi { send(route: { method: string; path: string }, opts?: ReferralSendOptions): Promise<ReferralReply> }
 
 /** How a flush ended: `sent` (204), `dropped` (the server refuses it for good), `kept` (try again later), `none` (no code kept). */
 export type ReferralFlush = 'sent' | 'dropped' | 'kept' | 'none';
@@ -55,7 +47,7 @@ export interface ReferralIntakeDeps {
   /** The one key the code is kept under (`KEYS.referral`). */
   key: string;
   /** Null without an account API: the code stays kept. */
-  api: ReferralApi | null;
+  api: Pick<AccountRequests, 'send'> | null;
   now(): number;
 }
 
@@ -69,6 +61,8 @@ export interface ReferralIntake {
    * flush at a time: a second call joins the running one.
    */
   flush(): Promise<ReferralFlush>;
+  /** True while a valid code is kept locally (not yet handed to the server); false when the store throws. */
+  pending(): boolean;
 }
 
 export function createReferralIntake(deps: ReferralIntakeDeps): ReferralIntake {
@@ -101,12 +95,13 @@ export function createReferralIntake(deps: ReferralIntakeDeps): ReferralIntake {
       running ??= send().finally(() => { running = null; });
       return running;
     },
+    pending: () => readPendingReferral(kv, key) !== null,
   };
 }
 
 export interface ReferralsDeps {
   /** The account adapter with session and device; null without an account API. */
-  api: ReferralApi | null;
+  api: Pick<AccountRequests, 'send'> | null;
   /** A payout was marked seen: the caller re-reads the economy, so the booked gold shows. */
   paid(): void;
 }
@@ -140,11 +135,11 @@ export function createReferrals(deps: ReferralsDeps): Referrals {
  * session and with the device key if one is held (the server answers 409 for a linked device or one that already holds a
  * code). Null without an API, on any refusal (409 included) or failure, or for an invalid reply; never throws.
  */
-export async function readReferralInvitation(api: ReferralApi | null, code: string): Promise<ReferralInvitationReply | null> {
+export async function readReferralInvitation(api: Pick<AccountRequests, 'send'> | null, code: string): Promise<ReferralInvitationReply | null> {
   if (!api) return null;
   try {
     const route = ROUTES.referralInvitation;
-    const res = await api.send({ method: route.method, path: routePath(route.path, { code }) }, { auth: { session: 'none', device: 'if-held' } });
+    const res = await api.send(route, { params: { code }, auth: { session: 'none', device: 'if-held' } });
     return res.kind === 'ok' && route.res(res.body) ? res.body : null;
   } catch {
     return null;
