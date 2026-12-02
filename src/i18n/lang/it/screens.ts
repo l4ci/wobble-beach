@@ -278,7 +278,6 @@ export const itScreens = {
   'screens.shop.owned': 'Posseduto',
   'screens.shop.notOwned': 'Non posseduto',
   'screens.shop.new': 'Novità',
-  'screens.shop.seasonal': 'Stagionali',
   'screens.shop.sets': 'Set',
   'screens.shop.setPrice': '{price} invece di {full}',
   'screens.shop.endsIn': 'Termina tra {time}',

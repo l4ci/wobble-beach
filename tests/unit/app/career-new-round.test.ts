@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { createFxState } from '../../../src/fx/state';
+import * as G from '../../../src/game/session';
+import { createAppState } from '../../../src/game/state';
+import { createSessionFacade } from '../../../src/app/session-facade';
+import type { LocalTickets, StartSnapshot } from '../../../src/app/local-tickets';
+import { careerMatch, selectCareer } from '../../../src/game/career';
+import { selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { CAREER_LENGTH, CAREER_OPPONENTS } from '../../../src/data/career';
+import { t } from '../../../src/i18n';
+import { seededRng } from '../../../src/sim/rng';
+import { weeklyEventAt } from '@wobble/shared/protocol';
+import type { ProfileStats } from '../../../src/config/types';
+
+const noop = () => {};
+
+// #1836: in a career match, "New round" on the end screen (and Space/Enter, the same `startOrRestart`) climbs the ladder.
+function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
+  const rng = seededRng(3), app = createAppState({ createFxState, rng }), s = app.session;
+  // `session.profile` carries the career progress; the dressing deps see no profile, as a guest seat would.
+  const profile = { id: 'p1', inventory: [] };
+  s.mode = 'bot'; s.profile = profile as never;
+  s.stats.p1 = { careerStep: 0 } as ProfileStats;
+  const deps: G.SessionDeps = {
+    rng, profileOf: () => null, burstConfetti: noop, buzz: noop, tourRecord: noop,
+    recordProfileGame: noop, saveStreak: noop, openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
+    generateBot: () => ({ name: 'Random Bot', skin: { id: 'bumps', parts: [] } }),
+  };
+  // The ticket port sees the start's snapshot: its request names the career opponent the server books (#1725).
+  const tickets = opts.requests ? { start: (snap: StartSnapshot) => { if (snap.req) opts.requests!.push(snap.req as unknown as Record<string, unknown>); return { kind: 'now' as const, ticket: null, unpaid: false }; } } as unknown as LocalTickets : undefined;
+  const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
+    seatProfile: i => (i === 0 ? profile : null) as never, ...(tickets ? { tickets } : {}) });
+  /** Plays a career match against `index` and ends it with the step the settlement left. */
+  const played = (index: number, stepAfter: number): void => {
+    selectCareer(s, CAREER_OPPONENTS[index]!.id);
+    facade.startMatch();
+    s.stats.p1!.careerStep = stepAfter;
+    s.match.phase = 'over';
+  };
+  return { app, s, facade, played };
+}
+
+describe('career "New round" (#1836)', () => {
+  it('after a win that raises the step, starts the new next opponent with its rules, level and look', () => {
+    const r = rig();
+    r.played(0, 1);
+    r.facade.startOrRestart();
+    const next = CAREER_OPPONENTS[1]!;
+    expect(careerMatch(r.s)?.id).toBe(next.id);
+    expect(r.s.match.phase).not.toBe('over');
+    expect(G.matchConfig(r.app).level).toBe(next.level);
+    expect(r.s.botIdentities[1]?.name).toBe(t(next.nameKey));
+  });
+
+  it('after a loss, plays the same next opponent again', () => {
+    const r = rig();
+    r.played(1, 1);
+    r.facade.startOrRestart();
+    expect(careerMatch(r.s)?.id).toBe(CAREER_OPPONENTS[1]!.id);
+  });
+
+  it('after a win over an already beaten opponent, starts the current next opponent', () => {
+    const r = rig();
+    r.played(0, 3);
+    r.facade.startOrRestart();
+    expect(careerMatch(r.s)?.id).toBe(CAREER_OPPONENTS[3]!.id);
+    expect(r.s.botIdentities[1]?.name).toBe(t(CAREER_OPPONENTS[3]!.nameKey));
+  });
+
+  it('after the last opponent is beaten, plays the last opponent again', () => {
+    const r = rig(), last = CAREER_LENGTH - 1;
+    r.played(last, CAREER_LENGTH);
+    r.facade.startOrRestart();
+    expect(careerMatch(r.s)?.id).toBe(CAREER_OPPONENTS[last]!.id);
+    expect(r.s.match.phase).not.toBe('over');
+  });
+
+  it('asks the ticket for the new opponent, not the one just played', () => {
+    const requests: Record<string, unknown>[] = [];
+    const r = rig({ requests });
+    r.played(0, 1);
+    expect(requests.at(-1)?.career).toBe(CAREER_OPPONENTS[0]!.id);
+    r.facade.startOrRestart();
+    expect(requests.at(-1)?.career).toBe(CAREER_OPPONENTS[1]!.id);
+  });
+
+  it('outside a career match, "New round" keeps the match context as today', () => {
+    const r = rig();
+    r.facade.startMatch(); r.s.match.phase = 'over';
+    r.facade.startOrRestart();
+    expect(r.s.matchVariant).toBeNull();
+    const event = weeklyEventAt(Date.UTC(2026, 10, 28, 12))!;
+    selectWeeklyEvent(r.s, event, r.s.level);
+    const variant = r.s.matchVariant;
+    r.facade.startMatch(); r.s.match.phase = 'over';
+    r.facade.startOrRestart();
+    expect(r.s.matchVariant).toEqual(variant);
+  });
+});

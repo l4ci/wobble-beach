@@ -73,9 +73,9 @@ describe('the pair a match start plays', () => {
   it('stays Classic in a weekly event, the onboarding background match and every match without a bot', () => {
     expect(typeof api.startPersonality, 'startPersonality missing').toBe('function');
     const { app } = setup('bot');
-    app.session.weeklyEvent = {} as never;
+    app.session.matchVariant = { kind: 'event', event: {} as never, level: 1 };
     expect(api.startPersonality!(app.session, draw)).toEqual(['classic', 'classic']);
-    app.session.weeklyEvent = null;
+    app.session.matchVariant = null;
     app.session.attract = { prevMode: 'bot' };
     expect(api.startPersonality!(app.session, draw)).toEqual(['classic', 'classic']);
     app.session.attract = null;

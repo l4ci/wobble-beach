@@ -3,12 +3,13 @@ import type { LockableSaveRepository, SaveResult } from '../storage/repository';
 import { defaultSettings } from '../storage/settings-codec';
 import type { Session } from '../game/state';
 import { onlineView } from '../game/online-match';
+import { botEvent } from '../game/weekly-event';
 import { recordPlay } from '../profile/play-history';
 import { careerMatch } from '../game/career';
 
 /** Match-start callbacks already exclude refused starts and resumes. Weekly rules have distinct local/online captures; a career match counts as career, not vs Bot (#1839). */
 export function recordStartedPlay(session: Session, save: (mode: PlayHistoryMode) => void): void {
-  const event = session.mode === 'online' ? onlineView(session).playlist : session.mode === 'bot' ? session.weeklyEvent : null;
+  const event = session.mode === 'online' ? onlineView(session).playlist : botEvent(session);
   const mode = event ? 'event' : careerMatch(session) ? 'career' : session.mode;
   recordPlay(session, mode);
   save(mode);

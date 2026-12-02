@@ -6,7 +6,7 @@ import { createTicketIssuer, LOCAL_BACKOFF, type TicketFailure } from './ticket-
 import { matchSubmission, registrationOutcome, uploadOutcome } from './match-upload';
 import type { Session } from '../game/state';
 import { ruleInputs, samePersonality, startPersonality, type PersonalityPair } from '../game/match-rules';
-import { effectiveBotLevel } from '../game/weekly-event';
+import { botEvent, effectiveBotLevel } from '../game/weekly-event';
 import { careerMatch } from '../game/career';
 
 /**
@@ -64,7 +64,7 @@ function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): L
   // a local match needs a profile on a side, and the server takes no profile twice
   if (mode !== 'bot' && ((profiles[0] === null && profiles[1] === null) || profiles[0] === profiles[1])) return null;
   if (mode !== 'tournament') {
-    const e = mode === 'bot' ? s.weeklyEvent : null, career = careerMatch(s);
+    const e = botEvent(s), career = careerMatch(s);
     return { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, personality,
       ...(e ? { event: { kind: e.kind, catalogVersion: e.catalogVersion, weekId: e.weekId, eventId: e.eventId } } : {}),
       // A career match (#1725) names its opponent: the server books its step and first-win gold only on such a ticket.

@@ -4,6 +4,7 @@ import { createWeeklyEventPorts } from '../../../src/app/weekly-event';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { matchConfig } from '../../../src/game/session';
+import { botEvent } from '../../../src/game/weekly-event';
 import { seededRng } from '../../../src/sim/rng';
 
 function setup() {
@@ -22,7 +23,7 @@ describe('weekly event app admission', () => {
     f.session.level = (level + 1) % 3;
     const ordinaryLevel = f.session.level;
     f.ports.startBot(f.event, level);
-    expect(f.session.weeklyEvent).toEqual(f.event);
+    expect(botEvent(f.session)).toEqual(f.event);
     expect(matchConfig(f.app).level).toBe(level);
     expect(f.session.level).toBe(ordinaryLevel);
     expect(f.session.custom).toEqual(saved);
@@ -37,11 +38,11 @@ describe('weekly event app admission', () => {
     expect(f.admitNewMatch()).toBe(false);
     f.ports.startBot(f.event, 2);
     expect(f.startMatch).toHaveBeenCalledOnce();
-    expect(f.session.weeklyEvent).toEqual(f.event);
+    expect(botEvent(f.session)).toEqual(f.event);
     expect(f.openEvent).toHaveBeenCalledTimes(2);
     const next = weeklyEventAt(f.event.endsAt);
     f.ports.startBot(next, 2);
-    expect(f.session.weeklyEvent).toEqual(next);
+    expect(botEvent(f.session)).toEqual(next);
     expect(f.startMatch).toHaveBeenCalledTimes(2);
   });
   it('does not block an ordinary match because of an unrelated captured bot event', () => {

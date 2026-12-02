@@ -18,9 +18,9 @@ describe('recording actual play starts', () => {
   });
   it('distinguishes ordinary online and both ways of playing the weekly event', () => {
     const session = fresh(), save = vi.fn(), event = weeklyEventAt(1767571200000);
-    session.mode = 'bot'; session.weeklyEvent = event;
+    session.mode = 'bot'; session.matchVariant = { kind: 'event', event, level: 1 };
     recordStartedPlay(session, save);
-    session.mode = 'online'; session.weeklyEvent = null; session.online.playlist = event;
+    session.mode = 'online'; session.matchVariant = null; session.online.playlist = event;
     recordStartedPlay(session, save);
     session.online.playlist = null;
     recordStartedPlay(session, save);
@@ -30,11 +30,11 @@ describe('recording actual play starts', () => {
   });
   it('records a career match as career, not vs Bot (#1839)', () => {
     const session = fresh(), save = vi.fn();
-    session.mode = 'bot'; session.careerOpponent = 'sunny';
+    session.mode = 'bot'; session.matchVariant = { kind: 'career', opponent: 'sunny' };
     recordStartedPlay(session, save);
-    session.careerOpponent = null;
+    session.matchVariant = null;
     recordStartedPlay(session, save);
-    session.careerOpponent = 'sunny';
+    session.matchVariant = { kind: 'career', opponent: 'sunny' };
     recordStartedPlay(session, save);
     expect(session.playCounts).toMatchObject({ bot: 1, career: 2, event: 0 });
     expect(session.lastPlayedMode).toBe('career');

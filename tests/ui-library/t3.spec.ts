@@ -335,7 +335,8 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
         }
         return [...tops].sort((a, b) => a - b).filter((y, i, all) => i === 0 || y - all[i - 1] > 4).length;
       };
-      const shown = [...root.querySelectorAll<HTMLElement>('button, h2')].filter(el => el.getClientRects().length && !el.closest('[hidden], #weekly-event-details') && !(portrait && el.closest('.oc-acts')));
+      // The career card (#1818) shows two lines by design, its title over the next opponent: each of them stays on one line.
+      const shown = [...root.querySelectorAll<HTMLElement>('button:not(#mode-career), h2, #mode-career > :is(.mode-name, .mode-sub)')].filter(el => el.getClientRects().length && !el.closest('[hidden], #weekly-event-details') && !(portrait && el.closest('.oc-acts')));
       const toggle = root.querySelector('#weekly-event-toggle')!, name = toggle.querySelector('[data-event-name]')!, count = toggle.querySelector<HTMLElement>('[data-event-countdown]')!;
       const t = toggle.getBoundingClientRect(), n = name.getBoundingClientRect(), c = count.getBoundingClientRect();
       // The case shows the widest of the three short forms (6 days, 23 h, 59 min); measure each in place to check that.
@@ -355,7 +356,7 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
         longerName,
         widest: forms.every(f => f.width <= c.width + 0.5),
         report: `${shownForm} ${c.width.toFixed(1)} px, slack ${slack.toFixed(1)} px; ${forms.map(f => `${f.text} ${f.width.toFixed(1)}`).join(', ')}`,
-        wrapped: shown.filter(el => lines(el) > 1).map(el => el.id || el.dataset.mode || el.textContent),
+        wrapped: shown.filter(el => lines(el) > 1).map(el => el.id || el.dataset.mode || el.className || el.textContent),
         oneLine: n.top < c.bottom && c.top < n.bottom,
         nameInside: n.left >= t.left && n.right <= t.right - 8,
         countdownWhole: count.scrollWidth <= count.clientWidth + 1 && slack >= 0,

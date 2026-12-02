@@ -4,6 +4,7 @@ import type { SessionDeps } from '../game/session';
 import type { GameMode } from '../config/rules';
 import type { Profile } from '../config/types';
 import type { Side } from '../sim/types';
+import { climbCareer } from '../game/career';
 import { startSnapshot, type LocalTickets, type StartNow } from './local-tickets';
 
 /** The slice of url-navigation that session changes need. */
@@ -101,6 +102,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       if (waiting !== null) return;
       const over = app.session.match.phase === 'over';
       if (over && d.beforeNewMatch?.() === false) return;
+      // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
+      if (over) climbCareer(app.session);
       if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps)); announce(); });
       else { tracked(() => game.startOrRestart(app, d.deps())); announce(); }
     },

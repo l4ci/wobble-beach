@@ -1,5 +1,6 @@
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import { selectWeeklyEvent, clearWeeklyEvent } from '../../../src/game/weekly-event';
+import { selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { clearMatchVariant } from '../../../src/game/match-variant';
 import { matchConfig } from '../../../src/game/session';
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
@@ -125,6 +126,6 @@ it.each([0, 1, 2])('event difficulty %i never replaces the ordinary difficulty i
   expect(loaded?.level).toBe(ordinaryLevel);
   applySettings(app, { ...settings, level: 2 }, audio);
   expect(matchConfig(app).level).toBe(level);
-  clearWeeklyEvent(app.session);
+  clearMatchVariant(app.session);
   expect(matchConfig(app).level).toBe(2);
 });
