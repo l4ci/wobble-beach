@@ -8,10 +8,16 @@ import { memoryAuthStore } from '../src/auth-store';
 import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
 import { accountHarness } from './account-saves-contract';
 import { ledgerContract } from './ledger-contract';
+import { careerContract } from './career-contract';
 
 // The shadow ledger (#1343): every ticket the server settles as verified books its awards per (account, profile), with the
 // client's own settlement rules. Nothing serves it yet; these tests read the store directly.
 ledgerContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
+careerContract('memory', async (economy, epoch = true) => {
+  const store = memoryStore(undefined, undefined, economy);
+  if (epoch) await store.cutover.open(50);
+  return accountHarness(store, memoryAuthStore());
+});
 
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); });

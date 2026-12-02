@@ -47,6 +47,11 @@ export interface EconomyPort {
    * Only a `local` profile is paid on this device.
    */
   awardsLocally(profileId: string): boolean;
+  /**
+   * The server alone books the profiles' career first-win gold (#1725): an account is signed in, in any economy mode. Before the
+   * economy is live the gold waits on the server, so this device never pays it (else the opening would take it and pay it twice).
+   */
+  careerGoldOnServer(): boolean;
   /** The server's booked gold, XP and items of a live profile; null when the client owns them or nothing is cached. */
   view(profileId: string): Pick<EconomyView, 'gold' | 'xp' | 'owned'> | null;
   buyItem(p: Profile, id: string): Maybe<BuyOutcome>;
@@ -72,7 +77,7 @@ export interface EconomyPortDeps {
 }
 
 /** The server's side the port needs. */
-export type ServerEconomy = Pick<EconomyService, 'mode' | 'view' | 'command' | 'visit' | 'quests'>;
+export type ServerEconomy = Pick<EconomyService, 'mode' | 'view' | 'command' | 'visit' | 'quests' | 'signedIn'>;
 
 type Adapter = Pick<EconomyPort, 'buyItem' | 'buySet' | 'claimTier'> & {
   claimQuest(profileId: string, instanceId: string): Maybe<QuestOutcome>;
@@ -205,6 +210,7 @@ export function createEconomyPort(d: EconomyPortDeps): { port: EconomyPort; conn
   const port: EconomyPort = {
     mode,
     awardsLocally: profileId => mode(profileId) === 'local',
+    careerGoldOnServer: () => server?.svc.signedIn() ?? false,
     view(profileId) {
       const v = server?.svc.view(profileId);
       return v ? { gold: v.gold, xp: v.xp, owned: v.owned } : null;

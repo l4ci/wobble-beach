@@ -82,3 +82,21 @@ describe('ticket closing: effects', () => {
     }
   });
 });
+
+describe('ticket closing: career gold (#1725)', () => {
+  const career = { mode: 'bot', accountId: 'a', opponentAccountId: null, ranked: false, career: { id: 'sunny', next: true } } as unknown as StoredTicket;
+  const kinds = (t: StoredTicket, p: TicketPatch) => ticketClosing(t, p, DEFAULT_ENDINGS).effects(null).map(e => e.kind);
+  it('a settled career ticket books its career effect after the ticket write, won or lost (gold that waited still goes)', () => {
+    for (const winner of [0, 1] as const) {
+      const k = kinds(career, { seat: 0, status: 'settled', result: { winner } as TicketPatch['result'] });
+      expect(k).toContain('career');
+      expect(k.indexOf('career')).toBeGreaterThan(k.indexOf('write-ticket'));
+    }
+  });
+  it('no career effect for a void (a deploy with a new version), a rejected log, an open step or a ticket without an opponent', () => {
+    expect(kinds(career, { seat: 0, status: 'void', reason: 'version' })).not.toContain('career');
+    expect(kinds(career, { seat: 0, status: 'rejected', reason: 'checksum' })).not.toContain('career');
+    expect(kinds(career, { seat: 0 })).not.toContain('career');
+    expect(kinds({ ...career, career: null }, { seat: 0, status: 'settled', result: { winner: 0 } as TicketPatch['result'] })).not.toContain('career');
+  });
+});

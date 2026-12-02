@@ -2,6 +2,7 @@ import { weekendBonusAt } from '@wobble/shared';
 import type { AccountCollection, EventPlaylist, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
+import { careerAdmission, careerStepOf, careerWon, type CareerBooker, type TicketCareer } from './career';
 import type { BracketBook } from './tournaments';
 import type { ProgressCreditor, TicketGap } from './achievement-progress';
 import { logRatingSkip, type RatingBooker } from './rating';
@@ -81,6 +82,11 @@ export interface StoredTicket {
    * rules exactly. Null for every other ticket and for one issued before migration 039; such a ticket counts for no event quest.
    */
   event: EventPlaylist | null;
+  /**
+   * The career opponent a bot ticket was admitted for (#1725), and whether it was the profile's next opponent at issue (only such
+   * a ticket's verified win pays first-win gold). Null for every other ticket and for one issued before migration 045.
+   */
+  career: TicketCareer | null;
   /** Online: what closed the ticket (rule, tail, presence, divergence), for slice 4. */
   closing: ClosingRecord | null;
 }
@@ -91,7 +97,8 @@ export interface StoredTicket {
  */
 export interface LocalSeat { profileId: string; declared: MatchDeclared }
 export type NewTicket = Pick<StoredTicket, 'id' | 'ranked' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'> & { localSeat?: LocalSeat | null; /** Tournament only: an unpaid bracket of the issuing account, else `unknown-bracket`. */ bracketId?: string | null;
-  /** Bot or online only (#1586): the event the issue route admitted, checked there against server time and the event's rules. */ event?: EventPlaylist | null };
+  /** Bot or online only (#1586): the event the issue route admitted, checked there against server time and the event's rules. */ event?: EventPlaylist | null;
+  /** Bot only (#1725): the career opponent, its rules checked by the route; the store checks it against the profile's step, else `career-locked`. */ career?: string | null };
 
 /**
  * Local (`bot`, `2p`, `tournament`) and online tickets count against separate open caps (#1346): a local ticket left open by an
@@ -99,7 +106,7 @@ export type NewTicket = Pick<StoredTicket, 'id' | 'ranked' | 'profileId' | 'decl
  */
 export const sameCap = (a: MatchTicketMode, b: MatchTicketMode): boolean => (a === 'online') === (b === 'online');
 
-export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'too-many' | 'unknown-profile' | 'unknown-bracket' };
+export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'too-many' | 'unknown-profile' | 'unknown-bracket' | 'career-locked' };
 export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared;
   /** Only the server's ranked queue passes true: a ranked ticket binds only a ranked join, any other ticket only an ordinary one. */ ranked?: boolean }
 export type JoinResult =
@@ -167,6 +174,8 @@ export interface MatchStore {
   settleDue(now: number, max: number, serverVersion: string, endings?: EndingLimits, clock?: () => number): Promise<number>;
   /** Called inside the account-deletion transaction/fence: the account's tickets, those it is the opponent of, and their results. */
   deleteAllForAccount(accountId: string): Promise<void>;
+  /** The server's career step of (account, profile) (#1725, `careerStepOf`): its stored save's step and its verified career wins. */
+  careerStep(accountId: string, profileId: string): Promise<number>;
 }
 
 export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
@@ -180,7 +189,14 @@ export const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
   declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,
   // Absent for a ticket without an event: older clients and servers never see the key.
   ...(t.event ? { event: { kind: t.event.kind, catalogVersion: t.event.catalogVersion, weekId: t.event.weekId, eventId: t.event.eventId } } : {}),
+  ...(t.career ? { career: t.career.id } : {}),
 });
+
+/** The `careerStep` a stored collection holds for profile `id` (#1725); undefined without one. */
+export const savedCareerStep = (collection: AccountCollection | undefined, id: string): unknown => {
+  const body = collection?.find(d => d.key === `stats:${id}`)?.body;
+  return typeof body === 'object' && body !== null ? (body as Record<string, unknown>).careerStep : undefined;
+};
 
 /** Whether a stored account collection holds a live (not tombstoned) profile document `id`. */
 export const holdsProfile = (collection: AccountCollection | undefined, id: string): boolean =>
@@ -433,7 +449,7 @@ const copyTicket = (t: StoredTicket): StoredTicket => ({
   ...t, rules: structuredClone(t.rules), declared: declaredCopy(t.declared), opponentDeclared: t.opponentDeclared && declaredCopy(t.opponentDeclared), digest0: t.digest0 && Buffer.from(t.digest0), digest1: t.digest1 && Buffer.from(t.digest1),
   pending: t.pending && structuredClone(t.pending), detail: t.detail && { ...t.detail }, result: t.result && structuredClone(t.result),
   checkpoints: structuredClone(t.checkpoints), ends: structuredClone(t.ends), mutual: t.mutual && { ...t.mutual },
-  seen: [t.seen[0], t.seen[1]], received: structuredClone(t.received), diverged: t.diverged && { ...t.diverged }, closing: t.closing && structuredClone(t.closing),
+  seen: [t.seen[0], t.seen[1]], received: structuredClone(t.received), diverged: t.diverged && { ...t.diverged }, closing: t.closing && structuredClone(t.closing), career: t.career && { ...t.career },
 });
 
 /**
@@ -486,10 +502,14 @@ export function memoryMatchStore(
   authorize: (proof: AccountProof, device: string) => void,
   wait: () => Promise<void> | undefined = () => undefined,
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
-  effects: { ledger?: LedgerBooker; ratings?: RatingBooker; endings?: EndingCounter; quests?: QuestCreditor; progress?: ProgressCreditor } = {},
+  effects: { ledger?: LedgerBooker; ratings?: RatingBooker; endings?: EndingCounter; quests?: QuestCreditor; progress?: ProgressCreditor; career?: CareerBooker } = {},
   brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
 ): MatchStore & { issuedAt(id: string): number | null } {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
+  /** The opponents of (account, profile)'s verified career wins; `earned`: only those that were the next opponent at issue (#1725). */
+  const careerWins = (accountId: string, profileId: string, earned = false): string[] => [...tickets.values()]
+    .filter(u => u.accountId === accountId && u.profileId === profileId && u.career && (!earned || u.career.next) && u.status === 'settled' && u.result && careerWon(u.result))
+    .map(u => u.career!.id);
   /** The tickets of (account, profile) on either seat, for the streak gap of the achievement counters (#1481). */
   const gaps = (accountId: string, profileId: string): TicketGap[] => [...tickets.values()]
     .filter(u => (u.accountId === accountId && u.profileId === profileId) || (u.opponentAccountId === accountId && u.opponentProfileId === profileId))
@@ -514,6 +534,7 @@ export function memoryMatchStore(
         case 'book': effects.ledger?.book(t, effect.result, at, idle, effect.held); break;
         case 'quests': effects.quests?.credit(t, effect.result, at, effect.held); break;
         case 'progress': effects.progress?.credit(t, effect.result, at, idle, gaps, effect.held); break;
+        case 'career': if (t.profileId !== null) effects.career?.book(t.accountId, t.profileId, careerWins(t.accountId, t.profileId, true), at); break;
       }
     }
   };
@@ -526,10 +547,17 @@ export function memoryMatchStore(
   return {
     // The economy rollback's late check (#1532) reads `issued_at` as the PostgreSQL store joins `match_tickets`.
     issuedAt: id => tickets.get(id)?.issuedAt ?? null,
+    async careerStep(accountId, profileId) { return careerStepOf(savedCareerStep(collectionOf(accountId), profileId), careerWins(accountId, profileId)); },
     async issue(proof, device, t, maxOpen) {
       await guard(proof, device);
-      const { localSeat, bracketId, event, ...base } = t, collection = collectionOf(proof.accountId);
+      const { localSeat, bracketId, event, career: careerId, ...base } = t, collection = collectionOf(proof.accountId);
       if (t.profileId !== null && !holdsProfile(collection, t.profileId)) return { kind: 'unknown-profile' };
+      let career: TicketCareer | null = null;
+      if (careerId) {
+        const admitted = careerAdmission(careerId, t.profileId === null ? 0 : careerStepOf(savedCareerStep(collection, t.profileId), careerWins(proof.accountId, t.profileId)));
+        if (admitted.kind !== 'ok') return admitted;
+        career = admitted.career;
+      }
       if (localSeat && !holdsProfile(collection, localSeat.profileId)) return { kind: 'unknown-profile' };
       if (bracketId) {
         const bracket = brackets?.get(bracketId);
@@ -538,7 +566,7 @@ export function memoryMatchStore(
       let open = 0;
       for (const row of tickets.values()) if (row.accountId === proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt && sameCap(row.mode, t.mode)) open++;
       if (open >= maxOpen) return { kind: 'too-many' };
-      const row: StoredTicket = { ...base, bracketId: bracketId ?? null, event: event ? { ...event } : null, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: localSeat ? proof.accountId : null, opponentProfileId: localSeat?.profileId ?? null, opponentDeclared: localSeat ? declaredCopy(localSeat.declared) : null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
+      const row: StoredTicket = { ...base, bracketId: bracketId ?? null, event: event ? { ...event } : null, career, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: localSeat ? proof.accountId : null, opponentProfileId: localSeat?.profileId ?? null, opponentDeclared: localSeat ? declaredCopy(localSeat.declared) : null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
       tickets.set(row.id, copyTicket(row));
       if (bracketId) brackets?.addTicket(bracketId, row.id);
       return { kind: 'ok', ticket: copyTicket(row) };
@@ -564,7 +592,7 @@ export function memoryMatchStore(
       let open = 0;
       for (const row of tickets.values()) if (row.accountId === host.proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt && sameCap(row.mode, t.mode)) open++;
       if (open >= maxOpen) return { kind: 'too-many' };
-      const row: StoredTicket = { ...t, bracketId: null, event: null, ranked: true, profileId: host.profileId, declared: declaredCopy(host.declared), accountId: host.proof.accountId, opponentAccountId: guest.proof.accountId, opponentProfileId: guest.profileId, opponentDeclared: declaredCopy(guest.declared), status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
+      const row: StoredTicket = { ...t, bracketId: null, event: null, career: null, ranked: true, profileId: host.profileId, declared: declaredCopy(host.declared), accountId: host.proof.accountId, opponentAccountId: guest.proof.accountId, opponentProfileId: guest.profileId, opponentDeclared: declaredCopy(guest.declared), status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
       tickets.set(row.id, copyTicket(row));
       return { kind: 'ok', ticket: copyTicket(row) };
     },

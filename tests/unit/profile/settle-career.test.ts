@@ -31,6 +31,15 @@ describe('settleGame with a career opponent', () => {
     expect(st.gold).toBe(plain.gold + first.firstWinGold);
     expect(st.goldEarned).toBe(plain.goldEarned! + first.firstWinGold);
   });
+  it('a signed-in account (careerGold false): the step rises, neither the stats nor the card claim the gold only the server books', () => {
+    const st = newProfileStats(), plain = newProfileStats();
+    const { view } = settleGame(st, game(), { ...ctx(first.id), careerGold: false });
+    settleGame(plain, game(), ctx());
+    expect(st.careerStep).toBe(1);
+    expect(view).not.toHaveProperty('careerGold');
+    expect(st.gold).toBe(plain.gold);
+    expect(st.goldEarned).toBe(plain.goldEarned);
+  });
   it('the Weekend Bonus doubles the match reward, not the first-win gold', () => {
     const st = newProfileStats(), plain = newProfileStats();
     const { view } = settleGame(st, game(), ctx(first.id, 2));

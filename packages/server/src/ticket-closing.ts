@@ -8,7 +8,12 @@ export type ClosingEffect =
   | { kind: 'rate'; result: VerifiedResult }
   | { kind: 'hold' | 'write-ticket' }
   | { kind: 'log'; why: string }
-  | { kind: 'book' | 'quests' | 'progress'; result: VerifiedResult; held: HeldSeats | null };
+  | { kind: 'book' | 'quests' | 'progress'; result: VerifiedResult; held: HeldSeats | null }
+  /**
+   * A settled career ticket (#1725), after `write-ticket` so the closing ticket counts: books the first-win gold the profile
+   * earned and was not paid, only while the economy is live. A loss books no gold of its own; an earlier win's waiting gold still goes.
+   */
+  | { kind: 'career' };
 
 /**
  * The policy of one ticket write. Prepare its ending count first, then pass the pair INCLUDING that ending to `effects`.
@@ -27,6 +32,7 @@ export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits
       if (p.status === 'settled' && p.result) {
         const held = heldSeats(pair, t, p, lim);
         for (const kind of ['book', 'quests', 'progress'] as const) effects.push({ kind, result: p.result, held });
+        if (t.career && t.mode === 'bot') effects.push({ kind: 'career' });
       }
       return effects;
     },

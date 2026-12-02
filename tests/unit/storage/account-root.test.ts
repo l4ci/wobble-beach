@@ -320,6 +320,21 @@ describe('1134 transitions of the active account save', () => {
       expect(docs.get('profile:p')).toMatchObject({ name: 'A', inventory: expect.arrayContaining(['color:Pink']) });
       expect(env(f).dirty).toBe(true);
     });
+    it('1725 adopts the server\'s career step: a step the client raised falls back, a step the server raised arrives', () => {
+      const withStep = (gold: number, careerStep: number | null) => normalizeCollection(save({ gold }).map(d => (d.key === 'stats:p' && careerStep !== null ? { ...d, body: { ...(d.body as object), careerStep } } : d)))!;
+      const steps = (f: ReturnType<typeof scoped>) => env(f).collection.find(d => d.key === 'stats:p')!.body as { careerStep?: number };
+      const raised = withStep(999, 7);
+      let f = scoped({ collection: raised, dirty: true });
+      expect(acknowledgePush(f.kv, at, withStep(120, 2), 2, { sent: raised })).toBe(true);
+      expect(steps(f).careerStep).toBe(2);
+      f = scoped({ collection: raised, dirty: true });
+      expect(acknowledgePush(f.kv, at, withStep(120, null), 2, { sent: raised })).toBe(true);
+      expect(steps(f)).not.toHaveProperty('careerStep');
+      const plain = withStep(999, null);
+      f = scoped({ collection: plain, dirty: true });
+      expect(acknowledgePush(f.kv, at, withStep(120, 3), 2, { sent: plain })).toBe(true);
+      expect(steps(f).careerStep).toBe(3);
+    });
     it('a shadow reply changes nothing in the local save', () => {
       const f = scoped({ collection: sent, dirty: true });
       expect(acknowledgePush(f.kv, at, reply, 2)).toBe(true);

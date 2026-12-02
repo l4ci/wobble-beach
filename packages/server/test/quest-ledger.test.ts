@@ -43,7 +43,7 @@ describe('server quests: credit of one ticket', () => {
     rules: { mode: 'bot', custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 }, turbo: false, setsMode: 1, level: 1 },
     seed: 1, initialFrame: 0, version: 'v', status: 'settled', digest0: null, digest1: null, pending: null, reason: null, detail: null, issuedAt: 100, expiresAt: 1e9, ranked: false,
     closedAt: 200, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []],
-    evidenceAt: null, diverged: null, closing: null, bracketId: null, event: null,
+    evidenceAt: null, diverged: null, closing: null, bracketId: null, event: null, career: null,
   });
   const result = (touches?: [number, number]): VerifiedResult => ({ ticketId: 't1', mode: 'bot', version: 'v', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ...(touches ? { touches } : {}), ticks: 100, playSeconds: 2, checksum: 1 });
   const docs = (id: string) => questDocsOf([{ key: `profile:${id}`, body: profileBody(id), updatedAt: 1 }, { key: `stats:${id}`, body: statsBody(id, ZONE), updatedAt: 1 }], id);

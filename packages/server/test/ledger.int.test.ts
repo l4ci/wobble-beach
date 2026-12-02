@@ -6,6 +6,7 @@ import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
 import { ledgerContract } from './ledger-contract';
+import { careerContract } from './career-contract';
 
 // The shadow ledger contract (#1343) on PostgreSQL: bookings in the ticket's transaction, once per (ticket, account, profile).
 let pool: pg.Pool, quick: pg.Pool;
@@ -32,3 +33,11 @@ const holdBalance = async (accountId: string, profileId: string) => {
 
 ledgerContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); }, holdDevice,
   { make: async () => { await clean(); return accountHarness(pgStore(quick), pgAuthStore(quick)); }, holdBalance });
+
+// The career contract (#1725) on PostgreSQL: the store reads the switch object on every closing, the epoch from economy_epochs.
+careerContract('postgres', async (economy, epoch = true) => {
+  await clean(); await pool.query('TRUNCATE economy_epochs CASCADE');
+  const store = pgStore(pool, economy);
+  if (epoch) await store.cutover.open(50);
+  return accountHarness(store, pgAuthStore(pool));
+});

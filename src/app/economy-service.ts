@@ -26,6 +26,8 @@ export interface EconomyService {
    * nothing locally until a read answers. Never true for a guest.
    */
   guarded(profileId: string): boolean;
+  /** An account is signed in on this device, whatever its economy answered: rewards only the server books are never paid here (#1725). */
+  signedIn(): boolean;
   shown(profileId: string): EconomyShown | null;
   /** Reads the route and updates the cache. Never rejects. */
   refresh(profileId: string): Promise<void>;
@@ -195,6 +197,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     view,
     live: profileId => view(profileId) !== null,
     guarded: profileId => view(profileId) !== null || waiting(),
+    signedIn: () => deps.session() !== null,
     shown(profileId) {
       const v = view(profileId);
       return v ? { gold: v.gold, xp: v.xp, pending: deps.pending(profileId) } : null;

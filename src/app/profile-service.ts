@@ -466,9 +466,9 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   /** The career opponent of the running bot match (#1725) for the human's settlement; nothing outside a career match. */
-  function careerOf(): { career: string; careerName: string } | Record<string, never> {
+  function careerOf(): { career: string; careerName: string; careerGold?: boolean } | Record<string, never> {
     const o = careerMatch(S);
-    return o ? { career: o.id, careerName: t(o.nameKey) } : {};
+    return o ? { career: o.id, careerName: t(o.nameKey), ...(d.economy.careerGoldOnServer() ? { careerGold: false } : {}) } : {};
   }
 
   function recordProfileGame(winIdx: number, ms: MatchStats): void {

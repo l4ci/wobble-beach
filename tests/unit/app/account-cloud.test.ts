@@ -952,7 +952,7 @@ describe('1533 fence: the client takes the server\'s protected fields from each 
   /** The server's view of profile `p`: the stored items and XP, other gold, as the ledger books it. */
   const viewOf = (s: Server, patch: Partial<ProfileView> = {}) => {
     const docs = new Map(s.account!.collection.map(d => [d.key, d.body as Record<string, unknown>]));
-    const view: ProfileView = { gold: 120, xp: docs.get('stats:p')!.xp as number, inventory: docs.get('profile:p')!.inventory as string[], goldEarned: 120, rewardStreak: 0, rewardLevel: 1, achClaims: {}, ...patch };
+    const view: ProfileView = { gold: 120, xp: docs.get('stats:p')!.xp as number, inventory: docs.get('profile:p')!.inventory as string[], goldEarned: 120, rewardStreak: 0, rewardLevel: 1, achClaims: {}, careerStep: 0, ...patch };
     return () => view;
   };
   /** The player finishes a game: the stats change, with the client's own gold. `st`: the stats the app holds in memory. */

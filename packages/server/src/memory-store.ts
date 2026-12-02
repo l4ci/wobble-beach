@@ -2,7 +2,8 @@ import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { memoryBoardEntryStore } from './board-entry-store';
 import { memoryMatchStore, type StoredTicket } from './match-store';
-import { memoryLedgerStore } from './ledger';
+import { EMPTY_BALANCE, memoryLedgerStore } from './ledger';
+import { careerBalance, careerEntriesOf, type CareerBooker } from './career';
 import { memoryRatingStore } from './rating';
 import { memoryEndingCounts } from './ending-counts';
 import { memoryLeaderboardStore } from './leaderboard';
@@ -73,14 +74,19 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),r
   const progress=memoryAchievementProgress();
   const creditor:ProgressCreditor={credit:(t,result,at,idle,gaps,held)=>progress.credit(t,result,at,idle,gaps,uncounted(t,held))};
   const brackets=memoryBracketBook();
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests:questCreditor,progress:creditor},brackets);
+  // Career gold (#1725): booked only while the economy is live (switch and open epoch), as the invite reward's payout; the receipt pays an opponent once.
+  const career:CareerBooker={book:(accountId,profileId,earned,at)=>{
+    if(referral.economyLive!==true||ledger.cutover.epoch()===null)return;
+    ledger.post(accountId,profileId,(entries,balance)=>{const add=careerEntriesOf(accountId,profileId,earned,entries,at);return add.length?{result:undefined,entries:add,balance:careerBalance(balance??EMPTY_BALANCE,add)}:{result:undefined};});
+  }};
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests:questCreditor,progress:creditor,career},brackets);
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
   // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.
   const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b),(a,p,c,at)=>quests.closeAtOpening(a,p,c,at),{
     stored:()=>[...collections].map(([id,s])=>[id,clone(s.collection)] as const),
-    views:(accountId,ids)=>profileViews({ledger,achievements},accountId,ids),
+    views:(accountId,ids)=>profileViews({ledger,achievements,matches},accountId,ids),
     issuedAt:id=>matches.issuedAt(id),
     // The rollback's writes (#1532): the next revision, and the written stats documents start new growth bases.
     write:(accountId,collection,keys,at)=>{const save=collections.get(accountId)!;collections.set(accountId,{collection:clone(collection),revision:save.revision+1});growthBases.set(accountId,serverWrittenBases(growthBases.get(accountId)??{},collection,keys,at));},

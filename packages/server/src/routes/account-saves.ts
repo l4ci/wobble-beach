@@ -18,9 +18,9 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
  };
  const tooMany=(input:unknown):void=>{if(Array.isArray(input)&&input.length>limits.maxDocs)throw new QuotaError('too many collection docs');};
  /** The request's collection, normalised and checked; while live fenced first, so the plausibility checks see the stored values. */
- function collection(input:unknown,viewOf:ViewOf|null):AccountCollection|null {
+ function collection(input:unknown,viewOf:ViewOf|null,keepHigherCareer=false):AccountCollection|null {
   tooMany(input);
-  return normalizeCurrentCollection(viewOf&&Array.isArray(input)?fenceCollection(input as AccountCollection,viewOf):input);
+  return normalizeCurrentCollection(viewOf&&Array.isArray(input)?fenceCollection(input as AccountCollection,viewOf,keepHigherCareer):input);
  }
  /** While the economy is live (#1347 T2): the server's view of the profiles in `collections`; null when not live, without reading them. */
  async function liveViews(proof:AccountProof,collections:()=>Promise<unknown[]>):Promise<ViewOf|null> {
@@ -28,7 +28,8 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
   return viewsOf(await profileViews(deps.store,proof.accountId,(await collections()).flatMap(profileIdsOf)));
  }
  /** The store's fence: every collection a write path keeps, the stored one of a select `account` included, fenced and checked again. */
- const storeFence=(viewOf:ViewOf):SaveFence=>c=>{const out=normalizeCurrentCollection(fenceCollection(c,viewOf));if(!out)throw new AccountSaveError('implausible');return out;};
+ // `keepHigherCareer`: the save choice of a kept local save keeps its higher career step (#1725); no other path does.
+ const storeFence=(viewOf:ViewOf,keepHigherCareer=false):SaveFence=>c=>{const out=normalizeCurrentCollection(fenceCollection(c,viewOf,keepHigherCareer));if(!out)throw new AccountSaveError('implausible');return out;};
  /** `economy` of a read or changed poll reply, so the save choice can tell the player before it selects (#1347 T7). */
  const economyOf=async():Promise<SaveEconomy>=>await economyLive(deps)?'live':'shadow';
  const replied=async(save:Promise<AccountSave>,viewOf:ViewOf|null):Promise<AccountSaveReply>=>({...(await save),economy:viewOf?'live':'shadow'});
@@ -44,9 +45,9 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
   const body=req.body as Partial<AccountSelection>|null;tooMany(body?.local);
   // Choosing the account save keeps the stored collection: its profiles need a view too.
   const viewOf=await liveViews(proof,async()=>[body?.local,...(body?.choice==='account'?[(await deps.store.accounts.read(proof,device)).account?.collection]:[])]);
-  const local=collection(body?.local,viewOf);
+  const local=collection(body?.local,viewOf,body?.choice==='local');
   if(!local||!revision(body?.accountRevision)||!revision(body?.deviceRevision)||(body?.choice!=='local'&&body?.choice!=='account'))return reply.code(400).send({error:'collection'});
-  return replied(deps.store.accounts.select(proof,device,{local,accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice},limits,viewOf?storeFence(viewOf):undefined),viewOf);
+  return replied(deps.store.accounts.select(proof,device,{local,accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice},limits,viewOf?storeFence(viewOf,body.choice==='local'):undefined),viewOf);
  }));
  for(const path of both(ROUTES.accountSavesWrite.path))app.put(path,options,async(req,reply)=>run(req,async(proof,device)=>{
   const body=req.body as {collection?:unknown;revision?:unknown}|null;tooMany(body?.collection);

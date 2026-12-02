@@ -38,7 +38,7 @@ const deps = (server?: ServerEconomy) => ({
 let live = false;
 /** A server economy that owns every profile while `live`; no view is cached, so the settlement alone is under test. */
 const server: ServerEconomy = {
-  mode: () => (live ? 'live' : 'local'), view: () => null, command: async () => ({ kind: 'failed' }), visit: async () => undefined, quests: () => undefined,
+  mode: () => (live ? 'live' : 'local'), view: () => null, command: async () => ({ kind: 'failed' }), visit: async () => undefined, quests: () => undefined, signedIn: () => true,
 };
 const guarded = createProfileService(deps(server));
 const plain = createProfileService(deps());

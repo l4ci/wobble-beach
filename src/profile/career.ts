@@ -45,7 +45,7 @@ export function careerAdvance(step: number, opponentId: string, won: boolean): C
   if (index < 0) return { ok: false, reason: 'unknown' };
   if (index > s) return { ok: false, reason: 'locked' };
   if (!won || index < s) return { ok: true, step: s, gold: 0 };
-  return { ok: true, step: s + 1, gold: CAREER_OPPONENTS[index].firstWinGold };
+  return { ok: true, step: s + 1, gold: CAREER_OPPONENTS[index]!.firstWinGold };
 }
 
 /** The rule inputs of a match against `o`: its own rules, one set mode, no turbo. Never the player's settings. */

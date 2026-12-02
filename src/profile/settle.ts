@@ -68,11 +68,13 @@ function grantMilestoneItems(st: ProfileStats, inventory: string[], seasons: rea
 /**
  * Raises the career step for a won bot game against the career opponent `opponentId` (#1725) and pays its first-win gold once,
  * outside the streak and the Weekend Bonus. A loss, a beaten or a locked opponent change nothing. Returns the gold paid.
+ * `pay` false (a signed-in account, whose first-win gold only the server books): the step rises, no gold is paid here.
  */
-function settleCareer(st: ProfileStats, opponentId: string, won: boolean): number {
+function settleCareer(st: ProfileStats, opponentId: string, won: boolean, pay: boolean): number {
   const r = careerAdvance(st.careerStep ?? 0, opponentId, won);
   if (!r.ok || r.step === (st.careerStep ?? 0)) return 0;
   st.careerStep = r.step;
+  if (!pay) return 0;
   applyAward(st, { gold: r.gold, xp: 0 });
   return r.gold;
 }
@@ -80,9 +82,10 @@ function settleCareer(st: ProfileStats, opponentId: string, won: boolean): numbe
 /**
  * Settles one finished game into `st` (mutated in place: the service holds the live document, and a pending AFK write keeps
  * the same object). No save, no toast, no clock: the caller persists, announces `unlocks` and passes the local `hour`.
- * `ctx.career`: the id of the career opponent of a local bot game (#1725), with `ctx.careerName` its display name for the card.
+ * `ctx.career`: the id of the career opponent of a local bot game (#1725), with `ctx.careerName` its display name for the card;
+ * `ctx.careerGold` false: the server books the first-win gold (a signed-in account), so neither the stats nor the card hold it.
  */
-export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string }): Settlement {
+export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean }): Settlement {
   const mode = modeOf(o), streaming = streakEligible(mode, o.full);
   const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
 
@@ -109,7 +112,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       const award = factor === 1 ? beforeWeekend : { ...beforeWeekend, xp: Math.round(beforeWeekend.xp * factor), gold: Math.round(beforeWeekend.gold * factor) };
       const weekendExtraXp = award.xp - beforeWeekend.xp, weekendExtraGold = award.gold - beforeWeekend.gold;
       applyAward(st, award);
-      const careerGold = o.kind === 'game' && mode === 'bot' && ctx.career ? settleCareer(st, ctx.career, won) : 0;
+      const careerGold = o.kind === 'game' && mode === 'bot' && ctx.career ? settleCareer(st, ctx.career, won, ctx.careerGold !== false) : 0;
       const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);
       if (streaming) setRewardStreak(st, next);
       if (o.kind !== 'game') addAfkReceipt(st, o.receiptId);
