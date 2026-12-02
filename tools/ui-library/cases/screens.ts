@@ -387,9 +387,13 @@ const setupCases: LibraryCase[] = [
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two-option rules stay chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
       { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]' },
-      { state: 'points-open', selector: '#cu-points .dd.open [role=listbox]:not([hidden])', act: () => { setupApi().render(); document.querySelector<HTMLButtonElement>('#cu-points .dd-btn')!.click(); } },
-      { state: 'gravity-open', selector: '#cu-grav .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.querySelector<HTMLButtonElement>('#cu-grav .dd-btn')!.click(); } },
-      { state: 'locked-controls', selector: '#cu-points [role=combobox]:disabled', also: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
+      { state: 'environment-tab', selector: '#panel-cu-environment:not([hidden]) #cu-grav', act: () => document.getElementById('tab-cu-environment')!.click() },
+      { state: 'special-tab', selector: '#panel-cu-special:not([hidden]) #cu-speedup', act: () => document.getElementById('tab-cu-special')!.click() },
+      { state: 'rule-help', selector: '#r-cu-catchup .helppanel:not([hidden])', text: () => t('menu.setup.help.catchup'), act: () => { document.getElementById('tab-cu-special')!.click(); document.querySelector<HTMLButtonElement>('#r-cu-catchup .helpbtn')!.click(); } },
+      { state: 'changed-tabs', selector: '#tab-cu-environment[data-changed=true]', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .55; api.render(); } },
+      { state: 'points-open', selector: '#cu-points .dd.open [role=listbox]:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-basic')!.click(); document.querySelector<HTMLButtonElement>('#cu-points .dd-btn')!.click(); } },
+      { state: 'gravity-open', selector: '#cu-grav .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-environment')!.click(); document.querySelector<HTMLButtonElement>('#cu-grav .dd-btn')!.click(); } },
+      { state: 'locked-controls', selector: '#cu-points [role=combobox]:disabled', also: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); document.getElementById('tab-cu-basic')!.click(); } },
     ]),
   // VS bar on a phone (#1441): the frame width is the phone width, so open frame.html?case=…&verify=off at 320, 375 or 390 to see it there.
   { ...setup('setup-vs-bot-names', 'Setup · VS bar, long bot name', 'Each plate keeps the mark and the name on one line, a long name ends in an ellipsis, and the level or difficulty sits on its own line below.', { mode: 'bot', profile: true },
@@ -451,7 +455,7 @@ const tournamentCases: LibraryCase[] = [{
   mount: tourSetup,
 }, {
   ...decl('tournament-rules-popup'), title: 'Tournament setup · Custom rules popup', group: 'Screens',
-  description: `"Change rules" under the pill line opens a popup with the ten rule controls of the solo setup (one implementation, custom-rule-controls.ts). A pick shows at once in the pill line; below 15 points the setup says the run pays no tournament prize. The popup traps focus, closes on Escape, the X or a tap on the dim, and gives the focus back to "Change rules". ${FIXTURE_NOTE}`,
+  description: `"Change rules" under the pill line opens a popup with the fifteen shared rule controls grouped into Basic, Environment and Special tabs (one implementation, custom-rule-controls.ts). A pick shows at once in the pill line; below 15 points the setup says the run pays no tournament prize. The popup traps focus, closes on Escape, the X or a tap on the dim, and gives the focus back to "Change rules". ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / openRules', '#m-tour > #t-rules-pop'), { file: 'src/ui/components/custom-rule-controls.ts', symbol: 'customRuleRowsHtml / renderCustomRuleControls', selector: '#t-rules-pop .sect' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'rulePills', selector: '#t-pills' }],
   owners: ['m-tour'], obligations: [], capabilities: 'Real tournament-setup factory and rule controls; the rule set lives in the fixture session.',
   expectations: [
@@ -463,7 +467,7 @@ const tournamentCases: LibraryCase[] = [{
       act: async () => {
         const [{ loadLangWithFallback, setLang }, { applyI18n }] = await Promise.all([import('../../../src/i18n'), import('../../../src/ui/i18n-dom')]);
         await loadLangWithFallback(LONG_LOCALE); setLang(LONG_LOCALE); document.documentElement.lang = LONG_LOCALE; applyI18n(document);
-        customTour(10); openRules();
+        customTour(10); openRules(); document.getElementById('tab-tcu-environment')!.click();
       } },
   ],
   mount: tourSetup,

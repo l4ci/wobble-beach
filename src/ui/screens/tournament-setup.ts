@@ -128,7 +128,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     const pills = $('t-pills');
     pills.hidden = !custom.on;
     pills.innerHTML = custom.on ? rulePills(customRulePills(custom)) : '';
-    // "Change rules" opens the popup with the seven controls of the solo setup; below 15 points the setup says the run pays no prize.
+    // "Change rules" opens the popup with the shared custom-rule editor; below 15 points the setup says the run pays no prize.
     $('t-rules-more').hidden = !custom.on;
     $('t-rules-edit').textContent = t('menu.tsetup.changeRules');
     const hint = noPrizeHint(custom);

@@ -15,7 +15,7 @@
   /* Rule rows with a dropdown share one label column (as wide as the longest label) and one dropdown column; chip rows span both and keep their wrap. */
   #m-online #ol-create-card{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:var(--space-3);align-content:start}
   #m-online :is(#ol-create-card,#ol-custom) > *{grid-column:1/-1}
-  #m-online #ol-custom{display:grid;grid-template-columns:subgrid;row-gap:var(--space-2)}
+  #m-online #ol-custom{min-width:0}
   #m-online .row:not([hidden]):has(> :is(#ol-sets,.ol-choice) > .dd){display:grid;grid-template-columns:subgrid;column-gap:var(--space-3)}
   #m-online .row:has(> :is(#ol-sets,.ol-choice) > .dd) > .rl{white-space:nowrap}
   #m-online :is(#ol-sets,.ol-choice):has(> .dd){display:block;min-width:0}
@@ -25,7 +25,7 @@
   /* Without subgrid (Chromium 105-116, Safari 15.4-15.6; the menu card needs :has() anyway) the custom box and each dropdown
      row hand their children to the card grid, so label and dropdown still share its two columns (#1659). */
   @supports not (grid-template-columns:subgrid){
-    #m-online #ol-custom:not([hidden]),#m-online .row:not([hidden]):has(> :is(#ol-sets,.ol-choice) > .dd){display:contents}
+    #m-online .row:not([hidden]):has(> :is(#ol-sets,.ol-choice) > .dd){display:contents}
     #m-online .row:has(> :is(#ol-sets,.ol-choice) > .dd) > *{align-self:center}
   }
   #m-online .btn.primary{align-self:flex-start;justify-self:start;background:linear-gradient(#fff09a,var(--sun))}

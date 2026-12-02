@@ -1,13 +1,11 @@
-import { modifierKeys } from '../text-keys';
 import { ruleLabel } from '../components/rule-icons';
 import type { ScreenRegistry, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
-import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
-import { switchOptions, timeOptions } from '../components/custom-rule-controls';
-import { DEUCE_MARGIN } from '../../config/constants';
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
+import { customRuleRowsHtml, renderCustomRuleControls } from '../components/custom-rule-controls';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
 import { $ } from '../dom';
-import { renderChipLabel, chips, type ChipOption } from '../components/chips';
+import { renderChipLabel, chips } from '../components/chips';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertCard, type ScreenHandle } from './types';
@@ -22,7 +20,7 @@ const HTML = `<div id="m-online" class="cv" hidden>
         <div class="row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="ol-rules"><button class="chip" type="button"></button><button class="chip" type="button"></button></span></div>
         <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="ol-speed"></span></div>
         <div class="row"><span class="rl" data-i18n="menu.setup.sets"></span><span id="ol-sets"></span></div>
-        <div id="ol-custom"></div>
+        <div id="ol-custom">${customRuleRowsHtml('olcu-')}</div>
         <button class="btn primary" id="ol-create" data-i18n="online.create.go"></button>
       </div>
       <div class="olcard" id="ol-join-card">
@@ -40,20 +38,6 @@ export function normalizeCode(raw: string): string {
   return [...raw.toUpperCase()].filter(ch => ROOM_CODE_ALPHABET.includes(ch)).slice(0, ROOM_CODE_LENGTH).join('');
 }
 export const isCompleteCode = (code: string): boolean => code.length === ROOM_CODE_LENGTH && normalizeCode(code) === code;
-
-const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly (string | Pick<ChipOption<unknown>, 'label' | 'icon'>)[]) => values.map((value, i) => {
-    const label = labels[i];
-    return { value, ...(typeof label === 'string' ? { label } : label) };
-  });
-
-/** Three or more choices use the shared dropdown; binary rules keep their chips. */
-const pick = <T extends number | boolean>(options: readonly ChipOption<T>[], current: T, set: (v: T) => void) => (cs: HTMLElement, label: string): void => {
-  if (options.length >= 3) dropdown(cs, options, current, set, { ariaLabel: label, preservePosition: true });
-  else chips(cs, options, current, set, false, true);
-};
-
-/** The row of a rule that does not apply (#1694): one locked chip that says so. */
-const notUsed = (cs: HTMLElement): void => { chips(cs, [{ value: true, label: t('menu.setup.notUsed') }], true, () => {}, true); };
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineLobbyPorts {
@@ -92,34 +76,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
     $('ol-speed').parentElement!.hidden = $('ol-sets').parentElement!.hidden = custom.on;
     const box = $('ol-custom');
     box.hidden = !custom.on;
-    box.replaceChildren();
-    if (custom.on) {
-      const rows: [string, (cs: HTMLElement, label: string) => void][] = [
-        [t('menu.setup.speed'), pick(labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), custom.speed, v => { custom.speed = v; })],
-        [t('menu.setup.sets'), pick(labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), custom.sets, v => { custom.sets = v; })],
-        // Golden point (#1694): points and lead do not apply.
-        [t('menu.setup.points'), custom.golden ? notUsed : pick(CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), custom.points, v => { custom.points = v; })],
-        [t('menu.setup.lead'), custom.golden ? notUsed : pick(labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), custom.deuce, v => { custom.deuce = v; })],
-        [t('menu.setup.gravity'), pick(labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), custom.gravity, v => { custom.gravity = v; })],
-        [t('menu.setup.ballSize'), pick(labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), custom.ball, v => { custom.ball = v; })],
-        [t('menu.setup.touches'), pick(labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => { custom.touches = v; })],
-        [t('menu.setup.net'), pick(labeled(CC.net, modifierKeys('net').map(key => t(key))), custom.net, v => { custom.net = v; })],
-        [t('menu.setup.bounce'), pick(labeled(CC.bounce, modifierKeys('bounce').map(key => t(key))), custom.bounce, v => { custom.bounce = v; })],
-        [t('menu.setup.wobble'), pick(labeled(CC.blob, modifierKeys('wobble').map(key => t(key))), custom.blob, v => { custom.blob = v; })],
-        [t('menu.setup.golden'), pick(switchOptions(), custom.golden, v => { custom.golden = v; })],
-        [t('menu.setup.time'), pick(timeOptions(), custom.time, v => { custom.time = v; })],
-        [t('menu.setup.catchup'), pick(switchOptions(), custom.catchup, v => { custom.catchup = v; })],
-        [t('menu.setup.speedup'), pick(switchOptions(), custom.speedup, v => { custom.speedup = v; })],
-        [t('menu.setup.jump'), pick(labeled(CC.jump, modifierKeys('jump').map(key => t(key))), custom.jump, v => { custom.jump = v; })],
-      ];
-      for (const [i, [label, mountChoice]] of rows.entries()) {
-        const row = document.createElement('div'); row.className = 'row';
-        const rl = document.createElement('span'); rl.className = 'rl'; rl.textContent = label;
-        const cs = document.createElement('span'); cs.id = 'ol-custom-' + i; cs.className = 'ol-choice';
-        row.append(rl, cs); box.append(row);
-        mountChoice(cs, label);
-      }
-    }
+    if (custom.on) renderCustomRuleControls('olcu-', custom, false);
     if (focusHost) $(focusHost).querySelector<HTMLElement>('[role=combobox]')?.focus({ preventScroll: true });
   }
 

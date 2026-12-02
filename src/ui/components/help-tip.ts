@@ -19,7 +19,12 @@ export function nextTipState(s: TipState, e: TipEvent): TipState {
 
 let seq = 0;
 /** Schließt den gerade offenen Tooltip: pro Seite ist höchstens einer offen (bindTip schluckt den Klick, der sonst als Außenklick schlösse). */
-let closeActive: (() => void) | null = null;
+let closeActive: (() => boolean) | null = null;
+
+/** Back dismisses a help panel before leaving its screen or closing the surrounding dialog. */
+export function dismissHelpTip(): boolean {
+  return closeActive?.() ?? false;
+}
 
 /**
  * Verdrahtet Auslöser und Panel zum Hilfe-Tooltip. `inside` sagt, ob ein Klickziel zum Tooltip gehört (sonst Außenklick). `attach` hängt das Panel vor dem Öffnen ein.
@@ -28,7 +33,7 @@ let closeActive: (() => void) | null = null;
 function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): void {
   let state: TipState = CLOSED;
   const unbind = () => {
-    document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey);
+    document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey, true);
     if (floating) {
       document.removeEventListener('scroll', onMove, true); window.removeEventListener('resize', onMove);
       document.removeEventListener('animationend', onSettle, true); document.removeEventListener('transitionend', onSettle, true);
@@ -57,14 +62,18 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
         const r = panel.getBoundingClientRect();
         if (r.bottom > window.innerHeight && panel.getBoundingClientRect().height < r.top) panel.classList.add('up');
       }
-      document.addEventListener('click', onDocClick); document.addEventListener('keydown', onDocKey);
+      document.addEventListener('click', onDocClick); document.addEventListener('keydown', onDocKey, true);
       if (floating) {
         document.addEventListener('scroll', onMove, { capture: true, passive: true }); window.addEventListener('resize', onMove);
         document.addEventListener('animationend', onSettle, true); document.addEventListener('transitionend', onSettle, true);
       }
     } else if (!state.open && was) { unbind(); if (closeActive === close) closeActive = null; }
   }
-  function close(): void { if (state.open) send('escape'); }
+  function close(): boolean {
+    const visible = trigger.isConnected && !trigger.closest('[hidden]');
+    if (state.open) send('escape');
+    return visible;
+  }
   if (hover) {
     trigger.addEventListener('mouseenter', () => send('hover-in'));
     trigger.addEventListener('mouseleave', () => send('hover-out'));
