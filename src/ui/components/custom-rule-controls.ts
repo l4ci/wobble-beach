@@ -17,12 +17,12 @@ import { $, esc } from '../dom';
  * keeps the ids apart while both screens sit in #cardwrap (solo `cu-`, tournament popup `tcu-`). Row `r-<prefix><key>`,
  * label `l-<prefix><key>`, control host `<prefix><key>`.
  */
-const RULE_ROWS: readonly (readonly [key: string, label: TextKey])[] = [
-  ['speed', 'menu.setup.speed'], ['sets', 'menu.setup.sets'], ['points', 'menu.setup.points'], ['deuce', 'menu.setup.lead'],
-  ['grav', 'menu.setup.gravity'], ['ball', 'menu.setup.ballSize'], ['touch', 'menu.setup.touches'],
-  ['net', 'menu.setup.net'], ['bounce', 'menu.setup.bounce'], ['wobble', 'menu.setup.wobble'],
-  ['golden', 'menu.setup.golden'], ['time', 'menu.setup.time'], ['catchup', 'menu.setup.catchup'],
-  ['speedup', 'menu.setup.speedup'], ['jump', 'menu.setup.jump'],
+const RULE_ROWS: readonly (readonly [key: string, label: TextKey, help: TextKey])[] = [
+  ['speed', 'menu.setup.speed', 'menu.setup.help.speed'], ['sets', 'menu.setup.sets', 'menu.setup.help.sets'], ['points', 'menu.setup.points', 'menu.setup.help.points'], ['deuce', 'menu.setup.lead', 'menu.setup.help.deuce'],
+  ['grav', 'menu.setup.gravity', 'menu.setup.help.grav'], ['ball', 'menu.setup.ballSize', 'menu.setup.help.ball'], ['touch', 'menu.setup.touches', 'menu.setup.help.touch'],
+  ['net', 'menu.setup.net', 'menu.setup.help.net'], ['bounce', 'menu.setup.bounce', 'menu.setup.help.bounce'], ['wobble', 'menu.setup.wobble', 'menu.setup.help.wobble'],
+  ['golden', 'menu.setup.golden', 'menu.setup.help.golden'], ['time', 'menu.setup.time', 'menu.setup.help.time'], ['catchup', 'menu.setup.catchup', 'menu.setup.help.catchup'],
+  ['speedup', 'menu.setup.speedup', 'menu.setup.help.speedup'], ['jump', 'menu.setup.jump', 'menu.setup.help.jump'],
 ];
 /** The two-option rows, drawn as chips; every other row is a dropdown. */
 const CHIP_ROWS: readonly string[] = ['deuce', 'golden', 'catchup', 'speedup'];
@@ -92,10 +92,10 @@ function renderTabs(prefix: string, rules: CustomRules): void {
  */
 export function renderCustomRuleControls(prefix: string, rules: CustomRules, locked: boolean): void {
   renderTabs(prefix, rules);
-  for (const [key, label] of RULE_ROWS) {
+  for (const [key, label, help] of RULE_ROWS) {
     $(`l-${prefix}${key}`).innerHTML = esc(t(label)) + (locked ? LOCK_MARK : '');
     const host = $(`h-${prefix}${key}`);
-    if (!host.firstElementChild) mountHelpTip(host, { label, text: `menu.setup.help.${key}` as TextKey });
+    if (!host.firstElementChild) mountHelpTip(host, { label, text: help });
   }
   const ruleDropdown = (key: string, options: readonly DropdownOption<number>[], value: number, pick: (v: number) => void): void => {
     dropdown($(prefix + key), options, value, pick, { labelledBy: `l-${prefix}${key}`, disabled: locked, preservePosition: true });
