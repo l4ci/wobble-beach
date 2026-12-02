@@ -35,12 +35,5 @@ export const esCareer = {
   'screens.career.noProfile': "Crea un perfil para jugar la carrera.",
   'screens.career.entryNext': "Siguiente: {name}",
   'screens.career.entryDone': "Completada",
-  'screens.career.rule.sets': "Al mejor de {n}",
-  'screens.career.rule.points': "A {n} puntos",
-  'screens.career.rule.net': "Red alta",
-  'screens.career.rule.catchup': "Remontada",
-  'screens.career.rule.speedup': "Rally veloz",
-  'screens.career.rule.speed': "Velocidad ×{value}",
-  'screens.career.rule.jump': "Fuerza de salto ×{value}",
   'screens.go.careerGold': "Primera victoria contra {name}: +{n} de oro",
 };

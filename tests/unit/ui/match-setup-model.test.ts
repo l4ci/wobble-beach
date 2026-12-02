@@ -13,7 +13,7 @@ function legacy(mode: GameMode, two: boolean, tn: boolean, customOn: boolean, p:
   const botsM = mode === 'bots', p0 = mode === 'bot' ? p : null, coop = two && !tn;
   const cu = (two || mode === 'bot') && !tn;
   return {
-    rulesSwitch: cu, customRows: cu && customOn, botLevel: !two, botPersonality: mode === 'bot',
+    rulesSwitch: cu, customRows: cu && customOn, botLevel: !two,
     inputRows: mode !== 'bot' && !botsM && (!two || tn),
     nameRows: !(mode === 'bot' || botsM || tn || two), coopSlots: coop,
     profileChip: !(coop || botsM || !p0), nameField: !(coop || botsM || !!p0), secondInput: two,
@@ -139,19 +139,13 @@ describe('setupConflict', () => {
   });
 });
 
-// #1724 T3: versus a bot the setup offers the personality, Random first; two humans and bot versus bot have no choice.
-describe('personality row', () => {
+// #1815: the setup offers no bot personality in any mode; every bot match draws one at random.
+describe('no personality row', () => {
   const base = { twoHumans: false, bracketMatch: false, customOn: false, profile: null } as const;
-  it('shows the personality row versus a bot only', () => {
-    expect((setupLayout({ ...base, mode: 'bot' }) as unknown as Record<string, unknown>).botPersonality, 'personality row missing').toBe(true);
-    for (const mode of ['bots', '2p', 'tournament', 'online'] as const) {
-      expect((setupLayout({ ...base, mode, twoHumans: mode === '2p' || mode === 'tournament' }) as unknown as Record<string, unknown>).botPersonality, mode).toBe(false);
+  it('has no personality row in any mode and no choice list', () => {
+    for (const mode of ['bot', 'bots', '2p', 'tournament', 'online'] as const) {
+      expect(setupLayout({ ...base, mode, twoHumans: mode === '2p' || mode === 'tournament' }), mode).not.toHaveProperty('botPersonality');
     }
-  });
-  it('lists Random, Classic and the five personalities, each with its name and one line about its style', () => {
-    const choices = (Model as Record<string, unknown>).personalityChoices as (() => unknown) | undefined;
-    expect(typeof choices, 'personality row missing').toBe('function');
-    const ids = ['random', 'classic', 'wall', 'smasher', 'lobber', 'trickster', 'sprinter'];
-    expect(choices!()).toEqual(ids.map(id => ({ value: id, label: `menu.setup.personality.${id}`, hint: `menu.setup.personality.${id}.hint` })));
+    expect(Model).not.toHaveProperty('personalityChoices');
   });
 });

@@ -32,7 +32,6 @@ const CHANGED: Settings = {
   tourFormat: 'double',
   coopProf: ['p1', 'p2'],
   custom: { ...CUSTOM_DEFAULT, on: true, points: 7 },
-  botPersonality: 'smasher',
   bindings: { wasd: { ...DEFAULT_BINDINGS.wasd, jump: 'KeyJ' }, arrows: { ...DEFAULT_BINDINGS.arrows }, pad: { ...DEFAULT_BINDINGS.pad, jump: 2 } },
 };
 

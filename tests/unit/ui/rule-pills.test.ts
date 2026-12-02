@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../../src/i18n';
-import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
+import { CUSTOM_DEFAULT, QUICK_RULES, type CustomRules, type RuleInputs } from '../../../src/config/rules';
 import { ruleChanges, rulePills } from '../../../src/ui/components/rule-pills';
+import { CAREER } from '../../../src/data/career';
+import { careerRuleInputs } from '../../../src/profile/career';
 
 afterEach(() => setLang('de'));
 
@@ -28,5 +30,22 @@ describe('rulePills (#1623)', () => {
     const turbo = rulePills(ruleChanges({ ...QUICK_RULES, turbo: true }));
     expect(turbo).toContain('class="inline-icon"');
     expect(rulePills([{ label: '<b>' }])).toContain('&lt;b&gt;');
+  });
+});
+
+// #1823: the career screen and the match start word a career opponent's rules as these pills do.
+describe('ruleChanges with career inputs', () => {
+  const ladder = CAREER.flatMap(l => l.opponents);
+  it('a regular opponent names no rule', () => {
+    for (const o of ladder.filter(x => !x.boss)) expect(ruleChanges(careerRuleInputs(o)), o.id).toEqual([]);
+  });
+  it('names every rule of every boss that differs from the default', () => {
+    for (const b of ladder.filter(x => x.boss)) {
+      const changed = (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).filter(k => k !== 'on' && b.rules[k] !== CUSTOM_DEFAULT[k]);
+      expect(ruleChanges(careerRuleInputs(b)), b.id).toHaveLength(changed.length);
+    }
+    setLang('en');
+    expect(ruleChanges(careerRuleInputs(CAREER[0].opponents[4])).map(p => p.label)).toEqual(['Best of 3', 'Net height ×1.3']);
+    expect(ruleChanges(careerRuleInputs(CAREER[3].opponents[4])).map(p => p.label)).toEqual(['Speed ×1.25', 'Best of 3', 'to 21', 'Jump power ×1.25']);
   });
 });

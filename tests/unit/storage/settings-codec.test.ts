@@ -288,23 +288,19 @@ describe('control bindings (#838)', () => {
   });
 });
 
-// #1724 T3: the bot personality choice. Random is the default and is never written, so a save from before keeps its bytes.
-describe('botPersonality', () => {
-  it('reads absent and unknown values as Random; a concrete choice round-trips', () => {
-    expect(D.botPersonality).toBe('random');
-    expect(dec({ level: 1 }).botPersonality).toBe('random');
-    expect(dec({ botPersonality: 'random' }).botPersonality).toBe('random');
-    expect(dec({ botPersonality: 'boss' }).botPersonality).toBe('random');
-    for (const id of ['classic', 'wall', 'smasher', 'lobber', 'trickster', 'sprinter'] as const) {
-      expect(decodeSettings(encodeSettings({ ...D, botPersonality: id }), D).botPersonality).toBe(id);
-    }
+// #1815: the bot personality is no setting any more. A save from #1724 that still names a choice loads without error, the
+// choice is dropped (every bot match draws at random) and the next write leaves it out.
+describe('botPersonality from an old save', () => {
+  it('is not a setting', () => {
+    expect(D).not.toHaveProperty('botPersonality');
   });
 
-  it('re-encodes old settings to identical bytes', () => {
-    const { botPersonality: _p, ...before } = D;
-    const old = JSON.stringify(before);
-    expect(old).not.toContain('botPersonality');
-    expect(encodeSettings(decodeSettings(old, D))).toBe(old);
-    expect(encodeSettings(D)).toBe(old);
+  it('loads a saved choice without error and drops it on the next write', () => {
+    for (const choice of ['random', 'classic', 'smasher', 'boss', 7]) {
+      const got = dec({ level: 1, botPersonality: choice });
+      expect(got, String(choice)).not.toHaveProperty('botPersonality');
+      expect(got.level).toBe(1);
+      expect(encodeSettings(got)).not.toContain('botPersonality');
+    }
   });
 });

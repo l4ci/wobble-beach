@@ -1,33 +1,18 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import { itemLabel } from '../../../src/ui/item-label';
-import { paintItemThumbs, setPartsHtml, setPartsSpoken, type SetPart } from '../../../src/ui/cosmetic-tiles';
+import { paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, type SetPart } from '../../../src/ui/cosmetic-tiles';
 
-// #1765: shop and wardrobe set cards build their parts strip, spoken parts and thumbs through one module.
+// #1765: shop and wardrobe share their composed preview, rarity and spoken ownership list.
 const parts: SetPart[] = [{ id: 'santahat', owned: true }, { id: 'santabeard', owned: false }];
-const partSpans = (html: string) => [...html.matchAll(/<span class="shop-set-part(?: [a-z]+)?"[^>]*>.*?<\/canvas>(?:<span class="shop-set-mark"><\/span>)?<\/span>/g)].map(m => m[0]);
-
-describe('setPartsHtml', () => {
-  it('draws one titled thumb per part in order, hidden from screen readers, with a check mark on owned parts', () => {
-    const html = setPartsHtml(parts, 'owned');
-    expect(html.startsWith('<span class="shop-set-parts" aria-hidden="true">')).toBe(true);
-    const [hat, beard] = partSpans(html);
-    expect(hat).toBe(`<span class="shop-set-part owned" title="${itemLabel('santahat')}"><canvas class="ic" width="64" height="64" data-thumb="santahat"></canvas><span class="shop-set-mark"></span></span>`);
-    expect(beard).toBe(`<span class="shop-set-part" title="${itemLabel('santabeard')}"><canvas class="ic" width="64" height="64" data-thumb="santabeard"></canvas></span>`);
+describe('set previews', () => {
+  it('previews all members together on one canvas, independent of ownership', () => {
+    expect(setThumbHtml(parts.map(p => p.id))).toBe('<canvas class="ic" width="64" height="64" data-set-thumb="santahat santabeard" aria-hidden="true"></canvas>');
   });
-
-  it('dims the owned parts for the shop and the missing parts for the wardrobe; the check mark follows ownership', () => {
-    const classes = (html: string) => partSpans(html).map(s => s.match(/class="([^"]*)"/)![1]);
-    expect(classes(setPartsHtml(parts, 'owned'))).toEqual(['shop-set-part owned', 'shop-set-part']);
-    expect(classes(setPartsHtml(parts, 'missing'))).toEqual(['shop-set-part', 'shop-set-part missing']);
-    expect(partSpans(setPartsHtml(parts, 'missing')).map(s => s.includes('shop-set-mark'))).toEqual([true, false]);
-  });
-
-  it('styles both dimmed states with the same fade on the shared part class', () => {
-    const css = readFileSync('src/styles/screens/profile-credits.css', 'utf8');
-    expect(css).toMatch(/\.shop-set-part:is\(\.owned,\.missing\) canvas\{opacity:\.55\}/);
-    expect(css).not.toMatch(/inv-set-part/);
+  it('derives rarity from the rarest member, not the first or the missing members', () => {
+    expect(setRarityItem(['santahat', 'santaoutfit', 'santabeard'])).toBe('santaoutfit');
+    expect(setRarityItem(['santaoutfit', 'santahat'])).toBe('santaoutfit');
+    expect(setRarityItem(['unknown'])).toBe('');
   });
 });
 

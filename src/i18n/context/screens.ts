@@ -289,6 +289,14 @@ export const ctxScreens = {
 
   // ----- shop, wardrobe -----
   'screens.shop.season.newYear': SEASON + ' Event: New Year.',
+  'screens.shop.seasonName.newYear': 'Shop tab named after the active season. Short event name, max ~18 characters.',
+  'screens.shop.seasonName.valentine': 'Shop tab named after the active season. Short event name, max ~18 characters.',
+  'screens.shop.seasonName.stPatrick': 'Shop tab named after the active season. Short event name, max ~18 characters.',
+  'screens.shop.seasonName.easter': 'Shop tab named after the active season. Short event name, max ~18 characters.',
+  'screens.shop.seasonName.midsummer': 'Shop tab named after the active season. Short event name, max ~18 characters.',
+  'screens.shop.seasonName.halloween': 'Shop tab named after the active season. Short event name, max ~18 characters.',
+  'screens.shop.seasonName.christmas': 'Shop tab named after the active season. Short event name, max ~18 characters.',
+  'screens.shop.seasonName.winter': 'Shop tab named after the active season. Short event name, max ~18 characters.',
   'screens.shop.season.valentine': SEASON + ' Event: Valentine\'s Day.',
   'screens.shop.season.stPatrick': SEASON + ' Event: St. Patrick\'s Day.',
   'screens.shop.season.easter': SEASON + ' Event: Easter.',
@@ -302,7 +310,7 @@ export const ctxScreens = {
   'screens.shop.seasonal': 'Tab for seasonal items that can be bought only now. Max ~16 characters.',
   'screens.shop.sets': 'Shop tab for cosmetic sets: items that belong together (hat, beard, outfit) sold as one discounted offer. Not the volleyball set. Max ~16 characters.',
   'screens.shop.setPrice': 'Screen-reader text of a set price: {price} is the discounted set price, {full} the struck-through sum of the single prices, both already formatted as "N Gold".',
-  'screens.shop.endsIn': 'Live countdown under a seasonal item; {time} is a short duration like "3d 04:12:09". Max ~24 characters.',
+  'screens.shop.endsIn': 'Live countdown above a season’s item list; {time} is a short duration like "3d 04:12:09". Max ~24 characters.',
   'screens.shop.onSale': 'Badge or heading for items currently discounted. Max ~20 characters.',
   'screens.shop.newIn': 'Badge for items added in a game version. {version} is a version number like 1.4. Max ~24 characters.',
   'screens.shop.short': 'Disabled-buy label: the player lacks gold. {missing} is the missing amount (whole number). Max ~18 characters.',

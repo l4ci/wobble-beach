@@ -659,7 +659,7 @@ for (const [lang, label] of [['de', 'Nur im Winter'], ['en', 'Winter only']] as 
     let frame = await openCase(page, 'shop-seasonal-in-season', `&view=whole&locale=${lang}`);
     for (const id of ['santahat', 'ball:present', 'color:Schneemann']) {
       await expect(frame.locator(`.shopitem[data-part="${id}"] .shop-season`), id).toHaveText(label);
-      await expect(frame.locator(`.shopitem[data-part="${id}"] .shop-countdown`), id).toBeVisible();
+      await expect(frame.locator('#shop-grid > .shop-countdown')).toBeVisible();
       await expect(frame.locator(`.shopitem[data-part="${id}"]`), id).toBeEnabled();
     }
     frame = await openCase(page, 'shop-featured-in-season', `&view=whole&locale=${lang}`);

@@ -113,14 +113,14 @@ export function featuredShop(seasons: readonly SeasonId[] = [], catalog: readonl
  * never opens empty; single items of older releases are bought in the wardrobe. The id keeps its old name.
  */
 export const FEATURED_TAB = 'featured';
-/** The Seasonal tab: every seasonal item that can be bought right now; absent while no season is active. */
+/** Season tabs use stable ids; names come from the locale. */
 export const SEASONAL_TAB = 'seasonal';
-/** The Sets tab (#1282): shown while a set on sale still has a missing part. */
+export const seasonTab = (season: SeasonId): `seasonal:${SeasonId}` => `${SEASONAL_TAB}:${season}`;
 export const SETS_TAB = 'sets';
-/** The shop's only tabs (#1684): no category tabs, single items are bought in the wardrobe. */
-export type ShopTabId = typeof FEATURED_TAB | typeof SEASONAL_TAB | typeof SETS_TAB;
-const SHOP_TAB_ORDER: readonly ShopTabId[] = [FEATURED_TAB, SEASONAL_TAB, SETS_TAB];
-/** A tab id from a chip or a link; an old category id (`color`, `hair`, …) or anything else is not one. */
+export type ShopTabId = typeof FEATURED_TAB | `seasonal:${SeasonId}` | typeof SETS_TAB;
+const SHOP_TAB_ORDER: readonly ShopTabId[] = [FEATURED_TAB, ...SEASON_IDS.map(seasonTab), SETS_TAB];
+export const shopTabSeason = (id: string): SeasonId | undefined => SEASON_IDS.find(season => seasonTab(season) === id);
+/** Old category links and the former combined seasonal tab fall back to New. */
 export const isShopTab = (v: string | undefined): v is ShopTabId => SHOP_TAB_ORDER.some(tab => tab === v);
 
 /** Seasonal tab (#1236): the seasonal items on sale now, in shop order. */
@@ -128,14 +128,13 @@ export function seasonalShop(seasons: readonly SeasonId[] = [], catalog: readonl
   return offer(seasons, catalog).filter(seasonal);
 }
 
-/**
- * Tabs in display order. New shows while the catalogue has a release, also when all of it is owned (#1684); Seasonal and Sets
- * show only while they have something to buy (#1121). Without `sets` there is no Sets tab.
- */
+/** New, one tab per active season (also when fully owned), then Sets while something remains to buy. */
 export function shopTabs(owned: readonly string[], seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS, sets: readonly CosmeticSet[] = []): ShopTabId[] {
-  return SHOP_TAB_ORDER.filter(tab => tab === FEATURED_TAB ? (featuredShop(seasons, catalog).newest?.items.length ?? 0) > 0
-    : tab === SEASONAL_TAB ? shopGroups(seasonalShop(seasons, catalog), owned).length > 0
-    : setsShop(owned, seasons, sets, catalog).some(o => !o.complete));
+  return [
+    ...(featuredShop(seasons, catalog).newest?.items.length ? [FEATURED_TAB] as const : []),
+    ...[...new Set(seasons)].map(seasonTab),
+    ...(setsShop(owned, seasons, sets, catalog).some(o => !o.complete) ? [SETS_TAB] as const : []),
+  ];
 }
 
 /** The tab to show when `active` may have emptied: itself while visible, else the next visible one, else the previous, else null (no release in the catalogue). */

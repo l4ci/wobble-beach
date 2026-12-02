@@ -49,7 +49,7 @@ it('opens on New: the gold balance and the newest release, and no category chip'
 });
 it('in December the chips are New and Seasonal, nothing else', () => {
   const m = mount(owning(), 1000, december); m.screen.open();
-  expect(chips(m)).toEqual(['featured', 'seasonal']);
+  expect(chips(m)).toEqual(['featured', 'seasonal:winter']);
 });
 it('tiles carry no buy button and the footer stays hidden until a tile is selected', () => {
   const m = mount(owning()); m.screen.open();
@@ -142,20 +142,20 @@ it('a fully bought part stays on New as an owned card: marked, no price, not sel
 it('switching the chip clears the selection', () => {
   const m = mount(owning(), 1000, december); m.screen.open();
   tile(m, newParts()[0]!.part);
-  chip(m, 'seasonal');
+  chip(m, 'seasonal:winter');
   expect(foot(m).hidden).toBe(true);
 });
 
-it('buying the last seasonal item moves from the emptied Seasonal tab to New', () => {
+it('buying the last seasonal item keeps its active season tab', () => {
   const seasonal = seasonalShop(december).map(i => i.id), last = seasonal.at(-1)!;
-  const m = mount(owning(...seasonal.slice(0, -1)), 1000, december); m.screen.open('seasonal');
+  const m = mount(owning(...seasonal.slice(0, -1)), 1000, december); m.screen.open('seasonal:winter');
   tile(m, last); buy(m, last);
-  expect(chips(m)).toEqual(['featured']);
-  expect(activeChip(m)).toBe('featured');
+  expect(chips(m)).toEqual(['featured', 'seasonal:winter']);
+  expect(activeChip(m)).toBe('seasonal:winter');
 });
 it('everything bought: the New tab stays and lists the newest release as owned cards (AC-4)', () => {
   const m = mount(owning(...saleCatalogue().map(i => i.id)), 1000, december); m.screen.open();
-  expect(chips(m)).toEqual(['featured']);
+  expect(chips(m)).toEqual(['featured', 'seasonal:winter']);
   expect(m.d.get('shop-cats').hidden).toBe(false);
   expect(tiles(m)).toBe(shopGroups(newest(), [], true).length);
   expect(grid(m)).not.toContain('<button');
@@ -181,9 +181,9 @@ it('the tabpanel is named by the active chip and the footer change is announced'
   const m = mount(owning(), 0, december); m.screen.open();
   const names: string[] = [];
   (m.d.get('shop-grid') as unknown as { setAttribute: unknown }).setAttribute = ((k: string, v: string) => { if (k === 'aria-labelledby') names.push(v); }) as never;
-  chip(m, 'seasonal');
-  expect(names.at(-1)).toBe('shop-grid-chip-seasonal');
-  expect(m.d.get('shop-cats').innerHTML).toContain('id="shop-grid-chip-seasonal"');
+  chip(m, 'seasonal:winter');
+  expect(names.at(-1)).toBe('shop-grid-chip-seasonal:winter');
+  expect(m.d.get('shop-cats').innerHTML).toContain('id="shop-grid-chip-seasonal:winter"');
   const part = newParts()[0]!, item = part.items[0]!;
   chip(m, 'featured'); tile(m, part.part);
   expect(m.d.get('shop-status').textContent).toContain(`${item.price} Gold`);
@@ -233,12 +233,12 @@ it('after the last tile of the grid, focus moves to the previous tile', () => {
   expect(grid(m)).toContain(ownedCard(last.part));
   expect(focused()).toBe(tileSel(before.part));
 });
-it('after the last seasonal item, focus moves to the chip that became active', () => {
+it('after the last seasonal item, focus stays on its season chip', () => {
   const seasonal = seasonalShop(december).map(i => i.id), last = seasonal.at(-1)!;
-  const m = mount(owning(...seasonal.slice(0, -1)), 1000, december); m.screen.open('seasonal');
+  const m = mount(owning(...seasonal.slice(0, -1)), 1000, december); m.screen.open('seasonal:winter');
   const focused = trackFocus(m);
   tile(m, last); buy(m, last);
-  expect(focused()).toBe('#shop-cats [data-chip="featured"]');
+  expect(focused()).toBe('#shop-cats [data-chip="seasonal:winter"]');
 });
 it('after the very last purchase, focus moves to the New chip, which stays', () => {
   const lastPart = newParts().at(-1)!, last = lastPart.items.at(-1)!.id;
@@ -266,18 +266,18 @@ describe('Sets tab (#1282)', () => {
 
   it('without the sets port the shop has no Sets chip, even in winter', () => {
     const m = mountSets([], 1000, false); m.screen.open();
-    expect(chips(m as never)).toEqual(['featured', 'seasonal']);
+    expect(chips(m as never)).toEqual(['featured', 'seasonal:winter']);
   });
 
   it('with the port the Sets chip follows Seasonal and lists one card per set with price and struck-through sum', () => {
     const m = mountSets(['santabeard']); m.screen.open();
-    expect(chips(m as never)).toEqual(['featured', 'seasonal', 'sets']);
+    expect(chips(m as never)).toEqual(['featured', 'seasonal:winter', 'sets']);
     m.screen.open('sets');
     const html = m.d.get('shop-grid').innerHTML, santa = setOffer(['santabeard'], COSMETIC_SETS[0]!, winter);
     expect(html.match(/class="shopitem shop-set/g)).toHaveLength(COSMETIC_SETS.filter(s => setOffer(['santabeard'], s, winter).offered).length);
     expect(html).toContain(`<span class="shop-set-prices" aria-hidden="true"><small class="shop-price">${santa.price} Gold</small><s class="shop-set-full">${santa.fullPrice} Gold</s></span>`);
     // One spoken line: set name first, every part with its state, the price once (#1369 review).
-    expect(html).toContain(`<span class="sr-only">Weihnachtsmann, ${itemLabel('santahat')}: Nicht im Besitz, ${itemLabel('santabeard')}: Im Besitz, ${itemLabel('santaoutfit')}: Nicht im Besitz, ${santa.price} Gold statt ${santa.fullPrice} Gold</span>`);
+    expect(html).toContain(`<span class="sr-only">Weihnachtsmann, Perle, ${itemLabel('santahat')}: Nicht im Besitz, ${itemLabel('santabeard')}: Im Besitz, ${itemLabel('santaoutfit')}: Nicht im Besitz, ${santa.price} Gold statt ${santa.fullPrice} Gold</span>`);
   });
 
   it('a selected set buys through the port once; a complete set has no buy action', () => {
@@ -288,7 +288,7 @@ describe('Sets tab (#1282)', () => {
     expect(m.buySetPort).toHaveBeenCalledTimes(1);
     expect(m.profile.inventory).toEqual(['elfhat', 'elfoutfit']);
     expect(m.d.get('shop-foot').hidden).toBe(true);
-    expect(m.d.get('shop-grid').innerHTML).toMatch(/<div class="shopitem shop-set complete" data-part="set:elf">/);
+    expect(m.d.get('shop-grid').innerHTML).toMatch(/<div class="shopitem shop-set complete" data-part="set:elf"[^>]*>/);
     expect(m.d.get('shop-grid').innerHTML).not.toMatch(/<button[^>]*data-part="set:elf"/);
   });
 
@@ -316,7 +316,7 @@ describe('Sets tab (#1282)', () => {
     expect(jumps(m)).toEqual([]);
   });
   it('other tabs hide the jump row', () => {
-    const m = mountSets([]); m.screen.open('sets'); m.screen.open('seasonal');
+    const m = mountSets([]); m.screen.open('sets'); m.screen.open('seasonal:winter');
     expect(m.d.get('shop-setcats').hidden).toBe(true);
   });
 
@@ -331,4 +331,18 @@ describe('Sets tab (#1282)', () => {
     expect(m.profile.inventory).toEqual([]);
     expect(m.d.get('shop-foot').hidden).toBe(false);
   });
+});
+
+// #1817: each active season owns its offer and one timer, even after buying its last item.
+it('separates overlapping seasons and puts exactly one countdown before the tiles', () => {
+  const m = mount(owning(), 1000, ['christmas', 'winter']); m.screen.open();
+  expect(chips(m)).toEqual(['featured', 'seasonal:christmas', 'seasonal:winter']);
+  chip(m, 'seasonal:christmas');
+  expect(grid(m).match(/class="shop-countdown"/g)).toHaveLength(1);
+  expect(grid(m)).toMatch(/^<p class="shop-countdown"/);
+  expect(grid(m)).toContain('data-part="treestar"');
+  expect(grid(m)).not.toContain('data-part="earmuffs"');
+  chip(m, 'seasonal:winter');
+  expect(grid(m)).toContain('data-part="earmuffs"');
+  expect(grid(m)).not.toContain('data-part="treestar"');
 });

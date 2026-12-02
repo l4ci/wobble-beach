@@ -35,12 +35,5 @@ export const trCareer = {
   'screens.career.noProfile': "Kariyer oynamak için bir profil oluştur.",
   'screens.career.entryNext': "Sıradaki: {name}",
   'screens.career.entryDone': "Tamamlandı",
-  'screens.career.rule.sets': "{n} setin en iyisi",
-  'screens.career.rule.points': "{n} sayıya kadar",
-  'screens.career.rule.net': "Yüksek file",
-  'screens.career.rule.catchup': "Yakalama",
-  'screens.career.rule.speedup': "Hızlanan seri",
-  'screens.career.rule.speed': "Hız ×{value}",
-  'screens.career.rule.jump': "Zıplama gücü ×{value}",
   'screens.go.careerGold': "{name} karşısında ilk galibiyet: +{n} altın",
 };

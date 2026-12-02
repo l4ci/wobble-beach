@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createReferralOffer } from '../../../src/app/referral-offer';
-import { createReferralIntake, type ReferralApi } from '../../../src/net/referral';
+import type { AccountRequests } from '../../../src/app/account-request';
+import { createReferralIntake } from '../../../src/app/referral';
 
 const CODE = 'ABCD2345', OTHER = 'WXYZ6789', KEY = 'bv.referral.v1';
 
@@ -13,15 +14,37 @@ function memoryKv(init: Record<string, string> = {}) {
 function setup(o: { code?: string | null; guest?: boolean; kept?: string; reply?: { name: string | null; gold: number } | null } = {}) {
   const kv = memoryKv(o.kept ? { [KEY]: JSON.stringify({ code: o.kept, at: 1 }) } : {});
   const sent: unknown[] = [];
-  const api: ReferralApi = { send: (_route, opts) => { sent.push(opts?.body); return Promise.resolve({ kind: 'ok', status: 204, body: null }); } };
+  const api: Pick<AccountRequests, 'send'> = { send: (_route, opts) => { sent.push(opts?.body); return Promise.resolve({ kind: 'ok', status: 204, body: null }); } };
   const intake = createReferralIntake({ kv, key: KEY, api, now: () => 1000 });
   const read = vi.fn((_code: string) => Promise.resolve(o.reply === undefined ? { name: 'Sunny', gold: 200 } : o.reply));
   let guest = o.guest ?? true;
-  const offer = createReferralOffer({ code: o.code === undefined ? CODE : o.code, intake, kv, key: KEY, guest: () => guest, read });
+  const offer = createReferralOffer({ code: o.code === undefined ? CODE : o.code, intake, guest: () => guest, read });
   const changed = vi.fn();
   offer.subscribe(changed);
   return { kv, sent, read, offer, changed, signIn: () => { guest = false; } };
 }
+
+describe('createReferralOffer: the intake owns the kept code (#1826)', () => {
+  it('asks the intake whether a code is kept: a kept code is flushed and the link asks nothing', async () => {
+    const intake = { capture: vi.fn(() => true), flush: vi.fn(() => Promise.resolve('kept' as const)), pending: vi.fn(() => true) };
+    const read = vi.fn((_code: string) => Promise.resolve({ name: 'Sunny', gold: 200 }));
+    const offer = createReferralOffer({ code: CODE, intake, guest: () => true, read });
+    await offer.start();
+    expect(intake.pending).toHaveBeenCalled();
+    expect(intake.flush).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    expect(offer.offer).toBeNull();
+  });
+
+  it('a fake intake with no kept code lets the link ask', async () => {
+    const intake = { capture: vi.fn(() => true), flush: vi.fn(() => Promise.resolve('none' as const)), pending: () => false };
+    const offer = createReferralOffer({ code: CODE, intake, guest: () => true, read: () => Promise.resolve({ name: 'Sunny', gold: 200 }) });
+    await offer.start();
+    expect(offer.offer).toEqual({ name: 'Sunny', gold: 200 });
+    offer.accept();
+    expect(intake.capture).toHaveBeenCalledWith(CODE);
+  });
+});
 
 describe('createReferralOffer: the code is stored only after a yes (#1806)', () => {
   it('a guest with a link code gets the offer; nothing is stored before the answer', async () => {
@@ -47,7 +70,7 @@ describe('createReferralOffer: the code is stored only after a yes (#1806)', () 
   it('accept keeps the code locally when it cannot be sent yet', async () => {
     const kv = memoryKv();
     const intake = createReferralIntake({ kv, key: KEY, api: null, now: () => 1000 });
-    const offer = createReferralOffer({ code: CODE, intake, kv, key: KEY, guest: () => true, read: () => Promise.resolve({ name: null, gold: 200 }) });
+    const offer = createReferralOffer({ code: CODE, intake, guest: () => true, read: () => Promise.resolve({ name: null, gold: 200 }) });
     await offer.start();
     expect(kv.m.size).toBe(0);
     offer.accept();

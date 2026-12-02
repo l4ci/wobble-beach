@@ -35,12 +35,5 @@ export const frCareer = {
   'screens.career.noProfile': "Crée un profil pour jouer la carrière.",
   'screens.career.entryNext': "Suivant : {name}",
   'screens.career.entryDone': "Terminée",
-  'screens.career.rule.sets': "Au meilleur des {n}",
-  'screens.career.rule.points': "En {n} points",
-  'screens.career.rule.net': "Filet haut",
-  'screens.career.rule.catchup': "Rattrapage",
-  'screens.career.rule.speedup': "Échange rapide",
-  'screens.career.rule.speed': "Vitesse ×{value}",
-  'screens.career.rule.jump': "Force de saut ×{value}",
   'screens.go.careerGold': "Première victoire contre {name} : +{n} or",
 };
