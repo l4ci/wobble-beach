@@ -1,4 +1,15 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+
+/** The home and play screens enter with the `.fly` slide (translateX up to 60 px, 0.58 s). Under load a box read lands mid-slide (#1809). */
+async function settledBox(el: Locator): Promise<{ x: number; width: number }> {
+  return el.evaluate(async node => {
+    const running: Animation[] = [];
+    for (let n: Element | null = node; n; n = n.parentElement) running.push(...n.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)));
+    await Promise.all(running.map(a => a.finished.catch(() => undefined)));
+    const r = node.getBoundingClientRect();
+    return { x: r.x, width: r.width };
+  });
+}
 
 const weekendTranslations = [
   ['de', 'Wochenendbonus', '×2 XP + Gold'],
@@ -21,7 +32,7 @@ for (const [locale, title, rewards] of weekendTranslations) {
       const label = frame.locator(id === 'summary-with' ? '.awline.weekend b' : '.weekend-bonus strong');
       await expect(label).toHaveText(title);
       if (id !== 'summary-with') await expect(frame.locator('.weekend-bonus > span')).toHaveText(rewards);
-      const box = await label.evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, width: r.width }; });
+      const box = await settledBox(label);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(391);
       await label.screenshot({ path: test.info().outputPath(`${id}-${locale}.png`) });
@@ -49,7 +60,7 @@ for (const screen of ['home', 'play']) {
       await expect(notice).toContainText('×2 XP + Gold');
       await expect(notice.locator('[data-weekend-countdown]')).toContainText('12');
       await frame.locator('#menu').screenshot({ path: test.info().outputPath(`weekend-${screen}.png`) });
-      const box = await notice.evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, width: r.width }; });
+      const box = await settledBox(notice);
       expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(391);
