@@ -301,14 +301,15 @@ test('tournament-setup sets and device dropdowns pick with keys; add and remove 
 
 
 for (const [screen, id, state, root, chip, dropdown] of [
-  ['solo', 'setup-custom-rules', 'custom-rules', '#m-step2', '#cu-speedup', '#cu-time'],
-  ['tournament', 'tournament-rules-popup', 'open', '#t-rules-pop', '#tcu-speedup', '#tcu-time'],
-  ['online', 'online-lobby', 'custom-rules', '#m-online', '#olcu-speedup', '#olcu-time'],
+  ['solo', 'setup-custom-rules', 'custom-rules', '#m-step2', '#cu-deuce', '#cu-touch'],
+  ['tournament', 'tournament-rules-popup', 'open', '#t-rules-pop', '#tcu-deuce', '#tcu-touch'],
+  ['online', 'online-lobby', 'custom-rules', '#m-online', '#olcu-deuce', '#olcu-touch'],
 ] as const) {
   test(`${screen} custom rules keep scroll and focus after chip and dropdown picks`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 390 });
     await openVerifiedFrame(page, id, state);
-    await page.locator(`${root} [role=tab][data-tab=special]`).click();
+    // The longer Basic panel makes a reset to the top unmistakable.
+    await page.locator(`${root} [role=tab][data-tab=basic]`).click();
     const scroll = () => page.locator(root).evaluate(el => {
       const positions: number[] = [];
       for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) positions.push(node.scrollTop);
@@ -320,7 +321,8 @@ for (const [screen, id, state, root, chip, dropdown] of [
     await button.scrollIntoViewIfNeeded();
     await button.focus();
     const before = await scroll();
-    expect(Math.max(...before), 'rule list is scrolled').toBeGreaterThan(0);
+    expect(Math.max(...before), 'chip starts more than 100 px from the top').toBeGreaterThan(100);
+    console.log('SCROLL-START', screen, 'chip', Math.max(...before));
     await button.click();
     expect(await scroll(), 'chip keeps every scroll offset').toEqual(before);
     await expect(button).toBeFocused();
@@ -332,6 +334,8 @@ for (const [screen, id, state, root, chip, dropdown] of [
     await select.press('Enter');
     await select.press('End');
     const beforeDropdown = await scroll();
+    expect(Math.max(...beforeDropdown), 'dropdown starts more than 100 px from the top').toBeGreaterThan(100);
+    console.log('SCROLL-START', screen, 'dropdown', Math.max(...beforeDropdown));
     await select.press('Enter');
     expect(await scroll(), 'dropdown keeps every scroll offset').toEqual(beforeDropdown);
     await expect(select).toBeFocused();

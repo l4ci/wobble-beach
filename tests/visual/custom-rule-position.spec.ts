@@ -3,9 +3,9 @@ import { openPlay } from './menu-entry';
 import { PRESETS } from './presets';
 
 for (const [screen, chip, dropdown, scroller] of [
-  ['solo', '#cu-speedup', '#cu-time', '#m-step2'],
-  ['tournament', '#tcu-speedup', '#tcu-time', '#t-rules-pop .board-body'],
-  ['online', '#olcu-speedup', '#olcu-time', '#m-online'],
+  ['solo', '#cu-deuce', '#cu-touch', '#m-step2'],
+  ['tournament', '#tcu-deuce', '#tcu-touch', '#t-rules-pop .board-body'],
+  ['online', '#olcu-deuce', '#olcu-touch', '#m-online'],
 ] as const) {
   test(`${screen} custom rule picks keep position and focus in the app @desktop @mobile`, async ({ page }, info) => {
     await page.setViewportSize({ width: 320, height: 390 });
@@ -25,7 +25,8 @@ for (const [screen, chip, dropdown, scroller] of [
       if (screen === 'tournament') await page.locator('#t-rules-edit').click();
     }
     await page.evaluate(() => document.fonts.ready);
-    await page.locator('[role=tab][data-tab=special]:visible').click();
+    // Basic has five rows, including the binary lead rule and the final touches dropdown.
+    await page.locator('[role=tab][data-tab=basic]:visible').click();
     const tabs = page.locator('[role=tab]:visible');
     await expect(tabs).toHaveCount(3);
     const help = page.locator(`${chip}`).locator('..').locator('.helpbtn');
@@ -41,7 +42,8 @@ for (const [screen, chip, dropdown, scroller] of [
       const button = page.locator(`${chip} button`).nth(index);
       await button.scrollIntoViewIfNeeded();
       const before = await offset();
-      expect(before, 'rule list is scrolled').toBeGreaterThan(0);
+      expect(before, 'chip starts more than 100 px from the top').toBeGreaterThan(100);
+      console.log('SCROLL-START', screen, 'chip', index, before);
       if (info.project.use.hasTouch) await button.tap(); else await button.click();
       expect(await offset()).toBe(before);
       await expect(button).toBeFocused();
@@ -53,6 +55,8 @@ for (const [screen, chip, dropdown, scroller] of [
     const option = page.locator(`${dropdown} [role=option]`).last();
     const selected = await option.textContent();
     const before = await offset();
+    expect(before, 'dropdown starts more than 100 px from the top').toBeGreaterThan(100);
+    console.log('SCROLL-START', screen, 'dropdown', before);
     if (info.project.use.hasTouch) await option.tap(); else await option.click();
     await expect(combo).toContainText(selected!.trim());
     expect(await offset()).toBe(before);
