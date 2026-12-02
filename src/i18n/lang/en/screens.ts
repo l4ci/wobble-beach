@@ -291,7 +291,6 @@ export const enScreens = {
   'screens.shop.owned': 'Owned',
   'screens.shop.notOwned': 'Not owned',
   'screens.shop.new': 'New',
-  'screens.shop.seasonal': 'Seasonal',
   'screens.shop.sets': 'Sets',
   'screens.shop.setPrice': '{price} instead of {full}',
   'screens.shop.endsIn': 'Ends in {time}',

@@ -289,7 +289,6 @@ export const deScreens = {
   'screens.shop.owned': 'Im Besitz',
   'screens.shop.notOwned': 'Nicht im Besitz',
   'screens.shop.new': 'Neu',
-  'screens.shop.seasonal': 'Saisonal',
   'screens.shop.sets': 'Sets',
   'screens.shop.setPrice': '{price} statt {full}',
   'screens.shop.endsIn': 'Endet in {time}',

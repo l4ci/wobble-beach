@@ -6,8 +6,9 @@ import type { Msg } from '../../../src/i18n/types';
 const modules = import.meta.glob<Record<string, Record<string, Msg>>>(
   '../../../src/i18n/lang/*/index.ts', { eager: true },
 );
-/** #1815: the bot personality is never shown, so its setup row, chips and lines have no text. */
-const RETIRED = /^menu\.setup\.personality(\.|$)/;
+/** #1815: the bot personality is never shown, so its setup row, chips and lines have no text.
+ * #1835: the shop has one tab per season (screens.shop.seasonName.*), so the combined Seasonal label has no reader. */
+const RETIRED = /^(menu\.setup\.personality(\.|$)|screens\.shop\.seasonal$)/;
 
 describe('retired text keys', () => {
   it('finds every catalogue', () => {
@@ -15,11 +16,11 @@ describe('retired text keys', () => {
   });
   for (const [path, module] of Object.entries(modules)) {
     const code = path.split('/').at(-2)!;
-    it(`${code} has no personality keys`, () => {
+    it(`${code} has no retired keys`, () => {
       expect(Object.keys(module[code]!).filter(k => RETIRED.test(k))).toEqual([]);
     });
   }
-  it('the translator context has no personality keys', () => {
+  it('the translator context has no retired keys', () => {
     expect(Object.keys(context).filter(k => RETIRED.test(k))).toEqual([]);
   });
 });
