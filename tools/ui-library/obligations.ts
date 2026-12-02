@@ -54,7 +54,7 @@ export const QUEST_ICON_NAMES = ['matches', 'points', 'touches', 'wins', 'sets',
 export const STAT_ICON_NAMES = ['net', 'ball', 'shield', 'glass', 'games', 'wins', 'losses', 'rate', 'streak', 'points', 'touches', 'smash', 'fault', 'rally', 'bot', 'bracket', 'clock', 'coin'] as const;
 export const STAT_NAMES = ['games', 'wins', 'losses', 'streak', 'winRate', 'points', 'touches', 'smashes', 'faults', 'rally', 'botWins', 'tournaments', 'time', 'gold'] as const;
 export const STAT_GROUP_NAMES = ['match', 'play', 'foe', 'time'] as const;
-const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'] as const;
+const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'career', 'weekly', 'custom'] as const;
 export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
 export const ICON_SHEET_STATES = ['night-panel', 'night-text', 'night-chip', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 const U = 'src/ui/screens/', C = 'src/ui/components/';
@@ -313,7 +313,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}app-controls.ts`, 'control:button#settings-button', 'icon button', ['default'], ['settings-default']),
 
   // --- Home (main-menu.ts) ---
-  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'locale-review', 'duo-browser-landscape'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-locale-review']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'history-career', 'locale-review', 'duo-browser-landscape'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-history-career', 'home-locale-review']),
   at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
   ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),

@@ -28,6 +28,18 @@ describe('recording actual play starts', () => {
     expect(session.lastPlayedMode).toBe('online');
     expect(save).toHaveBeenCalledTimes(3);
   });
+  it('records a career match as career, not vs Bot (#1839)', () => {
+    const session = fresh(), save = vi.fn();
+    session.mode = 'bot'; session.matchVariant = { kind: 'career', opponent: 'sunny' };
+    recordStartedPlay(session, save);
+    session.matchVariant = null;
+    recordStartedPlay(session, save);
+    session.matchVariant = { kind: 'career', opponent: 'sunny' };
+    recordStartedPlay(session, save);
+    expect(session.playCounts).toMatchObject({ bot: 1, career: 2, event: 0 });
+    expect(session.lastPlayedMode).toBe('career');
+    expect(save.mock.calls).toEqual([['career'], ['bot'], ['career']]);
+  });
 });
 
 

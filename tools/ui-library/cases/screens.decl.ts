@@ -12,6 +12,7 @@ export const caseDecls = [
   kase('home-history-empty', 'history-empty'),
   kase('home-history-full', 'history-full'),
   kase('home-history-locked', 'history-locked'),
+  kase('home-history-career', 'history-career'),
   kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape', 'duo-home-landscape'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label'),
   kase('home-event', 'event-chip'),

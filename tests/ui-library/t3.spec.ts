@@ -790,13 +790,19 @@ test('Snowman swatch is distinct from White; an unowned Snowman is not listed (#
   await expect(frame.locator('#inv-grid .inv-main[data-part="Schneemann"]')).toHaveCount(0);
 });
 
-test('home: empty, full and locked play histories render their declared states', async ({ page }) => {
-  for (const [id, state] of [['home-history-empty', 'history-empty'], ['home-history-full', 'history-full'], ['home-history-locked', 'history-locked']]) {
+test('home: empty, full, locked and career play histories render their declared states', async ({ page }) => {
+  for (const [id, state] of [['home-history-empty', 'history-empty'], ['home-history-full', 'history-full'], ['home-history-locked', 'history-locked'], ['home-history-career', 'history-career']]) {
     const frame = await openCase(page, id);
     await expect(frame.locator('.home-quick button')).toHaveCount(3);
     for (const row of await page.locator(`#expectations li[data-state="${state}"]`).all()) await expect(row).toHaveAttribute('data-status', 'pass');
     await expect(page.locator('#diagnostics')).toHaveText('');
   }
+});
+
+test('home: the Career quick play button starts the next career opponent (#1839)', async ({ page }) => {
+  const frame = await openCase(page, 'home-history-career');
+  await frame.locator('.home-quick [data-quick="career"]').click();
+  await expect(page.locator('#events')).toContainText('career.start: "sunny"');
 });
 
 // #1441: on a phone each VS plate keeps its mark and name on one line; level or difficulty sits below; nothing leaves the board.

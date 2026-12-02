@@ -3,6 +3,8 @@ import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from
 import type { EconomyPorts } from '../contracts/economy';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { quickPlayModes } from '../../profile/play-history';
+import { careerState } from '../../profile/career';
+import type { CareerPorts } from './career';
 import { openClaimCount } from '../../profile/achievements';
 import { ownedCounts } from '../../data/achievements';
 import { twoPlayerLock } from '../device-lock';
@@ -118,6 +120,8 @@ export interface MainMenuPorts {
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode'>;
+  /** Starts the next career opponent from the quick play row (#1839); absent, the row never offers Career. */
+  career?: CareerPorts;
   quests?: UiContext['quests'];
   account?: AccountUi;
   accountNudge?: UiContext['accountNudge'];
@@ -255,6 +259,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   // A mode chip clicks its tile on the play screen. Online has no tile: the chip opens the play screen on its Online card's Quick-Match and starts no search.
   el.querySelectorAll<HTMLElement>('.home-quick [data-quick]').forEach(b => b.addEventListener('click', () => {
     // render() after show() focuses the target for pointer input too; the delayed keyboard refocus reads it through `primary`.
+    if (b.dataset.quick === 'career') { playCareer(); return; }
     if (b.dataset.quick === 'online') { ctx.screens.modeSelect.returnFocus?.('oc-quick'); openPlay(); ctx.screens.modeSelect.render(); return; }
     const card = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (card) card.click();
   }));
@@ -277,9 +282,14 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const label = unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon');
     icon.setAttribute('aria-label', label);
   }
+  /** The Career card's next opponent (#1839); without a profile or with the ladder done there is none, so the career screen opens. */
+  function playCareer(): void {
+    const p = ctx.session.profile, next = p ? careerState(ctx.session.stats[p.id]?.careerStep ?? 0).next : null;
+    if (next) ctx.career?.start(next.id); else ctx.career?.open();
+  }
   function renderQuickPlay(): void {
-    const [last, , most] = quickPlayModes(ctx.session);
-    const names: Record<typeof last, TextKey> = { bot: 'menu.main.quickBot', online: 'menu.main.online', '2p': 'menu.mode.2p', tournament: 'menu.mode.tour', bots: 'menu.mode.bots' };
+    const [last, , most] = quickPlayModes(ctx.session, { career: !!ctx.career && ctx.query.features.career });
+    const names: Record<typeof last, TextKey> = { bot: 'menu.main.quickBot', online: 'menu.main.online', '2p': 'menu.mode.2p', tournament: 'menu.mode.tour', bots: 'menu.mode.bots', career: 'screens.career.title' };
     el.querySelectorAll<HTMLElement>('.home-quick [data-quick]').forEach((button, i) => {
       const mode = i === 0 ? last : most;
       const html = `${modeIcon(mode)}<span data-i18n="${names[mode]}">${esc(t(names[mode]))}</span>`;

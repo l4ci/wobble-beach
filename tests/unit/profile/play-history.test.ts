@@ -28,6 +28,14 @@ describe('quick play history', () => {
     expect(quickPlayModes(history('event', { event: 1, bot: 20 }))).toEqual(['online', 'event', 'bot']);
     expect(quickPlayModes(history('event', { event: 1, tournament: 20, bots: 10 }))).toEqual(['bots', 'event', 'tournament']);
   });
+  it('offers Career in the last and most played places (#1839)', () => {
+    expect(quickPlayModes(history('career', { career: 1, bot: 5 }))).toEqual(['career', 'event', 'bot']);
+    expect(quickPlayModes(history('online', { career: 9, online: 2 }))).toEqual(['online', 'event', 'career']);
+  });
+  it('skips Career where the career is not offered (Purist), as it skips the event (#1839)', () => {
+    expect(quickPlayModes(history('career', { career: 9, bot: 5 }), { career: false })).toEqual(['online', 'event', 'bot']);
+    expect(quickPlayModes(history('2p', { career: 9, '2p': 1 }), { career: false })).toEqual(['2p', 'event', 'bot']);
+  });
   it('breaks count ties by the canonical fallback order without mutating history', () => {
     const st = history('tournament', { bots: 3, '2p': 3, bot: 3, online: 3, tournament: 1 });
     const before = structuredClone(st);

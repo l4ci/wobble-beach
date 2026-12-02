@@ -63,6 +63,26 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
   expect(errors).toEqual([]);
 });
 
+test('after a career match the home quick-play row offers Career and starts the next opponent (#1839) @desktop @mobile', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await boot(page, false, '#/career');
+  await page.locator('#m-career .career-opp[data-state="next"] button[data-career="sunny"]').click({ timeout: BOOT_TIMEOUT_MS });
+  await winMatch(page);
+  const counts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!) as { playCounts: Record<string, number>; lastPlayedMode: string });
+  await expect.poll(async () => (await counts()).playCounts.career).toBe(1);
+  expect(await counts()).toMatchObject({ lastPlayedMode: 'career', playCounts: { bot: 0 } });
+
+  await page.goto('/dist/en/index.html?wbdebug=1');
+  const quick = page.locator('#m-step1 .home-quick [data-quick]');
+  await expect(quick.first(), 'last played place').toHaveAttribute('data-quick', 'career', { timeout: BOOT_TIMEOUT_MS });
+  await expect(quick.first()).toHaveText('Career');
+  await quick.first().click();
+  await expect(page).toHaveURL(/#\/match\/bot$/);
+  expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.core!.host.S.matchVariant))).toBe('remy');
+  expect(errors).toEqual([]);
+});
+
 // #1818: Career is a mode card of its own in the Allein row, the size of the vs Bot card; no pill above the row. Its look,
 // title and next opponent, and every Allein name, stay whole inside their tiles: in the longest locales (Spanish and Polish
 // "Bot contra bot", "Przeciw botowi") and at a 130 % root font size, which stands in for the browser text size (#1801).

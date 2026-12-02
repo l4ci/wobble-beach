@@ -27,6 +27,8 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   ]);
   // The production Quests handler passes its trigger node; only serializable action data may leave the frame.
   const actions = { ...model.ctx.actions, showQuests: () => fixture.emit({ name: 'quests.show' }) };
+  // The career port is a fixture event, as on the career screen; the quick play row offers Career only with it (#1839).
+  model.ctx.career ??= { start: id => fixture.emit({ name: 'career.start', value: id }), open: () => fixture.emit({ name: 'career.open' }) };
   const menu = mountMainMenu(menuRoot(), { ...model.ctx, actions });
   model.ctx.router.register(menu.def, menu.el);
   model.ctx.router.show('m-step1');
@@ -77,7 +79,7 @@ const homeCases: LibraryCase[] = [
       { state: 'toolbar-pad-focus', selector: '#app-controls #settings-button', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-toolbar')); } },
     ],
     async mount(fixture) {
-      const router = await mountHome(fixture, { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 0, online: 0, '2p': 4, tournament: 2, bots: 0, event: 0 } } });
+      const router = await mountHome(fixture, { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 0, online: 0, '2p': 4, tournament: 2, bots: 0, event: 0, career: 0 } } });
       const { mountAppControls } = await import('../../../src/ui/components/app-controls');
       const model = await screenModel(fixture, { profile: true });
       // The home has no match to return to; the app hides the menu button here.
@@ -98,14 +100,19 @@ const homeCases: LibraryCase[] = [
       { state: 'history-empty', selector: '#m-event:not([hidden])' },
     ]),
   home('home-history-full', 'Home · full play history', 'Last played Tournament and most played 2 Players flank the current event.',
-    { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 3, online: 4, '2p': 12, tournament: 5, bots: 2, event: 8 } } }, [
+    { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 3, online: 4, '2p': 12, tournament: 5, bots: 2, event: 8, career: 0 } } }, [
       { state: 'history-full', selector: '.home-quick [data-quick="tournament"]' },
       { state: 'history-full', selector: '.home-quick [data-quick="2p"]' },
       { state: 'history-full', selector: '#m-event:not([hidden])' },
     ]),
   home('home-history-locked', 'Home · locked history mode', '2 Players remains visible in history on a phone and explains its lock.',
-    { profile: true, weeklyEvent: true, phone: true, playHistory: { lastPlayedMode: '2p', playCounts: { bot: 0, online: 2, '2p': 3, tournament: 0, bots: 0, event: 0 } } }, [
+    { profile: true, weeklyEvent: true, phone: true, playHistory: { lastPlayedMode: '2p', playCounts: { bot: 0, online: 2, '2p': 3, tournament: 0, bots: 0, event: 0, career: 0 } } }, [
       { state: 'history-locked', selector: '.home-quick [data-quick="2p"].locked[aria-disabled="true"][title]:not([title=""])' },
+    ]),
+  home('home-history-career', 'Home · career last played', 'After a career match Career takes the last played place (#1839); a click starts the next career opponent through the career port.',
+    { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'career', playCounts: { bot: 2, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 3 } } }, [
+      { state: 'history-career', selector: '.home-quick [data-quick="career"]:first-child', text: () => t('screens.career.title') },
+      { state: 'history-career', selector: '.home-quick [data-quick="bot"]' },
     ]),
   home('home-guest', 'Home · guest', 'No active profile: wardrobe entry locked, shop entry and gold chip hidden, no account state on the profile pill. The bottom bar closes around Spielen.', {},
      [

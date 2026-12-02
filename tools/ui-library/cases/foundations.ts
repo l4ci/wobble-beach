@@ -135,8 +135,8 @@ export const foundations: LibraryCase[] = [
     },
   }),
   foundation('mode-icons', {
-    title: 'Mode icons · six modes and the Custom rules marker at 48, 24, 20 and 16 px',
-    description: 'The production line icons of the game modes (the mode cards use them): Vs Bot, Bot vs Bot, 2 Players, Tournament, Online, weekly event and the Custom rules marker, on sand and on white.',
+    title: 'Mode icons · seven modes and the Custom rules marker at 48, 24, 20 and 16 px',
+    description: 'The production line icons of the game modes (the mode cards use them): Vs Bot, Bot vs Bot, 2 Players, Tournament, Online, Career (quick play row, #1839), weekly event and the Custom rules marker, on sand and on white.',
     sources: [{ file: 'src/ui/components/mode-icons.ts', symbol: 'modeIcon', selector: '.mode-icon' }, style('mode-icons.css', '.mode-icon')],
 
     capabilities: 'Production factory; DOM only. Size follows font-size, colour follows currentColor.',
