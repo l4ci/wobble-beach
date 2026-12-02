@@ -48,8 +48,8 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
 
 /** Three or more choices use the shared dropdown; binary rules keep their chips. */
 const pick = <T extends number | boolean>(options: readonly ChipOption<T>[], current: T, set: (v: T) => void) => (cs: HTMLElement, label: string): void => {
-  if (options.length >= 3) dropdown(cs, options, current, set, { ariaLabel: label });
-  else chips(cs, options, current, set);
+  if (options.length >= 3) dropdown(cs, options, current, set, { ariaLabel: label, preservePosition: true });
+  else chips(cs, options, current, set, false, true);
 };
 
 /** The row of a rule that does not apply (#1694): one locked chip that says so. */

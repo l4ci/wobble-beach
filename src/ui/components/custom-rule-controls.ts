@@ -54,7 +54,7 @@ export function customRuleRowsHtml(prefix: string, separator = '\n      '): stri
 export function renderCustomRuleControls(prefix: string, rules: CustomRules, locked: boolean): void {
   for (const [key, label] of RULE_ROWS) $(`l-${prefix}${key}`).innerHTML = esc(t(label)) + (locked ? LOCK_MARK : '');
   const ruleDropdown = (key: string, options: readonly DropdownOption<number>[], value: number, pick: (v: number) => void): void => {
-    dropdown($(prefix + key), options, value, pick, { labelledBy: `l-${prefix}${key}`, disabled: locked });
+    dropdown($(prefix + key), options, value, pick, { labelledBy: `l-${prefix}${key}`, disabled: locked, preservePosition: true });
   };
   ruleDropdown('speed', labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), rules.speed, v => rules.speed = v);
   ruleDropdown('sets', labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), rules.sets, v => rules.sets = v);
@@ -64,7 +64,7 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
     chips($(prefix + 'deuce'), [{ value: rules.deuce, label: t('menu.setup.notUsed') }], rules.deuce, () => {}, true);
   } else {
     ruleDropdown('points', CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), rules.points, v => rules.points = v);
-    chips($(prefix + 'deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), rules.deuce, v => rules.deuce = v, locked);
+    chips($(prefix + 'deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), rules.deuce, v => rules.deuce = v, locked, true);
   }
   ruleDropdown('grav', labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), rules.gravity, v => rules.gravity = v);
   ruleDropdown('ball', labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), rules.ball, v => rules.ball = v);
@@ -72,9 +72,9 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
   ruleDropdown('net', labeled(CC.net, modifierKeys('net').map(key => t(key))), rules.net, v => rules.net = v);
   ruleDropdown('bounce', labeled(CC.bounce, modifierKeys('bounce').map(key => t(key))), rules.bounce, v => rules.bounce = v);
   ruleDropdown('wobble', labeled(CC.blob, modifierKeys('wobble').map(key => t(key))), rules.blob, v => rules.blob = v);
-  chips($(prefix + 'golden'), switchOptions(), rules.golden, v => rules.golden = v, locked);
+  chips($(prefix + 'golden'), switchOptions(), rules.golden, v => rules.golden = v, locked, true);
   ruleDropdown('time', timeOptions(), rules.time, v => rules.time = v);
-  chips($(prefix + 'catchup'), switchOptions(), rules.catchup, v => rules.catchup = v, locked);
-  chips($(prefix + 'speedup'), switchOptions(), rules.speedup, v => rules.speedup = v, locked);
+  chips($(prefix + 'catchup'), switchOptions(), rules.catchup, v => rules.catchup = v, locked, true);
+  chips($(prefix + 'speedup'), switchOptions(), rules.speedup, v => rules.speedup = v, locked, true);
   ruleDropdown('jump', labeled(CC.jump, modifierKeys('jump').map(key => t(key))), rules.jump, v => rules.jump = v);
 }

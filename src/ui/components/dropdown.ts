@@ -1,5 +1,5 @@
 import { readSafeAreaInsets } from '../dom';
-import { runAfterPick, type ChipOption } from './chips';
+import { preserveControlPosition, runAfterPick, type ChipOption } from './chips';
 import { icon } from './icon';
 
 /** `icon` is a decorative drawing before the name, in the control and in the option row (#1204); the name stays the accessible text. */
@@ -8,6 +8,8 @@ export interface DropdownOptions {
   labelledBy?: string; ariaLabel?: string; disabled?: boolean;
   /** Permission-gated owners save and redraw after resolution themselves. */
   afterPick?: boolean;
+  /** Rule editors rebuild after picks; keep their scroll offsets and the picked control focused. */
+  preservePosition?: boolean;
 }
 
 const MARGIN = 8;
@@ -151,8 +153,11 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
     if (refocus && b.isConnected) b.focus();
   }
   function pick(i: number): void {
-    close(true);
-    mark(i); onPick(options[i].value); if (opts.afterPick !== false) runAfterPick(el);
+    const commit = (): void => {
+      close(true);
+      mark(i); onPick(options[i].value); if (opts.afterPick !== false) runAfterPick(el);
+    };
+    if (opts.preservePosition) preserveControlPosition(el, b, commit); else commit();
   }
   b.addEventListener('click', () => { if (isOpen()) close(true); else open(); });
   b.addEventListener('keyup', (e: KeyboardEvent) => { if (e.key === ' ') e.preventDefault(); });   // no native click after a Space handled on keydown
