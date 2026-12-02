@@ -9,6 +9,7 @@ import { createLocalTickets } from '../local-tickets';
 import { podiumClaim } from '../tournament-podium';
 import { nextMatch as upcomingMatch } from '../../tournament/bracket';
 import { toast } from '../../ui/components/toast';
+import { ruleChanges } from '../../ui/components/rule-pills';
 import { mountStartWait, type StartWait } from '../../ui/components/start-wait';
 import { t } from '../../i18n';
 import { declaredOf } from '../online/declared';
@@ -137,6 +138,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
   return {
     weekendFactor: () => weekendBonusAt(Date.now()).factor,
     rng: mathRng, profileOf: profileAt, generateBot: () => createBotIdentity(botRng), pickPersonality,
+    ruleWords: r => ruleChanges(r).map(p => p.label),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),
     buzz, recordProfileGame, recordBotWatchTime,

@@ -36,10 +36,9 @@ describe('career screen (#1725 T3)', () => {
     expect(r[7]).toContain('>Play</button>');
   });
 
-  it('a boss names its rules and its first-win gold until beaten', () => {
+  it('a boss names its rules in the rule-pill words (#1823) and its first-win gold until beaten', () => {
     const [boss] = rows(careerHtml(4, true)).filter(row => row.includes('data-opponent="coral"'));
-    expect(boss).toContain('Best of 3');
-    expect(boss).toContain('High net');
+    expect(boss).toContain('<div class="career-rules"><span>Best of 3</span> · <span>Net height ×1.3</span></div>');
     expect(boss).toContain('First win: +150 gold');
     expect(rows(careerHtml(5, true))[4]).not.toContain('First win');
   });

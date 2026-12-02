@@ -9,7 +9,6 @@ export function matchOverview(app: AppState): MatchOverview {
   const participant = (i: 0 | 1): MatchParticipant => ({
     name: nameOf(app, i), color: s.match.blobs[i].color,
     difficulty: isBot(app, i) ? effectiveBotLevel(s) : null,
-    personality: isBot(app, i) ? s.personality[i] : null,
   });
   return { participants: [participant(0), participant(1)], maxSets: effSets(app), speedFactor: speedFactor(app), custom: customRulesOn(app), customRules: effCustom(app) };
 }

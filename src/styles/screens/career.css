@@ -14,6 +14,7 @@
   /* The boss mark: a small ink pill after the name. */
   .career-boss{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;line-height:1.4;letter-spacing:.3px;text-transform:uppercase;vertical-align:1px}
   .career-opp[data-state="beaten"] .career-state{font-weight:700}
+  .career-rules span{white-space:nowrap}
   .career-gold{font-weight:700}
   .career-opp .btn{white-space:nowrap}
   /* The closing state of a complete career, above the leagues. */

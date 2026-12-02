@@ -1,5 +1,4 @@
-import { CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
-import type { BotPersonalityChoice } from '../config/types';
+import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
 import type { MatchConfig } from '../sim/types';
@@ -60,20 +59,15 @@ export function matchConfig(app: AppState): MatchConfig {
 export type PersonalityPair = readonly [BotPersonalityId, BotPersonalityId];
 /** Draws one personality from `pool`; injected from app/ (game/ draws no random number of its own). */
 export type PersonalityPick = (pool: readonly BotPersonalityId[]) => BotPersonalityId;
-/** What Random draws from: the five named personalities. Classic is the bot of before and is only played when chosen. */
-export const RANDOM_PERSONALITIES: readonly BotPersonalityId[] = ['wall', 'smasher', 'lobber', 'trickster', 'sprinter'];
-
-/** The concrete personality of a choice: itself, or for Random one drawn by `pick`. Never `random`. */
-export function resolvePersonality(choice: BotPersonalityChoice, pick: PersonalityPick): BotPersonalityId {
-  return choice === 'random' ? pick(RANDOM_PERSONALITIES) : choice;
-}
-/** One Random draw per side. */
+/** What a bot draws from (#1815): every personality, Classic included. The player never picks or sees one. */
+const DRAW_POOL = Object.keys(BOT_PERSONALITIES) as BotPersonalityId[];
+/** One draw per side. */
 export function drawPersonalities(pick: PersonalityPick): PersonalityPair {
-  return [resolvePersonality('random', pick), resolvePersonality('random', pick)];
+  return [pick(DRAW_POOL), pick(DRAW_POOL)];
 }
 /**
- * The pair a match started now plays, from the session and one queued draw: versus a bot side 1 plays the choice (Random: the
- * draw), bot versus bot plays the draw on both sides, a career match its opponent's personality. A weekly event (kept comparable), the onboarding background match and
+ * The pair a match started now plays, from the session and one queued draw: versus a bot side 1 plays the draw (#1815: never
+ * chosen), bot versus bot plays the draw on both sides, a career match its opponent's personality. A weekly event (kept comparable), the onboarding background match and
  * every match without a bot play Classic.
  */
 export function startPersonality(s: Session, draw: PersonalityPair): PersonalityPair {
@@ -81,7 +75,7 @@ export function startPersonality(s: Session, draw: PersonalityPair): Personality
   if (s.mode === 'bots') return [draw[0], draw[1]];
   const career = careerMatch(s);
   if (career) return ['classic', career.personality];   // the opponent's own personality (#1725), never a draw
-  if (s.mode === 'bot' && !s.weeklyEvent) return ['classic', s.botPersonality === 'random' ? draw[1] : s.botPersonality];
+  if (s.mode === 'bot' && !s.weeklyEvent) return ['classic', draw[1]];
   return CLASSIC_PAIR;
 }
 export const isClassicPair = (p: PersonalityPair): boolean => p[0] === 'classic' && p[1] === 'classic';

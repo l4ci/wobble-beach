@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAREER, CAREER_LENGTH } from '../../../src/data/career';
-import { careerAdvance, careerRuleLines, careerState } from '../../../src/profile/career';
-import { CUSTOM_DEFAULT, type CustomRules } from '../../../src/config/rules';
-import { de } from '../../../src/i18n/lang/de';
+import { careerAdvance, careerState } from '../../../src/profile/career';
 
 const ladder = CAREER.flatMap(l => l.opponents);
 const states = (step: number): string[] => careerState(step).leagues.flatMap(l => l.opponents.map(o => o.state));
@@ -63,23 +61,5 @@ describe('careerAdvance', () => {
     expect(boss.boss).toBe(true);
     const r = careerAdvance(4, boss.id, true);
     expect(r.ok && r.gold).toBeGreaterThan(CAREER[0].opponents[0].firstWinGold);
-  });
-});
-
-describe('careerRuleLines', () => {
-  it('a regular opponent names no rule', () => {
-    for (const o of ladder.filter(x => !x.boss)) expect(careerRuleLines(o), o.id).toEqual([]);
-  });
-  it('names every non-default rule of every boss with an existing text', () => {
-    for (const b of ladder.filter(x => x.boss)) {
-      const changed = (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).filter(k => k !== 'on' && b.rules[k] !== CUSTOM_DEFAULT[k]);
-      const lines = careerRuleLines(b);
-      expect(lines.length, b.id).toBe(changed.length);
-      for (const l of lines) expect(de[l.key], `${b.id} ${l.key}`).toBeTruthy();
-    }
-    expect(careerRuleLines(CAREER[3].opponents[4])).toEqual([
-      { key: 'screens.career.rule.sets', params: { n: 3 } }, { key: 'screens.career.rule.points', params: { n: 21 } },
-      { key: 'screens.career.rule.speed', params: { value: 1.25 } }, { key: 'screens.career.rule.jump', params: { value: 1.25 } },
-    ]);
   });
 });
