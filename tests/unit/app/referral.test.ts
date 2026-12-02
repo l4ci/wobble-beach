@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { KEYS } from '../../../src/storage/keys';
 import { isGuestKey } from '../../../src/storage/account-root';
 import { parseLocalKey } from '../../../src/storage/doc-keys';
-import {
-  createReferralIntake, createReferrals, readPendingReferral, readReferralInvitation, takeReferralLink,
-  type ReferralApi, type ReferralReply,
-} from '../../../src/net/referral';
+import type { AccountReply, AccountRequests } from '../../../src/app/account-request';
+import { createReferralIntake, createReferrals, readPendingReferral, readReferralInvitation, takeReferralLink } from '../../../src/app/referral';
+import { memoryAccount, replyOf as reply, type SentRequest } from './memory-account';
 
 const CODE = 'ABCD2345', OTHER = 'WXYZ6789', KEY = 'bv.referral.v1';
 
@@ -22,19 +21,11 @@ function memoryKv(init: Record<string, string> = {}) {
   return { m, get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => { m.set(k, v); }, remove: (k: string) => { m.delete(k); } };
 }
 
-interface Sent { method: string; path: string; body: unknown; auth: unknown; errorBody: boolean | undefined }
-function api(answer: (s: Sent) => ReferralReply | Promise<ReferralReply>) {
-  const sent: Sent[] = [];
-  const port: ReferralApi = {
-    send(route, opts = {}) {
-      const s = { method: route.method, path: route.path, body: opts.body ?? null, auth: opts.auth, errorBody: opts.errorBody };
-      sent.push(s); return Promise.resolve(answer(s));
-    },
-  };
-  return { port, sent };
+/** The shared account fake: `sent` holds each request with its path built from the route's params. */
+function api(answer: (s: SentRequest) => AccountReply | Promise<AccountReply>) {
+  const m = memoryAccount(answer);
+  return { port: m.api, sent: m.requests };
 }
-const reply = (status: number, body?: unknown): ReferralReply =>
-  status >= 200 && status < 300 ? { kind: 'ok', status, body } : { kind: status === 401 ? 'unauthorized' : 'failed', status, body };
 
 describe('takeReferralLink', () => {
   it('returns a valid code and strips only `ref`, keeping `room`, other params and the hash', () => {
@@ -71,7 +62,7 @@ describe('the local key', () => {
 });
 
 describe('referral intake', () => {
-  const rig = (answer: (s: Sent) => ReferralReply | Promise<ReferralReply>, init: Record<string, string> = {}, withApi = true) => {
+  const rig = (answer: (s: SentRequest) => AccountReply | Promise<AccountReply>, init: Record<string, string> = {}, withApi = true) => {
     const kv = memoryKv(init), a = api(answer);
     const intake = createReferralIntake({ kv, key: KEY, api: withApi ? a.port : null, now: () => 1234 });
     return { kv, sent: a.sent, intake };
@@ -94,6 +85,15 @@ describe('referral intake', () => {
     expect(r.intake.capture(OTHER)).toBe(true);
     expect(readPendingReferral(r.kv, KEY)).toEqual({ code: OTHER, at: 1234 });
   });
+  it('pending tells whether a valid code is kept, without exposing the store (#1826)', () => {
+    expect(rig(() => reply(204)).intake.pending()).toBe(false);
+    expect(rig(() => reply(204), { [KEY]: '{"code":"nope"}' }).intake.pending()).toBe(false);
+    const r = rig(() => reply(204));
+    r.intake.capture(CODE);
+    expect(r.intake.pending()).toBe(true);
+    const throwing = { get: () => { throw new Error('denied'); }, set: () => {}, remove: () => {} };
+    expect(createReferralIntake({ kv: throwing, key: KEY, api: null, now: () => 1 }).pending()).toBe(false);
+  });
   it('a null code stores nothing; a failing store never throws', () => {
     const r = rig(() => reply(204));
     expect(r.intake.capture(null)).toBe(false);
@@ -107,7 +107,7 @@ describe('referral intake', () => {
   it('sends the code with the device key alone and drops it on 204', async () => {
     const r = rig(() => reply(204, null), { [KEY]: JSON.stringify({ code: CODE, at: 1 }) });
     expect(await r.intake.flush()).toBe('sent');
-    expect(r.sent).toEqual([{ method: 'PUT', path: '/v4/referral/pending', body: { code: CODE }, auth: { session: 'none', device: 'required' }, errorBody: true }]);
+    expect(r.sent).toEqual([{ method: 'PUT', path: '/v4/referral/pending', body: { code: CODE }, auth: { session: 'none', device: 'required' } }]);
     expect(r.kv.m.has(KEY)).toBe(false);
   });
   it('drops the code on 409 not-a-guest', async () => {
@@ -120,7 +120,7 @@ describe('referral intake', () => {
     expect(await r.intake.flush()).toBe('dropped');
     expect(r.kv.m.has(KEY)).toBe(false);
   });
-  it.each<[string, ReferralReply]>([
+  it.each<[string, AccountReply]>([
     ['a network error', reply(0)],
     ['a server error', reply(503)],
     ['an unknown device (401)', reply(401, { error: 'unknown-device' })],
@@ -141,16 +141,16 @@ describe('referral intake', () => {
     expect(noApi.kv.m.has(KEY)).toBe(true);
   });
   it('a flush while one is in flight joins it instead of sending twice', async () => {
-    let release!: (r: ReferralReply) => void;
-    const r = rig(() => new Promise<ReferralReply>(res => { release = res; }), { [KEY]: JSON.stringify({ code: CODE, at: 1 }) });
+    let release!: (r: AccountReply) => void;
+    const r = rig(() => new Promise<AccountReply>(res => { release = res; }), { [KEY]: JSON.stringify({ code: CODE, at: 1 }) });
     const a = r.intake.flush(), b = r.intake.flush();
     await Promise.resolve(); release(reply(204));
     expect(await a).toBe('sent'); expect(await b).toBe('sent');
     expect(r.sent).toHaveLength(1);
   });
   it('a code captured while the send is in flight survives a 204 for the older code', async () => {
-    let release!: (r: ReferralReply) => void;
-    const r = rig(() => new Promise<ReferralReply>(res => { release = res; }), { [KEY]: JSON.stringify({ code: CODE, at: 1 }) });
+    let release!: (r: AccountReply) => void;
+    const r = rig(() => new Promise<AccountReply>(res => { release = res; }), { [KEY]: JSON.stringify({ code: CODE, at: 1 }) });
     const flush = r.intake.flush();
     await Promise.resolve();
     r.kv.m.set(KEY, JSON.stringify({ code: OTHER, at: 2 })); // e.g. another tab
@@ -167,10 +167,10 @@ describe('referrals of the signed-in account', () => {
     const a = api(() => reply(200, body));
     const refs = createReferrals({ api: a.port, paid: () => {} });
     expect(await refs.read()).toEqual(body);
-    expect(a.sent).toEqual([{ method: 'GET', path: '/v4/account/referrals', body: null, auth: undefined, errorBody: undefined }]);
+    expect(a.sent).toEqual([{ method: 'GET', path: '/v4/account/referrals', body: null }]);
   });
   it('reads null for a refused, failed or invalid reply, and without an API', async () => {
-    for (const r of [reply(401), reply(0), reply(503), reply(200, { ...body, code: 'bad' }), { kind: 'signed-out' } as ReferralReply]) {
+    for (const r of [reply(401), reply(0), reply(503), reply(200, { ...body, code: 'bad' }), { kind: 'signed-out' } as AccountReply]) {
       expect(await createReferrals({ api: api(() => r).port, paid: () => {} }).read()).toBeNull();
     }
     expect(await createReferrals({ api: null, paid: () => {} }).read()).toBeNull();
@@ -180,12 +180,12 @@ describe('referrals of the signed-in account', () => {
     const a = api(() => reply(204, null));
     const refs = createReferrals({ api: a.port, paid: () => { paid++; } });
     expect(await refs.seen()).toBe(true);
-    expect(a.sent).toEqual([{ method: 'POST', path: '/v4/account/referrals/seen', body: null, auth: undefined, errorBody: undefined }]);
+    expect(a.sent).toEqual([{ method: 'POST', path: '/v4/account/referrals/seen', body: null }]);
     expect(paid).toBe(1);
   });
   it('a failed seen re-reads nothing', async () => {
     let paid = 0;
-    for (const r of [reply(0), reply(401), { kind: 'signed-out' } as ReferralReply]) {
+    for (const r of [reply(0), reply(401), { kind: 'signed-out' } as AccountReply]) {
       expect(await createReferrals({ api: api(() => r).port, paid: () => { paid++; } }).seen()).toBe(false);
     }
     expect(await createReferrals({ api: null, paid: () => { paid++; } }).seen()).toBe(false);
@@ -198,18 +198,18 @@ describe('1806 readReferralInvitation', () => {
     for (const body of [{ name: 'Ines', gold: 350 }, { name: null, gold: 200 }]) {
       const a = api(() => reply(200, body));
       expect(await readReferralInvitation(a.port, CODE)).toEqual(body);
-      expect(a.sent).toEqual([{ method: 'GET', path: `/v4/referral/invitation/${CODE}`, body: null, auth: { session: 'none', device: 'if-held' }, errorBody: undefined }]);
+      expect(a.sent).toEqual([{ method: 'GET', path: `/v4/referral/invitation/${CODE}`, body: null, auth: { session: 'none', device: 'if-held' } }]);
     }
   });
   it('reads null for a refused, failed or invalid reply, and without an API', async () => {
     const invalid = [{ name: '', gold: 200 }, { name: 'Ines', gold: 0 }, { name: 'Ines' }, { gold: 200 }, null];
-    for (const r of [reply(404, { error: 'unknown-referral' }), reply(409, { error: 'not-a-guest' }), reply(409, { error: 'kept' }), reply(0), reply(503), ...invalid.map(b => reply(200, b)), { kind: 'signed-out' } as ReferralReply]) {
+    for (const r of [reply(404, { error: 'unknown-referral' }), reply(409, { error: 'not-a-guest' }), reply(409, { error: 'kept' }), reply(0), reply(503), ...invalid.map(b => reply(200, b)), { kind: 'signed-out' } as AccountReply]) {
       expect(await readReferralInvitation(api(() => r).port, CODE), JSON.stringify(r)).toBeNull();
     }
     expect(await readReferralInvitation(null, CODE)).toBeNull();
   });
   it('never throws: a rejected send reads null', async () => {
-    const port: ReferralApi = { send: () => Promise.reject(new Error('network')) };
+    const port: Pick<AccountRequests, 'send'> = { send: () => Promise.reject(new Error('network')) };
     expect(await readReferralInvitation(port, CODE)).toBeNull();
   });
 });
