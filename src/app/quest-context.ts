@@ -3,7 +3,7 @@ import type { QuestCaptureInput, QuestMatchResult } from '../config/quests';
 import type { Session } from '../game/state';
 import type { MatchStats, Side } from '../sim/types';
 import { ruleInputs } from '../game/session';
-import { effectiveBotLevel } from '../game/weekly-event';
+import { botEvent, effectiveBotLevel } from '../game/weekly-event';
 import { COLORS, type ColorName } from '../data/colors';
 
 export { questInventory } from '../profile/quest-inventory';
@@ -12,7 +12,7 @@ export function questParticipants(s: Session, profileAt: (side: Side) => Profile
   if (s.mode === 'bots' || s.replayPlayer) return [];
   const seen = new Set<string>(), result: QuestCaptureInput[] = [];
   // only a weekly-event match counts toward the event quest (#1586)
-  const event = s.mode === 'bot' ? s.weeklyEvent : s.mode === 'online' ? s.online.playlist : null;
+  const event = s.mode === 'online' ? s.online.playlist : botEvent(s);
   for (const side of [0, 1] as const) {
     if ((s.mode === 'bot' && side === 1) || (s.mode === 'online' && side !== s.online.side)) continue;
     const profile = profileAt(side);

@@ -1,5 +1,6 @@
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import { selectWeeklyEvent, clearWeeklyEvent } from '../../../src/game/weekly-event';
+import { selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { clearMatchVariant } from '../../../src/game/match-variant';
 import { createFxState } from '../../../src/fx/state';
 import * as features from '../../../src/profile/features';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
@@ -1276,7 +1277,7 @@ describe('quest profile lifecycle bindings', () => {
 });
 
 describe('weekly event difficulty settlement', () => {
-  afterEach(() => { clearWeeklyEvent(S); });
+  afterEach(() => { clearMatchVariant(S); });
   it.each([0, 1, 2])('records bot wins and reward factor at event level %i', level => {
     vi.useFakeTimers();
     const mine = createProfile({ name: 'Event player', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);

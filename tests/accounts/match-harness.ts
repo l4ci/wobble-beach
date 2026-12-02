@@ -8,7 +8,7 @@ const harness = ({ host: { S, accountCloud }, profiles: { recordProfileGame } }:
   /** `career`: the career opponent the bot match plays (#1725); none plays an ordinary bot match. */
   async complete(winner: 0 | 1, career: string | null = null) {
     // Each call is a new match (`newGame` advances the identity), so a second call settles too.
-    S.mode = 'bot'; S.level = 1; S.setsMode = 1; S.careerOpponent = career; S.matchIdentity++;
+    S.mode = 'bot'; S.level = 1; S.setsMode = 1; S.matchVariant = career === null ? null : { kind: 'career', opponent: career }; S.matchIdentity++;
     S.match.score = winner === 0 ? [15, 3] : [3, 15];
     S.match.sets = winner === 0 ? [1, 0] : [0, 1];
     S.match.phase = 'over';
