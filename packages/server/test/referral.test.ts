@@ -7,6 +7,7 @@ import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src
 import { DEFAULT_REFERRAL_CONFIG, loadReferralConfig } from '../src/config';
 import { REFERRAL_ALPHABET } from '../src/referral-store';
 import { result, ticket } from './referral-fixtures';
+import { referralPayoutContract } from './referral-payout-contract';
 import type { HeldSeats } from '../src/ending-counts';
 import { profileBody } from './quest-fixtures';
 import { reconcileProfile } from '../src/economy-reconcile';
@@ -379,4 +380,10 @@ describe('referral gold in the economy reports', () => {
     const entry = { ticketId: 'referral:1', requestId: 'referral/1', accountId: 'a', profileId: 'p', source: 'referral' as const, gold: GOLD, xp: 0, economyVersion: 1, bookedAt: 300 };
     expect(lateLabelOf({ id: 9, entry, issuedAt: 150, opened: true, writtenThrough: 1 }, { openedAt: 100, closedAt: 200 })).toBeNull();
   });
+});
+
+referralPayoutContract('memory', async () => {
+  let clock = Date.UTC(2026, 10, 3);
+  const store = memoryStore(() => clock, memoryLedgerStore(), { config: DEFAULT_REFERRAL_CONFIG, economyLive: true });
+  return { store, auth: memoryAuthStore(), setClock: at => { clock = at; } };
 });

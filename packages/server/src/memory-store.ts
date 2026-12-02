@@ -102,7 +102,8 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),r
     boardEntryOf:id=>{for(const [owner,entry]of boardEntries.entries())if(owner===id)return entry;return null;},
     fenced,
   },referral);
-  ledger.onBooked(ids=>{for(const id of ids)referrals.payoutNow(id,now());});
+  // At the settlement's booking time, as PostgreSQL's after-commit step pays (#1820), not at the store clock.
+  ledger.onBooked((ids,at)=>{for(const id of ids)referrals.payoutNow(id,at);});
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await boardEntries.deleteAllForAccount(intent.accountId);
