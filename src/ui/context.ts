@@ -1,5 +1,4 @@
 import type { ViewZoomUi } from './contracts/view-zoom';
-import type { BotPersonalityId } from '../config/bot-personality';
 import type { FullscreenUi } from './contracts/fullscreen';
 import type { ReferralOfferUi } from './contracts/referral-offer';
 import type { WeeklyEventPorts } from './contracts/weekly-event';
@@ -44,7 +43,7 @@ import type { EconomyPorts } from './contracts/economy';
  * Invariante (geprüft in tests/unit/ui/session-view.test.ts): `Session` ist dem Typ zuweisbar. Abgeleitete Werte
  * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
-export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'botPersonality' | 'playerColor' | 'botColorChoice'
+export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice'
   | 'inputPreferences' | 'bindings' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'lang' | 'newsRead' | 'playCounts' | 'lastPlayedMode'> {
   profile: Profile | null;
   profiles: Profile[];
@@ -104,8 +103,6 @@ export interface MatchParticipant {
   readonly name: string;
   readonly color: string;
   readonly difficulty: number | null;
-  /** A bot side's concrete personality (#1724); null for a person. */
-  readonly personality?: BotPersonalityId | null;
 }
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
