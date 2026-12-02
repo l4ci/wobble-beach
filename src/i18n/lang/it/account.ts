@@ -116,4 +116,9 @@ export const itAccount = {
   "referral.open": "In corso",
   "referral.toast": "Invito premiato",
   "referral.toastSub": "{n} {n|invito ti ha fatto|inviti ti hanno fatto} guadagnare oro. Tocca per vedere.",
+  "referral.offer.title": "Invito",
+  "referral.offer.body": "Accetti l’invito di {name}? Se accetti, ricevete entrambi {gold} monete d’oro.",
+  "referral.offer.bodyNameless": "Accetti l’invito? Se accetti, ricevete entrambi {gold} monete d’oro.",
+  "referral.offer.accept": "Accetta",
+  "referral.offer.decline": "Rifiuta",
 } as const satisfies Record<keyof typeof deAccount, string>;

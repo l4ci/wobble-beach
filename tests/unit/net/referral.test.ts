@@ -3,7 +3,7 @@ import { KEYS } from '../../../src/storage/keys';
 import { isGuestKey } from '../../../src/storage/account-root';
 import { parseLocalKey } from '../../../src/storage/doc-keys';
 import {
-  createReferralIntake, createReferrals, readPendingReferral, takeReferralLink,
+  createReferralIntake, createReferrals, readPendingReferral, readReferralInvitation, takeReferralLink,
   type ReferralApi, type ReferralReply,
 } from '../../../src/net/referral';
 
@@ -190,5 +190,26 @@ describe('referrals of the signed-in account', () => {
     }
     expect(await createReferrals({ api: null, paid: () => { paid++; } }).seen()).toBe(false);
     expect(paid).toBe(0);
+  });
+});
+
+describe('1806 readReferralInvitation', () => {
+  it('reads GET /v4/referral/invitation/:code with neither session nor device and checks the reply', async () => {
+    for (const body of [{ name: 'Ines', gold: 350 }, { name: null, gold: 200 }]) {
+      const a = api(() => reply(200, body));
+      expect(await readReferralInvitation(a.port, CODE)).toEqual(body);
+      expect(a.sent).toEqual([{ method: 'GET', path: `/v4/referral/invitation/${CODE}`, body: null, auth: { session: 'none', device: 'if-held' }, errorBody: undefined }]);
+    }
+  });
+  it('reads null for a refused, failed or invalid reply, and without an API', async () => {
+    const invalid = [{ name: '', gold: 200 }, { name: 'Ines', gold: 0 }, { name: 'Ines' }, { gold: 200 }, null];
+    for (const r of [reply(404, { error: 'unknown-referral' }), reply(409, { error: 'not-a-guest' }), reply(409, { error: 'kept' }), reply(0), reply(503), ...invalid.map(b => reply(200, b)), { kind: 'signed-out' } as ReferralReply]) {
+      expect(await readReferralInvitation(api(() => r).port, CODE), JSON.stringify(r)).toBeNull();
+    }
+    expect(await readReferralInvitation(null, CODE)).toBeNull();
+  });
+  it('never throws: a rejected send reads null', async () => {
+    const port: ReferralApi = { send: () => Promise.reject(new Error('network')) };
+    expect(await readReferralInvitation(port, CODE)).toBeNull();
   });
 });

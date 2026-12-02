@@ -225,6 +225,7 @@ quests-weekly-open-desktop per-state-atom
 quests-weekly-open-mobile composition
 rating-change per-state-atom
 reaction-picker-touch per-state-atom
+referral-offer per-state-atom
 registry-achievements single-sheet-atom
 registry-balls single-sheet-atom
 registry-colors single-sheet-atom

@@ -1,4 +1,4 @@
-import { ROUTES, UNKNOWN_DEVICE, type ReferralsReply } from '@wobble/shared';
+import { ROUTES, UNKNOWN_DEVICE, isReferralCode, type ReferralInvitationReply, type ReferralsReply } from '@wobble/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { loadAuthPolicy } from '../auth-config';
@@ -27,6 +27,18 @@ export function referralRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (r
     if (outcome === 'unknown-device') throw new AuthError(401, UNKNOWN_DEVICE); // the device expired between lookup and write
     // `stored`, `kept` (first code wins) and `unknown-code` (nothing stored) read alike: the client drops its copy.
     return reply.code(204).send();
+  });
+
+  // The invite question of a `?ref=` link (#1806): public (the code is in the link), on the shared per-IP/device budget.
+  app.get<{ Params: { code: string } }>(ROUTES.referralInvitation.path, async (req, reply) => {
+    noStore(reply);
+    const code = req.params.code;
+    // The device is optional: absent or unknown reads as none, never 401.
+    const found = isReferralCode(code) ? await store.invitation(code, await deviceOf(req), app.now()) : null;
+    if (!found) return reply.code(404).send({ error: 'unknown-referral' });
+    if (typeof found === 'string') return reply.code(409).send({ error: found });
+    const out: ReferralInvitationReply = { name: found.name, gold: found.gold };
+    return out;
   });
 
   app.get(ROUTES.accountReferrals.path, account, async (req, reply) => {

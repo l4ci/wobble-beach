@@ -18,3 +18,5 @@
   .ref-games{grid-area:games;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   .ref-state{grid-area:state;text-align:right;font-weight:700;white-space:nowrap}
   .ref-row.paid .ref-state{color:var(--gold-text)}
+/* The invitation question before an invite link's code is stored (#1806), on the beach board like the fullscreen offer. */
+#referral-offer .board-body > p { margin: 0; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
