@@ -38,6 +38,8 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'profile-settings': ['settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'],
   'profile-tabs': ['tabs-visible', 'settings', 'account'],
   'profile-board': ['board-visible', 'board-picker', 'board-help'], 'profile-board-hidden': ['board-hidden'], 'profile-board-loading': ['board-loading'], 'profile-board-error': ['board-error'], 'profile-board-signed-out': ['board-signed-out'],
+  // #1699: the board country lock (note under the disabled select, toast on a refused board-profile choice).
+  'profile-board-country-locked': ['country-locked', 'country-locked-toast'],
   // #1703: the invite tab (signed in, not Purist), its rows and states, and the reward toast that opens it.
   'profile-invite': ['tab-visible', 'link', 'empty'], 'profile-invite-rows': ['progress-0', 'progress-1', 'progress-2', 'progress-3', 'paid', 'deleted-name'],
   'profile-invite-loading': ['loading'], 'profile-invite-error': ['error'], 'profile-invite-signed-out': ['signed-out'], 'profile-invite-purist': ['purist'],

@@ -122,7 +122,7 @@ In the profile settings you can hide yourself from the leaderboard. Your entry t
 
 The leaderboard lists only accounts whose last ranked online duel is at most 30 days old; a duel that did not change the rating counts too. If it is older, your entry does not appear and does not count towards other players' ranks. Your rating is kept, and after your next ranked duel you are on the leaderboard again. For this the server uses the times of your ranked duels.
 
-Besides the global leaderboard there are leaderboards for continents and countries. The server assigns you to a country and a continent by the flag of your entry; without a flag you belong to no region. You see a country or continent leaderboard only for your own region, and only while more than 25 accounts there are listed under the rules above. Players of your region see there your rank within the region and the same details as on the global leaderboard. Hidden and inactive accounts do not appear there either.
+Besides the global leaderboard there are leaderboards for continents and countries. The server assigns you to a country and a continent by the flag of your entry; without a flag you belong to no region. You see a country or continent leaderboard only for your own region, and only while more than 25 accounts there are listed under the rules above. Players of your region see there your rank within the region and the same details as on the global leaderboard. Hidden and inactive accounts do not appear there either. Before your first ranked duel you can change the flag of your entry at any time; after it, only once in 30 days. For this the server stores the time of your last change.
 
 Legal basis: Art. 6 (1) (b) GDPR.
 
@@ -173,5 +173,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 1 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 2 December 2026.
 `;

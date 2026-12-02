@@ -8,6 +8,9 @@
   #pf-pane-settings > .row > select{flex:0 1 auto;min-width:0}
   #pf-pane-settings > .row > .rl{align-self:flex-start;line-height:var(--ctl-h)}
   #pf-pane-settings > .row[hidden]{display:none}
+  /* Country lock of the board profile (#1699): a hint under the country select, which is disabled while it shows. */
+  #pf-country-lock{margin:-2px 0 10px;font-size:13px;line-height:1.35;color:var(--text-hint)}
+  #pf-country-lock[hidden]{display:none}
   /* Leave room for the help control and switch when the translated label wraps on a phone. */
   #lb-hiddenrow{flex-wrap:nowrap}
   #pf-board-hiddenrow > .rl,#lb-hiddenrow > .rl{flex:0 1 auto;min-width:0}

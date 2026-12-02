@@ -198,6 +198,7 @@ export const trScreens = {
   "screens.profile.boardHidden": 'Beni lider tablosunda gizle',
   "screens.profile.boardHiddenHint": 'Puanın korunur; sadece tabloda görünmezsin.',
   "screens.profile.boardError": 'Lider tablosu ayarı kaydedilemedi. Tekrar dene.',
+  "screens.profile.countryLocked": 'Lider tablosu ülkeni {date} tarihinde yeniden değiştirebilirsin.',
   "screens.leaderboard.signin": "Lider tablosunu görmek için giriş yap.",
   "screens.leaderboard.loading": "Lider tablosu yükleniyor…",
   "screens.leaderboard.error": "Lider tablosu yüklenemedi.",

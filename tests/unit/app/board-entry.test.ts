@@ -6,31 +6,35 @@ import { memoryAccount, replyOf, type SentRequest } from './memory-account';
 
 const session: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
 const profile = (id: string, name: string, country = 'DE'): Profile => ({ id, name, country } as Profile);
-type Entry = { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean };
+type Entry = { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; countryChangeAt: number | null };
 
 /** A fake account API: one stored entry, hidden owned by the server, requests recorded. */
-function rig(opts: { signedIn?: boolean; scope?: string | null; profiles?: Profile[]; stored?: Entry; refuse?: (body: Record<string, unknown>) => boolean } = {}) {
+/** `lock`: the server refuses every country change with 409 country-locked and this date (#1699). */
+function rig(opts: { signedIn?: boolean; scope?: string | null; profiles?: Profile[]; stored?: Entry; refuse?: (body: Record<string, unknown>) => boolean; lock?: number } = {}) {
   const profiles = opts.profiles ?? [profile('p1', 'Ada'), profile('p2', 'Bo')];
   const st = { session: opts.signedIn === false ? null : session, scope: opts.scope === undefined ? 'a-1' : opts.scope, profiles, active: profiles[0] as Profile | null };
-  const server: Entry = opts.stored ?? { profileId: null, name: null, country: null, chosen: false, hidden: false };
+  const server: Entry = opts.stored ?? { profileId: null, name: null, country: null, chosen: false, hidden: false, countryChangeAt: null };
   const gate: { hold: Promise<void> | null } = { hold: null };
   const { api, requests } = memoryAccount(async ({ method, path, body }) => {
     if (gate.hold && method === 'PUT' && !path.endsWith('/hidden')) await gate.hold;
     if (method === 'PUT' && path.endsWith('/hidden')) server.hidden = body!.hidden as boolean;
     else if (method === 'PUT') {
       if (opts.refuse?.(body!)) return replyOf(400);
+      if (opts.lock !== undefined && server.country !== null && body!.country !== server.country) return replyOf(409, { error: 'country-locked', countryChangeAt: opts.lock });
       Object.assign(server, { profileId: body!.profileId, name: String(body!.name).trim(), country: body!.country, chosen: body!.chosen });
     }
     return replyOf(200, { ...server });
   }, () => !!st.session);
   let changes = 0;
+  const locks: number[] = [];
   const svc = createBoardEntry({
     api, session: () => st.session, scope: () => st.scope,
     profiles: () => st.profiles, active: () => st.active, changed: () => { changes++; },
+    countryLocked: at => { locks.push(at); },
   });
   svc.connect(st.session);
   const puts = (): SentRequest[] => requests.filter(r => r.method === 'PUT' && r.path === '/account/board-entry');
-  return { svc, st, server, requests, puts, gate, changes: () => changes };
+  return { svc, st, server, requests, puts, gate, locks, changes: () => changes };
 }
 
 describe('board entry service', () => {
@@ -92,8 +96,38 @@ describe('board entry service', () => {
     await r.svc.sync();
     expect(r.puts()).toHaveLength(2);
   });
+  it('1699 a 409 country-locked keeps the confirmed entry, shows the date and is not resent', async () => {
+    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
+    const r = rig({ stored: { ...stored }, profiles: [profile('p1', 'Ada', 'FR')], lock: 5_000 });
+    await r.svc.sync(); await r.svc.sync();
+    expect(r.puts()).toHaveLength(1);
+    expect(r.server).toEqual(stored);
+    expect(r.svc.view()).toMatchObject({ status: 'ready', countryChangeAt: 5_000 });
+  });
+  it('1699 switching the active board profile to another country while locked announces the date once', async () => {
+    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
+    const r = rig({ stored: { ...stored }, profiles: [profile('p1', 'Ada'), profile('p2', 'Bo', 'FR')], lock: 5_000 });
+    await r.svc.sync();
+    expect(r.locks).toEqual([]);
+    r.st.active = r.st.profiles[1]!;
+    await r.svc.sync(); await r.svc.sync();
+    expect(r.puts()).toHaveLength(1);
+    expect(r.locks).toEqual([5_000]);
+    expect(r.server).toEqual(stored);
+  });
+  it('1699 choosing a board profile of another country while locked sends one request and rejects with the date', async () => {
+    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
+    const r = rig({ stored: { ...stored }, profiles: [profile('p1', 'Ada'), profile('p2', 'Bo', 'FR')], lock: 5_000 });
+    await r.svc.sync();
+    await expect(r.svc.choose('p2')).rejects.toMatchObject({ countryChangeAt: 5_000 });
+    expect(r.puts()).toHaveLength(1);
+    // The rejection carries the date to the screen's toast; the sync announcement does not fire a second one.
+    expect(r.locks).toEqual([]);
+    expect(r.server).toEqual(stored);
+    expect(r.svc.view()).toMatchObject({ status: 'ready', saving: false, countryChangeAt: 5_000 });
+  });
   it('device B reads hidden:true from the server and publishes never carry hidden', async () => {
-    const r = rig({ stored: { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: true } });
+    const r = rig({ stored: { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: true, countryChangeAt: null } });
     await r.svc.sync();
     expect(r.svc.view().hidden).toBe(true);
     r.st.active!.name = 'Eve';
