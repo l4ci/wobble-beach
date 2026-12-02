@@ -279,7 +279,7 @@ for (const [width, height] of [[390, 844], [844, 390]] as const) for (const inpu
     await waitForStable(page, () => [...document.querySelectorAll('#m-sub button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(); }).join('|'), 'play layout');
     const all = await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#m-sub button')].filter(b => !b.disabled && b.getClientRects().length && !b.closest('[hidden], [inert]')).map(b => b.id || `mode-${b.dataset.mode}`));
     const idOf = () => page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return a ? a.id || `mode-${a.dataset.mode ?? ''}` : ''; });
-    // A tile has no id and is named by its mode; a control with its own id (the career entry `#mode-career`) is found by it.
+    // A tile has no id and is named by its mode; a control with its own id (the career card `#mode-career`, #1818) is found by it.
     const select = (id: string) => id.startsWith('mode-') ? `#m-sub #${id}, #m-sub .modebtn[data-mode="${id.slice(5)}"]` : `#${id}`;
     const moves = input === 'arrows' ? ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'] as const : [13, 12, 14, 15] as const;
     const reached = new Set(['mode-bot']), queue = ['mode-bot'];
