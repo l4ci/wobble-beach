@@ -1,5 +1,44 @@
 # Changelog
 
+## v0.23.0 — 2026-12-02
+
+Bot personalities with named play styles, eight new match modifiers, and continent and country leaderboards.
+
+## New
+
+- You can pick a named play style for the bot, or let the game choose one at random. Each style has a strength and a weakness. Classic is the old bot.
+- Custom matches and weekly events have eight new rules: net height, ball bounce, blob size, jump power, speed-up rally, golden point, time limit and catch-up.
+- Continent and country leaderboards open next to the global one. After you play ranked, you can change your country once in 30 days. Players who stopped playing drop off the global board.
+- Share an invite link with a friend. You both get 200 gold, and your friend is asked before the game keeps the code.
+- Matches on Saturday and Sunday pay double XP and gold. Home and Play show how long the weekend bonus lasts, and the result screen names the extra.
+- New beach sets: Ice cream seller, Sandcastle, Seagull, Surfer and Shark, plus eight animal bodies with their sets.
+- Dozens of new sets made from existing items, among them Ballerina, Rock star, Nerd, Rapper, Tourist and Penguin. Mummy and Vampire are now Halloween sets.
+- Your account number shows in the Account tab, and you can copy it. It never changes.
+
+## Improved
+
+- The shop has three tabs: New, Seasonal and Sets. You buy older single items in the wardrobe. Seasonal windows stay open for at least 14 days.
+- The shop and the wardrobe group cosmetic sets into categories.
+- You can play a tournament with the Custom rules from the solo setup and change them in a popup. A Custom tournament pays podium gold from 15 points.
+- Settings tabs and quest names fit at 130% text size.
+- The home wobble stands above the quick-play row, home badges are coloured by meaning, and reward toasts show the icon of what you got.
+- On narrow landscape phones the brand stays visible, and the background search shows as one small pill on every screen.
+- The shop and the wardrobe share one bar for the selected item.
+
+## Fixed
+
+- A tap now closes a toast or opens a home entry while it slides in.
+- The fullscreen offer and the save-choice popup show on the beach board and close with a tap.
+- The shop card is sharp when it sits in the centre.
+- The main button of the control bar is yellow again.
+- Security, performance and server optimisations.
+
+## Stats
+
+395 commits, 1101 files changed, 17419 insertions(+), 4160 deletions(-)
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.22.0...v0.23.0
+
 ## v0.22.0 — 2026-11-28
 
 A weekly quest for the event of the week, a Play menu in three groups, and the online screens on the beach board look.

@@ -62,7 +62,8 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),r
     if(!collection)throw new Error('invalid stored device collection');return collection;
   }
   const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
-  const boardEntries=memoryBoardEntryStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  // `ratings` is declared below; the check reads it only when a publish changes the country.
+  const boardEntries=memoryBoardEntryStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),id=>ratings.ranked(id));
   const ratings=memoryRatingStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   const endings=memoryEndingCounts();
   const leaderboard=memoryLeaderboardStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});

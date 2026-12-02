@@ -224,6 +224,7 @@ export const ctxScreens = {
   'screens.profile.boardHidden': 'Label of an on/off switch: when on, the player does not appear on the public leaderboard. Max ~34 characters.',
   'screens.profile.boardHiddenHint': 'Short hint under the hide switch: the rating is kept, the player just is not listed on the leaderboard. Max ~70 characters.',
   'screens.profile.boardError': 'Error toast when saving the leaderboard setting (hide switch or profile choice) failed. Max ~90 characters.',
+  'screens.profile.countryLocked': 'Note under the disabled country select of the leaderboard profile, and toast when choosing a leaderboard profile with another country: after the first ranked duel the leaderboard country can change only once in 30 days. {date} is a formatted date (e.g. "Dec 31, 2026"). Max ~90 characters.',
   'screens.leaderboard.signin': 'Hint on the leaderboard screen for a guest: sign in to see the list. Max ~60 characters.',
   'screens.leaderboard.loading': 'Status line while the leaderboard loads. Max ~40 characters.',
   'screens.leaderboard.error': 'Status line when the leaderboard could not be loaded; a Retry button follows. Max ~60 characters.',

@@ -155,6 +155,7 @@ pause-online composition
 pause-overview composition
 pie-chart per-state-atom
 profile-board composition
+profile-board-country-locked composition
 profile-board-error composition
 profile-board-hidden composition
 profile-board-loading composition

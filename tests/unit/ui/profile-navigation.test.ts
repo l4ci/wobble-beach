@@ -26,7 +26,7 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
       style: { removeProperty() {}, setProperty() {} }, classList: { toggle() {}, contains: () => false },
       addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
       fire: (event: string, value?: string, target?: unknown) => listeners.get(event)?.({ target: target ?? { value } }),
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, add() {}, setAttribute() {}, focus() {},
+      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, add() {}, setAttribute() {}, removeAttribute() {}, focus() {},
     };
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
@@ -84,7 +84,7 @@ describe('profile navigation lifecycle', () => {
     const s = setup({ account: true });
     Object.assign(s.ctx.account!.view, { session: { accountId: 'a', isAdmin: false, csrfToken: 'c', tag: 4821 } });
     s.ctx.session.profiles.push({ ...s.ctx.session.profile!, id: 'p2', name: 'Bo' });
-    const view = { status: 'ready' as const, hidden: false, boardProfileId: 'p1', saving: false };
+    const view = { status: 'ready' as const, hidden: false, boardProfileId: 'p1', saving: false, countryChangeAt: null };
     s.screen.show('step1', 'account');
     expect(s.get('account-tag-value').textContent).toBe('Valid#4821');
     s.ctx.board = { view: () => view, setHidden: async () => {}, choose: async () => {} };

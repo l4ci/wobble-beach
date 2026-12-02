@@ -2,7 +2,7 @@ import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, Session
 import type { EconomyPorts } from '../contracts/economy';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
-import type { BoardUi } from '../contracts/board';
+import type { BoardCountryLockedRejection, BoardUi } from '../contracts/board';
 import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import { COLORS } from '../../data/colors';
 import { countries, flagCode } from '../../data/countries';
@@ -22,10 +22,13 @@ import { levelRing } from '../components/level-ring';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { mountAccountTab, type AccountPorts } from './account';
-import { mountReferralTab } from './referral';
+import { mountReferralTab, referralDate } from './referral';
 import type { ReferralUi } from '../contracts/referral';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
+
+/** `BoardUi.choose` rejected because the chosen profile's country is locked (#1699). */
+const isCountryLocked = (e: unknown): e is BoardCountryLockedRejection => typeof (e as Partial<BoardCountryLockedRejection> | null)?.countryChangeAt === 'number';
 
 const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screens.title.player">
       <div class="pfhead" id="pf-head"></div>
@@ -34,6 +37,7 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
         <div class="row" id="pf-switchrow"><span class="rl" data-i18n="screens.profile.profiles"></span><span class="chips" id="pf-switch"></span></div>
         <div class="row prow"><label class="rl" for="pf-name" data-i18n="screens.common.name"></label><input id="pf-name" maxlength="18" autocomplete="nickname" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select><span class="flag-preview" id="pf-flag" aria-hidden="true"></span></div>
+        <p class="pf-note" id="pf-country-lock" hidden></p>
         <div class="row" id="pf-board-headrow" hidden><span class="rl" data-i18n="screens.profile.boardTitle"></span></div>
         <div class="row" id="pf-board-profilerow" hidden><label class="rl" id="l-board-profile" for="pf-board-profile" data-i18n="screens.profile.boardProfile"></label><select id="pf-board-profile"></select></div>
         <div class="row tipped" id="pf-board-hiddenrow" hidden><span class="rl" id="l-board-hidden" data-i18n="screens.profile.boardHidden"></span><span id="pf-board-help"></span><span class="swhost" id="pf-board-hidden"></span></div>
@@ -242,6 +246,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     const board = ctx.board, view = board?.view();
     const on = !!board && !!view && view.status !== 'off' && s.profiles.length > 0;
     for (const id of ['pf-board-headrow', 'pf-board-profilerow', 'pf-board-hiddenrow']) $(id).hidden = !on;
+    renderCountryLock(on ? lockedUntil(view!) : null);
     if (!board || !view || !on) return;
     const sel = $<HTMLSelectElement>('pf-board-profile');
     sel.innerHTML = ''; for (const p of s.profiles) sel.add(new Option(p.name, p.id, false, p.id === (view.boardProfileId ?? s.profile?.id)));
@@ -249,6 +254,16 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     toggleSwitch($('pf-board-hidden'), view.hidden, v => {
       void board.setHidden(v).catch(() => { toast(t('screens.profile.boardError')); renderBoard(); });
     }, { labelledBy: 'l-board-hidden', disabled: view.status !== 'ready' || view.saving });
+  }
+  /** The end of the board country lock (#1699) while it runs, else null. */
+  const lockedUntil = (view: { countryChangeAt: number | null }): number | null => view.countryChangeAt !== null && view.countryChangeAt > Date.now() ? view.countryChangeAt : null;
+  /** While the lock runs, the board profile's country cannot change: its select is disabled and the note names the date. */
+  function renderCountryLock(until: number | null): void {
+    const own = until !== null && ctx.board?.view().boardProfileId === s.profile?.id;
+    const sel = $<HTMLSelectElement>('pf-country'), note = $('pf-country-lock');
+    sel.disabled = own; note.hidden = !own;
+    note.textContent = own ? t('screens.profile.countryLocked', { date: referralDate(until!) }) : '';
+    if (own) sel.setAttribute('aria-describedby', 'pf-country-lock'); else sel.removeAttribute('aria-describedby');
   }
   /** `entered`: the overlay was just shown, so an account tab reads its session even without a tab change. */
   function setProfileTab(next: ProfileTab, entered = false): void {
@@ -301,7 +316,9 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   // The rank is re-rendered with the header, so the click is taken on the stable header element.
   $('pf-head').addEventListener('click', e => { if ((e.target as Element | null)?.closest?.('#pf-rank')) ctx.actions.openLeaderboard('profile'); });
   $('pf-board-profile').addEventListener('change', e => {
-    void ctx.board?.choose((e.target as HTMLSelectElement).value).catch(() => toast(t('screens.profile.boardError'))).finally(renderBoard);
+    void ctx.board?.choose((e.target as HTMLSelectElement).value)
+      .catch((err: unknown) => toast(isCountryLocked(err) ? t('screens.profile.countryLocked', { date: referralDate(err.countryChangeAt) }) : t('screens.profile.boardError')))
+      .finally(renderBoard);
   });
   // The sentence names the profile as it is now, so a rename without a re-render is covered.
   $('pf-del').addEventListener('click', renderTabTexts);

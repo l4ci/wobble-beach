@@ -198,6 +198,7 @@ export const esScreens = {
   'screens.profile.boardHidden': 'Ocultarme en la clasificación',
   'screens.profile.boardHiddenHint': 'Tu puntuación se conserva; solo dejas de aparecer en la tabla.',
   'screens.profile.boardError': 'No se pudo guardar el ajuste de la clasificación. Inténtalo de nuevo.',
+  'screens.profile.countryLocked': 'Podrás volver a cambiar tu país de la clasificación el {date}.',
   'screens.leaderboard.signin': 'Inicia sesión para ver la clasificación.',
   'screens.leaderboard.loading': 'Cargando la clasificación…',
   'screens.leaderboard.error': 'No se pudo cargar la clasificación.',

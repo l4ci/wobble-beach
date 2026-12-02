@@ -2,9 +2,20 @@ import { expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 const write={profileId:'p1',name:'  Nina  ',country:'DE',chosen:false};
-const empty={profileId:null,name:null,country:null,chosen:false,hidden:false};
-const stored={profileId:'p1',name:'Nina',country:'DE',chosen:false,hidden:false};
-export function boardEntryStoreContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>>):void {
+const empty={profileId:null,name:null,country:null,chosen:false,hidden:false,countryChangeAt:null};
+const stored={profileId:'p1',name:'Nina',country:'DE',chosen:false,hidden:false,countryChangeAt:null};
+const DAY=86_400_000,LOCK=30*DAY;
+type Harness=Awaited<ReturnType<typeof accountHarness>>;
+/** Writes a ranked duel of the account at `at` (memory: the rating store; PostgreSQL: the row): `rate` a rated one, `hold` a held one (#1699). */
+export type SeedDuel=(f:Harness,accountId:string,at:number)=>Promise<void>;
+/** A new session of the harness account at the current clock: a 30-day step outlives every harness session. */
+async function resume(f:Harness,tag:string):Promise<Harness['proof']> {
+ const now=f.proof.now();
+ await f.auth.issue({hash:`grant-${tag}`,email:'one@example.com',accountId:f.proof.accountId,expiresAt:now+1000000,requestHash:'r'},now);
+ await f.auth.redeem(`grant-${tag}`,{hash:`session-${tag}`,csrfHash:'csrf',now,idleMs:100000,absoluteMs:200000,requestHash:'r'});
+ return {...f.proof,sessionHash:`session-${tag}`};
+}
+export function boardEntryStoreContract(name:string,make:()=>Promise<Harness>,rate:SeedDuel,hold:SeedDuel):void {
  contractSuite(`1342 ${name} board entry store contract`,()=>{
   it('reads an all-null entry before any write, then publishes the stored form',async()=>{
    const f=await make();const b=f.store.boardEntries;
@@ -38,6 +49,41 @@ export function boardEntryStoreContract(name:string,make:()=>Promise<Awaited<Ret
    expect((await b.read(f.proof,f.device)).hidden).toBe(true);expect((await b.read(f.proof,f.device)).name).toBeNull();
    await b.deleteAllForAccount(f.proof.accountId);
    expect(await b.read(foreign,other)).toEqual({...stored,name:'Other'});
+  });
+  it('1699 AC-12 changes the country freely before the first ranked duel and stamps nothing',async()=>{
+   const f=await make();const b=f.store.boardEntries;
+   expect(await b.publish(f.proof,f.device,write)).toEqual(stored);
+   expect(await b.publish(f.proof,f.device,{...write,country:'FR'})).toEqual({...stored,country:'FR'});
+   expect(await b.publish(f.proof,f.device,{...write,country:'NL'})).toEqual({...stored,country:'NL'});
+   // The first ranked duel after the last change starts no lock: only a change after it does.
+   await rate(f,f.proof.accountId,f.proof.now());
+   expect(await b.read(f.proof,f.device)).toEqual({...stored,country:'NL'});
+  });
+  it('1699 AC-12 after the first ranked duel accepts one change in 30 days, refuses an earlier one with its date and never a rename',async()=>{
+   const f=await make();const b=f.store.boardEntries;
+   await b.publish(f.proof,f.device,write);await rate(f,f.proof.accountId,f.proof.now());f.advance(10);
+   const first=f.proof.now();
+   expect(await b.publish(f.proof,f.device,{...write,country:'FR'})).toEqual({...stored,country:'FR',countryChangeAt:first+LOCK});
+   expect(await b.publish(f.proof,f.device,{...write,name:'Nora',country:'FR',chosen:true})).toEqual({...stored,name:'Nora',country:'FR',chosen:true,countryChangeAt:first+LOCK});
+   expect(await b.setHidden(f.proof,f.device,true)).toEqual({...stored,name:'Nora',country:'FR',chosen:true,hidden:true,countryChangeAt:first+LOCK});
+   f.advance(LOCK-1);const day29=await resume(f,'day29');
+   // The refusal is whole: neither the name nor the country of the refused write is kept.
+   await expect(b.publish(day29,f.device,{...write,name:'Nell',country:'NL'})).rejects.toMatchObject({code:'country-locked',countryChangeAt:first+LOCK});
+   expect(await b.read(day29,f.device)).toEqual({...stored,name:'Nora',country:'FR',chosen:true,hidden:true,countryChangeAt:first+LOCK});
+   f.advance(1);const day30=await resume(f,'day30');
+   expect(await b.read(day30,f.device)).toMatchObject({country:'FR',countryChangeAt:null});
+   expect(await b.publish(day30,f.device,{...write,country:'NL'})).toEqual({...stored,country:'NL',hidden:true,countryChangeAt:first+2*LOCK});
+  });
+  it('1699 AC-12 a held duel counts as ranked and a change to or from XX is a change like any other',async()=>{
+   const f=await make();const b=f.store.boardEntries;
+   await b.publish(f.proof,f.device,write);await hold(f,f.proof.accountId,f.proof.now());
+   const at=f.proof.now();
+   expect(await b.publish(f.proof,f.device,{...write,country:'XX'})).toEqual({...stored,country:'XX',countryChangeAt:at+LOCK});
+   await expect(b.publish(f.proof,f.device,{...write,country:'DE'})).rejects.toMatchObject({code:'country-locked',countryChangeAt:at+LOCK});
+   // Another account is not locked by this one.
+   const other=await f.other();const otherDevice=await f.store.createDevice('other-device');
+   await b.publish(other,otherDevice,write);
+   expect(await b.publish(other,otherDevice,{...write,country:'FR'})).toEqual({...stored,country:'FR'});
   });
   it('refuses a revoked or expired session and a device of another account',async()=>{
    const f=await make();const b=f.store.boardEntries;
