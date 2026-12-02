@@ -69,7 +69,7 @@ interface MatchInputs {
   visits: Pick<VisitGroup, 'visits'>;
   menu: Pick<MenuGroup, 'menu'>;
   input: Pick<InputGroup, 'inputApi' | 'frame'>;
-  online: Pick<OnlineGroup, 'online'>;
+  online: Pick<OnlineGroup, 'online' | 'eventNow'>;
   account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
 }
@@ -140,7 +140,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
   const botRng = createFxRng(h.debug.botSeed);
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
-    weekendFactor: () => weekendBonusAt(Date.now()).factor,
+    weekendFactor: () => weekendBonusAt(h.online.eventNow()).factor,
     rng: mathRng, profileOf: profileAt, generateBot: () => createBotIdentity(botRng), pickPersonality,
     ruleWords: r => ruleChanges(r).map(p => p.label),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
