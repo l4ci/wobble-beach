@@ -58,6 +58,8 @@ const lobby: LibraryCase = {
     svc.ctx.router.register(handle.def, handle.el);
     svc.ctx.router.show('m-online');
     handle.render();
+    const { configureChips } = await import('../../../src/ui/components/chips');
+    configureChips({ afterPick: () => { svc.ctx.actions.saveSettings(); handle.render(); } });
     setCurrent({ ...svc, render: () => handle.render() });
   },
 };
