@@ -3,7 +3,7 @@ import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { claimEntry, claimOf, claimReceipt, decideClaim, type AchievementClaimStore } from './achievement-claims';
 import { withAccountTransaction } from './pg-account-transaction';
 import { holdsProfile } from './match-store';
-import { lockBalances, storedDocs } from './pg-quest-ledger';
+import { lockBalances, pgPostEntries, storedDocs } from './pg-quest-ledger';
 import { freezeBaseline, purchased, readProgress } from './pg-achievement-progress';
 
 interface PriorRow { source: string; ticket_id: string | null; request_id: string; profile_id: string; gold: string; booked_at: string }
@@ -37,10 +37,7 @@ export function pgAchievementClaimStore(pool: pg.Pool): AchievementClaimStore {
         if (result.kind !== 'ok' || prior) return result;
         await lockBalances(client, [[me, input.profileId]], input.at);
         const e = claimEntry(me, result.claim, ECONOMY_VERSION);
-        await client.query(
-          'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9)',
-          [e.accountId, e.profileId, e.ticketId, e.requestId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
-        await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [me, input.profileId, e.gold, input.at]);
+        await pgPostEntries(client, [e], input.at, 'throw');
         return result;
       });
     },

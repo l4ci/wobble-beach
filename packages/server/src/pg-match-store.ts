@@ -2,8 +2,9 @@ import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction, withAccountsTransaction, withAccountRowsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { bookSettled, isConnectionFault, isLockConflict, issuedBeforeOpening } from './pg-ledger';
-import { creditQuests, lockBalances } from './pg-quest-ledger';
+import { bookSettled, epochOpenIn, isConnectionFault, isLockConflict, issuedBeforeOpening } from './pg-ledger';
+import { liveEconomy } from './economy-cutover';
+import { creditQuests, lockBalances, pgPostEntries } from './pg-quest-ledger';
 import { careerAdmission, careerEntriesOf, careerStepOf } from './career';
 import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
@@ -159,7 +160,7 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
         await creditQuests(client, t, effect.result, at, uncounted);
         break;
       case 'progress': await creditProgress(client, t, effect.result, at, idle, uncounted); break;
-      case 'career': if (after.economyLive) await bookCareer(client, t, at); break;
+      case 'career': await bookCareer(client, t, at, after.economyLive); break;
     }
   }
 }
@@ -180,24 +181,19 @@ const CAREER_WINS = `SELECT t.career->>'id' FROM match_tickets t JOIN match_resu
   WHERE t.account_id=$1 AND t.profile_id=$2 AND t.career IS NOT NULL AND t.status='settled' AND r.winner=0 AND NOT (r.result ? 'ending')`;
 
 /**
- * Books the career gold a settled career ticket closes with (#1725), in its transaction, only while the economy is live: the
- * switch (`after.economyLive`) and an open epoch. Every verified win over the then next opponent that the profile was not paid
- * yet, the closing ticket's own included; the receipt's unique key makes a concurrent closing of the same opponent insert nothing.
+ * Books the career gold a settled career ticket closes with (#1725), in its transaction, only while the economy is live
+ * (`liveEconomy`: the switch `after.economyLive` and an open epoch). Every verified win over the then next opponent that the profile
+ * was not paid yet, the closing ticket's own included; the receipt's unique key makes a concurrent closing of the same opponent
+ * insert nothing (the posting step's `skip`).
  */
-async function bookCareer(client: Client, t: StoredTicket, at: number): Promise<void> {
-  if (!t.career || t.profileId === null) return;
-  if (!(await client.query('SELECT 1 FROM economy_epochs WHERE closed_at IS NULL')).rowCount) return;
+async function bookCareer(client: Client, t: StoredTicket, at: number, economyLive: boolean | undefined): Promise<void> {
+  if (!t.career || t.profileId === null || !(await liveEconomy(economyLive, () => epochOpenIn(client)))) return;
   const earned = (await client.query<{ id: string }>(`SELECT id FROM (${CAREER_WINS} AND (t.career->>'next')::boolean) AS w(id)`, [t.accountId, t.profileId])).rows.map(r => r.id);
   const paid = (await client.query<{ ticket_id: string }>("SELECT ticket_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='career'", [t.accountId, t.profileId])).rows;
-  const add = careerEntriesOf(t.accountId, t.profileId, earned, paid.map(r => ({ ticketId: r.ticket_id, accountId: t.accountId, profileId: t.profileId!, source: 'career' as const, gold: 0, xp: 0, economyVersion: 0, bookedAt: 0 })), at);
+  const add = careerEntriesOf(t.accountId, t.profileId, earned, paid.map(r => r.ticket_id), at);
   if (!add.length) return;
   await lockBalances(client, [[t.accountId, t.profileId]], at);
-  for (const e of add) {
-    const booked = await client.query(
-      "INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,NULL,NULL,'career',$4,0,$5,$6) ON CONFLICT DO NOTHING",
-      [e.accountId, e.profileId, e.ticketId, e.gold, e.economyVersion, at]);
-    if (booked.rowCount) await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [e.accountId, e.profileId, e.gold, at]);
-  }
+  await pgPostEntries(client, add, at, 'skip');
 }
 
 /** The adapter's ticket/result write; closing policy lives in `ticketClosing`. */
