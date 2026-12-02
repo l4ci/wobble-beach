@@ -2,7 +2,7 @@ import type { ReferralsReply } from '@wobble/shared/protocol';
 import type { ReferralUi, ReferralView } from '../ui/contracts/referral';
 
 export interface ReferralUiDeps {
-  /** `net/referral.ts` `createReferrals`: read the invitations, mark the paid ones seen. */
+  /** `app/referral.ts` `createReferrals`: read the invitations, mark the paid ones seen. */
   referrals: { read(): Promise<ReferralsReply | null>; seen(): Promise<boolean> };
   /** The view changed: the open invite tab repaints. */
   changed(): void;
