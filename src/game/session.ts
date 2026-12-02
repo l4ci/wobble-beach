@@ -30,8 +30,9 @@ import { applyCustomRules, drawPersonalities, isBot, isLive, matchConfig, nameOf
 export { applyCustomRules, bothNamed, customRulesOn, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, resetMatchHud, ruleInputs, speedFactor, twoHumans } from './match-rules';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
-import { clearWeeklyEvent, effectiveBotLevel } from './weekly-event';
-import { careerMatch, clearCareer } from './career';
+import { effectiveBotLevel } from './weekly-event';
+import { careerMatch } from './career';
+import { clearMatchVariant } from './match-variant';
 import { careerRuleInputs } from '../profile/career';
 import { isMatchRunning, isPausableOffline } from '../sim/phase-class';
 
@@ -327,7 +328,7 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
 }
 export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   if (!endAttract(app.session) && app.session.mode === 'bots') deps.recordBotWatchTime?.();
-  clearWeeklyEvent(app.session); clearCareer(app.session);
+  clearMatchVariant(app.session);
   applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);

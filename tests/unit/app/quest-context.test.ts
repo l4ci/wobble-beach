@@ -6,7 +6,8 @@ import { COLORS, FREE_COLORS } from '../../../src/data/colors';
 import { BALL_IDS, DEFAULT_BALL } from '../../../src/data/balls';
 import { questInventory, questParticipants, questResult } from '../../../src/app/quest-context';
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import { clearWeeklyEvent, selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { clearMatchVariant } from '../../../src/game/match-variant';
 import type { Profile } from '../../../src/config/types';
 const profile = (id = 'p'): Profile => ({
   id,
@@ -28,7 +29,7 @@ it.each([0, 1, 2])('captures event difficulty %i and rules independently of ordi
   const captured = questParticipants(s, () => p)[0]!;
   expect(captured.botLevel).toBe(level);
   expect(captured.rules).toEqual({ mode: 'bot', custom: event.rules, turbo: false, setsMode: 1 });
-  clearWeeklyEvent(s);
+  clearMatchVariant(s);
   expect(captured.botLevel).toBe(level);
   expect(captured.rules.custom).toEqual(event.rules);
   expect(questParticipants(s, () => p)[0]!.botLevel).toBe(s.level);

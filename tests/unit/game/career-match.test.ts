@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { matchConfig, newGame, ruleInputs, toMainMenu } from '../../../src/game/session';
-import { careerStartable, clearCareer, selectCareer } from '../../../src/game/career';
-import { selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { careerMatch, careerStartable, selectCareer } from '../../../src/game/career';
+import { botEvent, selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { clearMatchVariant } from '../../../src/game/match-variant';
 import { CAREER } from '../../../src/data/career';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { t } from '../../../src/i18n';
@@ -59,23 +60,23 @@ describe('career match', () => {
     newGame(app, deps);
     expect([s.level, s.turbo, s.setsMode, s.custom]).toEqual([0, true, 5, custom]);
     toMainMenu(app, deps);
-    expect(s.careerOpponent).toBeNull();
+    expect(s.matchVariant).toBeNull();
     expect(matchConfig(app).level).toBe(0);
   });
   it('a weekly event and an ordinary choice replace the career context', () => {
     const { app } = setup(), s = app.session;
     selectCareer(s, regular.id);
     selectWeeklyEvent(s, weeklyEventAt(1767571200000), 2);
-    expect(s.careerOpponent).toBeNull();
+    expect(careerMatch(s)).toBeNull();
     selectCareer(s, regular.id);
-    expect(s.weeklyEvent).toBeNull();
-    clearCareer(s);
+    expect(botEvent(s)).toBeNull();
+    clearMatchVariant(s);
     expect(ruleInputs(s).custom.ball).toBe(1.6);
   });
   it('refuses an unknown opponent', () => {
     const { app } = setup();
     expect(() => selectCareer(app.session, 'nobody')).toThrow(RangeError);
-    expect(app.session.careerOpponent).toBeNull();
+    expect(app.session.matchVariant).toBeNull();
   });
 
   it('the start guard needs a profile, refuses in Purist and refuses a locked opponent (#1725 T3)', () => {
