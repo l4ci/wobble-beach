@@ -70,20 +70,35 @@ const hexRgb = (hex: string): number[] | null => {
   const h = m[1]!.length === 3 ? [...m[1]!].map(c => c + c).join('') : m[1]!;
   return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
 };
-const INK_L = luminance(hexRgb(INK)!);
+const INK_RGB = hexRgb(INK)!;
+const INK_L = luminance(INK_RGB);
+const WHITE_RGB = [255, 255, 255];
+const WHITE_L = 1;
+const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+/** Mixes `fill` toward `toward` in 5 % steps until it reaches PLAYER_TEXT_CONTRAST against a background of luminance `bgL`. */
+function readableOn(fill: string, bgL: number, toward: readonly number[]): string {
+  const rgb = hexRgb(fill);
+  if (!rgb) return fill;
+  for (let step = 0; step <= 20; step++) {
+    const mix = rgb.map((v, i) => Math.round(v + (toward[i]! - v) * step / 20));
+    if (ratio(luminance(mix), bgL) >= PLAYER_TEXT_CONTRAST) return step === 0 ? fill : `#${mix.map(v => v.toString(16).padStart(2, '0')).join('')}`;
+  }
+  return `#${toward.map(v => v.toString(16).padStart(2, '0')).join('')}`;
+}
 /**
  * One rule for every text drawn in a player colour (names, flashing score, callouts, "vs"): the text sits on its ink outline,
  * so a colour with less than 3:1 against INK is mixed toward white in 5 % steps until it reaches 3:1. Readable colours return unchanged;
  * dots and swatches keep the raw colour. Non-hex input passes through.
  */
 export function playerTextColor(fill: string): string {
-  const rgb = hexRgb(fill);
-  if (!rgb) return fill;
-  for (let step = 0; step <= 20; step++) {
-    const mix = rgb.map(v => Math.round(v + (255 - v) * step / 20));
-    if ((luminance(mix) + 0.05) / (INK_L + 0.05) >= PLAYER_TEXT_CONTRAST) return step === 0 ? fill : `#${mix.map(v => v.toString(16).padStart(2, '0')).join('')}`;
-  }
-  return '#ffffff';
+  return readableOn(fill, INK_L, WHITE_RGB);
+}
+/**
+ * The same rule for a player name on a white background (online status pill, #1851): a colour with less than 3:1 against white
+ * is mixed toward INK until it reaches 3:1. Readable colours return unchanged; non-hex input passes through.
+ */
+export function playerTextColorOnWhite(fill: string): string {
+  return readableOn(fill, WHITE_L, INK_RGB);
 }
 
 /** Reihenfolge der Ausweichfarben bei Farbkonflikten: kontrastreich, unabhängig vom Farbverlauf der Anzeige (`COLORS`). */
