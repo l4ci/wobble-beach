@@ -279,7 +279,6 @@ export const trScreens = {
   "screens.shop.owned": "Sahip",
   "screens.shop.notOwned": "Sahip değilsin",
   "screens.shop.new": "Yeni",
-  "screens.shop.seasonal": "Mevsimlik",
   "screens.shop.sets": "Setler",
   "screens.shop.setPrice": "{full} yerine {price}",
   "screens.shop.endsIn": "Bitmesine {time}",

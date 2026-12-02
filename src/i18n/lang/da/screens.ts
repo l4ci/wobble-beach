@@ -279,7 +279,6 @@ export const daScreens = {
   'screens.shop.owned': "Ejes",
   'screens.shop.notOwned': 'Ikke ejet',
   'screens.shop.new': "Nyt",
-  'screens.shop.seasonal': 'Sæson',
   'screens.shop.sets': 'Sæt',
   'screens.shop.setPrice': '{price} i stedet for {full}',
   'screens.shop.endsIn': 'Slutter om {time}',
