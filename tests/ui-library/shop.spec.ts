@@ -194,7 +194,7 @@ test.describe('shop-sets (#1282)', () => {
     await expect(frame.locator('#shop-grid .shop-set[data-part="set:santa"] canvas')).toHaveCount(1);
   });
 
-  for (const id of ['shop-sets-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete']) {
+  for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete']) {
     test(`${id} passes its expectations`, async ({ page }) => {
       await page.goto(`/tools/ui-library/index.html?case=${id}&viewport=390x844`);
       await expect(page.locator('#preview-state')).toHaveText('Rendered');
