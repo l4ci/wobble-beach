@@ -1,5 +1,6 @@
 import { rarityMetadata } from './rarity';
 import { t, type TextKey } from '../i18n';
+import { INK } from '../config/constants';
 
 export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß'
   | 'Hellblau' | 'Mint' | 'Rosa' | 'Koralle' | 'Gold' | 'Dunkelgrün' | 'Oliv' | 'Navy' | 'Beere' | 'Braun' | 'Grau' | 'Schwarz'
@@ -58,6 +59,32 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
 export const DEFAULT_COLOR: ColorName = 'Orange';
 
 export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
+
+/** Minimum WCAG contrast of text in a player colour against the ink outline every such text carries (#1838). */
+export const PLAYER_TEXT_CONTRAST = 3;
+const channel = (v: number): number => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const luminance = (rgb: readonly number[]): number => 0.2126 * channel(rgb[0]!) + 0.7152 * channel(rgb[1]!) + 0.0722 * channel(rgb[2]!);
+const hexRgb = (hex: string): number[] | null => {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex);
+  if (!m) return null;
+  const h = m[1]!.length === 3 ? [...m[1]!].map(c => c + c).join('') : m[1]!;
+  return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+};
+const INK_L = luminance(hexRgb(INK)!);
+/**
+ * One rule for every text drawn in a player colour (names, flashing score, callouts, "vs"): the text sits on its ink outline,
+ * so a colour with less than 3:1 against INK is mixed toward white in 5 % steps until it reaches 3:1. Readable colours return unchanged;
+ * dots and swatches keep the raw colour. Non-hex input passes through.
+ */
+export function playerTextColor(fill: string): string {
+  const rgb = hexRgb(fill);
+  if (!rgb) return fill;
+  for (let step = 0; step <= 20; step++) {
+    const mix = rgb.map(v => Math.round(v + (255 - v) * step / 20));
+    if ((luminance(mix) + 0.05) / (INK_L + 0.05) >= PLAYER_TEXT_CONTRAST) return step === 0 ? fill : `#${mix.map(v => v.toString(16).padStart(2, '0')).join('')}`;
+  }
+  return '#ffffff';
+}
 
 /** Reihenfolge der Ausweichfarben bei Farbkonflikten: kontrastreich, unabhängig vom Farbverlauf der Anzeige (`COLORS`). */
 const FALLBACK_ORDER: readonly ColorName[] = [

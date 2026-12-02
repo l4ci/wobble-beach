@@ -4,7 +4,7 @@ import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import type { BoardCountryLockedRejection, BoardUi } from '../contracts/board';
 import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
-import { COLORS } from '../../data/colors';
+import { COLORS, playerTextColor } from '../../data/colors';
 import { countries, flagCode } from '../../data/countries';
 import { levelProgress, nextMilestone } from '../../profile/economy';
 import { itemLabel } from '../item-label';
@@ -100,6 +100,8 @@ export function updateProfileButton(profile: Profile | null, xp: number | null):
   pill.setAttribute('aria-label', label + (pill.dataset.accountState ?? ''));
   document.documentElement.style.setProperty('--p', COLORS[profile.color][0]);
   document.documentElement.style.setProperty('--pl', COLORS[profile.color][1]);
+  // Text in the profile colour (the "vs" lines) uses the readable tint (#1838); dots, rings and bars keep `--p`.
+  document.documentElement.style.setProperty('--p-text', playerTextColor(COLORS[profile.color][0]));
 }
 
 export type ProfileTab = 'settings' | 'account' | 'invite';
