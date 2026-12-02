@@ -1,5 +1,7 @@
 import { t } from '../../../src/i18n';
 import { CAREER, CAREER_LENGTH } from '../../../src/data/career';
+import { careerRuleInputs } from '../../../src/profile/career';
+import { ruleChanges } from '../../../src/ui/components/rule-pills';
 import { caseDecls, decl } from './career.decl';
 export { order } from './career.decl';
 import type { LibraryCase } from '../types';
@@ -9,6 +11,8 @@ import { screenModel } from '../screen-fixture';
 const STEP: Readonly<Record<string, number>> = { fresh: 0, 'mid-league': 7, 'league-complete': 5, complete: CAREER_LENGTH };
 const ladder = CAREER.flatMap(l => l.opponents);
 const nameOf = (i: number) => () => t(ladder[i].nameKey);
+/** A boss's rule line in the rule pills' words (#1823). */
+const rulesOf = (i: number) => () => ruleChanges(careerRuleInputs(ladder[i])).map(p => p.label).join(' · ');
 
 export const catalogCases: LibraryCase[] = caseDecls.map(({ id, states: [state] }) => {
   const step = STEP[state];
@@ -23,6 +27,7 @@ export const catalogCases: LibraryCase[] = caseDecls.map(({ id, states: [state] 
       { state, selector: `#m-career .career-opp[data-opponent="${ladder[0].id}"] b`, text: nameOf(0) },
       { state, selector: `#m-career .career-opp[data-opponent="${ladder[0].id}"] > canvas.career-look[data-thumb="${ladder[0].skin.parts[0]}"]:first-child` },
       { state, selector: `#m-career .career-league[data-league="rookie"] .career-opp[data-boss]:last-child .career-boss`, text: () => t('screens.career.boss') },
+      { state, selector: `#m-career .career-opp[data-opponent="${ladder[4].id}"] .career-rules`, text: rulesOf(4) },
       ...(state === 'fresh' ? [] : [{ state, selector: '#m-career .career-league[data-league="rookie"][data-done] h3', text: () => t('screens.career.league.rookie') }]),
       ...(step < CAREER_LENGTH
         ? [{ state, selector: `#m-career .career-opp[data-state="next"][data-opponent="${ladder[step].id}"] button.btn.primary[data-career]`, text: () => t('screens.career.play') }]
