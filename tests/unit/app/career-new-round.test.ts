@@ -16,6 +16,7 @@ const noop = () => {};
 
 // #1836: in a career match, "New round" on the end screen (and Space/Enter, the same `startOrRestart`) climbs the ladder.
 function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
+  const opened = { career: 0, started: 0 };
   const rng = seededRng(3), app = createAppState({ createFxState, rng }), s = app.session;
   // `session.profile` carries the career progress; the dressing deps see no profile, as a guest seat would.
   const profile = { id: 'p1', inventory: [] };
@@ -29,7 +30,8 @@ function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
   // The ticket port sees the start's snapshot: its request names the career opponent the server books (#1725).
   const tickets = opts.requests ? { start: (snap: StartSnapshot) => { if (snap.req) opts.requests!.push(snap.req as unknown as Record<string, unknown>); return { kind: 'now' as const, ticket: null, unpaid: false }; } } as unknown as LocalTickets : undefined;
   const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
-    seatProfile: i => (i === 0 ? profile : null) as never, ...(tickets ? { tickets } : {}) });
+    seatProfile: i => (i === 0 ? profile : null) as never, ...(tickets ? { tickets } : {}),
+    openCareer: () => { opened.career++; }, matchStarted: () => { opened.started++; } });
   /** Plays a career match against `index` and ends it with the step the settlement left. */
   const played = (index: number, stepAfter: number): void => {
     selectCareer(s, CAREER_OPPONENTS[index]!.id);
@@ -37,7 +39,7 @@ function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
     s.stats.p1!.careerStep = stepAfter;
     s.match.phase = 'over';
   };
-  return { app, s, facade, played };
+  return { app, s, facade, played, opened };
 }
 
 describe('career "New round" (#1836)', () => {
@@ -67,12 +69,27 @@ describe('career "New round" (#1836)', () => {
     expect(r.s.botIdentities[1]?.name).toBe(t(CAREER_OPPONENTS[3]!.nameKey));
   });
 
-  it('after the last opponent is beaten, plays the last opponent again', () => {
-    const r = rig(), last = CAREER_LENGTH - 1;
+  // #1852: a complete career has no next opponent; New round opens the career screen and starts nothing.
+  it('after the last opponent is beaten, opens the career screen and starts no match or ticket', () => {
+    const requests: Record<string, unknown>[] = [];
+    const r = rig({ requests }), last = CAREER_LENGTH - 1;
     r.played(last, CAREER_LENGTH);
+    const asked = requests.length, started = r.opened.started, identity = r.s.matchIdentity;
     r.facade.startOrRestart();
-    expect(careerMatch(r.s)?.id).toBe(CAREER_OPPONENTS[last]!.id);
+    expect(r.opened.career).toBe(1);
+    expect(r.opened.started).toBe(started);
+    expect(r.s.matchIdentity).toBe(identity);
+    expect(requests.length).toBe(asked);
     expect(r.s.match.phase).not.toBe('over');
+    expect(careerMatch(r.s)).toBeNull();
+  });
+
+  it('before the career is complete, never opens the career screen', () => {
+    const r = rig();
+    r.played(CAREER_LENGTH - 1, CAREER_LENGTH - 1);
+    r.facade.startOrRestart();
+    expect(r.opened.career).toBe(0);
+    expect(careerMatch(r.s)?.id).toBe(CAREER_OPPONENTS[CAREER_LENGTH - 1]!.id);
   });
 
   it('asks the ticket for the new opponent, not the one just played', () => {

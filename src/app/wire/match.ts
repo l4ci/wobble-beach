@@ -49,6 +49,8 @@ type Slot<T extends object> = ReturnType<typeof late<T>>;
 
 export interface MatchGroup {
   matchAdmissionSlot: Slot<() => boolean>;
+  /** Opens the career screen; bound once the screens exist (#1852). */
+  careerScreenSlot: Slot<() => void>;
   fxSeed: number;
   fxRng: ReturnType<typeof createFxRng>;
   seasonCalendar: ReturnType<typeof createSeasons>;
@@ -88,6 +90,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
   const navigation = navigationSlot.ref;
   const matchAdmissionSlot = late<() => boolean>('match admission');
+  const careerScreenSlot = late<() => void>('career screen');
   /**
    * The profile on a side of the match a ticket is for. In a tournament `tour.cur` still names the last match until the next one
    * starts, so a ticket asked for before that looks at the upcoming bracket match: the same one `nextMatch` makes current.
@@ -120,12 +123,13 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
     matchStarted: mode => { recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
+    openCareer: () => careerScreenSlot.ref(),
   });
   const debug = createDebugSession(location.search);
   const deps = createDeps({ ...h, debug, fxRng, tickets });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { matchAdmissionSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, debug, deps, sinks };
+  return { matchAdmissionSlot, careerScreenSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, debug, deps, sinks };
 }
 
 function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tickets: ReturnType<typeof createLocalTickets> }): SessionDeps {
