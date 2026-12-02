@@ -21,6 +21,7 @@ const ALLOWED: Record<string, string> = {
   'data/colors.ts': 'color family, checked over the colour list',
   'data/achievements.ts': 'achievement family, checked over ACHIEVEMENTS',
   'data/countries.ts': 'country family, checked over COUNTRY_CODES',
+  'data/career.ts': 'career opponent names, checked over CAREER in tests/unit/data/career-table.test.ts',
 };
 
 describe('runtime-built text keys', () => {

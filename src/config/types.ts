@@ -110,6 +110,8 @@ export interface ProfileStats {
   rewardLevel?: number;
   /** Highest tier whose gold was claimed, per achievement id (#1406); absent until the first claim, a missing id reads as 0. */
   achClaims?: Record<string, number>;
+  /** Career opponents beaten in ladder order (#1725), 0..20 (`data/career`); absent until the first career win, read as 0. Merged by "highest wins". */
+  careerStep?: number;
   /** Optional quest payload; preserve opaque future or malformed data and parse before use. */
   quests?: unknown;
 }

@@ -1,4 +1,5 @@
 import { trQuests } from './quests';
+import { trCareer } from './career';
 import { trWeeklyEvent } from './weekly-event';
 import { trAdmin } from './admin';
 import { trLegal } from './legal';
@@ -12,4 +13,4 @@ import { trData } from './data';
 import { trMeta } from './meta';
 import { trOnline } from './online';
 
-export const tr: Record<MsgKey, Msg> = { ...trQuests, ...trWeeklyEvent, ...trMeta, ...trMenu, ...trScreens, ...trGame, ...trData, ...trOnline, ...trAccount, ...trAdmin, ...trLegal };
+export const tr: Record<MsgKey, Msg> = { ...trQuests, ...trCareer, ...trWeeklyEvent, ...trMeta, ...trMenu, ...trScreens, ...trGame, ...trData, ...trOnline, ...trAccount, ...trAdmin, ...trLegal };

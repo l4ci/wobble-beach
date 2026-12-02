@@ -25,6 +25,11 @@ export const STATS_MERGE_POLICIES: { [K in keyof ProfileStats]-?: StatsMergePoli
       return merged.some(hash => !known.has(hash)) ? merged : winner;
     },
   },
+  // A step that arrives by a merge pays no first-win gold: only a settled career win pays (#1725).
+  careerStep: {
+    kind: 'max',
+    merge: (winner, loser) => (loser ?? 0) > (winner ?? 0) ? loser : winner,
+  },
   achClaims: {
     kind: 'max',
     merge(winner, loser, losingStats) {
