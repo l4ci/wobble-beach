@@ -4,7 +4,7 @@ import type { SessionDeps } from '../game/session';
 import type { GameMode } from '../config/rules';
 import type { Profile } from '../config/types';
 import type { Side } from '../sim/types';
-import { climbCareer } from '../game/career';
+import { careerComplete, climbCareer } from '../game/career';
 import { startSnapshot, type LocalTickets, type StartNow } from './local-tickets';
 
 /** The slice of url-navigation that session changes need. */
@@ -43,6 +43,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   live?(): boolean;
   /** A live start waits for its ticket (true) or stopped waiting (false); the host blocks input meanwhile (#1540). */
   startWait?(waiting: boolean): void;
+  /** Opens the career screen (#1852). Absent: a complete career's "New round" replays its last opponent. */
+  openCareer?(): void;
 }) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
@@ -88,6 +90,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     // `until` never rejects; a rejection would still end the wait and start
     void answer.until.then(finish, finish);
   };
+  const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
   return {
     /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */
     newGame(): boolean {
@@ -101,6 +104,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     startOrRestart(): void {
       if (waiting !== null) return;
       const over = app.session.match.phase === 'over';
+      // A complete career has no next opponent (#1852): leave the match for the career screen; no match and no ticket start.
+      if (over && d.openCareer && careerComplete(app.session)) { toMainMenu(); d.openCareer(); return; }
       if (over && d.beforeNewMatch?.() === false) return;
       // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
       if (over) climbCareer(app.session);
@@ -115,7 +120,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       else { tracked(() => game.startMatch(app, d.deps())); announce(false); }
     },
     showTournament(): void { endWait(); d.rerollAfterQuit(); game.showTournament(app, d.deps()); d.tickets?.primeTournament(app.session, seat); announce(); },
-    toMainMenu(): void { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
+    toMainMenu,
     leaveTournament(): void { endWait(); game.toMainMenu(app, d.deps()); },
     /** True while a live start waits for its ticket (#1540): the host ignores menu input that bypasses the wait layer. */
     starting(): boolean { return waiting !== null; },

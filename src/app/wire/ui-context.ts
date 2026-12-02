@@ -34,7 +34,7 @@ interface UiContextInputs {
   core: AppCore;
   destination: { dest: DestinationState };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
-  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
+  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'careerScreenSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
@@ -71,6 +71,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     openOnline: from => h.menuScreens.onlineStatus.open(from),
   });
   h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
+  h.match.careerScreenSlot.bind(() => h.profileScreens.career.open());
   const uiCtx: UiContext = {
     fullscreen: createFullscreen({
       document, settings: S, repository: h.core.host.deviceRepo,

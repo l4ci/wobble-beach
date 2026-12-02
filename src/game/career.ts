@@ -43,3 +43,9 @@ export function climbCareer(session: Session): void {
   const next = careerState(session.stats[p.id]?.careerStep ?? 0).next;
   if (next && next.id !== played.id && careerStartable(session, next.id)) selectCareer(session, next.id);
 }
+
+/** A career match after which the ladder has no next opponent (#1852): "New round" opens the career screen instead of a match. */
+export function careerComplete(session: Session): boolean {
+  const p = session.profile;
+  return !!careerMatch(session) && !!p && careerState(session.stats[p.id]?.careerStep ?? 0).next === null;
+}
