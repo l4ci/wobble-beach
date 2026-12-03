@@ -8,6 +8,8 @@ Online-Matches puffern lokale Eingaben für 2–4 Spielticks. Fehlen kurz gegner
 
 Mit `?wbdebug=1` liefert `__wbDebug.online.netStats()` RTT, Schwankungen, bestätigten und dargestellten Fortschritt, Wartephasen, Korrekturen und lokale Frame-Abstände. Ein großer Frame-Abstand belegt einen lokalen Aussetzer; fehlende gegnerische Eingaben allein beweisen keine Netzwerkursache. Die Diagnose ändert den ausgehandelten Puffer während des Matches nicht.
 
+Die [Latenzmessung zu #1880](online-latency.md) beschreibt reproduzierbare Modellläufe bei hoher und während des Matches steigender RTT, einschließlich der Definition von Korrekturen und Wartephasen.
+
 ## Wöchentliches Event
 
 Die Modusauswahl zeigt ein wöchentliches Event mit Namen, festen Regeln und verbleibender Zeit. Es wechselt weltweit am Montag um 00:00 UTC. Die aufgeklappte Karte nennt zusätzlich den Wechsel in der lokalen Zeitzone und bietet alle drei Bot-Stufen, eine eigene Online-Suche und Code-Räume. Gespeicherte Custom-Einstellungen und die gewöhnliche Bot-Schwierigkeit bleiben erhalten. Event-Matches verwenden die normalen Bot- beziehungsweise Online-Belohnungen; es gibt keinen zusätzlichen Event-Bonus.

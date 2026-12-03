@@ -57,12 +57,12 @@ it('startLoop hands draw the alpha, or exactly 1 when interpolate() is false (fr
   expect(run(false)).toBe(1);
 });
 /** Runs the loop for `seconds` at a display rate (with optional jitter in ms) and reports draws and ticks. */
-function simulate(hz: number, seconds: number, opts: { cap: boolean; interpolate?: boolean; jitter?: (i: number) => number }): { draws: number; ticks: number; calls: number; after: number; afterPainted: number } {
+function simulate(hz: number, seconds: number, opts: { cap: boolean; resting?: boolean; interpolate?: boolean; jitter?: (i: number) => number }): { draws: number; ticks: number; calls: number; after: number; afterPainted: number } {
   const frames: ((t: number) => void)[] = [];
   vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => { frames.push(cb); return 1; });
   vi.spyOn(performance, 'now').mockReturnValue(0);
   let draws = 0, ticks = 0, calls = 0, after = 0, afterPainted = 0;
-  startLoop(() => { ticks++; }, (_a, paint) => { calls++; if (paint) draws++; }, () => 1, f => { after++; if (f.painted) afterPainted++; }, () => opts.interpolate ?? true, () => opts.cap);
+  startLoop(() => { ticks++; }, (_a, paint) => { calls++; if (paint) draws++; }, () => 1, f => { after++; if (f.painted) afterPainted++; }, () => opts.interpolate ?? true, () => opts.resting ? 'resting' : opts.cap ? 'menu' : 'display');
   const n = Math.round(hz * seconds);
   for (let i = 1; i <= n; i++) frames.shift()!(i * 1000 / hz + (opts.jitter?.(i) ?? 0));
   return { draws, ticks, calls, after, afterPainted };
@@ -96,3 +96,33 @@ describe('menu draw cap', () => {
   });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('resting scene draw rate', () => {
+  it.each([60, 120, 144, 240])('paints at 30 Hz on a %i Hz display and keeps fixed ticks and frame hooks', hz => {
+    const r = simulate(hz, 10, { cap: false, resting: true });
+    expect(r.draws).toBeGreaterThanOrEqual(299);
+    expect(r.draws).toBeLessThanOrEqual(301);
+    expect(r.ticks).toBeGreaterThanOrEqual(599);
+    expect(r.ticks).toBeLessThanOrEqual(600);
+    expect(r.calls).toBe(hz * 10);
+    expect(r.after).toBe(hz * 10);
+    expect(r.afterPainted).toBe(r.draws);
+  });
+  it('paints every frozen frame even at the resting rate', () => {
+    expect(simulate(60, 5, { cap: false, resting: true, interpolate: false }).draws).toBe(300);
+  });
+  it('paints state changes immediately without resetting the tick accumulator', () => {
+    const frames: ((t: number) => void)[] = [], painted: [number, boolean][] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => { frames.push(cb); return 1; });
+    vi.spyOn(performance, 'now').mockReturnValue(0);
+    let cadence: 'resting' | 'display' = 'resting', ticks = 0;
+    startLoop(() => { ticks++; }, (alpha, paint) => painted.push([alpha, paint]), () => 1, () => {}, () => true, () => cadence);
+    frames.shift()!(20);
+    frames.shift()!(25);
+    cadence = 'display'; frames.shift()!(30); // resume between two ticks: draw the current interpolation immediately
+    cadence = 'resting'; frames.shift()!(35); // pausing again also gets its first frame immediately
+    expect(painted.map(([, paint]) => paint)).toEqual([true, false, true, true]);
+    expect(painted[2][0]).toBeCloseTo(0.8);
+    expect(ticks).toBe(2);
+  });
+});

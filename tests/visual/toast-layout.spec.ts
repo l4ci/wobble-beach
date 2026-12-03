@@ -10,7 +10,7 @@ let server: ViteDevServer, modulePort: number;
 test.beforeAll(async ({}, info) => {
   modulePort = playwrightPorts('visual', process.env, info.config.workers).workerPort(info.parallelIndex);
   server = await createServer({ cacheDir: join(import.meta.dirname, '__out__', `toast-vite-${process.env.ROTA_DB_SUFFIX ?? 'test'}-${info.parallelIndex}`),
-    server: { host: '127.0.0.1', port: modulePort, strictPort: true, hmr: false }, define: { __WB_DEBUG_HOOK__: 'true' } });
+    server: { host: '127.0.0.1', port: modulePort, strictPort: true, hmr: false, watch: null }, define: { __WB_DEBUG_HOOK__: 'true' } });
   await server.listen();
 });
 test.afterAll(async () => { await server?.close(); });

@@ -7,7 +7,7 @@ import { assetPort } from './asset-port.mjs';
 // #676: Mund-Teile gegen den Ausdrucks-Mund. Nichts darf doppelt oder verdeckt gezeichnet werden.
 const server = await createServer({
   configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: assetPort('mouth-parts'), strictPort: true, hmr: false },
+  server: { host: '127.0.0.1', port: assetPort('mouth-parts'), strictPort: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true, entries: [] },
 });
 await server.listen();
