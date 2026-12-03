@@ -8,8 +8,6 @@ export interface Limits {
   requestsPerMinute: number;
   /** POST /devices per IP per hour (429 above). */
   devicesPerHourPerIp: number;
-  /** POST /devices per IPv4 /24 or IPv6 /48 per day, in addition to the hourly address budget. */
-  devicesPerDayPerNetwork: number;
   /** WebSocket connections to /signal per IP per minute (429 above). */
   signalConnectsPerMinutePerIp: number;
   /** Messages one /signal connection may send per minute (the socket closes above). */
@@ -48,7 +46,7 @@ export interface Limits {
   signalSocketsTotal: number;
 }
 
-export const DEFAULT_LIMITS: Limits = { bodyBytes: 64 * 1024, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10, devicesPerDayPerNetwork: 1000, signalConnectsPerMinutePerIp: 20,
+export const DEFAULT_LIMITS: Limits = { bodyBytes: 64 * 1024, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10, signalConnectsPerMinutePerIp: 20,
   signalMessagesPerMinute: 300, signalBytesPerMinute: 512 * 1024, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2 * 1024 * 1024, signalJoinsPerMinute: 10, signalJoinsPerMinutePerIp: 30, previewPerMinutePerIp: 10, signalQuickKeys: 64, signalQuickPerIp: 2,
   maxDocsPerDevice: 500, maxBytesPerDevice: 1024 * 1024, maxDevices: 50_000, unusedDeviceDays: 30,
   maxSharedBytes: 256 * 1024 * 1024, shareBytesPerDayPerIp: 16 * 1024 * 1024,
@@ -60,7 +58,6 @@ const ENV_NAMES: Record<keyof Limits, string> = {
   maxDocsPerPush: 'MAX_DOCS_PER_PUSH',
   requestsPerMinute: 'RATE_PER_MINUTE',
   devicesPerHourPerIp: 'DEVICES_PER_HOUR_PER_IP',
-  devicesPerDayPerNetwork: 'DEVICES_PER_DAY_PER_NETWORK',
   signalConnectsPerMinutePerIp: 'SIGNAL_CONNECTS_PER_MINUTE_PER_IP',
   signalMessagesPerMinute: 'SIGNAL_MESSAGES_PER_MINUTE',
   signalBytesPerMinute: 'SIGNAL_BYTES_PER_MINUTE',
@@ -80,6 +77,9 @@ const ENV_NAMES: Record<keyof Limits, string> = {
   signalSocketsPerIp: 'SIGNAL_SOCKETS_PER_IP',
   signalSocketsTotal: 'SIGNAL_SOCKETS_TOTAL',
 };
+
+/** Additional POST /devices budget per IPv4 /24 or IPv6 /48 per 24-hour window. */
+export const DEVICE_REGISTRATIONS_PER_NETWORK_PER_DAY = 1000;
 
 /** Queued output a /signal socket may hold; a reader that falls further behind is disconnected. */
 export const SIGNAL_MAX_BUFFERED_BYTES = 256 * 1024;

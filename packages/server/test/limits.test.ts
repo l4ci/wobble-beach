@@ -24,7 +24,6 @@ describe('config', () => {
     expect(loadLimits({ BODY_LIMIT_BYTES: '1000', MAX_DOCS_PER_PUSH: '5', RATE_PER_MINUTE: '7', DEVICES_PER_HOUR_PER_IP: '2', MAX_DOCS_PER_DEVICE: '9', MAX_BYTES_PER_DEVICE: '99', MAX_DEVICES: '3', SIGNAL_CONNECTS_PER_MINUTE_PER_IP: '3' }))
       .toEqual({ ...DEFAULT_LIMITS, bodyBytes: 1000, maxDocsPerPush: 5, requestsPerMinute: 7, devicesPerHourPerIp: 2, maxDocsPerDevice: 9, maxBytesPerDevice: 99, maxDevices: 3, signalConnectsPerMinutePerIp: 3 });
     expect(loadLimits({ SIGNAL_MESSAGES_PER_MINUTE: '9', SIGNAL_JOINS_PER_MINUTE: '2', SIGNAL_QUICK_KEYS: '5', SIGNAL_QUICK_PER_IP: '4' })).toEqual({ ...DEFAULT_LIMITS, signalMessagesPerMinute: 9, signalJoinsPerMinute: 2, signalQuickKeys: 5, signalQuickPerIp: 4 });
-    expect(loadLimits({ DEVICES_PER_DAY_PER_NETWORK: '25' })).toEqual({ ...DEFAULT_LIMITS, devicesPerDayPerNetwork: 25 });
     expect(loadLimits({})).toEqual(DEFAULT_LIMITS);
     expect(loadLimits({ UNUSED_DEVICE_DAYS: '7', MAX_SHARED_BYTES: '1000', SHARE_BYTES_PER_DAY_PER_IP: '500', SIGNAL_SOCKETS_PER_IP: '9' })).toEqual({ ...DEFAULT_LIMITS, unusedDeviceDays: 7, maxSharedBytes: 1000, shareBytesPerDayPerIp: 500, signalSocketsPerIp: 9 });
     expect(() => loadLimits({ MAX_DOCS_PER_PUSH: 'abc' })).toThrow(/MAX_DOCS_PER_PUSH/);

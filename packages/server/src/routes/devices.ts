@@ -4,7 +4,7 @@ import type { AppDeps } from '../app';
 import { AuthBudgets } from '../http/auth-budgets';
 import { AuthError } from '../http/auth';
 import { clientKey, registrationNetworkKey } from '../client-ip';
-import type { Limits } from '../config';
+import { DEVICE_REGISTRATIONS_PER_NETWORK_PER_DAY, type Limits } from '../config';
 
 export function devicesRoutes(app: FastifyInstance, { store, hashSecret, newSecret }: AppDeps, limits: Limits): void {
   const dayMs = 86_400_000;
@@ -14,7 +14,7 @@ export function devicesRoutes(app: FastifyInstance, { store, hashSecret, newSecr
   app.post(ROUTES.deviceCreate.path, {
     config: { rateLimit: { max: limits.devicesPerHourPerIp, timeWindow: '1 hour', keyGenerator: req => `ip:${clientKey(req.ip)}` } },
   }, async (req, reply) => {
-    if (!networks.take([[hashSecret(`registration:${registrationNetworkKey(req.ip)}`), limits.devicesPerDayPerNetwork, dayMs]], app.now())) {
+    if (!networks.take([[hashSecret(`registration:${registrationNetworkKey(req.ip)}`), DEVICE_REGISTRATIONS_PER_NETWORK_PER_DAY, dayMs]], app.now())) {
       throw new AuthError(429, 'rate-limited', { 'Retry-After': String(dayMs / 1000) });
     }
     const secret = newSecret();

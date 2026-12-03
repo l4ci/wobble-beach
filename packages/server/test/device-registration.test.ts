@@ -7,20 +7,25 @@ const DAY = 86_400_000;
 
 describe('device registration capacity protection', () => {
   it.each([
-    ['IPv4 /24', ['10.2.3.1', '10.2.3.2', '::ffff:10.2.3.3'], '10.2.4.1'],
-    ['IPv6 /48', ['2001:db8:1234:1::1', '2001:db8:1234:2::1', '2001:0db8:1234:ffff::1'], '2001:db8:1235::1'],
-  ])('shares a daily budget across %s and renews it after a day', async (_name, addresses, other) => {
+    ['IPv4 /24', (i: number) => i % 2 ? `::ffff:10.2.3.${Math.floor(i / 10) + 1}` : `10.2.3.${Math.floor(i / 10) + 1}`, '10.2.4.1'],
+    ['IPv6 /48', (i: number) => `2001:0db8:1234:${i.toString(16)}::1`, '2001:db8:1235::1'],
+  ])('shares a daily budget across %s and renews it after a day', async (_name, address, other) => {
     let now = 1_000_000, n = 0;
     const app = await buildApp({ store: memoryStore(() => now), now: () => now,
-      hashSecret: s => s, newSecret: () => `secret-${++n}`,
-      limits: loadLimits({ DEVICES_PER_DAY_PER_NETWORK: '2' }) });
+      hashSecret: s => s, newSecret: () => `secret-${++n}`, limits: loadLimits({}) });
     try {
-      const codes = [];
-      for (const remoteAddress of addresses) codes.push((await app.inject({ method: 'POST', url: '/devices', remoteAddress })).statusCode);
-      expect(codes).toEqual([201, 201, 429]);
+      let admitted = 0;
+      for (let i = 0; i < 1000; i++) {
+        const response = await app.inject({ method: 'POST', url: '/devices', remoteAddress: address(i) });
+        if (response.statusCode === 201) admitted++;
+      }
+      expect(admitted).toBe(1000);
+      const denied = await app.inject({ method: 'POST', url: '/devices', remoteAddress: address(1000) });
+      expect(denied.statusCode).toBe(429);
+      expect(denied.headers['retry-after']).toBe('86400');
       expect((await app.inject({ method: 'POST', url: '/devices', remoteAddress: other })).statusCode).toBe(201);
       now += DAY;
-      expect((await app.inject({ method: 'POST', url: '/devices', remoteAddress: addresses[2] })).statusCode).toBe(201);
+      expect((await app.inject({ method: 'POST', url: '/devices', remoteAddress: address(1000) })).statusCode).toBe(201);
     } finally { await app.close(); }
   });
 
