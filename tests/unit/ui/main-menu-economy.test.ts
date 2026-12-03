@@ -105,6 +105,21 @@ describe('1871 achievement badge with server rewards', () => {
     expectNoClaims(m);
   });
 
+  it('retries a rejected reward read on the next render and replaces the cached badge', async () => {
+    let reads = 0;
+    const m = rewardMenu(async () => {
+      reads++;
+      if (reads === 2) throw new Error('reward transport failed');
+      return reads === 1 ? paidWins : { tiers: {}, payableTiers: {} };
+    });
+    await settleRewards();
+    expect(m.d.get('m-ach1-badge').textContent).toBe('1');
+    m.handle.render(); await settleRewards();
+    expect(m.d.get('m-ach1-badge').textContent).toBe('1');
+    m.handle.render(); await settleRewards();
+    expectNoClaims(m);
+  });
+
   it('hides the badge for unpaid tiers and after all server-backed tiers are claimed', async () => {
     const m = rewardMenu(async () => paidWins);
     await settleRewards();

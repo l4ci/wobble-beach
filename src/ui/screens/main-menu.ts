@@ -203,7 +203,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
         if (seq !== rewardRead || scope() !== readingScope) return;
         rewardTiers = tiers; rewardLoading = false;
         renderAchClaims(false);
-      });
+      }, () => { if (seq === rewardRead) rewardLoading = false; });
     }
     const tiers = serverRewards() ? rewardTiers?.tiers ?? null : undefined;
     const n = profile && st && ctx.query.features.progression ? openClaimCount(st, ownedCounts(profile.inventory), tiers) : 0;
