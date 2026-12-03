@@ -9,7 +9,7 @@ import { assetPort } from './asset-port.mjs';
 // Real Canvas pixels, separate from the screenshot matrix and its tolerance.
 const server = await createServer({
   configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: assetPort('eyes'), strictPort: true, hmr: false },
+  server: { host: '127.0.0.1', port: assetPort('eyes'), strictPort: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true, entries: [] },
 });
 await server.listen();

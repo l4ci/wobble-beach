@@ -6,7 +6,7 @@ import { assetPort } from './asset-port.mjs';
 
 const server = await createServer({
   configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: assetPort('monocle'), strictPort: true, hmr: false },
+  server: { host: '127.0.0.1', port: assetPort('monocle'), strictPort: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true, entries: [] },
 });
 await server.listen();
