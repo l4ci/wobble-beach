@@ -411,3 +411,34 @@ describe('observing the actual input for the AFK clock (#282)', () => {
     for (const s of seen.slice(0, 100)) expect(s.frames).toEqual(delayed.frames[s.tick]);
   });
 });
+
+// Positions must come from the final executed step, including catch-up and rebuilds.
+describe('exact previous positions for correction drawing (#1893)', () => {
+  const positions = (m: MatchState) => ({ frame: m.frame, ball: { x: m.ball.x, y: m.ball.y },
+    blobs: m.blobs.map(b => ({ x: b.x, y: b.y })) });
+  it.each(['confirmed', 'preview'] as const)('%s supplies the corrected previous tick, without aliasing the sim', path => {
+    const cfg = configFromRules(LOG.rules), rng = seededRng(42), channel = handChannel();
+    const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['P1', 'P2']);
+    restartMatch(match, cfg, rng); match.phase = 'play';
+    Object.assign(match.ball, { x: cfg.ballR + 1, y: 100, vx: -6 });
+    const reference = structuredClone(match), refRng = seededRng(0); refRng.seek(rng.state());
+    const runner = createRunner({ match, cfg, rng, channel, lockstep: createLockstep({ side: 0, delay: 0, checksumEvery: 30 }), sampleLocal: () => IDLE, onDesync() {} });
+    expect(runner.previousPositions).toBeNull();
+    runner.tick(); runner.tick();
+    const actual = { ...IDLE, left: true };
+    channel.deliver({ t: 'input', tick: 0, frame: actual });
+    if (path === 'confirmed') for (const tick of [1, 2]) channel.deliver({ t: 'input', tick, frame: actual });
+    stepMatch(reference, cfg, [IDLE, actual], refRng);
+    stepMatch(reference, cfg, [IDLE, actual], refRng);
+    const expected = positions(reference);
+    runner.tick();
+    expect(runner.netStats().corrections).toBeGreaterThan(0);
+    expect(runner.preview === match).toBe(path === 'confirmed');
+    expect(runner.previousPositions).toEqual(expected);
+    stepMatch(reference, cfg, [IDLE, actual], refRng);
+    expect(snapshotMatch(runner.preview)).toEqual(snapshotMatch(reference));
+    const retained = structuredClone(runner.previousPositions);
+    runner.preview.ball.x += 1; runner.preview.blobs[0].y += 1;
+    expect(runner.previousPositions).toEqual(retained);
+  });
+});
