@@ -302,20 +302,25 @@ test('a card that opens in the frame before a close does not lend the close the 
   await holdResizeObservers(page);
   await boot(page);
   const read = (id: string) => page.evaluate(i => { const panel = document.getElementById('cardwrap')!; return { w: panel.offsetWidth, h: panel.offsetHeight, id: i }; }, id);
+  // Back goes through the history (`history.go`), so the close starts in a later task than the click; under load that can be after the next
+  // expect. A wait for no `.is-closing` alone then passes before the close has begun, and the next open races the pending traversal (#1922).
+  // Wait for the card to hide first: from then on the traversal has landed and the close is running or done.
+  const close = async (back: string, card: string) => {
+    await press(page, back);
+    await expect(page.locator(`#${card}`)).toHaveJSProperty('hidden', true);
+    await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
+  };
   await openCredits(page);
   await settle(page, 'm-credits');
   const credits = await read('m-credits');
-  await press(page, 'm-credits-back');
-  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
+  await close('m-credits-back', 'm-credits');
   await press(page, 'm-replays1');
   await settle(page, 'm-replays');
   const replays = await read('m-replays');
-  await press(page, 'm-replays-back');
-  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
+  await close('m-replays-back', 'm-replays');
   await openCredits(page);
   await settle(page, 'm-credits');
-  await press(page, 'm-credits-back');
-  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
+  await close('m-credits-back', 'm-credits');
   expect(Math.hypot(credits.w - replays.w, credits.h - replays.h), 'the two cards differ in size: the empty replay list is far shorter than Credits in every viewport').toBeGreaterThan(5);
   // Replays closes before its size was measured: the resize observer has not seen it, and the kept size is still Credits'.
   await page.evaluate(() => { (window as unknown as { __roHeld: boolean }).__roHeld = true; });   // from here the observers have seen Credits and not Replays
