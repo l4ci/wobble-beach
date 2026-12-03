@@ -35,17 +35,17 @@ describe('debug hook build flag', () => {
     expect(loads).toHaveLength(LANGS.length * (LANGS.length + 1));
     for (const lang of LANGS) {
       for (const name of [`index.html (${lang})`, `${lang}/index.html`]) {
-        const entry = loads.find((e: { name: string }) => e.name === name)!;
+        const entry = loads.find(e => e.name === name)!;
         expect(entry, name).toBeDefined();
-        const tables = entry.files.filter((f: { file: string }) => /\/lang-.*\.js$/.test(f.file)).map((f: { file: string }) => f.file);
+        const tables = entry.files.filter(f => /\/lang-.*\.js$/.test(f.file)).map(f => f.file);
         expect(tables).toHaveLength(lang === 'de' || lang === 'en' ? 1 : 3);
         expect(tables).toContainEqual(expect.stringMatching(new RegExp(`/lang-${lang}-.*\\.js$`)));
-        expect(entry.files.filter((f: { file: string }) => f.file.endsWith('.woff2'))).toHaveLength(4);
-        expect(entry.files.some((f: { file: string }) => f.file.endsWith('.css'))).toBe(true);
+        expect(entry.files.filter(f => f.file.endsWith('.woff2'))).toHaveLength(4);
+        expect(entry.files.some(f => f.file.endsWith('.css'))).toBe(true);
       }
     }
-    const mismatch = loads.find((e: { name: string }) => e.name === 'pl/index.html (browser fr)')!;
-    expect(mismatch.files.filter((f: { file: string }) => /\/lang-.*\.js$/.test(f.file))).toHaveLength(4);
+    const mismatch = loads.find(e => e.name === 'pl/index.html (browser fr)')!;
+    expect(mismatch.files.filter(f => /\/lang-.*\.js$/.test(f.file))).toHaveLength(4);
     expect(checkSizeBudget(join(out, 'prod'), 'build/first-load-budget.json').ok).toBe(true);
   }, 180_000);
   it('a test build (WB_DEBUG_HOOK=1) installs the hook', () => {

@@ -50,7 +50,7 @@ describe('first-load gzip budget', () => {
     writeFileSync(join(dist, '.vite/first-load.json'), JSON.stringify({ version: 1, production: true, entries: [
       { name: 'page', files: ['index.html', 'main.js', 'main.css', 'font.woff2'] },
     ] }));
-    expect(measureFirstLoads(dist)[0].files.map((f: { file: string }) => f.file).sort())
+    expect(measureFirstLoads(dist)[0].files.map(f => f.file).sort())
       .toEqual(['extra.woff2', 'font.woff2', 'index.html', 'main.css', 'main.js']);
     rmSync(join(dist, 'extra.woff2'));
     expect(() => measureFirstLoads(dist)).toThrow('extra.woff2');
