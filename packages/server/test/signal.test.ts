@@ -291,6 +291,9 @@ it('224 room creation metrics count only successful allocations, with current ro
   guest.send({ t: 'join', code: room.code }); await guest.next(); await host.next();
   quick.send({ t: 'quick', build: '224224224224' }); await quick.next();
   partner.send({ t: 'quick', build: '224224224224' }); await partner.next(); await quick.next();
+  quick.send({ t: 'match', running: true });
+  quick.send({ t: 'event-info' }); // Barrier: the pair is a running match before the clock advances.
+  await quick.next();
   const r = await app.inject({ url: '/admin/stats', headers: { cookie: 'wobble_session=admin-session' } });
   expect(r.statusCode).toBe(200);
   expect(r.json().rooms).toMatchObject({ current: 2, scope: 'instance', days: expect.arrayContaining([{ day: '2026-11-03', code: 1, quick: 1, coverage: 'incomplete' }]) });
@@ -306,7 +309,7 @@ it('224 room creation metrics count only successful allocations, with current ro
   expect(after.json().rooms.days.at(-2).code).toBe(2);
   expect(after.json().rooms.days.at(-1)).toEqual({ day: '2026-11-04', code: 0, quick: 0, coverage: 'complete' });
   time += 120000;
-  // The quick pair remains, while the lone recreated code room is swept.
+  // The running quick pair remains, while the lone recreated code room is swept.
   const expired = await app.inject({ url: '/admin/stats', headers: { cookie: 'wobble_session=admin-session' } });
   expect(expired.json().rooms.current).toBe(1);
 });
