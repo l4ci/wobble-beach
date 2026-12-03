@@ -32,6 +32,8 @@ export const trScreens = {
   "screens.menu.goldPending": "+{n} bekliyor",
   "screens.menu.resultNotBooked": "Bir sonuç kaydedilemedi",
   "screens.menu.offlineNoReward": "Çevrimdışı: bu maç ödül kazandırmaz",
+  "screens.menu.offlineLabel": "Çevrimdışı",
+  "screens.menu.offlineExplanation": "Çevrimdışıyken maçlar ödül kazandırmaz",
   "screens.common.color": "Renk",
   "screens.common.input": "Kontrol",
   "screens.common.country": "Ülke",
