@@ -617,6 +617,9 @@ export const SCENARIOS: Scenario[] = [
       });
     },
     run: async page => {
+      await expect(page.locator('#m-ach1-badge')).toHaveText('1');
+      await expect(page.locator('#m-ach1-badge')).toBeVisible();
+      await expect(page.locator('#m-ach1')).toHaveAccessibleName(/1/);
       await openStats(page, 'ach');
       const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
       await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(/20 Gold/);

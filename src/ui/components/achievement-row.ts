@@ -1,6 +1,6 @@
 import type { AchievementDef, OwnedCounts } from '../../data/achievements';
 import type { ProfileStats } from '../../config/types';
-import { achClaimed, achTier, achTierGold } from '../../profile/achievements';
+import { achOpenGold, achTier, achTierGold } from '../../profile/achievements';
 import { t } from '../../i18n';
 import { esc } from '../dom';
 import { achievementGlyph, ACH_QUESTION } from './achievement-icons';
@@ -41,9 +41,7 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
     : '';
   const bar = maxed ? '' : `<div class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></div>`;
   const reached = tier > 0;
-  const ceiling = opts.rewardTier === undefined ? tier : Math.min(tier, opts.rewardTier ?? 0);
-  let open = 0;
-  if (opts.gold && opts.claim) for (let n = achClaimed(ac, st) + 1; n <= ceiling; n++) open += achTierGold(ac, n);
+  const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned, opts.rewardTier) : 0;
   const noGold = opts.gold && ((reached && (achTierGold(ac, tier) === 0 || (opts.rewardTier != null && tier > opts.rewardTier)))
     || (!maxed && payableTier != null && tier + 1 > payableTier));
   const rewardNote = noGold ? ` · <span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span>`
