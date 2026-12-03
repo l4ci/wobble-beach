@@ -14,6 +14,7 @@ import { defaultSettings } from '../../../src/storage/settings-codec';
 import type { AppCore } from '../../../src/app/core';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
+import { startLoop } from '../../../src/game/loop';
 import { boot } from '../../../src/app/bootstrap';
 import type { Wired } from '../../../src/app/wiring';
 
@@ -166,4 +167,23 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop', 'startAccount']);
     expect(shown).toHaveLength(0);
   });
+});
+
+it('selects the paint rate from current local, online and replay state', async () => {
+  await start(wired);
+  const cadence = vi.mocked(startLoop).mock.lastCall![5]!;
+  expect(cadence()).toBe('menu'); // animated idle menu keeps #827
+  S.match.phase = 'play'; expect(cadence()).toBe('display');
+  S.match.phase = 'paused'; expect(cadence()).toBe('resting');
+  S.match.phase = 'over'; expect(cadence()).toBe('resting');
+  S.mode = 'online'; S.match.phase = 'play';
+  for (const phase of ['paused-local', 'paused-remote', 'ended'] as const) {
+    S.online.phase = phase; expect(cadence()).toBe('resting');
+  }
+  S.online.phase = 'playing'; expect(cadence()).toBe('display');
+  S.online.phase = 'reconnecting'; expect(cadence()).toBe('display');
+  // Replay keeps its existing menu cadence, even if an old online session was ended.
+  S.match.phase = 'menu'; S.online.phase = 'ended';
+  S.replayPlayer = { doc: {} } as NonNullable<typeof S.replayPlayer>;
+  expect(cadence()).toBe('menu');
 });
