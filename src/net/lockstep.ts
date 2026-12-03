@@ -29,6 +29,7 @@ export interface Lockstep {
    * Puts the local frames sampled at `tick` or later, and the local checkpoints at `checkpointsFrom` (default `tick`) or
    * later, into the outbox again: after a new link, for what the old one lost. The other side drops what it has.
    * Frames never go back past `verifiedThrough`: the other side ran that checkpoint, so it has every frame it needed.
+   * Each of the two runs covers at most `RESEND_WINDOW` ticks from its start.
    */
   resendFrom(tick: number, checkpointsFrom?: number): void;
   /**
@@ -39,7 +40,10 @@ export interface Lockstep {
   /** Drains what is to be sent. */
   outbox(): NetMsg[];
   readonly state: LockstepState;
-  /** The earliest checkpoint both sides ran and disagree on, in the state or in the frames since the checkpoint before. */
+  /**
+   * The earliest checkpoint both sides ran and disagree on, in the state or in the frames since the checkpoint before; or
+   * the checkpoint the other side still has not confirmed when this side runs `MAX_VERIFY_LAG` ticks past the last verified one.
+   */
   readonly desyncAt: number | null;
   /** The last checkpoint tick up to which every checkpoint was compared with the other side's and agrees; -1 before the first. */
   readonly verifiedThrough: number;
@@ -56,6 +60,20 @@ type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
  * dropped, so a peer cannot grow the maps without bound (a dropped frame comes again with the next `sync`).
  */
 export const REMOTE_TICK_WINDOW = 600;
+
+/**
+ * Ticks this side may run past its last verified checkpoint. An honest peer's checkpoint travels ahead of the frames this
+ * side runs on (one ordered channel), so its lag stays at a checkpoint interval plus a few dozen ticks; a peer that
+ * withholds checkpoints runs into this and the match ends as a desync at the checkpoint it never confirmed (#1862).
+ */
+export const MAX_VERIFY_LAG = 600;
+
+/**
+ * One `resendFrom` puts at most this many ticks of frames, and of checkpoints, into the outbox, from its start on: the
+ * other side keeps nothing past `remoteNext + REMOTE_TICK_WINDOW` anyway, and a peer that asks again cannot make one
+ * resend grow with the match (#1862).
+ */
+export const RESEND_WINDOW = REMOTE_TICK_WINDOW;
 
 export function createLockstep({ side, delay, checksumEvery }: LockstepOptions): Lockstep {
   if (!Number.isInteger(delay) || delay < 0) throw new RangeError(`delay ${delay}`);
@@ -143,17 +161,19 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       const frames = framesFor(tick);
       if (!frames) throw new Error(`tick ${tick} ran without its frames`);
       inputHash = frames.reduce(mixHash, inputHash);
-      if ((tick + 1) % checksumEvery !== 0) return;
-      const checkpoint: Checkpoint = { t: 'checksum', tick, sum: checksum(), inputs: inputHash >>> 0 };
-      inputHash = FNV_OFFSET;
-      localSums.set(tick, checkpoint);
-      queue.push(checkpoint);
-      compare(tick);
+      if ((tick + 1) % checksumEvery === 0) {
+        const checkpoint: Checkpoint = { t: 'checksum', tick, sum: checksum(), inputs: inputHash >>> 0 };
+        inputHash = FNV_OFFSET;
+        localSums.set(tick, checkpoint);
+        queue.push(checkpoint);
+        compare(tick);
+      }
+      if (desyncAt === null && tick - (nextToVerify - checksumEvery) > MAX_VERIFY_LAG) desyncAt = nextToVerify;
     },
     resendFrom(tick, checkpointsFrom = tick) {
       const from = Math.max(tick, nextToVerify - checksumEvery + 1 - delay);
-      for (const t of [...local.keys()].filter(k => k >= from).sort((a, b) => a - b)) queue.push({ t: 'input', tick: t, frame: local.get(t)! });
-      for (const t of [...localSums.keys()].filter(k => k >= checkpointsFrom).sort((a, b) => a - b)) queue.push(localSums.get(t)!);
+      for (let t = from; t < from + RESEND_WINDOW; t++) { const frame = local.get(t); if (frame) queue.push({ t: 'input', tick: t, frame }); }
+      for (let t = checkpointsFrom; t < checkpointsFrom + RESEND_WINDOW; t++) { const sum = localSums.get(t); if (sum) queue.push(sum); }
     },
     framesThrough(ticks) {
       const out: [InputFrame, InputFrame][] = [];
