@@ -23,7 +23,7 @@ export interface MatchLimits {
   maxVerifying: number;
   /** Jobs waiting for a slot. */
   maxQueued: number;
-  /** Wall-clock budget of one job, from the moment it holds a slot: digest walk and re-simulation together. */
+  /** Total time holding a slot per submission: digest walk and re-simulation together, excluding queue and database waits. */
   deadlineMs: number;
   /** Frames stepped per slice before the event loop gets a turn. */
   chunkTicks: number;
@@ -64,13 +64,15 @@ export interface VerifySlot {
   /** Re-simulates a scanned log in slices of `chunkTicks`, yielding to the event loop in between; `every` > 0 keeps its checksum trail and score events. */
   resimulate(head: ReplayHead, body: string, length: number, every?: number): Promise<CanonicalOutcome>;
 }
-export interface Verifier { run<T>(job: (slot: VerifySlot) => Promise<T>): Promise<T> }
+/** Compute time shared by the digest and re-simulation runs of one request; database and queue waits do not hold a slot. */
+export interface VerifyBudget { spentMs: number }
+export interface Verifier { run<T>(job: (slot: VerifySlot) => Promise<T>, budget?: VerifyBudget): Promise<T> }
 
 const tick = (): Promise<void> => new Promise(resolve => { setImmediate(resolve); });
 
 /**
  * Runs verification jobs under a process-wide bound: at most `maxVerifying` run and `maxQueued` wait; one more is
- * refused (`VerifierBusyError`) before it costs anything. Each job gets one wall-clock budget for everything it expands.
+ * refused (`VerifierBusyError`) before it costs anything. A shared budget bounds expansion across separate runs.
  */
 export function createVerifier(limits: MatchLimits, now: () => number, start: StartResimulation = startResimulation): Verifier {
   let running = 0;
@@ -82,12 +84,13 @@ export function createVerifier(limits: MatchLimits, now: () => number, start: St
   };
   const release = (): void => { const next = waiting.shift(); if (next) next(); else running--; };
   return {
-    async run(job) {
+    async run(job, budget = { spentMs: 0 }) {
       await acquire();
+      const began = now();
       try {
-        const began = now();
-        const check = (): void => { if (now() - began > limits.deadlineMs) throw new VerifierTimeoutError(); };
-        return await job({
+        const check = (): void => { if (budget.spentMs + now() - began > limits.deadlineMs) throw new VerifierTimeoutError(); };
+        if (budget.spentMs > limits.deadlineMs) throw new VerifierTimeoutError();
+        const result = await job({
           check,
           async resimulate(head, body, length, every = 0) {
             const sim = start(head, inputFrames(body, length), [], every);
@@ -99,7 +102,9 @@ export function createVerifier(limits: MatchLimits, now: () => number, start: St
             }
           },
         });
-      } finally { release(); }
+        check();
+        return result;
+      } finally { budget.spentMs += Math.max(0, now() - began); release(); }
     },
   };
 }

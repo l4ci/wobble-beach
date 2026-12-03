@@ -625,6 +625,44 @@ describe('match results: the ticket state answers before the log is expanded', (
     expect(r.resimCalls()).toBe(0);
   });
 
+  it('refuses an over-long log on fresh local and just-joined online tickets before any expansion', async () => {
+    const rejected = rejectedLines();
+    const r = await setup();
+    const a = await r.account('fresh-a'), b = await r.account('fresh-b');
+    const online = await issue(r, a, fixtureOf('online-turbo-bo3'));
+    r.advance(60_000); // issuedAt would allow this log, joinedAt must not.
+    const local = await r.post(a, TICKETS, request(fixtureOf('bot-hard-win')));
+    expect((await r.post(b, joinUrl(online.id), joinBody())).statusCode).toBe(200);
+    for (const id of [local.json().id, online.id]) {
+      const res = await r.post(a, resultUrl(id), { body: '=*1000', length: 1000, checksum: 0 });
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toEqual({ status: 'rejected', reason: 'too-fast' });
+    }
+    expect(r.digestCalls()).toBe(0);
+    expect(r.resimCalls()).toBe(0);
+    expect(rejected()).toHaveLength(2);
+    const status = await r.app.inject({ method: 'GET', url: ROUTES.matchStatus.path.replace(':id', local.json().id), headers: a.headers });
+    expect(status.json()).toMatchObject({ status: 'rejected' });
+  });
+
+  it('refuses an over-long log even while the verifier slot is occupied', async () => {
+    const r = await setup({ limits: { maxVerifying: 1, maxQueued: 0 } });
+    const a = await r.account('early-a'), b = await r.account('early-b');
+    const fx = fixtureOf('bot-hard-win');
+    const ta = await issue(r, a, fx);
+    const tb = await r.post(b, TICKETS, request(fx));
+    r.stall(true);
+    const running = r.post(a, resultUrl(ta.id), submissionOf(fx));
+    await vi.waitFor(() => expect(r.resimCalls()).toBe(1));
+    const refused = await r.post(b, resultUrl(tb.json().id), maximal);
+    r.stall(false);
+    await running;
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toEqual({ status: 'rejected', reason: 'too-fast' });
+    expect(r.digestCalls()).toBe(1);
+    expect(r.resimCalls()).toBe(1);
+  });
+
   it('expands a live ticket\'s log once inside the bounded verifier: 503 verifier-busy costs no expansion either', async () => {
     const r = await setup({ limits: { maxVerifying: 1, maxQueued: 0 } });
     const a = await r.account('queue-a'), b = await r.account('queue-b');
@@ -634,7 +672,7 @@ describe('match results: the ticket state answers before the log is expanded', (
     const running = r.post(a, resultUrl(ta.id), submissionOf(fx));
     await vi.waitFor(() => expect(r.resimCalls()).toBe(1));
     expect(r.digestCalls()).toBe(1);
-    const busy = await r.post(b, resultUrl(tb.id), maximal);
+    const busy = await r.post(b, resultUrl(tb.id), submissionOf(fx));
     expect(busy.statusCode).toBe(503);
     expect(r.digestCalls()).toBe(1);
     r.stall(false);
@@ -866,6 +904,72 @@ describe('match results: bounded verifier', () => {
     expect([200, 503]).toContain((await running).statusCode);
     const retry = await r.post(b, resultUrl(tb.id), submissionOf(fx));
     expect(retry.statusCode).toBe(200);
+  });
+
+  it.each(['digest lookup', 'final commit'])('releases the verifier slot before a blocked %s', async phase => {
+    const r = await setup({ limits: { maxVerifying: 1, maxQueued: 0 } });
+    const a = await r.account('commit-a'), b = await r.account('commit-b');
+    const fx = fixtureOf('bot-hard-win');
+    const ta = await issue(r, a, fx), tb = await issue(r, b, fx);
+    const commit = r.store.matches.commit.bind(r.store.matches);
+    let entered = false;
+    let release!: () => void;
+    const blocked = new Promise<void>(resolve => { release = resolve; });
+    vi.spyOn(r.store.matches, 'commit').mockImplementation(async (...args) => {
+      if (args[2] === ta.id && args[3].digest && (phase === 'final commit' ? !!args[3].outcome : !args[3].outcome)) { entered = true; await blocked; }
+      return commit(...args);
+    });
+    const first = r.post(a, resultUrl(ta.id), submissionOf(fx));
+    await vi.waitFor(() => expect(entered).toBe(true));
+    const second = await r.post(b, resultUrl(tb.id), submissionOf(fx));
+    r.advance(5000); // Time waiting for the database must not consume the compute budget.
+    release();
+    expect((await first).statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(r.resimCalls()).toBe(2);
+  });
+
+  it.each(['digest lookup', 'final commit'])('retries an online submission whose receipt was evicted during the %s', async phase => {
+    const r = await setup();
+    const a = await r.account('evicted-a'), b = await r.account('evicted-b');
+    const fx = fixtureOf('online-turbo-bo3');
+    const t = await issue(r, a, fx);
+    await r.post(b, joinUrl(t.id), joinBody());
+    r.advance(matchMs(fx));
+    const commit = r.store.matches.commit.bind(r.store.matches);
+    let evict = true;
+    vi.spyOn(r.store.matches, 'commit').mockImplementation(async (...args) => {
+      if (evict && args[3].digest && (phase === 'final commit' ? !!args[3].outcome : !args[3].outcome)) {
+        evict = false;
+        // Nine concurrent receipts displace this request's marker in the capped seat list.
+        for (let i = 0; i < 9; i++) await commit(args[0], args[1], args[2], { ...args[3], digest: null, outcome: null, receipt: `other-${i}` });
+        r.advance(1000);
+      }
+      return commit(...args);
+    });
+    const first = await r.post(a, resultUrl(t.id), submissionOf(fx));
+    expect(first.statusCode).toBe(503);
+    expect(first.json()).toEqual({ error: 'verifier-timeout' });
+    expect(first.headers['retry-after']).toBe('30');
+    const status = await r.app.inject({ method: 'GET', url: ROUTES.matchStatus.path.replace(':id', t.id), headers: a.headers });
+    expect(status.json()).toMatchObject({ status: 'open' });
+    expect((await r.post(a, resultUrl(t.id), submissionOf(fx))).statusCode).toBe(202);
+  });
+
+  it('charges digest and re-simulation to one compute budget across separate slots', async () => {
+    const r = await setup({
+      limits: { deadlineMs: 2000, chunkTicks: MATCH_LOG_TICKS },
+      digest: async (...args) => { r.advance(1500); return matchDigest(...args); },
+      resimulate: (...args) => {
+        const real = startResimulation(...args);
+        return { advance: ticks => { r.advance(600); return real.advance(ticks); } };
+      },
+    });
+    const a = await r.account('shared-budget'), fx = fixtureOf('bot-hard-win');
+    const t = await issue(r, a, fx);
+    const res = await r.post(a, resultUrl(t.id), submissionOf(fx));
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ error: 'verifier-timeout' });
   });
 
   it('answers 503 verifier-timeout past the deadline, keeps the ticket open and accepts a later submit', async () => {
