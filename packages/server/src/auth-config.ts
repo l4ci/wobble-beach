@@ -7,6 +7,8 @@ export interface AuthPolicy {
   /** How long the browser that redeemed a login link may retry it when the response was lost. */
   confirmRetryMs: number;
   sessionPerIp: number; sessionPerSession: number; bucketCapacity: number;
+  /** Separate capacity for the minute/hour/day mail buckets keyed by address. */
+  mailAddressBucketCapacity: number;
   /** Guesses allowed against the sign-in code of one login request; the grant is dead for the code after this many. */
   loginCodeAttempts: number;
 }
@@ -31,6 +33,7 @@ export function loadAuthPolicy(env: Readonly<Record<string, string | undefined>>
     confirmRetryMs: bounded('AUTH_CONFIRM_RETRY_MS', 120000, 600000),
     sessionPerIp: bounded('AUTH_SESSION_PER_IP', 120, 10000), sessionPerSession: bounded('AUTH_SESSION_PER_SESSION', 60, 10000),
     bucketCapacity: bounded('AUTH_BUCKET_CAPACITY', 10000, 1000000),
+    mailAddressBucketCapacity: bounded('AUTH_MAIL_ADDRESS_BUCKET_CAPACITY', 10000, 1000000),
     loginCodeAttempts: bounded('AUTH_LOGIN_CODE_ATTEMPTS', 5, 20) };
   if (out.idleMs > out.absoluteMs) throw new Error('AUTH_IDLE_MS must not exceed AUTH_ABSOLUTE_MS');
   return out;
