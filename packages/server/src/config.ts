@@ -40,7 +40,7 @@ export interface Limits {
   maxSharedBytes: number;
   /** Bytes of shared replays one client address may upload per 24 hours (429 above). */
   shareBytesPerDayPerIp: number;
-  /** Open /signal sockets one client address may hold at once (the next upgrade gets 429 until one closes). */
+  /** Open /signal sockets one client address may hold at once; a lower cap applies under global pressure. */
   signalSocketsPerIp: number;
   /** Open /signal sockets in total (the next upgrade gets 429 until one closes). */
   signalSocketsTotal: number;
@@ -81,10 +81,15 @@ const ENV_NAMES: Record<keyof Limits, string> = {
 /** Queued output a /signal socket may hold; a reader that falls further behind is disconnected. */
 export const SIGNAL_MAX_BUFFERED_BYTES = 256 * 1024;
 
+/** At this fraction of the global socket limit, upgrades use the pressure per-address cap. Existing sockets stay open. */
+export const SIGNAL_SOCKET_HIGH_WATER_RATIO = 0.8;
+/** Open sockets one address may hold when the global pool is at its high-water mark. The ordinary cap still applies if lower. */
+export const SIGNAL_SOCKET_PRESSURE_PER_IP = 2;
+
 /** How often the server pings every /signal socket. A socket that did not answer (pong or any message) since the previous ping is terminated. */
 export const SIGNAL_PING_MS = 10_000;
 
-/** How long a signaling room with one member lives without traffic, and how long a /signal socket with no room may stay silent. */
+/** Idle lifetime of lone rooms, paired lobbies and roomless sockets. Paired running matches are exempt. */
 export { SIGNAL_IDLE_MS } from '@wobble/shared';
 
 /**

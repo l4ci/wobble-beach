@@ -12,7 +12,7 @@ export interface RoomsOptions {
   turn?: TurnConfig;
   /** Receives only a refusal reason and a cumulative counter, never an address or credential. */
   onTurnRefused?(reason: TurnRefusal, count: number): void;
-  /** A room with one member lives this long without traffic. Paired rooms retain their captured event; unpaired event rooms expire at reset. */
+  /** Idle lifetime for lone rooms and paired lobbies. Running matches are exempt; relayed legacy pairs without a match declaration stay exempt too. */
   idleMs: number;
   /** Uniform integer in [0, max). Defaults to a CSPRNG; tests pass a script. */
   randomInt?(max: number): number;
@@ -75,7 +75,7 @@ export interface Rooms {
   has(member: Member): boolean;
   /** Removes `member`; the one left behind hears `peer-left`. A room left empty is dropped. `keepSeat`: the member did not choose to go (its socket closed), so its seat waits for it. */
   leave(member: Member, keepSeat?: boolean): void;
-  /** Drops every room with one member idle past `idleMs` and returns those members, so the caller can close them. */
+  /** Drops idle lone rooms and paired lobbies, returning all expired members so the caller can close them. */
   sweep(): Member[];
   readonly size: number;
 }
@@ -284,13 +284,16 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const eventExpiredMembers: Member[] = [];
       for (const [code, room] of rooms) {
         const alone = room.host && room.guest ? null : room.host ?? room.guest;
+        // Older clients never declare match state: after a relay they may already be playing over RTC.
+        const playing = room.match === true || (room.match === undefined && room.handshake);
         const eventExpired = room.playlist && !room.paired && now() >= room.playlist.endsAt;
-        if (!alone || (!eventExpired && now() - room.lastActivity < idleMs)) continue;
-        if (eventExpired) eventExpiredMembers.push(alone);
+        if ((!alone && playing) || (!eventExpired && now() - room.lastActivity < idleMs)) continue;
+        const members = [room.host, room.guest].filter((m): m is Member => m !== null);
+        if (eventExpired) eventExpiredMembers.push(...members);
         delist(code, room);
         rooms.delete(code);
-        roomOf.delete(alone);
-        expired.push(alone);
+        for (const m of members) roomOf.delete(m);
+        expired.push(...members);
       }
       if (eventExpiredMembers.length > 0) onExpire?.(eventExpiredMembers, 'event-expired');
       const idleExpired = expired.filter(member => !eventExpiredMembers.includes(member));
@@ -302,6 +305,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       if (!room || room.host !== member) return;
       if (running && room.playlist && room.match !== true && now() >= room.playlist.endsAt
         && (room.started || !room.paired || now() >= room.playlist.endsAt + EVENT_ADMISSION_GRACE_MS)) return 'event-expired';
+      if (room.match !== running) room.lastActivity = now();
       room.match = running;
       if (running) room.started = true;
       if (!running && !room.playlist) room.reserved = undefined;

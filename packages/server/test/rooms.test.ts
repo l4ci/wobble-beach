@@ -99,11 +99,27 @@ describe('rooms', () => {
     expect(rooms.join(full, member())).toEqual({ error: 'not-found' });
   });
 
-  it('keeps a room with two members however long it is quiet, and traffic keeps a lone room alive', () => {
+  it('expires a silent paired lobby and removes both memberships at the idle boundary', () => {
+    const { rooms, advance } = setup(1000);
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.join(code, guest);
+    advance(999);
+    expect(rooms.sweep()).toEqual([]);
+    advance(1);
+    expect(rooms.sweep()).toEqual([host, guest]);
+    expect(rooms.has(host)).toBe(false);
+    expect(rooms.has(guest)).toBe(false);
+    expect(rooms.size).toBe(0);
+    expect(rooms.join(code, member())).toEqual({ error: 'not-found' });
+  });
+
+  it('keeps a running room with two members however long it is quiet, and expires a lone room', () => {
     const { rooms, advance } = setup(1000);
     const a = member(), b = member();
     const code = codeOf(rooms.create(a));
     rooms.join(code, b);
+    rooms.setMatch(a, true);
     advance(10_000);
     expect(rooms.sweep()).toEqual([]);
     rooms.leave(b);
@@ -111,6 +127,47 @@ describe('rooms', () => {
     expect(rooms.sweep()).toEqual([]);
     advance(100);
     expect(rooms.sweep()).toEqual([a]);
+  });
+
+  it('extends an explicitly non-running pair only when it relays, then expires it', () => {
+    const { rooms, advance } = setup(1000);
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.join(code, guest);
+    rooms.setMatch(host, false);
+    advance(900);
+    expect(rooms.relay(host, { kind: 'offer', sdp: 'setup' })).toBe(true);
+    advance(100);
+    expect(rooms.sweep()).toEqual([]);
+    advance(900);
+    expect(rooms.sweep()).toEqual([host, guest]);
+  });
+
+  it('gives a finished match a full lobby idle window', () => {
+    const { rooms, advance } = setup(1000);
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.join(code, guest);
+    rooms.setMatch(host, true);
+    advance(10_000);
+    rooms.setMatch(host, false);
+    expect(rooms.sweep()).toEqual([]);
+    advance(999);
+    expect(rooms.sweep()).toEqual([]);
+    advance(1);
+    expect(rooms.sweep()).toEqual([host, guest]);
+  });
+
+  it('keeps a relayed legacy pair that never declared its match state', () => {
+    const { rooms, advance } = setup(1000);
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.join(code, guest);
+    rooms.relay(host, { kind: 'offer', sdp: 'legacy setup' });
+    advance(10_000);
+    expect(rooms.sweep()).toEqual([]);
+    expect(rooms.has(host)).toBe(true);
+    expect(rooms.has(guest)).toBe(true);
   });
 
   it('does not sweep a room with one member within the reconnect window, for a rejoin under the same code', () => {
