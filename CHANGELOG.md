@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.24.0 — 2026-12-03
+
+Career mode, season tabs in the shop, and custom rules with tabs and help.
+
+## New
+
+- Career: beat a ladder of named bot opponents, league by league, with a boss at the end of each league. Your first win against each opponent pays gold, and your progress stays in your save and account.
+- Career has its own card on the Play screen. After a career match it also shows in the home quick-play row, and New round on the result screen starts your next opponent.
+
+## Improved
+
+- The shop shows one tab per active season, each with its own countdown above its items.
+- Set cards show one wobble wearing the whole set, at the size of a normal item card, and the set's rarity.
+- The bot's play style is now always picked at random and no longer shown.
+- Custom rules are grouped into tabs, and each rule has a help tip that explains what it does.
+- Player names and scores in dark and light player colours are easier to read.
+
+## Fixed
+
+- Switching a custom rule such as speed-up rally no longer scrolls the list back to the top.
+- Picks in dropdown lists work again on iPhone and iPad.
+- The weekend bonus notice and the weekend pay always use the same time.
+- Security, performance and server optimisations.
+
+## Stats
+
+83 commits, 327 files changed, 5822 insertions(+), 1336 deletions(-)
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.23.0...v0.24.0
+
 ## v0.23.0 — 2026-12-02
 
 Bot personalities with named play styles, eight new match modifiers, and continent and country leaderboards.
