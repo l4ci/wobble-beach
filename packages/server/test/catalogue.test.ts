@@ -12,6 +12,20 @@ import { catalogueItem, quote, quoteSet, seasonsAt, setOfItem, splitSetPrice } f
 const sold = new Set(saleCatalogue().map(i => i.id));
 
 describe('server sale catalogue', () => {
+  it('quotes the four Gingerbread items and their set with the client Christmas rule (#1856)', () => {
+    const ids = ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'];
+    for (const id of ids) {
+      expect(quote(id, CATALOGUE_VERSION), id).toMatchObject({ kind: 'ok', season: 'christmas' });
+      expect(catalogueItem(id)?.price).toBe(cosmeticById(id)?.price);
+      expect(quote(id, 12)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+    }
+    expect(quoteSet('gingerbread', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ids, seasons: ['christmas'] });
+    for (const [at, onSale] of [[Date.UTC(2026, 11, 11, 12), false], [Date.UTC(2026, 11, 13, 12), true],
+      [Date.UTC(2026, 11, 26, 0), true], [Date.UTC(2026, 11, 28, 12), false]] as const) {
+      expect(seasonsAt(at).includes('christmas')).toBe(onSale);
+    }
+  });
+
   it('prices every item the client shop sells in any season at its src/data price, for the current version', () => {
     expect(sold.size).toBeGreaterThan(500);
     for (const id of sold) {
@@ -20,19 +34,19 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the Mummy and Vampire parts as Halloween at version 12 (#1735) and refuses a version-11 quote', () => {
-    expect(CATALOGUE_VERSION).toBe(12);
+  it('quotes the Mummy and Vampire parts as Halloween at the current version (#1735) and refuses a version-11 quote', () => {
+    expect(CATALOGUE_VERSION).toBeGreaterThanOrEqual(12);
     // A client still on version 11 sells Mummy and Vampire all year; its quote is refused, not booked out of season.
-    expect(quote('fangs', 11)).toEqual({ kind: 'stale', version: 12 });
-    expect(quoteSet('vampire', [], 11)).toEqual({ kind: 'stale', version: 12 });
-    for (const id of ['mummywrap', 'mummybody', 'vampirecape', 'vampirecape:rot', 'fangs', 'fangs:grau']) expect(quote(id, 12), id).toMatchObject({ kind: 'ok', season: 'halloween' });
-    expect(quoteSet('mummy', [], 12)).toMatchObject({ kind: 'ok', missing: ['mummywrap', 'mummybody'], seasons: ['halloween'] });
-    expect(quoteSet('vampire', [], 12)).toMatchObject({ kind: 'ok', missing: ['vampirecape', 'fangs'], seasons: ['halloween'] });
+    expect(quote('fangs', 11)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+    expect(quoteSet('vampire', [], 11)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+    for (const id of ['mummywrap', 'mummybody', 'vampirecape', 'vampirecape:rot', 'fangs', 'fangs:grau']) expect(quote(id, CATALOGUE_VERSION), id).toMatchObject({ kind: 'ok', season: 'halloween' });
+    expect(quoteSet('mummy', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['mummywrap', 'mummybody'], seasons: ['halloween'] });
+    expect(quoteSet('vampire', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['vampirecape', 'fangs'], seasons: ['halloween'] });
     // The sets of versions 10 and 11 stay permanent.
-    expect(quote('roundeyes:blau', 12)).toEqual({ kind: 'ok', price: 20, season: undefined });
-    expect(quoteSet('icecream', [], 12)).toMatchObject({ kind: 'ok', missing: ['sellerhat', 'stripedapron', 'icecreamcone'], seasons: [] });
-    expect(quote('frogbody', 12)).toEqual({ kind: 'ok', price: 240, season: undefined });
-    expect(quoteSet('surfer', [], 12)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
+    expect(quote('roundeyes:blau', CATALOGUE_VERSION)).toEqual({ kind: 'ok', price: 20, season: undefined });
+    expect(quoteSet('icecream', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['sellerhat', 'stripedapron', 'icecreamcone'], seasons: [] });
+    expect(quote('frogbody', CATALOGUE_VERSION)).toEqual({ kind: 'ok', price: 240, season: undefined });
+    expect(quoteSet('surfer', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
   });
 
   it('puts Halloween on sale from October 18 to 31 in server time, with the time-zone span at the edges (#1735)', () => {

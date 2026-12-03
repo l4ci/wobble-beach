@@ -81,6 +81,8 @@ const CLOSED_MOUTH: ReadonlySet<string> = new Set([
 ]);
 
 function mouth(ctx: Ctx, kind: FaceKind, ink: string, worn?: string): void {
+  // The sparse piped smile replaces the mouth; open expression mouths would show through its icing.
+  if (worn === 'icingsmile') return;
   if (worn !== undefined && CLOSED_MOUTH.has(worn) && kind !== 'lost') kind = 'neutral';
   switch (kind) {
     case 'neutral':

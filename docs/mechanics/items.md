@@ -75,6 +75,10 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | elfoutfit | body | 440 | Perle | ![elfoutfit](../item-images/elfoutfit.png) | – | – |
 | antlers | head-top | 130 | Muschel | ![antlers](../item-images/antlers.png) | – | – |
 | charcoaleyes | eyes | 20 | Kiesel | ![charcoaleyes](../item-images/charcoaleyes.png) | – | – |
+| icingoutfit | body | 240 | Seestern | ![icingoutfit](../item-images/icingoutfit.png) | – | – |
+| icingsmile | mouth | 20 | Kiesel | ![icingsmile](../item-images/icingsmile.png) | – | – |
+| candyeyes | eyes | 20 | Kiesel | ![candyeyes](../item-images/candyeyes.png) | – | – |
+| icingswirl | head-top | 130 | Muschel | ![icingswirl](../item-images/icingswirl.png) | – | – |
 | carrotnose | eye-line | 20 | Kiesel | ![carrotnose](../item-images/carrotnose.png) | – | – |
 | tophat | head-top | 240 | Seestern | ![tophat](../item-images/tophat.png) | grau (Seestern, 240) ![tophat:grau](../item-images/tophat%253Agrau.png), braun (Seestern, 240) ![tophat:braun](../item-images/tophat%253Abraun.png), weiß (Seestern, 260) ![tophat:weiß](../item-images/tophat%253Awei%25C3%259F.png) | 240, 260 |
 | blacksuit | body | 240 | Seestern | ![blacksuit](../item-images/blacksuit.png) | grau (Seestern, 240) ![blacksuit:grau](../item-images/blacksuit%253Agrau.png), blau (Seestern, 240) ![blacksuit:blau](../item-images/blacksuit%253Ablau.png), braun (Seestern, 240) ![blacksuit:braun](../item-images/blacksuit%253Abraun.png) | 240 |
