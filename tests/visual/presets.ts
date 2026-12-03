@@ -76,9 +76,13 @@ const accountRoot = JSON.stringify({
 export const achievementRewardDocs = kontoDocs('Volker', 80, 20, 900).map(d => d.key === 'stats:p1' ? { ...d, body: { ...d.body, longestRally: 20, goldEarned: 600 } } : d);
 const achievementRewardRoot = { ...JSON.parse(accountRoot), accounts: { acc1: { ...JSON.parse(accountRoot).accounts.acc1, collection: achievementRewardDocs, base: achievementRewardDocs } } };
 
+// Account conflict screenshots keep unrelated rewards claimed: a reward reply can repaint the home badge after the
+// economy falls back from waiting to local while account credentials are unavailable during conflict setup (#1871).
+const conflictCollection = kontoDocs('Volker', 90, 45, 950).map(doc => doc.key === 'stats:p1'
+  ? { ...doc, body: { ...doc.body, achClaims: { games: 2, wins: 2 } } } : doc);
 const conflictRoot = JSON.stringify({
   version: 1, scope: 'acc1', epoch: 1, holdGuest: true, guestLinked: true, disabled: false,
-  accounts: { acc1: { collection: kontoDocs('Volker', 90, 45, 950), base: kontoDocs('Volker', 80, 41, 900), revision: 3, dirty: true, generation: 1, preferences: { version: 1, choices: {}, recovery: {}, deleted: [] }, activeId: 'p1', deviceToken: 'device-token', conflicts: [] } },
+  accounts: { acc1: { collection: conflictCollection, base: kontoDocs('Volker', 80, 41, 900), revision: 3, dirty: true, generation: 1, preferences: { version: 1, choices: {}, recovery: {}, deleted: [] }, activeId: 'p1', deviceToken: 'device-token', conflicts: [] } },
 });
 
 const signedOutRoot = JSON.stringify({ version: 1, scope: null, epoch: 2, holdGuest: false, guestLinked: true, disabled: false, accounts: {}, signedOut: true });
