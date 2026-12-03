@@ -144,10 +144,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
   healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.matches?.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
   iceRoutes(app);
+  const failureClientBudget = app.createRateLimit({ max: 2, timeWindow: '1 minute', keyGenerator: req => `connect-failures:${clientKey(req.ip)}` });
+  const failureGlobalBudget = app.createRateLimit({ max: 10, timeWindow: '1 minute', keyGenerator: () => 'connect-failures' });
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,
-    // A separate global budget bounds log volume without retaining IP/device keys or looking up credentials.
-    config: { rateLimit: { max: 10, timeWindow: '1 minute', keyGenerator: () => 'connect-failures' } },
+    // Charge the client first: refused repeats cannot drain the process-wide log budget.
+    config: { rateLimit: false },
+    onRequest: async (req, reply) => {
+      for (const budget of [failureClientBudget, failureGlobalBudget]) {
+        const result = await budget(req);
+        if (!result.isAllowed && result.isExceeded) return reply.code(429).header('Retry-After', result.ttlInSeconds).send({ error: 'rate-limited' });
+      }
+    },
   }, async (req, reply) => {
     if (!ROUTES.connectFailure.req(req.body)) return reply.code(400).send({ error: 'invalid-report' });
     const { reason, role, elapsedMs, ice, gathering, local, remote, build, browser, iceServers } = req.body;

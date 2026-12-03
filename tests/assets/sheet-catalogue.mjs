@@ -12,7 +12,7 @@ const assetPaths = new Set(['src/render/skins/parts/hair.ts', 'src/render/skins/
 const server = await createServer({ plugins: baseRef ? [{ name: 'base-asset-measurement', enforce: 'pre',
   load(id) { const path = relative(process.cwd(), id); if (assetPaths.has(path)) return execFileSync('git', ['show', `${baseRef}:${path}`], { encoding: 'utf8' }); },
 }] : [], configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false,
+  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false, watch: null,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
 let browser, report;
 try {

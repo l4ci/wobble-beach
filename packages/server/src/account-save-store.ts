@@ -9,6 +9,8 @@ export class AccountSaveError extends Error { constructor(readonly code: Account
 export interface AccountSaveStore {
   /** Memory adapter binds a synchronous predicate so its critical section never yields between authentication and commit. */
   bindSessionCheck?(check: (hash: string, accountId: string, now: number) => boolean): void;
+  /** Checks the live session, deletion fence and device ownership without loading saves. Unlinked devices are allowed. */
+  authorize(proof: AccountProof, deviceId: string): Promise<void>;
   read(proof: AccountProof, deviceId: string): Promise<AccountSaveCandidates>;
   /** `read`, but answers `{ unchanged: true }` without loading collections when the revisions and link state equal `known`. */
   poll(proof: AccountProof, deviceId: string, known: AccountSaveKnown): Promise<AccountSavePoll>;

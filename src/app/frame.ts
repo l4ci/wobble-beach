@@ -278,7 +278,8 @@ export function createFrame(d: FrameDeps) {
       if (priorZoom) zoomInterp.capture(priorZoom);
       interp.beginTick(shownSource(), corrections());
       stepGame();
-      interp.endTick(shownSource(), corrections());
+      const shownAfterTick = shownSource(), runner = S.online.runner;
+      interp.endTick(shownAfterTick, corrections(), S.mode === 'online' && runner?.preview === shownAfterTick ? runner.previousPositions : null);
       const shown = shownSource();
       trailIntensity = smoothTrail(trailIntensity, trailTarget(Math.hypot(shown.ball.vx, shown.ball.vy), fx.particles && shown.phase === 'play' && shown.trail.length > 2));
       d.reactionUi?.update();

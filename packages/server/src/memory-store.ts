@@ -187,6 +187,10 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     },
     accounts: {
       bindSessionCheck(check) { sessionIsLive=check; },
+      async authorize(proof,device) {
+        const wait=deletionAuth?.wait();if(wait)await wait;
+        authorize(proof,device);
+      },
       async read(proof,device) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device);

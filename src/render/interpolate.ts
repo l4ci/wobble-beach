@@ -3,6 +3,8 @@ import type { BlobCosmetic, MatchState } from '../sim/types';
 type Pt = { x: number; y: number };
 type BlobSnapshot = Pt & { cos: BlobCosmetic; drawnCos: BlobCosmetic };
 const COSMETIC_FIELDS = ['wob', 'wobT', 'sway', 'shrinkT'] as const;
+/** Structural presentation input supplied by app; render does not depend on the network layer. */
+type PreviousPositions = { readonly frame: number; readonly ball: Readonly<Pt>; readonly blobs: readonly [Readonly<Pt>, Readonly<Pt>] };
 /** Positions of the shown match at the start of the newest tick (render-side copy; the sim never sees it). */
 export interface PositionSnapshot { src: MatchState; frame: number; phase: MatchState['phase']; ball: Pt & { ang: number }; blobs: [BlobSnapshot, BlobSnapshot]; trail: Pt[] }
 
@@ -65,9 +67,9 @@ type Offsets = { ball: Pt; blobs: [Pt, Pt] };
 const ZERO: Offsets = { ball: { x: 0, y: 0 }, blobs: [{ x: 0, y: 0 }, { x: 0, y: 0 }] };
 const scaled = (o: Offsets, k: number): Offsets =>
   ({ ball: { x: o.ball.x * k, y: o.ball.y * k }, blobs: [{ x: o.blobs[0].x * k, y: o.blobs[0].y * k }, { x: o.blobs[1].x * k, y: o.blobs[1].y * k }] });
-/** Drawn minus corrected position one tick back; the sim moves by the new velocity, so `pos - v` is the corrected previous position. */
-const errorOf = (drawn: Pt, at: Pt, now: { x: number; y: number; vx: number; vy: number }): Pt =>
-  ({ x: drawn.x + at.x - (now.x - now.vx), y: drawn.y + at.y - (now.y - now.vy) });
+/** Drawn minus the exact corrected position one tick back, including any still-decaying drawing offset. */
+const errorOf = (drawn: Pt, at: Pt, corrected: Pt): Pt =>
+  ({ x: drawn.x + at.x - corrected.x, y: drawn.y + at.y - corrected.y });
 const shift = (p: Pt, a: Pt, b: Pt, t: number): Pt => ({ x: p.x + lerp(a.x, b.x, t), y: p.y + lerp(a.y, b.y, t) });
 
 /**
@@ -82,16 +84,26 @@ export function createInterpolator() {
   let from: Offsets | null = null, to: Offsets | null = null, err: Offsets | null = null, left = 0;
   return {
     beginTick(m: MatchState, corrections = 0): void { snap = snapshotPositions(m); mark = corrections; from = to; },
-    endTick(m: MatchState, corrections = 0): void {
+    endTick(m: MatchState, corrections = 0, previousPositions?: PreviousPositions | null): void {
       if (!snap || !continuous(m, snap)) { from = to = err = null; return; }
       if (corrections !== mark) {
+        if (!previousPositions || previousPositions.frame !== snap.frame) {
+          snap = null; from = to = err = null; return;
+        }
         const at = from ?? ZERO;
-        const e: Offsets = { ball: errorOf(snap.ball, at.ball, m.ball),
-          blobs: [errorOf(snap.blobs[0], at.blobs[0], m.blobs[0]), errorOf(snap.blobs[1], at.blobs[1], m.blobs[1])] };
+        const e: Offsets = { ball: errorOf(snap.ball, at.ball, previousPositions.ball),
+          blobs: [errorOf(snap.blobs[0], at.blobs[0], previousPositions.blobs[0]), errorOf(snap.blobs[1], at.blobs[1], previousPositions.blobs[1])] };
         if (len(e.ball) > MAX_BALL_STEP || len(e.blobs[0]) > MAX_BLOB_STEP || len(e.blobs[1]) > MAX_BLOB_STEP) {
           snap = null; from = to = err = null; return;
         }
-        err = e; left = CORRECTION_TICKS;
+        // Interpolate the corrected motion, then fade only the actual prediction error over it.
+        // Prediction supplies coordinates only; retain the captured rotation and cosmetic buffers.
+        snap = { ...snap,
+          ball: { ...snap.ball, x: previousPositions.ball.x, y: previousPositions.ball.y },
+          blobs: [{ ...snap.blobs[0], x: previousPositions.blobs[0].x, y: previousPositions.blobs[0].y },
+            { ...snap.blobs[1], x: previousPositions.blobs[1].x, y: previousPositions.blobs[1].y }],
+        };
+        from = err = e; left = CORRECTION_TICKS;
       }
       if (err && --left > 0) to = scaled(err, left / CORRECTION_TICKS);
       else { to = null; err = null; }
