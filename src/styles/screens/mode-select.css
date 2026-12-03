@@ -51,7 +51,7 @@
   .online-card #oc-retry{flex:0 0 auto}
   /* Bestenliste: a small text link at the end of the card, like the profile's header rank. */
   .online-card .oc-link{appearance:none;background:none;border:0;margin-left:auto;padding:0 var(--space-1);min-height:var(--ctl-h);border-radius:6px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
-  .online-card .oc-link:hover{text-decoration-thickness:2px}
+  @media (hover:hover){.online-card .oc-link:hover{text-decoration-thickness:2px}}
   .online-card .oc-link:focus-visible,#menu.kb .online-card .oc-link:focus{outline:3px solid #fff;outline-offset:2px}
   /* Portrait: the icon and the Bestenliste link share the first row, the three buttons the second.
      Only the visual order changes; the link stays last in the tab order. */
@@ -91,8 +91,8 @@
   #weekly-event-toggle small{flex:none;font-weight:700;font-size:13px;line-height:1.2}
   /* 320px: the badge names the banner, so the icon gives its room to the longest event name. */
   @media (max-width:360px){#weekly-event-toggle{padding:0 var(--space-2)}#weekly-event-toggle .mode-icon{display:none}#weekly-event-toggle strong{font-size:14px}#weekly-event-toggle small{font-size:12px}}
-  .weekly-event:has(#weekly-event-toggle:hover){transform:translateY(-2px)}
-  #weekly-event-toggle:hover{box-shadow:0 6px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}
+  @media (hover:hover){.weekly-event:has(#weekly-event-toggle:hover){transform:translateY(-2px)}}
+  @media (hover:hover){#weekly-event-toggle:hover{box-shadow:0 6px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
   .weekly-event:has(#weekly-event-toggle:active){transform:translateY(3px)}
   #weekly-event-toggle:active{box-shadow:0 1px 0 var(--ink)}
   #weekly-event-toggle:focus-visible{outline:3px solid #fff;outline-offset:2px}

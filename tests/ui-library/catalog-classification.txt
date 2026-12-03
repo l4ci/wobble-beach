@@ -357,3 +357,16 @@ shop-overlapping-seasons composition
 offline-home composition
 offline-match composition
 offline-result composition
+interaction-button composition
+interaction-chip composition
+interaction-tab composition
+interaction-dropdown composition
+interaction-help composition
+interaction-shop-tile composition
+interaction-wardrobe-tile composition
+interaction-item-button composition
+interaction-profile composition
+interaction-home-icon composition
+interaction-gold composition
+interaction-settings composition
+interaction-pause composition

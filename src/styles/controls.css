@@ -5,7 +5,7 @@
   .chips{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
   .row.tipped{position:relative}
   .helpbtn{position:relative;flex:none;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:var(--ctl-font);line-height:1;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
-  .helpbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  .helpbtn:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .helpbtn[aria-expanded=true]{background:var(--ink);color:#fff}
   /* A help button with a visible word ("Rarity ?", #1238): a pill instead of the round "?". */
   .helpbtn.captioned{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 .75rem;border-radius:var(--radius-pill);white-space:nowrap}
@@ -22,7 +22,7 @@
   .helppanel.chiptip.below::before,.helppanel.chiptip.below::after{top:auto;bottom:100%;border-top-color:transparent;border-width:0 8px 8px;border-bottom-color:var(--ink)}
   .helppanel.chiptip.below::after{margin-bottom:-4px;border-bottom-color:#fff;border-width:0 7px 7px}
   .chip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:var(--ctl-h);padding:0 var(--ctl-pad);white-space:nowrap;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:var(--ctl-font);box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;line-height:1}
-  .chip:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  .chip:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
   /* Scrolling category chip row (#1121): one line, scrolls sideways, edge fade from scroll-fade; shared by shop and wardrobe. */
   .chip-row{position:relative;display:flex;gap:var(--ctl-gap);overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;padding:4px 4px 9px;margin:0 -4px 6px;scroll-padding-inline:var(--fade-size)}
@@ -52,7 +52,7 @@
   .dd-val{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .dd-caret{flex:none;width:12px;height:8px;background:var(--select-chevron) no-repeat center/12px 8px;transition:transform .12s}
   .dd.open .dd-caret{transform:rotate(180deg)}
-  .dd-btn:active,.dd-btn.pressed{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  .dd-btn:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .dd-btn:focus-visible,.dd-btn.focus{outline:none;box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,0 0 0 6px var(--o)}
   .dd-btn:disabled{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .dd-list{position:fixed;z-index:60;box-sizing:border-box;margin:0;padding:.1875rem;list-style:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:var(--radius-card);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);box-shadow:0 4px 0 var(--ink),0 12px 24px rgba(0,0,0,.28)}
@@ -97,7 +97,7 @@
   .sw .chip.off::after{content:"";position:absolute;left:4px;right:4px;top:50%;height:2px;background:var(--ink);transform:rotate(-45deg)}
   .actions{display:flex;gap:var(--ctl-gap);justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
   .actions button,.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:100%;min-height:var(--ctl-h);text-align:center;overflow-wrap:break-word;font:inherit;font-weight:700;font-size:var(--ctl-font);line-height:1.15;padding:.1875rem var(--ctl-pad);border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
-  .actions button:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  .actions button:is(:active,.pressed),.btn:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .actions .primary{background:linear-gradient(#fff09a,var(--sun))}
   /* The large primary action of a board footer (Match-Setup kick-off, #1441). */
   .actions .big{min-height:2.5rem;padding:.1875rem 1.375rem;font-size:1.0625rem}
@@ -110,7 +110,7 @@
   :is(.cardwrap,.board) .pclose{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;grid-template:1fr/1fr;place-items:center;box-sizing:border-box;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);font-size:0;line-height:0;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
   :is(.cardwrap,.board) .pclose::before,:is(.cardwrap,.board) .pclose::after{content:"";grid-area:1/1;width:14px;height:3.2px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
   :is(.cardwrap,.board) .pclose::after{transform:rotate(-45deg)}
-  :is(.cardwrap,.board) .pclose:hover{background:var(--panel-light)}
+  @media (hover:hover){:is(.cardwrap,.board) .pclose:hover{background:var(--panel-light)}}
   #menu :is(.cardwrap,.board) .pclose:focus-visible,#menu.kb :is(.cardwrap,.board) .pclose:focus{outline:3px solid var(--ink);outline-offset:2px}
   :is(.cardwrap,.board) .pclose:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .actions button:disabled{opacity:.45;cursor:default}

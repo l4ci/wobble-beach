@@ -141,7 +141,8 @@ test.describe('interaction polish', () => {
     const cancel = frame.locator('#oq-cancel');
     await cancel.hover(); await page.mouse.down();
     await expect(cancel).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 2)');
-    await expect(cancel).toHaveCSS('background-color', 'rgba(29, 35, 64, 0.08)');
+    // This describe uses touch capability: the mouse-only hover tint must stay absent (#1895).
+    await expect(cancel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await page.mouse.up();
   });
 
