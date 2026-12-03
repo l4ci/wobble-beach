@@ -16,6 +16,7 @@ export function snapshotPositions(m: MatchState): PositionSnapshot {
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const dist = (a: Pt, b: Pt): number => Math.hypot(b.x - a.x, b.y - a.y);
+const len = (p: Pt): number => Math.hypot(p.x, p.y);
 
 /** True when `prev` -> `m` is exactly one ordinary tick of the same match, i.e. safe to blend. */
 function continuous(m: MatchState, prev: PositionSnapshot): boolean {
@@ -47,16 +48,53 @@ export function interpolateMatch(m: MatchState, prev: PositionSnapshot | null, a
   return { ...m, ball, blobs: [blob(0), blob(1)], trail };
 }
 
+/** Ticks over which a prediction correction is blended into the drawing, the correction tick included. */
+const CORRECTION_TICKS = 3;
+/** Draw-only error laid over the live ball and blob positions while a correction blends out. */
+type Offsets = { ball: Pt; blobs: [Pt, Pt] };
+const ZERO: Offsets = { ball: { x: 0, y: 0 }, blobs: [{ x: 0, y: 0 }, { x: 0, y: 0 }] };
+const scaled = (o: Offsets, k: number): Offsets =>
+  ({ ball: { x: o.ball.x * k, y: o.ball.y * k }, blobs: [{ x: o.blobs[0].x * k, y: o.blobs[0].y * k }, { x: o.blobs[1].x * k, y: o.blobs[1].y * k }] });
+/** Drawn minus corrected position one tick back; the sim moves by the new velocity, so `pos - v` is the corrected previous position. */
+const errorOf = (drawn: Pt, at: Pt, now: { x: number; y: number; vx: number; vy: number }): Pt =>
+  ({ x: drawn.x + at.x - (now.x - now.vx), y: drawn.y + at.y - (now.y - now.vy) });
+const shift = (p: Pt, a: Pt, b: Pt, t: number): Pt => ({ x: p.x + lerp(a.x, b.x, t), y: p.y + lerp(a.y, b.y, t) });
+
 /**
  * Render-side holder of the previous-tick snapshot. `corrections` is the online prediction's correction counter
- * (0 offline): a correction rebuilds the preview in place with the frame counter still +1, so a rise across a tick
- * drops the snapshot and the corrected position is drawn unblended, however small the jump.
+ * (0 offline): a correction rebuilds the preview in place with the frame counter still +1. A rise across a tick
+ * keeps the drawing where it was and blends the error out over `CORRECTION_TICKS` ticks; an error above the
+ * teleport limits drops the snapshot and the corrected position is drawn at once.
  */
 export function createInterpolator() {
   let snap: PositionSnapshot | null = null, mark = 0;
+  /** Correction error at the start (`from`) and end (`to`) of the newest tick; `err`/`left` drive the decay. */
+  let from: Offsets | null = null, to: Offsets | null = null, err: Offsets | null = null, left = 0;
   return {
-    beginTick(m: MatchState, corrections = 0): void { snap = snapshotPositions(m); mark = corrections; },
-    endTick(corrections = 0): void { if (corrections !== mark) snap = null; },
-    view(m: MatchState, alpha: number): MatchState { return interpolateMatch(m, snap, alpha); },
+    beginTick(m: MatchState, corrections = 0): void { snap = snapshotPositions(m); mark = corrections; from = to; },
+    endTick(m: MatchState, corrections = 0): void {
+      if (!snap || !continuous(m, snap)) { from = to = err = null; return; }
+      if (corrections !== mark) {
+        const at = from ?? ZERO;
+        const e: Offsets = { ball: errorOf(snap.ball, at.ball, m.ball),
+          blobs: [errorOf(snap.blobs[0], at.blobs[0], m.blobs[0]), errorOf(snap.blobs[1], at.blobs[1], m.blobs[1])] };
+        if (len(e.ball) > MAX_BALL_STEP || len(e.blobs[0]) > MAX_BLOB_STEP || len(e.blobs[1]) > MAX_BLOB_STEP) {
+          snap = null; from = to = err = null; return;
+        }
+        err = e; left = CORRECTION_TICKS;
+      }
+      if (err && --left > 0) to = scaled(err, left / CORRECTION_TICKS);
+      else { to = null; err = null; }
+    },
+    view(m: MatchState, alpha: number): MatchState {
+      const v = interpolateMatch(m, snap, alpha);
+      if (v === m || (!from && !to)) return v;
+      const a = from ?? ZERO, b = to ?? ZERO, t = Math.max(0, alpha);
+      const ball = { ...v.ball, ...shift(v.ball, a.ball, b.ball, t) };
+      const blobs: MatchState['blobs'] = [{ ...v.blobs[0], ...shift(v.blobs[0], a.blobs[0], b.blobs[0], t) }, { ...v.blobs[1], ...shift(v.blobs[1], a.blobs[1], b.blobs[1], t) }];
+      const n = v.trail.length;
+      const trail = n > 0 && v.phase === 'play' ? [...v.trail.slice(0, n - 1), { x: ball.x, y: ball.y }] : v.trail;
+      return { ...v, ball, blobs, trail };
+    },
   };
 }
