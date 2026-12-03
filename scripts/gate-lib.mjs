@@ -71,13 +71,16 @@ export const PRODUCTION_BUILD_DIR = 'tests/visual/__out__/gate/prod-dist';
 
 /**
  * Like `withoutSharedBuilds`, but the plain production build (`pnpm build`, no debug hook) stays in the chain,
- * written to `PRODUCTION_BUILD_DIR`. The shared test builds are the ones the gate runs once; the production build
+ * written to `PRODUCTION_BUILD_DIR`, followed by its size check without another build. The shared test builds are the ones the gate runs once; the production build
  * would otherwise never run in the gate and a hook leak or a production-only build error would pass.
  */
 export function withIsolatedProductionBuild(script) {
   return chainOf(script)
     .filter(c => c === 'pnpm build' || !SHARED_BUILDS.includes(c))
-    .map(c => (c === 'pnpm build' ? `pnpm build --outDir ${PRODUCTION_BUILD_DIR}` : c));
+    .flatMap(c => c === 'pnpm build' ? [
+      `pnpm build --outDir ${PRODUCTION_BUILD_DIR}`,
+      `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`,
+    ] : [c]);
 }
 
 /** Ports a gate run reserves when browser steps run side by side: [offset from the base port, width]. */
