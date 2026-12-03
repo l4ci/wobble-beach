@@ -110,7 +110,8 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Bots and career
 - Deploy
 - Effects
-- Navigation
+- Navigation: Focus, keyboard and pad
+- Navigation: Screens, Back and history
 - Networking
 - Storage & Sync: Quests
 - Storage & Sync: Save schema and local writes
