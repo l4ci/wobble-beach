@@ -9,6 +9,7 @@ import { saleCatalogue } from '../../../src/profile/shop';
 // Each version's table is pinned here by its digest: a change without a bump fails. On a bump, add the new version's digest
 // (the failure prints it); never edit an old one.
 const PINNED: Readonly<Record<number, string>> = {
+  13: '11bf6f79bbf3bfe61dec2a5d2ec4851e024688b30acedb5251e3f69c2da31187',
   1: 'bab62502f3a22d69bf3d6856afa0fa67d8dd35252cb2792ac1b3b465c23536e3',
   2: '6826c9dcd6471221e014c258d21320e06bc0a2a460f3c723739c79657b43c858',
   3: '8c77982467ae000bf5f7092f3ee1351d920a1cb395526a41fd009a3de2613b13',

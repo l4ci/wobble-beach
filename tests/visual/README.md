@@ -192,3 +192,5 @@ A full-frame capture protects a small icon weakly: PR #1222 swapped six shop cat
 Add a crop when a new icon surface is small against its screen. The streak crops run in chromium only (`chromiumOnly`): the bot match takes 2.7 minutes in webkit.
 
 The `shop-season-winter-*`, `shop-sets-*` and `inventory-sets-*` scenarios cover the single season countdown and dressed set thumbnails at item-tile size (#1817, #1816).
+
+The `wardrobe-snowman-*` scenarios cover the five-part Snowman card, including the snow colour and snowball (#1884).

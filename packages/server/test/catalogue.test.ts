@@ -6,6 +6,7 @@ import { CATALOGUE_VERSION, ITEMS, FREE_ITEMS, COLOR_ITEMS, cosmeticById } from 
 import { BALL_ITEMS } from '../../../src/data/balls';
 import { buySet, saleCatalogue } from '../../../src/profile/shop';
 import type { Profile, ProfileStats } from '../../../src/config/types';
+import { decideSet, setPurchaseEntries, setPurchaseOf } from '../src/shop';
 import { catalogueItem, quote, quoteSet, seasonsAt, setOfItem, splitSetPrice } from '../src/catalogue';
 
 // AC-4 (#1344): the server's catalogue is the client's, item for item and price for price, at the current version.
@@ -20,19 +21,19 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the Mummy and Vampire parts as Halloween at version 12 (#1735) and refuses a version-11 quote', () => {
-    expect(CATALOGUE_VERSION).toBe(12);
+  it('quotes the Mummy and Vampire parts as Halloween at the current version (#1735) and refuses a version-11 quote', () => {
+    expect(CATALOGUE_VERSION).toBe(13);
     // A client still on version 11 sells Mummy and Vampire all year; its quote is refused, not booked out of season.
-    expect(quote('fangs', 11)).toEqual({ kind: 'stale', version: 12 });
-    expect(quoteSet('vampire', [], 11)).toEqual({ kind: 'stale', version: 12 });
-    for (const id of ['mummywrap', 'mummybody', 'vampirecape', 'vampirecape:rot', 'fangs', 'fangs:grau']) expect(quote(id, 12), id).toMatchObject({ kind: 'ok', season: 'halloween' });
-    expect(quoteSet('mummy', [], 12)).toMatchObject({ kind: 'ok', missing: ['mummywrap', 'mummybody'], seasons: ['halloween'] });
-    expect(quoteSet('vampire', [], 12)).toMatchObject({ kind: 'ok', missing: ['vampirecape', 'fangs'], seasons: ['halloween'] });
+    expect(quote('fangs', 11)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+    expect(quoteSet('vampire', [], 11)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+    for (const id of ['mummywrap', 'mummybody', 'vampirecape', 'vampirecape:rot', 'fangs', 'fangs:grau']) expect(quote(id, CATALOGUE_VERSION), id).toMatchObject({ kind: 'ok', season: 'halloween' });
+    expect(quoteSet('mummy', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['mummywrap', 'mummybody'], seasons: ['halloween'] });
+    expect(quoteSet('vampire', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['vampirecape', 'fangs'], seasons: ['halloween'] });
     // The sets of versions 10 and 11 stay permanent.
-    expect(quote('roundeyes:blau', 12)).toEqual({ kind: 'ok', price: 20, season: undefined });
-    expect(quoteSet('icecream', [], 12)).toMatchObject({ kind: 'ok', missing: ['sellerhat', 'stripedapron', 'icecreamcone'], seasons: [] });
-    expect(quote('frogbody', 12)).toEqual({ kind: 'ok', price: 240, season: undefined });
-    expect(quoteSet('surfer', [], 12)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
+    expect(quote('roundeyes:blau', CATALOGUE_VERSION)).toEqual({ kind: 'ok', price: 20, season: undefined });
+    expect(quoteSet('icecream', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['sellerhat', 'stripedapron', 'icecreamcone'], seasons: [] });
+    expect(quote('frogbody', CATALOGUE_VERSION)).toEqual({ kind: 'ok', price: 240, season: undefined });
+    expect(quoteSet('surfer', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
   });
 
   it('puts Halloween on sale from October 18 to 31 in server time, with the time-zone span at the edges (#1735)', () => {
@@ -118,4 +119,23 @@ describe('server set price against the client buySet', () => {
     expect(setOfItem('cap')).toBeNull();
     expect(setOfItem('cap:gelb')).toBeNull();
   });
+});
+
+it('quotes and books the Snowman colour and ball, and refuses the old catalogue and summer sale', () => {
+  const owned = ['carrotnose', 'charcoaleyes', 'bobblebeanie'];
+  const missing = ['color:Schneemann', 'ball:snowball'];
+  const q = quoteSet('snowman', owned, CATALOGUE_VERSION);
+  expect(q).toEqual({ kind: 'ok', price: 216, missing, seasons: ['winter'] });
+  expect(quoteSet('snowman', owned, 12)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+  missing.forEach(id => expect(setOfItem(id)).toBe('snowman'));
+  const input = { profileId: 'p', setId: 'snowman', quoteVersion: CATALOGUE_VERSION, requestId: 'snow', at: Date.UTC(2026, 11, 10) };
+  const state = { prior: null, holdsProfile: true, owned, balance: { gold: 1000, xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } };
+  const result = decideSet(input, state);
+  expect(result).toMatchObject({ kind: 'ok', purchase: { items: missing, price: 216 } });
+  if (result.kind !== 'ok') throw new Error('expected purchase');
+  const entries = setPurchaseEntries('account', result.purchase, 1);
+  expect(entries.map(e => e.itemId)).toEqual(missing);
+  expect(entries.reduce((sum, e) => sum - e.gold, 0)).toBe(216);
+  expect(setPurchaseOf(entries)).toEqual(result.purchase);
+  expect(decideSet({ ...input, at: Date.UTC(2026, 6, 10) }, state)).toEqual({ kind: 'out-of-season' });
 });

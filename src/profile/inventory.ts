@@ -5,6 +5,7 @@ import type { Profile, SkinRef } from '../config/types';
 import type { ColorName } from '../data/colors';
 import { ownedColors } from './colors';
 import { cosmeticSetById } from '../data/cosmetic-sets';
+import { setLoadoutIds } from './cosmetic-sets';
 
 const slotOf = (id: string): ItemSlot | undefined => itemById(id)?.slot;
 
@@ -34,11 +35,16 @@ export function equip(p: Pick<Profile, 'skin' | 'inventory'>, itemId: string): S
   return withItem(p.skin, itemId);
 }
 
-/** Wears every owned part of a cosmetic set (#1282) through the `withItem` slot rules; unowned parts and other slots stay as they are. Throws on an unknown set. */
-export function equipSet(p: Pick<Profile, 'skin' | 'inventory'>, setId: string): SkinRef {
+/** Owned set equipment; absent colour/ball choices stay as they are. Does not mutate the profile. */
+export function equipSet(p: Pick<Profile, 'skin' | 'inventory'>, setId: string): { skin: SkinRef; color?: ColorName; ball?: BallId } {
   const set = cosmeticSetById(setId);
   if (!set) throw new Error(`unknown set: ${setId}`);
-  return set.items.filter(id => p.inventory.includes(id)).reduce(withItem, p.skin);
+  const owned = setLoadoutIds({ items: set.items.filter(id => p.inventory.includes(id)) });
+  return {
+    skin: owned.parts.reduce(withItem, p.skin),
+    ...(owned.color ? { color: owned.color } : {}),
+    ...(owned.ball ? { ball: owned.ball } : {}),
+  };
 }
 
 /** Neuer Skin ohne Item im Slot. Die Kopfform fällt auf den freien Standard zurück. */
