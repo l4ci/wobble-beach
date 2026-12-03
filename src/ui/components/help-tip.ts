@@ -170,10 +170,12 @@ export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html:
  */
 export function mountChipTip(chip: HTMLElement, text: string | (() => string)): { refresh(): void } {
   const panel = makePanel(); panel.classList.add('chiptip');
+  let shownText: string | null = null;
   const refresh = () => {
     const value = typeof text === 'string' ? text : text();
-    if (panel.textContent !== value) panel.textContent = value;
-    if (!panel.isConnected && chip.getAttribute('aria-description') !== value) chip.setAttribute('aria-description', value);
+    if (shownText === value) return;
+    shownText = value; panel.textContent = value;
+    if (!panel.isConnected) chip.setAttribute('aria-description', value);
   };
   refresh(); chip.setAttribute('aria-expanded', 'false');
   const attach = () => {

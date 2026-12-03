@@ -72,5 +72,5 @@ test('offline indicator: changing language updates the explanation before and af
   await expect(page.getByRole('tooltip')).toHaveText('Offline: matches earn no reward');
   await page.evaluate(() => window.__offlineIndicatorLanguage!('fr'));
   await expect(badge).toHaveAccessibleName('Hors ligne');
-  await expect(page.getByRole('tooltip')).toHaveText('Hors ligne : les matchs ne donnent aucune récompense');
+  await expect(page.getByRole('tooltip')).toHaveText('Hors ligne : les matchs ne donnent aucune récompense');
 });
