@@ -1,6 +1,6 @@
 import { parseClientMsg, weeklyEventAt, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
-import { SIGNAL_MAX_BUFFERED_BYTES, type Limits, type TurnConfig } from '../config';
+import { SIGNAL_MAX_BUFFERED_BYTES, SIGNAL_SOCKET_HIGH_WATER_RATIO, SIGNAL_SOCKET_PRESSURE_PER_IP, type Limits, type TurnConfig } from '../config';
 import { clientKey } from '../client-ip';
 import { CLIENT_BUILD_ID } from '../client-build';
 import { createRooms, type Member, type Rooms } from '../rooms';
@@ -69,7 +69,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     perIp.prune();
     joins.prune();
     joinsPerIp.prune();
-    // A socket in no room that stays silent holds a slot for nothing. Sockets in a room are judged by the ping below only: a paired match may be quiet for as long as it runs.
+    // Rooms sweep their own idle lobbies; roomless sockets need the same bound. Paired running matches may stay quiet.
     for (const [m, live] of sockets) if (!rooms.has(m) && clock.now() - live.lastMessage >= clock.idleMs) live.socket.close(1000, 'idle');
   }, SWEEP_EVERY_MS);
   timer.unref();
@@ -87,7 +87,11 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   app.get('/signal', {
     websocket: true,
     // Refused before the upgrade (HTTP 429, like the connect rate limit), so a capped address costs no socket at all.
-    onRequest: async (req, reply) => { if (openTotal >= limits.signalSocketsTotal || (open.get(clientKey(req.ip)) ?? 0) >= limits.signalSocketsPerIp) return reply.code(429).send({ error: 'too-many-connections' }); },
+    onRequest: async (req, reply) => {
+      const perAddress = openTotal >= limits.signalSocketsTotal * SIGNAL_SOCKET_HIGH_WATER_RATIO
+        ? Math.min(limits.signalSocketsPerIp, SIGNAL_SOCKET_PRESSURE_PER_IP) : limits.signalSocketsPerIp;
+      if (openTotal >= limits.signalSocketsTotal || (open.get(clientKey(req.ip)) ?? 0) >= perAddress) return reply.code(429).send({ error: 'too-many-connections' });
+    },
     config: { rateLimit: { max: limits.signalConnectsPerMinutePerIp, timeWindow: '1 minute', keyGenerator: req => `signal:${clientKey(req.ip)}` } },
   }, (socket, req) => {
     const id = `c${nextConnection++}`;
