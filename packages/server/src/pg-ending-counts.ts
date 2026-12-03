@@ -20,7 +20,7 @@ const pairRow = (r: Kinds & { account_lo: string; account_hi: string; suspect_lo
  * its retry counts it once. A ticket closes once, so it is never counted twice.
  */
 export async function countEnding(client: Client, t: StoredTicket, e: Ending, at: number): Promise<PairRow> {
-  const ids = pairOf(t.accountId, t.opponentAccountId!);
+  const ids = pairOf(t.accountId!, t.opponentAccountId!);
   for (const a of ids) {
     const c = countedFor(NO_ENDINGS, e, a);
     await client.query(`INSERT INTO account_endings AS x(account_id, ${ACCOUNT.join(', ')}, updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (account_id) DO UPDATE SET ${add(ACCOUNT)}`,

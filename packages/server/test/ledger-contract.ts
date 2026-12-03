@@ -6,6 +6,7 @@ import type { accountHarness } from './account-saves-contract';
 import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
 import { DEFAULT_ENDINGS, encodeTrail, type SeatEnd } from '../src/match-endings';
 import type { LedgerEntry } from '../src/ledger';
+import type { DeletionIntent } from '../src/deletion-journal';
 
 // The shadow ledger (#1343) through the match store: a booking exists exactly when a ticket closes as settled, once per
 // (ticket, account, profile), whatever path closed it. Runs on memory (ledger.test.ts) and PostgreSQL (ledger.int.test.ts).
@@ -53,6 +54,55 @@ export interface BalanceTimeout { make: () => Promise<Harness>; holdBalance: (ac
 
 export function ledgerContract(name: string, make: () => Promise<Harness>, holdDevice?: HoldDevice, timeout?: BalanceTimeout): void {
   contractSuite(`1343 ${name} shadow ledger contract`, () => {
+    for (const deletedSide of [0, 1] as const) for (const ranked of [false, true]) for (const submitBeforeDelete of [false, true]) {
+      it(`1861 keeps status and pays the surviving seat after deleting seat ${deletedSide} (ranked=${ranked}, submitted=${submitBeforeDelete})`, async () => {
+        const f = await make(), m = f.store.matches;
+        await withProfile(f, f.proof, f.device, 'p1');
+        const b = await opponent(f, 'delete-guest', 'p2');
+        const seats = [{ proof: f.proof, device: f.device, profileId: 'p1' }, { ...b, profileId: 'p2' }] as const;
+        const deleted = seats[deletedSide], survivorSide = deletedSide === 0 ? 1 : 0, survivor = seats[survivorSide];
+        const id = 'delete-shared';
+        await m.issue(f.proof, f.device, { ...ticket(id, 'online', 'p1'), ranked }, limits);
+        await m.join(b.proof, b.device, id, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared, ranked });
+        expect(await m.checkpoint(deleted.proof, deleted.device, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+        const outcome = ok(id, 'online');
+        if (!outcome.ok || !outcome.result) throw new Error('finished fixture required');
+        outcome.result.winner = survivorSide;
+        if (submitBeforeDelete) await m.commit(survivor.proof, survivor.device, id, input(1, outcome, { now: 300 }));
+        expect(await m.read(survivor.proof, survivor.device, id)).toMatchObject({ status: 'open' });
+        f.store.deletions.bindAuth?.(f.auth.memoryDeletion!);
+        await f.auth.issueDeletion('delete-grant', deleted.proof, 1000000);
+        const intents: DeletionIntent[] = [];
+        const journal = { async read() { return [...intents]; }, async append(intent: DeletionIntent) { intents.push(intent); } };
+        await f.store.deletions.delete(deleted.proof, 'delete-grant', journal);
+        if (!submitBeforeDelete) expect(await m.commit(survivor.proof, survivor.device, id, input(1, outcome, { now: 300 }))).toMatchObject({ kind: 'verdict', verdict: { status: 'pending' } });
+        const kept = await m.status(survivor.proof, survivor.device, id, 301, V, DEFAULT_ENDINGS);
+        expect(kept).toMatchObject({ status: 'open', [deletedSide === 0 ? 'accountId' : 'opponentAccountId']: null, [deletedSide === 0 ? 'profileId' : 'opponentProfileId']: null });
+        expect(JSON.stringify(kept)).not.toContain(deleted.proof.accountId);
+        expect(JSON.stringify(kept)).not.toContain(deleted.profileId);
+        expect(deletedSide === 0 ? kept?.declared : kept?.opponentDeclared).toEqual(deletedSide === 0 ? {
+          loadout: { skin: 'plain', parts: [], color: '', ball: '' }, questPeriod: { daily: '', weekly: '' },
+        } : null);
+        await expect(m.read(deleted.proof, deleted.device, id)).rejects.toMatchObject({ code: 'unauthorized' });
+        // A deleted seat remains occupied; another account cannot join it.
+        await f.auth.issue({ hash: 'third-link', email: 'third@example.com', accountId: null, expiresAt: 1000000, requestHash: 'r' }, 100);
+        const third = (await f.auth.redeem('third-link', { hash: 'third-session', csrfHash: 'c', now: 100, idleMs: 100000, absoluteMs: 200000, requestHash: 'r' }))!;
+        const stranger = { accountId: third.accountId, sessionHash: 'third-session', now: () => 100 }, strangerDevice = await f.store.createDevice('third-device');
+        expect(await m.join(stranger, strangerDevice, id, { now: 302, version: V, serverVersion: V, profileId: null, declared, ranked })).toMatchObject({ kind: 'taken' });
+        expect(await m.read(stranger, strangerDevice, id)).toBeNull();
+        expect(await m.checkpoint(survivor.proof, survivor.device, id, { tick: 90, digest: lk(1090), now: 302, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+        if (ranked) expect(await m.settleDue(300 + DEFAULT_ENDINGS.objectionMs, 20, V)).toBe(1);
+        expect(await m.status(survivor.proof, survivor.device, id, 300 + DEFAULT_ENDINGS.objectionMs, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'settled', result: { winner: survivorSide, ending: 'one-receipt' } });
+        const paid = ofTicket(await f.store.ledger.entries(survivor.proof.accountId), id);
+        expect(sum(paid, 'gold')).toBeGreaterThan(0);
+        expect(sum(paid, 'xp')).toBeGreaterThan(0);
+        expect(await f.store.ledger.entries(deleted.proof.accountId)).toEqual([]);
+        await f.store.deletions.reconcile(journal);
+        await m.status(survivor.proof, survivor.device, id, 100000, V, DEFAULT_ENDINGS);
+        expect(ofTicket(await f.store.ledger.entries(survivor.proof.accountId), id)).toEqual(paid);
+      });
+    }
+
     // Row locks only exist on PostgreSQL. Seat A's request holds A's account row (as every account write does) and waits;
     // seat B settles their shared ticket meanwhile. Its booking writes rows that reference A's account: it must not wait
     // for A's request, which on the way to the same ticket would close a deadlock (ticket -> account A -> ticket).

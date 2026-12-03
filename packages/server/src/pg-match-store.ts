@@ -13,11 +13,11 @@ import { liveAccount } from './pg-read-fence';
 import type { HeldSeats } from './ending-counts';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
-import { checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { anonymousDeclared, checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 export interface Row {
-  id: string; account_id: string; profile_id: string | null; opponent_account_id: string | null; ranked: boolean; opponent_profile_id: string | null;
+  id: string; account_id: string | null; profile_id: string | null; opponent_account_id: string | null; ranked: boolean; opponent_profile_id: string | null;
   declared_loadout: MatchDeclaredLoadout; declared_quest_period: MatchDeclaredQuestPeriod;
   opponent_declared_loadout: MatchDeclaredLoadout | null; opponent_declared_quest_period: MatchDeclaredQuestPeriod | null;
   mode: StoredTicket['mode']; rules: MatchStoredRules; seed: number; initial_frame: number; version: string; status: StoredTicket['status'];
@@ -38,7 +38,7 @@ export const rowTicket = (r: Row): StoredTicket => ({
   evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at), bracketId: r.bracket_id, event: r.event ?? null, career: r.career ?? null,
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
-const seatAccounts = (r: { account_id: string; opponent_account_id: string | null }): string[] =>
+const seatAccounts = (r: { account_id: string | null; opponent_account_id: string | null }): string[] =>
   [r.account_id, r.opponent_account_id].filter((a): a is string => a !== null).sort();
 
 /**
@@ -59,14 +59,14 @@ const seatAccounts = (r: { account_id: string; opponent_account_id: string | nul
  */
 async function lockTicket(client: Client, id: string): Promise<boolean> {
   for (;;) {
-    const seen = (await client.query<{ account_id: string; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1', [id])).rows[0];
+    const seen = (await client.query<{ account_id: string | null; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1', [id])).rows[0];
     if (!seen) return false;
     const accounts = seatAccounts(seen);
     await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR KEY SHARE', [accounts]);
     // A join may bind the opponent between the read above and the lock: the ticket lock is then given back (the savepoint
     // releases it) and the new seat's account locked first, so step 2 never runs under the ticket lock.
     await client.query('SAVEPOINT ticket_lock');
-    const held = (await client.query<{ account_id: string; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1 FOR UPDATE', [id])).rows[0];
+    const held = (await client.query<{ account_id: string | null; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1 FOR UPDATE', [id])).rows[0];
     if (!held || seatAccounts(held).every(a => accounts.includes(a))) { await client.query('RELEASE SAVEPOINT ticket_lock'); return !!held; }
     await client.query('ROLLBACK TO SAVEPOINT ticket_lock');
     await client.query('RELEASE SAVEPOINT ticket_lock');
@@ -104,8 +104,16 @@ export async function loadOwnTickets(client: Client, accountId: string, ids: rea
 }
 
 export async function deleteAccountMatches(client: Client, accountId: string): Promise<void> {
-  // Results go with their tickets (ON DELETE CASCADE). An explicit delete covers the tickets of which the account is only the opponent.
-  await client.query('DELETE FROM match_tickets WHERE account_id=$1 OR opponent_account_id=$1', [accountId]);
+  // The purge already holds the deleted account FOR UPDATE, excluding join/settlement through lockTicket's account locks.
+  // Sole-account tickets (including local two-player) and their results go; a shared ticket belongs to its remaining seat.
+  await client.query(`DELETE FROM match_tickets WHERE (account_id=$1 AND (opponent_account_id IS NULL OR opponent_account_id=$1))
+    OR (opponent_account_id=$1 AND account_id IS NULL)`, [accountId]);
+  const anonymous = anonymousDeclared();
+  await client.query(`UPDATE match_tickets SET account_id=NULL, profile_id=NULL, declared_loadout=$2, declared_quest_period=$3,
+    joined_at=COALESCE(joined_at,issued_at)
+    WHERE account_id=$1`, [accountId, JSON.stringify(anonymous.loadout), JSON.stringify(anonymous.questPeriod)]);
+  await client.query(`UPDATE match_tickets SET opponent_account_id=NULL, opponent_profile_id=NULL,
+    opponent_declared_loadout=NULL, opponent_declared_quest_period=NULL, joined_at=COALESCE(joined_at,issued_at) WHERE opponent_account_id=$1`, [accountId]);
 }
 
 /**
@@ -187,7 +195,7 @@ const CAREER_WINS = `SELECT t.career->>'id' FROM match_tickets t JOIN match_resu
  * insert nothing (the posting step's `skip`).
  */
 async function bookCareer(client: Client, t: StoredTicket, at: number, economyLive: boolean | undefined): Promise<void> {
-  if (!t.career || t.profileId === null || !(await liveEconomy(economyLive, () => epochOpenIn(client)))) return;
+  if (!t.career || t.accountId === null || t.profileId === null || !(await liveEconomy(economyLive, () => epochOpenIn(client)))) return;
   const earned = (await client.query<{ id: string }>(`SELECT id FROM (${CAREER_WINS} AND (t.career->>'next')::boolean) AS w(id)`, [t.accountId, t.profileId])).rows.map(r => r.id);
   const paid = (await client.query<{ ticket_id: string }>("SELECT ticket_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='career'", [t.accountId, t.profileId])).rows;
   const add = careerEntriesOf(t.accountId, t.profileId, earned, paid.map(r => r.ticket_id), at);
@@ -390,13 +398,13 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked, economy: 
  * The sweep's settlement of one due ticket, without a session. The lock order of `lockTicket`: both seats' account rows first
  * (FOR SHARE, which covers the ledger's foreign keys; `SKIP LOCKED`: a row a deletion or a request holds is skipped this round,
  * never waited for), then the ticket (`SKIP LOCKED` too), then the balance rows. A seat inside a pending account deletion is
- * left alone: the deletion removes the ticket.
+ * left alone until the deletion removes or anonymises its seat.
  */
 async function settleOne(pool: pg.Pool, after: AfterCommit, id: string, now: number, serverVersion: string, lim: EndingLimits, clock?: () => number): Promise<boolean> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const seats = await client.query<{ account_id: string; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1', [id]);
+    const seats = await client.query<{ account_id: string | null; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1', [id]);
     const row = seats.rows[0];
     if (!row) { await client.query('ROLLBACK'); return false; }
     const accounts = [...new Set([row.account_id, row.opponent_account_id].filter((a): a is string => a !== null))];
