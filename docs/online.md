@@ -6,6 +6,8 @@
 
 Online-Matches puffern lokale Eingaben für 2–4 Spielticks. Fehlen kurz gegnerische Eingaben, werden Ball und Figuren gemeinsam bis zu acht Ticks vorhergesagt; danach wartet das Spiel. Bei Normaltempo sind das rund 33–67 ms Eingabepuffer und höchstens 133 ms Vorlauf. Eine verspätete Eingabe kann Positionen und Ballkontakte sichtbar korrigieren. Punkte, Effekte und Ergebnisse stammen ausschließlich aus bestätigten Eingaben; das Endergebnis wartet zusätzlich auf den Prüfsummenvergleich.
 
+Kleine Positionskorrekturen werden in der Darstellung über drei Spielticks geglättet. Dafür vergleicht der Renderer die zuvor dargestellten Positionen mit den tatsächlich neu berechneten Positionen vor dem letzten Tick. Landungen, Abpraller, Wandkontakte und das Rollen nach einem Punkt erzeugen bei unveränderten Objekten keinen zusätzlichen Versatz. Große Positionssprünge werden sofort dargestellt; Simulation und Prüfsummen bleiben von der Glättung unberührt.
+
 Mit `?wbdebug=1` liefert `__wbDebug.online.netStats()` RTT, Schwankungen, bestätigten und dargestellten Fortschritt, Wartephasen, Korrekturen und lokale Frame-Abstände. Ein großer Frame-Abstand belegt einen lokalen Aussetzer; fehlende gegnerische Eingaben allein beweisen keine Netzwerkursache. Die Diagnose ändert den ausgehandelten Puffer während des Matches nicht.
 
 ## Wöchentliches Event
