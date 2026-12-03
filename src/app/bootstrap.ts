@@ -3,6 +3,7 @@ import { localInputCapabilities } from '../ui/device';
 import { DIFF } from '../config/difficulty';
 import * as G from '../game/session';
 import { startLoop } from '../game/loop';
+import { onlineView } from '../game/online-match';
 import { applySettings } from '../game/settings-store';
 import { newPlayerStats } from '../tournament/model';
 import { view, resize } from '../render/view';
@@ -79,8 +80,9 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     () => !(window as { __frozenClock?: boolean }).__frozenClock,
     // Only paused/finished scenes get the lower rate (#1879); menu and live play retain #827's cadence.
     () => {
-      if (!S.replayPlayer && S.mode === 'online' && S.online.phase !== 'idle') {
-        return S.online.phase === 'paused-local' || S.online.phase === 'paused-remote' || S.online.phase === 'ended' ? 'resting' : 'display';
+      const phase = onlineView(S).phase;
+      if (!S.replayPlayer && S.mode === 'online' && phase !== 'idle') {
+        return phase === 'paused-local' || phase === 'paused-remote' || phase === 'ended' ? 'resting' : 'display';
       }
       return S.match.phase === 'paused' || S.match.phase === 'over' ? 'resting' : S.match.phase === 'menu' ? 'menu' : 'display';
     });
