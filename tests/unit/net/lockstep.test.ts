@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLockstep, REMOTE_TICK_WINDOW, type Lockstep } from '../../../src/net/lockstep';
+import { createLockstep, MAX_VERIFY_LAG, REMOTE_TICK_WINDOW, RESEND_WINDOW, type Lockstep } from '../../../src/net/lockstep';
 import { IDLE } from '../../../src/sim/input-frame';
 import type { NetMsg } from '../../../src/net/protocol';
 import type { InputFrame } from '../../../src/sim/types';
@@ -286,6 +286,64 @@ describe('resendFrom', () => {
     expect(b.inputsFor(1)).toEqual(before);
     expect(b.state).toBe('running');
   });
+  it('puts at most RESEND_WINDOW ticks of frames, and of checkpoints, into one resend, from its start on (#1862)', () => {
+    const frames = lockstep(0, 2);
+    for (let t = 0; t < 3 * RESEND_WINDOW; t++) frames.pushLocal(t, frame(0));
+    frames.outbox();
+    frames.resendFrom(0);
+    expect(frames.outbox().map(m => (m.t === 'input' ? m.tick : -1))).toEqual(Array.from({ length: RESEND_WINDOW }, (_, i) => i));
+    const sums = lockstep(0, 0, 2);
+    for (let t = 0; t < 3 * RESEND_WINDOW; t++) {
+      sums.pushLocal(t, frame(0)); sums.pushRemote(input(t, 0)); sums.executed(t, () => 7);
+      for (const c of checkpoints(sums)) sums.pushRemote(c);   // the peer agrees on every checkpoint
+    }
+    sums.resendFrom(3 * RESEND_WINDOW, 0);
+    expect(checkpoints(sums).map(c => c.tick)).toEqual(Array.from({ length: RESEND_WINDOW / 2 }, (_, i) => 2 * i + 1));
+  });
+});
+
+describe('a peer that withholds its checkpoints (#1862)', () => {
+  /**
+   * Runs on frames from both sides. The peer never sends a checkpoint and asks for everything every 15 ticks (250 ms),
+   * the way a `sync` with `remoteNext: 0, verified: -1` makes `online-match` call `resendFrom(0, 0)`.
+   */
+  function withholding(l: Lockstep, delay: number, ticks: number): { ran: number; largest: number } {
+    let ran = 0, largest = 0;
+    for (let t = 0; t < ticks && l.state !== 'desync'; t++) {
+      l.pushLocal(t, frame(0)); l.pushRemote(input(t, 0));
+      if (t >= delay && l.inputsFor(t - delay)) { l.executed(t - delay, () => 7); ran++; }
+      l.outbox();
+      if (t % 15 === 14) { l.resendFrom(0, 0); largest = Math.max(largest, l.outbox().length); }
+    }
+    return { ran, largest };
+  }
+  it('ends as a desync at the first checkpoint it never confirmed, once this side ran MAX_VERIFY_LAG ticks past it', () => {
+    const delay = 2, l = lockstep(0, delay, 30);
+    for (let t = 0; t < MAX_VERIFY_LAG + delay; t++) { l.pushLocal(t, frame(0)); l.pushRemote(input(t, 0)); if (t >= delay) l.executed(t - delay, () => 7); }
+    expect(l.state).toBe('running');   // ticks 0..MAX_VERIFY_LAG-1 ran with nothing verified: a lag of MAX_VERIFY_LAG is allowed
+    l.pushLocal(MAX_VERIFY_LAG + delay, frame(0)); l.pushRemote(input(MAX_VERIFY_LAG + delay, 0));
+    l.executed(MAX_VERIFY_LAG, () => 7);
+    expect(l.state).toBe('desync');
+    expect(l.desyncAt).toBe(29);
+    expect(l.inputsFor(MAX_VERIFY_LAG + 1)).toBeNull();
+  });
+  it('keeps every resend within the window and ends the match long before ten minutes', () => {
+    const delay = 2, checksumEvery = 30, l = lockstep(0, delay, checksumEvery);
+    const { ran, largest } = withholding(l, delay, 36_000);   // ten minutes at 60 ticks a second
+    expect(l.state).toBe('desync');
+    expect(ran).toBe(MAX_VERIFY_LAG + 1);
+    expect(largest).toBeLessThanOrEqual(RESEND_WINDOW + RESEND_WINDOW / checksumEvery);
+  });
+  it('an honest peer, whose checkpoints come with its frames, never runs into the lag', () => {
+    const delay = 2, l = lockstep(0, delay, 30);
+    for (let t = 0; t < 3 * MAX_VERIFY_LAG; t++) {
+      l.pushLocal(t, frame(0)); l.pushRemote(input(t, 0));
+      if (t >= delay) l.executed(t - delay, () => 7);
+      for (const c of checkpoints(l)) l.pushRemote(c);
+    }
+    expect(l.state).toBe('running');
+    expect(l.verifiedThrough).toBe(3 * MAX_VERIFY_LAG - 31);
+  });
 });
 
 describe('framesThrough', () => {
@@ -333,6 +391,7 @@ describe('the input log (#830)', () => {
       l.pushLocal(t, frame(axisAt(t))); l.pushRemote(input(t, 0.5));
       expect(l.inputsFor(t)).not.toBeNull();
       l.executed(t, () => 1);
+      for (const c of checkpoints(l)) l.pushRemote(c);   // the peer agrees: no verification lag (#1862)
     }
     const frames = l.framesThrough(TICKS);
     expect(frames).toHaveLength(TICKS);
