@@ -52,7 +52,8 @@ export default defineConfig({
   define: productionConfig.define,
   resolve: productionConfig.resolve,
   plugins: [productionScaffold()],
-  server: { host: '127.0.0.1', port: Number(process.env.UI_LIBRARY_PORT ?? 57961), strictPort: true, hmr: false, open: process.env.UI_LIBRARY_TEST ? false : '/tools/ui-library/index.html' },
+  // Test sources stay fixed; watching the repo also walks slot worktrees and can exhaust inotify.
+  server: { host: '127.0.0.1', port: Number(process.env.UI_LIBRARY_PORT ?? 57961), strictPort: true, hmr: false, watch: process.env.UI_LIBRARY_TEST ? null : undefined, open: process.env.UI_LIBRARY_TEST ? false : '/tools/ui-library/index.html' },
   build: {
     target: 'es2022', outDir: 'tests/visual/__out__/ui-library/build',
     rollupOptions: { input: { catalog: resolve('tools/ui-library/index.html'), sounds: resolve('tools/ui-library/sounds.html'), frame: resolve('tools/ui-library/frame.html') } },

@@ -310,6 +310,7 @@ export const obligations: readonly Obligation[] = [
   tipCase('hover-in', 'hover'), tipCase('hover-out', 'closed'), tipCase('click', 'sticky'),
   tipCase('outside-click', 'outside-click'), tipCase('escape', 'escape'), tipCase('key-enter-space', 'keyboard-activate'),
   at(`${C}range-number.ts`, 'control:create:input@mountRangeNumber', 'range and number fields', ['volume', 'tilt', 'locale-en'], ['foundation-range-number']),
+  at(`${C}app-controls.ts`, 'control:button#offline-indicator', 'offline status help', ['offline', 'live', 'browser-offline', 'unreachable', 'local-only', 'no-profile', 'explanation'], ['offline-home', 'offline-match', 'offline-result']),
   at(`${C}app-controls.ts`, 'control:button#settings-button', 'icon button', ['default'], ['settings-default']),
 
   // --- Home (main-menu.ts) ---

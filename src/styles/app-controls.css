@@ -26,3 +26,14 @@ body:has(#settings-button:not([hidden])) #tilthud{top:max(68px,calc(env(safe-are
 }
 /* One X on the pause (#1204): the board's own X resumes, so the menu button (an X while the menu is open in a match) steps aside. */
 body:has(#menu:not(.hidden) #m-pause:not([hidden])) #app-controls #menubtn{display:none}
+
+/* Home: beside Settings, with room in the gold row. Match/result: the free top-left corner, clear of the centred score. */
+.offline-status{position:relative;display:block;pointer-events:auto}
+.offline-status:has(#offline-indicator[hidden]){display:none}
+body:has(#menu.hidden) .offline-status{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+body:has(#offline-indicator:not([hidden])) .home-top .gold-chip{margin-right:calc(2 * (var(--ctl-h) + 8px))}
+#offline-indicator{display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff4cc;color:var(--ink);box-shadow:0 4px 0 var(--ink);cursor:pointer}
+#offline-indicator[hidden]{display:none}
+#offline-indicator svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#app-controls .helppanel{pointer-events:auto;font:600 14px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+#offline-indicator:focus-visible,body:has(#menu.kb) #offline-indicator:focus{outline:3px solid var(--ink);outline-offset:4px}

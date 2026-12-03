@@ -166,11 +166,20 @@ export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html:
  * Vor den Wähl-Handlern des Chips registrieren: der Tooltip-Handler hält sie ab. Das Panel hängt beim ersten Öffnen hinter dem Chip
  * und sitzt direkt am Chip (über ihm, sonst darunter), mit Pfeil auf den Chip und innerhalb des Viewports.
  * Bis dahin liefert `aria-description` die Erklärung, damit Hilfstechnik sie ohne Öffnen kennt.
+ * A text getter plus refresh() keeps a language-dependent explanation current before and after the first opening.
  */
-export function mountChipTip(chip: HTMLElement, text: string): void {
-  const panel = makePanel(); panel.classList.add('chiptip'); panel.textContent = text;
-  chip.setAttribute('aria-description', text); chip.setAttribute('aria-expanded', 'false');
+export function mountChipTip(chip: HTMLElement, text: string | (() => string)): { refresh(): void } {
+  const panel = makePanel(); panel.classList.add('chiptip');
+  let shownText: string | null = null;
+  const refresh = () => {
+    const value = typeof text === 'string' ? text : text();
+    if (shownText === value) return;
+    shownText = value; panel.textContent = value;
+    if (!panel.isConnected) chip.setAttribute('aria-description', value);
+  };
+  refresh(); chip.setAttribute('aria-expanded', 'false');
   const attach = () => {
+    refresh();
     if (panel.isConnected || !chip.parentElement) return;
     chip.parentElement.classList.add('tiphost'); chip.after(panel);
     chip.removeAttribute('aria-description'); chip.setAttribute('aria-describedby', panel.id);
@@ -196,4 +205,5 @@ export function mountChipTip(chip: HTMLElement, text: string): void {
     panel.style.setProperty('--ax', `${Math.max(14, Math.min(panel.getBoundingClientRect().width - 14, c.left + c.width / 2 - (r.left + dx)))}px`);
   };
   bindTip(chip, panel, n => chip.contains(n) || panel.contains(n), false, attach, place);
+  return { refresh };
 }

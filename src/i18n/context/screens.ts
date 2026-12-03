@@ -50,6 +50,8 @@ export const ctxScreens = {
   'screens.menu.goldPending': 'Small note after the gold amount on the main menu: gold from finished matches that the server has not booked yet (the device was offline). {n} is a whole number; keep "+{n}". Keep under 16 characters.',
   'screens.menu.resultNotBooked': 'Toast: a finished match result was refused or expired and earned nothing. One short sentence, no end punctuation, keep under 40 characters.',
   'screens.menu.offlineNoReward': 'Toast on starting a match: the device is offline, so the match is not verified and earns no gold or XP. One short sentence, no end punctuation, keep under 50 characters.',
+  'screens.menu.offlineLabel': 'Accessible name of the persistent disconnected Wi-Fi icon in the toolbar. One short status label.',
+  'screens.menu.offlineExplanation': 'Short tooltip for the offline toolbar icon: matches earn no reward while offline. Applies to every match, not only the current match.',
   'screens.common.color': 'Label of a colour picker (player colour in the profile editor). Single noun, max ~14 characters.',
   'screens.common.input': 'Label of the input device picker (keyboard, gamepad, mouse, touch, tilt) of a player slot. Single noun, max ~14 characters.',
   'screens.common.country': 'Label of the country picker in the profile editor. Single noun, max ~14 characters.',

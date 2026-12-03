@@ -32,6 +32,8 @@ export const frScreens = {
   "screens.menu.goldPending": "+{n} en attente",
   "screens.menu.resultNotBooked": "Un résultat n'a pas pu être enregistré",
   "screens.menu.offlineNoReward": "Hors ligne : ce match ne donne aucune récompense",
+  "screens.menu.offlineLabel": "Hors ligne",
+  "screens.menu.offlineExplanation": "Hors ligne : les matchs ne donnent aucune récompense",
   "screens.common.color": "Couleur",
   "screens.common.input": "Commandes",
   "screens.common.country": "Pays",

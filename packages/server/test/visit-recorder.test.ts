@@ -17,6 +17,21 @@ describe('948 visit recorder', () => {
     expect(r.observe({ visit: id(2), first: { path: 'no-slash' } })).toBe(false);
     return r.close();
   });
+  it('ignores unknown heartbeats and events without queue slots or store writes', async () => {
+    const { store, batches, base } = spyStore();
+    const r = createVisitRecorder(store, () => T0, { queueLimit: 2, flushEveryMs: 1e9, rollUpEveryMs: 1e9 });
+    try {
+      expect(r.observe({ visit: id(1) })).toBe(false);
+      expect(r.observe({ visit: id(2), events: [{ seq: 1, kind: 'registered' }] })).toBe(false);
+      await r.flush();
+      expect(batches).toEqual([]);
+      expect(r.observe({ visit: id(3), first: { path: '/' } })).toBe(true);
+      await r.flush();
+      expect(r.observe({ visit: id(3), events: [{ seq: 1, kind: 'registered' }] })).toBe(true);
+      await r.flush();
+      expect(base.dump()).toMatchObject({ visits: [{ id: id(3) }], events: [{ visitId: id(3), seq: 1 }] });
+    } finally { await r.close(); }
+  });
   it('writes the queue on flush and clears it, so the next flush has nothing to write', async () => {
     const { store, batches, base } = spyStore(), r = createVisitRecorder(store, () => T0, { flushEveryMs: 1e9, rollUpEveryMs: 1e9 });
     r.observe({ visit: id(1), first: { path: '/' } });

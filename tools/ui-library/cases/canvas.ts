@@ -40,7 +40,7 @@ const BACKDROP_FX = { gimmicks: false, clouds: false, sun: true, sea: true, shad
  * A settled production match on #c: drawFrame() with drawHUD() (score 8:6, best of 3, sets 1:1), the in-match toolbar and the
  * accessible score mirror. Shared by canvas-hud and the overlays that keep clear of the score (online-quick-bar, #1719).
  */
-export async function mountMatchBackdrop(fixture: FixtureContext): Promise<{ toolbar: { bounds(): { x: number; y: number; right: number; bottom: number } | undefined }; sets: number }> {
+export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import('../../../src/ui/context').UiContext): Promise<{ toolbar: ReturnType<typeof import('../../../src/ui/components/app-controls').mountAppControls>; sets: number }> {
   const [{ drawFrame }, { createSandTexture }, { createHud }, { newMatchState }, { seededRng },
     { resize, view }, { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { mountMatchStatus },
     { mountAppControls }, { settingsFixture }] = await Promise.all([
@@ -49,7 +49,7 @@ export async function mountMatchBackdrop(fixture: FixtureContext): Promise<{ too
     import('../../../src/render/skins/registry'), import('../../../src/render/ball-styles'),
     import('../../../src/ui/components/match-status'), import('../../../src/ui/components/app-controls'), import('../fixtures'),
   ]);
-  const { ctx } = settingsFixture(fixture, 'default');
+  const ctx = ports ?? settingsFixture(fixture, 'default').ctx;
   // Same compact menu control as a running match.
   document.getElementById('menubtn')!.classList.add('in-match');
   const toolbar = mountAppControls(document.body, ctx); toolbar.update({ visible: true });

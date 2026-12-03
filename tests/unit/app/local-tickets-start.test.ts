@@ -15,7 +15,7 @@ const DECLARED = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: '
 const BOT: LocalTicketRequest = { mode: 'bot', rules: { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, level: 2, initialFrame: 777, profiles: ['p0', null] };
 const TOUR: LocalTicketRequest = { ...BOT, mode: 'tournament', rules: { ...BOT.rules, mode: 'tournament' }, profiles: ['p0', 'p1'], bracketId: 'br-1' };
 const ticketFor = (req: LocalTicketRequest, id = 't1'): MatchTicket => ({ id, side: 0, mode: req.mode, seed: 424242, initialFrame: req.initialFrame, version: CANONICAL_VERSION, expiresAt: 1,
-  declared: DECLARED, rules: { mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level: req.level, custom: { ...req.rules.custom } } } as MatchTicket);
+  declared: DECLARED, rules: { mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level: req.level, custom: { ...req.rules.custom }, ...(req.personality ? { personality: req.personality } : {}) } } as MatchTicket);
 const snap = (over: Partial<StartSnapshot> = {}): StartSnapshot => ({ ticketing: true, req: BOT, live: true, ...over });
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
 
@@ -178,6 +178,47 @@ describe('a match start and its ticket, from a session snapshot (#1540)', () => 
     await r.answer(TOUR, 'fresh');
     expect(r.tickets.startAfterWait(snap({ req: TOUR }))).toMatchObject({ ticket: { id: 'fresh' } });
     expect(r.asked).toHaveLength(2);
+  });
+
+  it('a live bot start whose next draw differs asks for its own ticket, starts paid on it, then asks for the next one (#1920)', async () => {
+    const r = rig();
+    const now: LocalTicketRequest = { ...BOT, personality: ['classic', 'lobber'] }, next: LocalTicketRequest = { ...BOT, personality: ['classic', 'smasher'] };
+    const a = r.tickets.start(snap({ req: now, next }));
+    expect(a.kind).toBe('wait');
+    expect(r.asked, 'the ticket of this start').toHaveLength(1);
+    expect(r.asked[0]).toMatchObject({ personality: ['classic', 'lobber'] });
+    await r.answer(now);
+    expect(await settled((a as { until: Promise<void> }).until)).toBe(true);
+    expect(r.tickets.startAfterWait(snap({ req: now, next }))).toMatchObject({ kind: 'now', ticket: { id: 't1' }, unpaid: false });
+    expect(r.asked, 'then the spare for the next match').toHaveLength(2);
+    expect(r.asked[1]).toMatchObject({ personality: ['classic', 'smasher'] });
+  });
+
+  it('custom rules with a Classic next draw (a ticket without personality) still start paid on this start\'s ticket (#1920)', async () => {
+    const r = rig();
+    const rules = { ...BOT.rules, turbo: true, custom: { ...CUSTOM_DEFAULT, on: true, gravity: 1.4, jump: 1.2 } };
+    const now: LocalTicketRequest = { ...BOT, rules, personality: ['classic', 'lobber'] }, next: LocalTicketRequest = { ...BOT, rules };
+    const a = r.tickets.start(snap({ req: now, next }));
+    expect(a.kind).toBe('wait');
+    expect(r.asked[0]).toMatchObject({ personality: ['classic', 'lobber'] });
+    await r.answer(now);
+    expect(r.tickets.startAfterWait(snap({ req: now, next }))).toMatchObject({ ticket: { id: 't1' }, unpaid: false });
+    expect(r.asked).toHaveLength(2);
+    expect(r.asked[1], 'the Classic spare sends no personality').not.toHaveProperty('personality');
+  });
+
+  it('a live start waits out a request in flight for the next match, then asks for its own ticket (#1920)', async () => {
+    const r = rig();
+    const now: LocalTicketRequest = { ...BOT, personality: ['classic', 'lobber'] }, next: LocalTicketRequest = { ...BOT, personality: ['classic', 'smasher'] };
+    r.tickets.prime(next);   // a spare for another draw still in flight
+    const a = r.tickets.start(snap({ req: now, next }));
+    expect(a.kind).toBe('wait');
+    await r.answer(next, 'other');
+    expect(r.asked, 'its own ticket, asked when the other one is in').toHaveLength(2);
+    expect(r.asked[1]).toMatchObject({ personality: ['classic', 'lobber'] });
+    await r.answer(now, 'own');
+    expect(await settled((a as { until: Promise<void> }).until)).toBe(true);
+    expect(r.tickets.startAfterWait(snap({ req: now, next }))).toMatchObject({ ticket: { id: 'own' }, unpaid: false });
   });
 
 });

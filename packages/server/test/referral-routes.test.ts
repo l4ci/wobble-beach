@@ -108,6 +108,23 @@ describe('1703 PUT /v4/referral/pending', () => {
 });
 
 describe('1703 GET /v4/account/referrals and POST .../seen', () => {
+  it.each(['read', 'seen'] as const)('refuses %s with a device linked to another account, without marking paid referrals seen', async route => {
+    const f = await fixture(), a = await f.inviter(), b = await f.login('other@example.com', 'other-device');
+    expect((await f.pending('other-device', { code: a.code })).statusCode).toBe(204);
+    await f.link(b);
+    f.advance(1000);
+    for (let i = 0; i < GAMES; i++) f.play(b);
+    expect((await f.read(a.headers)).json().unseen).toBe(1);
+
+    const refused = await f[route]({ ...a.headers, authorization: b.headers.authorization! });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toEqual({ error: 'account-linked' });
+    expect(refused.headers['cache-control']).toBe('no-store');
+    expect((await f.read(a.headers)).json().unseen).toBe(1);
+    expect((await f.read(b.headers)).statusCode).toBe(200);
+    expect((await f.seen(b.headers)).statusCode).toBe(204);
+  });
+
   it('returns the code, the invite link and an empty list for a new inviter', async () => {
     const f = await fixture(), a = await f.inviter();
     const r = await f.read(a.headers);
