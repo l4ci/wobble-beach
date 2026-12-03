@@ -56,7 +56,9 @@ export function mountAppControls(root: HTMLElement, ctx: { actions: Pick<UiActio
     if (offline) {
       offlineTip?.refresh();
       const profile = ctx.session?.profile, mode = profile ? ctx.economy?.mode?.(profile.id) ?? 'local' : 'local';
-      const visible = mode !== 'local' && (mode === 'offline' || (ctx.query?.online.reach ?? 'ok') !== 'ok');
+      // `offline` mode also covers the first economy read still pending (#1347 T9); only a network failure means unreachable (#1908).
+      const unreachable = ctx.economy?.offline ? ctx.economy.offline() : mode === 'offline';
+      const visible = mode !== 'local' && (unreachable || (ctx.query?.online.reach ?? 'ok') !== 'ok');
       if (offline.hidden === visible) {
         if (!visible && offline.getAttribute('aria-expanded') === 'true') dismissHelpTip();
         offline.hidden = !visible; dirtyBounds = true;

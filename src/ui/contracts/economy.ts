@@ -7,6 +7,11 @@ export interface EconomyPorts {
   shown(profileId: string): { gold: number; xp: number; pending: number } | null;
   /** Who owns the numbers of the profile: `offline` means the server owns them and cannot be reached (#1346 slice 4). Absent: `local`. */
   mode?(profileId: string): 'local' | 'live' | 'offline';
+  /**
+   * No connection to the server: the browser says so, or the last economy request ended in a network error. Unlike an `offline`
+   * mode it stays false while the first economy read of a signed-in account is merely pending. Absent: an `offline` mode counts.
+   */
+  offline?(): boolean;
   /** A shop or claim command of the profile is on its way. */
   busy?(profileId: string): boolean;
 }
