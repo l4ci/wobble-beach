@@ -1,5 +1,5 @@
 import { parseClientMsg, weeklyEventAt, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { SIGNAL_MAX_BUFFERED_BYTES, SIGNAL_SOCKET_HIGH_WATER_RATIO, SIGNAL_SOCKET_PRESSURE_PER_IP, type Limits, type TurnConfig } from '../config';
 import { clientKey } from '../client-ip';
 import { CLIENT_BUILD_ID } from '../client-build';
@@ -19,9 +19,12 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
   interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
   const sockets = new Map<Member, Live>();
-  /** Open sockets per client address (see `signalSocketsPerIp`). */
+  /** Accepted sockets and pending upgrades per client address (see `signalSocketsPerIp`). */
   const open = new Map<string, number>();
   let openTotal = 0;
+  const reservations = new WeakMap<FastifyRequest, () => void>();
+  // HTTP refusal after reservation (including later hooks) must return the address slot.
+  app.addHook('onResponse', async req => { reservations.get(req)?.(); reservations.delete(req); });
   let turnRefusal: 'address' | 'global' | undefined;
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
   const rooms = createRooms({ turn, onTurnRefused: (reason, count) => { turnRefusal = reason; console.info(JSON.stringify({ event: 'turn-refused', reason, count })); }, now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: (ms, reason = 'expired') => { for (const m of ms) { waitingRanked.delete(m); m.send({ t: 'error', code: reason }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
@@ -91,12 +94,28 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       const perAddress = openTotal >= limits.signalSocketsTotal * SIGNAL_SOCKET_HIGH_WATER_RATIO
         ? Math.min(limits.signalSocketsPerIp, SIGNAL_SOCKET_PRESSURE_PER_IP) : limits.signalSocketsPerIp;
       if (openTotal >= limits.signalSocketsTotal || (open.get(clientKey(req.ip)) ?? 0) >= perAddress) return reply.code(429).send({ error: 'too-many-connections' });
+      if (!req.ws || req.method !== 'GET') return;
+      const ipKey = clientKey(req.ip), transport = req.raw.socket;
+      // No await between checking the address count and reserving its slot.
+      open.set(ipKey, (open.get(ipKey) ?? 0) + 1);
+      let held = true;
+      const release = () => {
+        if (!held) return;
+        held = false;
+        transport?.removeListener('close', release);
+        const left = (open.get(ipKey) ?? 1) - 1;
+        if (left > 0) open.set(ipKey, left); else open.delete(ipKey);
+      };
+      reservations.set(req, release);
+      // Also covers malformed handshakes and a client disconnecting before upgrade.
+      transport?.once('close', release);
     },
     config: { rateLimit: { max: limits.signalConnectsPerMinutePerIp, timeWindow: '1 minute', keyGenerator: req => `signal:${clientKey(req.ip)}` } },
   }, (socket, req) => {
     const id = `c${nextConnection++}`;
     const ipKey = clientKey(req.ip);
-    open.set(ipKey, (open.get(ipKey) ?? 0) + 1);
+    const release = reservations.get(req)!;
+    reservations.delete(req);
     openTotal++;
     const member: Member = { address: ipKey, send: msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES) };
     const live: Live = { socket, alive: true, lastMessage: clock.now() };
@@ -175,8 +194,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       // The socket went without a `leave`: the seat waits for its player, who may be on a new connection.
       waitingRanked.delete(member); rooms.leave(member, true); sockets.delete(member); perConnection.release(id);
       openTotal--;
-      const left = (open.get(ipKey) ?? 1) - 1;
-      if (left > 0) open.set(ipKey, left); else open.delete(ipKey);
+      release();
     });
   });
   return rooms;
