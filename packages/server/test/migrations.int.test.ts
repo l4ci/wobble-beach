@@ -1135,10 +1135,10 @@ describe('migration 045 (career ladder, #1725)', () => {
   });
 });
 
-describe('migration 046 (anonymous device activity)', () => {
+describe('migration 047 (anonymous device activity)', () => {
   it('gives existing guest saves a full grace period without changing their creation time or data', async () => {
     const files = await realFiles(), pool = await schemas.fresh();
-    await migrate(pool, await dirWith(files.filter(f => f < '046')));
+    await migrate(pool, await dirWith(files.filter(f => f < '047')));
     const device = await one(pool, "INSERT INTO devices(secret_hash,created_at) VALUES('old-guest',now()-interval '365 days') RETURNING id,created_at");
     await pool.query("INSERT INTO docs(device_id,key,body,updated_at) VALUES($1,'streak:1',NULL,1)", [device.id]);
     const before = Date.now();

@@ -29,6 +29,31 @@ describe('device registration capacity protection', () => {
     } finally { await app.close(); }
   });
 
+  it('keeps new networks registering when the network registry is full, with address and device caps intact', async () => {
+    let n = 0;
+    const app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => `secret-${++n}`,
+      limits: loadLimits({ MAX_DEVICES: '11010' }) });
+    const register = (remoteAddress: string) => app.inject({ method: 'POST', url: '/devices', remoteAddress });
+    try {
+      // Fill the registry with one registration in each of 10,000 distinct /24s.
+      for (let i = 0; i < 10_000; i++) {
+        expect((await register(`10.${Math.floor(i / 256)}.${i % 256}.1`)).statusCode).toBe(201);
+      }
+      // A new prefix still gets its existing ten-per-address allowance.
+      for (let i = 0; i < 10; i++) expect((await register('192.0.2.1')).statusCode).toBe(201);
+      expect((await register('192.0.2.1')).statusCode).toBe(429);
+      // Tracked prefixes retain their aggregate limit even with no room for new keys.
+      for (let i = 1; i < 1000; i++) {
+        expect((await register(`10.0.0.${Math.floor(i / 10) + 1}`)).statusCode).toBe(201);
+      }
+      const trackedDenied = await register('10.0.0.101');
+      expect(trackedDenied.statusCode).toBe(429);
+      expect(trackedDenied.headers['retry-after']).toBe('86400');
+      expect((await register('198.51.100.1')).statusCode).toBe(201);
+      expect((await register('203.0.113.1')).statusCode).toBe(507);
+    } finally { await app.close(); }
+  });
+
   it('warns once when registration crosses the high-water mark, without logging credentials or addresses', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let n = 0;
