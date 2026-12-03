@@ -80,6 +80,7 @@ const pauseOverview: LibraryCase = {
     { state: '2p', selector: '#p-overview .pause-participants', text: 'Bo', absent: '.pause-bot', act: overview({ participants: [human('Ada', '#ff7a1a'), human('Bo', '#2f8cff')], mode: '2p' }) },
     { state: 'bots', selector: '#p-overview .pause-participants > :nth-child(3) .pause-bot', act: overview({ participants: [bot(0), bot(2)], mode: 'bots' }) },
     { state: 'online', selector: '#p-overview .pause-participants', text: 'Ada', absent: '.pause-bot', act: overview({ participants: [human('Ada', '#ff7a1a'), human('Bo', '#2f8cff')], mode: 'online' }) },
+    { state: 'untrusted-color', selector: '#p-overview .pause-participant:first-child strong[style="--participant-color:#ff7a1a"]', absent: '#p-overview [style*="display"]', act: overview({ participants: [human('Ada', '#ff7a1a;display:none'), human('Bo', '#2f8cff')], mode: 'online' }) },
     { state: 'custom-rules', selector: '#p-overview .pause-rules > div:nth-child(3) dt', text: key('menu.setup.points'), also: '#p-overview .inline-icon svg[aria-hidden="true"]', act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], custom: true, speedFactor: 1.5 }) },
     { state: 'bo1', selector: rule(1), text: key('menu.setup.oneSet'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 1 }) },
     { state: 'bo3', selector: rule(1), text: key('menu.setup.bo3'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 3 }) },

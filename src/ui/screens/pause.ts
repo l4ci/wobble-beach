@@ -6,6 +6,7 @@ import type { GameMode } from '../../config/rules';
 import type { ScreenDef } from '../router';
 import { $, esc } from '../dom';
 import { botDifficultyName } from '../../profile/bot-label';
+import { paletteFor } from '../../data/colors';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { changedRuleRows, customSpeedKey } from '../components/custom-rule-rows';
@@ -37,7 +38,7 @@ export function pauseMainLabel(phase: string, mode: GameMode): string {
 export const PAUSE_DEF: ScreenDef = { id: 'm-pause', group: 'menu', primary: 'p-resume' };
 
 export function overviewHtml(view: MatchOverview): string {
-  const names = view.participants.map(p => `<div class="pause-participant"><strong style="--participant-color:${esc(p.color)}">${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);
+  const names = view.participants.map(p => `<div class="pause-participant"><strong style="--participant-color:${paletteFor(p.color).base}">${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);
   const sets = view.maxSets === 1 ? t('menu.setup.oneSet') : view.maxSets === 3 ? t('menu.setup.bo3') : view.maxSets === 5 ? t('menu.setup.bo5') : t('online.rule.bestOf', { n: view.maxSets });
   const speedKey = (view.customRules ? customSpeedKey(view.speedFactor) : null) ?? (view.speedFactor === 1 ? 'menu.setup.speed.1' : 'menu.setup.speed.2');
   const { label: speed, icon: speedIcon } = ruleLabel(speedKey);

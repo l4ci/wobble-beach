@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { TOUCHES_UNLIMITED } from '../../../src/config/constants';
+import { COLORS } from '../../../src/data/colors';
 import { setLang } from '../../../src/i18n';
 import { overviewHtml, mountPause } from '../../../src/ui/screens/pause';
 import type { UiContext } from '../../../src/ui/context';
@@ -77,6 +78,16 @@ it('replaces setup with a read-only semantic overview', () => {
   expect(html).toContain('1.25×');
   expect(html).toContain('Schwer');
   expect(html).not.toMatch(/<(input|select|button|a)\b/);
+});
+it('1864 keeps palette fills and uses the default palette for untrusted CSS at the color sink', () => {
+  const { ctx } = fixture();
+  const view = ctx.query.matchOverview;
+  const withColor = (color: string) => overviewHtml({ ...view, participants: [{ ...view.participants[0], color }, view.participants[1]] });
+  for (const [fill] of Object.values(COLORS)) expect(withColor(fill)).toContain(`style="--participant-color:${fill}"`);
+  for (const color of ['#ff7a1a;display:none', 'url(https://example.test/)', '__proto__', 'red', '']) {
+    expect(withColor(color)).toContain('style="--participant-color:#ff7a1a"');
+  }
+  expect(withColor('#ff7a1a;display:none')).not.toContain('display:none');
 });
 it.each(['2p', 'bot', 'tournament', 'online'])('%s uses semantic resume/leave actions without hidden setup buttons', mode => {
   const f = fixture(mode);
