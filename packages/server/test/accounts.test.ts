@@ -375,7 +375,8 @@ describe('auth budgets under unauthenticated traffic (#812)',()=>{
   it('configures address capacity separately and rejects invalid capacities (#1858)',()=>{
     expect(loadAuthPolicy({}).mailAddressBucketCapacity).toBe(10000);
     expect(loadAuthPolicy({AUTH_BUCKET_CAPACITY:'7',AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:'6'})).toMatchObject({bucketCapacity:7,mailAddressBucketCapacity:6});
-    expect(loadAuthPolicy({AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:''}).mailAddressBucketCapacity).toBe(10000);
+    expect(loadAuthPolicy({AUTH_BUCKET_CAPACITY:'7'}).mailAddressBucketCapacity).toBe(10000);
+    expect(loadAuthPolicy({AUTH_BUCKET_CAPACITY:'7',AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:''}).mailAddressBucketCapacity).toBe(10000);
     for(const value of ['0','-1','1.5','1000001','NaN'])expect(()=>loadAuthPolicy({AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:value})).toThrow(/AUTH_MAIL_ADDRESS_BUCKET_CAPACITY/);
   });
   it('does not charge IP or global mail budgets when the address registry refuses mail (#1858)',async()=>{
