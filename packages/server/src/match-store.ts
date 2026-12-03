@@ -11,7 +11,7 @@ import type { QuestCreditor } from './quest-ledger';
 import { ticketClosing } from './ticket-closing';
 import { isConnectionFault } from './pg-ledger';
 import {
-  DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
+  DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, allowedTicks, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
   type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
 } from './match-endings';
 
@@ -131,12 +131,14 @@ export interface CommitInput {
   length: number;
   /** The request's own id: its receipt marker is written with it and cleared only by it. */
   receipt?: string;
+  /** Local log arrival, before any database or verifier wait; online logs use their locked receipt marker. */
+  arrivedAt?: number;
   /** Read once the row lock is held; its time replaces `now` (an answer such as `expired` stays final for a request that waited). */
   clock?: () => number;
   endings: EndingLimits;
 }
 export type CommitResult =
-  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'digest' }
+  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'digest' | 'receipt-lost' }
   | { kind: 'void'; reason: MatchVoidReason }
   | { kind: 'verify'; ticket: StoredTicket }
   | { kind: 'verdict'; verdict: MatchVerdict };
@@ -362,11 +364,22 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
   };
   if (t.status === 'open' && !own && t.expiresAt <= now && !hasEvidence(t)) return contact({ kind: 'expired' });
   if (!digest) {
+    if (!own) {
+      const allowed = allowedTicks(t, online ? mine?.at ?? now : input.arrivedAt ?? now, lim);
+      if (input.length > allowed) {
+        const result = verdict({ status: 'rejected', reason: 'too-fast' });
+        if (online) return contact(result, { received: withSeat(t.received, seat, markers.filter(m => m.id !== receipt)) });
+        // No digest was expanded: the closed ticket answers later submits as used.
+        return { act: 'write', patch: { seat, status: 'rejected', reason: 'too-fast', detail: { length: input.length, allowed }, closedAt: now, dueAt: null }, result };
+      }
+    }
     if (own || !online || mine) return contact({ kind: 'digest' });
     // A new log: its own marker, never refreshed, kept beside the markers of other requests of this seat.
     return contact({ kind: 'digest' }, { received: withSeat(t.received, seat, [...markers, { id: receipt, at: now, length: input.length }].slice(-MARKERS_PER_SEAT)) });
   }
   if (own) return contact(own.equals(digest) ? verdict(storedVerdict(t)) : { kind: 'used' });
+  // A concurrent submit can evict this marker while we wait or verify. Never replace its time with a later one.
+  if (online && input.receipt !== undefined && !mine) return contact({ kind: 'receipt-lost' });
   // Leaving verification: this request's marker goes, the presence stays, other requests' markers stay.
   const done: TicketPatch = online ? { seat, seen: seenAt(t.seen, seat, now), received: withSeat(t.received, seat, markers.filter(m => m.id !== receipt)) } : { seat };
   const at = mine?.at ?? now;

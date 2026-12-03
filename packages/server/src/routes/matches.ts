@@ -241,24 +241,30 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
     //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
     const receipt = randomBytes(8).toString('hex');
-    let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null, length, endings, receipt, clock: now });
+    let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null, length, endings, receipt, arrivedAt, clock: now });
     if (res.kind === 'digest') {
       // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
-      //    inside the bounded verifier, on one budget.
+      //    inside the bounded verifier, sharing one compute budget. Database calls never hold a slot.
       try {
-        res = await verifier.run(async slot => {
-          const digest = await digestOf(id, length, inputFrames(body, length), slot.check);
-          const step = await store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: null, length, endings, receipt, clock: now });
-          if (step.kind !== 'verify') return step;
+        const budget = { spentMs: 0 };
+        const digest = await verifier.run(slot => digestOf(id, length, inputFrames(body, length), slot.check), budget);
+        const step = await store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: null, length, endings, receipt, clock: now });
+        if (step.kind !== 'verify') res = step;
+        else {
           const t = step.ticket;
           const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
-          // Online: also keep the checksum trail, the digest chain and the score events, the facts later decisions read.
-          const outcome = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
-          const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
-          // 4. One transaction re-checks the state under the row lock and writes. An online log counts from its receipt marker.
-          const at = now(), seat = t.accountId === proof.accountId ? 0 : 1, received = t.received[seat].find(m => m.id === receipt)?.at ?? at;
-          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, receipt, clock: now, outcome: judge(t, outcome, length, checksum, chain ? received : arrivedAt, endings, chain) });
-        });
+          const seat = t.accountId === proof.accountId ? 0 : 1;
+          const received = t.mode === 'online' ? t.received[seat].find(m => m.id === receipt)?.at : arrivedAt;
+          if (received === undefined) throw new VerifierTimeoutError();
+          const outcome = await verifier.run(async slot => {
+            // Online: also keep the checksum trail, the digest chain and the score events, the facts later decisions read.
+            const simulated = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
+            const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
+            return judge(t, simulated, length, checksum, received, endings, chain);
+          }, budget);
+          // 4. Outside the slot, re-check under the row lock (including receipt eviction) and write.
+          res = await store.commit(proof, device, id, { digest, now: now(), serverVersion, length, endings, receipt, clock: now, outcome });
+        }
       } catch (e) {
         // The ticket stays open: an infrastructure limit is retryable.
         if (e instanceof VerifierBusyError) return reply.code(503).header('Retry-After', '5').send({ error: 'verifier-busy' });
@@ -279,6 +285,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
       case 'unjoined': return reply.code(409).send({ error: 'ticket-unjoined' });
       case 'used': return reply.code(409).send({ error: 'ticket-used' });
       case 'expired': return reply.code(410).send({ error: 'ticket-expired' });
+      case 'receipt-lost': return reply.code(503).header('Retry-After', '30').send({ error: 'verifier-timeout' });
       // No penalty: the deploy changed the canonical version (this server cannot verify the old one; start a new ticket), or an
       // agreed idle log had no winner (slice 3).
       case 'void': return reply.code(409).send({ error: 'ticket-void', reason: res.reason });
