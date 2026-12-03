@@ -1,7 +1,7 @@
 import { createFxState } from '../../../src/fx/state';
 import { expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
-import { linkView } from '../../../src/app/link-status';
+import { linkView } from '../../../src/app/online-link';
 import { seededRng } from '../../../src/sim/rng';
 import type { NetStats } from '../../../src/net/diagnostics';
 

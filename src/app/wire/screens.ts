@@ -1,7 +1,7 @@
 import { createMenuBrand } from '../../ui/components/menu-brand';
 import { mountMatchStatus } from '../../ui/components/match-status';
 import { mountLinkStatus } from '../../ui/components/link-status';
-import { linkView } from '../link-status';
+import { linkView } from '../online-link';
 import { mountAppControls } from '../../ui/components/app-controls';
 import { matchStatusView } from '../match-status';
 import { mountMainMenu } from '../../ui/screens/main-menu';
