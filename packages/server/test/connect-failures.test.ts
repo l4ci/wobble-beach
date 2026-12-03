@@ -74,6 +74,22 @@ describe('anonymous connect-failure reports', () => {
     } finally { await a.close(); }
   });
 
+  it('accepts an injected client allowance while retaining the global diagnostic cap', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const deps = { store: memoryStore(), hashSecret: (s: string) => s, newSecret: () => 'secret',
+      connectFailures: { perMinutePerIp: 4 } };
+    const a = await buildApp(deps);
+    const send = (remoteAddress: string) => a.inject({ method: 'POST', url: '/connect-failures', payload: report, remoteAddress });
+    try {
+      for (let i = 0; i < 4; i++) expect((await send('192.0.2.1')).statusCode).toBe(204);
+      // Rejected repeats must still leave the other clients' share of the global budget intact.
+      for (let i = 0; i < 3; i++) expect((await send('192.0.2.1')).statusCode).toBe(429);
+      for (let i = 0; i < 4; i++) expect((await send('192.0.2.2')).statusCode).toBe(204);
+      for (let i = 0; i < 2; i++) expect((await send('192.0.2.3')).statusCode).toBe(204);
+      expect((await send('192.0.2.4')).statusCode).toBe(429);
+    } finally { await a.close(); }
+  });
+
   it('accepts a 1024-byte JSON body and rejects one byte more', async () => {
     const log = vi.spyOn(console, 'info').mockImplementation(() => {});
     const a = await makeApp();

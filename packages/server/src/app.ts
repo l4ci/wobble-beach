@@ -51,6 +51,8 @@ export interface AppDeps {
   hashSecret(secret: string): string;
   newSecret(): string;
   limits?: Limits;
+  /** Diagnostic client allowance for multi-peer harnesses; absent: 2 reports/minute. The global cap stays 10/minute. */
+  connectFailures?: { perMinutePerIp: number };
   turn?: TurnConfig;
   /** The ranked board's activity window (#1699). Absent: the defaults. */
   leaderboard?: LeaderboardConfig;
@@ -144,7 +146,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
   healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.matches?.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
   iceRoutes(app);
-  const failureClientBudget = app.createRateLimit({ max: 2, timeWindow: '1 minute', keyGenerator: req => `connect-failures:${clientKey(req.ip)}` });
+  const failureClientBudget = app.createRateLimit({ max: deps.connectFailures?.perMinutePerIp ?? 2, timeWindow: '1 minute', keyGenerator: req => `connect-failures:${clientKey(req.ip)}` });
   const failureGlobalBudget = app.createRateLimit({ max: 10, timeWindow: '1 minute', keyGenerator: () => 'connect-failures' });
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,
