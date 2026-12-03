@@ -232,9 +232,12 @@ describe('checksum messages (AC-5)', () => {
   it('checksumEvery 30: one per 30 ticks, each equal to the Node replay of that tick', () => {
     const channel = handChannel();
     const p = peer(0, channel, { delay: 0 });
+    let echoed = 0;
     for (let t = 0; t < TICKS; t++) {
       channel.deliver({ t: 'input', tick: t, frame: LOG.frames[t]![1] });
       expect(p.runner.tick()).toBe(true);
+      for (const m of channel.sent.slice(echoed)) if (m.t === 'checksum') channel.deliver(m);   // the peer agrees: no verification lag (#1862)
+      echoed = channel.sent.length;
     }
     const sums = channel.sent.filter(m => m.t === 'checksum');
     expect(sums.map(m => m.tick)).toEqual(Array.from({ length: 33 }, (_, i) => 29 + i * 30));
