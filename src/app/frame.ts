@@ -250,7 +250,7 @@ export function createFrame(d: FrameDeps) {
       stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyView();
       interp.beginTick(shownSource(), corrections());
       stepGame();
-      interp.endTick(corrections());
+      interp.endTick(shownSource(), corrections());
       const shown = shownSource();
       trailIntensity = smoothTrail(trailIntensity, trailTarget(Math.hypot(shown.ball.vx, shown.ball.vy), fx.particles && shown.phase === 'play' && shown.trail.length > 2));
       d.reactionUi?.update();

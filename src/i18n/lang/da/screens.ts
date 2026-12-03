@@ -32,6 +32,8 @@ export const daScreens = {
   'screens.menu.goldPending': "+{n} afventer",
   'screens.menu.resultNotBooked': "Et resultat kunne ikke bogføres",
   'screens.menu.offlineNoReward': 'Offline: Denne kamp giver ingen belønning',
+  "screens.menu.offlineLabel": "Offline",
+  "screens.menu.offlineExplanation": "Offline: kampe giver ingen belønning",
   'screens.common.color': "Farve",
   'screens.common.input': "Styring",
   'screens.common.country': "Land",
