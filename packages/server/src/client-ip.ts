@@ -31,6 +31,14 @@ export function clientKey(ip: string | undefined): string {
   return `${g.slice(0, 4).map(x => x.toString(16)).join(':')}::/64`;
 }
 
+/** Aggregate registration key: IPv4 /24 (including mapped IPv4), otherwise IPv6 /48. */
+export function registrationNetworkKey(ip: string | undefined): string {
+  const key = clientKey(ip);
+  if (isIPv4(key)) return `${key.split('.').slice(0, 3).join('.')}.0/24`;
+  const groups = ipv6Groups(ip ?? '');
+  return groups ? `${groups.slice(0, 3).map(x => x.toString(16)).join(':')}::/48` : key;
+}
+
 /**
  * Reads TRUST_PROXY: a comma-separated list of proxy addresses, CIDRs or the names `loopback`, `linklocal` and
  * `uniquelocal`. Fastify then takes the nearest X-Forwarded-For entry that is not one of them, so a header the

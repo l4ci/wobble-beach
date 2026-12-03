@@ -62,10 +62,11 @@ export interface DocStore {
   referrals: ReferralStore;
   accounts: AccountSaveStore;
   deletions: AccountDeletionStore;
-  /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */
-  createDevice(secretHash: string, maxDevices?: number): Promise<string>;
-  /** Deletes devices created at or before `createdBefore` (epoch ms) that have no account and never stored a document; returns how many. Devices with data or an account are never touched. */
-  expireUnusedDevices(createdBefore: number): Promise<number>;
+  /** `maxDevices`: refuse (QuotaError) when this many devices exist already. `onCount` observes the committed population after insertion. */
+  createDevice(secretHash: string, maxDevices?: number, onCount?: (count: number) => void): Promise<string>;
+  /** Deletes anonymous devices last active at or before `inactiveBefore` (epoch ms), cascading docs including tombstones. Account-linked devices are exempt. */
+  expireUnusedDevices(inactiveBefore: number): Promise<number>;
+  /** Successful authentication renews anonymous-device activity on the server clock. */
   deviceBySecretHash(hash: string): Promise<string | null>;
   /** All or nothing: with `quota`, a push that would leave the device over a bound throws QuotaError and stores nothing. */
   upsert(deviceId: string, docs: SyncDoc[], quota?: DeviceQuota, guard?: GrowthGuard): Promise<StoreResult>;

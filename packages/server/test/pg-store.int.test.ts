@@ -30,22 +30,29 @@ describe('postgres specifics', () => {
   it('stores only the secret hash and leaves account_id empty', async () => {
     await pgStore(pool).createDevice('abc123hash');
     const r = await pool.query('SELECT * FROM devices');
-    expect(Object.keys(r.rows[0]).sort()).toEqual(['account_id', 'cloud_revision', 'created_at', 'id', 'referral_at', 'referral_code', 'secret_hash']);
+    expect(Object.keys(r.rows[0]).sort()).toEqual(['account_id', 'cloud_revision', 'created_at', 'id', 'last_active_at', 'referral_at', 'referral_code', 'secret_hash']);
     expect(r.rows[0]).toMatchObject({ account_id: null, referral_code: null, referral_at: null });
   });
 
-  it('expires only old devices that have no account and no docs rows', async () => {
+  it('expires inactive guests with docs and tombstones, retaining active and linked devices', async () => {
     const s = pgStore(pool);
     const old = await s.createDevice('old');
     const synced = await s.createDevice('old-synced');
     const tomb = await s.createDevice('old-tomb');
     await s.createDevice('fresh');
+    const active = await s.createDevice('active');
+    const linked = await s.createDevice('linked');
+    const account = (await pool.query<{ id: string }>("INSERT INTO accounts(email) VALUES('expiry@example.com') ON CONFLICT(email) DO UPDATE SET email=excluded.email RETURNING id")).rows[0]!.id;
+    await pool.query('UPDATE devices SET account_id=$1 WHERE id=$2', [account, linked]);
     await s.upsert(synced, [{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 1 }]);
     await s.upsert(tomb, [{ key: 'streak:2', body: null, updatedAt: 1 }]);
-    await pool.query("UPDATE devices SET created_at = now() - interval '40 days' WHERE id = ANY($1)", [[old, synced, tomb]]);
-    expect(await s.expireUnusedDevices(Date.now() - 30 * 86_400_000)).toBe(1);
+    await pool.query("UPDATE devices SET last_active_at = now() - interval '40 days' WHERE id = ANY($1)", [[old, synced, tomb, active, linked]]);
+    expect(await s.deviceBySecretHash('active')).toBe(active);
+    expect(await s.expireUnusedDevices(Date.now() - 30 * 86_400_000)).toBe(3);
     expect(await s.deviceBySecretHash('old')).toBeNull();
-    for (const h of ['old-synced', 'old-tomb', 'fresh']) expect(await s.deviceBySecretHash(h)).not.toBeNull();
+    for (const h of ['old-synced', 'old-tomb']) expect(await s.deviceBySecretHash(h)).toBeNull();
+    for (const h of ['fresh', 'active', 'linked']) expect(await s.deviceBySecretHash(h)).not.toBeNull();
+    expect((await pool.query('SELECT * FROM docs WHERE device_id=ANY($1)', [[synced, tomb]])).rowCount).toBe(0);
   });
 
   it('keeps tombstones as rows with a null body', async () => {

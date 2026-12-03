@@ -275,14 +275,16 @@ Trade-off: players behind one shared address (CGNAT, office, school) share the c
 
 ## Anonymous quotas
 
-Anyone can register a device (`POST /devices`, 10 per hour per address), so the API bounds what unauthenticated clients can hold. Overrides go in `deploy/.env`; recreate the `api` container to apply them.
+Anyone can register a device (`POST /devices`, 10 per hour per IPv4 address or IPv6 /64), so the API bounds what unauthenticated clients can hold. Overrides go in `deploy/.env`; recreate the `api` container to apply them.
 
-### Unused devices
+### Inactive anonymous devices
 
 - `MAX_DEVICES` (default 50000): devices in total. Beyond it registration answers 507.
-- `UNUSED_DEVICE_DAYS` (default 30): a device that has no account and never stored a document (a tombstone counts as a document) is deleted this many days after it was created, so it stops counting against `MAX_DEVICES`. The API checks at start and then every hour. Devices with data or an account are never expired.
+- `UNUSED_DEVICE_DAYS` (default 30): an anonymous device is deleted after this many days without an authenticated request, including its documents and tombstones. The API checks at start and then every hour. Devices linked to an account never expire. Existing devices receive a full grace period when migration 046 adds the activity timestamp.
+- `DEVICES_PER_DAY_PER_NETWORK` (API environment, default 1000): an additional registration budget shared by an IPv4 /24 or IPv6 /48, including IPv4-mapped addresses. The first request starts a 24-hour window. Exceeding it returns 429 with `Retry-After`; the per-address hourly budget still applies. Budgets live in bounded process memory and reset on restart; replicas have independent budgets. For Compose, pass this variable through an `api.environment` override.
+- Registration emits a `device-capacity-warning` at 80% of `MAX_DEVICES`, once per process until a later registration observes occupancy below the mark. The warning contains only the count and limit.
 
-Trade-off: a player who registered but did not sync for 30 days gets 401 from the API on the next sync and a fresh device on the next page load. Nothing is lost, since the device held no data. Raise `UNUSED_DEVICE_DAYS` to be more lenient.
+Trade-off: after 30 inactive days, a guest gets 401 on the next sync and a fresh device on the next page load. The guest’s local browser save remains playable; the old cloud copy is removed. Raise `UNUSED_DEVICE_DAYS` to be more lenient. A broad network budget can also delay unrelated new guests on the same prefix; it reduces address rotation abuse without identifying a party across unrelated networks.
 
 ### Shared replays
 

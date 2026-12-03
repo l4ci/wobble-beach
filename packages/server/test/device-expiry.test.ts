@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { startDeviceExpiry } from '../src/device-expiry';
 import { memoryStore } from '../src/memory-store';
+import { DEFAULT_ACCOUNT_SAVE_LIMITS } from '../src/account-save-store';
 import { QuotaError } from '../src/store';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 describe('unused device expiry', () => {
-  it('deletes only old devices without documents or account, and frees their slot', async () => {
+  it('expires inactive guests including documents and tombstones, and frees their slots', async () => {
     let now = 1_000_000;
     const store = memoryStore(() => now);
     await store.createDevice('empty');
@@ -16,12 +17,32 @@ describe('unused device expiry', () => {
     await store.upsert(tomb, [{ key: 'streak:2', body: null, updatedAt: 1 }]);
     now += 10 * DAY;
     await store.createDevice('fresh');
-    expect(await store.expireUnusedDevices(now - 5 * DAY)).toBe(1);
+    expect(await store.expireUnusedDevices(now - 5 * DAY)).toBe(3);
     expect(await store.deviceBySecretHash('empty')).toBeNull();
-    for (const h of ['synced', 'tomb', 'fresh']) expect(await store.deviceBySecretHash(h)).not.toBeNull();
-    // Three devices remain: a bound of 3 refuses, a bound of 4 admits one more.
-    await expect(store.createDevice('x', 3)).rejects.toBeInstanceOf(QuotaError);
-    await expect(store.createDevice('y', 4)).resolves.toBeTruthy();
+    for (const h of ['synced', 'tomb']) expect(await store.deviceBySecretHash(h)).toBeNull();
+    expect(await store.deviceBySecretHash('fresh')).not.toBeNull();
+    expect(await store.current(synced, ['streak:2'])).toEqual([]);
+    expect(await store.current(tomb, ['streak:2'])).toEqual([]);
+    // One device remains.
+    await expect(store.createDevice('x', 1)).rejects.toBeInstanceOf(QuotaError);
+    await expect(store.createDevice('y', 2)).resolves.toBeTruthy();
+  });
+
+  it('renews inactivity on authenticated lookup, and preserves account-linked devices', async () => {
+    let now = 1_000_000;
+    const store = memoryStore(() => now);
+    const linked = await store.createDevice('linked');
+    store.accounts.bindSessionCheck?.(() => true);
+    const proof = { accountId: 'account', sessionHash: 'session', now: () => now };
+    await store.accounts.select(proof, linked, { local: [], accountRevision: 0, deviceRevision: 0, choice: 'local' }, DEFAULT_ACCOUNT_SAVE_LIMITS);
+    await store.createDevice('active');
+    now += 10 * DAY;
+    expect(await store.deviceBySecretHash('active')).not.toBeNull();
+    expect(await store.expireUnusedDevices(now - 5 * DAY)).toBe(0);
+    now += 6 * DAY;
+    expect(await store.expireUnusedDevices(now - 5 * DAY)).toBe(1);
+    expect(await store.deviceBySecretHash('active')).toBeNull();
+    expect(await store.deviceBySecretHash('linked')).toBe(linked);
   });
 
   it('runs at start and then every hour, reports errors and stops', async () => {
