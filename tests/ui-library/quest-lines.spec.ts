@@ -12,6 +12,9 @@ import { questGoalKey } from '../../src/ui/text-keys';
 // #1128: desktop shows each quest on one 36px line; at 700px and below the progress moves under the name.
 async function open(page: Page, id: string, viewport: string, locale?: Lang) {
   await page.goto(`/tools/ui-library/index.html?case=${id}&verify=on&viewport=${viewport}${locale ? `&locale=${locale}` : ''}`);
+  // Canonical frame imports and state verification can exceed the 5s assertion default under full-suite load.
+  // Wait within this test's budget, then surface a reported frame error immediately.
+  await page.waitForFunction(() => ['Rendered', 'Error'].includes(document.getElementById('preview-state')?.textContent ?? ''), undefined, { timeout: 0 });
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
   return page.frameLocator('iframe[title="Production UI preview"]');
