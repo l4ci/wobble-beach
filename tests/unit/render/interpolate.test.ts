@@ -150,3 +150,22 @@ it('after the rally the fading trail stays where it ended while the ball still b
   expect(v.ball.x).toBe(105);
   expect(v.trail).toBe(m.trail);
 });
+
+
+it('blends rotation and deformation at sub-tick display times without changing the sim', () => {
+  const m = matchAt(10, 100);
+  m.ball.ang = 6.2;
+  Object.assign(m.blobs[0].cos, { wob: 0.8, wobT: 12, sway: -0.4, shrinkT: 8, landT: 6 });
+  const prev = snapshotPositions(m);
+  m.frame++;
+  m.ball.ang = 6.6; // angles are unbounded in the sim; do not wrap at a full turn
+  Object.assign(m.blobs[0].cos, { wob: 0.4, wobT: 13, sway: 0.4, shrinkT: 7, landT: 5 });
+  const before = structuredClone(m);
+  const v = interpolateMatch(m, prev, 0.25);
+  expect(v.ball.ang).toBeCloseTo(6.3);
+  expect(v.blobs[0].cos.wob).toBeCloseTo(0.7);
+  expect(v.blobs[0].cos).toMatchObject({ wobT: 12.25, sway: -0.2, shrinkT: 7.75, landT: 5 });
+  expect(v.frame).toBe(10.25);
+  expect(m).toEqual(before);
+  expect(interpolateMatch(m, prev, 1)).toBe(m);
+});
