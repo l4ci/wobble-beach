@@ -31,6 +31,8 @@ export const itScreens = {
   'screens.menu.goldPending': '+{n} in sospeso',
   'screens.menu.resultNotBooked': 'Un risultato non è stato registrato',
   'screens.menu.offlineNoReward': 'Offline: questa partita non dà ricompense',
+  "screens.menu.offlineLabel": "Offline",
+  "screens.menu.offlineExplanation": "Offline: le partite non danno ricompense",
   'screens.common.color': 'Colore',
   'screens.common.input': 'Comandi',
   'screens.common.country': 'Paese',

@@ -354,3 +354,6 @@ wardrobe-buy-pending composition
 stats-achievement-no-gold composition
 zoom-bar composition
 shop-overlapping-seasons composition
+offline-home composition
+offline-match composition
+offline-result composition
