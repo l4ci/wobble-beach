@@ -118,6 +118,51 @@ describe('open sockets per address', () => {
 });
 
 describe('liveness of /signal sockets', () => {
+  it.each(['waiting for start', 'running', 'waiting for rematch'])(
+    'keeps a linked pair %s through an idle sweep and a later match reconnect', async phase => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      let now = 0;
+      const a = await start({}, { now: () => now, idleMs: 1000, pingMs: 3_600_000 });
+      const host = await connect(a), guest = await connect(a);
+      host.send({ t: 'create' });
+      const { code } = (await host.next()) as { code: string };
+      host.send({ t: 'match', running: false });
+      guest.send({ t: 'join', code });
+      const joined = (await guest.next()) as { seat: string };
+      await host.next();
+      host.send({ t: 'signal', data: { kind: 'offer', sdp: 'setup' } });
+      expect(await guest.next()).toMatchObject({ t: 'signal', data: { kind: 'offer' } });
+      guest.send({ t: 'signal', data: { kind: 'answer', sdp: 'setup' } });
+      expect(await host.next()).toMatchObject({ t: 'signal', data: { kind: 'answer' } });
+      if (phase !== 'waiting for start') host.send({ t: 'match', running: true });
+      if (phase === 'waiting for rematch') host.send({ t: 'match', running: false });
+      host.send({ t: 'event-info' }); // Barrier: the match declaration has arrived.
+      await host.next();
+
+      now = 10 * 60_000;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await settled(host.closed, 10)).toBe('open');
+      expect(await settled(guest.closed, 10)).toBe('open');
+
+      // Start (or rematch) after the quiet period, then lose the guest's socket.
+      host.send({ t: 'match', running: true });
+      host.send({ t: 'event-info' });
+      await host.next();
+      guest.ws.terminate();
+      await guest.closed;
+      expect(await host.next()).toEqual({ t: 'peer-left' });
+      const stranger = await connect(a);
+      stranger.send({ t: 'join', code });
+      expect(await stranger.next()).toEqual({ t: 'error', code: 'full' });
+      const back = await connect(a);
+      back.send({ t: 'join', code, seat: joined.seat });
+      expect(await back.next()).toMatchObject({ t: 'joined', code, role: 'guest', seat: joined.seat });
+      expect(await host.next()).toEqual({ t: 'peer-joined' });
+      host.send({ t: 'signal', data: { kind: 'offer', sdp: 'reconnect' } });
+      expect(await back.next()).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'reconnect' } });
+    },
+  );
+
   it('releases two addresses holding silent self-pairs so a third address can connect', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let now = 0;

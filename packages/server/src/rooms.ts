@@ -12,7 +12,7 @@ export interface RoomsOptions {
   turn?: TurnConfig;
   /** Receives only a refusal reason and a cumulative counter, never an address or credential. */
   onTurnRefused?(reason: TurnRefusal, count: number): void;
-  /** Idle lifetime for lone rooms and paired lobbies. Running matches are exempt; relayed legacy pairs without a match declaration stay exempt too. */
+  /** Idle lifetime for lone rooms and silent pairs. Running matches and pairs that relayed a signal are exempt. */
   idleMs: number;
   /** Uniform integer in [0, max). Defaults to a CSPRNG; tests pass a script. */
   randomInt?(max: number): number;
@@ -75,7 +75,7 @@ export interface Rooms {
   has(member: Member): boolean;
   /** Removes `member`; the one left behind hears `peer-left`. A room left empty is dropped. `keepSeat`: the member did not choose to go (its socket closed), so its seat waits for it. */
   leave(member: Member, keepSeat?: boolean): void;
-  /** Drops idle lone rooms and paired lobbies, returning all expired members so the caller can close them. */
+  /** Drops idle lone rooms and silent pairs, returning all expired members so the caller can close them. */
   sweep(): Member[];
   readonly size: number;
 }
@@ -284,10 +284,11 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const eventExpiredMembers: Member[] = [];
       for (const [code, room] of rooms) {
         const alone = room.host && room.guest ? null : room.host ?? room.guest;
-        // Older clients never declare match state: after a relay they may already be playing over RTC.
-        const playing = room.match === true || (room.match === undefined && room.handshake);
+        // After signaling, peers can stay linked over RTC while waiting to start or rematch.
+        // Keep their signaling room for a later reconnect even when no match currently runs.
+        const linked = room.match === true || room.handshake;
         const eventExpired = room.playlist && !room.paired && now() >= room.playlist.endsAt;
-        if ((!alone && playing) || (!eventExpired && now() - room.lastActivity < idleMs)) continue;
+        if ((!alone && linked) || (!eventExpired && now() - room.lastActivity < idleMs)) continue;
         const members = [room.host, room.guest].filter((m): m is Member => m !== null);
         if (eventExpired) eventExpiredMembers.push(...members);
         delist(code, room);

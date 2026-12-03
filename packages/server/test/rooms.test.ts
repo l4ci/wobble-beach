@@ -129,7 +129,7 @@ describe('rooms', () => {
     expect(rooms.sweep()).toEqual([a]);
   });
 
-  it('extends an explicitly non-running pair only when it relays, then expires it', () => {
+  it('keeps an explicitly non-running pair after a signal exchange', () => {
     const { rooms, advance } = setup(1000);
     const host = member(), guest = member();
     const code = codeOf(rooms.create(host));
@@ -140,10 +140,12 @@ describe('rooms', () => {
     advance(100);
     expect(rooms.sweep()).toEqual([]);
     advance(900);
-    expect(rooms.sweep()).toEqual([host, guest]);
+    expect(rooms.sweep()).toEqual([]);
+    expect(rooms.codeOf(host)).toBe(code);
+    expect(rooms.codeOf(guest)).toBe(code);
   });
 
-  it('gives a finished match a full lobby idle window', () => {
+  it('gives a finished match that never relayed a full lobby idle window', () => {
     const { rooms, advance } = setup(1000);
     const host = member(), guest = member();
     const code = codeOf(rooms.create(host));
