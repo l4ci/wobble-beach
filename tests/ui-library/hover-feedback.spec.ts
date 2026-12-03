@@ -4,6 +4,8 @@ import { openVerifiedFrame } from './verified-frame';
 
 async function open(page: Page, id: string) {
   await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&view=whole`);
+  // Canonical source frames import the Vite graph; wait within the test budget rather than the 5s assertion default.
+  await page.waitForFunction(() => document.getElementById('preview-state')?.textContent !== 'Loading', undefined, { timeout: 0 });
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   if (id === 'wardrobe-preview-purchase') await frame.locator('#inv-grid .inv-tile:has(.inv-lock) .inv-main').first().click();
@@ -61,16 +63,15 @@ test.describe('touch hover feedback', () => {
 
 const standardControls = INTERACTION_CONTROLS.map(([, id, selector]) => [id, selector] as const);
 
-test('standard controls share the mouse hover tint (#1896)', async ({ page }) => {
-  test.setTimeout(60_000); // Each source boots its full canonical screen in a fresh frame.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const [id, selector] of standardControls) {
+for (const [id, selector] of standardControls) {
+  test(`standard mouse hover tint: ${id} ${selector} (#1896)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const frame = await open(page, id);
     const control = frame.locator(selector).first();
     await control.hover();
-    await expect(control, `${id}: ${selector}`).toHaveCSS('background-color', id === 'help-tip' ? 'rgb(29, 35, 64)' : 'rgb(255, 244, 220)');
-  }
-});
+    await expect(control).toHaveCSS('background-color', id === 'help-tip' ? 'rgb(29, 35, 64)' : 'rgb(255, 244, 220)');
+  });
+}
 
 async function appearance(control: Locator) {
   return control.evaluate(el => {
@@ -124,18 +125,17 @@ test('selected, semantic, disabled and swatch fills survive hover (#1896)', asyn
 
 test.describe('standard controls on touch', () => {
   test.use({ hasTouch: true, isMobile: true });
-  test('hover effects remain absent for every standard control (#1896)', async ({ page }) => {
-    test.setTimeout(60_000);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    for (const [id, selector] of standardControls) {
+  for (const [id, selector] of standardControls) {
+    test(`hover stays absent: ${id} ${selector} (#1896)`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       const frame = await open(page, id);
       const control = frame.locator(selector).first();
       const before = await appearance(control);
-      // Exercise the shared hover preview under real touch media facts without firing tooltip mouseenter handlers.
+      // Exercise shared hover CSS under real touch media facts without firing tooltip mouseenter handlers.
       await control.evaluate(el => el.classList.add('hover'));
-      expect(await appearance(control), `${id} touch`).toEqual(before);
-    }
-  });
+      expect(await appearance(control)).toEqual(before);
+    });
+  }
 });
 
 test('gear and home gold sink by 3px with a 1px ink foot (#1896)', async ({ page }) => {
