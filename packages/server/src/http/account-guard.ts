@@ -33,7 +33,7 @@ const HOUR = 3600000, DAY = 86400000;
 export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void {
   const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const budgets = new AuthBudgets(policy.bucketCapacity);
-  const addressBudgets = new AuthBudgets(policy.mailAddressBucketCapacity);
+  const addressBudgets = new AuthBudgets(policy.mailAddressBucketCapacity, 'skip-new');
   const hash = deps.hashSecret;
   const origin = (req: FastifyRequest): void => {
     if (req.headers.origin !== policy.origin) throw new AuthError(403, 'origin');
@@ -63,7 +63,7 @@ export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void 
       const [perHour,perDay]=known?[policy.mailGlobalPerHour,policy.mailGlobalPerDay]:[policy.mailNewGlobalPerHour,policy.mailNewGlobalPerDay];
       const shared: [string,number,number?][]=[['mail-ip:'+ip,policy.requestsPerIp],
         ['mail-ip-hour:'+ip,policy.mailPerIpPerHour,HOUR],['mail-ip-day:'+ip,policy.mailPerIpPerDay,DAY]];
-      // Invented addresses can fill only this registry, leaving IP, confirm and session capacity available.
+      // At capacity, omit new address counters without evicting live limits; IP and global caps still apply.
       const addresses: [string,number,number?][]=[['mail-address:'+a,policy.requestsPerAddress],
         ['mail-address-hour:'+a,policy.mailPerAddressPerHour,HOUR],['mail-address-day:'+a,policy.mailPerAddressPerDay,DAY]];
       if (known) { limit([...shared,[g+'-hour',perHour,HOUR],[g+'-day',perDay,DAY]],addresses); return true; }
