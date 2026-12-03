@@ -8,7 +8,6 @@ async function open(page: Page, id: string) {
   await page.waitForFunction(() => document.getElementById('preview-state')?.textContent !== 'Loading', undefined, { timeout: 0 });
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
-  if (id === 'wardrobe-preview-purchase') await frame.locator('#inv-grid .inv-tile:has(.inv-lock) .inv-main').first().click();
   return frame;
 }
 
@@ -61,17 +60,6 @@ test.describe('touch hover feedback', () => {
   });
 });
 
-const standardControls = INTERACTION_CONTROLS.map(([, id, selector]) => [id, selector] as const);
-
-for (const [id, selector] of standardControls) {
-  test(`standard mouse hover tint: ${id} ${selector} (#1896)`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    const frame = await open(page, id);
-    const control = frame.locator(selector).first();
-    await control.hover();
-    await expect(control).toHaveCSS('background-color', id === 'help-tip' ? 'rgb(29, 35, 64)' : 'rgb(255, 244, 220)');
-  });
-}
 
 async function appearance(control: Locator) {
   return control.evaluate(el => {
@@ -125,11 +113,12 @@ test('selected, semantic, disabled and swatch fills survive hover (#1896)', asyn
 
 test.describe('standard controls on touch', () => {
   test.use({ hasTouch: true, isMobile: true });
-  for (const [id, selector] of standardControls) {
+  for (const [name, id, selector] of INTERACTION_CONTROLS) {
     test(`hover stays absent: ${id} ${selector} (#1896)`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      const frame = await open(page, id);
-      const control = frame.locator(selector).first();
+      // Use the canonical frame directly: the shell's iframe and the wardrobe's fixed sticky footer both scroll.
+      await openVerifiedFrame(page, `interaction-${name}`, 'rest');
+      const control = page.locator(selector).first();
       const before = await appearance(control);
       // Exercise shared hover CSS under real touch media facts without firing tooltip mouseenter handlers.
       await control.evaluate(el => el.classList.add('hover'));
@@ -170,7 +159,10 @@ for (const [name] of INTERACTION_CONTROLS) {
         expect(native.transform).toBe(preview.transform);
         expect(native.shadow).toBe(preview.shadow);
         await page.mouse.move(0, 0); await page.mouse.up();
-      } else expect(await appearance(control)).toEqual(preview);
+      } else {
+        expect(await appearance(control)).toEqual(preview);
+        if (state === 'hover') await expect(control).toHaveCSS('background-color', name === 'help' ? 'rgb(29, 35, 64)' : 'rgb(255, 244, 220)');
+      }
     }
   });
 }
