@@ -21,7 +21,7 @@ function setup() {
   }
   const cards = ['bot', 'bots', '2p', 'tournament'].map(node);
   // The Online card mounts through createElement; its buttons are plain nodes.
-  const card = { ...node(), querySelector: () => node() };
+  const card = { ...node(), querySelector: () => ({ ...node(), querySelector: () => node() }) };
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   const el = { ...node(), querySelectorAll: () => cards, querySelector: () => cards[2] };

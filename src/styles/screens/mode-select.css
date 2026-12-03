@@ -1,7 +1,7 @@
   .screentitle{position:absolute;left:5vw;top:9vh;transform:rotate(-4deg);font-size:clamp(30px,6vw,68px);pointer-events:none}
   .mode-heading{position:absolute;left:5vw;right:5vw;top:max(9vh,116px);transform:rotate(-4deg);transform-origin:top left;pointer-events:none}
   .mode-heading .screentitle{position:static;transform:none}
-  /* Play screen (#1115, #1426, #1439): the event banner on top, then the groups Allein, Zu zweit an einem Gerät and Online, one column at most 640 px wide.
+  /* Play screen (#1115, #1426, #1439): the event banner on top, then the groups Online, Allein and Zu zweit an einem Gerät, one column at most 640 px wide.
      Nothing scrolls at 390x844, 375x667 or 844x390; below 667 px height .cards may scroll (maintainer, #1439 Q3). */
   #m-sub > .cards{position:relative;inset:auto;display:flex;flex-direction:column;align-items:center;gap:var(--space-5);min-height:0;box-sizing:border-box;padding:var(--space-4) var(--space-3) 0;overflow:auto;overscroll-behavior:contain}   /* 16px of room above the banner: the badge overlaps its top edge */
   #m-sub > .cards > *{width:min(100%,640px);flex:none}
@@ -31,35 +31,27 @@
   /* 320px: "Tournament" needs the smaller name and a thinner tile padding to stay inside its tile. */
   @media (max-width:360px){:is(.modebtn,.mode-career){padding:var(--space-2) 4px}:is(.modebtn,.mode-career) .mode-name{font-size:12px;letter-spacing:0}}
 
-  /* Online card (#1426): under the Online group's heading, the same board look; its buttons and the leaderboard link keep the 32 px menu control height (`--ctl-h`). */
-  .online-card{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);box-sizing:border-box;padding:var(--space-2) var(--space-3);color:var(--ink);
-    background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
-    border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2)}
-  #m-sub:not([hidden]) .online-card{animation:cardIn .45s cubic-bezier(.3,1.5,.5,1) .16s backwards}
+  /* Online (#1888): search tiles use the same surface and size as Vs Bot. The existing friend button and leaderboard
+     link share the remaining column; DOM and visual order agree, including status and Retry. */
+  .online-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:var(--space-3);color:var(--ink)}
+  #m-sub:not([hidden]) .online-card{animation:cardIn .45s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub.fly-quick:not([hidden]) .online-card{animation-duration:.25s;animation-delay:0s}
-  .online-card .oc-art{display:flex;font-size:32px;line-height:1}
-  .online-card .oc-acts{display:flex;flex-wrap:wrap;gap:var(--space-2);flex:1 1 200px}
-  /* Equal widths in one row; a long label ("Für Ranked anmelden", "Freund einladen") wraps inside its 32 px button instead of
-     pushing a button to a second row, which made the play screen scroll at 844x390 and on portrait phones. */
-  .online-card .btn{flex:1 1 0;min-width:0;padding:3px var(--space-2);line-height:1.05}
+  .online-card .modebtn{gap:4px;padding-block:4px}
+  .online-card .oc-acts{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-2);min-width:0}
+  .online-card .btn{min-width:0;padding:3px var(--space-2);line-height:1.05}
   .online-card [hidden]{display:none}
-  .online-card .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
   .online-card .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
-  .online-card .btn:disabled{opacity:.45;cursor:default}
-  /* Offline or server unreachable (#1426 T3): the status line takes the row, Retry sits after it. */
-  .online-card .oc-status{margin:0;flex:1 1 auto;font-size:14px;font-weight:700}
-  .online-card #oc-retry{flex:0 0 auto}
-  /* Bestenliste: a small text link at the end of the card, like the profile's header rank. */
+  .online-card :disabled{opacity:.45;cursor:default}
+  .online-card .modebtn:disabled{transform:none;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2)}
+  /* The signed-out Ranked name uses two fitted lines, so its full translation keeps the picture above it. */
+  .online-card .mode-name{font-size:14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.05}
+  .online-card .oc-status{margin:0;font-size:14px;font-weight:700}
   .online-card .oc-link{appearance:none;background:none;border:0;margin-left:auto;padding:0 var(--space-1);min-height:var(--ctl-h);border-radius:6px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   .online-card .oc-link:hover{text-decoration-thickness:2px}
   .online-card .oc-link:focus-visible,#menu.kb .online-card .oc-link:focus{outline:3px solid #fff;outline-offset:2px}
-  /* Portrait: the icon and the Bestenliste link share the first row, the three buttons the second.
-     Only the visual order changes; the link stays last in the tab order. */
-  @media (max-width:639px){.online-card .oc-acts{order:1;flex-basis:100%}.online-card :is(.oc-status,#oc-retry){order:2}}
-  /* 320px: smaller labels keep the three buttons at 32 px. */
-  @media (max-width:360px){.online-card .oc-acts .btn{padding:3px var(--space-1);font-size:13px}}
+  @media (max-width:639px){.online-card .modebtn{padding-inline:4px}}
   /* Low screens (375x667, 320x568, landscape): shorter tiles and gaps keep the banner, the groups and the card on one screen at 375x667. */
-  @media (max-height:700px){#m-sub > .cards{gap:var(--space-3)}:is(.modebtn,.mode-career){height:72px;gap:var(--space-1)}.online-card{padding:4px var(--space-3)}}
+  @media (max-height:700px){#m-sub > .cards{gap:var(--space-3)}:is(.modebtn,.mode-career){height:72px;gap:var(--space-1)}}
   /* Short portrait (320x568): the content may scroll here (#1439 Q3); tighter gaps and 68 px tiles keep most of it in view. */
   @media (max-height:600px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}:is(.modebtn,.mode-career){height:68px}.online-card{row-gap:4px}}
 
@@ -151,3 +143,17 @@
     #m-sub > .cards > #mg-solo:has(#mode-career[hidden]){flex-grow:2}
     .mode-group{gap:var(--space-1)}
   }
+
+  #m-sub .cards:has(#mode-career[hidden]) .online-card{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #m-sub .cards:has(#mode-career[hidden]) .oc-acts{grid-column:1 / -1;flex-direction:row;align-items:center;flex-wrap:wrap}
+  @media (max-height:520px) and (min-width:640px){
+    /* The extra search-tile row keeps the banner and both local groups in view at 844x390. */
+    #m-sub > .cards{row-gap:4px}
+    .mode-group{gap:3px}
+    .online-card{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .online-card .oc-acts{grid-column:3 / -1;flex-direction:row;align-items:center;flex-wrap:wrap}
+    .online-card .oc-status{flex:1 1 100%}
+    #m-sub .cards:has(#mode-career[hidden]) .online-card{grid-template-columns:repeat(4,minmax(0,1fr))}
+    #m-sub .cards:has(#mode-career[hidden]) .oc-acts{grid-column:3 / -1}
+  }
+  @media (max-height:700px){.online-card .mode-art{font-size:26px}}

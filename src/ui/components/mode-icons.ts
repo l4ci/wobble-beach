@@ -3,7 +3,7 @@
  * no fills). One module for the mode cards, the weekly event card, the quick play buttons and the UI library; quests follow.
  * Source: docs/design/2026-11-16-mode-icons-quest-help.html, section "Gewählt" (G1, G6).
  */
-export type ModeIconId = 'bot' | 'bots' | '2p' | 'tournament' | 'online' | 'career' | 'weekly' | 'custom';
+export type ModeIconId = 'bot' | 'bots' | '2p' | 'tournament' | 'online' | 'ranked' | 'career' | 'weekly' | 'custom';
 
 /** SVG inner markup per icon. `custom` is the Custom rules marker (mirrored wrench), not a mode. */
 export const MODE_ICON_PATHS: Readonly<Record<ModeIconId, string>> = {
@@ -12,6 +12,8 @@ export const MODE_ICON_PATHS: Readonly<Record<ModeIconId, string>> = {
   '2p': '<circle cx="8" cy="8" r="3.2"/><path d="M2.5 20v-1a5.5 5.5 0 0 1 11 0v1M16 5.2a3 3 0 0 1 0 5.6M18.5 14a5 5 0 0 1 3 4.5v1.5"/>',
   tournament: '<rect x="3" y="5" width="6" height="4" rx="1"/><rect x="3" y="15" width="6" height="4" rx="1"/><rect x="15" y="10" width="6" height="4" rx="1"/><path d="M9 7h3v10H9M12 12h3"/>',
   online: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  // Ranked online play (#1888): a trophy, distinct from Quick-Match's globe.
+  ranked: '<path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 14v5M8 21h8M9 19h6"/>',
   // The career ladder (#1839): steps up to a flag, for the quick play button after a career match.
   career: '<path d="M3 20h18M4 20v-4h5v-4h5V8h6v12"/><path d="M17 8V3l3 1.5-3 1.5"/>',
   weekly: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m12 12.5 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',

@@ -54,7 +54,7 @@ export const QUEST_ICON_NAMES = ['matches', 'points', 'touches', 'wins', 'sets',
 export const STAT_ICON_NAMES = ['net', 'ball', 'shield', 'glass', 'games', 'wins', 'losses', 'rate', 'streak', 'points', 'touches', 'smash', 'fault', 'rally', 'bot', 'bracket', 'clock', 'coin'] as const;
 export const STAT_NAMES = ['games', 'wins', 'losses', 'streak', 'winRate', 'points', 'touches', 'smashes', 'faults', 'rally', 'botWins', 'tournaments', 'time', 'gold'] as const;
 export const STAT_GROUP_NAMES = ['match', 'play', 'foe', 'time'] as const;
-const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'career', 'weekly', 'custom'] as const;
+const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'ranked', 'career', 'weekly', 'custom'] as const;
 export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
 export const ICON_SHEET_STATES = ['night-panel', 'night-text', 'night-chip', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 const U = 'src/ui/screens/', C = 'src/ui/components/';

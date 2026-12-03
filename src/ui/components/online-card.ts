@@ -81,15 +81,14 @@ export interface OnlineCardPorts {
 
 export interface OnlineCardHandle { readonly el: HTMLElement; render(): void }
 
-const HTML = `<span class="oc-art" aria-hidden="true">${modeIcon('online')}</span>
+const HTML = `<button type="button" class="modebtn" id="oc-quick"><span class="mode-art" aria-hidden="true">${modeIcon('online')}</span><span class="mode-name" data-i18n="menu.online.quick" data-fit></span></button>
+  <button type="button" class="modebtn" id="oc-ranked"><span class="mode-art" aria-hidden="true">${modeIcon('ranked')}</span><span class="mode-name" id="oc-ranked-name" data-fit></span></button>
   <div class="oc-acts">
-    <button type="button" class="btn primary" id="oc-quick" data-i18n="menu.online.quick"></button>
-    <button type="button" class="btn primary" id="oc-ranked"></button>
     <button type="button" class="btn" id="oc-friend" data-i18n="menu.online.friend"></button>
-  </div>
-  <p class="oc-status" id="oc-status" role="status" hidden></p>
-  <button type="button" class="btn" id="oc-retry" data-i18n="menu.online.retry" hidden></button>
-  <button type="button" class="oc-link" id="oc-leaderboard" data-i18n="menu.online.leaderboard"></button>`;
+    <p class="oc-status" id="oc-status" role="status" hidden></p>
+    <button type="button" class="btn" id="oc-retry" data-i18n="menu.online.retry" hidden></button>
+    <button type="button" class="oc-link" id="oc-leaderboard" data-i18n="menu.online.leaderboard"></button>
+  </div>`;
 
 /**
  * The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Freund einladen opens the lobby, the link opens the leaderboard.
@@ -104,6 +103,7 @@ export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts):
   const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
   const quick = button('oc-quick'), ranked = button('oc-ranked'), friend = button('oc-friend'), leaderboard = button('oc-leaderboard'), retry = button('oc-retry');
   const status = el.querySelector<HTMLElement>('#oc-status')!;
+  const rankedName = ranked.querySelector<HTMLElement>('.mode-name')!;
   const model = (): OnlineCardModel => { const { online, account } = ports.view(); return onlineCardModel(online, account); };
   quick.addEventListener('click', () => { if (!quick.disabled) ports.quick(); });
   // The click reads the model again: a sign-in that finished since the last render must not open sign-in once more.
@@ -120,7 +120,7 @@ export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts):
     const line: TextKey | null = m.state === 'offline' ? 'menu.online.offline' : m.state === 'unreachable' ? 'menu.online.unreachable' : null;
     status.hidden = !line; status.textContent = line ? t(line) : '';
     const rankedLabel: TextKey = m.signIn ? 'menu.online.rankedSignIn' : 'menu.online.ranked';
-    if (ranked.dataset.i18n !== rankedLabel) { ranked.dataset.i18n = rankedLabel; ranked.textContent = t(rankedLabel); }
+    if (rankedName.dataset.i18n !== rankedLabel) { rankedName.dataset.i18n = rankedLabel; rankedName.textContent = t(rankedLabel); }
   }
   applyI18n(el); render();
   return { el, render };

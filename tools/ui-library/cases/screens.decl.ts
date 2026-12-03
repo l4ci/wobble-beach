@@ -18,7 +18,7 @@ export const caseDecls = [
   kase('home-event', 'event-chip'),
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
   kase('home-account-signed-in', 'account-signed-in'),
-  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', 'career', '2p', 'tournament', 'online-card', 'group-solo', 'group-local', 'group-online'),
+  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', 'career', '2p', 'tournament', 'online-card', 'online-search-tiles', 'group-solo', 'group-local', 'group-online'),
   kase('mode-select-career-complete', 'career-complete'),
   kase('mode-select-purist', 'purist'),
   kase('mode-select-event-long-name', 'banner-long-name'),
