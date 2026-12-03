@@ -271,6 +271,13 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req, snap.next ?? snap.req) : null;
     return { kind: 'now', ticket, unpaid: !ticket && ((wasOffline && snap.req !== null) || snap.live) };
   }
+  /** A live start's wait behind requests it did not send: they end first; when none brought a ticket that fits `req`, it asks once and waits for that. */
+  async function ownTicket(req: LocalTicketRequest, idle: Promise<void>): Promise<void> {
+    await idle;
+    if (spare && fits(spare, req)) return;
+    fetchNext(req);
+    await pending();
+  }
   /** The one deadline of a waiting start: it ends on whichever comes first, the requests in flight or the deadline. Never rejects. */
   function bounded(idle: Promise<void>): Promise<void> {
     return new Promise(resolve => {
@@ -306,12 +313,15 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     openBracket,
     pending,
     start(snap) {
-      const now = startNow(snap);
-      if (now.ticket || !snap.ticketing || !snap.live) return now;
-      // only a live start waits; a tournament take asks for nothing itself, so its start asks now
-      if (snap.req?.mode === 'tournament' && wanted('tournament')) prime(snap.req);
+      const req = snap.req;
+      if (!snap.ticketing || !snap.live || (req && spare && fits(spare, req))) return startNow(snap);
+      // Only a live start waits, and for a ticket that fits it (#1920): a take would ask for `next` (another personality draw),
+      // which `startAfterWait` drops. The take after the wait asks for `next`.
+      // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
+      const other = requests.size > 0;
+      if (req && !other) fetchNext(req);
       const idle = pending();
-      return idle ? { kind: 'wait', until: bounded(idle) } : now;
+      return idle ? { kind: 'wait', until: bounded(req && other ? ownTicket(req, idle) : idle) } : startNow(snap);
     },
     startAfterWait: startNow,
     primeTournament,
