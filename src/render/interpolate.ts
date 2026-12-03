@@ -1,7 +1,8 @@
-import type { PreviousPositions } from '../net/prediction';
 import type { MatchState } from '../sim/types';
 
 type Pt = { x: number; y: number };
+/** Structural presentation input supplied by app; render does not depend on the network layer. */
+type PreviousPositions = { readonly frame: number; readonly ball: Readonly<Pt>; readonly blobs: readonly [Readonly<Pt>, Readonly<Pt>] };
 /** Positions of the shown match at the start of the newest tick (render-side copy; the sim never sees it). */
 export interface PositionSnapshot { src: MatchState; frame: number; phase: MatchState['phase']; ball: Pt; blobs: [Pt, Pt]; trail: Pt[] }
 
