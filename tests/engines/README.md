@@ -57,6 +57,28 @@ nicht zur Portvergabe verwendet. Parallele Aufrufe brauchen eigene Worktrees und
 Die Online-App-Tests benötigen aktuelle Test-Builds mit Debug-Hook (`pnpm build:test && pnpm build:cloud:test`,
 oder vorher `pnpm test:visual`); `pnpm build` und `pnpm check` bauen ohne Hook (#1046). `pnpm test:engines` baut nur den separaten Sim-Harness.
 
+## Fehler unter Last untersuchen
+
+Ein isolierter Lauf mit `--repeat-each` ersetzt keinen vollständigen Lauf unter vergleichbarer Last.
+Bei einem sporadischen Fehler die vollständige Ausgabe mit Assertion und Stack sowie die Trace behalten;
+eine gefilterte Zusammenfassung mit Testname und Anzahl reicht für die Ursachenanalyse nicht aus (#1928).
+`--trace=retain-on-failure` behält die Trace nur bei fehlgeschlagenen Tests.
+
+Nach den aktuellen Debug-Builds und dem Bau des Sim-Harness kann ein zugewiesener Worker-Slot so einen
+vollständigen Lauf aufzeichnen. Jeder Aufruf legt einen eigenen Ordner unter dem Slot-Temp-Verzeichnis an:
+
+```sh
+issue=1928 # durch die Nummer des untersuchten Issues ersetzen
+diagnose_root="${TMPDIR:-$(rota git tmp-dir)}"
+diagnose_dir="$(mktemp -d "$diagnose_root/engines-diagnose.XXXXXX")"
+PORT="$ROTA_PORT_BASE" rota proof record "$issue" -- sh -c 'pnpm exec playwright test -c tests/engines/playwright.config.ts --reporter=line --trace=retain-on-failure > "$1/engines.log" 2>&1' sh "$diagnose_dir"
+```
+
+Das Verb wartet auf den Test-Lock und zeichnet den Exit-Code als Proof auf. Das Log liegt in
+`$diagnose_dir/engines.log`, die Fehlerartefakte unter `test-results/engines`; der Reporter nennt zusätzlich
+den aufbewahrten Ordner eines fehlgeschlagenen Laufs.
+Vor dem nächsten Lauf die relevanten Artefakte sichern und Commit, Last und Ergebnis je Lauf festhalten.
+
 ## Lockstep von Hand in zwei Tabs
 
 Der automatische Test läuft in einem Dokument. So läuft derselbe Harness über zwei echte Tabs:
