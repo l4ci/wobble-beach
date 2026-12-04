@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Plugin, Rollup } from 'vite';
 import { sharedAliases, vitestCachePath } from './build/checkout';
 import { languageEntry } from './build/language-entries';
+import { firstLoadFiles, startupLanguages, withImports } from './build/first-load';
 import { defineConfig } from 'vitest/config';
 
 type OutputBundle = Rollup.OutputBundle;
@@ -58,19 +59,6 @@ const langChunkName = (facade: string | null): string | undefined => {
 const chunkOf = (bundle: OutputBundle, test: (facade: string) => boolean): OutputChunk[] =>
   Object.values(bundle).filter((o): o is OutputChunk => o.type === 'chunk' && !!o.facadeModuleId && test(o.facadeModuleId.split('\\').join('/')));
 
-/** The chunk and everything it imports statically, except the entry chunk the page already loads. */
-function withImports(bundle: OutputBundle, roots: OutputChunk[], skip: Set<string>): string[] {
-  const seen = new Set<string>();
-  const visit = (name: string) => {
-    const chunk = bundle[name];
-    if (seen.has(name) || skip.has(name) || chunk?.type !== 'chunk') return;
-    seen.add(name);
-    chunk.imports.forEach(visit);
-  };
-  roots.forEach(c => visit(c.fileName));
-  return [...seen];
-}
-
 const preloadLinks = (files: string[]): string => files.map(f => `<link rel="modulepreload" crossorigin href="./${f}">`).join('\n');
 
 /** Emit real nested documents after Vite has resolved the root's relative asset URLs. */
@@ -84,15 +72,33 @@ function languageEntriesPlugin(): Plugin {
       if (entry?.type !== 'asset' || typeof entry.source !== 'string') return;
       // The entry script only discovers these chunks after it runs; naming them in the HTML starts the fetch with it.
       const entryChunks = new Set(Object.values(bundle).filter(o => o.type === 'chunk' && o.isEntry).map(o => o.fileName));
-      const boot = withImports(bundle, chunkOf(bundle, f => /\/src\/app\/(bootstrap|wiring)\.ts$/.test(f)), entryChunks);
+      const boot = withImports(bundle, chunkOf(bundle, f => /\/src\/app\/(bootstrap|wiring)\.ts$/.test(f)).map(c => c.fileName), entryChunks);
       const root = entry.source.replace('</head>', `${preloadLinks(boot)}\n</head>`);
       entry.source = root;
+      const firstLoads: { name: string; files: string[] }[] = [];
+      const tables = Object.fromEntries(LANGS.map(lang => {
+        const files = withImports(bundle, chunkOf(bundle, f => f.endsWith(`/src/i18n/lang/${lang}/index.ts`)).map(c => c.fileName), new Set([...entryChunks, ...boot]));
+        if (files.length === 0) throw new Error(`Missing first-load language chunk: ${lang}`);
+        return [lang, files];
+      }));
+      const startupChunks = (browser: typeof LANGS[number], selected = browser) =>
+        [...entryChunks, ...boot, ...startupLanguages(browser, selected).flatMap(lang => tables[lang])];
       for (const lang of LANGS) {
         // A language entry knows its table at build time; the root page picks by browser and stays without one.
-        const table = withImports(bundle, chunkOf(bundle, f => f.endsWith(`/src/i18n/lang/${lang}/index.ts`)), new Set([...entryChunks, ...boot]));
-        const page = root.replace('</head>', `${preloadLinks(table)}\n</head>`);
-        this.emitFile({ type: 'asset', fileName: `${langPath(lang).slice(1)}index.html`, source: languageEntry(page, lang, true) });
+        const page = root.replace('</head>', `${preloadLinks(tables[lang])}\n</head>`);
+        const fileName = `${langPath(lang).slice(1)}index.html`;
+        const source = languageEntry(page, lang, true);
+        this.emitFile({ type: 'asset', fileName, source });
+        // A fresh root visit selects its browser language; a language URL can differ from it.
+        firstLoads.push({ name: `index.html (${lang})`, files: firstLoadFiles(bundle, 'index.html', root, startupChunks(lang)) });
+        for (const browser of LANGS) {
+          const name = browser === lang ? fileName : `${fileName} (browser ${browser})`;
+          firstLoads.push({ name, files: firstLoadFiles(bundle, fileName, source, startupChunks(browser, lang)) });
+        }
       }
+      this.emitFile({ type: 'asset', fileName: '.vite/first-load.json', source: JSON.stringify({
+        version: 1, production: process.env.WB_DEBUG_HOOK !== '1', entries: firstLoads,
+      }, null, 2) });
     },
   };
 }

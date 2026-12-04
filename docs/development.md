@@ -33,6 +33,14 @@ Die [Stats-Sync-Architektur](stats-sync.md) beschreibt die deklarativen Feldrege
 
 `createAppState` erhält `rng` und `createFxState` als Abhängigkeiten. `src/app/host.ts` übergibt die Factory aus `src/fx/state.ts`; `game/` importiert keine Effektlogik. Die gemeinsamen Zustandsverträge liegen in `src/config/fx-state.ts` und `src/config/gimmick-state.ts`. Bestehende Typimporte aus `fx/` bleiben über Re-Exports gültig.
 
+## Größenbudget des ersten Ladens
+
+`node scripts/check-size-budget.mjs` prüft einen vorhandenen Produktionsbuild in `dist/`; `--dist <Ordner>` wählt einen anderen Build. Das Gate führt den Check direkt nach seinem isolierten Produktionsbuild aus und baut dafür kein zweites Mal. Testbuilds mit `WB_DEBUG_HOOK=1` werden abgelehnt.
+
+Der Build schreibt `.vite/first-load.json` aus demselben Importgraphen wie die HTML-Preloads. Geprüft wird ein erster Besuch ohne gespeicherte Einstellungen: jede Browser-Sprache am Root sowie jede Kombination aus Browser-Sprache und Sprach-URL. Die Liste enthält HTML, Einstieg, Bootstrap und Wiring mit statischen Importen, die beim Start geladenen Sprachtabellen einschließlich Fallbacks, CSS dieser Chunks und explizite HTML-Preloads. Der Check zählt außerdem alle lokalen CSS-Ressourcen als Obergrenze, einschließlich der Font-Subsets, die je nach angezeigten Zeichen geladen werden. Jede Datei zählt einmal, jede Sprachvariante einzeln; später dynamisch geladene Chunks zählen nicht. Er komprimiert jede Datei separat mit gzip Stufe 9 und vergleicht die Summe mit `gzipBytes` in `build/first-load-budget.json` (Byte, kein KiB).
+
+Bei einer Überschreitung nennt der Check die betroffene Seite und alle Dateien mit ihren gzip-Größen. Ein bewusst höheres Budget braucht eine geprüfte Änderung von `gzipBytes` in derselben Budgetdatei und einen Commit; Referenzbilder werden dafür nicht erneuert.
+
 ## Zeichenrate und feste Ticks
 
 Die Schleife in `src/game/loop.ts` trennt Canvas-Paints vom festen Tick-Takt. Die Auswahl im Bootstrap liest den aktuellen Zustand nach den Ticks. Entscheidung zu [#1879](https://github.com/l4ci/wobble-beach/issues/1879):
