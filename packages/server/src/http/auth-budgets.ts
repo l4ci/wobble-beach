@@ -3,7 +3,7 @@ type BudgetKey = [string, number, number?];
 /** A bounded expiring registry of rate-limit buckets. Keys never contain raw addresses or IPs. */
 export class AuthBudgets {
   private readonly buckets = new Map<string, { until: number; count: number }>();
-  /** `skip-new` preserves live counters but omits new keys at capacity; only address mail budgets use it. */
+  /** `skip-new` preserves live counters but omits new keys at capacity; used by mail addresses and registration networks. */
   constructor(private readonly capacity: number, private readonly overflow: 'refuse' | 'skip-new' = 'refuse') {}
   /** Buckets in creation order, one FIFO per window length: within a FIFO the head always expires first. */
   private readonly queues = new Map<number, { keys: string[]; head: number }>();

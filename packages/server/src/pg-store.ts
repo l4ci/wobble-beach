@@ -58,9 +58,9 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     referrals,
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
-    async createDevice(secretHash, maxDevices) {
+    async createDevice(secretHash, maxDevices, onCount) {
       if((await pool.query('SELECT token_hash FROM revoked_device_tokens WHERE token_hash=$1',[secretHash])).rowCount)throw new CloudDeletedError();
-      if (maxDevices === undefined) {
+      if (maxDevices === undefined && !onCount) {
         const r = await pool.query<{ id: string }>('INSERT INTO devices (secret_hash) VALUES ($1) RETURNING id', [secretHash]);
         return r.rows[0]!.id;
       }
@@ -70,9 +70,10 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
         await client.query('BEGIN');
         await client.query("SELECT pg_advisory_xact_lock(hashtext('devices'))");
         const n = await client.query<{ n: string }>('SELECT count(*) AS n FROM devices');
-        if (Number(n.rows[0]!.n) >= maxDevices) throw new QuotaError('device capacity reached');
+        if (maxDevices !== undefined && Number(n.rows[0]!.n) >= maxDevices) throw new QuotaError('device capacity reached');
         const r = await client.query<{ id: string }>('INSERT INTO devices (secret_hash) VALUES ($1) RETURNING id', [secretHash]);
         await client.query('COMMIT');
+        onCount?.(Number(n.rows[0]!.n) + 1);
         return r.rows[0]!.id;
       } catch (e) {
         await client.query('ROLLBACK').catch(() => undefined);
@@ -82,13 +83,15 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
       }
     },
 
-    async expireUnusedDevices(createdBefore) {
-      // account_id IS NULL and no docs row: a device that never synced and never signed in. Tombstones are docs rows, so they protect a device too.
-      const r = await pool.query('DELETE FROM devices d WHERE d.account_id IS NULL AND d.created_at <= to_timestamp($1::double precision / 1000) AND NOT EXISTS (SELECT 1 FROM docs WHERE device_id = d.id)', [createdBefore]);
+    async expireUnusedDevices(inactiveBefore) {
+      // DELETE rechecks the locked device row against concurrent activity/linking; docs cascade.
+      const r = await pool.query('DELETE FROM devices d WHERE d.account_id IS NULL AND d.last_active_at <= to_timestamp($1::double precision / 1000)', [inactiveBefore]);
       return r.rowCount ?? 0;
     },
 
     async deviceBySecretHash(hash) {
+      // Renew guests first, then read the deletion fence in a fresh snapshot after any row-lock wait.
+      await pool.query('UPDATE devices SET last_active_at=GREATEST(last_active_at,clock_timestamp()) WHERE secret_hash=$1 AND account_id IS NULL', [hash]);
       // One MVCC snapshot: deletion cannot fall between a deny lookup and a missing-device lookup.
       const r=await pool.query<{id:string|null;revoked:boolean;pending:boolean}>(`SELECT
         (SELECT id FROM devices WHERE secret_hash=$1) AS id,
