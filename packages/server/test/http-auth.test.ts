@@ -32,7 +32,8 @@ describe('authenticate', () => {
     const deviceId = await store.createDevice(hash('dev'));
     await auth.issue({ hash: 'tok', email: 'a@b.de', accountId: null, expiresAt: now + 10000,requestHash:'r' }, now);
     const account = (await auth.redeem('tok', { hash: hash('sess'), csrfHash: 'c', now, idleMs: 1000, absoluteMs: 2000, requestHash: 'r' }))!;
-    return { app, deps, deviceId, accountId: account.accountId, deviceOf: deviceLookup(deps) };
+    store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
+    return { app, deps, auth, deviceId, accountId: account.accountId, deviceOf: deviceLookup(deps) };
   }
   const refusal = async (p: Promise<unknown>) => (await p.then(() => null, e => e)) as AuthError;
 
@@ -62,6 +63,14 @@ describe('authenticate', () => {
   it('refuses an unknown device with 401 even under a live session', async () => {
     const f = await fixture();
     const e = await refusal(authenticate(f.app, req({ authorization: 'Bearer other', cookie: 'wobble_session=sess' }), f.deps, f.deviceOf));
+    expect([e.status, e.code]).toEqual([401, 'unauthorized']);
+  });
+  it('refuses a session revoked after the request guard cached it', async () => {
+    const f = await fixture(), request = req({ authorization: 'Bearer dev', cookie: 'wobble_session=sess' });
+    await f.app.accountGuard.requireSession(request);
+    await f.auth.revoke(hash('sess'));
+    const e = await refusal(authenticate(f.app, request, f.deps, f.deviceOf));
+    expect(e).toBeInstanceOf(AuthError);
     expect([e.status, e.code]).toEqual([401, 'unauthorized']);
   });
 });

@@ -26,12 +26,13 @@ const unavailable = expect.any(CloudUnavailableError);
 
 /** The account-bound calls: `write` needs a linked device, the others do not. */
 const callers = {
+  authorize: (f: Harness, proof: AccountProof, device: string) => f.store.accounts.authorize(proof, device),
   read: (f: Harness, proof: AccountProof, device: string) => f.store.accounts.read(proof, device),
   poll: (f: Harness, proof: AccountProof, device: string) => f.store.accounts.poll(proof, device, { account: null, device: 0, linked: false }),
   replay: (f: Harness, proof: AccountProof, device: string) => f.store.replays.putAccount(proof, device, 'r', { names: ['A', 'B'] }),
   write: (f: Harness, proof: AccountProof, device: string) => f.store.accounts.write(proof, device, collection(9), 1, limits),
 };
-const unlinkedOk = ['read', 'poll', 'replay'] as const;
+const unlinkedOk = ['authorize', 'read', 'poll', 'replay'] as const;
 const all = [...unlinkedOk, 'write'] as const;
 
 const journal = (): DeletionJournal => { const intents: DeletionIntent[] = []; return { read: async () => [...intents], append: async i => { intents.push(i); } }; };

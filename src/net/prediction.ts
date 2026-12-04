@@ -5,10 +5,23 @@ import { copyMatch } from '../sim/snapshot';
 import type { InputFrame, MatchConfig, MatchState } from '../sim/types';
 import type { Lockstep } from './lockstep';
 
+/** Exact positions before the last simulated tick of the shown world. Kept separate from mutable sim objects. */
+export interface PreviousPositions {
+  readonly frame: number;
+  readonly ball: Readonly<{ x: number; y: number }>;
+  readonly blobs: readonly [Readonly<{ x: number; y: number }>, Readonly<{ x: number; y: number }>];
+}
+
+export function capturePositions(m: MatchState): PreviousPositions {
+  return { frame: m.frame, ball: { x: m.ball.x, y: m.ball.y },
+    blobs: [{ x: m.blobs[0].x, y: m.blobs[0].y }, { x: m.blobs[1].x, y: m.blobs[1].y }] };
+}
+
 /** One reusable world, rebuilt from canonical state and RNG. Events never escape this path. */
 export function createPrediction(match: MatchState, cfg: MatchConfig, rng: SeededRng, lockstep: Lockstep) {
   const preview = newMatchState([[match.blobs[0].color, match.blobs[0].light], [match.blobs[1].color, match.blobs[1].light]], [match.blobs[0].name, match.blobs[1].name]);
   const previewRng = seededRng(0);
+  let previousPositions: PreviousPositions | null = null;
   let previous = new Map<number, [InputFrame, InputFrame]>();
   function reconcile() {
     let corrections = 0;
@@ -21,9 +34,11 @@ export function createPrediction(match: MatchState, cfg: MatchConfig, rng: Seede
   }
   return {
     preview, reconcile,
+    get previousPositions() { return previousPositions; },
     get bufferedTicks() { return previous.size; },
     rebuild(from: number, through: number, frozen: boolean) {
       const { corrections } = reconcile();
+      previousPositions = null;
       copyMatch(preview, match);
       previewRng.seek(rng.state());
       let steps = 0;
@@ -31,6 +46,7 @@ export function createPrediction(match: MatchState, cfg: MatchConfig, rng: Seede
         const inputs = lockstep.predictedInputsFor(tick);
         if (!inputs) break;
         previous.set(tick, inputs);
+        previousPositions = capturePositions(preview);
         stepMatch(preview, cfg, inputs, previewRng); steps++;
       }
       return { steps, corrections };

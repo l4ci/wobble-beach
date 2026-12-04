@@ -4,6 +4,7 @@ import { PATTERN_IDS } from '../obligations.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 19;
 export const caseDecls = [
+  kase('canvas-interpolation', 'previous', 'half-tick', 'current'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'),
   kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),

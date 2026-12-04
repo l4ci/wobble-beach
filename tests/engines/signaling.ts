@@ -13,7 +13,7 @@ export function signalingUrl(): string {
   return `ws://127.0.0.1:${ports.workerPort(info.parallelIndex)}/signal`;
 }
 
-/** A fresh real server per test isolates quick-match queues and the unchanged per-IP budgets. */
+/** A fresh real server per test isolates quick-match queues and budgets. */
 export const test = base.extend<{ signalingServer: void }>({
   signalingServer: [async ({}, use, info) => {
     const ports = playwrightPorts('engines', process.env, info.config.workers);
@@ -22,6 +22,9 @@ export const test = base.extend<{ signalingServer: void }>({
       hashSecret: secret => createHash('sha256').update(secret).digest('hex'),
       newSecret: () => randomBytes(32).toString('base64url'),
       limits: loadLimits(process.env),
+      // Several app peers share loopback: allow their failure reports up to the unchanged global cap.
+      // Production keeps 2/address/minute; server unit tests cover that throttle and the global cap.
+      connectFailures: { perMinutePerIp: 10 },
       trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
     });
     try {

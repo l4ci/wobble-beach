@@ -21,6 +21,13 @@ describe('parseClientMsg create', () => {
   it('trims the name and strips control characters', () => {
     expect(parseClientMsg('{"t":"create","name":"  Vol\\u0000ker\\n "}')).toEqual({ t: 'create', name: 'Volker' });
   });
+  it('1864 removes every bidi embedding, override and isolate control while keeping ordinary Unicode', () => {
+    for (const code of [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]) {
+      const control = String.fromCharCode(code);
+      expect(parseClientMsg(JSON.stringify({ t: 'create', name: `É${control}لي` }))).toEqual({ t: 'create', name: 'Éلي' });
+      expect(parseClientMsg(JSON.stringify({ t: 'create', name: control }))).toEqual({ t: 'create' });
+    }
+  });
   it('drops bad name and lang but still creates', () => {
     expect(parseClientMsg('{"t":"create","name":7,"lang":"fr"}')).toEqual({ t: 'create' });
     expect(parseClientMsg(`{"t":"create","name":"${'x'.repeat(19)}"}`)).toEqual({ t: 'create' });

@@ -16,10 +16,12 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClose
  app.post(ROUTES.accountDeleteLink.path,{config:{rateLimit:false,surface:'deletion' as const}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const proof=await proofOf(req);
   if(!deps.deletion||!deps.auth?.mailer)return reply.code(503).send({error:'account-unavailable'});
+  // proofOf already authenticated this request; the guard returns that cached session.
+  const session=await app.accountGuard.requireSession(req);
+  app.accountGuard.allowMail(req,session.email);
   const token=deps.newSecret();const policy=deps.auth.policy;
   const email=await deps.auth.store.issueDeletion(deps.hashSecret(token),proof,proof.now()+policy.loginTtlMs);
   if(!email)return reply.code(401).send({error:'unauthorized'});
-  app.accountGuard.allowMail(req,email);
   try{await deps.auth.mailer.sendLogin(email,`${policy.origin}/#account-delete-token=${encodeURIComponent(token)}`,'delete');}
   catch{return reply.code(503).send({error:'account-unavailable'});}
   return reply.code(202).send({status:'sent'});

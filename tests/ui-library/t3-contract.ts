@@ -61,7 +61,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'stats-achievement-claim': ['row-claimable', 'tier-gold', 'unpaid', 'claimed', 'claim-focus', 'pause-no-claim'],
   'stats-achievement-claim-offline': ['claim-offline'],
   // #1406: the home Achievements entry counts open rewards; none claimable, no badge
-  'home-ach-claims': ['claims-open'],
+  'home-ach-claims': ['claims-open', 'claims-server', 'claims-pending', 'claims-unpaid'],
   'home-gold-pending': ['gold-pending'],
   'home-ach-claims-none': ['claims-none'],
   'stats-purist': ['no-achievements-tab', 'ach-request-falls-back'],

@@ -6,7 +6,7 @@ import type { InputFrame, MatchConfig, MatchState } from '../sim/types';
 import type { Channel } from './channel';
 import type { Lockstep } from './lockstep';
 import { createDiagnostics, type NetStats } from './diagnostics';
-import { createPrediction } from './prediction';
+import { capturePositions, createPrediction, type PreviousPositions } from './prediction';
 
 export interface RunnerOptions {
   /** Started with `restartMatch` on `rng`. */
@@ -47,6 +47,8 @@ export interface Runner {
   readonly ticks: number;
   readonly confirmedTicks: number;
   readonly preview: MatchState;
+  /** Positions before the last simulated tick of `preview`, or null before any step. */
+  readonly previousPositions: PreviousPositions | null;
   netStats(): NetStats;
   recordFrame(at: number): void;
   /** Ticks that ran `stepMatch`: the first `stepped` ticks are the ones a replay must play; frozen ticks (after the match was decided) are no part of it. */
@@ -64,6 +66,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
   let disposed = false;
   const prediction = createPrediction(match, cfg, rng, lockstep);
   prediction.rebuild(0, 0, false);
+  let previousPositions: PreviousPositions | null = null;
   let stepped = 0;
   let sampled = false;
   let reported = false;
@@ -89,7 +92,11 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
     while (confirmed < next && lockstep.state !== 'desync' && !held?.()) {
       const inputs = lockstep.inputsFor(confirmed);
       if (!inputs) break;
-      const events = isFrozen() ? [] : (stepped++, stepMatch(match, cfg, inputs, rng));
+      let events: SimEvent[] = [];
+      if (!isFrozen()) {
+        previousPositions = capturePositions(match);
+        stepped++; events = stepMatch(match, cfg, inputs, rng);
+      }
       const tick = confirmed++;
       onInputs?.(tick, inputs);
       lockstep.executed(tick, () => checksumMatch(match));
@@ -132,6 +139,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
     get ticks() { return next; },
     get confirmedTicks() { return confirmed; },
     get preview() { return next === confirmed ? match : prediction.preview; },
+    get previousPositions() { return next === confirmed ? previousPositions : prediction.previousPositions; },
     get stepped() { return stepped; },
     get verifiedThrough() { return lockstep.verifiedThrough; },
     dispose() { disposed = true; unsubscribe(); diagnostics.dispose(); },

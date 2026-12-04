@@ -76,6 +76,7 @@ const accountRoot = JSON.stringify({
 export const achievementRewardDocs = kontoDocs('Volker', 80, 20, 900).map(d => d.key === 'stats:p1' ? { ...d, body: { ...d.body, longestRally: 20, goldEarned: 600 } } : d);
 const achievementRewardRoot = { ...JSON.parse(accountRoot), accounts: { acc1: { ...JSON.parse(accountRoot).accounts.acc1, collection: achievementRewardDocs, base: achievementRewardDocs } } };
 
+export const conflictRewardTiers = { live: true, tiers: { games: 2, wins: 2 }, payableTiers: { games: 4, wins: 4 } };
 const conflictRoot = JSON.stringify({
   version: 1, scope: 'acc1', epoch: 1, holdGuest: true, guestLinked: true, disabled: false,
   accounts: { acc1: { collection: kontoDocs('Volker', 90, 45, 950), base: kontoDocs('Volker', 80, 41, 900), revision: 3, dirty: true, generation: 1, preferences: { version: 1, choices: {}, recovery: {}, deleted: [] }, activeId: 'p1', deviceToken: 'device-token', conflicts: [] } },
@@ -111,7 +112,10 @@ export const PRESETS: Record<string, Record<string, string>> = {
   /** A device that already has a cloud device token: signed-in Konto states reach the save endpoints. */
   playerSynced: { ...withProfile('bot'), 'bv.sync.token': 'device-token' },
   /** Already linked to the account acc1: the Konto tab opens in the synced state. */
-  playerConflict: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': conflictRoot },
+  // The account-conflict references show two achievement claims and no quest badge behind the dialog. Pin a live
+  // economy before boot, then kontoApi serves the backing reward tiers; unknown reads must not race capture (#1871).
+  playerConflict: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': conflictRoot,
+    'bv.economy.v1': JSON.stringify({ version: 1, accounts: { acc1: { p1: { gold: 0, xp: 950, owned: [], revision: 1, quests: null } } } }) },
   playerAchievementRewards: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': JSON.stringify(achievementRewardRoot) },
   playerAccount: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': accountRoot },
   /** The session ended in an earlier visit: the device keeps only the sign-out mark of the account root. */

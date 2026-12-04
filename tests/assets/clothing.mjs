@@ -16,7 +16,7 @@ const baseRef = process.argv.find(a=>a.startsWith('--base-ref='))?.slice(11);
 const baseRoot = baseRef ? realpathSync(mkdtempSync(join(tmpdir(), `w1-clothing-base-${process.env.ROTA_DB_SUFFIX??'w1'}-`))) : undefined;
 if (baseRoot) execFileSync('tar', ['-x', '-C', baseRoot], { input: execFileSync('git', ['archive', baseRef, 'src', 'scripts/asset-sheet.html', 'package.json', 'tsconfig.json'], { maxBuffer: 16 * 1024 * 1024 }) });
 const server = await createServer({ root:baseRoot, configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false,
+  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false, watch: null,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
 const browser = await chromium.launch();
 try {

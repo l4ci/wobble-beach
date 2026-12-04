@@ -27,7 +27,7 @@ const KNOWN_OVERHANG = {
   piratebelt: { outside: 291, fringe: 291, alphaOutsidePct: 2.21, minInset: -1 },
 };
 const parts = process.argv.find(a => a.startsWith('--parts='))?.slice(8).split(',') ?? ['lei', 'leatherbelt', 'piratebelt'];
-const server = await createServer({ configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false }, optimizeDeps: { noDiscovery: true, entries: [] } });
+const server = await createServer({ configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
 await server.listen();
 const browser = await chromium.launch();
 try {

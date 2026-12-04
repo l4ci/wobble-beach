@@ -7,6 +7,7 @@
 - `lockstep.spec.ts`: zwei Runner im selben Dokument über zwei `BroadcastChannel`-Objekte gleichen Namens (Delay 3, 1000 Ticks, ein Tick alle 1/60 s). Die Prüfsummen müssen dem Node-Replay gleichen, die Wartezeit pro Tick darf den Delay nicht überschreiten.
 - `match-chain.spec.ts`: zwei Runner wie `lockstep.spec.ts` (Delay 3, 1200 Ticks) über die Rally mit `-0`-Achsen und `-0`-Drags; jede Seite füttert die Digest-Kette des Match-Tickets (#1329, Entwurf 9.3) Stride für Stride aus ihren bestätigten Frames mit WebCrypto. Beide Seiten müssen dieselben 40 Glieder liefern wie `matchChain` des Servers in Node.
 - `webrtc.spec.ts` (nur chromium): Seite A (`__wbNetHost`) und Seite B (`__wbNetJoin`) in zwei Browser-Kontexten über einen echten Signaling-Server und einen DataChannel, 1000 Ticks, Delay 3. Scheitert die lokale Verbindung an mDNS, hilft für diese Spec `--disable-features=WebRtcHideLocalIpsWithMdns`.
+- `online-app.spec.ts` (nur chromium): die gebaute App in mehreren Browser-Kontexten über den echten Signaling-Server und WebRTC. Wie bei `webrtc.spec.ts` verhindert mDNS in WebKit die lokale Verbindung zwischen den Kontexten.
 
 - `online-stalls.spec.ts` (nur chromium, Messung für #909, standardmäßig übersprungen): zwei Kontexte über einen echten DataChannel, 6000 Ticks, Stalls (Frames ohne Tick) und der längste Stall. Der Paketverlust ist echt: `lossy-udp.ts` leitet die UDP-Pakete zwischen den Seiten über einen lokalen Forwarder, der sie verwirft und um 50 ms verzögert. CDP `packetLoss` wirkt nicht auf DataChannels. WebKit scheidet aus: zwei WebKit-Kontexte verbinden sich nur über mDNS-Namen und finden sich nicht (auch `webrtc.spec` läuft deshalb nur in chromium). Aufruf: `WB_STALLS=1 WB_STALLS_LOSS=5 pnpm exec playwright test -c tests/engines/playwright.config.ts online-stalls --project chromium`; Verlust in Prozent (`WB_STALLS_LOSS`), Ticks (`WB_STALLS_TICKS`) und Latenz in ms (`WB_STALLS_LATENCY`, Standard 50) sind einstellbar.
 
@@ -20,7 +21,7 @@ Prüfsummen, Browser-Projekte, Assertions und Timeouts bleiben bei jeder Workerz
 Die Suites laufen weiterhin nacheinander, ohne zusätzliche Retries.
 
 Der statische Server auf `PORT` wird innerhalb eines Laufs geteilt. `signaling.ts` startet für
-jeden Online-/WebRTC-Test die echte Server-App mit Memory-Store und unveränderten Limits
+jeden Online-/WebRTC-Test die echte Server-App mit Memory-Store
 im Testprozess. Ihr Port ist `SIGNAL_PORT + parallelIndex`. Ohne `SIGNAL_PORT` folgt die
 Signaling-Basis direkt auf den statischen Port, wenn `PORT` oder `ROTA_PORT_BASE` gesetzt ist.
 Ohne diese Variablen bleibt die Standardbasis 3175.
@@ -28,6 +29,14 @@ Die Fixture wartet auf Start und Ende des Servers; Browser-Kontexte werden vorhe
 Frischer Zustand pro Test trennt sowohl die Quick-Match-Warteschlangen als auch das Limit von
 20 Verbindungen pro Minute und IP. Ein dauerhafter Server pro Worker würde dieses Budget
 zwischen schnell aufeinanderfolgenden Tests teilen.
+
+Für `POST /connect-failures` injiziert die Fixture über `AppDeps.connectFailures` eine
+Diagnosegrenze von 10 Berichten pro Minute und Adresse, weil mehrere App-Kontexte dieselbe
+Loopback-Adresse teilen. Der globale Deckel bleibt bei 10 pro Minute. In Produktion bleibt
+die Grenze bei 2 pro Minute und Adresse: Auch ein einzelner Spieler erreicht mit dem dritten
+falschen Raumcode innerhalb einer Minute eine 429 für den Diagnosebericht. Nur der Bericht
+wird verworfen; der Spielfluss bleibt unverändert. Die Server-Unit-Tests prüfen die
+Produktionsgrenze und den globalen Deckel weiterhin mit den Standardwerten.
 
 Statischer Port und Signaling-Bereich dürfen sich nicht überschneiden. `ROTA_PORT_BASE`
 setzt eine Untergrenze für alle reservierten Ports. Das optionale `ROTA_PORT_BLOCK` begrenzt

@@ -10,8 +10,8 @@ const MAX_VISIT_AGE_MS = 24 * 3_600_000, LIVE_LIMIT = 20_000;
 export function createVisitRecorder(store: VisitStore, now: () => number, options: { queueLimit?: number; flushEveryMs?: number; rollUpEveryMs?: number; waitMs?: number } = {}) {
   const queueLimit = options.queueLimit ?? 2048, waitMs = options.waitMs ?? 1000;
   const visits: VisitStart[] = [], events: VisitEventRow[] = [], seen = new Map<string, number>();
-  // Per live visit: its start (`null` after a restart: the row exists in the store, the age is unknown) and the seq numbers already queued. Oldest entries leave first.
-  const live = new Map<string, { startedAt: number | null; seqs: Set<number> }>();
+  // Per live visit: its start and the seq numbers already queued. Oldest entries leave first.
+  const live = new Map<string, { startedAt: number; seqs: Set<number> }>();
   let accepting = true, writing: Promise<boolean> | null = null, rolling: Promise<void> | null = null;
   const size = () => visits.length + seen.size + events.length;
 
@@ -19,7 +19,9 @@ export function createVisitRecorder(store: VisitStore, now: () => number, option
   function observe(m: VisitMessage): boolean {
     if (!accepting) return false;
     const at = now(), known = live.get(m.visit);
-    if (known?.startedAt != null && at - known.startedAt > MAX_VISIT_AGE_MS) return false;
+    // Unknown ids cannot consume queue or live-map capacity without a valid start.
+    if (!known && m.first === undefined) return false;
+    if (known && at - known.startedAt > MAX_VISIT_AGE_MS) return false;
     const isNew = !known && m.first !== undefined;
     const path = isNew ? sanitizeVisitPath(m.first!.path) : null;
     if (isNew && path === null) return false;
@@ -27,7 +29,7 @@ export function createVisitRecorder(store: VisitStore, now: () => number, option
     for (const e of m.events ?? []) if (e.seq <= VISIT_MAX_SEQ && !seqs.has(e.seq) && !newEvents.some(n => n.seq === e.seq)) newEvents.push(e);
     const slot = isNew ? 1 : seen.has(m.visit) ? 0 : 1; // a heartbeat of a queued visit overwrites its last-seen time
     if (size() + slot + newEvents.length > queueLimit) return false;
-    if (!known) { live.set(m.visit, { startedAt: isNew ? at : null, seqs }); if (live.size > LIVE_LIMIT) live.delete(live.keys().next().value!); }
+    if (!known) { live.set(m.visit, { startedAt: at, seqs }); if (live.size > LIVE_LIMIT) live.delete(live.keys().next().value!); }
     for (const e of newEvents) { seqs.add(e.seq); events.push({ visitId: m.visit, seq: e.seq, at, kind: e.kind, mode: e.mode ?? null }); }
     if (isNew) visits.push({ id: m.visit, startedAt: at, referrerHost: m.first!.referrerHost ?? null, landingPath: path });
     else seen.set(m.visit, at);

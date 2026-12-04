@@ -22,13 +22,15 @@ export type RejectDetail = Record<string, number>;
 /** A ticket as the stores keep it. Digests are SHA-256 of the decoded input log, one per seat. */
 export interface StoredTicket {
   id: string;
-  accountId: string;
+  /** Null after this seat's account is deleted; the other seat retains the ticket. */
+  accountId: string | null;
   /**
    * Checked at issue (and join for the opponent's) to be a live profile of the account's synced collection, so it is a
    * profile of that account; whether its balances and items are honest is slice 4's ledger. Loadout and quest period are
    * not bound before slice 4: the server holds no inventory or quest calendar of its own yet, and neither feeds the sim.
    */
   profileId: string | null;
+  /** Null before joining or after seat 1's deletion; joinedAt preserves occupancy. */
   opponentAccountId: string | null;
   /** Issued by the server's ranked queue (#1330): only `ranked.ts` sets it, and only a ranked join may bind such a ticket. */
   ranked: boolean;
@@ -65,7 +67,7 @@ export interface StoredTicket {
   mutual: Mutual | null;
   /** Online: when an open ticket with evidence must be looked at again (the sweep); null otherwise. */
   dueAt: number | null;
-  /** Online: server time of the join; the wall-clock bound of checkpoints and logs counts from it. */
+  /** Online: server time of the join; retained after account deletion. The wall-clock bound of checkpoints and logs counts from it. */
   joinedAt: number | null;
   /** Online: each seat's last authenticated request on the ticket (checkpoint, log receipt, status read), refused ones too. */
   seen: [number | null, number | null];
@@ -174,7 +176,7 @@ export interface MatchStore {
   checkpoint(proof: AccountProof, device: string, id: string, input: CheckpointInput, endings: EndingLimits): Promise<CheckpointResult>;
   /** Decides (or voids, on another version) up to `max` open online tickets whose deadline passed; the number closed. Background sweep, no session. */
   settleDue(now: number, max: number, serverVersion: string, endings?: EndingLimits, clock?: () => number): Promise<number>;
-  /** Called inside the account-deletion transaction/fence: the account's tickets, those it is the opponent of, and their results. */
+  /** Inside the deletion transaction/fence: remove sole-account tickets; anonymise the deleted seat of shared tickets. */
   deleteAllForAccount(accountId: string): Promise<void>;
   /** The server's career step of (account, profile) (#1725, `careerStepOf`): its stored save's step and its verified career wins. */
   careerStep(accountId: string, profileId: string): Promise<number>;
@@ -220,7 +222,7 @@ export function joinStep(t: StoredTicket | null, accountId: string, input: JoinI
   if (t.status === 'open' && t.version !== input.serverVersion) return { kind: 'void-now', ticket: t };
   if (t.accountId === accountId) return { kind: 'same-account' };
   if (t.opponentAccountId === accountId) return { kind: 'ok', ticket: t };
-  if (t.opponentAccountId) return { kind: 'taken' };
+  if (t.opponentAccountId || t.joinedAt !== null) return { kind: 'taken' };
   if (t.status !== 'open' || t.expiresAt <= input.now) return { kind: 'expired' };
   if (input.version !== t.version) return { kind: 'version' };
   return { kind: 'bind', ticket: t };
@@ -320,7 +322,7 @@ export function refreshStep(t: StoredTicket, now: number, serverVersion: string,
   if (t.status !== 'open') return null;
   const version = versionStep(t, now, serverVersion);
   if (version) return version;
-  if (t.mode !== 'online' || !t.opponentAccountId) return null;
+  if (t.mode !== 'online' || (!t.opponentAccountId && t.joinedAt === null)) return null;
   const d = decide(t, now, lim);
   if (d) return closePatch(t, d.closing, now, d.record);
   if (t.dueAt !== null && t.dueAt <= now) return { seat: 0, dueAt: dueAt(t, now, lim) };
@@ -329,7 +331,7 @@ export function refreshStep(t: StoredTicket, now: number, serverVersion: string,
 
 /** A status read: the reading seat's presence on an open, joined online ticket, then the decision table. Null: nothing to write. */
 export function statusPatch(t: StoredTicket, seat: 0 | 1, now: number, lim: EndingLimits): TicketPatch | null {
-  if (t.status !== 'open' || t.mode !== 'online' || !t.opponentAccountId) return null;
+  if (t.status !== 'open' || t.mode !== 'online' || (!t.opponentAccountId && t.joinedAt === null)) return null;
   return evolve(t, { seat, seen: seenAt(t.seen, seat, now) }, now, lim).patch;
 }
 
@@ -351,7 +353,7 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
   const online = t.mode === 'online', receipt = input.receipt ?? '';
   if (t.status === 'void') return { act: 'reply', result: { kind: 'void', reason: voidReasonOf(t) } };
   if (t.status === 'open' && t.version !== serverVersion) return { act: 'write', patch: { ...versionStep(t, now, serverVersion)!, seat }, result: { kind: 'void', reason: 'version' } };
-  if (online && !t.opponentAccountId) return { act: 'reply', result: { kind: 'unjoined' } };
+  if (online && (!t.opponentAccountId && t.joinedAt === null)) return { act: 'reply', result: { kind: 'unjoined' } };
   const otherSeat = seat === 0 ? 1 : 0;
   const own = digestOf(t, seat), other = digestOf(t, otherSeat), otherEnd = t.ends[otherSeat];
   if (t.status !== 'open' && !own) return { act: 'reply', result: { kind: 'used' } };
@@ -547,7 +549,7 @@ export function memoryMatchStore(
         case 'book': effects.ledger?.book(t, effect.result, at, idle, effect.held); break;
         case 'quests': effects.quests?.credit(t, effect.result, at, effect.held); break;
         case 'progress': effects.progress?.credit(t, effect.result, at, idle, gaps, effect.held); break;
-        case 'career': if (t.profileId !== null) effects.career?.book(t.accountId, t.profileId, careerWins(t.accountId, t.profileId, true), at); break;
+        case 'career': if (t.accountId !== null && t.profileId !== null) effects.career?.book(t.accountId, t.profileId, careerWins(t.accountId, t.profileId, true), at); break;
       }
     }
   };
@@ -675,7 +677,20 @@ export function memoryMatchStore(
       return n;
     },
     async deleteAllForAccount(accountId) {
-      for (const [id, t] of tickets) if (t.accountId === accountId || t.opponentAccountId === accountId) tickets.delete(id);
+      for (const [id, t] of tickets) {
+        if (t.accountId !== accountId && t.opponentAccountId !== accountId) continue;
+        const other = t.accountId === accountId ? t.opponentAccountId : t.accountId;
+        if (other === null || other === accountId) { tickets.delete(id); continue; }
+        // Older joined rows may predate joinedAt; their wall-clock bound already falls back to issuedAt.
+        t.joinedAt ??= t.issuedAt;
+        if (t.accountId === accountId) { t.accountId = null; t.profileId = null; t.declared = anonymousDeclared(); }
+        else { t.opponentAccountId = null; t.opponentProfileId = null; t.opponentDeclared = null; }
+      }
     },
   };
 }
+
+/** No identifying claim is kept for a deleted issuer; the DB's issuer declaration columns remain non-null. */
+export const anonymousDeclared = (): MatchDeclared => ({
+  loadout: { skin: 'plain', parts: [], color: '', ball: '' }, questPeriod: { daily: '', weekly: '' },
+});

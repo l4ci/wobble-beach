@@ -93,10 +93,11 @@ export function achClaimed(a: AchievementDef, st: ProfileStats): number {
   return Math.min(st.achClaims?.[a.id] ?? 0, a.tiers.length);
 }
 
-/** Gold of every reached tier of `a` that was not claimed yet. */
-export function achOpenGold(a: AchievementDef, st: ProfileStats, owned: OwnedCounts = NO_OWNED): number {
+/** Gold of unclaimed reached tiers, capped by the server tier when supplied; null means unknown (no claim yet). */
+export function achOpenGold(a: AchievementDef, st: ProfileStats, owned: OwnedCounts = NO_OWNED, rewardTier?: number | null): number {
   let gold = 0;
-  for (let tier = achClaimed(a, st) + 1; tier <= achTier(a, st, owned); tier++) gold += achTierGold(a, tier);
+  const reached = achTier(a, st, owned), ceiling = rewardTier === undefined ? reached : Math.min(reached, rewardTier ?? 0);
+  for (let tier = achClaimed(a, st) + 1; tier <= ceiling; tier++) gold += achTierGold(a, tier);
   return gold;
 }
 
@@ -118,9 +119,10 @@ export function claimGoldBetween(id: string, from: number, to: number): number {
   return gold;
 }
 
-/** Achievements with gold to claim; one claim button each. */
-export function openClaimCount(st: ProfileStats, owned: OwnedCounts = NO_OWNED): number {
-  return ACH.filter(a => achOpenGold(a, st, owned) > 0).length;
+/** Achievements with gold to claim; one claim button each. Undefined tiers use local rewards, null waits for the server. */
+export function openClaimCount(st: ProfileStats, owned: OwnedCounts = NO_OWNED, rewardTiers?: Readonly<Record<string, number>> | null): number {
+  if (rewardTiers === null) return 0;
+  return ACH.filter(a => achOpenGold(a, st, owned, rewardTiers === undefined ? undefined : rewardTiers[a.id] ?? 0) > 0).length;
 }
 
 /** Claims every open tier of achievement `id` at once: pays their sum through `applyAward` and stores the reached tier as claimed. Returns the gold paid. */

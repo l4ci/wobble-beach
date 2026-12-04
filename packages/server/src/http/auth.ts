@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
-import type { AccountProof } from '../account-save-store';
+import { AccountSaveError, type AccountProof } from '../account-save-store';
 
 /** The route family an error is read in (see `errorReply`). */
 export type Surface = 'device' | 'saves' | 'replays' | 'board' | 'rating' | 'matches' | 'deletion';
@@ -57,5 +57,15 @@ export async function authenticate(app: FastifyInstance, req: FastifyRequest, de
   const device = await deviceOf(req);
   const session = await app.accountGuard.requireSession(req);
   if (!device) throw new AuthError(401, 'unauthorized');
-  return { device, proof: { accountId: session.accountId, sessionHash: deps.hashSecret(cookieSecret(req)!), now: app.now } };
+  const proof = { accountId: session.accountId, sessionHash: deps.hashSecret(cookieSecret(req)!), now: app.now };
+  // Routes without their own account transaction (for example referrals) need the same ownership check.
+  // Mutating stores must still recheck inside their transaction after any lock wait.
+  try { await deps.store.accounts.authorize(proof, device); }
+  catch (error) {
+    if (error instanceof AccountSaveError && (error.code === 'unauthorized' || error.code === 'account-linked')) {
+      throw new AuthError(error.code === 'unauthorized' ? 401 : 409, error.code);
+    }
+    throw error;
+  }
+  return { device, proof };
 }

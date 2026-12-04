@@ -11,6 +11,7 @@ import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
 import type { ScreenId } from '../../../src/config/screens';
+import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 
 const U = 'src/ui/screens/';
@@ -21,7 +22,7 @@ const key = (target: EventTarget, name: string): void => { target.dispatchEvent(
 const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Home
-async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false, brand = false): Promise<ScreenRouter> {
+async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false, brand = false, rewards?: { tiers: AchievementRewardTiers | null | undefined }): Promise<ScreenRouter> {
   const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
     import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
   ]);
@@ -29,7 +30,12 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   const actions = { ...model.ctx.actions, showQuests: () => fixture.emit({ name: 'quests.show' }) };
   // The career port is a fixture event, as on the career screen; the quick play row offers Career only with it (#1839).
   model.ctx.career ??= { start: id => fixture.emit({ name: 'career.start', value: id }), open: () => fixture.emit({ name: 'career.open' }) };
+  if (rewards) {
+    model.ctx.economy = { shown: () => null, mode: () => rewards.tiers === undefined ? 'local' : 'live' };
+    model.ctx.achievementRewards = { scope: () => 'fixture-account', read: async () => rewards.tiers ?? null };
+  }
   const menu = mountMainMenu(menuRoot(), { ...model.ctx, actions });
+  if (rewards) showHomeRewards = value => { rewards.tiers = value; menu.render(); };
   model.ctx.router.register(menu.def, menu.el);
   model.ctx.router.show('m-step1');
   if (model.ctx.session.profile) updateProfileButton(model.ctx.session.profile, options.purist ? null : 1450);
@@ -49,10 +55,18 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
   mount: async fixture => { await mountHome(fixture, options, newsClock, brand); },
 });
 
+let showHomeRewards: (tiers: AchievementRewardTiers | null) => void;
 const homeCases: LibraryCase[] = [
   // #1406: the achievements entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
-  home('home-ach-claims', 'Home · achievement rewards to claim', 'The Achievements entry carries a badge with the number of achievements whose reward is not claimed yet; its accessible name says the count.',
-    { profile: true, openClaims: true }, [{ state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' }]),
+  {
+    ...home('home-ach-claims', 'Home · achievement rewards to claim', 'The badge and accessible name count claimable rows. Server rewards cap the count; unknown or unpaid tiers hide it.',
+      { profile: true, openClaims: true }, [
+        { state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' },
+        { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '1' },
+        ...['claims-pending', 'claims-unpaid'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' })),
+      ]),
+    async mount(fixture) { await mountHome(fixture, { profile: true, openClaims: true }, false, false, { tiers: undefined }); },
+  },
   // #1346: the server's economy is live and a finished match waits to be booked (the device was offline).
   home('home-gold-pending', 'Home · gold waiting to be booked', 'The gold chip shows the server balance, followed by a small note with the gold of finished matches the server has not booked yet. Hidden when nothing waits or the economy is not live.',
     { profile: true, economy: { gold: 300, pending: 12 } }, [

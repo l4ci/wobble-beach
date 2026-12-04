@@ -9,7 +9,7 @@ import { DEVICE_REGISTRATIONS_PER_NETWORK_PER_DAY, type Limits } from '../config
 export function devicesRoutes(app: FastifyInstance, { store, hashSecret, newSecret }: AppDeps, limits: Limits): void {
   const dayMs = 86_400_000;
   // Skip only untracked network budgets at capacity; address and device caps still apply.
-  const networks = new AuthBudgets(10_000, 'allow');
+  const networks = new AuthBudgets(10_000, 'skip-new');
   let warned = false;
   app.post(ROUTES.deviceCreate.path, {
     config: { rateLimit: { max: limits.devicesPerHourPerIp, timeWindow: '1 hour', keyGenerator: req => `ip:${clientKey(req.ip)}` } },
