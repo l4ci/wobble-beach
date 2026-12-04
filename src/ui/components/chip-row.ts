@@ -41,13 +41,14 @@ const drawn = new WeakMap<HTMLElement, string>();
  * pressed node unpainted.
  */
 export function renderChipRow(row: HTMLElement, chips: readonly ChipSpec[], active: string, controls?: string, idPrefix = controls ?? 'chip-row'): void {
-  const key = chipRowHtml(chips, '', controls, idPrefix);
-  if (drawn.get(row) !== key || row.children.length !== chips.length) {
+  const key = chipRowHtml(chips, '', controls, idPrefix), present = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
+  // Anything else (other chips, new labels, a row emptied by another write) draws the row afresh.
+  if (drawn.get(row) !== key || present.length !== chips.length) {
     row.innerHTML = chipRowHtml(chips, active, controls, idPrefix);
     drawn.set(row, key);
     return;
   }
-  for (const chip of row.querySelectorAll<HTMLElement>('[data-chip]')) {
+  for (const chip of present) {
     const on = chip.dataset.chip === active;
     chip.classList.toggle('on', on);
     chip.setAttribute('aria-selected', String(on));
