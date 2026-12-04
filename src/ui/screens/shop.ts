@@ -165,12 +165,12 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       ...o.complete ? [] : [t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })]].join(', ');
     // A seasonal set outside Holidays (Ski, Penguin) keeps its theme and shows its season (#1734).
     const season = o.set.category === 'holidays' ? undefined : setSeason(o.set, ctx.catalog);
-    const body = `${setThumbHtml(o.set.items)}<span aria-hidden="true">${cosmeticNameHtml(setName(o), rarityItem, 'card')}</span>` +
-      (season ? `<small class="shop-season">${esc(t(seasonKey(season)))}</small>` : '');
-    const sr = `<span class="sr-only">${esc(spoken)}</span>`;
-    if (o.complete) return `<div class="shopitem shop-set complete" data-part="${SET_PART}${esc(o.set.id)}"${rarityAttributes(rarityItem)}>${body}<small class="shop-set-done" aria-hidden="true">${esc(t('screens.shop.owned'))}</small>${sr}</div>`;
+    // The season follows the price, as on an item tile, so a row's prices share one line (#1894).
+    const body = `${setThumbHtml(o.set.items)}<span aria-hidden="true">${cosmeticNameHtml(setName(o), rarityItem, 'card')}</span>`;
+    const tail = (season ? `<small class="shop-season">${esc(t(seasonKey(season)))}</small>` : '') + `<span class="sr-only">${esc(spoken)}</span>`;
+    if (o.complete) return `<div class="shopitem shop-set complete" data-part="${SET_PART}${esc(o.set.id)}"${rarityAttributes(rarityItem)}>${body}<small class="shop-set-done" aria-hidden="true">${esc(t('screens.shop.owned'))}</small>${tail}</div>`;
     return `<button type="button" class="shopitem shop-set${on ? ' on' : ''}" data-part="${SET_PART}${esc(o.set.id)}"${rarityAttributes(rarityItem)} aria-pressed="${on}">${body}` +
-      `<span class="shop-set-prices" aria-hidden="true"><small class="shop-price">${esc(gold(o.price))}</small><s class="shop-set-full">${esc(gold(o.fullPrice))}</s></span>${sr}</button>`;
+      `<span class="shop-set-prices" aria-hidden="true"><small class="shop-price">${esc(gold(o.price))}</small><s class="shop-set-full">${esc(gold(o.fullPrice))}</s></span>${tail}</button>`;
   }
   /** The footer of a selected set: its name and price (warning colour when too dear) and the one buy button. */
   function setFootView(o: SetOffer): ItemBarView {
