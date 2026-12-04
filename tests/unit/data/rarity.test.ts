@@ -68,9 +68,9 @@ describe('rarity economy', () => {
     }
   });
 
-  it('keeps all 626 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
+  it('keeps all 630 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
     const sold = saleCatalogue();
-    expect(sold).toHaveLength(626); // #1728: +11 (surferhair and 6 hair colours, boardshorts and 2 colours, shellnecklace); #1733: +2; #1732: +2; #1727: +8 animal bodies; #1730: +3 (sellerhat, stripedapron, icecreamcone)
+    expect(sold).toHaveLength(630); // #1856: +4 Gingerbread items after the 626 items through 0.24.0.
     const prices = sold.map(i => i.price);
     expect(Math.min(...prices)).toBe(20);
     expect(Math.max(...prices)).toBe(1000);
