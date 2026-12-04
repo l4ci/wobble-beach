@@ -66,7 +66,7 @@ export interface ModeSelectHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ModeSelectPorts {
   weeklyEvent?: WeeklyEventPorts;
-  router: Pick<ScreenRouter, 'show'>;
+  router: Pick<ScreenRouter, 'show' | 'visible'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openLeaderboard'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
@@ -167,6 +167,23 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     const back = el.dataset.returnFocus;
     if (back && !el.hidden) el.querySelector<HTMLElement>(`#${back}`)?.focus();
   }
+  // The weekly event changes at a minute boundary (Monday UTC): re-render once per new minute while this screen shows,
+  // and on return to a visible tab. Actions independently recheck admission at the click.
+  let eventMinute = -1;
+  const refreshEvent = (): void => {
+    if (ctx.router.visible() !== 'm-sub') return;
+    const now = ctx.weeklyEvent?.now();
+    if (now === undefined) return;
+    const minute = Math.floor(now / 60_000);
+    if (minute === eventMinute) return;
+    eventMinute = minute;
+    render();
+  };
+  const doc = el.ownerDocument;
+  doc?.defaultView?.setInterval(refreshEvent, 1000);
+  doc?.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState === 'visible') { eventMinute = -1; refreshEvent(); }
+  });
   applyI18n(el); render();
   return { el, def: MODE_SELECT_DEF, render, select, returnFocus, openEvent: () => weeklyEvent?.open() };
 }

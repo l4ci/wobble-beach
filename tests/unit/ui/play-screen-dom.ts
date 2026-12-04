@@ -17,6 +17,7 @@ export class Node {
   style = {}; parent: Node | null = null; children: Node[] = [];
   private listeners: { type: string; fn: (e: unknown) => void; capture: boolean }[] = [];
   constructor(readonly tagName: string, private readonly doc: FakeDoc) {}
+  get ownerDocument(): FakeDoc { return this.doc; }
   get classList() {
     const set = new Set(this.className.split(' ').filter(Boolean));
     return { contains: (c: string) => set.has(c), toggle: (c: string, on?: boolean) => { if (on ?? !set.has(c)) set.add(c); else set.delete(c); this.className = [...set].join(' '); }, add: (c: string) => { set.add(c); this.className = [...set].join(' '); }, remove: (c: string) => { set.delete(c); this.className = [...set].join(' '); } };
@@ -75,6 +76,18 @@ export class FakeDoc {
   createElement = (tag: string) => new Node(tag.toUpperCase(), this);
   index(n: Node) { if (n.id) this.ids.set(n.id, n); for (const c of n.children) this.index(c); }
   getElementById = (id: string) => this.ids.get(id) ?? null;
+  /** The page's 1-second tickers, run by hand with `tick()`. */
+  private intervals: (() => void)[] = [];
+  readonly defaultView = { setInterval: (fn: () => void) => this.intervals.push(fn) };
+  tick() { for (const fn of this.intervals) fn(); }
+  visibilityState: 'visible' | 'hidden' = 'visible';
+  private docListeners: { type: string; fn: () => void }[] = [];
+  addEventListener(type: string, fn: () => void) { this.docListeners.push({ type, fn }); }
+  /** The tab becomes visible or hidden again. */
+  setVisibility(state: 'visible' | 'hidden') {
+    this.visibilityState = state;
+    for (const l of this.docListeners) if (l.type === 'visibilitychange') l.fn();
+  }
 }
 
 /** The account the play screen sees: `null` stands for no account service at all. */
@@ -83,7 +96,7 @@ export const SIGNED_IN: PlayAccount = { enabled: true, session: { accountId: 'a1
 export const SIGNED_OUT: PlayAccount = { enabled: true, session: null };
 
 /** What the card reads of the online view; `ready: false` is an account lookup that has not settled yet. */
-export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: string; readonly ready?: boolean; readonly weeklyEvent?: boolean }
+export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: string; readonly ready?: boolean; readonly weeklyEvent?: boolean; readonly eventNow?: () => number }
 
 /** The play screen (`m-sub`) with its Online card in the tree DOM, a router, keyboard-nav and spies on every action the card reaches. */
 export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions = {}) {
@@ -102,11 +115,13 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   /** The app's Retry: the flag clears (the browser is online here). */
   const retryReach = vi.fn(() => { online.reach = 'ok'; });
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
+  /** Every render of the screen reads the device once (the 2-player lock), so its calls count renders. */
+  const deviceEnv = vi.fn(() => env);
   const ctx = {
-    session: { mode: 'bot', tour: { players: [] } }, query: { online }, router, deviceEnv: () => env,
+    session: { mode: 'bot', tour: { players: [] } }, query: { online }, router, deviceEnv,
     actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) }, openLeaderboard },
     screens: { matchSetup: { render: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: vi.fn(), open } },
-    ...(opts.weeklyEvent ? { weeklyEvent: { now: () => Date.UTC(2026, 10, 12, 12) } } : {}),
+    ...(opts.weeklyEvent ? { weeklyEvent: { now: opts.eventNow ?? (() => Date.UTC(2026, 10, 12, 12)) } } : {}),
     ...(account ? { account: { ready: opts.ready ?? true, view: account, open: signIn } } : {}),
   } as unknown as UiContext;
   const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);
@@ -119,5 +134,5 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const popTo = (id: ScreenId) => { router.show(id); modes.render(); };
   const $ = (id: string) => doc.getElementById(id)!;
   const enter = () => keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
-  return { doc, $, modes, router, keyboard, online, quick, ranked, retryReach, openLeaderboard, signIn, open, popTo, enter };
+  return { doc, $, modes, router, deviceEnv, keyboard, online, quick, ranked, retryReach, openLeaderboard, signIn, open, popTo, enter };
 }
