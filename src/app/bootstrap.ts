@@ -44,7 +44,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // once they are loaded. The start screen waits for them, so the first frames draw no name without its mark. Other flags and
   // the reaction drawings decode on demand, and the canvas holds a label or bubble back until its drawing is ready (#1460).
   const bootMarks = prepareParticipantMarks([{ kind: 'bot' }, countryMark(null)]);
-  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard, sendReferral } = wireApp(core);
+  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard, sendReferral, preloadScreens } = wireApp(core);
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const inputsReady = await repo.initializeInputs(localInputCapabilities());
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
@@ -68,6 +68,9 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // 4. Farben, Startmenü (Screens sind in wire() gemountet)
   applyColors(true);
   await marksReady;
+  // Late screens (#1878) load at idle once the menu works. Test builds mount them before it instead, so every harness wait
+  // that sees the start screen also sees them; there `?wblazy=1` leaves them to their first open, for the on-demand spec.
+  if (__WB_DEBUG_HOOK__ && !new URLSearchParams(location.search).has('wblazy')) await preloadScreens();
   menu.openMenu('start');
   openRoomLink();
   // 5. Skalierung, Startpositionen, Schrift, Schleife
@@ -86,6 +89,8 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
       }
       return S.match.phase === 'paused' || S.match.phase === 'over' ? 'resting' : S.match.phase === 'menu' ? 'menu' : 'display';
     });
+  // Fetch the late screens once the menu works, so a later first open is instant; a failure waits for that open.
+  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void preloadScreens(); });
   hideBootLoading();
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.

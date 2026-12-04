@@ -23,8 +23,8 @@ export interface LazyScreen<H extends ScreenHandle> {
 export interface LazyScreensDeps {
   /** The screen on show: an action waiting for its module is dropped when the player moved on meanwhile. */
   visible(): ScreenId | null;
-  /** The module did not arrive; `retry` repeats the action that wanted it. */
-  failed(retry: () => void): void;
+  /** The module did not arrive; `retry` repeats the action that wanted it. `repeated`: a retry failed too. */
+  failed(retry: () => void, repeated: boolean): void;
   /** A screen just mounted, before any waiting action runs on it. */
   mounted(screen: ScreenHandle): void;
 }
@@ -33,6 +33,8 @@ export interface LazyScreens {
   screen<H extends ScreenHandle>(def: ScreenDef, mount: () => Promise<H>, idle: NoInfer<Idle<H>>): LazyScreen<H>;
   /** Runs `then` at once for a mounted or eager screen, else after its module arrived (same rules as a waiting action). */
   when(id: ScreenId, then: () => void): void;
+  /** Mounts every screen not mounted yet, one after the other in declaration order; a failed one is left for its first open. */
+  preload(): Promise<void>;
 }
 
 /** Router host of a lazy handle (hidden until mounted), else the handle's own element. */
@@ -52,8 +54,10 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
   /** Runs `then` once `load` settles, unless a newer action came or the visible screen changed while waiting. */
   function after(load: () => Promise<unknown>, then: () => void): void {
     const ticket = ++latest, from = d.visible();
+    let tries = 0;
     const attempt = (): void => {
-      load().then(() => { if (ticket === latest && d.visible() === from) then(); }, () => { if (ticket === latest) d.failed(attempt); });
+      tries++;
+      load().then(() => { if (ticket === latest && d.visible() === from) then(); }, () => { if (ticket === latest) d.failed(attempt, tries > 1); });
     };
     attempt();
   }
@@ -104,6 +108,9 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
       const lazy = loaders.get(id);
       if (!lazy || lazy.ready()) then();
       else after(lazy.load, then);
+    },
+    async preload() {
+      for (const lazy of loaders.values()) await lazy.load().catch(() => undefined);
     },
   };
 }

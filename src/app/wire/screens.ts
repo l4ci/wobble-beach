@@ -50,7 +50,7 @@ import { mountSaveConflict } from '../../ui/components/save-conflict';
 import { menuEl } from '../../ui/device';
 import { attachCardDialog } from '../card-dialog';
 import { attachCardSnap } from '../card-snap';
-import { createLazyScreens, type LazyScreen, type LazyScreens } from '../lazy-screen';
+import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { ADMIN_DEF, CREDITS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SHOP_DEF, STATS_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import type { UiContextGroup } from './ui-context';
@@ -100,9 +100,9 @@ export interface ProfileScreens {
   adminScreen: ReturnType<typeof mountAdmin>;
   leaderboardScreen: ReturnType<typeof mountLeaderboard>;
   shop: ReturnType<typeof mountShop>;
-  openReplay(doc: ReplayDoc): Promise<void>;
+  openReplay(doc: ReplayDoc): void;
   /** The screens fetched when first opened (#1878): `when` defers a route's show until its screen is mounted. */
-  lazy: Pick<LazyScreens, 'when'>;
+  lazy: Pick<LazyScreens, 'when' | 'preload'>;
 }
 
 interface ProfileScreensInputs {
@@ -164,8 +164,15 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const onboarding = mountOnboarding(cardwrap, uiCtx);
   const profileScreen = mountProfile(cardwrap, uiCtx, () => h.navigation.closePlayer());
   const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict), guestImportNote: () => accountCloud?.guestImportNote() === true });
-  /** A screen's module did not arrive (offline, a deploy replaced it): a tap on the notice tries again. */
-  const failed = (retry: () => void): void => { toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), open: retry }); };
+  /**
+   * A screen's module did not arrive (offline, a deploy replaced it): a tap on the notice tries again. When that retry fails
+   * too while the browser is online, the page reloads: WebKit keeps a failed module import, and after a deploy the old
+   * chunk is gone for good.
+   */
+  const failed = (retry: () => void, repeated: boolean): void => {
+    if (repeated && navigator.onLine) { location.reload(); return; }
+    toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), open: retry });
+  };
   // A screen mounted after boot gets its fixed texts in the language of the moment, as `buildMenu` does for the others.
   const lazy = createLazyScreens({ visible: () => h.routing.router.visible(), failed, mounted: screen => { applyI18n(screen.el, true); } });
   const statsScreen = lazy.screen(STATS_DEF, () => import('../../ui/screens/stats').then(m => m.mountStats(cardwrap, uiCtx, from => {
@@ -181,8 +188,12 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const inventory = lazy.screen(INVENTORY_DEF, () => import('../../ui/screens/inventory').then(m => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
   const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => m.mountReplays(cardwrap, uiCtx)), {});
   const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => import('../../ui/screens/replay-viewer').then(m => m.mountReplayViewer(menuEl, uiCtx)), {});
-  const openReplay: ProfileScreens['openReplay'] = (doc: ReplayDoc) => playReplay({ ...h, replays: replays.handle, replayViewer, failed }, doc);
-  replayService.setOpener(doc => { void openReplay(doc); });
+  // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
+  // in the same turn, so a navigation transaction that opens it (a shared link) still sees it on show.
+  const openReplay: ProfileScreens['openReplay'] = doc => {
+    lazy.when(REPLAY_VIEWER_DEF.id, () => { void playReplay({ ...h, replays: replays.handle, replayViewer: replayViewer.handle }, doc); });
+  };
+  replayService.setOpener(openReplay);
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar);
   const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}).handle;
@@ -199,25 +210,22 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay, lazy };
 }
 
-async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays'> & { replayViewer: LazyScreen<ReturnType<typeof mountReplayViewer>>; failed(retry: () => void): void }, doc: ReplayDoc): Promise<void> {
+async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {
   const { S } = h.core.host;
   const { secret } = h.core.profiles;
-  // The viewer is fetched with its first replay (#1878); until it is there the list stays on show.
-  let viewer: ReturnType<typeof mountReplayViewer>;
-  try { viewer = await h.replayViewer.load(); } catch { h.failed(() => { void playReplay(h, doc); }); return; }
   const player = new ReplayPlayer(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
   S.replayPlayer = player; h.context.replayState.loading = true;
   h.routing.router.show('m-replay-viewer');
   // load() decodes and initializes before its first yield; draw never sees an empty match.
   const loading = player.load(doc);
-  viewer.render();
+  h.replayViewer.render();
   try {
     await loading;
     if (S.replayPlayer === player) { player.play(); secret('replays'); }
   } catch {
     if (S.replayPlayer === player) { S.replayPlayer = null; h.replays.open(); toast(t('screens.replayViewer.failed')); }
   } finally {
-    if (S.replayPlayer === player) { h.context.replayState.loading = false; viewer.render(); }
+    if (S.replayPlayer === player) { h.context.replayState.loading = false; h.replayViewer.render(); }
   }
 }
 

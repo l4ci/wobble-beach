@@ -39,6 +39,8 @@ export interface Wired {
   prepareCollectionReload(): void;
   /** Whether the FPS counter may be painted on the current screen. */
   fpsVisible(): boolean;
+  /** Mounts the screens fetched on first open (#1878): at idle after the menu works, or before it in test builds. */
+  preloadScreens(): Promise<void>;
 }
 
 /**
@@ -118,5 +120,6 @@ export function wire(core: AppCore): Wired {
       history.replaceState(history.state, '', url);
     },
     fpsVisible: () => fpsOverlayVisible(h.menu.menuOpen(), h.router.visible()),
+    preloadScreens: () => h.lazy.preload(),
   };
 }

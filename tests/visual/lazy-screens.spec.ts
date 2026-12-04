@@ -11,7 +11,8 @@ const SHOP_SCREEN = '**/assets/shop-*.js';
 async function boot(page: Page) {
   await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.playerGold);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/dist/index.html');
+  // Test builds mount the late screens before the menu; `wblazy` keeps them to their first open, as in production before idle.
+  await page.goto('/dist/index.html?wblazy=1');
   await expectBooted(page);
 }
 
@@ -34,7 +35,9 @@ test('a late screen keeps the menu on show while it loads, then opens translated
   expect(`${label} ${text}`).not.toMatch(/\bscreens\.[a-zA-Z]+\.[a-zA-Z]/);
 });
 
-test('a screen that fails to load says so, and a tap on the notice tries again @desktop', async ({ page }) => {
+test('a screen that fails to load says so, and a tap on the notice tries again @desktop', async ({ page }, info) => {
+  // WebKit keeps the aborted module for the page and, under Playwright, even across the reload the app does on a repeated failure.
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
   await boot(page);
   await page.route(SHOP_SCREEN, route => route.abort('internetdisconnected'));
   await page.locator('#m-shop1').click();
