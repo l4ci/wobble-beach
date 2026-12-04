@@ -23,12 +23,22 @@ function ipv6Groups(ip: string): number[] | null {
  * address would give every extra address in it a fresh budget.
  */
 export function clientKey(ip: string | undefined): string {
+  return addressKey(ip, 64);
+}
+
+/** Socket ownership spans a subscriber's /56, including all 256 /64 budgets within it. Other budgets keep `clientKey`. */
+export function signalSocketKey(ip: string | undefined): string {
+  return addressKey(ip, 56);
+}
+
+function addressKey(ip: string | undefined, prefix: 56 | 64): string {
   // An injected request (tests, light-my-request WebSocket) has no socket address; key it like the old `${req.ip}` did.
   if (!ip) return 'unknown';
   const g = ipv6Groups(ip);
   if (!g) return ip;
   if (g.slice(0, 5).every(x => x === 0) && g[5] === 0xffff) return `${g[6]! >> 8}.${g[6]! & 255}.${g[7]! >> 8}.${g[7]! & 255}`;
-  return `${g.slice(0, 4).map(x => x.toString(16)).join(':')}::/64`;
+  if (prefix === 56) g[3] = g[3]! & 0xff00;
+  return `${g.slice(0, 4).map(x => x.toString(16)).join(':')}::/${prefix}`;
 }
 
 /**
