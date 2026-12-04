@@ -57,9 +57,6 @@ export function measureStyle(p: BotPersonalityId, level: number, seeds: number, 
   for (let seed = 1; seed <= seeds; seed++) {
     const cfg = config(level, opponent, p), rng = seededRng(seed);
     const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['A', 'B']);
-    // Local rematches retain the scene clock. Cover its reaction phases instead of
-    // making every personality comparison depend on one opening-serve phase.
-    m.frame = seed - 1;
     restartMatch(m, cfg, rng);
     let apex: number | null = null, over = false, lastDir = 0;   // apex: highest point since side 1's last touch; over: that flight crossed the net
     // The opponent's ball on its way: apex since side 0's last touch, and once over the net, whether it dropped short; settled on the next crossing or point
