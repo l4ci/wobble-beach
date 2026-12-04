@@ -2,8 +2,6 @@ import { blobK } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
 import { createFrame } from '../frame';
 import { createSettingsUi } from '../settings-ui';
-import { readHudSize } from '../hud-presentation';
-import { readSafeAreaInsets } from '../../ui/dom';
 import { attachViewport } from '../viewport';
 import { attachZoomLock } from '../zoom-lock';
 import { sceneryFrom } from '../../fx/scenery-plan';
@@ -36,7 +34,7 @@ interface InputInputs {
   routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'home' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup'>;
   profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'zoomBar' | 'onboarding' | 'inventory'>;
-  matchScreens: Pick<MatchScreens, 'controlHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'linkStatus' | 'tiltHud'>;
+  matchScreens: Pick<MatchScreens, 'controlHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'linkStatus' | 'tiltHud' | 'hud'>;
 }
 
 /** Input, settings UI, the frame loop callbacks and the viewport handler. */
@@ -112,7 +110,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     seasons: h.match.seasons, reducedMotion: h.match.reducedMotion, reactionUi,
     // Bot reactions draw from their own cosmetic stream, never the sim's or the effects'. The debug harness keeps them off so reference scenes stay fixed.
     botReactionRand: h.match.debug.on ? undefined : (rng => () => rng.next())(createFxRng()),
-    hudObstruction: h.matchScreens.appControls.bounds, hudSize: readHudSize, hudSafeTop: () => readSafeAreaInsets().top,
+    hudObstruction: h.matchScreens.appControls.bounds, hudSize: h.matchScreens.hud.size, hudSafeTop: h.matchScreens.hud.safeTop,
     fxRng: h.match.fxRng, scenerySeed: sceneryFrom(h.match.debug.scenerySeed ?? h.match.fxSeed),   // local and tournament matches keep their own scenery, from the random fx seed
     renderMatchStatus: () => h.menuScreens.matchStatus.render(),
     zoomBarShown: () => menu.menuOpen() && !h.profileScreens.zoomBar.el.hidden,
