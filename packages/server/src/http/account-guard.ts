@@ -33,12 +33,15 @@ const HOUR = 3600000, DAY = 86400000;
 export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void {
   const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const budgets = new AuthBudgets(policy.bucketCapacity);
+  const addressBudgets = new AuthBudgets(policy.mailAddressBucketCapacity, 'skip-new');
   const hash = deps.hashSecret;
   const origin = (req: FastifyRequest): void => {
     if (req.headers.origin !== policy.origin) throw new AuthError(403, 'origin');
   };
-  const limit = (keys: [string, number, number?][]): void => {
-    if (!budgets.take(keys,now())) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
+  const take = (keys: [string, number, number?][], addresses: [string, number, number?][] = []): boolean =>
+    addresses.length ? AuthBudgets.takeAll([[budgets,keys],[addressBudgets,addresses]],now()) : budgets.take(keys,now());
+  const limit = (keys: [string, number, number?][], addresses: [string, number, number?][] = []): void => {
+    if (!take(keys,addresses)) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
   };
   /** Charged only for a request whose credentials fail, so a valid session never competes with other traffic on a shared IP. The valid side has the per-session bucket. */
   const sessionFailKey = (req: FastifyRequest): [string,number] => ['session-fail-ip:'+hash(clientKey(req.ip)),policy.sessionPerIp];
@@ -58,12 +61,14 @@ export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void 
       // A drained new-address cap must not look different from success (no account-existence hint): it is accepted silently, without mail.
       const a=hash(email), ip=hash(clientKey(req.ip)), g=known?'mail-global':'mail-new-global';
       const [perHour,perDay]=known?[policy.mailGlobalPerHour,policy.mailGlobalPerDay]:[policy.mailNewGlobalPerHour,policy.mailNewGlobalPerDay];
-      const shared: [string,number,number?][]=[['mail-ip:'+ip,policy.requestsPerIp],['mail-address:'+a,policy.requestsPerAddress],
-        ['mail-ip-hour:'+ip,policy.mailPerIpPerHour,HOUR],['mail-ip-day:'+ip,policy.mailPerIpPerDay,DAY],
+      const shared: [string,number,number?][]=[['mail-ip:'+ip,policy.requestsPerIp],
+        ['mail-ip-hour:'+ip,policy.mailPerIpPerHour,HOUR],['mail-ip-day:'+ip,policy.mailPerIpPerDay,DAY]];
+      // At capacity, omit new address counters without evicting live limits; IP and global caps still apply.
+      const addresses: [string,number,number?][]=[['mail-address:'+a,policy.requestsPerAddress],
         ['mail-address-hour:'+a,policy.mailPerAddressPerHour,HOUR],['mail-address-day:'+a,policy.mailPerAddressPerDay,DAY]];
-      if (known) { limit([...shared,[g+'-hour',perHour,HOUR],[g+'-day',perDay,DAY]]); return true; }
-      if (budgets.take([...shared,[g+'-hour',perHour,HOUR],[g+'-day',perDay,DAY]],now())) return true;
-      limit(shared); return false;
+      if (known) { limit([...shared,[g+'-hour',perHour,HOUR],[g+'-day',perDay,DAY]],addresses); return true; }
+      if (take([...shared,[g+'-hour',perHour,HOUR],[g+'-day',perDay,DAY]],addresses)) return true;
+      limit(shared,addresses); return false;
     },
     allowToken(req,token){limit([['confirm-ip:'+hash(clientKey(req.ip)),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
     allowConfirmIp(req){limit([['confirm-ip:'+hash(clientKey(req.ip)),policy.confirmPerIp]]);},

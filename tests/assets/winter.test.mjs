@@ -4,23 +4,52 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { assetPort } from './asset-port.mjs';
 const server = await createServer({ configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: assetPort('winter'), strictPort: true, hmr: false,
+  host: '127.0.0.1', port: assetPort('winter'), strictPort: true, hmr: false, watch: null,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
 await server.listen();
 const browser = await chromium.launch();
 after(async () => { await browser.close(); await server.close(); });
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
-test('winter parts fit the complete real-canvas head/deformation matrix', async () => {
+test('winter and Gingerbread parts fit the complete real-canvas head/deformation matrix', async () => {
   const result = await page.evaluate(async () => {
     const { renderSheet } = await import('/src/render/skins/sheet.ts');
-    return Object.fromEntries(['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'antlers', 'carrotnose', 'charcoaleyes', 'color:Schneemann'].map(id => {
+    return Object.fromEntries(['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'antlers', 'carrotnose', 'charcoaleyes', 'color:Schneemann',
+      'icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'].map(id => {
       const sheet = renderSheet(id);
       return [id, { issues: sheet.issues, metrics: sheet.metrics }];
     }));
   });
   for (const [id, r] of Object.entries(result)) assert.deepEqual(r.issues, [], `${id}: ${JSON.stringify(r)}`);
   console.log(JSON.stringify(result));
+});
+test('candy eyes keep five expressions, mouths and gaze; icing smile replaces only the mouth (#1856)', async () => {
+  const result = await page.evaluate(async () => {
+    const { drawFace } = await import('/src/render/skins/face.ts');
+    const { resolveSkin, partForItem } = await import('/src/render/skins/registry.ts');
+    const { PALETTES } = await import('/src/data/colors.ts');
+    const eyes = resolveSkin({ id: 'bumps', parts: ['candyeyes', 'sunglasses'] }).eyes;
+    const render = (kind, facing, gaze, candy = true, smile = false) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 96;
+      const ctx = cv.getContext('2d'), frame = { x: 48, y: 32, scale: 2, rot: 0, palette: PALETTES.Lebkuchen, facing, gaze };
+      drawFace(ctx, frame, kind, facing === 1 ? 0 : 1, candy ? eyes : undefined, smile ? 'icingsmile' : undefined);
+      const mouthBefore = Array.from(ctx.getImageData(0, 55, 96, 41).data);
+      if (smile) partForItem('icingsmile')?.draw(ctx, { ...frame, y: 56, expression: kind });
+      return { eyes: Array.from(ctx.getImageData(0, 0, 96, 54).data), mouthBefore, mouth: Array.from(ctx.getImageData(0, 55, 96, 41).data) };
+    };
+    const kinds = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
+    return {
+      eyes: eyes?.id,
+      expressions: [1, -1].map(f => new Set(kinds.map(k => JSON.stringify(render(k, f, 0).eyes))).size),
+      mouthsPreserved: kinds.every(k => [1, -1].every(f => JSON.stringify(render(k, f, 0).mouth) === JSON.stringify(render(k, f, 0, false).mouth))),
+      gazeDirections: new Set([0, Math.PI / 2, Math.PI, -Math.PI / 2].map(g => JSON.stringify(render('neutral', 1, g).eyes))).size,
+      smileReplacesMouth: kinds.every(k => [1, -1].every(f => render(k, f, 0, true, true).mouthBefore.every(v => v === 0))),
+      smileVisible: kinds.every(k => [1, -1].every(f => render(k, f, 0, true, true).mouth.some(v => v !== 0))),
+      smilePreservesEyes: kinds.every(k => [1, -1].every(f => JSON.stringify(render(k, f, 0, true, true).eyes) === JSON.stringify(render(k, f, 0).eyes))),
+    };
+  });
+  assert.deepEqual(result, { eyes: 'candyeyes', expressions: [5, 5], mouthsPreserved: true, gazeDirections: 4,
+    smileReplacesMouth: true, smileVisible: true, smilePreservesEyes: true });
 });
 test('coal eyes have five distinct expressions, move with gaze, preserve mouths and layer under the carrot', async () => {
   const result = await page.evaluate(async () => {

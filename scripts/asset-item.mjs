@@ -17,7 +17,7 @@ if (!out || args.length > 1 || args[0]?.startsWith('-')) {
 const outDir = resolve(root, out);
 const server = await createServer({
   root, configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false },
+  server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true, entries: [] },
 });
 let browser;

@@ -17,7 +17,7 @@ assert.ok(!refreshDrawings || baseRef, '--refresh-drawings requires an explicit 
 const baseRoot = baseRef ? realpathSync(mkdtempSync(join(tmpdir(), `neck-body-base-${process.env.ROTA_DB_SUFFIX ?? 'test'}-`))) : undefined;
 if (baseRoot) execFileSync('tar', ['-x', '-C', baseRoot], { input: execFileSync('git', ['archive', baseRef, 'src', 'scripts/asset-sheet.html'], { maxBuffer: 16 * 1024 * 1024 }) });
 const server = await createServer({ root: baseRoot, configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 20400), strictPort: true, hmr: false,
+  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 20400), strictPort: true, hmr: false, watch: null,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
 const browser = await chromium.launch();
 try {

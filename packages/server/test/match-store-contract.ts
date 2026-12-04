@@ -650,7 +650,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'fx1')).toMatchObject({ status: 'open', evidenceAt: null, received: [[], []] });
     });
 
-    it('deletes the tickets an account issued or was opponent of, with their results, and keeps the others', async () => {
+    it('deletes sole-account tickets and keeps shared tickets without the deleted seat identity', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-x');
       await m.issue(f.proof, f.device, ticket('own'), limits);
@@ -659,8 +659,11 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       await m.join(f.proof, f.device, 'theirs', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
       await m.issue(b, bd, ticket('bystander'), limits);
       await m.deleteAllForAccount(f.proof.accountId);
-      expect(await m.read(b, bd, 'theirs')).toBeNull();
+      expect(await m.read(b, bd, 'theirs')).toMatchObject({ accountId: b.accountId, opponentAccountId: null, opponentDeclared: null });
+      expect(await m.read(f.proof, f.device, 'own')).toBeNull();
       expect(await m.read(b, bd, 'bystander')).toMatchObject({ id: 'bystander' });
+      await m.deleteAllForAccount(b.accountId);
+      expect(await m.read(b, bd, 'theirs')).toBeNull();
     });
   });
 }

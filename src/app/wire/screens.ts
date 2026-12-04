@@ -1,5 +1,7 @@
 import { createMenuBrand } from '../../ui/components/menu-brand';
 import { mountMatchStatus } from '../../ui/components/match-status';
+import { mountLinkStatus } from '../../ui/components/link-status';
+import { linkView } from '../online-link';
 import { mountAppControls } from '../../ui/components/app-controls';
 import { matchStatusView } from '../match-status';
 import { mountMainMenu } from '../../ui/screens/main-menu';
@@ -10,7 +12,7 @@ import { mountOnlineEnd } from '../../ui/screens/online-end';
 import { mountOnlineQuickBar } from '../../ui/screens/online-quick-bar';
 import { scoreBlockBox } from '../../render/hud';
 import { fitView } from '../../render/view';
-import { readHudSize } from '../hud-presentation';
+import { createHudPresentation, type HudPresentation } from '../hud-presentation';
 import * as G from '../../game/session';
 import { catchUpOn, speedUpOn, timeLimitTicks } from '../../config/rules';
 import { mountOnlinePause } from '../../ui/screens/online-pause';
@@ -116,8 +118,11 @@ export interface MatchScreens {
   gameOver: ReturnType<typeof mountGameOver>;
   onlineEnd: ReturnType<typeof mountOnlineEnd>;
   quickBar: ReturnType<typeof mountOnlineQuickBar>;
+  linkStatus: ReturnType<typeof mountLinkStatus>;
   onlinePause: ReturnType<typeof mountOnlinePause>;
   appControls: ReturnType<typeof mountAppControls>;
+  /** Cached HUD size and safe area, shared by the frame and the online overlays (#1873). */
+  hud: HudPresentation;
   showControlHint(humans: boolean): void;
 }
 
@@ -219,12 +224,15 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const onlineEnd = mountOnlineEnd(uiCtx);
   // The search indicator keeps clear of the score of the match on screen: the box the HUD draws at camera zoom 1 (#1719).
   const { app } = h.core.host;
-  const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox: () => {
+  const hud = createHudPresentation();
+  const scoreBox = () => {
     const phase = app.session.match.phase;
     const rules = G.ruleInputs(app.session);
-    return phase === 'menu' || phase === 'tourney' ? null : scoreBlockBox(fitView, readHudSize(), G.effSets(app), appControls.bounds(), !!timeLimitTicks(rules) || catchUpOn(rules) || speedUpOn(rules));
-  } });
+    return phase === 'menu' || phase === 'tourney' ? null : scoreBlockBox(fitView, hud.size(), G.effSets(app), appControls.bounds(), !!timeLimitTicks(rules) || catchUpOn(rules) || speedUpOn(rules));
+  };
+  const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox });
   const onlinePause = mountOnlinePause(uiCtx);
   const appControls = mountAppControls(document.body, uiCtx);
-  return { tournamentOverlay, controlHint, tiltHud, gameOver, onlineEnd, quickBar, onlinePause, appControls, showControlHint };
+  const linkStatus = mountLinkStatus(document.body, () => linkView(app), scoreBox);
+  return { tournamentOverlay, controlHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, onlinePause, appControls, hud, showControlHint };
 }

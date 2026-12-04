@@ -30,6 +30,18 @@ async function fixture(options:Partial<AccountDeletionDeps>={}){
  return {app,deps,store,auth,links,device,headers,path,dir,a,request,confirm,login,link,remove,close,advance:(n:number)=>{now+=n;}};
 }
 describe('223 deletion revokes all cloud copies',()=>{
+ it('leaves no redeemable deletion grant when the mail budget refuses the request',async()=>{
+  const f=await fixture();try{
+   // The login already consumed this address's first mail slot.
+   f.deps.auth!.policy.requestsPerAddress=1;
+   f.deps.newSecret=()=>'refused-deletion-token';
+   const before=f.links.length;
+   expect((await f.link()).response.statusCode).toBe(429);
+   expect(f.links).toHaveLength(before);
+   expect((await f.remove('refused-deletion-token')).statusCode).toBe(400);
+   expect(await f.auth.accountByEmail('p@example.com')).not.toBeNull();
+  }finally{await f.close();}
+ });
  it('requires a fresh emailed deletion link and explicit POST; a scanner GET never consumes or deletes',async()=>{
   const f=await fixture();try{
    const d=await f.link();expect(d.response.statusCode).toBe(202);expect(d.response.json()).toEqual({status:'sent'});expect(f.links.at(-1)?.purpose).toBe('delete');expect(f.links.at(-1)?.email).toBe('p@example.com');expect(f.links.at(-1)?.link).toContain('/#account-delete-token=');

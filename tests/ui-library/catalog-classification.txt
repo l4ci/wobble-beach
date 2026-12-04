@@ -27,6 +27,7 @@ canvas-faces single-sheet-atom
 canvas-gold single-sheet-atom
 canvas-hud composition
 canvas-hud-live composition
+canvas-interpolation composition
 canvas-jellyfish single-sheet-atom
 canvas-monocle single-sheet-atom
 canvas-octopus single-sheet-atom
@@ -134,6 +135,7 @@ online-event-bar composition
 online-event-end composition
 online-event-end-expired composition
 online-event-status composition
+online-link-status composition
 online-lobby composition
 online-match-phases composition
 online-pause-remote composition

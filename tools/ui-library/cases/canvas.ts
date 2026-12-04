@@ -438,10 +438,10 @@ const canvasPresentBall: LibraryCase = {
   },
 };
 
-const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white'] as const;
+const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white', 'gingerbread', 'gingerbread-orange'] as const;
 export const canvasWinter: LibraryCase = {
   ...decl('canvas-winter'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · winter wardrobe', group: 'Canvas',
-  description: 'Santa, elf and reindeer pieces plus the snowman material, coal eyes and carrot nose. Side-facing, silhouette-fitted white Santa beard is costume fur independent of hair dye; the mouth opening leaves existing moustaches visible. Both directions, all head shapes, and a plain Purist snowman use production rendering.',
+  description: 'Santa, elf and reindeer pieces plus the snowman material, coal eyes and carrot nose. Gingerbread icing and candy pieces on cookie and Orange show the Christmas set together. Side-facing, silhouette-fitted white Santa beard is costume fur independent of hair dye; the mouth opening leaves existing moustaches visible. Both directions, all head shapes, and a plain Purist snowman use production rendering.',
   sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/registry.ts', symbol: 'resolveSkin' }],
   owners: ['blob'], capabilities: 'Canonical renderer and item IDs; frozen geometry.',
   expectations: WINTER_LOOKS.map(state => ({ state, selector: `canvas[data-winter="${state}"][data-drawn="true"]` })),
@@ -454,9 +454,11 @@ export const canvasWinter: LibraryCase = {
       santa: ['santahat', 'santabeard', 'santaoutfit'], elf: ['elfhat', 'elfoutfit'], antlers: ['antlers'],
       'beard-hair': ['santabeard', 'shorthair:blau', 'handlebar:blond'], snowman: ['charcoaleyes', 'carrotnose'],
       'snowman-purist': ['charcoaleyes', 'carrotnose'], white: ['charcoaleyes', 'carrotnose'],
+      gingerbread: ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'],
+      'gingerbread-orange': ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'],
     };
     for (const state of WINTER_LOOKS) for (const [i, head] of ['bumps', 'plain', 'spiky'].entries()) for (const idx of [0, 1]) {
-      const palette = state.startsWith('snowman') ? PALETTES.Schneemann : state === 'white' ? PALETTES.Weiß : PALETTES.Orange;
+      const palette = state.startsWith('snowman') ? PALETTES.Schneemann : state === 'white' ? PALETTES.Weiß : state === 'gingerbread' ? PALETTES.Lebkuchen : PALETTES.Orange;
       const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0; blob.cos.wob = [0, 0.3, -0.28][i];
       const { canvas, paint } = figure(grid, 'winter', state, 160, 260);
       paint.translate(80, 244); paint.scale(1.45, 1.45);
@@ -542,7 +544,65 @@ export const canvasBeards: LibraryCase = {
   mount: () => mountBeards(BEARD_PARTS, 'Beards · wardrobe, court and large preview'),
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSantaBeard, canvasBeards];
+const INTERPOLATION_STATES = ['previous', 'half-tick', 'current'] as const;
+export const canvasInterpolation: LibraryCase = {
+  ...decl('canvas-interpolation'), title: 'Canvas · between fixed ticks', group: 'Canvas',
+  description: 'Rotation, deformation, particles, confetti, puffs, ripples, waves and camera at the previous, half-tick and current presentation of one tick, using the canonical match interpolator and renderer. The sim stays at the current tick; the frozen-clock path uses current.',
+  sources: [{ file: 'src/render/interpolate.ts', symbol: 'interpolateMatch' }, { file: 'src/render/draw.ts', symbol: 'drawFrame' }, { file: 'src/render/interpolate-decor.ts', symbol: 'createDecorInterpolator / createTickBlend' }],
+  owners: ['gameplay'], capabilities: 'Fixed tick endpoints, seeded visual RNG and the real canvas renderer; no running loop or transport.',
+  expectations: INTERPOLATION_STATES.map(state => ({ state, selector: `canvas[data-interpolation="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawFrame }, { createSandTexture }, { createHud }, { newMatchState }, { seededRng },
+      { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { interpolateMatch, snapshotPositions }, { createDecorInterpolator, createTickBlend }, { updateParticles }, { createFxState }, { applyCamera, setFit, view }, { updateConfetti }, { createClouds, updateClouds }] = await Promise.all([
+      import('../../../src/render/draw'), import('../../../src/render/background'), import('../../../src/game/hud-state'),
+      import('../../../src/sim/match'), import('../../../src/sim/rng'), import('../../../src/render/skins/registry'),
+      import('../../../src/render/ball-styles'), import('../../../src/render/interpolate'), import('../../../src/render/interpolate-decor'),
+      import('../../../src/fx/particles'), import('../../../src/fx/state'), import('../../../src/render/view'),
+      import('../../../src/fx/confetti'), import('../../../src/fx/clouds'),
+    ]);
+    const grid = sheet('One tick · previous / halfway / current');
+    const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#82bfff']], ['Ada', 'Bo']);
+    match.phase = 'play'; match.frame = 240; match.ball.x = 280; match.ball.y = 220;
+    match.blobs[0].cos.wob = -0.15;
+    const previous = snapshotPositions(match);
+    match.frame++; match.ball.x += 24; match.ball.ang += 0.8; match.blobs[0].cos.wob = 0.2;
+    const skin = resolveSkin(DEFAULT_SKIN_REF);
+    const scene: Scene = {
+      match, view: fullView(0.5), hud: createHud(), names: ['Ada', 'Bo'], levels: [null, null], countries: [null, null],
+      showLevel: false, streak: undefined, rng: seededRng(490), trailIntensity: 0,
+      rules: { mode: '2p', ballR: 28, sets: 1, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
+      fx: { ...BACKDROP_FX },
+      decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
+      ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
+    };
+    const fx = createFxState();
+    fx.particles.push({ x: 360, y: 180, vx: 10, vy: -4, life: 15, color: '#ff7a1a' });
+    fx.confetti.push({ x: 420, y: 180, vx: 10, vy: 0, rot: 0, vr: 0.8, w: 12, h: 6, color: '#e63946', life: 100 });
+    fx.puffs.push({ x: 200, t: 8 }); fx.ripples.push({ x: 600, y: 470, t: 10 });
+    scene.fx.clouds = true; scene.fx.particles = true;
+    const decor = { ...scene.decor, ...fx, clouds: createClouds(seededRng(490)) }, decorBlend = createDecorInterpolator(decor);
+    decorBlend.capture(); updateParticles(fx);
+    updateConfetti(fx, seededRng(490), { particlesOn: false, phase: 'play', tickFrame: 241, zoomActive: false, view: scene.view, blobs: match.blobs, faces: [] });
+    updateClouds(decor.clouds, seededRng(490), scene.view);
+    const hud = scene.hud, shownHud = { ...hud };
+    hud.scoreFx = { idx: 0, t: 10 };
+    const scoreBlend = createTickBlend<NonNullable<Scene['hud']['scoreFx']>>(['t']);
+    scoreBlend.capture(hud.scoreFx); hud.scoreFx.t--;
+    const camera = { x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 };
+    const cameraBlend = createTickBlend<typeof camera>(['x', 'y', 'zoom', 'ax', 'ay']);
+    cameraBlend.capture(camera); camera.zoom = 1.04;
+    for (const [i, state] of INTERPOLATION_STATES.entries()) {
+      const { canvas, paint } = figure(grid, 'interpolation', state, 400, 300);
+      const alpha = i / 2;
+      scene.match = interpolateMatch(match, previous, alpha); scene.decor = decorBlend.view(alpha);
+      shownHud.scoreFx = scoreBlend.view(hud.scoreFx, alpha); scene.hud = alpha === 1 ? hud : shownHud;
+      setFit(400, 300, 1); applyCamera(cameraBlend.view(camera, alpha)); scene.view = view;
+      drawFrame(paint, scene); drawn(canvas);
+    }
+  },
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

@@ -10,7 +10,7 @@ export const SEASON_IDS = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsu
 export const FACE_KINDS = ['neutral', 'jump', 'smash', 'lost', 'cheer'] as const;
 
 export const REQUIRED_CHROME_CASES: Readonly<Record<string, readonly string[]>> = {
-  'pause-overview': ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'],
+  'pause-overview': ['bot', '2p', 'bots', 'online', 'untrusted-color', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'],
   'pause-online': ['online-leave'],
   'pause-actions': ['give-up', 'leave', 'end-game', 'resume', 'close', 'settings', 'stats'],
   'board-hosts': ['narrow', 'default', 'wide', 'title-text'],

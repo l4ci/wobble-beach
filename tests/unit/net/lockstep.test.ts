@@ -72,6 +72,23 @@ describe('outbox', () => {
 });
 
 describe('remote messages (AC-3)', () => {
+  it('1864 cannot advance the receive window with remote frames and checkpoints while the local tick stands still', () => {
+    const l = lockstep(0, 0, 1);
+    for (let tick = 0; tick < 3 * REMOTE_TICK_WINDOW; tick++) l.pushRemote(input(tick, 0.5));
+    expect(l.remoteNext).toBe(REMOTE_TICK_WINDOW);
+    // The flood filled the contiguous prefix, but cannot make this checkpoint admissible.
+    l.pushRemote({ t: 'checksum', tick: REMOTE_TICK_WINDOW, sum: 999, inputs: 0 });
+    for (let tick = 0; tick <= REMOTE_TICK_WINDOW; tick++) {
+      l.pushLocal(tick, frame(1));
+      if (tick === REMOTE_TICK_WINDOW) l.pushRemote(input(tick, 0.5)); // a resend after local progress now fits
+      expect(l.inputsFor(tick)).toEqual([frame(1), frame(0.5)]);
+      l.executed(tick, () => 7);
+      for (const checkpoint of checkpoints(l)) l.pushRemote(checkpoint);
+    }
+    expect(l.remoteNext).toBe(REMOTE_TICK_WINDOW + 1);
+    expect(l.state).toBe('running');
+    expect(l.verifiedThrough).toBe(REMOTE_TICK_WINDOW);
+  });
   it('a duplicate does not replace the frame that arrived first', () => {
     const l = lockstep(0, 0);
     l.pushLocal(0, frame(1));
@@ -79,7 +96,7 @@ describe('remote messages (AC-3)', () => {
     l.pushRemote(input(0, 0.9));
     expect(l.inputsFor(0)).toEqual([frame(1), frame(0.5)]);
   });
-  it('drops frames and checkpoints at or beyond the window after remoteNext (#712)', () => {
+  it('drops frames and checkpoints at or beyond the window after the local sampling tick (#712, #1864)', () => {
     const l = lockstep(0, 0, 30);
     l.pushRemote(input(REMOTE_TICK_WINDOW, 0.5));
     l.pushRemote({ t: 'checksum', tick: REMOTE_TICK_WINDOW * 2 - 1, sum: 1, inputs: 1 });
@@ -89,7 +106,7 @@ describe('remote messages (AC-3)', () => {
     expect(l.remoteNext).toBe(REMOTE_TICK_WINDOW);   // the dropped frame at the window is missing, not held
     l.pushLocal(REMOTE_TICK_WINDOW - 1, frame(1));
     expect(l.inputsFor(REMOTE_TICK_WINDOW - 1)).toEqual([frame(1), frame(0.7)]);
-    l.pushRemote(input(REMOTE_TICK_WINDOW, 0.5));   // the window moved on: the same frame now counts
+    l.pushRemote(input(REMOTE_TICK_WINDOW, 0.5));   // local sampling moved the window: the same frame now counts
     expect(l.remoteNext).toBe(REMOTE_TICK_WINDOW + 1);
   });
   it('far-future ticks in descending order cost no time and keep nothing (#712)', () => {

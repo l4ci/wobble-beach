@@ -6,7 +6,7 @@ import { NEWS } from '../../src/data/news';
 import type { SeasonId } from '../../src/data/seasons';
 import { RANKED } from '../../src/config/match-policy';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
-import { PRESETS, kontoDocs, achievementRewardDocs } from './presets';
+import { PRESETS, kontoDocs, achievementRewardDocs, conflictRewardTiers } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
 
 declare global {
@@ -222,6 +222,7 @@ const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
   await context.route('**/api/**', (route) => {
     const request = route.request(), path = new URL(request.url()).pathname;
     if (path === '/api/account') return route.fulfill({ json: KONTO_SESSION });
+    if (path === '/api/account/achievements/p1' && (state === 'conflict' || state === 'conflict-live')) return route.fulfill({ json: conflictRewardTiers });
     if (path === '/api/v4/account/saves' && request.method() === 'GET') {
       if (state === 'error') return route.fulfill({ status: 503, json: {} });
       // The account moved on to revision 4 while this device kept playing from revision 3.
@@ -277,17 +278,23 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
     await expect(page.locator('#save-conflict[open]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // the home camera's 350ms tween must be over, or the poles stand wherever the tween was caught
+    await expect(page.locator('#m-ach1-badge')).toBeVisible();
+    await expect(page.locator('#m-ach1-badge')).toHaveText('2');
   } },
   { name: 'save-conflict-economy-live', preset: 'playerConflict', api: 'conflict-live', run: async (page) => {
     await expect(page.locator('#save-conflict[open] .sc-note')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // see save-conflict
+    await expect(page.locator('#m-ach1-badge')).toBeVisible();
+    await expect(page.locator('#m-ach1-badge')).toHaveText('2');
   } },
   { name: 'save-conflict-confirm', preset: 'playerConflict', api: 'conflict', run: async (page) => {
     await click(page, '#save-conflict [data-keep="other"]');
     await expect(page.locator('#save-conflict [data-act="confirm"]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // see save-conflict
+    await expect(page.locator('#m-ach1-badge')).toBeVisible();
+    await expect(page.locator('#m-ach1-badge')).toHaveText('2');
   } },
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
   // The session ended earlier: every account call answers 401 and the line asks for a new login.
@@ -617,6 +624,9 @@ export const SCENARIOS: Scenario[] = [
       });
     },
     run: async page => {
+      await expect(page.locator('#m-ach1-badge')).toHaveText('1');
+      await expect(page.locator('#m-ach1-badge')).toBeVisible();
+      await expect(page.locator('#m-ach1')).toHaveAccessibleName(/1/);
       await openStats(page, 'ach');
       const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
       await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(/20 Gold/);

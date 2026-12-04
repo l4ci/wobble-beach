@@ -84,3 +84,23 @@ test('1282 Purist hides the shop and wardrobe, and so every set price @desktop',
   await expect(page.locator('#m-shop1')).toBeHidden();
   await expect(page.locator('#m-inv1')).toBeHidden();
 });
+
+test('1856 buy and wear the Gingerbread Christmas set in the built game @desktop', async ({ page }) => {
+  const set = cosmeticSetById('gingerbread')!;
+  const price = setOffer([], set, activeSeasons(2026, 12, 15)).price;
+  await boot(page, DECEMBER, { gold: 2000 });
+  await page.locator('#m-shop1').click();
+  await page.locator('#shop-cats [data-chip="sets"]').click();
+  const card = page.locator('#shop-grid .shopitem[data-part="set:gingerbread"]');
+  await expect(card).toContainText('Lebkuchen');
+  await card.click();
+  await page.locator('#shop-foot [data-buy-set="gingerbread"]').click();
+  await expect.poll(async () => (await storedProfile(page)).inventory).toEqual(expect.arrayContaining([...set.items]));
+  expect(await storedGold(page)).toBe(2000 - price);
+  await page.reload();
+  await page.locator('#m-inv1').click();
+  await page.locator('#inv-cats [data-chip="sets"]').click();
+  await page.locator('#inv-grid [data-wear-set="gingerbread"]').click();
+  await expect.poll(async () => (await storedProfile(page)).skin.parts).toEqual(expect.arrayContaining([...set.items, 'sunglasses']));
+  await page.screenshot({ path: test.info().outputPath('gingerbread-worn.png') });
+});

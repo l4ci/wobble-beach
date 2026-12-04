@@ -116,6 +116,18 @@ try {
     assert.equal(routed.searchParams.get('path'), path);
     assert.match(preview.headers.get('cache-control'), /(?:^|, )no-store(?:,|$)/);
   }
+  // Caddy placeholders are not URL-encoded (#1867): only a well-formed code reaches the API as `room`, so a crafted
+  // value cannot add query parameters. Anything else still gets the generic preview, without `room`.
+  for (const [query, room] of [['k7qd', 'k7qd'], ['K7QD%26path%3D%2Fevil%26x%3D1', null], ['K7QD%23x', null], ['%20K7QD', null], ['K7QDX', null]]) {
+    const preview = await fetch(`${origin}/de/?room=${query}`, { headers: { 'User-Agent': 'Twitterbot' } });
+    assert.equal(preview.status, 200, `crafted room ${query} still gets a preview`);
+    assert.match(await preview.text(), /preview routing probe/);
+    const routed = new URL(forwarded, origin);
+    assert.equal(routed.pathname, '/preview');
+    assert.deepEqual([...routed.searchParams.keys()].sort(), room ? ['path', 'room'] : ['path'], `crafted room ${query} adds no parameters`);
+    assert.equal(routed.searchParams.get('room'), room);
+    assert.equal(routed.searchParams.get('path'), '/de/');
+  }
   // The edge proxy's X-Forwarded-For must reach the API: it keys the /preview budget on the real client.
   await fetch(`${origin}/de/?room=K7QD`, { headers: { 'User-Agent': 'Twitterbot', 'X-Forwarded-For': '203.0.113.9' } });
   assert.match(forwardedFor, /^203\.0\.113\.9(?:,|$)/, 'preview hop keeps the edge X-Forwarded-For');

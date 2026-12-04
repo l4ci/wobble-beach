@@ -30,6 +30,7 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
   return {collection,revision};
  }
  return {
+  authorize(proof,device){return withAccountTransaction(pool,proof,device,async()=>{},'share');},
   read(proof,device){return transaction(proof,device,'read',false,async(client,state)=>({account:state.account,device:{collection:await deviceCollection(client,device),revision:state.deviceRevision,linked:state.linked}}),'share');},
   poll(proof,device,known:AccountSaveKnown):Promise<AccountSavePoll>{return withAccountTransaction(pool,proof,device,async(client,state)=>{
    // Revision first: an unchanged account costs one indexed lookup, no body, no JSON parse.
@@ -42,6 +43,7 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
   },'share');},
   select(proof,device,selection,limits,fence){return transaction(proof,device,'select',false,async(client,state)=>{
    const revision=state.account?.revision??0;assertRevision(revision,selection.accountRevision);assertRevision(state.deviceRevision,selection.deviceRevision);
+   if(state.linked&&selection.choice==='local')throw new AccountSaveError('invalid-choice');
    const picked=selection.choice==='local'?selection.local:state.account?.collection;
    if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
    const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):state.bases;

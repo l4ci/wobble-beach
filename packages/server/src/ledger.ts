@@ -135,7 +135,8 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
     const before = balanceOf(accountId, profileId) ?? EMPTY_BALANCE;
     const st = { ...newProfileStats(), gold: before.gold, xp: before.xp, goldEarned: before.goldEarned, rewardStreak: before.rewardStreak, rewardLevel: before.rewardLevel };
     // The hour feeds only a secret counter, the inventory only milestone items: neither is booked (gold and XP only).
-    const s = settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], weekendFactor: weekendBonusAt(t.issuedAt).factor, ...(idle ? { idle } : {}) });
+    // The server's trusted ticket close/booking time decides the bonus, including online grace periods (#1865).
+    const s = settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], weekendFactor: weekendBonusAt(at).factor, ...(idle ? { idle } : {}) });
     if (!s?.award) continue;
     const view = s.view, extraGold = view?.streakExtraGold ?? 0, extraXp = view?.streakExtraXp ?? 0, levelGold = view?.levelGold ?? 0;
     const weekendGold = view?.weekendExtraGold ?? 0, weekendXp = view?.weekendExtraXp ?? 0;

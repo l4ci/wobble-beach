@@ -23,7 +23,7 @@ import { updateConfetti } from '../fx/confetti';
 import { updateClouds } from '../fx/clouds';
 import { updateGimmicks } from '../fx/gimmicks';
 import { resetScenery, sceneryFrom } from '../fx/scenery-plan';
-import { view, applyCamera, hudView, setCourtZoom } from '../render/view';
+import { view, applyCamera, hudView, setCourtZoom, type CameraView } from '../render/view';
 import { newMatchState } from '../sim/match';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
@@ -32,6 +32,7 @@ import { requestParticipantMarks } from '../render/participant-marks';
 import { requestReactionBubbles } from '../render/reaction-bubble';
 import type { HudSize } from '../render/hud-layout';
 import { createInterpolator } from '../render/interpolate';
+import { createDecorInterpolator, createTickBlend } from '../render/interpolate-decor';
 import { smoothTrail, trailTarget } from '../render/trail';
 import type { MatchState } from '../sim/types';
 import { resolveSkin } from '../render/skins/registry';
@@ -161,6 +162,25 @@ export function createFrame(d: FrameDeps) {
   }
   /** Ball/blob/trail positions at the start of the newest tick; the draw blends from here to the live ones. Render-side only. */
   const interp = createInterpolator();
+  const decorState: Scene['decor'] = { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, shells: fxState.shells, clouds, glitter, sandTex };
+  const decorInterp = createDecorInterpolator(decorState);
+  const cameraInterp = createTickBlend<CameraView>(['x', 'y', 'zoom', 'ax', 'ay']);
+  let cameraTick: CameraView | null = null;
+  const hudInterp = createTickBlend<Scene['hud']>(['msgTimer', 'reasonTimer']);
+  const scoreInterp = createTickBlend<NonNullable<Scene['hud']['scoreFx']>>(['t']);
+  const zoomInterp = createTickBlend<NonNullable<Scene['hud']['zoomFx']>>(['t']);
+  let priorHud: Scene['hud'] | null = null, priorScore: Scene['hud']['scoreFx'] = null, priorZoom: Scene['hud']['zoomFx'] = null;
+  function shownHud(source: Scene['hud'], alpha: number): Scene['hud'] {
+    if (alpha >= 1 || source !== priorHud) return source; // a replay seek replaces the HUD
+    const drawn = hudInterp.view(source, alpha);
+    drawn.scoreFx = source.scoreFx && source.scoreFx === priorScore ? scoreInterp.view(source.scoreFx, alpha) : source.scoreFx;
+    drawn.zoomFx = source.zoomFx && source.zoomFx === priorZoom ? zoomInterp.view(source.zoomFx, alpha) : source.zoomFx;
+    return drawn;
+  }
+  function shownDecor(alpha: number): Scene['decor'] {
+    decorState.sunFlash = fxState.sunFlash; decorState.shells = fxState.shells;
+    return decorInterp.view(alpha);
+  }
   const corrections = (): number => S.mode === 'online' ? S.online.runner?.netStats().corrections ?? 0 : 0;
   /** Trail opacity 0..1, smoothed once per tick from the ball speed (render-side, never fed back into the sim). */
   let trailIntensity = 0;
@@ -178,10 +198,12 @@ export function createFrame(d: FrameDeps) {
     const phase = shownSource().phase;
     return phase === 'menu' || phase === 'tourney' ? 1 : S.viewZoom ?? 1;
   }
-  function applyView(): void {
+  function applyView(alpha = 1): void {
     // One place for every way the bar disappears besides Save and Cancel (online end, rematch, menu closed): the preview goes as on Cancel.
     if (S.viewZoomPreview !== null && !(d.zoomBarShown?.() ?? false)) { d.cancelZoomBar?.(); S.viewZoomPreview = null; }
-    setCourtZoom(courtZoom()); applyCamera(S.camera.cur);
+    setCourtZoom(courtZoom());
+    // Navigation and resize may replace cur outside the tick: those jumps draw immediately.
+    applyCamera(S.camera.cur === cameraTick ? cameraInterp.view(S.camera.cur, alpha) : S.camera.cur);
   }
   /** The court behind the zoom bar opened from the main menu: both players and the ball at their start places, drawn still (no simulation runs it). */
   let stillCourt: MatchState | null = null;
@@ -214,10 +236,10 @@ export function createFrame(d: FrameDeps) {
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
-        hud: player.hud, hudSafeTop: d.hudSafeTop?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
+        hud: shownHud(player.hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
         // Aufzeichnungen tragen kein Level; das Land steht ab #1095 im Dokument, ältere zeigen die neutrale Flagge (#283).
         names: doc.names, levels: [null, null], countries: doc.countries ?? [null, null], showLevel: false, replay: true, streak: { cur: 0, best: 0 },
-        decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, shells: fxState.shells, clouds, glitter, sandTex },
+        decor: shownDecor(alpha),
       };
     }
     const level = effectiveBotLevel(S);
@@ -233,9 +255,9 @@ export function createFrame(d: FrameDeps) {
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), timeLimit: timeLimitTicks(G.ruleInputs(S)), catchUp: catchUpOn(G.ruleInputs(S)), speedUp: speedUpOn(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
-      hud, hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
+      hud: shownHud(hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],
-      decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, shells: fxState.shells, clouds, glitter, sandTex },
+      decor: shownDecor(alpha),
     };
   }
   return {
@@ -247,16 +269,23 @@ export function createFrame(d: FrameDeps) {
       d.attract?.sync();
       const screen = d.visibleScreen();
       if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
-      stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyView();
+      cameraInterp.capture(S.camera.cur);
+      stepCamera(S.camera, TICK_MS / G.speedFactor(app)); cameraTick = S.camera.cur; applyView();
+      shownDecor(1); decorInterp.capture();
+      priorHud = S.replayPlayer?.doc ? S.replayPlayer.hud : hud;
+      hudInterp.capture(priorHud); priorScore = priorHud.scoreFx; priorZoom = priorHud.zoomFx;
+      if (priorScore) scoreInterp.capture(priorScore);
+      if (priorZoom) zoomInterp.capture(priorZoom);
       interp.beginTick(shownSource(), corrections());
       stepGame();
-      interp.endTick(shownSource(), corrections());
+      const shownAfterTick = shownSource(), runner = S.online.runner;
+      interp.endTick(shownAfterTick, corrections(), S.mode === 'online' && runner?.preview === shownAfterTick ? runner.previousPositions : null);
       const shown = shownSource();
       trailIntensity = smoothTrail(trailIntensity, trailTarget(Math.hypot(shown.ball.vx, shown.ball.vy), fx.particles && shown.phase === 'play' && shown.trail.length > 2));
       d.reactionUi?.update();
       if (S.replayPlayer) d.renderReplayViewer?.();
       if (!S.replayPlayer) { d.renderGameOver(); d.renderOnlineOverlays(); }
     },
-    draw(alpha = 1, paint = true): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyView(); if (paint) drawFrame(d.ctx, withDrawings(buildScene(alpha))); },
+    draw(alpha = 1, paint = true): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyView(alpha); if (paint) drawFrame(d.ctx, withDrawings(buildScene(alpha))); },
   };
 }

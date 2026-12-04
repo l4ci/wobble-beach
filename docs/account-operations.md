@@ -35,7 +35,7 @@ Die Zeile hat keinen Zeitstempel; das Zeitfenster bestimmen allein `--since` und
 
 ## Separates Löschjournal und Wiederherstellung
 
-Der API-Container benötigt `DELETION_JOURNAL_PATH` auf einem eigenen dauerhaften Volume. Die Beispiel-Compose mountet `deletions` unter `/var/lib/wobble-deletions`, getrennt von `pgdata`. Das Journal enthält ausschließlich interne Konto-IDs und widerrufene Geräte-Tokenhashes, keine E-Mail-Adressen oder Spielstände. Ein Löschintent wird vor der Datenbanklöschung angehängt und per `fsync` gesichert. Beim Start wird das aktuelle Journal erneut auf die Datenbank angewandt, bevor Cloud/Auth erreichbar werden. Die Wiederholung löscht dieselben Daten wie die Kontolöschung, auch die Match-Tickets und das Schattenbuch für Gold und XP (`ledger_entries`, `ledger_balances`, siehe `docs/accounts.md`).
+Der API-Container benötigt `DELETION_JOURNAL_PATH` auf einem eigenen dauerhaften Volume. Die Beispiel-Compose mountet `deletions` unter `/var/lib/wobble-deletions`, getrennt von `pgdata`. Das Journal enthält ausschließlich interne Konto-IDs und widerrufene Geräte-Tokenhashes, keine E-Mail-Adressen oder Spielstände. Ein Löschintent wird vor der Datenbanklöschung angehängt und per `fsync` gesichert. Beim Start wird das aktuelle Journal erneut auf die Datenbank angewandt, bevor Cloud/Auth erreichbar werden. Die Wiederholung entfernt dieselben Kontodaten wie die Kontolöschung, darunter das Schattenbuch für Gold und XP (`ledger_entries`, `ledger_balances`). Gemeinsame Match-Tickets bleiben mit anonymisiertem gelöschtem Sitz für das andere Konto erhalten; Tickets ohne anderes Konto werden samt Ergebnis gelöscht (siehe `docs/accounts.md`).
 
 Einmalig bei der ersten kontrollierten Einrichtung, bevor Cloud/Auth aktiviert werden:
 

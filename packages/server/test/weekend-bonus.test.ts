@@ -31,7 +31,7 @@ describe('weekend bonus', () => {
     for (const invalid of [NaN, Infinity, -Infinity, 1e20]) expect(() => shared.weekendBonusAt(invalid)).toThrow(RangeError);
   });
 
-  it('tickets pin the factor at issue, including the joined seat', () => {
+  it('tickets carry an issue-time estimate, including the joined seat', () => {
     for (const side of [0, 1] as const) {
       expect(ticketOf(ticket(SAT), side)).toHaveProperty('weekendFactor', 2);
       expect(ticketOf(ticket(SAT - 1), side)).toHaveProperty('weekendFactor', 1);
@@ -39,14 +39,23 @@ describe('weekend bonus', () => {
     }
   });
 
-  it('separates the bonus including streak and leaves level gold single, regardless of settlement time', () => {
+  it.each([
+    ['end', MON - 1000, MON, false],
+    ['start', SAT - 1000, SAT, true],
+  ] as const)('1865 applies the bonus at weekend %s by server close time', (_edge, issuedAt, closedAt, bonus) => {
+    const booked = bookingsOf(ticket(issuedAt), result, () => null, closedAt)[0]!;
+    expect(booked.entries.some(e => e.source === 'weekend')).toBe(bonus);
+  });
+
+  it('separates the bonus including streak and leaves level gold single', () => {
     const opening = { ...EMPTY_BALANCE, xp: 90, rewardStreak: 2 };
-    const normal = bookingsOf(ticket(SAT - 1), result, () => opening, SAT + 1000)[0]!;
-    const bonus = bookingsOf(ticket(SAT), result, () => opening, MON + 1000)[0]!;
+    const normal = bookingsOf(ticket(SAT - 1), result, () => opening, SAT - 1)[0]!;
+    const bonus = bookingsOf(ticket(SAT), result, () => opening, SAT + 1000)[0]!;
     const single = normal.entries.filter(e => e.source !== 'level');
     const extra = bonus.entries.find(e => e.source === 'weekend');
     expect(extra).toMatchObject({ gold: single.reduce((n, e) => n + e.gold, 0), xp: single.reduce((n, e) => n + e.xp, 0) });
-    expect(bonus.entries.filter(e => e.source !== 'level' && e.source !== 'weekend')).toEqual(single.map(e => ({ ...e, bookedAt: MON + 1000 })));
+    expect(bonus.entries.filter(e => e.source !== 'level' && e.source !== 'weekend')).toEqual(single.map(e => ({ ...e, bookedAt: SAT + 1000 })));
+    expect(normal.entries.some(e => e.source === 'weekend')).toBe(false);
     expect(normal.entries.some(e => e.source === 'streak')).toBe(true);
     expect(bonus.balance!.gold).toBe(bonus.entries.reduce((n, e) => n + e.gold, 0));
     expect(bonus.balance!.xp).toBe(opening.xp + bonus.entries.reduce((n, e) => n + e.xp, 0));
@@ -61,9 +70,9 @@ describe('weekend bonus', () => {
   });
 
   it('held and preopen tickets keep the doubled amount unpaid', () => {
-    const paid = bookingsOf(ticket(SAT), result, () => null, MON)[0]!;
+    const paid = bookingsOf(ticket(SAT), result, () => null, SAT + 1000)[0]!;
     for (const [held, preopen, source] of [[true, false, 'held'], [false, true, 'preopen']] as const) {
-      const b = bookingsOf(ticket(SAT), result, () => null, MON, null, [held, false], preopen)[0]!;
+      const b = bookingsOf(ticket(SAT), result, () => null, SAT + 1000, null, [held, false], preopen)[0]!;
       expect(b.balance).toBeNull();
       expect(b.entries).toEqual([expect.objectContaining({ source, gold: paid.entries.reduce((n, e) => n + e.gold, 0), xp: paid.entries.reduce((n, e) => n + e.xp, 0) })]);
     }

@@ -17,7 +17,7 @@ interface Row { account_id: string; rating: number; games: number }
  * primary key refuses a second settlement in any case.
  */
 export async function rateSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number): Promise<void> {
-  if (t.opponentAccountId === null) return;
+  if (t.accountId === null || t.opponentAccountId === null) return;
   const seats = [t.accountId, t.opponentAccountId] as const, ordered = [...seats].sort();
   for (const a of ordered) await client.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,$2,0,$3) ON CONFLICT DO NOTHING', [a, RATING_START, at]);
   const rows = await client.query<Row>('SELECT account_id, rating, games FROM ratings WHERE account_id = ANY($1::uuid[]) ORDER BY account_id FOR UPDATE', [ordered]);
@@ -37,7 +37,7 @@ export async function rateSettled(client: Client, t: StoredTicket, result: Verif
  * `rateSettled`; the rating rows are not touched.
  */
 export async function holdSettled(client: Client, t: StoredTicket, at: number): Promise<void> {
-  if (t.opponentAccountId === null) return;
+  if (t.accountId === null || t.opponentAccountId === null) return;
   for (const a of [t.accountId, t.opponentAccountId])
     await client.query('INSERT INTO rating_changes(ticket_id,account_id,created_at) VALUES($1,$2,$3)', [t.id, a, at]);
 }

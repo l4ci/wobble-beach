@@ -937,3 +937,21 @@ for (const locale of LANGS) {
     await expect(panel).toHaveText(`${t('screens.leaderboard.activeHint', { days: 30 })} ${t('screens.leaderboard.regionHint')}`);
   });
 }
+
+
+for (const state of ['claims-open', 'claims-server', 'claims-pending', 'claims-unpaid']) {
+  test(`achievement home badge follows claimable rows: ${state}`, async ({ page }) => {
+    await loadLangWithFallback('en'); setLang('en');
+    await openVerifiedFrame(page, 'home-ach-claims', state, 'noon', { locale: 'en' });
+    const badge = page.locator('#m-ach1-badge'), entry = page.locator('#m-ach1');
+    const count = state === 'claims-open' ? 16 : state === 'claims-server' ? 1 : 0;
+    if (count) {
+      await expect(badge).toBeVisible();
+      await expect(badge).toHaveText(String(count));
+      await expect(entry).toHaveAccessibleName(`${t('menu.main.achievements')} · ${t('screens.ach.openClaims', { n: count })}`);
+    } else {
+      await expect(badge).toBeHidden();
+      await expect(entry).not.toHaveAttribute('aria-label');
+    }
+  });
+}

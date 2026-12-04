@@ -87,6 +87,13 @@ apply_build_ids() { # <web-image-ref or empty>
   set_env_value SIGNAL_BUILD_IDS "$id"
 }
 
+# Lehnt ein leeres Datenbank-Passwort und den Platzhalter aus deploy/.env.example ab (#1867). Gibt den Wert nie aus.
+require_db_password() {
+  case "$(env_value POSTGRES_PASSWORD "")" in
+    ""|change-me) die "POSTGRES_PASSWORD in $ENV_FILE ist leer oder der Platzhalter aus deploy/.env.example; ein eigenes Passwort eintragen" ;;
+  esac
+}
+
 container_of() { dc ps -q "$1" 2>/dev/null | head -n 1; }
 image_name_of() { docker inspect -f '{{.Config.Image}}' "$1"; }
 image_id_of() { docker inspect -f '{{.Image}}' "$1"; }
@@ -183,6 +190,7 @@ cmd_deploy() {
 
   command -v docker >/dev/null || die "docker fehlt"
   [ -r "$ENV_FILE" ] || die "$ENV_FILE fehlt"
+  require_db_password
   exec 9>"${TMPDIR:-/tmp}/wobble-beach-deploy.lock"
   flock -n 9 || die "ein anderes Deployment laeuft"
 

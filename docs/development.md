@@ -33,6 +33,20 @@ Die [Stats-Sync-Architektur](stats-sync.md) beschreibt die deklarativen Feldrege
 
 `createAppState` erhält `rng` und `createFxState` als Abhängigkeiten. `src/app/host.ts` übergibt die Factory aus `src/fx/state.ts`; `game/` importiert keine Effektlogik. Die gemeinsamen Zustandsverträge liegen in `src/config/fx-state.ts` und `src/config/gimmick-state.ts`. Bestehende Typimporte aus `fx/` bleiben über Re-Exports gültig.
 
+## Zeichenrate und feste Ticks
+
+Die Schleife in `src/game/loop.ts` trennt Canvas-Paints vom festen Tick-Takt. Die Auswahl im Bootstrap liest den aktuellen Zustand nach den Ticks. Entscheidung zu [#1879](https://github.com/l4ci/wobble-beach/issues/1879):
+
+| Zustand | Zeichenrate | Grund |
+| --- | --- | --- |
+| Pausiertes Match, auch lokale und entfernte Online-Pause | 30 Hz | Wolken und Stranddekoration bewegen sich weiter; die volle Displayrate ist dafür unnötig. |
+| Spielende, auch beendete Online-Sitzung | 30 Hz | Konfetti und Dekoration bleiben animiert. |
+| Vollständig von einem undurchsichtigen Screen verdeckte Canvas | Szenen-Takt beibehalten, keine zusätzliche Verdeckungs-Erkennung | Aktuell gibt es diesen Zustand nicht: Menü-Karten und Spiel-Boards haben durchscheinende Scrims, auch das Turnier-Board. Sie dürfen nicht als vollständig verdeckt gelten. |
+| Ruhendes Menü | Bestehende Kappung aus #827 beibehalten | Die sichtbare Strandfigur und Dekoration bleiben flüssig: 12 ms Mindestabstand, etwa 60 Hz bei 60/120-Hz-Displays und 72 Hz bei 144 Hz. |
+| Laufendes Spiel, Wiederverbinden und Replay | Bestehenden Takt beibehalten | Diese Änderung senkt nur die Zeichenrate ruhender Match-Zustände. |
+
+Die 30-Hz-Planung behält den Zeitrest zwischen Paints, damit sie auch auf 144-Hz-Displays im Mittel 30 Hz erreicht. Bei einem Taktwechsel wird sofort gezeichnet; Tick-Akkumulator und Interpolation werden nicht zurückgesetzt. Ticks (60 Hz mal Geschwindigkeitsfaktor), übrige Frame-Arbeit und `afterFrame` laufen weiter. Die eingefrorene Testuhr umgeht jede Paint-Kappung und zeichnet weiterhin jeden ihrer Ticks mit Alpha 1. Die Pixel-Referenzen bleiben unverändert. Eine Akkulaufzeit auf echten Geräten ist damit nicht gemessen.
+
 ## Soak-Test für Räume und Signalling
 
 `pnpm -F @wobble/server soak` startet einen lokalen Server auf einem freien Loopback-Port (nie einen bereitgestellten) und treibt ihn mit echten WebSocket-Clients: saubere und abrupte Trennungen, Wiederverbinden mit Sitz-Token, Quick Match, verlassene Räume und ein Peer, der keine Pings beantwortet. Die Uhr des Servers ist eine Fake-Uhr (`signal: { now, idleMs, pingMs }`), damit Ablauf und Sitzreservierung (60 s) in Sekunden laufen. Er gehört nicht zu `pnpm check` und nicht zum Standard-Gate. Umgebung: `SOAK_SECONDS` (120), `SOAK_SLOTS` (100 parallele Slots; deutlich mehr erschöpft lokale Ports), `SOAK_HEAP_MB` (64).

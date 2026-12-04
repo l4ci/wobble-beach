@@ -39,6 +39,7 @@ export interface MemoryStoreOptions {
 
 /** `ledger`: tests pass their own to fund balances through `post`. */
 export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),opts:MemoryStoreOptions={}): MemoryDocStore {
+  const deviceLastActive=new Map<string,number>();
   const deviceCreatedAt=new Map<string,number>();
   const devices = new Map<string, string>(); // secretHash -> deviceId
   const rows = new Map<string, Map<DocKey, Row>>(); // deviceId -> key -> row
@@ -126,7 +127,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     await tournaments.deleteAllForAccount(intent.accountId);
     await referrals.deleteAllForAccount(intent.accountId);
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
-      revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);referrals.dropDevice(id);
+      revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);deviceLastActive.delete(id);memberships.delete(id);revisions.delete(id);referrals.dropDevice(id);
     }
     for(const hash of intent.deviceHashes)revokedHashes.add(hash);
     collections.delete(intent.accountId);growthBases.delete(intent.accountId);unpurged.delete(intent.accountId);
@@ -187,6 +188,10 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     },
     accounts: {
       bindSessionCheck(check) { sessionIsLive=check; },
+      async authorize(proof,device) {
+        const wait=deletionAuth?.wait();if(wait)await wait;
+        authorize(proof,device);
+      },
       async read(proof,device) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device);
@@ -205,6 +210,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
         const account=saved(proof.accountId);
         const revision=account?.revision??0;
         assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
+        if(memberships.has(device)&&selection.choice==='local')throw new AccountSaveError('invalid-choice');
         const picked=selection.choice==='local'?selection.local:account?.collection;
         if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
         const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};
@@ -224,26 +230,28 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
         const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);return clone(result);
       },
     },
-    async createDevice(secretHash, maxDevices) {
+    async createDevice(secretHash, maxDevices, onCount) {
       if(revokedHashes.has(secretHash))throw new CloudDeletedError();
       if (maxDevices !== undefined && devices.size >= maxDevices) throw new QuotaError('device capacity reached');
       const id = `dev-${++deviceSerial}`;
       devices.set(secretHash, id);
       rows.set(id, new Map());
-      deviceCreatedAt.set(id,now());
+      deviceCreatedAt.set(id,now());deviceLastActive.set(id,now());
+      onCount?.(devices.size);
       return id;
     },
-    async expireUnusedDevices(createdBefore) {
+    async expireUnusedDevices(inactiveBefore) {
       let n = 0;
       for (const [hash, id] of devices) {
-        if (memberships.has(id) || (rows.get(id)?.size ?? 0) > 0 || deviceCreatedAt.get(id)! > createdBefore) continue;
-        devices.delete(hash); rows.delete(id); deviceCreatedAt.delete(id); revisions.delete(id); referrals.dropDevice(id); n++;
+        if (memberships.has(id) || deviceLastActive.get(id)! > inactiveBefore) continue;
+        devices.delete(hash); rows.delete(id); deviceCreatedAt.delete(id);deviceLastActive.delete(id); revisions.delete(id); referrals.dropDevice(id); n++;
       }
       return n;
     },
     async deviceBySecretHash(hash) {
       if(revokedHashes.has(hash))throw new CloudDeletedError();const id=devices.get(hash);
-      if(id&&fenced(memberships.get(id)))throw new CloudUnavailableError();return id??null;
+      if(id&&fenced(memberships.get(id)))throw new CloudUnavailableError();
+      if(id&&!memberships.has(id))deviceLastActive.set(id,Math.max(deviceLastActive.get(id)!,now()));return id??null;
     },
     async upsert(deviceId, docs, quota, guard): Promise<StoreResult> {
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();

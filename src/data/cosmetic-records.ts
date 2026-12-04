@@ -38,7 +38,7 @@ export type CosmeticRecord = PartRecord | VariantRecord | BallRecord | ColorReco
  * price, season or sale status (a new or changed record below), and to a cosmetic set's parts or the set discount (#1433);
  * `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
  */
-export const CATALOGUE_VERSION = 12;
+export const CATALOGUE_VERSION = 13;
 
 /** Hair colours shared by hairstyles and moustaches; the tints are `HAIR_TINTS` in `colors.ts`. */
 const HAIR = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
@@ -112,6 +112,10 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'elfoutfit', slot: 'body', rarity: 'pearl', season: 'winter', release: '0.15.0' },
   { kind: 'part', id: 'antlers', slot: 'head-top', rarity: 'shell', season: 'winter', release: '0.15.0' },
   { kind: 'part', id: 'charcoaleyes', slot: 'eyes', rarity: 'pebble', season: 'winter', release: '0.15.0' },
+  { kind: 'part', id: 'icingoutfit', slot: 'body', rarity: 'starfish', season: 'christmas', release: '0.25.0' },
+  { kind: 'part', id: 'icingsmile', slot: 'mouth', rarity: 'pebble', season: 'christmas', release: '0.25.0' },
+  { kind: 'part', id: 'candyeyes', slot: 'eyes', rarity: 'pebble', season: 'christmas', release: '0.25.0' },
+  { kind: 'part', id: 'icingswirl', slot: 'head-top', rarity: 'shell', season: 'christmas', release: '0.25.0' },
   { kind: 'part', id: 'carrotnose', slot: 'eye-line', rarity: 'pebble', season: 'winter', release: '0.15.0' },
   { kind: 'part', id: 'tophat', slot: 'head-top', variants: ['grau', 'braun', 'weiß'], rarity: 'starfish', release: '0.17.0' },
   { kind: 'part', id: 'blacksuit', slot: 'body', variants: ['grau', 'blau', 'braun'], tints: 'suit', rarity: 'starfish', release: '0.17.0' },
