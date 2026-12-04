@@ -101,7 +101,7 @@ export interface MatchTicket {
   rules: MatchStoredRules;
   initialFrame: number;
   version: string;
-  /** The server freezes the UTC weekend factor at ticket issue. Absent on older servers. */
+  /** Issue-time estimate for the client; the server books the UTC factor at ticket close. Absent on older servers. */
   weekendFactor?: number;
   /** Milliseconds. */
   expiresAt: number;

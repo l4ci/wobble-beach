@@ -131,7 +131,8 @@ export function pgReferralStore(pool: pg.Pool, config: ReferralConfig = DEFAULT_
     async list(inviter) {
       const rows = (await pool.query<{ invitee_account_id: string | null; bound_at: string; paid_at: string | null; seen_at: string | null; name: string | null; games: string }>(
         `SELECT r.invitee_account_id, r.bound_at, r.paid_at, r.seen_at, b.name, ${GAMES_SQL('r.invitee_account_id', 'r.bound_at')} AS games
-           FROM referrals r LEFT JOIN board_entries b ON b.account_id = r.invitee_account_id WHERE r.inviter_account_id=$1 ORDER BY r.id`, [inviter])).rows;
+           FROM referrals r LEFT JOIN board_entries b ON b.account_id = r.invitee_account_id AND NOT b.hidden AND ${liveAccount('r.invitee_account_id')}
+          WHERE r.inviter_account_id=$1 ORDER BY r.id`, [inviter])).rows;
       return rows.map(r => ({
         name: r.invitee_account_id === null ? null : r.name, invitedAt: Number(r.bound_at),
         games: r.paid_at !== null ? config.games : r.invitee_account_id === null ? 0 : Math.min(config.games, Number(r.games)),
