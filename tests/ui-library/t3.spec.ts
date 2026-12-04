@@ -216,7 +216,7 @@ for (const viewport of ['390x844', '375x667']) {
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       expect(await frame.locator('#m-sub').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      expect(await modeFit(frame), id).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false, usable: true });
+      expect(await modeFit(frame), id).toEqual({ count: id === 'mode-select' ? 8 : 7, scrolls: false, cut: false, usable: true });
     }
   });
 }
@@ -231,7 +231,7 @@ async function modeFit(frame: ReturnType<typeof preview>) {
   });
   return frame.locator('#m-sub .cards').evaluate(cards => {
     const area = cards.getBoundingClientRect();
-    const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
+    const tiles = [...cards.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
     return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
       usable: area.height > 0 && area.top >= 0 && area.bottom <= innerHeight + 1 && area.left >= 0 && area.right <= innerWidth + 1,
       cut: tiles.some(b => b.width === 0 || b.height === 0 || b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
@@ -245,7 +245,7 @@ for (const locale of LANGS) {
       const frame = await openCase(page, id, `&locale=${locale}&viewport=844x390`);
       await expect(page.locator('#viewport')).toHaveValue('844x390');
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false, usable: true });
+      expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 8 : 7, scrolls: false, cut: false, usable: true });
     }
   });
 }
@@ -304,7 +304,7 @@ test('mode select #1439: at 844x390 Allein and Zu zweit stand side by side, bann
     expect(Math.abs(full.right - wide.local.right), 'ends with the row').toBeLessThanOrEqual(1);
   }
   const desk = await layout('1280x800');
-  const column = [desk.banner, desk.solo, desk.local, desk.online];
+  const column = [desk.banner, desk.online, desk.solo, desk.local];
   for (let i = 1; i < column.length; i++) expect(column[i].top, 'one column').toBeGreaterThanOrEqual(column[i - 1].bottom);
   for (const b of column) { expect(b.width).toBeLessThanOrEqual(640); expect(Math.abs(b.left - desk.solo.left)).toBeLessThanOrEqual(1); }
 });
@@ -315,8 +315,8 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
     const frame = await openCase(page, 'mode-select-event-long-name', `&locale=${locale}&viewport=${viewport}`);
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     await settleFrame(frame);
-    // The Online card's three buttons already wrap their labels in portrait on main (#1426: 107x43.5 px at 390x844, 83x39-53 px at 320x568);
-    // the card is out of scope here (only its heading moves), so portrait leaves them out. In landscape they must stay on one line.
+    // Online tile captions may use two lines (#1888); online-tiles.spec.ts checks the full labels separately.
+    // The ancillary friend button may wrap in portrait, as before (#1426).
     const portrait = viewport !== '844x390';
     const forms3 = await frame.locator('#m-sub').evaluate(async () => {
       const entryPath = '/src/ui/components/weekly-event-entry.ts';
@@ -336,7 +336,7 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
         return [...tops].sort((a, b) => a - b).filter((y, i, all) => i === 0 || y - all[i - 1] > 4).length;
       };
       // The career card (#1818) shows two lines by design, its title over the next opponent: each of them stays on one line.
-      const shown = [...root.querySelectorAll<HTMLElement>('button:not(#mode-career), h2, #mode-career > :is(.mode-name, .mode-sub)')].filter(el => el.getClientRects().length && !el.closest('[hidden], #weekly-event-details') && !(portrait && el.closest('.oc-acts')));
+      const shown = [...root.querySelectorAll<HTMLElement>('button:not(#mode-career,#oc-quick,#oc-ranked), h2, #mode-career > :is(.mode-name, .mode-sub)')].filter(el => el.getClientRects().length && !el.closest('[hidden], #weekly-event-details') && !(portrait && el.closest('.oc-acts')));
       const toggle = root.querySelector('#weekly-event-toggle')!, name = toggle.querySelector('[data-event-name]')!, count = toggle.querySelector<HTMLElement>('[data-event-countdown]')!;
       const t = toggle.getBoundingClientRect(), n = name.getBoundingClientRect(), c = count.getBoundingClientRect();
       // The case shows the widest of the three short forms (6 days, 23 h, 59 min); measure each in place to check that.

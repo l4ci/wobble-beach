@@ -6,6 +6,7 @@ import { isBotPersonality } from '../config/bot-personality';
 import type { SkinRef } from '../config/types';
 import type { InputLog, ReplayRules } from '../sim/replay';
 import type { Side } from '../sim/types';
+import { SIM_VERSION } from '../sim/version';
 import { MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from './input-body';
 
 export { MAX_TICKS };
@@ -64,7 +65,8 @@ function rules(v: unknown): boolean {
   for (const k of ['golden', 'catchup', 'speedup']) if (c[k] !== undefined && typeof c[k] !== 'boolean') return false;
   if (c.time !== undefined && (!finite(c.time) || c.time < 0)) return false;
   if (c.jump !== undefined && (!finite(c.jump) || c.jump <= 0)) return false;
-  return (v.level === undefined || natural(v.level)) && (v.ballR === undefined || (finite(v.ballR) && v.ballR > 0))
+  return (v.simVersion === undefined || (natural(v.simVersion) && v.simVersion >= 4 && v.simVersion <= SIM_VERSION))
+    && (v.level === undefined || natural(v.level)) && (v.ballR === undefined || (finite(v.ballR) && v.ballR > 0))
     && (v.maxTouches === undefined || (natural(v.maxTouches) && v.maxTouches > 0))
     // Replays from before #1724 have no personality: they play classic
     && (v.personality === undefined || pair(v.personality, isBotPersonality));
@@ -99,12 +101,13 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
 /** Exact up to the sampling grid in `sim/input-grid.ts`; a value off the grid is refused, never rounded. */
 export function encodeReplay(log: InputLog, meta: ReplayMeta): ReplayDoc {
   const doc: ReplayDoc = { ...structuredClone(meta), version: 1, seed: log.seed,
-    ...(log.initialFrame === undefined ? {} : { initialFrame: log.initialFrame }), rules: structuredClone(log.rules), length: log.frames.length, body: encodeInputBody(log.frames) };
+    ...(log.initialFrame === undefined ? {} : { initialFrame: log.initialFrame }), rules: { ...structuredClone(log.rules), simVersion: log.rules.simVersion ?? SIM_VERSION }, length: log.frames.length, body: encodeInputBody(log.frames) };
   if (!validateReplayDoc(doc)) throw new Error('Invalid replay data');
   return doc;
 }
 
 export function decodeReplay(doc: ReplayDoc): InputLog {
   if (!validateReplayDoc(doc)) throw new Error('Invalid replay data');
-  return { seed: doc.seed, ...(doc.initialFrame === undefined ? {} : { initialFrame: doc.initialFrame }), rules: structuredClone(doc.rules), frames: [...inputFrames(doc.body, doc.length)] };
+  // Documents written before #1889 have no sim version and used the version-4 countdown.
+  return { seed: doc.seed, ...(doc.initialFrame === undefined ? {} : { initialFrame: doc.initialFrame }), rules: { ...structuredClone(doc.rules), simVersion: doc.rules.simVersion ?? 4 }, frames: [...inputFrames(doc.body, doc.length)] };
 }

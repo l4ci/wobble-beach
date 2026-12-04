@@ -8,6 +8,7 @@ import type { Rng } from './rng';
 import { hypot, sin } from './math';
 import { catchUpFactor } from './side';
 import type { BlobState, Control, InputFrame, MatchConfig, MatchState, Side } from './types';
+import { SIM_VERSION } from './version';
 
 export function newMatchState(colors: [[string, string], [string, string]], names: [string, string]): MatchState {
   return {
@@ -63,9 +64,10 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
   if (m.phase === 'menu' || m.phase === 'paused' || m.phase === 'tourney') return [];
   const out: SimEvent[] = [];
   const { blobs, ball } = m, BALL_R = cfg.ballR;
+  const legacyCountdown = (cfg.simVersion ?? SIM_VERSION) < 5;
 
   if (m.hitStop > 0) { m.hitStop--; return out; }   // Hit-Stop: kurzes Einfrieren bei Schmetterbällen
-  if (m.phase === 'countdown' || m.phase === 'serve' || m.phase === 'play' || m.phase === 'point' || m.phase === 'setend') {
+  if ((m.phase === 'countdown' && legacyCountdown) || m.phase === 'serve' || m.phase === 'play' || m.phase === 'point' || m.phase === 'setend') {
     updateBlob(blobs[0], 0, caughtUp(m, 0, cfg, cfg.isBot[0] ? drive(m, 0, cfg, rng) : playerCtl), cfg, m.frame, out);
     updateBlob(blobs[1], 1, caughtUp(m, 1, cfg, cfg.isBot[1] ? drive(m, 1, cfg, rng) : player2Ctl), cfg, m.frame, out);
   }
@@ -79,7 +81,12 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
     if (++m.timer >= 60) {
       m.timer = 0; m.countdownN--;
       if (m.countdownN > 0) out.push({ kind: 'countdownTick', n: m.countdownN });
-      else { m.phase = 'serve'; m.timer = 30; out.push({ kind: 'serveStart' }); }
+      else {
+        m.phase = 'serve'; m.timer = legacyCountdown ? 30 : 45; out.push({ kind: 'serveStart' });
+        // As after a point, the serve's first physics/timer tick is the next one.
+        // No countdown input (including a jump edge on this tick) is carried over.
+        if (!legacyCountdown) return out;
+      }
     }
   }
   if (m.phase === 'serve') {

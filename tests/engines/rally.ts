@@ -7,7 +7,7 @@ export interface GoldenConfig { mode: GameMode; level: number; setsMode: 1 | 3; 
 
 export { IDLE };
 
-export const rulesOf = (c: GoldenConfig): ReplayRules => ({ mode: c.mode, custom: c.custom, turbo: c.turbo, setsMode: c.setsMode, level: c.level, ballR: c.BALL_R, maxTouches: c.MAX_TOUCHES });
+export const rulesOf = (c: GoldenConfig): ReplayRules => ({ simVersion: 4, mode: c.mode, custom: c.custom, turbo: c.turbo, setsMode: c.setsMode, level: c.level, ballR: c.BALL_R, maxTouches: c.MAX_TOUCHES });
 
 /** The golden 2p rally (3000 ticks). Seed as in rally-golden.test.ts: 2p physics draws no randomness. */
 export const rallyFrom = ({ config, inputs }: { config: GoldenConfig; inputs: [InputFrame, InputFrame][] }): InputLog =>

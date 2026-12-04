@@ -35,7 +35,7 @@ export class ReplayPlayer {
     this.log = decodeReplay(doc); this.doc = structuredClone(doc);
     this.rng = seededRng(doc.seed); this.tick = 0; this.hud = createHud(); this.faces = structuredClone(doc.faces);
     this.match = newMatchState(doc.colors, doc.names); this.match.frame = doc.initialFrame ?? 0;
-    this.config = configFromRules(doc.rules, doc.names);
+    this.config = configFromRules(this.log.rules, doc.names);
     restartMatch(this.match, this.config, this.rng);
     this.keys = []; this.capture();
     while (this.tick < this.length) {

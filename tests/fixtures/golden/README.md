@@ -7,6 +7,16 @@ Recorded from the original game (`legacy/Wobble Beach.html`) through an instrume
 (output is deterministic; running it twice yields identical files). The `src/sim` port must
 reproduce these values exactly (JS doubles, no rounding).
 
+## Countdown versions (#1889)
+
+The opening countdown changes in simulation version 5: wobbles stay at their start
+positions, then the first serve waits the same 45 ticks as a serve after a point.
+The JSON fixtures remain unchanged. Golden replay adapters explicitly select
+simulation version 4, preserving countdown movement, RNG draws and the old first
+serve timer. New-version countdown tests and conformance recordings cover the live
+rule separately. Unversioned stored replay documents also select version 4 on
+decode; the viewer uses that decoded config for playback and seeking.
+
 Harness: `make-legacy-harness.mjs` inserts `window.__wb` (getters/setters over the IIFE's bindings) before
 the final `})();`, sets `fx.particles = fx.gimmicks = fx.clouds = false`. `gen-golden.mjs` stubs
 `requestAnimationFrame` (no background loop) and seeds `Math.random` (mulberry32) so decor/names/colors are stable.

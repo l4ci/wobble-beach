@@ -18,10 +18,10 @@ const ids = (nodes: Node[]) => nodes.map(n => n.id || n.dataset.mode || n.classN
 const rootOf = (screen: ReturnType<typeof playScreen>) => screen.modes.el as unknown as Node;
 
 describe('play menu groups (#1439)', () => {
-  it('banner, Allein, Zu zweit an einem Gerät, Online: in this order, each group labelled by its visible heading', () => {
+  it('banner, Online, Allein, Zu zweit an einem Gerät: in this order, each group labelled by its visible heading', () => {
     const root = rootOf(playScreen(SIGNED_IN, { weeklyEvent: true }));
     const cards = root.querySelector('.cards')!;
-    expect(cards.children.map(label)).toEqual(['weekly-event', 'mg-solo', 'mg-local', 'mg-online']);
+    expect(cards.children.map(label)).toEqual(['weekly-event', 'mg-online', 'mg-solo', 'mg-local']);
     for (const [group, heading, key] of [['mg-solo', 'mg-solo-title', 'menu.mode.groupSolo'], ['mg-local', 'mg-local-title', 'menu.mode.groupLocal'], ['mg-online', 'oc-title', 'menu.online.title']] as const) {
       const g = cards.children.find(c => c.id === group)!;
       expect(g.getAttribute('role'), group).toBe('group');
@@ -49,18 +49,18 @@ describe('play menu groups (#1439)', () => {
     expect(root.querySelector('#m-mode-subtitle')).toBeNull();
   });
 
-  it('no weekly event: no banner, the Allein group with its heading comes first', () => {
+  it('no weekly event: no banner, the Online group with its heading comes first', () => {
     const root = rootOf(playScreen());
     const cards = root.querySelector('.cards')!;
     expect(cards.querySelector('.weekly-event')).toBeNull();
-    expect(cards.children[0].id).toBe('mg-solo');
-    expect(cards.children[0].children[0].id).toBe('mg-solo-title');
+    expect(cards.children[0].id).toBe('mg-online');
+    expect(cards.children[0].children[0].id).toBe('oc-title');
   });
 
-  it('Tab order is the DOM order: Back, banner, the four tiles, then the Online card controls', () => {
+  it('Tab order is the DOM order: Back, banner, Online controls, then the solo and local tiles', () => {
     const root = rootOf(playScreen(SIGNED_IN, { weeklyEvent: true }));
     const focusable = root.querySelectorAll('button').filter(b => !b.closest('[hidden], [inert]'));
-    expect(ids(focusable)).toEqual(['m-sub-back', 'weekly-event-toggle', 'bot', 'bots', '2p', 'tournament', 'oc-quick', 'oc-ranked', 'oc-friend', 'oc-leaderboard']);
+    expect(ids(focusable)).toEqual(['m-sub-back', 'weekly-event-toggle', 'oc-quick', 'oc-ranked', 'oc-friend', 'oc-leaderboard', 'bot', 'bots', '2p', 'tournament']);
     expect(root.querySelectorAll('button').some(b => Number(b.getAttribute('tabindex')) > 0)).toBe(false);
   });
 });

@@ -6,6 +6,8 @@ Einheiten: Pixel und Simulationsschritte (60 pro Sekunde, bei Turbo und im Eigen
 
 ## Spieler
 
+Während des Start-Countdowns bleiben beide Wobbles an ihren Startpositionen. Gehaltene Eingaben wirken ab dem ersten Aufschlagschritt; ein inzwischen losgelassener Sprung wird nicht nachgeholt. Nach dem Countdown wartet der Ball wie nach einem Punkt 45 Simulationsschritte auf den Aufschlag. Eine Berührung kann ihn wie bei späteren Aufschlägen früher starten.
+
 | Wert | Zahl |
 | --- | --- |
 | Lauftempo (px/Schritt) | 5.46 |

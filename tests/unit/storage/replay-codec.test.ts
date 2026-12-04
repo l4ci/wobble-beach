@@ -17,7 +17,7 @@ export function replayMeta(id = 'r1', createdAt = 1): ReplayMeta {
 export function replayLog(): InputLog {
   const a = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
   const b = { ...a, axis: 126 / 1024, dragX: 123 };
-  return { seed: 7, rules: { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
+  return { seed: 7, rules: { simVersion: 5, mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
     frames: [[a, a], [{ ...a }, { ...a }], [b, a]] };
 }
 

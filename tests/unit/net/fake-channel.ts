@@ -33,7 +33,7 @@ export function fakeLink({ seed, minLatency = 1, maxLatency = 3, jitter = 0.1, d
     },
     onMessage(cb) {
       listeners[from].push(cb);
-      return () => { listeners[from].splice(listeners[from].indexOf(cb), 1); };
+      return () => { const at = listeners[from].indexOf(cb); if (at >= 0) listeners[from].splice(at, 1); };
     },
   });
 
@@ -58,7 +58,7 @@ export function handChannel(): Channel & { sent: NetMsg[]; deliver(msg: NetMsg):
   return {
     sent,
     send(msg) { sent.push(msg); },
-    onMessage(cb) { listeners.push(cb); return () => { listeners.splice(listeners.indexOf(cb), 1); }; },
+    onMessage(cb) { listeners.push(cb); return () => { const at = listeners.indexOf(cb); if (at >= 0) listeners.splice(at, 1); }; },
     deliver(msg) {
       const parsed = parseNetMsg(JSON.parse(JSON.stringify(msg)));   // wire round trip plus the receiver's guard
       if (parsed) for (const cb of [...listeners]) cb(parsed);

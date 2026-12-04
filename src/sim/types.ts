@@ -42,6 +42,8 @@ export interface MatchState {
 }
 
 export interface MatchConfig {
+  /** Absent in live configs: current sim. Version 4 preserves the countdown of older recordings. */
+  simVersion?: number;
   mode: GameMode; level: number;
   /** Effective rules (R.effTarget/effSets/effDeuce/gravK). */
   setBreakTicks: number; targetScore: number; sets: number; deuce: boolean; gravityK: number;

@@ -36,7 +36,7 @@ describe('rally-2p golden', () => {
   const g = loadGolden<Rally>('rally-2p.json');
   it('replays 3000 frames of 2p input bit-exactly', () => {
     const c = g.config;
-    const cfg = cfgFrom({ mode: '2p', custom: c.custom, turbo: c.turbo, setsMode: c.setsMode, level: c.level, ballR: c.BALL_R, maxTouches: c.MAX_TOUCHES });
+    const cfg = cfgFrom({ simVersion: 4, mode: '2p', custom: c.custom, turbo: c.turbo, setsMode: c.setsMode, level: c.level, ballR: c.BALL_R, maxTouches: c.MAX_TOUCHES });
     const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
     // 2p physics consumes no randomness (resetPositions' bot draws do not affect it).
     const rng = seededRng(1);

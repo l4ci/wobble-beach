@@ -542,7 +542,7 @@ test.describe('menu motion', () => {
     await startMenu(page);
     await page.click('#m-playbig');
     await shown(page, '#m-sub');
-    expect(await card()).toEqual({ duration: '0.45s', delay: '0.16s' });
+    expect(await card()).toEqual({ duration: '0.45s', delay: '0s' });
     await page.click('#oc-friend');
     await shown(page, '#m-online');
     await page.click('#ol-back');

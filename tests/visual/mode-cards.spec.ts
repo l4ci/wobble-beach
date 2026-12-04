@@ -15,7 +15,7 @@ for (const locale of ['de-DE', 'en-US']) {
       await page.goto('/dist/index.html');
       await openPlay(page);
       await finishAnimations(page);
-      await expect(page.locator('.modebtn .mode-art')).toHaveCount(4);
+      await expect(page.locator('.modebtn[data-mode] .mode-art')).toHaveCount(4);
       await expect(page.locator('.modebtn canvas, .modebtn .pic')).toHaveCount(0);
       const drawn = new Set<string>();
       for (const mode of modes) {
@@ -58,17 +58,17 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
     await page.evaluate(() => document.fonts.ready);
     const facts = await page.locator('#m-sub').evaluate(root => {
       const cards = root.querySelector<HTMLElement>('.cards')!;
-      const boxes = [...root.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
+      const boxes = [...root.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
       const back = root.querySelector('.back')!.getBoundingClientRect();
       return { count: boxes.length, sideCut: boxes.some(b => b.left < 0 || b.right > innerWidth), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom,
-        smallTarget: [...root.querySelectorAll('.modebtn, #weekly-event-toggle')].some(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 44; }),
+        smallTarget: [...root.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle')].some(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 44; }),
         groups: [...cards.children].map(c => c.id || c.className),
         sideBySide: (() => { const solo = root.querySelector('#mg-solo')!.getBoundingClientRect(), local = root.querySelector('#mg-local')!.getBoundingClientRect(); return local.top < solo.bottom && local.left >= solo.right; })() };
     });
-    expect(facts).toEqual({ count: 6, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-solo', 'mg-local', 'mg-online'], sideBySide });
+    expect(facts).toEqual({ count: 7, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-online', 'mg-solo', 'mg-local'], sideBySide });
     const geometry = await page.locator('#m-sub .cards').evaluate(cards => {
       const area = cards.getBoundingClientRect();
-      const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
+      const tiles = [...cards.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
       return { viewportHeight: innerHeight, contentHeight: cards.scrollHeight, availableHeight: cards.clientHeight,
         contentExtent: Math.max(...tiles.map(b => b.bottom)) - area.top, scrolls: cards.scrollHeight > cards.clientHeight + 1,
         tilesNeedingScroll: tiles.filter(b => b.top < area.top - 1 || b.bottom > area.bottom + 1).length };

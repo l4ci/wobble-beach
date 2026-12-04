@@ -11,6 +11,8 @@ import { t } from '../../../src/i18n';
 import { careerRuleInputs } from '../../../src/profile/career';
 import { ruleChanges } from '../../../src/ui/components/rule-pills';
 import { seededRng } from '../../../src/sim/rng';
+import { stepMatch } from '../../../src/sim/match';
+import { IDLE } from '../../../src/sim/input-frame';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 
 // #1725: a career match is a normal `bot` match whose level, personality, rules, name and look come from the opponent's record.
@@ -26,6 +28,20 @@ const regular = CAREER[1].opponents[0], boss = CAREER[3].opponents[4];
 const ruleWords = (r: Parameters<typeof ruleChanges>[0]): string[] => ruleChanges(r).map(p => p.label);
 
 describe('career match', () => {
+  it('holds a boss match at its start positions through the countdown, then accepts held input (#1889)', () => {
+    const { app, deps } = setup(), s = app.session;
+    selectCareer(s, boss.id);
+    newGame(app, deps);
+    const cfg = matchConfig(app), before = structuredClone(s.match.blobs);
+    const held = { ...IDLE, right: true, jump: true, jumpPressed: true };
+    for (let tick = 0; tick < 180; tick++) stepMatch(s.match, cfg, [held, IDLE], s.localRng!);
+    expect(s.match.blobs).toEqual(before);
+    expect(s.match.phase).toBe('serve');
+    expect(s.match.timer).toBe(45);
+    stepMatch(s.match, cfg, [held, IDLE], s.localRng!);
+    expect(s.match.blobs[0].x).toBeGreaterThan(200);
+    expect(s.match.blobs[0].onGround).toBe(false);
+  });
   it('a regular opponent plays one set by the default rules at its level and personality, under its name and look', () => {
     const { app, deps } = setup(), s = app.session;
     selectCareer(s, regular.id);

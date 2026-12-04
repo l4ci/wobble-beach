@@ -45,7 +45,7 @@ function touchMatch(ticks = 36_000): InputLog {
     const f = (dragX: number, axis: number, n: number): InputFrame => ({ left: false, right: false, axis: axis / 1024, jump: n % 7 === 0, jumpPressed: n % 97 === 0, dragX });
     return [f(dx, ax, ticks), f(dy, ay, ticks + 1)];
   });
-  return { seed: 9, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames };
+  return { seed: 9, rules: { simVersion: 5, mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames };
 }
 const metaOf = (id: string, finalChecksum: number): Parameters<typeof encodeReplay>[1] => ({
   id, createdAt: 1, names: ['A', 'B'], skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }],
