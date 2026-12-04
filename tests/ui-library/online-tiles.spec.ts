@@ -16,9 +16,14 @@ for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800'])
       const cards = root.querySelector('.cards')!;
       const quick = root.querySelector('#oc-quick')!, ranked = root.querySelector('#oc-ranked')!;
       const picture = (el: Element) => el.querySelector('svg')!.innerHTML;
+      const friend = root.querySelector<HTMLElement>('#oc-friend')!;
       return {
         order: [...cards.children].map(c => c.id),
         distinct: picture(quick) !== picture(ranked),
+        // The friend button keeps the 32px menu control height (#1114): its label must not wrap to a second line.
+        friend: { height: Math.round(friend.getBoundingClientRect().height), whole: friend.scrollWidth <= friend.clientWidth + 1 },
+        // #1439 Q3: only a narrow window under 667 px height may scroll.
+        scrolls: cards.scrollHeight > cards.clientHeight + 1,
         tiles: [quick, ranked].map(el => {
           const box = el.getBoundingClientRect(), art = el.querySelector('.mode-art')!.getBoundingClientRect();
           const name = el.querySelector<HTMLElement>('.mode-name')!, text = name.getBoundingClientRect();
@@ -27,7 +32,7 @@ for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800'])
             labelWhole: name.scrollHeight <= name.clientHeight + 1 && name.scrollWidth <= name.clientWidth + 1 && text.bottom <= box.bottom && art.top >= box.top };
         }),
       };
-    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local'], distinct: true, tiles: [
+    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local'], distinct: true, friend: { height: 32, whole: true }, scrolls: viewport === '320x568' ? expect.any(Boolean) : false, tiles: [
       { sameSize: true, pictureAbove: true, labelWhole: true }, { sameSize: true, pictureAbove: true, labelWhole: true },
     ] });
   });
