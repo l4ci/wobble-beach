@@ -438,10 +438,10 @@ const canvasPresentBall: LibraryCase = {
   },
 };
 
-const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white'] as const;
+const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white', 'gingerbread', 'gingerbread-orange'] as const;
 export const canvasWinter: LibraryCase = {
   ...decl('canvas-winter'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · winter wardrobe', group: 'Canvas',
-  description: 'Santa, elf and reindeer pieces plus the snowman material, coal eyes and carrot nose. Side-facing, silhouette-fitted white Santa beard is costume fur independent of hair dye; the mouth opening leaves existing moustaches visible. Both directions, all head shapes, and a plain Purist snowman use production rendering.',
+  description: 'Santa, elf and reindeer pieces plus the snowman material, coal eyes and carrot nose. Gingerbread icing and candy pieces on cookie and Orange show the Christmas set together. Side-facing, silhouette-fitted white Santa beard is costume fur independent of hair dye; the mouth opening leaves existing moustaches visible. Both directions, all head shapes, and a plain Purist snowman use production rendering.',
   sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/registry.ts', symbol: 'resolveSkin' }],
   owners: ['blob'], capabilities: 'Canonical renderer and item IDs; frozen geometry.',
   expectations: WINTER_LOOKS.map(state => ({ state, selector: `canvas[data-winter="${state}"][data-drawn="true"]` })),
@@ -454,9 +454,11 @@ export const canvasWinter: LibraryCase = {
       santa: ['santahat', 'santabeard', 'santaoutfit'], elf: ['elfhat', 'elfoutfit'], antlers: ['antlers'],
       'beard-hair': ['santabeard', 'shorthair:blau', 'handlebar:blond'], snowman: ['charcoaleyes', 'carrotnose'],
       'snowman-purist': ['charcoaleyes', 'carrotnose'], white: ['charcoaleyes', 'carrotnose'],
+      gingerbread: ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'],
+      'gingerbread-orange': ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'],
     };
     for (const state of WINTER_LOOKS) for (const [i, head] of ['bumps', 'plain', 'spiky'].entries()) for (const idx of [0, 1]) {
-      const palette = state.startsWith('snowman') ? PALETTES.Schneemann : state === 'white' ? PALETTES.Weiß : PALETTES.Orange;
+      const palette = state.startsWith('snowman') ? PALETTES.Schneemann : state === 'white' ? PALETTES.Weiß : state === 'gingerbread' ? PALETTES.Lebkuchen : PALETTES.Orange;
       const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0; blob.cos.wob = [0, 0.3, -0.28][i];
       const { canvas, paint } = figure(grid, 'winter', state, 160, 260);
       paint.translate(80, 244); paint.scale(1.45, 1.45);
