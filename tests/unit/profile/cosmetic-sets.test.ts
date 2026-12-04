@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemById, type Item } from '../../../src/data/items';
+import { cosmeticById, itemById, type Item } from '../../../src/data/items';
 import { SEASON_IDS, activeSeasons } from '../../../src/data/seasons';
 import { COSMETIC_SETS, cosmeticSetById, completeSets } from '../../../src/data/cosmetic-sets';
 import { setOffer, setPrice, setSeason, setSections } from '../../../src/profile/cosmetic-sets';
@@ -143,4 +143,19 @@ describe('setSections', () => {
   it('names the season of a seasonal set, none for a permanent one', () => {
     expect([setSeason(santa), setSeason(cosmeticSetById('ski')!), setSeason(cosmeticSetById('knight')!)]).toEqual(['winter', 'winter', undefined]);
   });
+});
+
+it('Snowman prices and buys the missing colour and ball for an owner of its old three parts', () => {
+  const old = ['carrotnose', 'charcoaleyes', 'bobblebeanie'];
+  const snowman = cosmeticSetById('snowman')!;
+  const missing = ['color:Schneemann', 'ball:snowball'];
+  const fullPrice = missing.reduce((sum, id) => sum + cosmeticById(id)!.price, 0);
+  expect(setOffer(old, snowman, winter)).toMatchObject({ owned: old, missing, complete: false, offered: true, fullPrice, price: setPrice(missing.map(id => cosmeticById(id)!.price)) });
+  expect(completeSets(old)).toBe(0);
+  expect(completeSets([...old, ...missing])).toBe(1);
+  expect(setOffer(old, snowman, july).offered).toBe(false);
+  const p = profile([...old]), st = stats(5000);
+  buySet(p, st, 'snowman', winter);
+  expect(p.inventory).toEqual([...old, ...missing]);
+  expect(st.gold).toBe(5000 - setPrice(missing.map(id => cosmeticById(id)!.price)));
 });

@@ -81,18 +81,17 @@ export function inventoryPreviewSkin(skin: SkinRef, preview: string | null): Ski
 }
 
 /** The wardrobe's Sets tab (#1282): every set with at least one owned part, in list order. */
-export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory'>, sets: readonly CosmeticSet[]): WardrobeSet[] {
+export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[]): WardrobeSet[] {
   return sets.map(set => setOffer(p.inventory, set)).filter(o => o.owned.length > 0).map(o => {
     const parts = o.set.items.map(id => {
-      const slot = itemById(id)?.slot;
-      return { id, owned: o.owned.includes(id), worn: !!slot && wornIn(p.skin, slot) === id };
+      return { id, owned: o.owned.includes(id), worn: wearsSaved(p, id) };
     });
     return { id: o.set.id, parts, complete: o.complete, worn: parts.every(part => !part.owned || part.worn) };
   });
 }
 
 /** The wardrobe's Sets tab by the shop's categories (#1734): same order, Holidays first while one of its sets is in season. */
-export function wardrobeSetSections(p: Pick<Profile, 'skin' | 'inventory'>, sets: readonly CosmeticSet[], seasons: readonly SeasonId[] = []): SetSection<WardrobeSet>[] {
+export function wardrobeSetSections(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[], seasons: readonly SeasonId[] = []): SetSection<WardrobeSet>[] {
   const byId = new Map(sets.map(set => [set.id, set]));
   return setSections(wardrobeSets(p, sets), w => byId.get(w.id)!, seasons);
 }
@@ -103,7 +102,7 @@ function owns(p: Profile, id: string): boolean {
   return p.inventory.includes(id) || (!!color && FREE_COLORS.includes(color));
 }
 /** Whether the saved outfit (not the trial) wears the item; random mode wears no concrete ball or colour. */
-function wearsSaved(p: Profile, id: string): boolean {
+function wearsSaved(p: Pick<Profile, 'skin' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, id: string): boolean {
   if (ballById(id)) return !p.ballRandom && id === (p.ball ?? DEFAULT_BALL);
   const color = colorOfItem(id);
   if (color) return !p.colorRandom && color === p.color;

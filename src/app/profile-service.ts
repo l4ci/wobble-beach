@@ -259,7 +259,11 @@ export function createProfileService(d: ProfileServiceDeps) {
   /** Wear set (#1282): every owned part of the set at once, other slots as they were; saved at once like `equipItem`. */
   function equipSet(id: string): void {
     if (!S.profile) return;
-    equipSkin(app, S.profile, equipSetParts(S.profile, id)); saveProfile();
+    const loadout = equipSetParts(S.profile, id);
+    equipSkin(app, S.profile, loadout.skin);
+    if (loadout.ball) { S.profile.ball = equipBall(S.profile, loadout.ball); delete S.profile.ballRandom; }
+    if (loadout.color) writeColor(loadout.color, false);
+    else saveProfile();
   }
   function unequipSlot(slot: ItemSlot): void {
     if (!S.profile) return;
