@@ -146,6 +146,8 @@ Entries live in `tools/ui-library/sound-catalog.ts`. `tests/unit/ui-library/soun
 
 ## Main-screen icon tooltips
 
+The `interaction-*` cases reuse the owning production fixtures and show rest, mouse hover and held press in separate frames. The `.hover` and `.pressed` helpers use the production rules; help previews also run the tooltip handler. `tests/ui-library/hover-feedback.spec.ts` compares these previews with native mouse interactions and checks touch capability, selected and semantic fills, and reduced motion.
+
 The `icon-tooltip` atom mounts the production `mountIconTooltip()` with plain specimen triggers on a white sheet. Its states show closed, hover, keyboard focus, locked text, Escape dismissal and touch dismissal. The locale selector changes the real translated labels. Native pointer, keyboard and locked main-screen tap checks live in `tests/ui-library/catalog.spec.ts`.
 
 The main screen uses that same component for its existing dock icons, News and Settings. Labels appear immediately, stay within the viewport above or below their button, and close on activation or navigation. The locked inventory icon uses its existing profile-required explanation. Settings uses the styled label only on the main screen. The hidden Shop button and conditional Admin button keep their existing visibility rules; there is no separate Stats icon. `tests/visual/main-menu-tooltips.spec.ts` checks actual icon labels, placement, keyboard focus, language changes and touch navigation in Chromium and WebKit.

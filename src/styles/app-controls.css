@@ -37,3 +37,6 @@ body:has(#offline-indicator:not([hidden])) .home-top .gold-chip{margin-right:cal
 #offline-indicator svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #app-controls .helppanel{pointer-events:auto;font:600 14px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
 #offline-indicator:focus-visible,body:has(#menu.kb) #offline-indicator:focus{outline:3px solid var(--ink);outline-offset:4px}
+
+/* The same sink as the existing pills with a 4px ink shadow (#1896). */
+#settings-button:is(:active,.pressed):not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}

@@ -1,0 +1,40 @@
+import { decl, INTERACTION_CONTROLS } from './interaction.decl';
+export { order } from './interaction.decl';
+import { controls } from './controls';
+import { menu } from './menu';
+import { screens } from './screens';
+import { profileCases } from './profile';
+import { chrome } from './chrome';
+import type { LibraryCase } from '../types';
+
+const owners = [...controls, ...menu, ...screens, ...profileCases, ...chrome];
+export const catalogCases: LibraryCase[] = INTERACTION_CONTROLS.map(([name, ownerId, selector]) => {
+  const owner = owners.find(item => item.id === ownerId)!;
+  const reset = (): HTMLElement => {
+    const control = document.querySelector<HTMLElement>(selector)!;
+    control.classList.remove('hover', 'pressed');
+    if (name === 'help') control.dispatchEvent(new MouseEvent('mouseleave'));
+    return control;
+  };
+  return {
+    ...owner, ...decl(`interaction-${name}`), presentation: 'composition',
+    viewports: Object.fromEntries(['rest', 'hover', 'pressed'].map(state => [state, { width: 1280, height: 800 }])),
+    title: `Interaction · ${name} · rest / hover / pressed`,
+    description: 'The owning production fixture, with shared CSS hover/pressed helpers for inspection. Help hover also runs the production mouseenter handler. Pointer capability and reduced motion come from the browser; native parity is checked by the interaction spec.',
+    async mount(fixture) {
+      await owner.mount(fixture);
+      if (name === 'item-action') await owner.expectations?.find(item => item.state === 'cancel-label')?.act?.();
+    },
+    expectations: [
+      { state: 'rest', selector, act: () => { reset(); } },
+      { state: 'hover', selector: `${selector}.hover`, act: () => {
+        const control = reset(); control.classList.add('hover');
+        if (name === 'help') control.dispatchEvent(new MouseEvent('mouseenter'));
+      } },
+      { state: 'pressed', selector: `${selector}.pressed`, act: () => {
+        const control = reset(); control.classList.add('hover', 'pressed');
+        if (name === 'help') control.dispatchEvent(new MouseEvent('mouseenter'));
+      } },
+    ],
+  };
+});
