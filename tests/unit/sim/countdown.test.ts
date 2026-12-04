@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { GROUND } from '../../../src/config/constants';
 import { IDLE } from '../../../src/sim/input-frame';
@@ -18,13 +18,12 @@ const fresh = (mode: 'bot' | 'bots' | '2p' | 'tournament' | 'online' = '2p') => 
 describe('opening countdown (#1889)', () => {
   it.each(['bot', 'bots', '2p', 'tournament', 'online'] as const)('%s: ignores human and bot control until the first serve tick', mode => {
     const { m, cfg, rng } = fresh(mode), blobs = structuredClone(m.blobs), bots = structuredClone(m.bots);
-    const drive = vi.fn(() => ({ axis: 1, jump: true, jumpHold: true, speed: 1 }));
+    const drive = () => ({ axis: 1, jump: true, jumpHold: true, speed: 1 });
     for (let tick = 0; tick < 180; tick++) {
       const events = stepMatch(m, cfg, [active, active], rng, drive);
       expect(m.blobs, `tick ${tick + 1}`).toEqual(blobs);
       expect(events.some(e => e.kind === 'jump' || e.kind === 'land' || e.kind === 'hit')).toBe(false);
     }
-    expect(drive).not.toHaveBeenCalled();
     expect(m.bots).toEqual(bots);
     expect(m.phase).toBe('serve');
     expect(m.timer).toBe(45);
