@@ -156,6 +156,24 @@ it('after the rally the fading trail stays where it ended while the ball still b
   expect(v.trail).toBe(m.trail);
 });
 
+it('blends rotation and deformation at sub-tick display times without changing the sim', () => {
+  const m = matchAt(10, 100);
+  m.ball.ang = 6.2;
+  Object.assign(m.blobs[0].cos, { wob: 0.8, wobT: 12, sway: -0.4, shrinkT: 8, landT: 6 });
+  const prev = snapshotPositions(m);
+  m.frame++;
+  m.ball.ang = 6.6; // angles are unbounded in the sim; do not wrap at a full turn
+  Object.assign(m.blobs[0].cos, { wob: 0.4, wobT: 13, sway: 0.4, shrinkT: 7, landT: 5 });
+  const before = structuredClone(m);
+  const v = interpolateMatch(m, prev, 0.25);
+  expect(v.ball.ang).toBeCloseTo(6.3);
+  expect(v.blobs[0].cos.wob).toBeCloseTo(0.7);
+  expect(v.blobs[0].cos).toMatchObject({ wobT: 12.25, sway: -0.2, shrinkT: 7.75, landT: 5 });
+  expect(v.frame).toBe(10.25);
+  expect(m).toEqual(before);
+  expect(interpolateMatch(m, prev, 1)).toBe(m);
+});
+
 // A remote correction must not create residual motion on an unaffected object whose tick is nonlinear.
 it.each(['landing', 'blob-wall', 'ball-wall', 'ball-net', 'ball-contact', 'point-roll', 'setend-roll', 'over-roll'] as const)(
   '%s during another blob correction preserves ordinary interpolation', kind => {
@@ -223,4 +241,28 @@ it('a second correction retains the previous drawing offset and restarts its thr
     expect(it.view(m, 0).blobs[1].x).toBeCloseTo(299 + error * remaining / 3);
   }
   expect(it.view(m, 0.5).blobs[1].x).toBe(299);
+});
+
+it('keeps exact correction motion and the captured rotation and deformation together', () => {
+  const m = matchAt(10, 100), interp = createInterpolator();
+  m.ball.ang = 6.2;
+  m.blobs[0].y = 100;
+  m.blobs[0].cos.wob = 0.8;
+  interp.beginTick(m, 0);
+  // Only the remote blob was corrected. The local blob lands and its final velocity is zero.
+  const previous = { frame: 10, ball: { x: 100, y: 100 }, blobs: [{ x: 50, y: 100 }, { x: 296, y: m.blobs[1].y }] as const };
+  m.frame++; m.ball.x = 108; m.ball.vx = 8; m.ball.ang = 6.6;
+  m.blobs[0].y = 102; m.blobs[0].vy = 0; m.blobs[0].cos.wob = 0.4;
+  m.blobs[1].x = 296;
+  const before = structuredClone(m);
+  interp.endTick(m, 1, previous);
+  const v = interp.view(m, 0.25);
+  expect(v.blobs[0].y).toBeCloseTo(100.5);
+  expect(v.blobs[1].x).toBeCloseTo(296 + 4 * 11 / 12);
+  expect(v.ball.x).toBeCloseTo(102);
+  expect(v.ball.ang).toBeCloseTo(6.3);
+  expect(v.blobs[0].cos.wob).toBeCloseTo(0.7);
+  expect(v.frame).toBe(10.25);
+  expect(m).toEqual(before);
+  expect(interp.view(m, 1)).toBe(m);
 });
