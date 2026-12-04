@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.25.0 — 2026-12-04
+
+Gingerbread items for Christmas, sets that bring their own colour and ball, link quality in online matches, and a faster start.
+
+### New
+
+- Gingerbread items for the Christmas season: an icing outfit, an icing smile, candy eyes and an icing swirl, plus a Gingerbread set that groups them in the shop.
+- A set can now include a wobble colour and a ball. The Snowman set comes with the Snowman colour and the snowball.
+- Online matches show the quality of the link to your opponent, and a notice when the game waits for the other player.
+
+### Improved
+
+- Online comes first on the Play screen, with search tiles, and the Play tiles appear faster.
+- The game starts faster: the first load is about 89 KB smaller, because screens and flags load when they are first shown.
+- Wobbles, their items and the camera move smoothly between frames, also after the game corrects an online opponent's position.
+- Long item names in the shop and the wardrobe wrap instead of being cut off.
+- With a mouse, standard buttons, chips and tabs light up on hover, and the gear and the gold chip react when you press them. On touch screens, a hover look no longer stays after a tap.
+- Achievement progress lines on phones break in sensible places.
+- Profiles that live on the server show a steady offline status when the server is out of reach.
+
+### Fixed
+
+- Players can no longer move during the countdown before a match.
+- Career started from the home quick-play row no longer opens zoomed in.
+- Achievement badges count rewards from the server correctly.
+- The offline icon no longer flashes while the game first reads your gold.
+- Security, performance and server optimisations.
+
+## Stats
+160 commits, 478 files changed, +7531 −794 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.24.0...v0.25.0
+
 ## v0.24.0 — 2026-12-03
 
 Career mode, season tabs in the shop, and custom rules with tabs and help.
