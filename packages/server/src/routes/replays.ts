@@ -5,7 +5,7 @@ import { clientKey } from '../client-ip';
 import type { AccountProof } from '../account-save-store';
 import { AuthError, authenticate } from '../http/auth';
 import type { Limits } from '../config';
-import { createByteBudget } from '../share-budget';
+import { createFixedWindow } from '../fixed-window';
 
 /** Account replay ids are minted by the client (`newId`: base36); shared ids are server UUIDs. Anything else never reaches SQL (NUL bytes raise Postgres 22021). */
 const ACCOUNT_ID=/^[A-Za-z0-9_-]{1,64}$/;
@@ -14,7 +14,8 @@ const SHARE_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export function replaysRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>,limits:Limits):void {
   const now=app.now;
   // Devices are free, so the per-device hourly count alone does not bound what one address can store.
-  const shareBytes=createByteBudget(now,limits.shareBytesPerDayPerIp);
+  // Bytes per address over 24 hours; a refused upload is not charged.
+  const shareBytes=createFixedWindow(now,24*60*60*1000,{messages:Infinity,bytes:limits.shareBytesPerDayPerIp},false);
   const prune=setInterval(()=>shareBytes.prune(),60*60*1000);prune.unref();
   app.addHook('onClose',async()=>{clearInterval(prune);});
   const store=deps.store.replays;

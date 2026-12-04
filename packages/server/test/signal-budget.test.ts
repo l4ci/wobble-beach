@@ -1,34 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBudget, sendBounded, type BoundedSocket } from '../src/signal-budget';
-
-describe('createBudget', () => {
-  it('allows up to the message budget per key and starts a new window after a minute', () => {
-    let t = 0;
-    const b = createBudget(() => t, { messages: 2, bytes: 1000 });
-    expect([b.take('a', 1), b.take('a', 1), b.take('a', 1)]).toEqual([true, true, false]);
-    expect(b.take('b', 1)).toBe(true);
-    t = 59_999;
-    expect(b.take('a', 1)).toBe(false);
-    t = 60_000;
-    expect(b.take('a', 1)).toBe(true);
-  });
-
-  it('allows up to the byte budget', () => {
-    const b = createBudget(() => 0, { messages: 100, bytes: 10 });
-    expect([b.take('a', 6), b.take('a', 4), b.take('a', 1)]).toEqual([true, true, false]);
-  });
-
-  it('forgets released keys and pruned windows', () => {
-    let t = 0;
-    const b = createBudget(() => t, { messages: 1, bytes: 1000 });
-    b.take('a', 1); b.take('b', 1);
-    b.release('a');
-    expect(b.take('a', 1)).toBe(true);
-    t = 60_000;
-    b.prune();
-    expect(b.take('b', 1)).toBe(true);
-  });
-});
+import { sendBounded, type BoundedSocket } from '../src/signal-budget';
 
 describe('sendBounded', () => {
   const fake = (over: Partial<BoundedSocket> = {}): BoundedSocket & { sent: string[]; terminated: boolean } => {
