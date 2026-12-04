@@ -9,7 +9,7 @@ type ActionKeys<H> = Exclude<keyof H, IdleKeys<H>>;
 /**
  * What a screen answers before its module arrived: every value and every method that returns something, except the
  * `el` and `def` the group supplies. Action methods (returning nothing) wait for the module unless listed here too:
- * list one whose call on a closed screen must not fetch it (a `leave`, a hidden re-render).
+ * list one whose call on a closed screen must not load it (a `leave`, a hidden re-render).
  */
 export type Idle<H extends ScreenHandle> = Omit<Pick<H, IdleKeys<H>>, 'el' | 'def'> & Partial<Pick<H, ActionKeys<H>>>;
 
@@ -30,10 +30,13 @@ export interface LazyScreensDeps {
 }
 
 export interface LazyScreens {
-  screen<H extends ScreenHandle>(def: ScreenDef, mount: () => Promise<H>, idle: NoInfer<Idle<H>>): LazyScreen<H>;
+  /** `module` fetches the screen's code and answers with its mount, called once. */
+  screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: NoInfer<Idle<H>>): LazyScreen<H>;
   /** Runs `then` at once for a mounted or eager screen, else after its module arrived (same rules as a waiting action). */
   when(id: ScreenId, then: () => void): void;
-  /** Mounts every screen not mounted yet, one after the other in declaration order; a failed one is left for its first open. */
+  /** Starts loading the code of every screen not mounted yet, all at once; mounts nothing. A failure waits for `preload` or the first open. */
+  warm(): void;
+  /** Fetches every screen's code at once, then mounts the screens not mounted yet in declaration order; a failed one is left for its first open. */
   preload(): Promise<void>;
 }
 
@@ -48,7 +51,7 @@ const hosts = new WeakMap<object, HiddenHost>();
  * Until then the old screen stays on show, so the player never sees a blank card; the newest action wins.
  */
 export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
-  const loaders = new Map<ScreenId, { load(): Promise<unknown>; ready(): boolean }>();
+  const loaders = new Map<ScreenId, { load(): Promise<unknown>; warm(): void; ready(): boolean }>();
   let latest = 0;
 
   /** Runs `then` once `load` settles, unless a newer action came or the visible screen changed while waiting. */
@@ -62,13 +65,16 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
     attempt();
   }
 
-  function screen<H extends ScreenHandle>(def: ScreenDef, mount: () => Promise<H>, idle: Idle<H>): LazyScreen<H> {
+  function screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: Idle<H>): LazyScreen<H> {
     let mounted: H | null = null;
     let loading: Promise<H> | null = null;
     const assigned = new Map<PropertyKey, unknown>();
     const placeholder = document.createElement('section');
     placeholder.hidden = true;
-    const load = (): Promise<H> => loading ??= mount().then(h => {
+    let warming: Promise<() => H> | null = null;
+    const warm = (): Promise<() => H> => warming ??= module().catch((error: unknown) => { warming = null; throw error; });
+    const load = (): Promise<H> => loading ??= warm().then(mount => {
+      const h = mount();
       d.mounted(h);
       for (const [key, value] of assigned) Reflect.set(h, key, value);
       mounted = h;
@@ -98,7 +104,7 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
       get hidden() { return mounted ? mounted.el.hidden : true; },
       set hidden(value) { if (mounted) mounted.el.hidden = value; },
     });
-    loaders.set(def.id, { load, ready: () => mounted !== null });
+    loaders.set(def.id, { load, warm: () => { if (!mounted) warm().catch(() => undefined); }, ready: () => mounted !== null });
     return { handle, load };
   }
 
@@ -109,7 +115,11 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
       if (!lazy || lazy.ready()) then();
       else after(lazy.load, then);
     },
+    warm() {
+      for (const lazy of loaders.values()) lazy.warm();
+    },
     async preload() {
+      for (const lazy of loaders.values()) lazy.warm();
       for (const lazy of loaders.values()) await lazy.load().catch(() => undefined);
     },
   };

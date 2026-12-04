@@ -102,7 +102,7 @@ export interface ProfileScreens {
   shop: ReturnType<typeof mountShop>;
   openReplay(doc: ReplayDoc): void;
   /** The screens fetched when first opened (#1878): `when` defers a route's show until its screen is mounted. */
-  lazy: Pick<LazyScreens, 'when' | 'preload'>;
+  lazy: Pick<LazyScreens, 'when' | 'warm' | 'preload'>;
 }
 
 interface ProfileScreensInputs {
@@ -175,19 +175,19 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   };
   // A screen mounted after boot gets its fixed texts in the language of the moment, as `buildMenu` does for the others.
   const lazy = createLazyScreens({ visible: () => h.routing.router.visible(), failed, mounted: screen => { applyI18n(screen.el, true); } });
-  const statsScreen = lazy.screen(STATS_DEF, () => import('../../ui/screens/stats').then(m => m.mountStats(cardwrap, uiCtx, from => {
+  const statsScreen = lazy.screen(STATS_DEF, () => import('../../ui/screens/stats').then(m => () => m.mountStats(cardwrap, uiCtx, from => {
     uiCtx.home.back(from);
     if (from === 'pause') $('p-stats').focus();
   })), { tab: () => 'stats', from: () => 'menu', setTab: () => {}, leave: () => {} }).handle;
-  const questScreen = lazy.screen(QUESTS_DEF, () => import('../../ui/screens/quests').then(m => m.mountQuests(cardwrap, uiCtx, from => uiCtx.home.back(from))), { close: () => {}, leave: () => {} }).handle;
-  const credits = lazy.screen(CREDITS_DEF, () => import('../../ui/screens/credits').then(m => m.mountCredits(cardwrap, uiCtx)), {}).handle;
+  const questScreen = lazy.screen(QUESTS_DEF, () => import('../../ui/screens/quests').then(m => () => m.mountQuests(cardwrap, uiCtx, from => uiCtx.home.back(from))), { close: () => {}, leave: () => {} }).handle;
+  const credits = lazy.screen(CREDITS_DEF, () => import('../../ui/screens/credits').then(m => () => m.mountCredits(cardwrap, uiCtx)), {}).handle;
   const career = mountCareer(cardwrap, uiCtx);
   const notFound = mountNotFound(cardwrap, uiCtx);
   const news = mountNews(cardwrap, uiCtx);
   news.onChange = () => h.match.navigation.schedule();
-  const inventory = lazy.screen(INVENTORY_DEF, () => import('../../ui/screens/inventory').then(m => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
-  const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => m.mountReplays(cardwrap, uiCtx)), {});
-  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => import('../../ui/screens/replay-viewer').then(m => m.mountReplayViewer(menuEl, uiCtx)), {});
+  const inventory = lazy.screen(INVENTORY_DEF, () => import('../../ui/screens/inventory').then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
+  const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => () => m.mountReplays(cardwrap, uiCtx)), {});
+  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => import('../../ui/screens/replay-viewer').then(m => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
   // in the same turn, so a navigation transaction that opens it (a shared link) still sees it on show.
   const openReplay: ProfileScreens['openReplay'] = doc => {
@@ -196,15 +196,15 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   replayService.setOpener(openReplay);
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar);
-  const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}).handle;
+  const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}).handle;
   // Back without a history entry to step onto: the profile as it was when opened from its header (not a home screen), else the origin's home screen.
-  const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => m.mountLeaderboard(cardwrap, uiCtx, from => { if (from === 'profile') profileScreen.reopen(); else uiCtx.home.back(from); })), { from: () => 'direct' }).handle;
+  const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => { if (from === 'profile') profileScreen.reopen(); else uiCtx.home.back(from); })), { from: () => 'direct' }).handle;
   onAccountCloudChange(() => {
     profileScreen.renderAccount();
     h.account.saveConflictGate.check();
     if (accountCloud?.view.status === 'signed-out' && h.account.identity.view.session) void h.account.identity.refresh();
   });
-  const shop = lazy.screen(SHOP_DEF, () => import('../../ui/screens/shop').then(m => m.mountShop(cardwrap, uiCtx)), {}).handle;
+  const shop = lazy.screen(SHOP_DEF, () => import('../../ui/screens/shop').then(m => () => m.mountShop(cardwrap, uiCtx)), {}).handle;
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
   return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay, lazy };

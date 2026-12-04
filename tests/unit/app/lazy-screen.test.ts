@@ -16,9 +16,10 @@ function setup() {
   const el = { hidden: true } as HTMLElement;
   const real: ShopLike = { el, def: DEF, render: vi.fn(), open: tab => { opened.push(tab); el.hidden = false; }, from: () => 'menu' };
   let fail = false;
-  const mount = vi.fn(() => fail ? Promise.reject(new Error('chunk')) : Promise.resolve(real));
+  const built = vi.fn(() => real);
+  const mount = vi.fn(() => fail ? Promise.reject(new Error('chunk')) : Promise.resolve(built));
   const shop = lazy.screen<ShopLike>(DEF, mount, { from: () => 'none' });
-  return { lazy, shop, real, mount, opened, failures, repeats, failNext: (on: boolean) => { fail = on; }, show: (id: ScreenId | null) => { visible = id; } };
+  return { lazy, shop, real, mount, built, opened, failures, repeats, failNext: (on: boolean) => { fail = on; }, show: (id: ScreenId | null) => { visible = id; } };
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -110,7 +111,7 @@ describe('lazy screens (#1878)', () => {
   it('preloads every screen in declaration order and leaves a failed one for its first open', async () => {
     const { lazy, mount, failNext, shop } = setup();
     const order: string[] = [];
-    const credits = lazy.screen<ShopLike>({ id: 'm-credits', group: 'menu' }, async () => { order.push('credits'); return { el: { hidden: true } as HTMLElement, def: { id: 'm-credits', group: 'menu' }, render() {}, open() {}, from: () => '' }; }, { from: () => '' });
+    const credits = lazy.screen<ShopLike>({ id: 'm-credits', group: 'menu' }, async () => () => { order.push('credits'); return { el: { hidden: true } as HTMLElement, def: { id: 'm-credits', group: 'menu' }, render() {}, open() {}, from: () => '' }; }, { from: () => '' });
     failNext(true);
     await lazy.preload();
     expect(mount).toHaveBeenCalledTimes(1);
@@ -119,5 +120,20 @@ describe('lazy screens (#1878)', () => {
     failNext(false);
     await shop.load();
     expect(mount).toHaveBeenCalledTimes(2);
+  });
+
+  it('fetches every module at once without mounting, and mounts each once on its first open', async () => {
+    const { lazy, shop, mount, built, opened } = setup();
+    lazy.warm();
+    lazy.warm();
+    await settle();
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(built).not.toHaveBeenCalled();
+    expect(shop.handle.from()).toBe('none');
+    shop.handle.open('sets');
+    await settle();
+    expect(opened).toEqual(['sets']);
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(built).toHaveBeenCalledTimes(1);
   });
 });
