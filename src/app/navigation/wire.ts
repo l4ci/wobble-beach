@@ -48,7 +48,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: DestinationState } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'credits' | 'career' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'credits' | 'career' | 'lazy' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
@@ -99,6 +99,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
       if (id === 'm-step1') h.uiCtx.home.title();
     },
     replayScreen: (id, returning) => replay($(id), returning),
+    whenMounted: (id, run) => h.lazy.when(id, run),
     onlineStatus: h.onlineStatus,
     openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from),

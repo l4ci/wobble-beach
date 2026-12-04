@@ -119,7 +119,7 @@ function account4(): Obligation[] {
       .map(([action, state, kase]) => at(A, `state:KontoAction.${action}`, 'status action', [state], [kase])),
     ...same(A, 'KontoModel.form', ['hidden', 'send', 'resend'], 'e-mail form mode', 'account-form'),
     ...same(A, 'AccountDeleteModel.stage', ['request', 'sent', 'final', 'deleted', 'error'], 'deletion stage', 'account-deletion'),
-    at(M, 'screen:m-admin', 'admin screen', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], ['admin-status', 'admin-tracking']),
+    at('src/ui/screens/defs.ts', 'screen:m-admin', 'admin screen', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], ['admin-status', 'admin-tracking']),
     at(M, 'control:button#admin-go-statistics', 'Home link', ['ready', 'unavailable'], ['admin-home']),
     at(M, 'control:button#admin-period-7', 'period selection', ['recorded'], ['admin-tracking']),
     at(M, 'control:button#admin-period-30', 'period selection', ['period-30'], ['admin-tracking']),
@@ -127,19 +127,20 @@ function account4(): Obligation[] {
     at(M, 'control:button#admin-accounts-next', 'next account page', ['ready', 'last-page', 'loading', 'denied', 'rate-limited'], ['admin-accounts']),
   // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
   at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
+  at('src/ui/screens/defs.ts', 'ui-module', 'router entries of the screens fetched when first opened (#1878)', ['default'], ['credits']),
   at(`${C}board.ts`, 'ui-module', 'board on the game overlay host', ['narrow', 'default', 'wide', 'title-text'], ['board-hosts']),
   at(`${C}modal-popup.ts`, 'ui-module', 'modal popup over a screen', ['open', 'closed', 'focus-return'], ['modal-popup']),
   ...same(`${C}board.ts`, 'BoardOptions.size', ['narrow', 'wide'], 'board size', 'board-hosts'),
   at(`${C}scroll-fade.ts`, 'ui-module', 'scroll fade', ['fade-top', 'fade-mid', 'fade-end'], ['panel-fade']),
   at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-locale-review']),
   at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause', 'close-x', 'close-to-pause', 'close', 'room-code'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin', 'setup-bot', 'setup-paused', 'pause-actions', 'online-lobby', 'online-status-phases']),
-    at(R, 'screen:m-replays', 'replays screen', ['empty', 'one', 'long', 'playable'], ['replays-empty', 'replays-one', 'replays-long', 'replays-list']),
+    at('src/ui/screens/defs.ts', 'screen:m-replays', 'replays screen', ['empty', 'one', 'long', 'playable'], ['replays-empty', 'replays-one', 'replays-long', 'replays-list']),
     at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
     at(R, 'control:button.btn@2', 'replay share button', ['ok', 'checksum', 'invalid', 'clipboard-denied', 'too-large', 'try-later'], ['replays-verdict', 'replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
     at(R, 'control:button.btn@3', 'replay delete button', ['delete-armed', 'delete-cancelled'], ['replays-list']),
     at(R, 'control:button.btn@4', 'replay delete cancel button', ['delete-armed', 'delete-cancelled'], ['replays-list']),
     at(R, 'control:button.btn@5', 'replay delete confirm button', ['delete-armed', 'delete-ready'], ['replays-list']),
-    at(V, 'screen:m-replay-viewer', 'replay viewer', ['paused', 'playing'], ['replay-viewer']),
+    at('src/ui/screens/defs.ts', 'screen:m-replay-viewer', 'replay viewer', ['paused', 'playing'], ['replay-viewer']),
     at(V, 'control:button#replay-backward', 'transport button', ['paused', 'loading', 'seeked'], ['replay-viewer']),
     at(V, 'control:button#replay-toggle', 'transport button', ['paused', 'playing', 'loading'], ['replay-viewer']),
     at(V, 'control:button#replay-forward', 'transport button', ['paused', 'loading', 'seeked'], ['replay-viewer']),
@@ -191,7 +192,7 @@ function account4(): Obligation[] {
     ...same(XM, 'AdminView.accountsStatus', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'account list status', 'admin-accounts'),
     ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'admin status', 'admin-status'),
     // Leaderboard (#1334): every LeaderboardView status has a same-named state of the leaderboard case.
-    at(LB, 'screen:m-leaderboard', 'leaderboard screen', ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'inactive', 'tie', 'long-name', 'scopes', 'scope-country', 'scope-fallback', 'rules-help', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
+    at('src/ui/screens/defs.ts', 'screen:m-leaderboard', 'leaderboard screen', ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'inactive', 'tie', 'long-name', 'scopes', 'scope-country', 'scope-fallback', 'rules-help', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
     at(LB, 'control:button#lb-retry', 'retry button', ['error'], ['leaderboard']),
     // Regional boards (#1699): the selected scope, with the fallback to Global when the selected board is gone.
     at(XL, 'state:LeaderboardScope.global', 'leaderboard scope', ['scopes', 'scope-fallback'], ['leaderboard']),
@@ -214,10 +215,9 @@ export const obligations: readonly Obligation[] = [
   at(`${C}icon.ts`, 'ui-module', 'shared accessible DOM icon adapter', ICON_SHEET_STATES, ['icon-set']),
   ...ACHIEVEMENTS.map(id => at('src/render/icons/achievement-registry.ts', `registry:GLYPH_OF.${id}`, 'achievement drawing identity', [id], ['registry-achievements'])),
   ...QUEST_ICON_NAMES.map(name => at('src/render/icons/quest-registry.ts', `state:QuestIconName.${name}`, 'quest drawing identity', [name], ['quests-icons'])),
-  at('src/render/icons/registry.ts', 'state:IconDefinition.paint.quest', 'standalone quest paint', [...QUEST_ICON_NAMES], ['quests-icons']),
-  at('src/render/icons/registry.ts', 'state:IconDefinition.paint.quest-check', 'credited quest mark paint', ['credited'], ['quests-daily-credited-desktop']),
-  at('src/render/icons/registry.ts', 'state:IconDefinition.paint.quest-saving', 'saving quest mark paint', ['clock', 'hourglass', 'dots'], ['quests-saving-marks']),
-  at('src/render/icons/registry.ts', 'state:IconDefinition.paint.flag', 'isolated flag SVG paint', COUNTRIES.map(code => `flag:${code}`), ['icon-set']),
+  at('src/render/icons/registry.ts', 'state:DrawnIcon.paint.quest', 'standalone quest paint', [...QUEST_ICON_NAMES], ['quests-icons']),
+  at('src/render/icons/registry.ts', 'state:DrawnIcon.paint.quest-check', 'credited quest mark paint', ['credited'], ['quests-daily-credited-desktop']),
+  at('src/render/icons/registry.ts', 'state:DrawnIcon.paint.quest-saving', 'saving quest mark paint', ['clock', 'hourglass', 'dots'], ['quests-saving-marks']),
   ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => at(`src/render/icons/${group}-registry.ts`, `registry:drawings.${name}`, 'approved icon drawing', [`${group}:${name}`], ['icon-set']))),
   at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'claims', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-claims', 'quests-home-all-done', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-home-long-name', 'quests-home-nudge']),
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
@@ -232,7 +232,7 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/contracts/quests.ts', 'state:QuestEvent.kind.credit', 'quest claim paid', ['credited'], ['quests-daily-credited-desktop']),
   at(`${C}quests.ts`, 'control:button[data-quest-retry=save]', 'quest save retry', ['error-retry'], ['quests-error-retry']),
   at(`${U}quests.ts`, 'ui-module', 'quest screen card', ['open', 'period-tabs', 'corner-close'], ['quests-daily-open-mobile', 'quests-pause']),
-  at(`${U}quests.ts`, 'screen:m-quests-screen', 'quest screen card', ['open'], ['quests-daily-open-mobile', 'quests-pause']),
+  at('src/ui/screens/defs.ts', 'screen:m-quests-screen', 'quest screen card', ['open'], ['quests-daily-open-mobile', 'quests-pause']),
   at(`${U}quests.ts`, 'state:QuestsFrom.menu', 'quest menu origin', ['open'], ['quests-daily-open-mobile']),
   at(`${U}quests.ts`, 'state:QuestsFrom.pause', 'quest pause origin', ['open', 'closed'], ['quests-pause']),
   at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
@@ -425,7 +425,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}settings-bindings.ts`, 'ui-module', 'binding editor owner in Settings → Input', ['tab-input-bindings'], ['settings-default']),
 
   // --- Credits ---
-  at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
+  at('src/ui/screens/defs.ts', 'screen:m-credits', 'credits screen', ['default'], ['credits']),
   at(`${C}link-icon.ts`, 'ui-module', 'link icon module', ['default'], ['credits']),
   at(`${C}link-icon.ts`, 'control:a.link-icon', 'credits link icon', ['default'], ['credits']),
 
@@ -433,11 +433,12 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/legal/links.ts', 'control:a', 'imprint/privacy link', ['de', 'en', 'es'], ['legal-links']),
   at('src/ui/legal/render.ts', 'control:a', 'link in the legal text (mailto, tel)', ['imprint-de'], ['legal-page']),
   ...(['control:a', 'control:a.legal-home', 'control:a.legal-lang'] as const).map(id => at('src/ui/legal/pages.ts', id, 'legal page link', ['imprint-de', 'privacy-de', 'imprint-en', 'privacy-en', 'phone-320'], ['legal-page'])),
-  at('src/ui/legal/pages.ts', 'state:LegalKind.imprint', 'legal page kind', ['imprint-de', 'imprint-en'], ['legal-page']),
-  at('src/ui/legal/pages.ts', 'state:LegalKind.privacy', 'legal page kind', ['privacy-de', 'privacy-en', 'phone-320'], ['legal-page']),
-  ...(['state:LegalLang', 'registry:LEGAL_PAGES'] as const).flatMap(id => [
-    at('src/ui/legal/pages.ts', `${id}.de`, 'legal page language', ['imprint-de', 'privacy-de'], ['legal-page']),
-    at('src/ui/legal/pages.ts', `${id}.en`, 'legal page language', ['imprint-en', 'privacy-en', 'phone-320'], ['legal-page']),
+  // Kinds, languages and paths live in paths.ts, so the game links to the pages without their text (#1878).
+  at('src/ui/legal/paths.ts', 'state:LegalKind.imprint', 'legal page kind', ['imprint-de', 'imprint-en'], ['legal-page']),
+  at('src/ui/legal/paths.ts', 'state:LegalKind.privacy', 'legal page kind', ['privacy-de', 'privacy-en', 'phone-320'], ['legal-page']),
+  ...([['src/ui/legal/paths.ts', 'state:LegalLang'], ['src/ui/legal/paths.ts', 'registry:LEGAL_PATHS'], ['src/ui/legal/pages.ts', 'registry:LEGAL_PAGES']] as const).flatMap(([file, id]) => [
+    at(file, `${id}.de`, 'legal page language', ['imprint-de', 'privacy-de'], ['legal-page']),
+    at(file, `${id}.en`, 'legal page language', ['imprint-en', 'privacy-en', 'phone-320'], ['legal-page']),
   ]),
 
   // --- 404 ---
@@ -454,7 +455,7 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
   // --- Wardrobe and shop ---
-  at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes', 'close-x', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked', 'bar-level-lock', 'sheet-rarity-help', 'header-opens-legend'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss', 'wardrobe-sheet', 'wardrobe-variant-bar', 'wardrobe-rarity-help']),
+  at('src/ui/screens/defs.ts', 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes', 'close-x', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked', 'bar-level-lock', 'sheet-rarity-help', 'header-opens-legend'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss', 'wardrobe-sheet', 'wardrobe-variant-bar', 'wardrobe-rarity-help']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.buy', 'footer primary action', ['footer-affordable'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.equip', 'footer primary action', ['footer-owned'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.equipped', 'footer primary action', ['footer-equipped'], ['wardrobe-footer-states']),
@@ -464,7 +465,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
-  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'sets-chip', 'sets-chip-absent', 'sets-out-of-season', 'no-category-chips', 'new-tab-kept', 'rarity-help', 'rarity-header', 'needs-connection', 'buy-pending', 'set-buy-pending'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-all-owned', 'shop-rarity-help', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets-buy-pending']),
+  at('src/ui/screens/defs.ts', 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'sets-chip', 'sets-chip-absent', 'sets-out-of-season', 'no-category-chips', 'new-tab-kept', 'rarity-help', 'rarity-header', 'needs-connection', 'buy-pending', 'set-buy-pending'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-all-owned', 'shop-rarity-help', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets-buy-pending']),
   at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['seasonal-offer', 'season-label', 'countdown', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-marked', 'owned-marked', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-seasonal-in-season', 'shop-featured-out-of-season', 'shop-all-owned', 'shop-selected']),
   at(`${U}shop.ts`, 'control:button.shopitem@2', 'set card (#1282)', ['set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought', 'set-complete', 'set-too-expensive'], ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive']),
   // Every set renders through the one set card; the December case shows the winter and permanent sets (#1686).
@@ -507,7 +508,7 @@ export const obligations: readonly Obligation[] = [
   exclusion('src/ui/components/logo.ts#registry:SPIN.max', 'Logo spin physics constant (angular speed cap); changes motion speed only, no distinct visual state.'),
   exclusion('src/ui/components/logo.ts#registry:SPIN.friction', 'Logo spin physics constant (damping); changes motion speed only, no distinct visual state.'),
   // --- Phase A: reconciliation with the Konto tab, the stats screen and the danger link ---
-  at(`${U}stats.ts`, 'screen:m-stats', 'stats screen', ['stats', 'achievements'], ['stats-stats', 'stats-achievements']),
+  at('src/ui/screens/defs.ts', 'screen:m-stats', 'stats screen', ['stats', 'achievements'], ['stats-stats', 'stats-achievements']),
   at(`${C}achievement-row.ts`, 'ui-module', 'achievement row', ['row-locked', 'row-in-progress', 'row-done'], ['stats-achievement-rows']),
   // #1406: the claim button, the tier amounts and the unpaid lifetime-gold row.
   at(`${C}achievement-row.ts`, 'control:button.ach-claim', 'achievement claim button', ['row-claimable', 'claimed', 'claim-focus', 'pause-no-claim', 'claim-offline', 'no-gold', 'mixed-gold', 'unpaid-gold', 'next-tier-paid', 'next-tier-unpaid', 'reward-offline', 'reward-pending', 'reward-pending-offline'], ['stats-achievement-claim', 'stats-achievement-claim-offline', 'stats-achievement-no-gold']),

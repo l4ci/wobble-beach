@@ -27,6 +27,8 @@ export const trScreens = {
   "screens.navigation.leave": "Çık",
   "screens.common.back": "Geri",
   "screens.common.close": "Kapat",
+  "screens.common.loadFailed": "Bu ekran yüklenemedi",
+  "screens.common.loadRetry": "Tekrar denemek için dokun",
   "screens.common.yourGold": "Altının",
   "screens.common.gold": "{n} altın",
   "screens.menu.goldPending": "+{n} bekliyor",

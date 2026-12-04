@@ -27,6 +27,8 @@ export const esScreens = {
   'screens.navigation.leave': 'Salir',
   'screens.common.back': 'Volver',
   'screens.common.close': 'Cerrar',
+  'screens.common.loadFailed': "No se pudo cargar esta pantalla",
+  'screens.common.loadRetry': "Toca para volver a intentarlo",
   'screens.common.yourGold': 'Tu oro',
   'screens.common.gold': '{n} de oro',
   'screens.menu.goldPending': '+{n} pendiente',

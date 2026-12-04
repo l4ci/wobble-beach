@@ -27,6 +27,8 @@ export const frScreens = {
   "screens.navigation.leave": "Quitter",
   "screens.common.back": "Retour",
   "screens.common.close": "Fermer",
+  "screens.common.loadFailed": "Impossible de charger cet écran",
+  "screens.common.loadRetry": "Touchez pour réessayer",
   "screens.common.yourGold": "Ton or",
   "screens.common.gold": "{n} or",
   "screens.menu.goldPending": "+{n} en attente",

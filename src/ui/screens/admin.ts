@@ -1,6 +1,6 @@
 import { VISIT_MODES, type AdminGrowthDay, type AdminStats, type AdminVisitDay, type VisitMode } from '@wobble/shared';
 import type { AdminUi } from '../contracts/admin';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { ScreenRouter } from '../router';
 import { tabRow } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
@@ -10,6 +10,7 @@ import { mountPieChart, type PieChartSpec } from '../components/pie-chart';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { ADMIN_FIELDS, adminFieldKey, visitModeKey, type AdminGroup } from '../text-keys';
+import { ADMIN_DEF } from './defs';
 
 const HTML = `<div id="m-admin" class="cv" hidden>
   <p id="admin-status" role="status" aria-live="polite"></p>
@@ -30,7 +31,7 @@ const HTML = `<div id="m-admin" class="cv" hidden>
   </div>
   ${closeButton('admin-back', 'screens.common.close')}
 </div>`;
-export const ADMIN_DEF: ScreenDef = { id: 'm-admin', group: 'menu', primary: 'admin-back' };
+export { ADMIN_DEF } from './defs';
 
 type AdminTab = 'home' | 'statistics' | 'accounts' | 'system';
 const TABS: readonly AdminTab[] = ['home', 'statistics', 'accounts', 'system'];

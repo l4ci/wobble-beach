@@ -13,12 +13,12 @@ export interface IconOptions {
 
 /** Preserve established wrappers. Flag images isolate upstream IDs from the host document. */
 export function icon<Id extends IconId>(id: NoInfer<Id>, registry: IconRegistry<Id>, options: IconOptions = {}): string {
-  const { svg, paint } = iconDefinition(id, registry);
+  const definition = iconDefinition(id, registry);
   const label = options.label?.trim();
-  if (paint === 'flag') {
-    return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="${escapeHtml(label ?? '')}"${label ? '' : ' aria-hidden="true"'}>`;
+  if (definition.paint === 'flag') {
+    return `<img src="${escapeHtml(definition.url)}" alt="${escapeHtml(label ?? '')}"${label ? '' : ' aria-hidden="true"'}>`;
   }
-  const markup = options.inheritStyle ? svg : iconSvgSource(id, registry, { ink: 'currentColor', ...options.palette });
+  const markup = options.inheritStyle ? definition.svg : iconSvgSource(id, registry, { ink: 'currentColor', ...options.palette });
   if (!label) return markup;
   const accessible = markup.replace(/ aria-hidden="true"/g, '').replace(/ aria-label="[^"]*"/g, '');
   return accessible.replace('<svg ', `<svg role="img" aria-label="${escapeHtml(label)}" `);

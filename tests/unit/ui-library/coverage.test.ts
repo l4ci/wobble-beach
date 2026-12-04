@@ -92,7 +92,8 @@ describe('AST candidate scan reads producers, not file names', () => {
     expect(keys(scanCandidates(SCREEN, text)).sort()).toEqual([`${SCREEN}#control:button#held`, `${SCREEN}#control:button#real`]);
   });
   it('scans the real credits screen id and the shared close X module', () => {
-    const file = 'src/ui/screens/credits.ts';
+    // The credits card is fetched when first opened, so its router entry lives with the other lazy screens (#1878).
+    const file = 'src/ui/screens/defs.ts';
     const found = keys(scanCandidates(file, readFileSync(file, 'utf8')));
     expect(found).toContain(`${file}#screen:m-credits`);
     const x = 'src/ui/components/close-button.ts';

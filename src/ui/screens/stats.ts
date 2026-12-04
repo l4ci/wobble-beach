@@ -1,6 +1,6 @@
 import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../context';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import { ACH, ownedCounts } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
@@ -13,6 +13,7 @@ import { achievementRow } from '../components/achievement-row';
 import { tabRow } from '../components/tab-row';
 import { t } from '../../i18n';
 import { statGroupsHtml } from '../components/stat-groups';
+import { STATS_DEF } from './defs';
 
 const HTML = `<div id="m-stats" class="cv" hidden>
       <div id="st-tabs"></div>
@@ -27,7 +28,7 @@ const HTML = `<div id="m-stats" class="cv" hidden>
       ${closeButton('st-back', 'screens.common.close')}
     </div>`;
 
-export const STATS_DEF: ScreenDef = { id: 'm-stats', group: 'menu', primary: 'st-back' };
+export { STATS_DEF } from './defs';
 
 export type StatsTab = 'stats' | 'ach';
 /** Options of the achievements filter with their labels, All first (the default on every opening). */

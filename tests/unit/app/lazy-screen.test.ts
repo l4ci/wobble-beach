@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createLazyScreens, screenHost } from '../../../src/app/lazy-screen';
+import type { ScreenId } from '../../../src/config/screens';
+import type { ScreenDef } from '../../../src/ui/router';
+import { stubDom } from '../../support/dom-stub';
+
+interface ShopLike { el: HTMLElement; def: ScreenDef; render(): void; open(tab?: string): void; from(): string; onChange?: () => void }
+const DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop-back' };
+
+function setup() {
+  let visible: ScreenId | null = 'm-step1';
+  const failures: (() => void)[] = [];
+  const lazy = createLazyScreens({ visible: () => visible, failed: retry => { failures.push(retry); }, mounted: () => {} });
+  const opened: (string | undefined)[] = [];
+  const el = { hidden: true } as HTMLElement;
+  const real: ShopLike = { el, def: DEF, render: vi.fn(), open: tab => { opened.push(tab); el.hidden = false; }, from: () => 'menu' };
+  let fail = false;
+  const mount = vi.fn(() => fail ? Promise.reject(new Error('chunk')) : Promise.resolve(real));
+  const shop = lazy.screen<ShopLike>(DEF, mount, { from: () => 'none' });
+  return { lazy, shop, real, mount, opened, failures, failNext: (on: boolean) => { fail = on; }, show: (id: ScreenId | null) => { visible = id; } };
+}
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+beforeEach(() => { stubDom(); });
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe('lazy screens (#1878)', () => {
+  it('answers from idle values and fetches nothing until an action needs the screen', () => {
+    const { shop, mount } = setup();
+    expect(shop.handle.def).toBe(DEF);
+    expect(shop.handle.el.hidden).toBe(true);
+    expect(shop.handle.from()).toBe('none');
+    shop.handle.render();
+    expect(screenHost(shop.handle).hidden).toBe(true);
+    expect(mount).not.toHaveBeenCalled();
+  });
+
+  it('runs a waiting action once the module arrived, then forwards every access', async () => {
+    const { shop, mount, opened, real } = setup();
+    shop.handle.open('sets');
+    expect(opened).toEqual([]);
+    await settle();
+    expect(opened).toEqual(['sets']);
+    expect(shop.handle.from()).toBe('menu');
+    expect(shop.handle.el).toBe(real.el);
+    expect(screenHost(shop.handle).hidden).toBe(false);
+    shop.handle.open();
+    expect(opened).toEqual(['sets', undefined]);
+    expect(mount).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands callbacks assigned before the mount to the mounted screen', async () => {
+    const { shop, real } = setup();
+    const onChange = () => {};
+    shop.handle.onChange = onChange;
+    expect(shop.handle.onChange).toBe(onChange);
+    await shop.load();
+    expect(real.onChange).toBe(onChange);
+  });
+
+  it('drops a waiting action when the player moved to another screen meanwhile', async () => {
+    const { shop, opened, show } = setup();
+    shop.handle.open();
+    show('m-sub');
+    await settle();
+    expect(opened).toEqual([]);
+  });
+
+  it('lets the newest waiting action win', async () => {
+    const { lazy, shop, opened } = setup();
+    const credits = lazy.screen<ShopLike>({ id: 'm-credits', group: 'menu' }, () => new Promise(() => {}), { from: () => '' });
+    shop.handle.open('first');
+    credits.handle.open();
+    await settle();
+    expect(opened).toEqual([]);
+  });
+
+  it('reports a failed load with a retry that loads again and runs the action', async () => {
+    const { shop, opened, failures, failNext, mount } = setup();
+    failNext(true);
+    shop.handle.open('sets');
+    await settle();
+    expect(opened).toEqual([]);
+    expect(failures).toHaveLength(1);
+    failNext(false);
+    failures[0]();
+    await settle();
+    expect(opened).toEqual(['sets']);
+    expect(mount).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs `when` at once for a mounted or eager screen and after the load otherwise', async () => {
+    const { lazy, shop } = setup();
+    const runs: string[] = [];
+    lazy.when('m-step1', () => runs.push('eager'));
+    lazy.when('m-shop', () => runs.push('lazy'));
+    expect(runs).toEqual(['eager']);
+    await settle();
+    expect(runs).toEqual(['eager', 'lazy']);
+    await shop.load();
+    lazy.when('m-shop', () => runs.push('mounted'));
+    expect(runs).toEqual(['eager', 'lazy', 'mounted']);
+  });
+});

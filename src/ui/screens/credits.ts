@@ -1,11 +1,12 @@
 import type { SessionView, UiActions } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { linkIcon } from '../components/link-icon';
+import { CREDITS_DEF } from './defs';
 
 const HTML = `<div id="m-credits" class="cv" hidden>
       <div class="credits">
@@ -19,7 +20,7 @@ const HTML = `<div id="m-credits" class="cv" hidden>
       ${closeButton('m-credits-back', 'screens.common.close')}
     </div>`;
 
-export const CREDITS_DEF: ScreenDef = { id: 'm-credits', group: 'menu', primary: 'm-credits-back' };
+export { CREDITS_DEF } from './defs';
 
 export interface CreditsHandle extends ScreenHandle { open(): void }
 

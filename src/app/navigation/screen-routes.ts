@@ -30,6 +30,8 @@ interface RouteDeps {
   selectMode(mode: GameMode): boolean;
   render(id: ScreenId): void;
   replayScreen(id: ScreenId, returning: boolean): void;
+  /** Runs `run` once the screen is mounted: at once, or when a screen fetched on first open has arrived (#1878). */
+  whenMounted(id: ScreenId, run: () => void): void;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
   openInventory(): void;
   openReplays(): void;
@@ -78,7 +80,10 @@ export function createScreenRoutes(d: RouteDeps) {
   let returning = false;
   /** Address of the unknown route on the 404 screen; route() reports it so the address bar keeps it and a reload shows 404 again. */
   let missing = '';
-  function show(id: ScreenId): void { d.menu.showContainer(); d.router.show(id); d.render(id); d.replayScreen(id, returning); }
+  function show(id: ScreenId): void {
+    const back = returning;
+    d.whenMounted(id, () => { d.menu.showContainer(); d.router.show(id); d.render(id); d.replayScreen(id, back); });
+  }
   function unavailable(): void { d.notice(t('screens.navigation.unavailable')); show('m-step1'); }
   /** Truly unknown paths only; known-but-gated routes keep `unavailable()`. */
   function notFound(path: string): void { missing = path; show('m-notfound'); }

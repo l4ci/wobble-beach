@@ -1,13 +1,13 @@
 import type { UiActions } from '../context';
 import type { ReplayViewerUi } from '../contracts/replay';
-import type { ScreenDef } from '../router';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { insertScreen, type ScreenHandle } from './types';
 import { CONTROL_BAR_HOST, controlBarHtml } from '../components/control-bar';
+import { REPLAY_VIEWER_DEF } from './defs';
 
-export const REPLAY_VIEWER_DEF: ScreenDef = { id: 'm-replay-viewer', group: 'menu', primary: 'replay-toggle' };
+export { REPLAY_VIEWER_DEF } from './defs';
 const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden aria-label="Replay">
   ${controlBarHtml({
     heading: '<strong data-i18n="screens.replayViewer.title"></strong><output id="replay-time"></output>',

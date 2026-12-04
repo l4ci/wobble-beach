@@ -10,9 +10,10 @@ import { DATENSCHUTZ_DE, IMPRESSUM_DE, PAGE_DE } from '../../i18n/legal/de.ts';
 import { IMPRINT_EN, PAGE_EN, PRIVACY_EN } from '../../i18n/legal/en.ts';
 import { deLegal } from '../../i18n/lang/de/legal.ts';
 import { enLegal } from '../../i18n/lang/en/legal.ts';
+import { LEGAL_PATHS, type LegalKind, type LegalLang } from './paths.ts';
 
-export type LegalKind = 'imprint' | 'privacy';
-export type LegalLang = 'de' | 'en';
+export type { LegalKind, LegalLang };
+export { legalHref } from './paths.ts';
 
 export interface LegalPage {
   readonly lang: LegalLang;
@@ -26,14 +27,9 @@ export interface LegalPage {
 const page = (lang: LegalLang, kind: LegalKind, path: string, source: string): LegalPage => ({ lang, kind, path, source });
 
 export const LEGAL_PAGES: Readonly<Record<LegalLang, Readonly<Record<LegalKind, LegalPage>>>> = {
-  de: { imprint: page('de', 'imprint', '/impressum/', IMPRESSUM_DE), privacy: page('de', 'privacy', '/datenschutz/', DATENSCHUTZ_DE) },
-  en: { imprint: page('en', 'imprint', '/imprint/', IMPRINT_EN), privacy: page('en', 'privacy', '/privacy/', PRIVACY_EN) },
+  de: { imprint: page('de', 'imprint', LEGAL_PATHS.de.imprint, IMPRESSUM_DE), privacy: page('de', 'privacy', LEGAL_PATHS.de.privacy, DATENSCHUTZ_DE) },
+  en: { imprint: page('en', 'imprint', LEGAL_PATHS.en.imprint, IMPRINT_EN), privacy: page('en', 'privacy', LEGAL_PATHS.en.privacy, PRIVACY_EN) },
 };
-
-/** German players get the binding German page; every other language gets the English translation. */
-export function legalHref(lang: string, kind: LegalKind): string {
-  return LEGAL_PAGES[lang === 'de' ? 'de' : 'en'][kind].path;
-}
 
 const COPY: Record<LegalLang, typeof PAGE_DE & { labels: typeof deLegal | typeof enLegal }> = {
   de: { ...PAGE_DE, labels: deLegal },

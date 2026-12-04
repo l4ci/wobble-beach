@@ -3,7 +3,7 @@ import type { EconomyPorts } from '../contracts/economy';
 import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, SessionQuery, SessionView, UiActions } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
 import { FEATURED_TAB, shopTabSeason, SETS_TAB, buyStatus, featuredShop, isShopTab, nextShopTab, seasonalShop, setBuyStatus, setsShop, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import { setSeason, setSections, type SetOffer } from '../../profile/cosmetic-sets';
@@ -21,6 +21,7 @@ import { footAction } from '../item-foot-model';
 import type { Profile, ProfileStats } from '../../config/types';
 import { itemFootView, liveButton, renderItemBar, shopButton, type ItemBarView } from '../item-foot';
 import type { SeasonId } from '../../data/seasons';
+import { SHOP_DEF } from './defs';
 
 /** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
 /** The shop's element ids in the shared selected-item bar (#1683). */
@@ -35,7 +36,7 @@ const HTML = `<div id="m-shop" class="cv" hidden>
       ${closeButton('shop-back', 'screens.common.back')}
     </div>`;
 
-export const SHOP_DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop-back' };
+export { SHOP_DEF } from './defs';
 
 /** Default tab: New, the newest release (#1061). The seasonal offer has its own tab (#1236); single items are bought in the wardrobe (#1684). */
 export const FEATURED = FEATURED_TAB;

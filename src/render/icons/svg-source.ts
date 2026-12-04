@@ -8,8 +8,9 @@ const xml = (text: string): string => text.replace(/[&<>"']/g, character => XML_
 
 /** The original paths are untouched; only the root presentation and quest colour classes are resolved. */
 export function iconSvgSource<Id extends IconId>(id: NoInfer<Id>, registry: IconRegistry<Id>, palette: IconPalette = {}): string {
-  const { svg, paint } = iconDefinition(id, registry);
-  if (paint === 'flag') return svg;
+  const definition = iconDefinition(id, registry);
+  if (definition.paint === 'flag') throw new Error(`A flag is an image file, not inline SVG: ${id}`);
+  const { svg, paint } = definition;
   const ink = xml(palette.ink ?? '#1d2340');
   const sun = xml(palette.sun ?? '#ffd21f');
   const red = xml(palette.questRed ?? '#e63946');
@@ -28,3 +29,9 @@ export function iconSvgSource<Id extends IconId>(id: NoInfer<Id>, registry: Icon
     `fill="${colors[color]}"${color === 'ink' ? ' stroke="none"' : ''}`);
 }
 
+
+/** What an `<img>` or canvas image loads: the flag's own file, or the resolved drawing as a data URL. */
+export function iconImageUrl<Id extends IconId>(id: NoInfer<Id>, registry: IconRegistry<Id>, palette?: IconPalette): string {
+  const definition = iconDefinition(id, registry);
+  return definition.paint === 'flag' ? definition.url : `data:image/svg+xml,${encodeURIComponent(iconSvgSource(id, registry, palette))}`;
+}

@@ -27,6 +27,8 @@ export const deScreens = {
   // ----- gemeinsam -----
   'screens.common.back': 'Zurück',
   'screens.common.close': 'Schließen',
+  'screens.common.loadFailed': "Diese Ansicht konnte nicht laden",
+  'screens.common.loadRetry': "Tippen, um es erneut zu versuchen",
   'screens.common.yourGold': 'Dein Gold',
   'screens.common.gold': '{n} Gold',
   'screens.menu.goldPending': '+{n} offen',

@@ -27,6 +27,8 @@ export const daScreens = {
   'screens.navigation.leave': "Forlad",
   'screens.common.back': "Tilbage",
   'screens.common.close': "Luk",
+  'screens.common.loadFailed': "Skærmen kunne ikke indlæses",
+  'screens.common.loadRetry': "Tryk for at prøve igen",
   'screens.common.yourGold': "Dit guld",
   'screens.common.gold': "{n} guld",
   'screens.menu.goldPending': "+{n} afventer",

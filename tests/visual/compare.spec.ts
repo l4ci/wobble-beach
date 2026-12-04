@@ -17,6 +17,8 @@ async function screenshot(page: Page, errors: string[], s: Scenario, url: string
     await document.fonts.ready;
     await Promise.all(fonts.map((f) => document.fonts.load(f).catch(() => {})));
     for (const f of fonts) if (!document.fonts.check(f)) throw new Error(`font not loaded: ${f}`);
+    // Flags are files fetched when shown (#1878), no longer data URLs: draw them before the capture.
+    await Promise.all([...document.images].map(img => img.complete ? undefined : img.decode().catch(() => undefined)));
     (document.activeElement as HTMLElement | null)?.blur();
   }, FONTS);
   await finishAnimations(page); // so text is rasterised at its final position

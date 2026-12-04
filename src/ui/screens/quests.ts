@@ -1,6 +1,6 @@
 import type { Profile } from '../../config/types';
 import type { QuestPorts } from '../components/quests';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import type { ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { insertCard } from './types';
@@ -9,6 +9,7 @@ import { toast } from '../components/toast';
 import { questIconName } from '../components/quest-icons';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
+import { QUESTS_DEF } from './defs';
 
 const HTML = `<div id="m-quests-screen" class="cv" hidden>
       <div id="quest-participants"></div>
@@ -16,7 +17,7 @@ const HTML = `<div id="m-quests-screen" class="cv" hidden>
       ${closeButton('quest-close', 'screens.common.close')}
     </div>`;
 
-export const QUESTS_DEF: ScreenDef = { id: 'm-quests-screen', group: 'menu', primary: 'quest-close' };
+export { QUESTS_DEF } from './defs';
 export type QuestsFrom = 'menu' | 'pause';
 export interface QuestsHandle extends ScreenHandle {
   open(from: QuestsFrom, opener: HTMLElement, period?: 'daily' | 'weekly'): void;

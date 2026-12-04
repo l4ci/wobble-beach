@@ -1,6 +1,6 @@
 import type { ReplayDoc, ReplayVerdict } from '../../storage/replay-codec';
 import type { UiContext } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
@@ -8,6 +8,7 @@ import { setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { toast } from '../components/toast';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
+import { REPLAYS_DEF } from './defs';
 
 const HTML = `<div id="m-replays" class="cv" hidden>
   <p id="replays-notice" role="status" hidden data-i18n="screens.replays.refused"></p>
@@ -15,7 +16,7 @@ const HTML = `<div id="m-replays" class="cv" hidden>
   <div id="replays-list" aria-live="polite"></div>
   ${closeButton('m-replays-back', 'screens.common.close')}
 </div>`;
-export const REPLAYS_DEF: ScreenDef = { id: 'm-replays', group: 'menu', primary: 'm-replays-back' };
+export { REPLAYS_DEF } from './defs';
 export interface ReplaysHandle extends ScreenHandle { open(): void }
 
 const newestFirst = (docs: readonly ReplayDoc[]): ReplayDoc[] => [...docs].sort((a, b) => b.createdAt - a.createdAt);

@@ -26,8 +26,10 @@ it('covers the 33 country codes plus neutral fallback with self-contained licens
   const flags = modules['../../../src/render/icons/flag-registry.ts']?.glyphs ?? [];
   expect(flags.map(f => f.id)).toEqual([...COUNTRY_CODES]);
   for (const flag of flags) {
-    expect(flag.svg).toMatch(/viewBox="0 0 640 480"/);
-    expect(flag.svg).not.toMatch(/<script|<foreignObject|(?:href|src)="https?:/);
+    // A flag is its own file, fetched when shown (#1878).
+    const svg = readFileSync(new URL(`../../../src/render/icons/flags/${flag.id.toLowerCase()}.svg`, import.meta.url), 'utf8');
+    expect(svg).toMatch(/viewBox="0 0 640 480"/);
+    expect(svg).not.toMatch(/<script|<foreignObject|(?:href|src)="https?:/);
   }
 });
 

@@ -26,6 +26,8 @@ export const itScreens = {
   'screens.navigation.leave': 'Esci',
   'screens.common.back': 'Indietro',
   'screens.common.close': 'Chiudi',
+  'screens.common.loadFailed': "Impossibile caricare questa schermata",
+  'screens.common.loadRetry': "Tocca per riprovare",
   'screens.common.yourGold': 'Il tuo oro',
   'screens.common.gold': '{n} oro',
   'screens.menu.goldPending': '+{n} in sospeso',

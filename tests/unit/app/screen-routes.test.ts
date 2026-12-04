@@ -41,7 +41,7 @@ describe('screen route presentation', () => {
     const replayScreen = vi.fn();
     const routes = createScreenRoutes({
       session: app.session, router: { visible: () => 'm-online', show: vi.fn() },
-      menu: { showContainer: vi.fn() }, render: vi.fn(), replayScreen,
+      menu: { showContainer: vi.fn() }, render: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(),
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
     routes.apply(new URL('https://game.test/de/#/play'), 'history');
     expect(replayScreen).toHaveBeenLastCalledWith('m-sub', true);
@@ -71,7 +71,7 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   let accountEnabled = true;
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, quests, settings: { target: () => null },
-    render: vi.fn(), replayScreen: vi.fn(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
+    render: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
   return { app, routes, notice, focusPauseStats, openLeaderboard, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
@@ -248,7 +248,7 @@ describe('account tab routes', () => {
     const open = vi.fn(), replayScreen = vi.fn();
     const routes = createScreenRoutes({
       session: app.session, router: { visible: () => 'm-online', show: vi.fn() },
-      menu: { showContainer: vi.fn() }, render: vi.fn(), replayScreen, onlineStatus: { open },
+      menu: { showContainer: vi.fn() }, render: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(), onlineStatus: { open },
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
     routes.apply(new URL('https://game.test/de/#/play/online/status'), 'initial');
     expect(open).toHaveBeenLastCalledWith('address');

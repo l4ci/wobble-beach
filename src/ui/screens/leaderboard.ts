@@ -5,7 +5,7 @@ import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '@wobble/sh
 import { tabRow, type TabSpec } from '../components/tab-row';
 import type { BoardContinent } from '@wobble/shared/protocol';
 import { countryName } from '../../data/countries';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { ScreenRouter } from '../router';
 import { closeButton } from '../components/close-button';
 import { flagOf } from '../components/slot';
 import { toggleSwitch } from '../components/toggle-switch';
@@ -15,6 +15,7 @@ import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
+import { LEADERBOARD_DEF } from './defs';
 
 const HTML = `<div id="m-leaderboard" class="cv" hidden>
   <div id="lb-scopes" hidden></div>
@@ -23,7 +24,7 @@ const HTML = `<div id="m-leaderboard" class="cv" hidden>
   <div class="row tipped" id="lb-hiddenrow" hidden><span class="rl" id="l-lb-hidden" data-i18n="screens.profile.boardHidden"></span><span id="lb-hidden-help"></span><span class="swhost" id="lb-hidden"></span></div>
   ${closeButton('lb-back', 'screens.common.close')}
 </div>`;
-export const LEADERBOARD_DEF: ScreenDef = { id: 'm-leaderboard', group: 'menu', primary: 'lb-back' };
+export { LEADERBOARD_DEF } from './defs';
 
 const rating = (n: number): string => String(Math.round(n));
 const provMark = (): string => `<abbr class="lb-prov" title="${esc(t('screens.leaderboard.provisional'))}">?</abbr>`;
