@@ -34,13 +34,13 @@ export interface Limits {
   maxBytesPerDevice: number;
   /** Devices in total; registration is refused (507) beyond it. Bounds the whole database: devices x bytes per device. */
   maxDevices: number;
-  /** Days after which a device that never stored a document and has no account is deleted (it then stops counting against `maxDevices`). */
+  /** Days of inactivity after which an anonymous device and its documents are deleted (account-linked devices are exempt). */
   unusedDeviceDays: number;
   /** Bytes of shared replays (`POST /replays/share`) kept in total, expired rows not yet purged included; a share beyond it gets 507. */
   maxSharedBytes: number;
   /** Bytes of shared replays one client address may upload per 24 hours (429 above). */
   shareBytesPerDayPerIp: number;
-  /** Open /signal sockets one client address may hold at once; a lower cap applies under global pressure. */
+  /** Open /signal sockets one IPv4 address or IPv6 /56 may hold at once; a lower cap applies under global pressure. */
   signalSocketsPerIp: number;
   /** Open /signal sockets in total (the next upgrade gets 429 until one closes). */
   signalSocketsTotal: number;
@@ -77,6 +77,9 @@ const ENV_NAMES: Record<keyof Limits, string> = {
   signalSocketsPerIp: 'SIGNAL_SOCKETS_PER_IP',
   signalSocketsTotal: 'SIGNAL_SOCKETS_TOTAL',
 };
+
+/** Additional POST /devices budget per IPv4 /24 or IPv6 /48 per 24-hour window. */
+export const DEVICE_REGISTRATIONS_PER_NETWORK_PER_DAY = 1000;
 
 /** Queued output a /signal socket may hold; a reader that falls further behind is disconnected. */
 export const SIGNAL_MAX_BUFFERED_BYTES = 256 * 1024;

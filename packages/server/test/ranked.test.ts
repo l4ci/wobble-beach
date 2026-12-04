@@ -225,7 +225,10 @@ describe('ranked queue: a failed pairing leaves no ticket', () => {
   const setProfile = async (r: Rig, a: Account, id: string, live: boolean) => {
     const read = await r.app.inject({ method: 'GET', url: ROUTES.accountSavesRead.path, headers: a.headers });
     const body = live ? { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] } : null;
-    const res = await r.post(a, ROUTES.accountSavesSelect.path, { local: [{ key: `profile:${id}`, body, updatedAt: live ? 1 : 2 }], accountRevision: read.json().account?.revision ?? 0, deviceRevision: read.json().device.revision, choice: 'local' });
+    const collection = [{ key: `profile:${id}`, body, updatedAt: live ? 1 : 2 }];
+    const res = read.json().device.linked
+      ? await r.app.inject({ method: 'PUT', url: ROUTES.accountSavesWrite.path, headers: a.headers, payload: { collection, revision: read.json().account.revision } })
+      : await r.post(a, ROUTES.accountSavesSelect.path, { local: collection, accountRevision: read.json().account?.revision ?? 0, deviceRevision: read.json().device.revision, choice: 'local' });
     expect(res.statusCode).toBe(200);
   };
   /** With one open-ticket slot, `a` can still take an ordinary ticket only while it holds no open one. */

@@ -43,6 +43,7 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
   },'share');},
   select(proof,device,selection,limits,fence){return transaction(proof,device,'select',false,async(client,state)=>{
    const revision=state.account?.revision??0;assertRevision(revision,selection.accountRevision);assertRevision(state.deviceRevision,selection.deviceRevision);
+   if(state.linked&&selection.choice==='local')throw new AccountSaveError('invalid-choice');
    const picked=selection.choice==='local'?selection.local:state.account?.collection;
    if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
    const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):state.bases;

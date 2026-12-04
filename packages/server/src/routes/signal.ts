@@ -1,7 +1,7 @@
 import { parseClientMsg, weeklyEventAt, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { SIGNAL_MAX_BUFFERED_BYTES, SIGNAL_SOCKET_HIGH_WATER_RATIO, SIGNAL_SOCKET_PRESSURE_PER_IP, type Limits, type TurnConfig } from '../config';
-import { clientKey } from '../client-ip';
+import { clientKey, signalSocketKey } from '../client-ip';
 import { CLIENT_BUILD_ID } from '../client-build';
 import { createRooms, type Member, type Rooms } from '../rooms';
 import type { Ranked, RankedEntry } from '../ranked';
@@ -19,7 +19,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
   interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
   const sockets = new Map<Member, Live>();
-  /** Accepted sockets and pending upgrades per client address (see `signalSocketsPerIp`). */
+  /** Accepted sockets and pending upgrades per IPv4 address or IPv6 /56 (see `signalSocketsPerIp`). */
   const open = new Map<string, number>();
   let openTotal = 0;
   const reservations = new WeakMap<FastifyRequest, () => void>();
@@ -91,20 +91,21 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     websocket: true,
     // Refused before the upgrade (HTTP 429, like the connect rate limit), so a capped address costs no socket at all.
     onRequest: async (req, reply) => {
+      const owner = signalSocketKey(req.ip);
       const perAddress = openTotal >= limits.signalSocketsTotal * SIGNAL_SOCKET_HIGH_WATER_RATIO
         ? Math.min(limits.signalSocketsPerIp, SIGNAL_SOCKET_PRESSURE_PER_IP) : limits.signalSocketsPerIp;
-      if (openTotal >= limits.signalSocketsTotal || (open.get(clientKey(req.ip)) ?? 0) >= perAddress) return reply.code(429).send({ error: 'too-many-connections' });
+      if (openTotal >= limits.signalSocketsTotal || (open.get(owner) ?? 0) >= perAddress) return reply.code(429).send({ error: 'too-many-connections' });
       if (!req.ws || req.method !== 'GET') return;
-      const ipKey = clientKey(req.ip), transport = req.raw.socket;
+      const transport = req.raw.socket;
       // No await between checking the address count and reserving its slot.
-      open.set(ipKey, (open.get(ipKey) ?? 0) + 1);
+      open.set(owner, (open.get(owner) ?? 0) + 1);
       let held = true;
       const release = () => {
         if (!held) return;
         held = false;
         transport?.removeListener('close', release);
-        const left = (open.get(ipKey) ?? 1) - 1;
-        if (left > 0) open.set(ipKey, left); else open.delete(ipKey);
+        const left = (open.get(owner) ?? 1) - 1;
+        if (left > 0) open.set(owner, left); else open.delete(owner);
       };
       reservations.set(req, release);
       // Also covers malformed handshakes and a client disconnecting before upgrade.

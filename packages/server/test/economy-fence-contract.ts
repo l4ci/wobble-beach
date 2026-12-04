@@ -67,6 +67,44 @@ const write = (app: App, headers: Record<string, string>, collection: AccountCol
   app.inject({ method: 'PUT', url: `${prefix}/account/saves`, headers, payload: { collection, revision } });
 
 contractSuite(`1516 ${name} economy fence while live`, () => {
+  it('1865 fences worn parts and head shapes to owned or free items on select and write', async () => {
+    const f = await fixture(); await f.fundA(); const app = await f.appWith(true);
+    const sent = docs('A', {}, ['headband:gold', 'cap:gold', 'monocle']);
+    const profile = sent[0]!.body as Record<string, unknown>;
+    profile.skin = { id: 'plain', parts: ['headband:gold', 'cap:gold', 'monocle'] };
+    const selected = await select(app, f.headers, sent);
+    expect(selected.statusCode).toBe(200);
+    expect(doc(selected.json().collection as AccountCollection, 'profile:A').skin).toEqual({ id: 'bumps', parts: ['headband:gold'] });
+    const written = await write(app, f.headers, sent, 1);
+    expect(written.statusCode).toBe(200);
+    expect(doc(written.json().collection as AccountCollection, 'profile:A').skin).toEqual({ id: 'bumps', parts: ['headband:gold'] });
+  });
+
+  it('1865 leaves shadow equipment intact and keeps owned paid equipment after opening', async () => {
+    const f = await fixture(), shadow = await f.appWith(false);
+    const sent = docs('A', {}, ['plain', 'monocle']);
+    (sent[0]!.body as Record<string, unknown>).skin = { id: 'plain', parts: ['monocle'] };
+    const selected = await select(shadow, f.headers, sent);
+    expect(selected.statusCode).toBe(200);
+    expect(doc(selected.json().collection as AccountCollection, 'profile:A').skin).toEqual({ id: 'plain', parts: ['monocle'] });
+    await f.store.cutover.open(100);
+    const live = await f.appWith(true, 'real');
+    const written = await write(live, f.headers, sent, 1);
+    expect(written.statusCode).toBe(200);
+    expect(doc(written.json().collection as AccountCollection, 'profile:A').skin).toEqual({ id: 'plain', parts: ['monocle'] });
+  });
+
+  it('1865 refuses a second local select from the linked device without raising careerStep', async () => {
+    const f = await fixture(); const app = await f.appWith(true);
+    expect((await select(app, f.headers, docs('G', { careerStep: 5 }))).statusCode).toBe(200);
+    const again = await select(app, f.headers, docs('G', { careerStep: 9 }), 'local', 1);
+    expect(again.statusCode).toBe(400);
+    expect(again.json()).toEqual({ error: 'invalid-choice' });
+    const read = (await app.inject({ url: '/v4/account/saves', headers: f.headers })).json();
+    expect(read.account.revision).toBe(1);
+    expect(doc(read.account.collection as AccountCollection, 'stats:G').careerStep).toBe(5);
+  });
+
   it('a /v4 select and write of gold 999999 store the server view of every protected field and keep the rest as sent', async () => {
     const f = await fixture(); await f.fundA(); const app = await f.appWith(true);
     const gold = (res: { json(): unknown }) => doc((res.json() as { collection: AccountCollection }).collection, 'stats:A').gold;

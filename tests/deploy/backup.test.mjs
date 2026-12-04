@@ -160,12 +160,23 @@ test('remote retention uses UTC names only and keeps recent, foreign and partial
   assert.match(f.calls(), /curl/); privateOutput(r);
 });
 
-for (const value of ['', '0']) {
-  test(`remote retention off (${JSON.stringify(value)}) never lists or removes`, t => {
-    const f = fixture(t, { BACKUP_REMOTE_KEEP_DAYS: value });
-    const name = 'backup-20200101T000000Z-12.dump.age'; writeFileSync(join(f.remote, name), 'old');
+test('remote retention off (explicit "0") never lists or removes', t => {
+  const f = fixture(t, { BACKUP_REMOTE_KEEP_DAYS: '0' });
+  const name = 'backup-20200101T000000Z-12.dump.age'; writeFileSync(join(f.remote, name), 'old');
+  const r = f.run(); assert.equal(r.status, 0, r.stderr);
+  assert(existsSync(join(f.remote, name))); assert.doesNotMatch(f.calls(), /^ls |^rm /m);
+});
+
+// #1867: off-host dumps hold deleted accounts too, so an unset value must not keep them forever (#1378: 14 days).
+for (const [label, overrides] of [['empty', { BACKUP_REMOTE_KEEP_DAYS: '' }], ['unset', {}]]) {
+  test(`remote retention ${label} defaults to 14 days`, t => {
+    const f = fixture(t, overrides);
+    const expired = `backup-${stamp(15)}-12.dump.age`, recent = `backup-${stamp(13)}-12.dump.age`;
+    for (const name of [expired, recent]) writeFileSync(join(f.remote, name), 'ciphertext');
     const r = f.run(); assert.equal(r.status, 0, r.stderr);
-    assert(existsSync(join(f.remote, name))); assert.doesNotMatch(f.calls(), /^ls |^rm /m);
+    assert(!existsSync(join(f.remote, expired)), `remove ${expired}`);
+    assert(existsSync(join(f.remote, recent)), `keep ${recent}`);
+    assert.equal((f.calls().match(/^rm /gm) ?? []).length, 1);
   });
 }
 

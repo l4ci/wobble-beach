@@ -1134,3 +1134,19 @@ describe('migration 045 (career ladder, #1725)', () => {
     expect(await schemaOf(pool)).toEqual(once);
   });
 });
+
+describe('migration 047 (anonymous device activity)', () => {
+  it('gives existing guest saves a full grace period without changing their creation time or data', async () => {
+    const files = await realFiles(), pool = await schemas.fresh();
+    await migrate(pool, await dirWith(files.filter(f => f < '047')));
+    const device = await one(pool, "INSERT INTO devices(secret_hash,created_at) VALUES('old-guest',now()-interval '365 days') RETURNING id,created_at");
+    await pool.query("INSERT INTO docs(device_id,key,body,updated_at) VALUES($1,'streak:1',NULL,1)", [device.id]);
+    const before = Date.now();
+    await migrate(pool);
+    const row = await one(pool, 'SELECT created_at,last_active_at FROM devices WHERE id=$1', [device.id]);
+    expect(row.created_at).toEqual(device.created_at);
+    expect(row.last_active_at.getTime()).toBeGreaterThanOrEqual(before - 1000);
+    expect((await pool.query('SELECT * FROM docs WHERE device_id=$1', [device.id])).rowCount).toBe(1);
+    expect(await migrate(pool)).toEqual([]);
+  });
+});

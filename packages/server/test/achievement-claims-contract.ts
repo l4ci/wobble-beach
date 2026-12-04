@@ -29,7 +29,9 @@ export async function withDocs(f: Harness, opts: { ids?: string[]; stats?: Recor
     ...ids.map(id => ({ key: `profile:${id}` as const, body: { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory }, updatedAt: 100 })),
     ...(stats ? [{ key: 'stats:p1' as const, body: stats, updatedAt: 100 }] : []),
   ];
-  await f.store.accounts.select(f.proof, f.device, { local: docs, accountRevision: read.account?.revision ?? 0, deviceRevision: read.device.revision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+  const saveLimits = { maxDocs: 100, maxBytes: 1_000_000 };
+  if (read.device.linked) await f.store.accounts.write(f.proof, f.device, docs, read.account!.revision, saveLimits);
+  else await f.store.accounts.select(f.proof, f.device, { local: docs, accountRevision: read.account?.revision ?? 0, deviceRevision: read.device.revision, choice: 'local' }, saveLimits);
   return docs;
 }
 

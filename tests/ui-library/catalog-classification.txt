@@ -135,6 +135,7 @@ online-event-bar composition
 online-event-end composition
 online-event-end-expired composition
 online-event-status composition
+online-link-status composition
 online-lobby composition
 online-match-phases composition
 online-pause-remote composition
