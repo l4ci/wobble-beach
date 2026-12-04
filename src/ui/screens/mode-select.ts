@@ -84,6 +84,15 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   const returnFocus = (id: string): void => { el.dataset.returnFocus = id; };
   // Any later click on this screen starts something else: a stale target must not win the next return.
   el.addEventListener('click', () => { delete el.dataset.returnFocus; }, true);
+  // Keep a first-frame press when cardIn moves the tile before release (#1898), as on home (#1750).
+  // Once settled, a release off the tile still cancels; hover transitions do not capture.
+  el.addEventListener('pointerdown', e => {
+    const tile = (e.target as Element).closest<HTMLButtonElement>('.modebtn,.mode-career');
+    if (!tile || tile.disabled) return;
+    const entering = [tile, tile.closest('.online-card')].some(node => node?.getAnimations().some(a =>
+      a instanceof CSSAnimation && a.animationName === 'cardIn' && a.playState !== 'finished'));
+    if (entering) tile.setPointerCapture(e.pointerId);
+  });
   const cards = el.querySelector<HTMLElement>('.cards')!;
   const events = ctx.weeklyEvent;
   const weeklyEvent = events ? mountWeeklyEventEntry(cards, {

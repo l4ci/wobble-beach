@@ -529,20 +529,22 @@ test.describe('menu motion', () => {
   test('a return to the menu flies in shorter than a first open @desktop', async ({ page }) => {
     await startMenu(page);
     expect((await firstFly(page, '#m-step1')).duration).toBe('0.5s');
+    expect(await page.locator('#m-step1 .home-rail').evaluate(el => getComputedStyle(el).animationDelay)).toBe('0.08s');
+    expect(await page.locator('#m-step1 .home-nav').evaluate(el => getComputedStyle(el).animationDelay)).toBe('0.16s');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
     await page.click('#m-settings-back');
     await shown(page, '#m-step1');
     expect(await firstFly(page, '#m-step1')).toEqual({ duration: '0.25s', delay: '0s' });
   });
-  test('a return to mode select shortens the cards, a first open does not @desktop', async ({ page }) => {
+  test('mode select opens in 300 ms and keeps its shorter return @desktop', async ({ page }) => {
     const card = () => page.locator('#m-sub .online-card').evaluate(e => {
       const c = getComputedStyle(e); return { duration: c.animationDuration, delay: c.animationDelay };
     });
     await startMenu(page);
     await page.click('#m-playbig');
     await shown(page, '#m-sub');
-    expect(await card()).toEqual({ duration: '0.45s', delay: '0s' });
+    expect(await card()).toEqual({ duration: '0.3s', delay: '0s' });
     await page.click('#oc-friend');
     await shown(page, '#m-online');
     await page.click('#ol-back');
