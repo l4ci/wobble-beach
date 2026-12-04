@@ -181,6 +181,7 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
     'Bewegung',
     `Einheiten: Pixel und Simulationsschritte (${C.TICK_HZ} pro Sekunde, bei Turbo und im Eigenen Modus mal Tempo-Faktor). Spielfeld ${C.W} × ${C.H}, Boden bei y = ${C.GROUND}.`,
     '## Spieler',
+    'Während des Start-Countdowns bleiben beide Wobbles an ihren Startpositionen. Gehaltene Eingaben wirken ab dem ersten Aufschlagschritt; ein inzwischen losgelassener Sprung wird nicht nachgeholt. Nach dem Countdown wartet der Ball wie nach einem Punkt 45 Simulationsschritte auf den Aufschlag. Eine Berührung kann ihn wie bei späteren Aufschlägen früher starten.',
     table(['Wert', 'Zahl'], [
       ['Lauftempo (px/Schritt)', C.BLOB_SPEED],
       ['Sprungimpuls (vy)', C.BLOB_JUMP],
