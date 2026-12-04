@@ -323,6 +323,43 @@ describe('PeerLink', () => {
     return { sig, pc, link: r.value! };
   }
 
+  it('1864 keeps only the first 256 messages without a listener, drains them in order and bounds later gaps too', async () => {
+    const { pc, link } = await connected();
+    const got: NetMsg[] = [];
+    for (let n = 0; n < 257; n++) pc.channel!.receive(JSON.stringify({ t: 'ping', n }));
+    const off = link.channel.onMessage(m => got.push(m));
+    expect(got).toHaveLength(256);
+    expect(got).toEqual(Array.from({ length: 256 }, (_, n) => ({ t: 'ping', n })));
+    pc.channel!.receive('{"t":"ping","n":999}');
+    expect(got.at(-1)).toEqual({ t: 'ping', n: 999 });
+    off();
+    for (let n = 1000; n < 1257; n++) pc.channel!.receive(JSON.stringify({ t: 'ping', n }));
+    const later: NetMsg[] = [];
+    link.channel.onMessage(m => later.push(m));
+    expect(later).toEqual(Array.from({ length: 256 }, (_, n) => ({ t: 'ping', n: n + 1000 })));
+  });
+
+  it('1864 drops oversized text before parsing, with and without a listener, and accepts the size boundary', async () => {
+    const { pc, link } = await connected();
+    const boundary = '{"t":"ping","n":1}'.padEnd(16_384, ' ');
+    const got: NetMsg[] = [];
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      pc.channel!.receive(`${boundary} `);
+      const off = link.channel.onMessage(m => got.push(m));
+      pc.channel!.receive(`${boundary} `);
+      expect(parse).not.toHaveBeenCalled();
+      expect(got).toEqual([]);
+      pc.channel!.receive(boundary);
+      expect(got).toEqual([{ t: 'ping', n: 1 }]);
+      off();
+      pc.channel!.receive(boundary);
+      const buffered: NetMsg[] = [];
+      link.channel.onMessage(m => buffered.push(m));
+      expect(buffered).toEqual([{ t: 'ping', n: 1 }]);
+    } finally { parse.mockRestore(); }
+  });
+
   it('sends NetMsg as JSON and delivers received ones, also those that came before the first listener', async () => {
     const { pc, link } = await connected();
     link.channel.send({ t: 'ping', n: 1 });

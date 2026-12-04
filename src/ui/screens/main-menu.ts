@@ -5,6 +5,7 @@ import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { quickPlayModes } from '../../profile/play-history';
 import { careerState } from '../../profile/career';
 import type { CareerPorts } from './career';
+import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { openClaimCount } from '../../profile/achievements';
 import { ownedCounts } from '../../data/achievements';
 import { twoPlayerLock } from '../device-lock';
@@ -115,6 +116,8 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 export interface MainMenuPorts {
   /** The server's numbers while its economy is live (#1346). */
   economy?: EconomyPorts;
+  /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
+  achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
@@ -183,10 +186,27 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       }
     }
   }
-  /** Achievements entry (#1406): a badge counts the achievements with gold to claim; gone at 0, without a profile and in purist mode. */
-  function renderAchClaims(): void {
+  // Refresh on menu renders; scope guards and a sequence prevent old account/profile reads from repainting this entry.
+  let rewardTiers: AchievementRewardTiers | null = null, rewardScope = '', rewardRead = 0, rewardLoading = false;
+  const serverRewards = (): boolean => !!ctx.achievementRewards && (ctx.economy?.mode?.(ctx.session.profile?.id ?? '') ?? 'local') !== 'local';
+  const scope = (): string => `${ctx.achievementRewards?.scope?.() ?? ''}/${ctx.session.profile?.id ?? ''}/${serverRewards()}`;
+  /** Achievements with claimable gold (#1406, #1871), capped by the same server tiers as the rows. */
+  function renderAchClaims(refresh = true): void {
     const profile = ctx.session.profile, st = profile ? ctx.session.stats[profile.id] : undefined;
-    const n = profile && st && ctx.query.features.progression ? openClaimCount(st, ownedCounts(profile.inventory)) : 0;
+    if (rewardScope !== scope()) {
+      rewardScope = scope(); rewardTiers = null; rewardLoading = false; rewardRead++;
+    }
+    if (refresh && profile && ctx.query.features.progression && serverRewards() && !rewardLoading) {
+      const readingScope = rewardScope, seq = ++rewardRead;
+      rewardLoading = true;
+      void ctx.achievementRewards!.read(profile.id).then(tiers => {
+        if (seq !== rewardRead || scope() !== readingScope) return;
+        rewardTiers = tiers; rewardLoading = false;
+        renderAchClaims(false);
+      }, () => { if (seq === rewardRead) rewardLoading = false; });
+    }
+    const tiers = serverRewards() ? rewardTiers?.tiers ?? null : undefined;
+    const n = profile && st && ctx.query.features.progression ? openClaimCount(st, ownedCounts(profile.inventory), tiers) : 0;
     const badge = $('m-ach1-badge'), entry = $('m-ach1');
     badge.hidden = n === 0;
     if (badge.textContent !== String(n)) badge.textContent = String(n);

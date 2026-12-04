@@ -99,7 +99,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
 });
 
 // eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g;
 
 /** The name in a `create`: trimmed, control characters stripped, 1 to `SIGNAL_NAME_MAX` characters; undefined otherwise. */
 function cleanName(v: unknown): string | undefined {

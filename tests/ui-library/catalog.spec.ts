@@ -947,3 +947,13 @@ test('start wait: while a live start waits for its ticket the layer takes every 
   });
   expect(seen, 'Escape, Enter and Space reach no handler').toBe(0);
 });
+
+
+test('canvas interpolation shows previous, half-tick and current through the canonical renderer', async ({ page }, info) => {
+  const frame = await openCase(page, 'canvas-interpolation');
+  const canvases = frame.locator('canvas[data-interpolation][data-drawn="true"]');
+  await expect(canvases).toHaveCount(3);
+  const paintings = await canvases.evaluateAll(nodes => nodes.map(node => (node as HTMLCanvasElement).toDataURL()));
+  expect(new Set(paintings).size).toBe(3);
+  await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('interpolation.png') });
+});

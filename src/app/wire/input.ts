@@ -98,7 +98,7 @@ export function buildInput(h: InputInputs): InputGroup {
   pickRef.pick = reactionUi.pick;
   const frame = createFrameLoop({ ...h, inputApi, settingsUi }, reactionUi);
   attachZoomLock(menuEl, document.querySelector<HTMLMetaElement>('meta[name=viewport]'));
-  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.routing.menuSceneLayout.invalidate(); }, visibleScreen: () => h.routing.router.visible(), reorientWardrobe: h.routing.wardrobe.reorient, reorientHome: h.routing.homeCamera.reorient,
+  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.routing.menuSceneLayout.invalidate(); }, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, reorientWardrobe: h.routing.wardrobe.reorient, reorientHome: h.routing.homeCamera.reorient,
     rerenderZoom: open => { if (open === 'm-zoom') h.profileScreens.zoomBar.render(); else h.profileScreens.settingsScreen.render(); } }));
   return { inputApi, settingsUi, frame };
 }
@@ -121,7 +121,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     onboardingColor: () => h.profileScreens.onboarding.previewColor, menuColorPreview: () => h.profileScreens.inventory.previewColor,
     menuBallPreview: () => h.profileScreens.inventory.previewBall, menuBallPlacement: h.routing.menuSceneLayout.ball,
     attract: h.routing.attract,
-    app, visibleScreen: () => h.routing.router.visible(), input: inputApi, sinks: h.match.sinks, renderGameOver: () => h.matchScreens.gameOver.render(), renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.settingsUi.update(); }, ctx: ctx(),
+    app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, renderGameOver: () => h.matchScreens.gameOver.render(), renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.settingsUi.update(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();

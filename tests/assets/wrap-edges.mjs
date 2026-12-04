@@ -10,7 +10,7 @@ const hashWrapPixels = process.argv.includes('--hash-wrap-pixels') || Boolean(pi
 const report = process.argv.find(arg => arg.startsWith('--report='))?.slice(9);
 const fixture = new URL('../fixtures/wrap-edges-before.json', import.meta.url);
 const server = await createServer({ configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false,
+  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false, watch: null,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
 const browser = await chromium.launch();
 try {

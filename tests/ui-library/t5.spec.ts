@@ -32,6 +32,15 @@ test('every chrome, online AFK and canvas case renders and every declared state 
   }
 });
 
+test('pause: untrusted colors resolve through the palette at the sink (#1864)', async ({ page }) => {
+  await openVerifiedFrame(page, 'pause-overview', 'untrusted-color');
+  const names = page.locator('#p-overview .pause-participant strong');
+  await expect(names).toHaveText(['Ada', 'Bo']);
+  await expect(names.nth(0)).toHaveAttribute('style', '--participant-color:#ff7a1a');
+  await expect(names.nth(1)).toHaveAttribute('style', '--participant-color:#2f8cff');
+  expect(await names.nth(0).evaluate(el => (el as HTMLElement).style.display)).toBe('');
+});
+
 test('pause: resume and settings emit their ports; leaving an offline match does not tell the other side', async ({ page }) => {
   let frame = await openCase(page, 'pause-actions', pristine);
   await frame.locator('#p-resume').click();

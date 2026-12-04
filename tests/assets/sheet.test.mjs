@@ -8,7 +8,7 @@ import { PNG } from 'pngjs';
 import { writeSheetResult } from '../../scripts/asset-sheet-report.mjs';
 
 const server = await createServer({ configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: assetPort('sheet'), strictPort: true, hmr: false,
+  host: '127.0.0.1', port: assetPort('sheet'), strictPort: true, hmr: false, watch: null,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
 let browser;
 try {

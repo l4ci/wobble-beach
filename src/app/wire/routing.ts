@@ -66,7 +66,12 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const menuBrandSlot = late<ReturnType<typeof createMenuBrand>>('menu brand');
   const replayLinksSlot = late<ReturnType<typeof bindReplayLinks>>('replay links');
   const router = new ScreenRouter();
-  const menuSceneLayout = createMenuSceneLayout(canvas, () => { const open = router.visible(); if (open === 'm-inventory') wardrobe.reorient(); else if (open === 'm-step1') homeCamera.reorient(); });
+  const menuSceneLayout = createMenuSceneLayout(canvas, () => {
+    // The router retains its selected panel when the menu container closes for a match (#1887).
+    if (!h.menu.menu.menuOpen()) return;
+    const open = router.visible();
+    if (open === 'm-inventory') wardrobe.reorient(); else if (open === 'm-step1') homeCamera.reorient();
+  });
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const homeCamera = createHomeCamera({ camera: S.camera, blobX: () => HOME_BLOB_X, layout: menuSceneLayout.home, reducedMotion });
   const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view });

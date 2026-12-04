@@ -48,7 +48,7 @@ const isSuspect = (k: string | undefined | null): k is SuspectKind => (SUSPECT_K
 /** One counted closing: its kind, whether it is a ranked result, and the account a suspect result counts against (else null). */
 export interface Ending { kind: EndingKind; rankedResult: boolean; against: string | null }
 
-const accountOf = (t: StoredTicket, seat: 0 | 1): string => (seat === 0 ? t.accountId : t.opponentAccountId!);
+const accountOf = (t: StoredTicket, seat: 0 | 1): string => (seat === 0 ? t.accountId! : t.opponentAccountId!);
 
 /**
  * What `p` closing `t` counts as; null when it counts nothing: a step that closes nothing, a local or unjoined ticket, a closing
@@ -58,7 +58,7 @@ const accountOf = (t: StoredTicket, seat: 0 | 1): string => (seat === 0 ? t.acco
  * column is added.
  */
 export function endingOf(t: StoredTicket, p: TicketPatch): Ending | null {
-  if (!p.status || !p.closing || t.mode !== 'online' || t.opponentAccountId === null || t.opponentAccountId === t.accountId) return null;
+  if (!p.status || !p.closing || t.mode !== 'online' || t.accountId === null || t.opponentAccountId === null || t.opponentAccountId === t.accountId) return null;
   if (p.status === 'void') return isSuspect(p.reason) ? { kind: p.reason, rankedResult: false, against: null } : null;
   if (!p.result) return null;
   const kind = isSuspect(p.result.ending) ? p.result.ending : 'other', winner = p.result.winner;
@@ -155,7 +155,7 @@ export function memoryEndingCounts(): EndingCountStore & EndingCounter {
   const key = (a: string, b: string): string => pairOf(a, b).join(' ');
   return {
     count(t, e) {
-      const a = t.accountId, b = t.opponentAccountId!, k = key(a, b), ids = pairOf(a, b);
+      const a = t.accountId!, b = t.opponentAccountId!, k = key(a, b), ids = pairOf(a, b);
       const pair: PairRow = { ...countedPair(pairs.get(k) ?? NO_PAIR, e, ids), accounts: ids };
       return { pair: structuredClone(pair), commit: () => { for (const s of [a, b]) accounts.set(s, countedFor(accounts.get(s) ?? NO_ENDINGS, e, s)); pairs.set(k, pair); } };
     },

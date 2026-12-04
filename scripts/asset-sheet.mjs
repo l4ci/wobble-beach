@@ -16,7 +16,7 @@ const partId = args[0];
 if (!partId) { console.error('Aufruf: pnpm asset:sheet <teil-id> [--out datei.png]'); process.exit(2); }
 const outFile = resolve(out ?? `tmp/asset-sheets/${partId}.png`);
 
-const server = await createServer({ root, configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false }, optimizeDeps: { noDiscovery: true, entries: [] } });
+const server = await createServer({ root, configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
 let code = 0;
 const browser = await chromium.launch();
 try {

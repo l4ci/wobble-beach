@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
+import { get as httpGet } from 'node:http';
 import { createRequire } from 'node:module';
 import type { ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
@@ -16,7 +17,7 @@ const SocketClient = createRequire(require.resolve('@fastify/websocket'))('ws') 
 let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; vi.useRealTimers(); });
 
-async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number; pingMs?: number; buildIds?: readonly string[] }, addressed = false) {
+async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number; pingMs?: number; buildIds?: readonly string[] }, addressed = false, beforeReady?: (a: FastifyInstance) => void) {
   // The server clock rides in with the signalling options here; buildApp takes it as `now`.
   const { now, ...rooms } = signal ?? {};
   app = await buildApp({
@@ -29,6 +30,7 @@ async function start(limits?: Partial<Limits>, signal?: { now?: () => number; id
   });
   // injectWS has no remote address. Model separate clients at the request boundary.
   if (addressed) app.addHook('onRequest', async req => { Object.defineProperty(req, 'ip', { value: req.headers['x-test-ip'] }); });
+  beforeReady?.(app);
   await app.ready();
   return app;
 }
@@ -61,6 +63,43 @@ async function connectSoon(a: FastifyInstance, ip?: string) {
 const settled = async (p: Promise<unknown>, ms: number) => Promise.race([p.then(() => 'closed'), new Promise(r => setTimeout(() => r('open'), ms))]);
 
 describe('open sockets per address', () => {
+  it('reserves per-address capacity before concurrent upgrades pass later hooks', async () => {
+    const a = await start({ signalSocketsPerIp: 2 }, undefined, false, a => {
+      a.addHook('preValidation', async () => { await new Promise<void>(resolve => setImmediate(resolve)); });
+    });
+    const results = await Promise.allSettled(Array.from({ length: 6 }, () => a.injectWS('/signal')));
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(2);
+    for (const r of results) if (r.status === 'rejected') expect(String(r.reason)).toContain('429');
+  });
+
+  it('returns a reservation when a later hook refuses the upgrade', async () => {
+    let refuse = true;
+    const a = await start({ signalSocketsPerIp: 1 }, undefined, false, a => {
+      a.addHook('preValidation', async (_req, reply) => {
+        if (refuse) { refuse = false; return reply.code(503).send(); }
+      });
+    });
+    await expect(a.injectWS('/signal')).rejects.toThrow('503');
+    await connect(a);
+    await expect(a.injectWS('/signal')).rejects.toThrow('429');
+  });
+
+  it('does not reserve ordinary HTTP and releases malformed handshakes', async () => {
+    const a = await start({ signalSocketsPerIp: 1 });
+    expect((await a.inject({ url: '/signal' })).statusCode).toBe(404);
+    expect((await a.inject({ method: 'HEAD', url: '/signal' })).statusCode).toBe(404);
+    await a.listen({ host: '127.0.0.1', port: process.env.ROTA_PORT_BASE ? Number(process.env.ROTA_PORT_BASE) + 4 : 0 });
+    const address = a.server.address();
+    if (!address || typeof address === 'string') throw new Error('missing test address');
+    const status = await new Promise<number | undefined>((resolve, reject) => {
+      httpGet(`http://127.0.0.1:${address.port}/signal`, { headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'invalid' } }, res => {
+        res.resume(); resolve(res.statusCode);
+      }).on('error', reject);
+    });
+    expect(status).toBe(400);
+    await connectSoon(a);
+  });
+
   it('reserves high-water capacity for addresses holding fewer than two sockets', async () => {
     const a = await start({ signalSocketsTotal: 10, signalSocketsPerIp: 50 }, undefined, true);
     for (let i = 0; i < 8; i++) await connect(a, true, '192.0.2.1');

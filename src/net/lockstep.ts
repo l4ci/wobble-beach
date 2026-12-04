@@ -55,9 +55,9 @@ export interface Lockstep {
 type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
 
 /**
- * Remote frames and checkpoints are kept only for ticks below `remoteNext + REMOTE_TICK_WINDOW`. An honest peer samples at
- * most two prediction limits plus twice the delay past the frames this side has, a few dozen ticks; a tick beyond it is
- * dropped, so a peer cannot grow the maps without bound (a dropped frame comes again with the next `sync`).
+ * Remote frames and checkpoints are kept only for ticks below the latest local sampling tick + `REMOTE_TICK_WINDOW`.
+ * An honest peer samples at most two prediction limits plus twice the delay ahead, a few dozen ticks. Only local
+ * progress advances this window; a dropped frame comes again with the next `sync`.
  */
 export const REMOTE_TICK_WINDOW = 600;
 
@@ -70,8 +70,8 @@ export const MAX_VERIFY_LAG = 600;
 
 /**
  * One `resendFrom` puts at most this many ticks of frames, and of checkpoints, into the outbox, from its start on: the
- * other side keeps nothing past `remoteNext + REMOTE_TICK_WINDOW` anyway, and a peer that asks again cannot make one
- * resend grow with the match (#1862).
+ * other side keeps nothing past its local sampling tick + `REMOTE_TICK_WINDOW` anyway, and a peer that asks again cannot
+ * make one resend grow with the match (#1862).
  */
 export const RESEND_WINDOW = REMOTE_TICK_WINDOW;
 
@@ -83,6 +83,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
   const remote = new Map<number, InputFrame>();
   const remoteTicks: number[] = [];
   let remoteNext = 0;
+  let localTick = 0;
   function upperBound(tick: number): number {
     let lo = 0, hi = remoteTicks.length;
     while (lo < hi) { const mid = (lo + hi) >>> 1; if (remoteTicks[mid]! <= tick) lo = mid + 1; else hi = mid; }
@@ -120,13 +121,14 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
   return {
     pushLocal(tick, frame) {
       if (local.has(tick)) return;
+      localTick = Math.max(localTick, tick);
       const fresh = canonical(frame);
       const actual = lastLocal && equal(lastLocal, fresh) ? lastLocal : (lastLocal = Object.freeze(fresh));
       local.set(tick, actual);
       queue.push({ t: 'input', tick, frame: actual });
     },
     pushRemote(msg) {
-      if ((msg.t === 'input' || msg.t === 'checksum') && msg.tick >= remoteNext + REMOTE_TICK_WINDOW) return;
+      if ((msg.t === 'input' || msg.t === 'checksum') && msg.tick >= localTick + REMOTE_TICK_WINDOW) return;
       if (msg.t === 'input') {
         if (!remote.has(msg.tick)) {
           const fresh = canonical(msg.frame);

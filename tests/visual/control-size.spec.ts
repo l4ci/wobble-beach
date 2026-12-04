@@ -16,7 +16,7 @@ import { expectBooted, waitForBuildBoot } from './wait-for-state';
 test('dismissible notices retain button targets, readable copy and stack gaps @desktop @mobile', async ({ page }, info) => {
   const port = playwrightPorts('visual', process.env, info.config.workers).workerPort(info.parallelIndex);
   const server = await createServer({ cacheDir: join(import.meta.dirname, '__out__', `control-popup-vite-${process.env.ROTA_DB_SUFFIX ?? 'test'}-${info.parallelIndex}`),
-    server: { host: '127.0.0.1', port, strictPort: true, hmr: false }, define: { __WB_DEBUG_HOOK__: 'true' } });
+    server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null }, define: { __WB_DEBUG_HOOK__: 'true' } });
   try {
     await server.listen();
     await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, PRESETS.player);

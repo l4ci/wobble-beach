@@ -7,8 +7,8 @@ export interface LossyOptions {
   seed: number;
   /** Chance that one transmission of a message is lost. */
   loss: number;
-  /** One-way latency in steps (a step is one tick of network time). */
-  latency: number;
+  /** One-way latency in steps; a function reads the current network step at send time. Callers choose a step's duration. */
+  latency: number | ((step: number) => number);
   /** Retransmission timeout in steps. Each further loss of the same message doubles it (backoff). */
   rto: number;
 }
@@ -32,7 +32,7 @@ export function lossyLink({ seed, loss, latency, rto }: LossyOptions): LossyLink
   const end = (from: 0 | 1): Channel => ({
     send(msg) {
       const to = from === 0 ? 1 : 0;
-      let due = now + latency, wait = rto;
+      let due = now + (typeof latency === 'function' ? latency(now) : latency), wait = rto;
       stats.sent++;
       while (rng.next() < loss) { stats.lost++; due += wait; wait *= 2; }
       if (due < lastDue[from]) { stats.delayedBehind++; due = lastDue[from]; }

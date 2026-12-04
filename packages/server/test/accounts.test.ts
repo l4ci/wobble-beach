@@ -202,6 +202,18 @@ describe('223 email login and server role',()=>{
   it('bounds registry cardinality and removes expired buckets',()=>{
     const b=new AuthBudgets(2);expect(b.take([['a',1],['b',1]],0)).toBe(true);expect(b.take([['c',1]],0)).toBe(false);expect(b.size).toBe(2);expect(b.take([['c',1]],60000)).toBe(true);expect(b.size).toBe(1);
   });
+  it.each([0,1])('charges neither registry when registry %i refuses a combined request',blocked=>{
+    const first=new AuthBudgets(1),second=new AuthBudgets(1);
+    const full=blocked===0?first:second,free=blocked===0?second:first;
+    expect(full.take([['full',1]],0)).toBe(true);
+    // Both an exhausted existing key and a new key over capacity leave the other registry untouched.
+    for(const key of ['full','overflow']) {
+      expect(AuthBudgets.takeAll([[first,[[blocked===0?key:'free',1]]],[second,[[blocked===1?key:'free',1]]]],0)).toBe(false);
+      expect(free.size).toBe(0);
+    }
+    expect(free.take([['free',1]],0)).toBe(true);
+    expect(AuthBudgets.takeAll([[first,[['after-expiry',1]]],[second,[['after-expiry',1]]]],60000)).toBe(true);
+  });
   it('stops growing and keeps other clients working once one address is over its limit',()=>{
     const b=new AuthBudgets(100);let ok=0;
     for(let i=0;i<500;i++) if(b.take([['confirm-ip:a',5],['confirm-token:'+i,3]],0)) ok++;
@@ -360,6 +372,82 @@ describe('sign-in code next to the link',()=>{
 });
 
 describe('auth budgets under unauthenticated traffic (#812)',()=>{
+  it('configures address capacity separately and rejects invalid capacities (#1858)',()=>{
+    expect(loadAuthPolicy({}).mailAddressBucketCapacity).toBe(10000);
+    expect(loadAuthPolicy({AUTH_BUCKET_CAPACITY:'7',AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:'6'})).toMatchObject({bucketCapacity:7,mailAddressBucketCapacity:6});
+    expect(loadAuthPolicy({AUTH_BUCKET_CAPACITY:'7'}).mailAddressBucketCapacity).toBe(10000);
+    expect(loadAuthPolicy({AUTH_BUCKET_CAPACITY:'7',AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:''}).mailAddressBucketCapacity).toBe(10000);
+    for(const value of ['0','-1','1.5','1000001','NaN'])expect(()=>loadAuthPolicy({AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:value})).toThrow(/AUTH_MAIL_ADDRESS_BUCKET_CAPACITY/);
+  });
+  it('does not charge IP or global mail budgets when an existing address counter refuses mail (#1858)',async()=>{
+    const f=await fixture({AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:'3',AUTH_REQUESTS_PER_ADDRESS:'1',AUTH_REQUESTS_PER_IP:'2',AUTH_MAIL_NEW_GLOBAL_PER_HOUR:'2'});
+    try {
+      const to=(email:string)=>f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email}});
+      expect((await to('player@example.com')).statusCode).toBe(202);
+      for(let i=0;i<5;i++)expect((await to('player@example.com')).statusCode).toBe(429);
+      // The remaining IP request and global mail slot can send to an untracked address.
+      expect((await to('overflow@example.com')).statusCode).toBe(202);
+      expect(f.mails).toHaveLength(2);
+      expect((await to('another@example.com')).statusCode).toBe(429);
+    } finally {await f.app.close();}
+  });
+  it('keeps new-client login, confirm and session budgets usable when the address registry is full (#1858)',async()=>{
+    const f=await fixture({AUTH_BUCKET_CAPACITY:'30',AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:'6',AUTH_REQUESTS_PER_IP:'100'});
+    try {
+      const signedIn=await f.login();
+      const to=(email:string,remoteAddress='10.0.0.1')=>f.app.inject({method:'POST',url:'/account/login',headers:{origin},remoteAddress,payload:{email}});
+      expect((await to('invented-0@example.com')).statusCode).toBe(202);
+      // Both addresses occupy three buckets; this address has never requested mail.
+      const real=await to('first-login@example.com','10.0.0.2');
+      expect(real.statusCode).toBe(202);
+      expect(f.mails.map(m=>m.email)).toEqual(['player@example.com','invented-0@example.com','first-login@example.com']);
+      expect((await f.app.inject({url:'/account',headers:{cookie:signedIn.cookie},remoteAddress:'10.0.0.3'})).statusCode).toBe(200);
+      const confirmed=await f.app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:String(real.headers['set-cookie']).split(';')[0]!},remoteAddress:'10.0.0.4',payload:{token:f.mails.at(-1)!.token}});
+      expect(confirmed.statusCode).toBe(200);
+      expect((await f.app.inject({url:'/account',headers:{cookie:String(confirmed.headers['set-cookie']).split(';')[0]!},remoteAddress:'10.0.0.5'})).statusCode).toBe(200);
+    } finally {await f.app.close();}
+  });
+  it('bounds address storage without evicting live counters at capacity (#1858)',()=>{
+    const b=new AuthBudgets(3,'skip-new');
+    expect(b.take([['minute',2],['hour',2,3600000],['day',2,86400000]],0)).toBe(true);
+    for(let i=0;i<500;i++)expect(b.take([[`invented-${i}`,1]],0)).toBe(true);
+    expect(b.size).toBe(3);
+    expect(b.take([['minute',2],['hour',2,3600000],['day',2,86400000]],0)).toBe(true);
+    expect(b.take([['minute',2]],0)).toBe(false);
+    expect(b.take([['hour',2,3600000]],0)).toBe(false);
+    expect(b.take([['day',2,86400000]],0)).toBe(false);
+  });
+  it('keeps an address usable after its minute bucket expires and another address takes the space (#1858)',async()=>{
+    const f=await fixture({AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:'3',AUTH_REQUESTS_PER_ADDRESS:'1',AUTH_MAIL_PER_ADDRESS_PER_HOUR:'2'});
+    try {
+      expect((await f.request()).statusCode).toBe(202);
+      f.advance(61000);
+      // Only the player's hour/day counters remain; the invented address fills the free slot.
+      expect((await f.request(undefined,'invented@example.com')).statusCode).toBe(202);
+      expect((await f.request()).statusCode).toBe(202);
+      expect(f.mails.map(m=>m.email)).toEqual(['player@example.com','invented@example.com','player@example.com']);
+      // The retained hour counter still refuses mail, even without a new minute counter.
+      expect((await f.request()).statusCode).toBe(429);
+      expect(f.mails).toHaveLength(3);
+    } finally {await f.app.close();}
+  });
+  it.each([
+    ['AUTH_REQUESTS_PER_IP',429],
+    ['AUTH_MAIL_PER_IP_PER_HOUR',429],
+    ['AUTH_MAIL_PER_IP_PER_DAY',429],
+    ['AUTH_MAIL_NEW_GLOBAL_PER_HOUR',202],
+    ['AUTH_MAIL_NEW_GLOBAL_PER_DAY',202],
+  ] as const)('still enforces %s when new address counters do not fit (#1858)',async(setting,status)=>{
+    const f=await fixture({AUTH_MAIL_ADDRESS_BUCKET_CAPACITY:'3',[setting]:'2'});
+    try {
+      const to=(email:string)=>f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email}});
+      expect((await to('invented@example.com')).statusCode).toBe(202);
+      expect((await to('first-login@example.com')).statusCode).toBe(202);
+      expect(f.mails.map(m=>m.email)).toEqual(['invented@example.com','first-login@example.com']);
+      expect((await to('another@example.com')).statusCode).toBe(status);
+      expect(f.mails).toHaveLength(2);
+    } finally {await f.app.close();}
+  });
   it('does not create per-session or per-token buckets for made-up cookies and tokens',async()=>{
     const f=await fixture({AUTH_BUCKET_CAPACITY:'30',AUTH_SESSION_PER_IP:'1000',AUTH_CONFIRM_PER_IP:'1000'});const s=await f.login();
     for(let i=0;i<20;i++){

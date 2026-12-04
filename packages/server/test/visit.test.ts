@@ -63,13 +63,13 @@ describe('948 POST /visit', () => {
     const { visits } = await stored();
     expect(visits).toHaveLength(1); expect(visits[0]).toMatchObject({ landingPath: '/play', startedAt: T0, lastSeenAt: T0 + 5 });
   });
-  it('a heartbeat for a visit from before a restart updates only the existing row', async () => {
+  it('ignores heartbeats for visits unknown to the process after a restart', async () => {
     const store = memoryVisitStore();
     await store.persist({ visits: [{ id: A, startedAt: T0 - HOUR, referrerHost: null, landingPath: '/' }], seen: [], events: [] });
     const { post, stored } = await make({ store });
     await post({ visit: A }); await post({ visit: B });
     const { visits } = await stored();
-    expect(visits.map(v => [v.id, v.lastSeenAt])).toEqual([[A, T0]]);
+    expect(visits.map(v => [v.id, v.lastSeenAt])).toEqual([[A, T0 - HOUR]]);
   });
 
   describe('events', () => {

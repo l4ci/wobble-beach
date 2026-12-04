@@ -17,11 +17,13 @@ for (const where of ['home', 'match', 'result']) {
     await expect(page.getByRole('tooltip')).toBeVisible();
     await page.evaluate(() => window.__offlineIndicatorFixture!('live'));
     await expect(page.getByRole('tooltip')).toBeHidden();
-    for (const [mode, reach, visible] of [
-      ['live', 'ok', false], ['live', 'offline', true], ['live', 'ok', false],
-      ['live', 'unreachable', true], ['offline', 'ok', true], ['local', 'offline', false],
+    // pending: the first economy read has not answered and no request failed: the server is not known to be unreachable (#1908).
+    for (const [mode, reach, visible, pending] of [
+      ['live', 'ok', false, false], ['live', 'offline', true, false], ['live', 'ok', false, false],
+      ['live', 'unreachable', true, false], ['offline', 'ok', true, false], ['local', 'offline', false, false],
+      ['offline', 'ok', false, true], ['offline', 'offline', true, true],
     ] as const) {
-      await page.evaluate(([m, r]) => window.__offlineIndicatorFixture!(m, r), [mode, reach] as const);
+      await page.evaluate(([m, r, p]) => window.__offlineIndicatorFixture!(m, r, true, p), [mode, reach, pending] as const);
       if (visible) await expect(badge).toBeVisible(); else await expect(badge).toBeHidden();
     }
     await page.evaluate(() => window.__offlineIndicatorFixture!('offline', 'offline', false));
@@ -30,7 +32,7 @@ for (const where of ['home', 'match', 'result']) {
 }
 
 test('offline indicator: every declared state is executable', async ({ page }) => {
-  for (const state of ['offline', 'live', 'browser-offline', 'unreachable', 'local-only', 'no-profile', 'explanation']) {
+  for (const state of ['offline', 'live', 'browser-offline', 'unreachable', 'local-only', 'no-profile', 'pending', 'explanation']) {
     await openVerifiedFrame(page, 'offline-home', state);
   }
 });

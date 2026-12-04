@@ -7,8 +7,9 @@ import { serviceModel } from '../net-fixture';
 import { mountAppControls } from '../../../src/ui/components/app-controls';
 
 type Mode = 'local' | 'live' | 'offline';
-let change: (mode: Mode, reach?: OnlineReach, profile?: boolean) => void;
-const act = (mode: Mode, reach: OnlineReach = 'ok', profile = true) => () => change(mode, reach, profile);
+/** `pending`: the first economy read of the signed-in account has not answered yet, with no network error (`offline` mode, `offline()` false). */
+let change: (mode: Mode, reach?: OnlineReach, profile?: boolean, pending?: boolean) => void;
+const act = (mode: Mode, reach: OnlineReach = 'ok', profile = true, pending = false) => () => change(mode, reach, profile, pending);
 
 export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where => ({
   ...decl(`offline-${where}`), title: `Offline indicator · ${where}`, group: 'Screens',
@@ -23,14 +24,15 @@ export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where
     { state: 'unreachable', selector: '#offline-indicator:not([hidden])', act: act('live', 'unreachable') },
     { state: 'local-only', selector: '#offline-indicator[hidden]', act: act('local', 'offline') },
     { state: 'no-profile', selector: '#offline-indicator[hidden]', act: act('offline', 'offline', false) },
+    { state: 'pending', selector: '#offline-indicator[hidden]', act: act('offline', 'ok', true, true) },
     { state: 'explanation', selector: '#app-controls .helppanel:not([hidden])', act: () => {
       change('offline'); document.getElementById('offline-indicator')!.click();
     } },
   ],
   async mount(fixture) {
     const svc = await serviceModel(fixture, { profile: true, sessionMode: 'bot', matchPhase: where === 'home' ? 'menu' : where === 'result' ? 'over' : 'play' });
-    let mode: Mode = 'offline';
-    svc.ctx.economy = { shown: () => null, mode: () => mode };
+    let mode: Mode = 'offline', waiting = false;
+    svc.ctx.economy = { shown: () => null, mode: () => mode, offline: () => mode === 'offline' && !waiting };
     let toolbar: ReturnType<typeof mountAppControls>;
     if (where === 'home') {
       const { mountMainMenu } = await import('../../../src/ui/screens/main-menu');
@@ -51,8 +53,8 @@ export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where
       }
     }
     const profile = svc.ctx.session.profile;
-    change = (next, reach = 'ok', hasProfile = true) => {
-      mode = next; svc.online.reach = reach; svc.ctx.session.profile = hasProfile ? profile : null;
+    change = (next, reach = 'ok', hasProfile = true, pending = false) => {
+      mode = next; waiting = pending; svc.online.reach = reach; svc.ctx.session.profile = hasProfile ? profile : null;
       toolbar.update({ visible: true });
     };
     window.__offlineIndicatorFixture = change;
