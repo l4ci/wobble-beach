@@ -210,6 +210,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
         const account=saved(proof.accountId);
         const revision=account?.revision??0;
         assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
+        if(memberships.has(device)&&selection.choice==='local')throw new AccountSaveError('invalid-choice');
         const picked=selection.choice==='local'?selection.local:account?.collection;
         if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
         const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};

@@ -36,7 +36,7 @@ export type Invitation = { name: string | null; gold: number } | 'not-a-guest' |
 /** `stored`: the device now holds the code; `kept`: it holds another unexpired one; `not-a-guest`: it is linked to an account. */
 export type PendingResult = 'stored' | 'kept' | 'not-a-guest' | 'unknown-code' | 'unknown-device';
 
-/** One referral as the inviter sees it; `name` is the invitee's board-entry name, null when there is none or it was deleted. */
+/** One referral as the inviter sees it; `name` is null without a visible entry or while account deletion is pending. */
 export interface ReferralView { name: string | null; invitedAt: number; games: number; needed: number; paid: boolean; seen: boolean }
 
 /** A stored referral: `inviteeAccountId` is null once the invitee's account was deleted. */
@@ -115,6 +115,10 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
   const records: ReferralRecord[] = [];
   let serial = 0;
   const live = (p: { at: number } | undefined, at: number): boolean => p !== undefined && codeUnexpired(p.at, at, config.ttlDays);
+  const visibleName = (accountId: string | null): string | null => {
+    const entry = accountId === null || wiring.fenced(accountId) ? null : wiring.boardEntryOf(accountId);
+    return entry && !entry.hidden ? entry.name : null;
+  };
   /** Books one side's reward once: the posting step lets a repeated request id book nothing, as the unique `(account_id, request_id)` does. */
   const credit = (r: ReferralRecord, accountId: string, profileId: string, at: number): void => {
     wiring.post(accountId, profileId, (entries, balance) => postEntries(undefined, entries, balance, [
@@ -153,8 +157,7 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
         if (state === 'guest' && live(pending.get(deviceId), at)) return 'kept';
       }
       // The leaderboard's rule: no name for a hidden entry or an account whose deletion is pending.
-      const entry = wiring.fenced(owner) ? null : wiring.boardEntryOf(owner);
-      return { name: entry && !entry.hidden ? entry.name : null, gold: config.gold };
+      return { name: visibleName(owner), gold: config.gold };
     },
     async setPending(deviceId, code, at) {
       const state = wiring.deviceState(deviceId);
@@ -168,7 +171,7 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
     async payoutIfDue(invitee, at) { return payoutNow(invitee, at); },
     async list(inviter) {
       return records.filter(r => r.inviterAccountId === inviter).map(r => ({
-        name: r.inviteeAccountId === null ? null : wiring.boardEntryOf(r.inviteeAccountId)?.name ?? null,
+        name: visibleName(r.inviteeAccountId),
         invitedAt: r.boundAt,
         games: r.paidAt !== null ? config.games : r.inviteeAccountId === null ? 0 : Math.min(config.games, gamesOf(countedMatches(wiring.entriesOf(r.inviteeAccountId), r.boundAt))),
         needed: config.games, paid: r.paidAt !== null, seen: r.seenAt !== null,

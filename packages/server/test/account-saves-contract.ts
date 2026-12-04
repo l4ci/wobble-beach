@@ -21,6 +21,12 @@ export async function accountHarness(store:DocStore,auth:AuthStore) {
 }
 export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>>):void {
  contractSuite(`223 ${name} atomic account save contract`,()=>{
+  it('1865 refuses local selection from a linked device and leaves the saved collection intact',async()=>{
+   const {store,proof,device}=await make();
+   await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
+   await expect(store.accounts.select(proof,device,{local:collection(2),accountRevision:1,deviceRevision:0,choice:'local'},limits)).rejects.toMatchObject({code:'invalid-choice'});
+   expect((await store.accounts.read(proof,device)).account).toEqual({collection:collection(1),revision:1});
+  });
   it('936 select keeps the chosen save, links the device and deletes its guest docs; nothing else is kept',async()=>{
    const {store,proof,device}=await make();await store.upsert(device,[{...collection(1)[0]!,updatedAt:50}]);
    expect(await store.accounts.read(proof,device)).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});

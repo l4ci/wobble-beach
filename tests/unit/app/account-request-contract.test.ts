@@ -822,7 +822,7 @@ describe('requests of today (#1505)', () => {
           "url": "https://api.test/v4/account/saves",
         },
         {
-          "body": "{"local":[],"accountRevision":1,"deviceRevision":0,"choice":"local"}",
+          "body": "{"collection":[],"revision":1}",
           "cache": "no-store",
           "credentials": "same-origin",
           "headers": [
@@ -839,9 +839,9 @@ describe('requests of today (#1505)', () => {
               "csrf-1",
             ],
           ],
-          "method": "POST",
+          "method": "PUT",
           "signal": true,
-          "url": "https://api.test/v4/account/saves/select",
+          "url": "https://api.test/v4/account/saves",
         },
       ]
     `);
