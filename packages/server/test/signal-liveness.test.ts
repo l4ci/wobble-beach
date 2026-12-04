@@ -124,6 +124,39 @@ describe('open sockets per address', () => {
     await expect(connect(a, true, '192.0.2.1')).rejects.toThrow('429');
   });
 
+  it('shares pressure capacity across IPv6 /64s in one /56', async () => {
+    const a = await start({ signalSocketsTotal: 20, signalSocketsPerIp: 50 }, undefined, true);
+    for (let i = 0; i < 16; i++) await connect(a, true, '192.0.2.1');
+    await connect(a, true, '2001:db8:1:1200::1');
+    await connect(a, true, '2001:db8:1:12fe::1');
+    await expect(connect(a, true, '2001:DB8:1:12FF::2')).rejects.toThrow('429');
+    await connect(a, true, '2001:db8:1:1300::1');
+    await connect(a, true, '2001:db8:1:1301::1');
+  });
+
+  it('reserves and releases IPv6 /56 slots across concurrent upgrades', async () => {
+    let refuse = true;
+    const a = await start({ signalSocketsPerIp: 2 }, undefined, true, a => {
+      a.addHook('preValidation', async (req, reply) => {
+        await new Promise<void>(resolve => setImmediate(resolve));
+        if (req.headers['x-test-ip'] === '2001:db8:1:1200::1' && refuse) {
+          refuse = false; return reply.code(503).send();
+        }
+      });
+    });
+    await expect(connect(a, true, '2001:db8:1:1200::1')).rejects.toThrow('503');
+    const results = await Promise.allSettled(Array.from({ length: 6 }, (_, i) => connect(a, true, `2001:db8:1:${(0x1200 + i).toString(16)}::1`)));
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(2);
+    for (const result of results) if (result.status === 'rejected') expect(String(result.reason)).toContain('429');
+    const first = results.find(r => r.status === 'fulfilled');
+    if (!first || first.status !== 'fulfilled') throw new Error('missing admitted socket');
+    first.value.ws.terminate();
+    await first.value.closed;
+    await connectSoon(a, '2001:DB8:1:12FF::2');
+    await expect(connect(a, true, '2001:db8:1:1208::3')).rejects.toThrow('429');
+    await connect(a, true, '2001:db8:1:1300::1');
+  });
+
   it('keeps a lower per-address cap under pressure', async () => {
     const a = await start({ signalSocketsTotal: 10, signalSocketsPerIp: 1 }, undefined, true);
     for (let i = 1; i <= 8; i++) await connect(a, true, `192.0.2.${i}`);
@@ -229,6 +262,41 @@ describe('liveness of /signal sockets', () => {
       expect(await c.next()).toEqual({ t: 'error', code: 'expired' });
       expect(await c.closed).toBe(1000);
     }
+  });
+
+  it.each(['running', 'relayed'] as const)('bounds quiet %s pairs across all 256 /64s of one /56 by socket count', async phase => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let now = 0;
+    const a = await start({}, { now: () => now, idleMs: 1000, pingMs: 3_600_000 }, true);
+    const held: Awaited<ReturnType<typeof connect>>[] = [];
+    for (let i = 0; i < 256; i++) {
+      const ip = `2001:db8:1:${(0x1200 + i).toString(16)}::1`;
+      let host: Awaited<ReturnType<typeof connect>>;
+      try { host = await connect(a, true, ip); }
+      catch (error) { expect(String(error)).toContain('429'); continue; }
+      const guest = await connect(a, true, ip);
+      host.send({ t: 'create' });
+      const { code } = (await host.next()) as { code: string };
+      guest.send({ t: 'join', code });
+      await guest.next(); await host.next();
+      if (phase === 'running') {
+        host.send({ t: 'match', running: true });
+        host.send({ t: 'event-info' });
+        await host.next();
+      } else {
+        host.send({ t: 'signal', data: { kind: 'offer', sdp: 'setup' } });
+        expect(await guest.next()).toMatchObject({ t: 'signal' });
+      }
+      held.push(host, guest);
+    }
+    now = 10 * 60_000;
+    await vi.advanceTimersByTimeAsync(10_000);
+    const states = await Promise.all(held.map(c => settled(c.closed, 10)));
+    expect({ admitted: held.length, retained: states.filter(s => s === 'open').length }).toEqual({ admitted: 50, retained: 50 });
+    // The adjacent /56 has independent headroom; retained RTC peers still relay.
+    await connect(a, true, '2001:db8:1:1300::1');
+    held[0]!.send({ t: 'signal', data: { kind: 'offer', sdp: 'still linked' } });
+    expect(await held[1]!.next()).toMatchObject({ t: 'signal', data: { sdp: 'still linked' } });
   });
 
   it('terminates a socket that stops answering pings, and tells the partner', async () => {

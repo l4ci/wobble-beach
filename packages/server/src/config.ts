@@ -40,7 +40,7 @@ export interface Limits {
   maxSharedBytes: number;
   /** Bytes of shared replays one client address may upload per 24 hours (429 above). */
   shareBytesPerDayPerIp: number;
-  /** Open /signal sockets one client address may hold at once; a lower cap applies under global pressure. */
+  /** Open /signal sockets one IPv4 address or IPv6 /56 may hold at once; a lower cap applies under global pressure. */
   signalSocketsPerIp: number;
   /** Open /signal sockets in total (the next upgrade gets 429 until one closes). */
   signalSocketsTotal: number;
