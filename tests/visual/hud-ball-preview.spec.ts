@@ -78,6 +78,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
     for (const safeTop of [0, 30]) for (const position of ['left', 'center', 'right'] as const) {
       const result = await page.evaluate(({ position, safeTop }) => {
         document.documentElement.style.setProperty('--safe-area-top', safeTop + 'px');
+        dispatchEvent(new Event('resize')); // the HUD caches the safe area until a viewport event, as rotation brings (#1873)
         const api = window.__wbDebug!, S = api.core!.host.S, v = api.sceneView();
         S.match.phase = 'play'; S.match.ball.y = v.y0 - S.ballR - 100;
         S.match.ball.x = position === 'left' ? v.x0 : position === 'right' ? v.x1 : 400;
@@ -108,7 +109,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
           { x: control.x + control.width / 2, y: control.y + control.height / 2 })).toBe(id);
       }
     }
-    await page.evaluate(() => document.documentElement.style.removeProperty('--safe-area-top'));
+    await page.evaluate(() => { document.documentElement.style.removeProperty('--safe-area-top'); dispatchEvent(new Event('resize')); });
     let cropHeight = 0;
     for (const state of ['above', 'in-view'] as const) {
       const view = await page.evaluate(state => {
