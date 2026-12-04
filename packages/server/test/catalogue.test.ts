@@ -20,7 +20,7 @@ describe('server sale catalogue', () => {
       expect(catalogueItem(id)?.price).toBe(cosmeticById(id)?.price);
       expect(quote(id, 12)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
     }
-    expect(quoteSet('gingerbread', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ids, seasons: ['christmas'] });
+    expect(quoteSet('gingerbread', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: [...ids, 'color:Lebkuchen'], seasons: ['christmas'] });
     for (const [at, onSale] of [[Date.UTC(2026, 11, 11, 12), false], [Date.UTC(2026, 11, 13, 12), true],
       [Date.UTC(2026, 11, 26, 0), true], [Date.UTC(2026, 11, 28, 12), false]] as const) {
       expect(seasonsAt(at).includes('christmas')).toBe(onSale);
@@ -152,4 +152,27 @@ it('quotes and books the Snowman colour and ball, and refuses the old catalogue 
   expect(entries.reduce((sum, e) => sum - e.gold, 0)).toBe(216);
   expect(setPurchaseOf(entries)).toEqual(result.purchase);
   expect(decideSet({ ...input, at: Date.UTC(2026, 6, 10) }, state)).toEqual({ kind: 'out-of-season' });
+});
+
+// #1944: the approved sets with a matching colour or ball. The server quotes them with the same parts and price as the client
+// set card (nothing owned), books each colour and ball to its set, and refuses a quote from catalogue 14, before the change.
+it('quotes the sets with a matching colour or ball at the client price and refuses the catalogue before them', () => {
+  const approved: Readonly<Record<string, { add: readonly string[]; price: number; seasons: readonly string[] }>> = {
+    hawaii: { add: ['ball:coconut'], price: 416, seasons: [] },
+    leprechaun: { add: ['color:Kleeblatt'], price: 640, seasons: ['stPatrick'] },
+    easterbunny: { add: ['color:Ostereier', 'ball:easteregg'], price: 744, seasons: ['easter'] },
+    halloweenghost: { add: ['ball:pumpkin'], price: 384, seasons: ['halloween'] },
+    gingerbread: { add: ['color:Lebkuchen'], price: 512, seasons: ['christmas'] },
+    sandcastle: { add: ['color:Sand', 'ball:beach'], price: 272, seasons: [] },
+    frog: { add: ['color:Frosch'], price: 480, seasons: [] },
+    giraffe: { add: ['color:Giraffe'], price: 424, seasons: [] },
+  };
+  for (const [id, { add, price, seasons }] of Object.entries(approved)) {
+    const set = COSMETIC_SETS.find(s => s.id === id)!;
+    expect(set.items.slice(-add.length), id).toEqual(add);
+    expect(quoteSet(id, [], CATALOGUE_VERSION), id).toEqual({ kind: 'ok', price, missing: [...set.items], seasons });
+    expect(setOffer([], set, SEASON_IDS).price, id).toBe(price);
+    expect(quoteSet(id, [], 14), id).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+    add.forEach(part => expect(setOfItem(part), part).toBe(id));
+  }
 });

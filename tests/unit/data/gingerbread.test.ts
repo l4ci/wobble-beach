@@ -27,7 +27,8 @@ it('offers four Gingerbread items and one Holidays set only during Christmas (#1
   });
   expect(ids.map(id => itemById(id)?.slot)).toEqual(['body', 'mouth', 'eyes', 'head-top']);
   expect(ids.map(id => itemById(id)?.season)).toEqual(Array(4).fill('christmas'));
-  expect(cosmeticSetById('gingerbread')).toEqual({ id: 'gingerbread', category: 'holidays', items: ids });
+  // #1944: the set also brings the Christmas Lebkuchen colour, after the four items.
+  expect(cosmeticSetById('gingerbread')).toEqual({ id: 'gingerbread', category: 'holidays', items: [...ids, 'color:Lebkuchen'] });
   const set = cosmeticSetById('gingerbread')!;
   for (const [m, d, offered] of [[12, 12, false], [12, 13, true], [12, 26, true], [12, 27, false], [1, 15, false]] as const) {
     const seasons = activeSeasons(2026, m, d);

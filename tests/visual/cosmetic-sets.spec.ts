@@ -28,11 +28,11 @@ async function boot(page: Page, at: Date, opts: { gold: number; purist?: boolean
 /** What the game saved (the identity list and the stats document), else the seeded profile it has not rewritten yet. */
 const stored = (page: Page) => page.evaluate(() => {
   const saved = localStorage.getItem('bv.identities');
-  const p = JSON.parse(saved ?? localStorage.getItem('bv.profiles')!)[0] as { id: string; inventory: string[]; skin: { parts: string[] }; stats?: { gold: number } };
+  const p = JSON.parse(saved ?? localStorage.getItem('bv.profiles')!)[0] as { id: string; inventory: string[]; skin: { parts: string[] }; color: string; stats?: { gold: number } };
   const gold = saved ? (JSON.parse(localStorage.getItem(`bv.stats.${p.id}`)!) as { gold: number }).gold : p.stats!.gold;
-  return { inventory: p.inventory, skin: p.skin, gold };
+  return { inventory: p.inventory, skin: p.skin, color: p.color, gold };
 });
-const storedProfile = async (page: Page) => { const { inventory, skin } = await stored(page); return { inventory, skin }; };
+const storedProfile = async (page: Page) => { const { inventory, skin, color } = await stored(page); return { inventory, skin, color }; };
 const storedGold = async (page: Page) => (await stored(page)).gold;
 
 test('1282 buy Santa as a set, keep it after reload and wear it @desktop', async ({ page }) => {
@@ -101,6 +101,9 @@ test('1856 buy and wear the Gingerbread Christmas set in the built game @desktop
   await page.locator('#m-inv1').click();
   await page.locator('#inv-cats [data-chip="sets"]').click();
   await page.locator('#inv-grid [data-wear-set="gingerbread"]').click();
-  await expect.poll(async () => (await storedProfile(page)).skin.parts).toEqual(expect.arrayContaining([...set.items, 'sunglasses']));
+  // #1944: the set's Lebkuchen colour is worn as the wobble colour, the four items as parts.
+  const parts = set.items.filter(id => !id.startsWith('color:'));
+  await expect.poll(async () => (await storedProfile(page)).skin.parts).toEqual(expect.arrayContaining([...parts, 'sunglasses']));
+  expect((await storedProfile(page)).color).toBe('Lebkuchen');
   await page.screenshot({ path: test.info().outputPath('gingerbread-worn.png') });
 });

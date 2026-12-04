@@ -38,7 +38,7 @@ export type CosmeticRecord = PartRecord | VariantRecord | BallRecord | ColorReco
  * price, season or sale status (a new or changed record below), and to a cosmetic set's parts or the set discount (#1433);
  * `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
  */
-export const CATALOGUE_VERSION = 14;
+export const CATALOGUE_VERSION = 15;
 
 /** Hair colours shared by hairstyles and moustaches; the tints are `HAIR_TINTS` in `colors.ts`. */
 const HAIR = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
