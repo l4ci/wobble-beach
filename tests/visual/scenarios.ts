@@ -1363,6 +1363,11 @@ export const SCENARIOS: Scenario[] = [
       await click(page, '#shop-cats [data-chip="sets"]');
       await tick(page, 2);
     } },
+    { name: `wardrobe-snowman-${viewport}`, preset: 'playerSnowman', viewport, compare: 'ref' as const, run: async (page: Page) => {
+      await click(page, '#m-inv1');
+      await click(page, '#inv-cats [data-chip="sets"]');
+      await settleMenuScene(page);
+    } },
     { name: `inventory-sets-${viewport}`, preset: 'playerInventory', viewport, compare: 'ref' as const, run: async (page: Page) => {
       await click(page, '#m-inv1');
       await click(page, '#inv-cats [data-chip="sets"]');

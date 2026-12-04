@@ -1,18 +1,33 @@
 import { expect, it } from 'vitest';
 import { COSMETIC_SETS, SET_CATEGORIES, completeSets, cosmeticSetById, type CosmeticSet } from '../../../src/data/cosmetic-sets';
-import { itemById } from '../../../src/data/items';
+import { cosmeticById, itemById } from '../../../src/data/items';
 import { priceOf } from '../../../src/data/rarity';
 
-it('every set part is a catalog item, no level reward, and no two parts share a slot', () => {
-  for (const set of COSMETIC_SETS) {
-    const items = set.items.map(id => itemById(id));
-    expect(items.every(Boolean), `${set.id}: every part exists`).toBe(true);
-    expect(items.filter(i => i?.level !== undefined), `${set.id}: no level reward`).toEqual([]);
-    const slots = items.map(i => i!.slot);
-    expect(new Set(slots).size, `${set.id}: one part per slot (${slots.join(', ')})`).toBe(slots.length);
-    expect(set.items.length, `${set.id}: a set has at least two parts`).toBeGreaterThanOrEqual(2);
-  }
-  expect(new Set(COSMETIC_SETS.map(s => s.id)).size).toBe(COSMETIC_SETS.length);
+/** Catalogue invariants also cover colours and balls, which have no wearable slot. */
+function validSets(sets: readonly CosmeticSet[]): boolean {
+  const ids = sets.flatMap(s => s.items);
+  const partKeys = ids.map(id => itemById(id)?.part ?? id);
+  return new Set(sets.map(s => s.id)).size === sets.length && new Set(partKeys).size === partKeys.length && sets.every(set => {
+    const items = set.items.map(cosmeticById);
+    const slots = items.map(i => i && ('slot' in i ? i.slot : i.kind));
+    const seasons = items.map(i => i?.season).filter(Boolean);
+    return items.every(i => i && i.price > 0 && !('level' in i && i.level !== undefined)) &&
+      new Set(slots).size === slots.length && set.items.length >= 2 && new Set(seasons).size <= 1;
+  });
+}
+
+it('every set has sold parts, one per slot or kind, from one season and in one set only', () => {
+  expect(validSets(COSMETIC_SETS)).toBe(true);
+});
+
+it('rejects duplicate colours, balls, slots, free parts, level rewards, short sets and shared ids', () => {
+  const set = (items: string[]): CosmeticSet => ({ id: 'test', category: 'style', items });
+  for (const items of [
+    ['color:Schneemann', 'color:Raureif'], ['ball:snowball', 'ball:beach'], ['cap', 'santahat'],
+    ['color:Blau', 'santahat'], ['ball:logo', 'santahat'], ['cap:gold', 'santahat'], ['santahat'],
+    ['nosuchpart', 'santahat'], ['santahat', 'mummybody'],
+  ]) expect(validSets([set(items)]), items.join(', ')).toBe(false);
+  expect(validSets([set(['color:Schneemann', 'ball:snowball']), { ...set(['color:Schneemann', 'scarf']), id: 'other' }])).toBe(false);
 });
 
 it('ships Santa and Elf from the winter items', () => {
@@ -61,7 +76,7 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   leprechaun: ['leprechaunhat', 'leprechaunsuit'],
   easterbunny: ['bunnyears', 'bunnynose', 'eastereggcostume'],
   halloweenghost: ['witchhat', 'ghostsheet'],
-  snowman: ['carrotnose', 'charcoaleyes', 'bobblebeanie'],
+  snowman: ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball'],
   gingerbread: ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'],
   ski: ['earmuffs', 'skigoggles', 'skisuit'],
   penguin: ['penguincostume', 'scarf'],
@@ -87,12 +102,12 @@ it('ships the confirmed sets of #1686 and #1742, then the beach sets Shark (#172
 });
 
 it('an item, in any colour, belongs to one set only (ruling 1)', () => {
-  const parts = COSMETIC_SETS.flatMap(s => s.items.map(id => itemById(id)!.part));
+  const parts = COSMETIC_SETS.flatMap(s => s.items.map(id => itemById(id)?.part ?? id));
   expect(parts.filter((p, i) => parts.indexOf(p) !== i)).toEqual([]);
 });
 
 it('a set holds seasonal parts of one season only, so a set is permanent or of one season (rulings 3 and 4)', () => {
-  const seasonOf = (set: { items: readonly string[] }) => [...new Set(set.items.map(id => itemById(id)!.season).filter(Boolean))];
+  const seasonOf = (set: { items: readonly string[] }) => [...new Set(set.items.map(id => cosmeticById(id)!.season).filter(Boolean))];
   for (const set of COSMETIC_SETS) expect(seasonOf(set).length, set.id).toBeLessThanOrEqual(1);
   const seasonal = Object.fromEntries(COSMETIC_SETS.filter(s => seasonOf(s).length).map(s => [s.id, seasonOf(s)[0]]));
   expect(seasonal).toEqual({ santa: 'winter', elf: 'winter', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', gingerbread: 'christmas', ski: 'winter', penguin: 'winter',

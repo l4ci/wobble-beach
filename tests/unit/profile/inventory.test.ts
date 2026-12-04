@@ -158,7 +158,7 @@ describe('level items', () => {
 describe('equipSet (#1282)', () => {
   const worn = { id: 'bumps', parts: ['cap', 'sunglasses', 'lei', 'tutu'] };
   it('equips the owned parts of a set, replaces the worn head-top and leaves the other slots alone', () => {
-    const skin = equipSet(p(worn, ['bumps', 'cap', 'santahat', 'santabeard']), 'santa');
+    const skin = equipSet(p(worn, ['bumps', 'cap', 'santahat', 'santabeard']), 'santa').skin;
     expect(equippedIn(skin, 'head-top')).toBe('santahat');
     expect(equippedIn(skin, 'mouth')).toBe('santabeard');
     expect(equippedIn(skin, 'eye-line')).toBe('sunglasses');
@@ -167,23 +167,34 @@ describe('equipSet (#1282)', () => {
     expect(skin.parts).not.toContain('santaoutfit');
   });
   it('keeps worn hair on the default head when the set brings a head-top', () => {
-    const skin = equipSet(p({ id: 'bumps', parts: ['curls'] }, ['bumps', 'curls', 'elfhat', 'elfoutfit']), 'elf');
+    const skin = equipSet(p({ id: 'bumps', parts: ['curls'] }, ['bumps', 'curls', 'elfhat', 'elfoutfit']), 'elf').skin;
     expect(skin).toEqual({ id: 'bumps', parts: ['curls', 'elfhat', 'elfoutfit'] });
   });
   it('returns the skin unchanged when no part is owned, and never mutates the profile', () => {
     const profile = p({ id: 'bumps', parts: ['cap'] }, ['bumps', 'cap']);
-    expect(equipSet(profile, 'santa')).toEqual({ id: 'bumps', parts: ['cap'] });
+    expect(equipSet(profile, 'santa').skin).toEqual({ id: 'bumps', parts: ['cap'] });
     equipSet(p(profile.skin, [...profile.inventory, 'santahat']), 'santa');
     expect(profile.skin).toEqual({ id: 'bumps', parts: ['cap'] });
   });
   it('wears the colour the set names (#1686 ruling 6): the red cap for the Lifeguard, never another owned cap', () => {
-    const skin = equipSet(p(worn, ['bumps', 'cap', 'cap:gelb', 'cap:rot', 'lifeguardswimsuit', 'whistle']), 'lifeguard');
+    const skin = equipSet(p(worn, ['bumps', 'cap', 'cap:gelb', 'cap:rot', 'lifeguardswimsuit', 'whistle']), 'lifeguard').skin;
     expect(equippedIn(skin, 'head-top')).toBe('cap:rot');
     expect(equippedIn(skin, 'body')).toBe('lifeguardswimsuit');
-    const other = equipSet(p({ id: 'bumps', parts: [] }, ['bumps', 'cap:gelb', 'whistle']), 'lifeguard');
+    const other = equipSet(p({ id: 'bumps', parts: [] }, ['bumps', 'cap:gelb', 'whistle']), 'lifeguard').skin;
     expect(other.parts).not.toContain('cap:gelb');
   });
   it('throws on an unknown set', () => {
     expect(() => equipSet(p(worn, ['bumps']), 'nosuchset')).toThrow('unknown set');
   });
+});
+
+it('wears the set colour and ball only when owned, leaving other choices and the input untouched', () => {
+  const skin = { id: 'bumps', parts: ['sunglasses', 'lei'] };
+  const old = ['carrotnose', 'charcoaleyes', 'bobblebeanie'];
+  const profile = p(skin, [...old, 'color:Schneemann', 'ball:snowball']);
+  expect(equipSet(profile, 'snowman')).toEqual({ skin: { id: 'bumps', parts: ['lei', ...old] }, color: 'Schneemann', ball: 'ball:snowball' });
+  expect(equipSet(p(skin, ['color:Schneemann']), 'snowman')).toEqual({ skin, color: 'Schneemann' });
+  expect(equipSet(p(skin, ['ball:snowball']), 'snowman')).toEqual({ skin, ball: 'ball:snowball' });
+  expect(equipSet(p(skin, []), 'snowman')).toEqual({ skin });
+  expect(profile.skin).toBe(skin);
 });
