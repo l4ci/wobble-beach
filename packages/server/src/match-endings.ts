@@ -289,7 +289,7 @@ export function checkpointStep(t: StoredTicket, seat: 0 | 1, input: CheckpointIn
   CheckpointResult | { kind: 'repeat' } | { kind: 'write'; checkpoints: Checkpoint[]; mutual: Mutual | null; diverged: Diverged | null } {
   if (t.status === 'void') return { kind: 'void' };
   if (t.mode !== 'online') return { kind: 'not-online' };
-  if (!t.opponentAccountId) return { kind: 'unjoined' };
+  if (!t.opponentAccountId && t.joinedAt === null) return { kind: 'unjoined' };
   if (t.status !== 'open') return { kind: 'closed' };
   if (t.expiresAt <= input.now && !hasEvidence(t)) return { kind: 'expired' };
   const { tick, digest } = input, o = otherOf(seat);

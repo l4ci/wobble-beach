@@ -75,11 +75,12 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
 }
 async function assertPurged(db:pg.Pool,id:string):Promise<void>{
  expect((await db.query('SELECT * FROM account_numbers WHERE number=4821')).rows).toEqual([{number:4821,account_id:null}]);
- // Tickets the account issued or was the opponent of go with their results and both seats' declared claims; the bystander's own ticket stays.
+ // Sole-account tickets go; shared tickets keep the surviving seat and gameplay evidence without the deleted seat's claims.
  expect((await db.query('SELECT count(*)::int AS n FROM match_tickets WHERE account_id=$1 OR opponent_account_id=$1',[id])).rows[0].n,'match_tickets').toBe(0);
- expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id IN ('t-own','t-opponent')")).rows[0].n,'match_results').toBe(0);
+ expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='t-own'")).rows[0].n,'match_results').toBe(0);
  expect((await db.query("SELECT count(*)::int AS n FROM match_tickets WHERE id='t-bystander' AND checkpoints IS NOT NULL AND ends IS NOT NULL AND mutual IS NOT NULL AND due_at=5 AND joined_at=1 AND seen IS NOT NULL AND received IS NOT NULL AND diverged IS NOT NULL AND closing IS NOT NULL AND evidence_at=2")).rows[0].n,'bystander ticket with its slice 3 columns').toBe(1);
- expect((await db.query("SELECT count(*)::int AS n FROM match_tickets WHERE checkpoints IS NOT NULL AND id IN ('t-own','t-opponent')")).rows[0].n,'slice 3 rows').toBe(0);
+ expect((await db.query("SELECT count(*)::int AS n FROM match_tickets WHERE id='t-opponent' AND opponent_account_id IS NULL AND opponent_profile_id IS NULL AND opponent_declared_loadout IS NULL AND opponent_declared_quest_period IS NULL AND checkpoints IS NOT NULL AND mutual IS NOT NULL")).rows[0].n,'shared ticket without deleted identity').toBe(1);
+ expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='t-opponent'")).rows[0].n,'shared result').toBe(1);
  expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='t-bystander'")).rows[0].n,'bystander result').toBe(1);
  expect((await db.query("SELECT count(*)::int AS n FROM ledger_entries WHERE profile_id='p-b'")).rows[0].n,'bystander ledger entry').toBe(1);
  expect((await db.query("SELECT count(*)::int AS n FROM ledger_balances WHERE profile_id='p-b'")).rows[0].n,'bystander ledger balance').toBe(1);

@@ -62,7 +62,7 @@ export function ratingDecision(t: StoredTicket, p: TicketPatch, held: string | n
   if (!p.status) return null;
   if (p.status !== 'settled') return { kind: 'skip', why: `${p.status} ${p.reason ?? 'unknown'}` };
   if (!t.ranked) return { kind: 'skip', why: 'unranked' };
-  if (!p.result || t.opponentAccountId === null) return { kind: 'skip', why: 'no-result' };
+  if (!p.result || t.accountId === null || t.opponentAccountId === null) return { kind: 'skip', why: 'no-result' };
   return held ? { kind: 'hold', why: held } : { kind: 'rate', result: p.result };
 }
 
@@ -88,7 +88,7 @@ export function memoryRatingStore(authorize: (proof: AccountProof, device: strin
   return {
     rate(t, result, at) {
       // No fence of its own: the match store closes a ticket once, so a double settle there rates twice here, as on PostgreSQL.
-      if (t.opponentAccountId === null) return;
+      if (t.accountId === null || t.opponentAccountId === null) return;
       const seats = [t.accountId, t.opponentAccountId] as const;
       const before = [current(seats[0]), current(seats[1])] as const, next = eloStep(before, result.winner);
       for (const side of [0, 1] as const) {
@@ -99,7 +99,7 @@ export function memoryRatingStore(authorize: (proof: AccountProof, device: strin
       }
     },
     hold(t, at) {
-      if (t.opponentAccountId === null) return;
+      if (t.accountId === null || t.opponentAccountId === null) return;
       for (const seat of [t.accountId, t.opponentAccountId]) {
         heldAt.set(seat, Math.max(at, heldAt.get(seat) ?? at));
         const own = changes.get(seat) ?? new Map<string, RatingChange>();
