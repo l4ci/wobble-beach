@@ -19,7 +19,7 @@ import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
-import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
+import { bindChipRow, chipId, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { insertCard, type ScreenHandle } from './types';
 import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
@@ -169,7 +169,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const visible = new Set(visibleCategories());
     const chips = SLOTS.filter(c => visible.has(c.slot)).map((c): ChipSpec => ({ id: c.slot, icon: c.ic, label: t(inventoryCategoryKey(c.slot)) }));
     if (withSets) chips.push({ id: SETS_TAB, icon: SETS_ICON, label: t('screens.shop.sets') });
-    cats.innerHTML = chipRowHtml(chips, cat, 'inv-grid');
+    renderChipRow(cats, chips, cat, 'inv-grid');
     $('inv-grid').setAttribute('aria-labelledby', chipId('inv-grid', cat));
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-chip="${focusedCat}"]`)?.focus({ preventScroll: true });
     cats.scrollLeft = scrollLeft;

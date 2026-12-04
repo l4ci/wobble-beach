@@ -32,6 +32,29 @@ export function chipRowHtml(chips: readonly ChipSpec[], active: string, controls
   }).join('');
 }
 
+/** The markup each row last drew, without its selection: the same chips move only the selection. */
+const drawn = new WeakMap<HTMLElement, string>();
+
+/**
+ * Draws the chips into `row` (markup as `chipRowHtml`). When only the selection changed, the chip nodes stay and only their state
+ * moves (#1945): a tap re-renders the row while the chip is pressed, and WebKit (also Chrome on iOS) can leave a replaced
+ * pressed node unpainted.
+ */
+export function renderChipRow(row: HTMLElement, chips: readonly ChipSpec[], active: string, controls?: string, idPrefix = controls ?? 'chip-row'): void {
+  const key = chipRowHtml(chips, '', controls, idPrefix);
+  if (drawn.get(row) !== key || row.children.length !== chips.length) {
+    row.innerHTML = chipRowHtml(chips, active, controls, idPrefix);
+    drawn.set(row, key);
+    return;
+  }
+  for (const chip of row.querySelectorAll<HTMLElement>('[data-chip]')) {
+    const on = chip.dataset.chip === active;
+    chip.classList.toggle('on', on);
+    chip.setAttribute('aria-selected', String(on));
+    chip.tabIndex = on ? 0 : -1;
+  }
+}
+
 /** Scrolls the row so the selected chip is fully visible, with room for the fade. Moves only the row, never the page. */
 export function revealActiveChip(row: HTMLElement): void {
   const chip = row.querySelector<HTMLElement>('[data-chip][aria-selected="true"]');

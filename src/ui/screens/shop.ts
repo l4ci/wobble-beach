@@ -10,7 +10,7 @@ import { setSeason, setSections, type SetOffer } from '../../profile/cosmetic-se
 import type { SetCategory } from '../../data/cosmetic-sets';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
 import { SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
-import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
+import { bindChipRow, chipId, chipRowHtml, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -214,7 +214,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (shown && shown !== tab) { tab = shown; sel = null; }
     const cats = $('shop-cats');
     cats.hidden = visible.length === 0;
-    cats.innerHTML = chipRowHtml(visible.map((id): ChipSpec => ({
+    renderChipRow(cats, visible.map((id): ChipSpec => ({
       id, icon: id === FEATURED ? 'achievement:star' : shopTabSeason(id) ? 'achievement:clock' : SETS_ICON,
       label: id === FEATURED ? t('screens.shop.new') : shopTabSeason(id) ? t(seasonNameKey(shopTabSeason(id)!)) : t('screens.shop.sets'),
     })), tab, 'shop-grid');
