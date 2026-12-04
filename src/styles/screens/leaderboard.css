@@ -21,5 +21,5 @@
   #lb-rulesrow[hidden],#lb-hiddenrow[hidden]{display:none}
   /* Header rank (#1388): a text button into the leaderboard, with the focus ring of the card controls. */
   .pf-rank{align-self:flex-start;text-align:left;appearance:none;background:none;border:0;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
-  .pf-rank:hover{text-decoration-thickness:2px}
+  @media (hover:hover){.pf-rank:hover{text-decoration-thickness:2px}}
   .pf-rank:is(:focus-visible,.focus),#menu.kb .pf-rank:focus{outline:3px solid var(--ink);outline-offset:2px}
