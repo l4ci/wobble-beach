@@ -467,7 +467,7 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
   at('src/ui/screens/defs.ts', 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'sets-chip', 'sets-chip-absent', 'sets-out-of-season', 'no-category-chips', 'new-tab-kept', 'rarity-help', 'rarity-header', 'needs-connection', 'buy-pending', 'set-buy-pending'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-all-owned', 'shop-rarity-help', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets-buy-pending']),
   at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['seasonal-offer', 'season-label', 'countdown', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-marked', 'owned-marked', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-seasonal-in-season', 'shop-featured-out-of-season', 'shop-all-owned', 'shop-selected']),
-  at(`${U}shop.ts`, 'control:button.shopitem@2', 'set card (#1282)', ['set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought', 'set-complete', 'set-too-expensive'], ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive']),
+  at(`${U}shop.ts`, 'control:button.shopitem@2', 'set card (#1282)', ['set-with-colour', 'set-with-ball', 'set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought', 'set-complete', 'set-too-expensive'], ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive']),
   // Every set renders through the one set card; the December case shows the winter and permanent sets (#1686).
   ...COSMETIC_SETS.map(({ id }) => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set', ['set-cards', 'set-price'], ['shop-sets'])),
   // #1734: every category has a heading in the December case, where a set of each is on sale.
@@ -562,5 +562,5 @@ export const obligations: readonly Obligation[] = [
   ...['rarity', 'season', 'cosmeticSet', 'setCategory', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'setupSpeed', 'fxFlag', '*computed', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']
     .map(name => exclusion(`src/ui/text-keys.ts#registry:TEXT_KEY_FAMILIES.${name}`, 'Test-only list of runtime-built text key families read by tests/unit/i18n/dynamic-keys.test.ts; it renders nothing, and each key is shown by the case of the screen that calls its builder.')),
   // Wardrobe Sets tab (#1282): the chip, the set card and its Wear set button.
-  at(`${U}inventory.ts`, 'control:button[data-part=set: ]', 'wear set button (#1282)', ['set-worn'], ['wardrobe-sets']),
+  at(`${U}inventory.ts`, 'control:button[data-part=set: ]', 'wear set button (#1282)', ['set-with-colour', 'set-with-ball', 'set-worn'], ['wardrobe-sets']),
 ];

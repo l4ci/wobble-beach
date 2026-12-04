@@ -1,10 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as fit from '../../../src/render/skins/fit';
-import { drawItemThumb } from '../../../src/render/skins/thumbnail';
+import { drawItemThumb, drawSetThumb } from '../../../src/render/skins/thumbnail';
 import { partForItem } from '../../../src/render/skins/registry';
 import { PALETTES } from '../../../src/data/colors';
 import { itemById } from '../../../src/data/items';
 import { recordingCanvas } from '../fx/recording-canvas';
+
+beforeAll(() => vi.stubGlobal('Path2D', class { moveTo() {} ellipse() {} }));
+afterAll(() => vi.unstubAllGlobals());
 
 const fills = (calls: [string, ...unknown[]][], color: string) => calls.filter(c => c[0] === 'fillStyle' && c[1] === color).length;
 
@@ -35,4 +38,27 @@ it('preserves the chosen head crop for body-clipped cheek ink with a wider fit e
     expect(calls[3][1]).toBeCloseTo(0);
     expect(calls[3][2]).toBe(72);
   } finally { envelope.mockRestore(); }
+});
+
+it('set colour overrides the player palette and draws the snow texture', () => {
+  const { ctx, calls } = recordingCanvas();
+  drawSetThumb(ctx, 64, ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann'], PALETTES.Blau);
+  expect(fills(calls, PALETTES.Schneemann.base)).toBe(1);
+  expect(fills(calls, PALETTES.Blau.base)).toBe(0);
+  expect(fills(calls, '#c9dce7')).toBe(1);
+});
+
+it('draws the set ball in the lower right at one quarter of the picture width', () => {
+  const { ctx, calls } = recordingCanvas();
+  drawSetThumb(ctx, 64, ['carrotnose', 'ball:snowball'], PALETTES.Blau);
+  expect(fills(calls, '#dde7f2')).toBe(1);
+  expect(calls).toContainEqual(['translate', 54, 54]);
+  expect(calls).toContainEqual(['arc', 0, 0, 8, 0, 6.283185]);
+});
+
+it('uses the player palette and draws no ball for wearable-only sets', () => {
+  const first = recordingCanvas();
+  drawSetThumb(first.ctx, 64, ['santahat', 'santabeard', 'santaoutfit'], PALETTES.Blau);
+  expect(fills(first.calls, PALETTES.Blau.base)).toBe(1);
+  expect(fills(first.calls, '#dde7f2')).toBe(0);
 });

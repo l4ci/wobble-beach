@@ -52,7 +52,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'leprechaun', category: 'holidays', items: ['leprechaunhat', 'leprechaunsuit'] },
   { id: 'easterbunny', category: 'holidays', items: ['bunnyears', 'bunnynose', 'eastereggcostume'] },
   { id: 'halloweenghost', category: 'spooky', items: ['witchhat', 'ghostsheet'] },
-  { id: 'snowman', category: 'holidays', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
+  { id: 'snowman', category: 'holidays', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball'] },
   { id: 'gingerbread', category: 'holidays', items: ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'] },
   { id: 'ski', category: 'sport', items: ['earmuffs', 'skigoggles', 'skisuit'] },
   { id: 'penguin', category: 'animals', items: ['penguincostume', 'scarf'] },

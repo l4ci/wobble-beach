@@ -106,22 +106,22 @@ it('reads a previewed item from the records the tiles list, never from a passed-
 
 describe('wardrobeSets (#1282)', () => {
   it('lists only sets with an owned part, marks owned and worn parts, and a complete set', () => {
-    const sets = wardrobeSets({ skin: { id: 'bumps', parts: ['santahat'] }, inventory: ['bumps', 'santahat', 'santabeard', 'elfhat', 'elfoutfit'] }, COSMETIC_SETS);
+    const sets = wardrobeSets({ color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: ['santahat'] }, inventory: ['bumps', 'santahat', 'santabeard', 'elfhat', 'elfoutfit'] }, COSMETIC_SETS);
     expect(sets).toEqual([
       { id: 'santa', complete: false, worn: false, parts: [
         { id: 'santahat', owned: true, worn: true }, { id: 'santabeard', owned: true, worn: false }, { id: 'santaoutfit', owned: false, worn: false }] },
       { id: 'elf', complete: true, worn: false, parts: [{ id: 'elfhat', owned: true, worn: false }, { id: 'elfoutfit', owned: true, worn: false }] },
     ]);
-    expect(wardrobeSets({ skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'cap'] }, COSMETIC_SETS)).toEqual([]);
+    expect(wardrobeSets({ color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'cap'] }, COSMETIC_SETS)).toEqual([]);
   });
   it('calls a set worn once every owned part is worn, even when parts are missing', () => {
-    const [santa] = wardrobeSets({ skin: { id: 'bumps', parts: ['santahat', 'santabeard'] }, inventory: ['bumps', 'santahat', 'santabeard'] }, COSMETIC_SETS);
+    const [santa] = wardrobeSets({ color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: ['santahat', 'santabeard'] }, inventory: ['bumps', 'santahat', 'santabeard'] }, COSMETIC_SETS);
     expect(santa).toMatchObject({ id: 'santa', worn: true, complete: false });
   });
 });
 
 describe('wardrobeSetSections (#1734)', () => {
-  const p = { skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'knighthelmet', 'santahat', 'chefhat', 'apron', 'earmuffs'] };
+  const p = { color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'knighthelmet', 'santahat', 'chefhat', 'apron', 'earmuffs'] };
   const shape = (seasons: Parameters<typeof wardrobeSetSections>[2]) => wardrobeSetSections(p, COSMETIC_SETS, seasons).map(s => [s.category, s.entries.map(w => w.id)]);
   it('groups the owned sets by the shop categories, Holidays in its fixed place out of season', () => {
     expect(shape([])).toEqual([['jobs', ['chef']], ['heroes', ['knight']], ['sport', ['ski']], ['holidays', ['santa']]]);
@@ -129,4 +129,16 @@ describe('wardrobeSetSections (#1734)', () => {
   it('puts Holidays first while its season is active, as the shop does', () => {
     expect(shape(['winter'])[0]).toEqual(['holidays', ['santa']]);
   });
+});
+
+it('wardrobe sets require the owned colour and ball to be worn, with Random off', () => {
+  const p = { skin: { id: 'bumps', parts: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] }, inventory: ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball'], color: 'Schneemann' as const, ball: 'ball:snowball' as const };
+  const worn = (profile: Parameters<typeof wardrobeSets>[0]) => wardrobeSets(profile, COSMETIC_SETS).find(s => s.id === 'snowman')?.worn;
+  expect(worn(p)).toBe(true);
+  expect(worn({ ...p, color: 'Blau' })).toBe(false);
+  expect(worn({ ...p, ball: 'ball:logo' })).toBe(false);
+  // Random keeps a concrete pick but does not wear it as a chosen part.
+  expect(worn({ ...p, colorRandom: true })).toBe(false);
+  expect(worn({ ...p, ballRandom: true })).toBe(false);
+  expect(worn({ ...p, skin: { id: 'bumps', parts: [] }, inventory: ['color:Schneemann'] })).toBe(true);
 });

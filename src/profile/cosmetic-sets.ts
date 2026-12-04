@@ -1,3 +1,5 @@
+import type { ColorName } from '../data/colors';
+import type { BallId } from '../data/balls';
 import type { SeasonId } from '../data/seasons';
 import { SET_CATEGORIES, SET_DISCOUNT_PERCENT, type CosmeticSet, type SetCategory } from '../data/cosmetic-sets';
 import { cosmeticById, itemInSeason, type CosmeticItem, type Item } from '../data/items';
@@ -52,4 +54,17 @@ export function setSections<T>(entries: readonly T[], setOf: (entry: T) => Cosme
   const holidays = sections.find(s => s.category === 'holidays');
   const current = holidays?.entries.some(e => { const season = setSeason(setOf(e), catalog); return !!season && seasons.includes(season); });
   return current ? [holidays!, ...sections.filter(s => s !== holidays)] : sections;
+}
+
+/** Resolve set parts through the catalogue for wearing and drawing. Data tests enforce one colour and ball per set. */
+export function setLoadoutIds(set: Pick<CosmeticSet, 'items'>): { parts: string[]; color?: ColorName; ball?: BallId } {
+  const loadout: { parts: string[]; color?: ColorName; ball?: BallId } = { parts: [] };
+  for (const id of set.items) {
+    const item = cosmeticById(id);
+    if (!item) throw new Error(`unknown set part: ${id}`);
+    if ('slot' in item) loadout.parts.push(id);
+    else if (item.kind === 'color') loadout.color = item.color;
+    else loadout.ball = item.id;
+  }
+  return loadout;
 }

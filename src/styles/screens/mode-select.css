@@ -12,8 +12,8 @@
   :is(.modebtn,.mode-career){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;flex:1 1 0;min-width:0;height:84px;padding:var(--space-2);margin:0;color:var(--ink);font:inherit;cursor:pointer;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .15s ease-out,box-shadow .15s ease-out}
-  #m-sub:not([hidden]) :is(.modebtn,.mode-career){animation:cardIn .45s cubic-bezier(.3,1.5,.5,1) backwards}
-  #m-sub:not([hidden]) #mg-local .modebtn{animation-delay:.08s}
+  /* The repeated path to a match settles in 300 ms, without a stagger (#1898). */
+  #m-sub:not([hidden]) :is(.modebtn,.mode-career){animation:cardIn .3s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub.fly-quick:not([hidden]) :is(.modebtn,.mode-career){animation-duration:.25s;animation-delay:0s}   /* Rückkehr: kürzer und ohne Versatz */
   @keyframes cardIn{from{transform:translateY(60px) rotate(2deg);opacity:0}}
   @media (hover:hover){:is(.modebtn,.mode-career):hover{transform:translateY(-3px);box-shadow:0 7px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
@@ -34,7 +34,7 @@
   /* Online (#1888): search tiles use the same surface and size as Vs Bot. The existing friend button and leaderboard
      link share the remaining column (a row of their own in portrait, below); DOM and visual order agree, including status and Retry. */
   .online-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:var(--space-3);color:var(--ink)}
-  #m-sub:not([hidden]) .online-card{animation:cardIn .45s cubic-bezier(.3,1.5,.5,1) backwards}
+  #m-sub:not([hidden]) .online-card{animation:cardIn .3s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub.fly-quick:not([hidden]) .online-card{animation-duration:.25s;animation-delay:0s}
   .online-card .modebtn{gap:4px;padding-block:4px}
   .online-card .oc-acts{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-2);min-width:0}
@@ -47,7 +47,7 @@
   .online-card .mode-name{font-size:14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.05}
   .online-card .oc-status{margin:0;font-size:14px;font-weight:700}
   .online-card .oc-link{appearance:none;background:none;border:0;margin-left:auto;padding:0 var(--space-1);min-height:var(--ctl-h);border-radius:6px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
-  .online-card .oc-link:hover{text-decoration-thickness:2px}
+  @media (hover:hover){.online-card .oc-link:hover{text-decoration-thickness:2px}}
   .online-card .oc-link:focus-visible,#menu.kb .online-card .oc-link:focus{outline:3px solid #fff;outline-offset:2px}
   /* Portrait: one tile column is too narrow for "Freund einladen" on one 32 px line (#1114) in any language, so the friend
      button and the leaderboard link take a row under the tiles; beside a lone Quick-Match tile they take the two free columns. */
@@ -89,8 +89,8 @@
   #weekly-event-toggle small{flex:none;font-weight:700;font-size:13px;line-height:1.2}
   /* 320px: the badge names the banner, so the icon gives its room to the longest event name. */
   @media (max-width:360px){#weekly-event-toggle{padding:0 var(--space-2)}#weekly-event-toggle .mode-icon{display:none}#weekly-event-toggle strong{font-size:14px}#weekly-event-toggle small{font-size:12px}}
-  .weekly-event:has(#weekly-event-toggle:hover){transform:translateY(-2px)}
-  #weekly-event-toggle:hover{box-shadow:0 6px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}
+  @media (hover:hover){.weekly-event:has(#weekly-event-toggle:hover){transform:translateY(-2px)}}
+  @media (hover:hover){#weekly-event-toggle:hover{box-shadow:0 6px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
   .weekly-event:has(#weekly-event-toggle:active){transform:translateY(3px)}
   #weekly-event-toggle:active{box-shadow:0 1px 0 var(--ink)}
   #weekly-event-toggle:focus-visible{outline:3px solid #fff;outline-offset:2px}
