@@ -28,7 +28,10 @@ interface RouteDeps {
   settings: Pick<SettingsHandle, 'target'>;
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
-  render(id: ScreenId): void;
+  /** Every registered screen by id (#1952); a route renders the screen it shows through it. */
+  screenHandles: Pick<ReadonlyMap<ScreenId, { render(): void }>, 'get'>;
+  /** Refreshes the home title once the home screen has rendered. */
+  homeTitle(): void;
   replayScreen(id: ScreenId, returning: boolean): void;
   /** Runs `run` once the screen is mounted: at once, or when a screen fetched on first open has arrived (#1878). */
   whenMounted(id: ScreenId, run: () => void): void;
@@ -77,12 +80,16 @@ export function createScreenRoutes(d: RouteDeps) {
     if (hasMatch()) return `${matchRoute()}${paused() ? '/pause' : ''}`;
     return s.match.phase === 'tourney' ? '/tournament' : !s.profile ? '/onboarding' : '';
   }
+  function render(id: ScreenId): void {
+    d.screenHandles.get(id)?.render();
+    if (id === 'm-step1') d.homeTitle();
+  }
   let returning = false;
   /** Address of the unknown route on the 404 screen; route() reports it so the address bar keeps it and a reload shows 404 again. */
   let missing = '';
   function show(id: ScreenId): void {
     const back = returning;
-    d.whenMounted(id, () => { d.menu.showContainer(); d.router.show(id); d.render(id); d.replayScreen(id, back); });
+    d.whenMounted(id, () => { d.menu.showContainer(); d.router.show(id); render(id); d.replayScreen(id, back); });
   }
   function unavailable(): void { d.notice(t('screens.navigation.unavailable')); show('m-step1'); }
   /** Truly unknown paths only; known-but-gated routes keep `unavailable()`. */
@@ -178,7 +185,7 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === '/tournament') {
-      if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); d.render('tour'); }
+      if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); render('tour'); }
       else { d.selectMode('tournament'); d.notice(t('screens.navigation.sessionExpired')); }
       return;
     }
