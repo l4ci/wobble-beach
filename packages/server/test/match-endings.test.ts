@@ -94,7 +94,7 @@ async function setup(matches: Partial<NonNullable<AppDeps['matches']>> = {}, tic
   };
 }
 type Rig = Awaited<ReturnType<typeof setup>>;
-/** Joined, and five minutes of play behind it, so the whole 16 831-tick fixture is not ahead of the server's clock. */
+/** Joined, and five minutes of play behind it, so the complete Turbo fixture is not ahead of the server's clock. */
 async function playing(m: Partial<NonNullable<AppDeps['matches']>> = {}): Promise<Rig> {
   const r = await setup(m);
   await r.join();
@@ -153,15 +153,15 @@ const resultOf = (res: { json(): unknown }) => (res.json() as { status: string; 
 
 /**
  * The match as seat 0 (side 0) finishes it alone: the honest fixture up to `from`, then side 0 played by a bot against a
- * side 1 that no longer moves. The fixture's side 1 leads from its first point on, so side 0 wins only this way.
+ * side 1 that no longer moves. Side 1 leads at the checkpoint and wins the honest log; side 0 can win by continuing alone.
  */
 const comeback = (from: number): FramePair[] => driveLog(fx.seed, head.rules, [2, null], 60 * 60 * 30, undefined, frames.slice(0, from)).frames as FramePair[];
-/** Side 1 leads here (0:2 in the first set); the latest state both seats confirm before seat 1 goes silent. */
-const LEADING = 1530;
+/** Version-5 fixture: side 1 leads here (1:2 in the first set), before either seat goes silent. */
+const LEADING = 2610;
 const won = comeback(LEADING), wonEnd = stateAt(won, won.length);
-/** The last stride tick of the honest fixture: a finished log confirmed up to here has a tail of one tick. */
+/** The last stride tick of the honest fixture: the remaining tail is shorter than one stride. */
 const LAST = Math.floor(frames.length / STRIDE) * STRIDE;
-/** A stride tick whose tail to the fixture's end (211 ticks) is still within `MAX_TAIL_TICKS` (240). */
+/** A stride tick whose tail to the fixture's end is still within `MAX_TAIL_TICKS` (240). */
 const NEAR = LAST - 7 * STRIDE;
 /** The fixture up to NEAR, then both sides hold right to its full length: an unfinished equal-length log that differs inside the tail. */
 const junkTail: FramePair[] = [...frames.slice(0, NEAR), ...Array.from({ length: frames.length - NEAR }, () => [{ ...IDLE, right: true }, { ...IDLE, right: true }] as FramePair)];
@@ -180,14 +180,15 @@ describe('fixtures', () => {
 describe('design threats (section 9.6): each attack of one seat alone', () => {
   it('A: the leader goes silent; the staying seat polls for 90 s and wins departure with its own log', async () => {
     const r = await playing();
+    const ticks = LEADING + 270;
     expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
     expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
-    expect((await r.submit(r.a, frames.slice(0, 1800))).statusCode).toBe(202);
+    expect((await r.submit(r.a, frames.slice(0, ticks))).statusCode).toBe(202);
     r.advance(60 * SECOND);
     expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
     r.advance(31 * SECOND);
-    const end = stateAt(frames, 1800);
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0, ticks: 1800, checksum: end.checksum, score: end.out.state.score } } });
+    const end = stateAt(frames, ticks);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0, ticks, checksum: end.checksum, score: end.out.state.score } } });
   });
 
   it('B: 32 junk checkpoints after the confirmed state do not push it out; the staying seat wins on it', async () => {
@@ -341,8 +342,8 @@ describe('design threats (section 9.6): each attack of one seat alone', () => {
     const r = await playing();
     expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
     expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
-    expect((await r.submit(r.a, frames.slice(0, 2000))).statusCode).toBe(202);
-    expect((await r.submit(r.b, frames.slice(0, 3000))).statusCode).toBe(202);
+    expect((await r.submit(r.a, frames.slice(0, LEADING + 470))).statusCode).toBe(202);
+    expect((await r.submit(r.b, frames.slice(0, LEADING + 1470))).statusCode).toBe(202);
     for (let i = 1; i <= 9; i++) {
       r.advance(60 * SECOND);
       expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
@@ -358,8 +359,8 @@ describe('contact is a request the store handles (rule narrowed by the maintaine
     const r = await playing();
     expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
     expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
-    expect((await r.submit(r.a, frames.slice(0, 2000))).statusCode).toBe(202);
-    expect((await r.submit(r.b, frames.slice(0, 3000))).statusCode).toBe(202);
+    expect((await r.submit(r.a, frames.slice(0, LEADING + 470))).statusCode).toBe(202);
+    expect((await r.submit(r.b, frames.slice(0, LEADING + 1470))).statusCode).toBe(202);
     r.advance(30 * SECOND);
     expect((await r.status(r.b)).statusCode).toBe(200); // accepted at 30 s: contact
     r.advance(30 * SECOND);
@@ -527,10 +528,10 @@ describe('evidence: what both seats confirmed stays, and a seat cannot contradic
 
   it('attack: a log shorter than its own seat\'s checkpoint, or another than it, is refused', async () => {
     const r = await playing();
-    expect((await r.checkpoint(r.a, frames, 1800)).statusCode).toBe(204);
+    expect((await r.checkpoint(r.a, frames, LEADING + 270)).statusCode).toBe(204);
     expect((await r.submit(r.a, frames.slice(0, 1500))).json()).toEqual({ status: 'rejected', reason: 'contradicts' });
     expect((await r.submit(r.a, won)).json()).toEqual({ status: 'rejected', reason: 'contradicts' });
-    expect((await r.submit(r.a, frames.slice(0, 2000))).statusCode).toBe(202);
+    expect((await r.submit(r.a, frames.slice(0, LEADING + 470))).statusCode).toBe(202);
   });
 
   it('a checkpoint that contradicts the other seat\'s log is stored as evidence; one that contradicts the seat itself is refused', async () => {
