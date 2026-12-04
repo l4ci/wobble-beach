@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { BOOT_TIMEOUT_MS } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
 
 // #1725 T3: the career from the play-screen entry to a won match and the unlocked next opponent, and Purist (no entry,
 // `/career` leads to the play screen, the start port refuses).
@@ -82,6 +82,61 @@ test('after a career match the home quick-play row offers Career and starts the 
   expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.core!.host.S.matchVariant))).toBe('remy');
   expect(errors).toEqual([]);
 });
+
+for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at stored zoom ${zoom} from its first frame and after resize (#1887) @desktop @mobile`, async ({ page }) => {
+  await page.addInitScript(({ preset, zoom }) => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(preset['bv.settings']), viewZoom: zoom, lastPlayedMode: 'career', playCounts: { career: 1 } }));
+    sessionStorage.setItem('career-seeded', '1');
+  }, { preset: PRESETS.player, zoom });
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await boot(page, false, '#/career');
+  const camera = () => page.evaluate(() => {
+    const debug = window.__wbDebug!;
+    debug.paintScene();
+    return { camera: debug.core!.host.S.camera.cur, view: debug.sceneView() };
+  });
+  await page.locator('[data-career="sunny"]').click();
+  await page.evaluate(() => window.__tick(1));
+  const normal = await camera();
+  expect(normal.camera).toEqual({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
+
+  await page.goto('/dist/en/index.html?wbdebug=1');
+  await expect.poll(() => page.evaluate(() => !!window.__wbDebug?.core), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
+  await page.evaluate(() => window.__tick(30));
+  expect((await camera()).camera).not.toEqual(normal.camera);
+  await page.locator('#m-step1 [data-quick="career"]').click();
+  await page.evaluate(() => window.__tick(1));
+  expect(await camera(), 'first frame matches the career-screen start').toEqual(normal);
+
+  // Closing the menu and resizing deliver layout callbacks after newGame's camera reset.
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: viewport.width + 20, height: viewport.height });
+  await waitForRealFrames(page, 2);
+  await page.evaluate(() => window.__tick(1));
+  expect((await camera()).camera, 'layout callbacks keep the match camera').toEqual(normal.camera);
+});
+
+for (const [history, mode] of [[false, 'bot'], [false, 'online'], [true, 'bots'], [true, 'bot']] as const) {
+  test(`home ${history ? 'last/most played' : 'default'} ${mode} quick play keeps the normal camera (#1887) @desktop @mobile`, async ({ page }) => {
+    await page.addInitScript(({ preset, history }) => {
+      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+      if (history) localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(preset['bv.settings']), lastPlayedMode: 'bots', playCounts: { bots: 1, bot: 3 } }));
+      sessionStorage.setItem('career-seeded', '1');
+    }, { preset: PRESETS.player, history });
+    await boot(page, false, '');
+    await page.locator(`#m-step1 [data-quick="${mode}"]`).click();
+    if (mode === 'online') await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+    else {
+      await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+      await page.locator('#m-play').click();
+      await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+    }
+    await expect.poll(() => page.evaluate(() => window.__wbDebug!.core!.host.S.camera.cur))
+      .toEqual({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
+  });
+}
 
 // #1818: Career is a mode card of its own in the Allein row, the size of the vs Bot card; no pill above the row. Its look,
 // title and next opponent, and every Allein name, stay whole inside their tiles: in the longest locales (Spanish and Polish
