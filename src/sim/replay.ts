@@ -5,8 +5,11 @@ import { newMatchState, restartMatch, stepMatch } from './match';
 import { seededRng, type Rng } from './rng';
 import type { InputFrame, MatchConfig, MatchState, Side } from './types';
 
-/** `personality`: the bot personality per side (#1724); a replay or ticket from before it has none and plays `classic`, never a random one. */
-export interface ReplayRules extends R.RuleInputs { level?: number; ballR?: number; maxTouches?: number; personality?: [BotPersonalityId, BotPersonalityId] }
+/**
+ * `personality`: the bot personality per side (#1724); a replay or ticket from before it has none and plays `classic`.
+ * `simVersion`: historic countdown rule (#1889). Raw logs default to current; decodeReplay normalizes old stored docs to 4.
+ */
+export interface ReplayRules extends R.RuleInputs { simVersion?: number; level?: number; ballR?: number; maxTouches?: number; personality?: [BotPersonalityId, BotPersonalityId] }
 
 /** A match as data: everything `replayMatch` needs to reproduce it bit for bit. */
 export interface InputLog {
@@ -21,6 +24,7 @@ export interface InputLog {
 export function configFromRules(r: ReplayRules, names: [string, string] = ['P1', 'P2']): MatchConfig {
   const isBot = (i: number) => r.mode === 'bots' || (r.mode === 'bot' && i === 1);
   return {
+    simVersion: r.simVersion,
     mode: r.mode, level: r.level ?? 1,
     setBreakTicks: R.setBreakTicks(r), targetScore: R.effTarget(r), sets: R.effSets(r), deuce: R.effDeuce(r), gravityK: R.gravK(r),
     ballR: r.ballR ?? R.effBallR(r), maxTouches: r.maxTouches ?? R.effMaxTouches(r),

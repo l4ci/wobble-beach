@@ -23,7 +23,7 @@ describe('stepMatch', () => {
   it('a jumpPressed frame makes the blob jump, and replaying the same frame jumps again', () => {
     const cfg = cfgFor('2p');
     const press = Object.freeze({ ...idle(), jumpPressed: true, jump: true });
-    const run = () => { const m = fresh(); m.phase = 'countdown'; stepMatch(m, cfg, [press, press], seededRng(1)); return m.blobs[0].vy; };
+    const run = () => { const m = fresh(); m.phase = 'serve'; m.timer = 45; stepMatch(m, cfg, [press, press], seededRng(1)); return m.blobs[0].vy; };
     expect(run()).toBeLessThan(0);
     expect(run()).toBe(run());
   });

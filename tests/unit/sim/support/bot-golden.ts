@@ -106,7 +106,7 @@ const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jump
 /** Plays the bots-vs-bots run from the seeded stream (the match start draws count too) and projects every tick. */
 export function playBotsRun(seed = BOTS_SEED, ticks = BOTS_TICKS): BotsRun {
   const c = BOTS_CONFIG;
-  const cfg = cfgFrom({ mode: c.mode, custom: c.custom, turbo: c.turbo, setsMode: c.setsMode, level: c.level, ballR: c.BALL_R, maxTouches: c.MAX_TOUCHES });
+  const cfg = cfgFrom({ simVersion: 4, mode: c.mode, custom: c.custom, turbo: c.turbo, setsMode: c.setsMode, level: c.level, ballR: c.BALL_R, maxTouches: c.MAX_TOUCHES });
   const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
   const rng = seededRng(seed);
   let draws = 0;

@@ -9,7 +9,8 @@ import type { InputFrame } from '../../../src/sim/types';
 import { measureStyle, type ShotKind, type Style } from './support/bot-style';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
-const SEEDS = 30;
+// Pool enough complete rally samples that the opening serve's phase does not decide the style band.
+const SEEDS = 60;
 const LEVELS = [0, 1, 2] as const;
 
 /** The classic bot of today, recorded before personalities existed: seed 9, bots level 1, 3000 idle ticks. */
@@ -62,7 +63,7 @@ function exploitGain(id: BotPersonalityId, w: Weakness): number {
 
 describe('bot personalities (#1724)', () => {
   it('classic plays exactly as the bot of today: same state, same random draws', () => {
-    const cfg = { ...configFromRules({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1 }), personality: ['classic', 'classic'] as const };
+    const cfg = { ...configFromRules({ simVersion: 4, mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1 }), personality: ['classic', 'classic'] as const };
     const seeded = seededRng(9);
     let draws = 0;
     const rng = { next: () => { draws++; return seeded.next(); } };
