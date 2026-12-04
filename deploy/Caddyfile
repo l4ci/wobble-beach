@@ -42,7 +42,12 @@
 		header_regexp ua User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|Discordbot|Slackbot|LinkedInBot|Applebot|SkypeUriPreview|redditbot|Mastodon|Signal)
 	}
 	handle @preview {
-		rewrite * /preview?room={query.room}&path={path}
+		# Platzhalter werden nicht URL-kodiert (#1867): nur ein wohlgeformter Code (Alphabet wie ROOM_CODE_ALPHABET,
+		# Länge ROOM_CODE_LENGTH; die API macht Großbuchstaben daraus) geht als `room` weiter, sonst kämen eigene Parameter dazu.
+		# Alles andere bekommt die allgemeine Preview ohne `room`. `path` ist durch @preview auf die Liste oben beschränkt.
+		@roomcode expression `{query.room}.matches('^(?i)[A-HJ-NP-Z2-9]{4}$')`
+		rewrite @roomcode /preview?room={query.room}&path={path}
+		rewrite * /preview?path={path}
 		reverse_proxy {$API_UPSTREAM:api:3000}
 	}
 
