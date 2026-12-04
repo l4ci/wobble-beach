@@ -1,0 +1,14 @@
+/* #1875: connection mark and waiting notice of an online match. The mark takes the free top-left corner, under the offline icon (#1857). */
+#link-status{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));z-index:22;pointer-events:none}
+#link-status[hidden],#link-mark[hidden]{display:none}
+body:has(#menu.hidden):has(#offline-indicator:not([hidden])) #link-status{top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 8px)}
+#link-mark{display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);box-shadow:0 4px 0 var(--ink)}
+#link-mark .lb{fill:none;stroke:var(--ink);stroke-width:1.5}
+/* The step is the number of filled bars; the colour only repeats it. */
+#link-mark[data-q=good]{--lq:#35c780}
+#link-mark[data-q=fair]{--lq:#ffd21f}
+#link-mark[data-q=poor]{--lq:#ff5a4f}
+#link-mark[data-bars="3"] .lb,#link-mark[data-bars="2"] :is(.lb1,.lb2),#link-mark[data-bars="1"] .lb1{fill:var(--lq)}
+/* Centred under the score block (`--lw-x`/`--lw-top` from the component); without one, centred under the top row. */
+#link-wait{position:fixed;top:var(--lw-top,calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 16px));left:var(--lw-x,50%);transform:translateX(-50%);box-sizing:border-box;max-width:calc(100vw - 24px);padding:4px 12px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);box-shadow:0 4px 0 var(--ink);font:600 14px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;white-space:nowrap}
+#link-wait:empty{display:none}

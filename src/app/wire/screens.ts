@@ -1,5 +1,7 @@
 import { createMenuBrand } from '../../ui/components/menu-brand';
 import { mountMatchStatus } from '../../ui/components/match-status';
+import { mountLinkStatus } from '../../ui/components/link-status';
+import { linkView } from '../online-link';
 import { mountAppControls } from '../../ui/components/app-controls';
 import { matchStatusView } from '../match-status';
 import { mountMainMenu } from '../../ui/screens/main-menu';
@@ -116,6 +118,7 @@ export interface MatchScreens {
   gameOver: ReturnType<typeof mountGameOver>;
   onlineEnd: ReturnType<typeof mountOnlineEnd>;
   quickBar: ReturnType<typeof mountOnlineQuickBar>;
+  linkStatus: ReturnType<typeof mountLinkStatus>;
   onlinePause: ReturnType<typeof mountOnlinePause>;
   appControls: ReturnType<typeof mountAppControls>;
   showControlHint(humans: boolean): void;
@@ -219,12 +222,14 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const onlineEnd = mountOnlineEnd(uiCtx);
   // The search indicator keeps clear of the score of the match on screen: the box the HUD draws at camera zoom 1 (#1719).
   const { app } = h.core.host;
-  const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox: () => {
+  const scoreBox = () => {
     const phase = app.session.match.phase;
     const rules = G.ruleInputs(app.session);
     return phase === 'menu' || phase === 'tourney' ? null : scoreBlockBox(fitView, readHudSize(), G.effSets(app), appControls.bounds(), !!timeLimitTicks(rules) || catchUpOn(rules) || speedUpOn(rules));
-  } });
+  };
+  const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox });
   const onlinePause = mountOnlinePause(uiCtx);
   const appControls = mountAppControls(document.body, uiCtx);
-  return { tournamentOverlay, controlHint, tiltHud, gameOver, onlineEnd, quickBar, onlinePause, appControls, showControlHint };
+  const linkStatus = mountLinkStatus(document.body, () => linkView(app), scoreBox);
+  return { tournamentOverlay, controlHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, onlinePause, appControls, showControlHint };
 }
