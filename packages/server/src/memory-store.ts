@@ -115,6 +115,11 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   },opts.referral);
   // At the settlement's booking time, as PostgreSQL's after-commit step pays (#1820), not at the store clock.
   ledger.onBooked((ids,at)=>{for(const id of ids)referrals.payoutNow(id,at);});
+  /** Removes a device from every per-device map; `revoke` also fences its token and drops its membership (account deletion). */
+  function dropDevice(hash:string,id:string,revoke:boolean):void {
+    if(revoke){revokedHashes.add(hash);revokedDevices.add(id);memberships.delete(id);}
+    devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);deviceLastActive.delete(id);revisions.delete(id);referrals.dropDevice(id);
+  }
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await boardEntries.deleteAllForAccount(intent.accountId);
@@ -127,7 +132,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     await tournaments.deleteAllForAccount(intent.accountId);
     await referrals.deleteAllForAccount(intent.accountId);
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
-      revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);deviceLastActive.delete(id);memberships.delete(id);revisions.delete(id);referrals.dropDevice(id);
+      dropDevice(hash,id,true);
     }
     for(const hash of intent.deviceHashes)revokedHashes.add(hash);
     collections.delete(intent.accountId);growthBases.delete(intent.accountId);unpurged.delete(intent.accountId);
@@ -244,7 +249,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
       let n = 0;
       for (const [hash, id] of devices) {
         if (memberships.has(id) || deviceLastActive.get(id)! > inactiveBefore) continue;
-        devices.delete(hash); rows.delete(id); deviceCreatedAt.delete(id);deviceLastActive.delete(id); revisions.delete(id); referrals.dropDevice(id); n++;
+        dropDevice(hash,id,false); n++;
       }
       return n;
     },

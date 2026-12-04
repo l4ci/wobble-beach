@@ -1,30 +1,7 @@
-/** A fixed one-minute window of message and byte counts. */
-export interface BudgetLimits { messages: number; bytes: number }
+import { createFixedWindow, type WindowLimits } from './fixed-window';
 
-const WINDOW_MS = 60_000;
-
-interface Counter { windowStart: number; messages: number; bytes: number }
-
-/** Counts messages and bytes per key over a fixed window; `take` is false once either budget is spent. */
-export function createBudget(now: () => number, limits: BudgetLimits) {
-  const counters = new Map<string, Counter>();
-  return {
-    take(key: string, bytes: number): boolean {
-      const t = now();
-      let c = counters.get(key);
-      if (!c || t - c.windowStart >= WINDOW_MS) { c = { windowStart: t, messages: 0, bytes: 0 }; counters.set(key, c); }
-      c.messages++;
-      c.bytes += bytes;
-      return c.messages <= limits.messages && c.bytes <= limits.bytes;
-    },
-    /** Drops the counters whose window is over, so a long-lived server does not keep every IP it ever saw. */
-    prune(): void {
-      const t = now();
-      for (const [k, c] of counters) if (t - c.windowStart >= WINDOW_MS) counters.delete(k);
-    },
-    release(key: string): void { counters.delete(key); },
-  };
-}
+/** Counts messages and bytes per key over a fixed one-minute window; a refused message is still charged, so a flooding key stays refused. */
+export const createBudget = (now: () => number, limits: WindowLimits) => createFixedWindow(now, 60_000, limits, true);
 
 /** The part of a `ws` socket that `sendBounded` touches. */
 export interface BoundedSocket {
