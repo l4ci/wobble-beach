@@ -5,7 +5,6 @@ import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { quickPlayModes } from '../../profile/play-history';
 import { careerState } from '../../profile/career';
 import type { CareerPorts } from './career';
-import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { openClaimCount } from '../../profile/achievements';
 import { ownedCounts } from '../../data/achievements';
 import { twoPlayerLock } from '../device-lock';
@@ -186,26 +185,12 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       }
     }
   }
-  // Refresh on menu renders; scope guards and a sequence prevent old account/profile reads from repainting this entry.
-  let rewardTiers: AchievementRewardTiers | null = null, rewardScope = '', rewardRead = 0, rewardLoading = false;
-  const serverRewards = (): boolean => !!ctx.achievementRewards && (ctx.economy?.mode?.(ctx.session.profile?.id ?? '') ?? 'local') !== 'local';
-  const scope = (): string => `${ctx.achievementRewards?.scope?.() ?? ''}/${ctx.session.profile?.id ?? ''}/${serverRewards()}`;
-  /** Achievements with claimable gold (#1406, #1871), capped by the same server tiers as the rows. */
+  /** Achievements with claimable gold (#1406, #1871), capped by the same server tiers as the rows; every menu render reads them again. */
   function renderAchClaims(refresh = true): void {
     const profile = ctx.session.profile, st = profile ? ctx.session.stats[profile.id] : undefined;
-    if (rewardScope !== scope()) {
-      rewardScope = scope(); rewardTiers = null; rewardLoading = false; rewardRead++;
-    }
-    if (refresh && profile && ctx.query.features.progression && serverRewards() && !rewardLoading) {
-      const readingScope = rewardScope, seq = ++rewardRead;
-      rewardLoading = true;
-      void ctx.achievementRewards!.read(profile.id).then(tiers => {
-        if (seq !== rewardRead || scope() !== readingScope) return;
-        rewardTiers = tiers; rewardLoading = false;
-        renderAchClaims(false);
-      }, () => { if (seq === rewardRead) rewardLoading = false; });
-    }
-    const tiers = serverRewards() ? rewardTiers?.tiers ?? null : undefined;
+    if (refresh && profile && ctx.query.features.progression) ctx.achievementRewards?.load(profile.id, 'refresh');
+    const reply = profile ? ctx.achievementRewards?.tiers(profile.id) : undefined;
+    const tiers = reply === undefined ? undefined : reply?.tiers ?? null;
     const n = profile && st && ctx.query.features.progression ? openClaimCount(st, ownedCounts(profile.inventory), tiers) : 0;
     const badge = $('m-ach1-badge'), entry = $('m-ach1');
     badge.hidden = n === 0;
@@ -213,6 +198,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (n > 0) entry.setAttribute('aria-label', `${t('menu.main.achievements')} · ${t('screens.ach.openClaims', { n })}`);
     else entry.removeAttribute('aria-label');
   }
+  ctx.achievementRewards?.subscribe(() => renderAchClaims(false));
   $('m-quests').addEventListener('click', () => ctx.actions.showQuests('menu', $('m-quests')));
   ctx.quests?.subscribe(() => renderQuests());
 

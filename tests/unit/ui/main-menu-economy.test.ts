@@ -6,6 +6,7 @@ import { ACH, ownedCounts } from '../../../src/data/achievements';
 import { achievementRow } from '../../../src/ui/components/achievement-row';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { newProfileStats } from '../../../src/profile/model';
+import { createAchievementRewards, type AchievementRewardSource } from '../../../src/app/achievement-rewards';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -68,11 +69,12 @@ describe('1346 gold chip with the server economy', () => {
 
 
 const paidWins: AchievementRewardTiers = { tiers: { wins: 1 }, payableTiers: { wins: 4 } };
-function rewardMenu(read: NonNullable<UiContext['achievementRewards']>['read'], mode: () => 'local' | 'live' | 'offline' = () => 'live', scope = () => 'a') {
+/** The menu over the production tier owner (#1950); its scope and staleness rules are tested in tests/unit/app/achievement-rewards.test.ts. */
+function rewardMenu(read: AchievementRewardSource['read'], mode: () => 'local' | 'live' | 'offline' = () => 'live') {
   const st = { ...newProfileStats(), games: 10, wins: 20 };
   const m = mount(undefined, {
     session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: st } } as unknown as UiContext['session'],
-    economy: { shown: () => null, mode }, achievementRewards: { scope, read },
+    economy: { shown: () => null, mode }, achievementRewards: createAchievementRewards({ scope: () => 'a', mode, read }),
   });
   return { ...m, st };
 }
@@ -105,28 +107,14 @@ describe('1871 achievement badge with server rewards', () => {
     expectNoClaims(m);
   });
 
-  it('retries a rejected reward read on the next render and replaces the cached badge', async () => {
-    let reads = 0;
-    const m = rewardMenu(async () => {
-      reads++;
-      if (reads === 2) throw new Error('reward transport failed');
-      return reads === 1 ? paidWins : { tiers: {}, payableTiers: {} };
-    });
-    await settleRewards();
-    expect(m.d.get('m-ach1-badge').textContent).toBe('1');
-    m.handle.render(); await settleRewards();
-    expect(m.d.get('m-ach1-badge').textContent).toBe('1');
-    m.handle.render(); await settleRewards();
-    expectNoClaims(m);
-  });
-
   it('hides the badge for unpaid tiers and after all server-backed tiers are claimed', async () => {
-    const m = rewardMenu(async () => paidWins);
+    let rewards = paidWins;
+    const m = rewardMenu(async () => rewards);
     await settleRewards();
     m.st.achClaims = { wins: 1 };
     m.handle.render(); await settleRewards();
     expectNoClaims(m); // games and wins tier 2 remain locally open
-    m.ctx.achievementRewards!.read = async () => ({ tiers: {}, payableTiers: {} });
+    rewards = { tiers: {}, payableTiers: {} };
     m.st.achClaims = {};
     m.handle.render(); await settleRewards();
     expectNoClaims(m);
@@ -157,23 +145,4 @@ describe('1871 achievement badge with server rewards', () => {
     await settleRewards();
     expect(m.d.get('m-ach1-badge').textContent).toBe('1');
   });
-
-  for (const change of ['account', 'profile', 'local'] as const) {
-    it(`discards a late reply after switching ${change}`, async () => {
-      const old = pendingRewards(), current = pendingRewards();
-      let account = 'a', mode: 'local' | 'live' = 'live', reads = 0;
-      const m = rewardMenu(() => ++reads === 1 ? old.promise : current.promise, () => mode, () => account);
-      if (change === 'account') account = 'b';
-      if (change === 'profile') {
-        m.ctx.session.profile = { ...m.ctx.session.profile!, id: 'other' };
-        m.ctx.session.stats.other = { ...newProfileStats(), games: 10, wins: 20 };
-      }
-      if (change === 'local') mode = 'local';
-      m.handle.render();
-      current.resolve({ tiers: {}, payableTiers: {} }); await settleRewards();
-      old.resolve(paidWins); await settleRewards();
-      if (change === 'local') expect(m.d.get('m-ach1-badge').textContent).toBe('2');
-      else expectNoClaims(m);
-    });
-  }
 });

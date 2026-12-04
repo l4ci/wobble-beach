@@ -30,6 +30,7 @@ import type { VisitGroup } from './visits';
 import type { DestinationState } from '../navigation/wire';
 import type { createUrlNavigation } from '../navigation/url-navigation';
 import type { AppCore } from '../core';
+import { createAchievementRewards } from '../achievement-rewards';
 
 /** A request id of the economy commands: a random UUID without its dashes (`[A-Za-z0-9_-]`, at most 64 characters). */
 const newRequestId = (): string => crypto.randomUUID().replace(/[^A-Za-z0-9_-]/g, '');
@@ -174,11 +175,16 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     };
     // The economy's own adapter: a hung request counts as no connection after ECONOMY_DEADLINE_MS.
     const economyApi = createAccountRequests({ origin: http.origin, fetch: http.fetch, build: http.build, timeoutMs: ECONOMY_DEADLINE_MS, ...credentials });
-    achievementRewards = { scope: () => session()?.accountId ?? null, async read(profileId) {
-      const accountId = session()?.accountId;
-      const res = await economyApi.send(ROUTES.achievementRewards, { params: { profileId } });
-      return accountId && session()?.accountId === accountId && res.kind === 'ok' && ROUTES.achievementRewards.res(res.body) && res.body.live ? res.body : null;
-    } };
+    // The menu badge and the achievements rows share these tiers (#1950); the screens repaint on a reply themselves.
+    achievementRewards = createAchievementRewards({
+      scope: () => session()?.accountId ?? null,
+      mode: profileId => economy?.mode(profileId) ?? 'local',
+      async read(profileId) {
+        const accountId = session()?.accountId;
+        const res = await economyApi.send(ROUTES.achievementRewards, { params: { profileId } });
+        return accountId && session()?.accountId === accountId && res.kind === 'ok' && ROUTES.achievementRewards.res(res.body) && res.body.live ? res.body : null;
+      },
+    });
     const { economy: svc, queue } = createServerEconomy({
       kv: localStorageKv(), api: economyApi, client: matchTickets, session,
       online: () => typeof navigator === 'undefined' || navigator.onLine !== false, newRequestId,

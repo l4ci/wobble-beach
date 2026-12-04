@@ -31,8 +31,11 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   // The career port is a fixture event, as on the career screen; the quick play row offers Career only with it (#1839).
   model.ctx.career ??= { start: id => fixture.emit({ name: 'career.start', value: id }), open: () => fixture.emit({ name: 'career.open' }) };
   if (rewards) {
-    model.ctx.economy = { shown: () => null, mode: () => rewards.tiers === undefined ? 'local' : 'live' };
-    model.ctx.achievementRewards = { scope: () => 'fixture-account', read: async () => rewards.tiers ?? null };
+    const mode = (): 'local' | 'live' => rewards.tiers === undefined ? 'local' : 'live';
+    model.ctx.economy = { shown: () => null, mode };
+    // The production owner of the tiers over an in-memory read (#1950).
+    const { createAchievementRewards } = await import('../../../src/app/achievement-rewards');
+    model.ctx.achievementRewards = createAchievementRewards({ scope: () => 'fixture-account', mode, read: async () => rewards.tiers ?? null });
   }
   const menu = mountMainMenu(menuRoot(), { ...model.ctx, actions });
   if (rewards) showHomeRewards = value => { rewards.tiers = value; menu.render(); };
