@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountStats } from '../../../src/ui/screens/stats';
+import type { StatsPorts } from '../../../src/ui/screens/stats';
+import type { AchievementRewardTiers } from '@wobble/shared/protocol';
+import { newProfileStats } from '../../../src/profile/model';
+import { createAchievementRewards } from '../../../src/app/achievement-rewards';
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+function dom() {
+  const nodes = new Map<string, ReturnType<typeof node>>();
+  function node() {
+    const attrs = new Map<string, string>();
+    return { appendChild() {}, append() {}, remove() {}, add() {}, hidden: true, textContent: '', innerHTML: '', className: '', value: '', style: {}, dataset: {} as Record<string, string>,
+      classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+      setAttribute: (k: string, v: string) => { attrs.set(k, v); }, getAttribute: (k: string) => attrs.get(k) ?? null, removeAttribute: (k: string) => { attrs.delete(k); },
+      addEventListener() {}, focus() {}, contains: () => false, closest: () => null, matches: () => false,
+      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML: (_p: string, h: string) => { for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
+  }
+  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
+  vi.stubGlobal('document', { createElement: node, getElementById: get, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null });
+  vi.stubGlobal('Option', class {});
+  return { get, root: node() as unknown as HTMLElement };
+}
+
+const paidWins: AchievementRewardTiers = { tiers: { wins: 1 }, payableTiers: { wins: 4 } };
+const settle = async (): Promise<void> => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
+
+describe('1950 achievements screen reads the shared reward tiers', () => {
+  it('loads the server tiers after the economy turns live while the screen is open', async () => {
+    const d = dom();
+    let mode: 'local' | 'live' = 'local';
+    const read = vi.fn(async () => paidWins);
+    const ctx = {
+      economy: { mode: () => mode },
+      achievementRewards: createAchievementRewards({ scope: () => 'a', mode: () => mode, read }),
+      router: { show: (id: string) => { d.get(id).hidden = false; } },
+      home: { title() {} },
+      query: { features: { achievements: true, progression: true } },
+      session: { profile: { id: 'p', inventory: [] }, stats: { p: { ...newProfileStats(), games: 10, wins: 20 } } },
+      profileActions: { claimAchievement: () => 0 },
+    } as unknown as StatsPorts;
+    const stats = mountStats(d.root, ctx, () => {});
+    stats.show('menu', 'ach');
+    await settle();
+    expect(read).not.toHaveBeenCalled();
+    // The economy's first read finishes: wiring repaints the open screen (app/wire/account.ts `changed`).
+    mode = 'live'; stats.render();
+    await settle();
+    expect(read).toHaveBeenCalledWith('p');
+    expect(d.get('pf-ach').innerHTML).toContain('data-claim="wins"');
+  });
+});

@@ -221,6 +221,19 @@ export interface CosmeticSetUi {
   equipSet(id: string): void;
 }
 
+/** The server's achievement reward tiers of the active scope (account, profile, economy mode), cached by one owner (#1950). */
+export interface AchievementRewardsUi {
+  /** undefined: the profile's economy is local, so no server tiers apply; null: no reply yet, or the server's answer is unknown. */
+  tiers(profileId: string): AchievementRewardTiers | null | undefined;
+  /**
+   * Starts a read unless one is in flight. `missing` reads only without a reply for the scope (also after a failed read);
+   * `refresh` replaces a reply; `reset` forgets the reply and any read in flight first.
+   */
+  load(profileId: string, when?: 'missing' | 'refresh' | 'reset'): void;
+  /** Called when a reply lands; the screens repaint without reading again. */
+  subscribe(fn: () => void): () => void;
+}
+
 /**
  * Gamepad capture for rebinding (#838), wrapping the input layer: `capture` reports the next fresh button press once
  * (B and losing the pad call `onCancel`) and blocks menu and play input meanwhile; the returned function ends it silently.
@@ -235,8 +248,8 @@ export interface UiContext {
   fullscreen?: FullscreenUi;
   /** The question before an invite link's code is stored (#1806); the start menu shows it. */
   referralOffer?: ReferralOfferUi;
-  /** Read-only server tiers for the claim view; null is unknown, and read never rejects. */
-  achievementRewards?: { scope?(): string | null; read(profileId: string): Promise<AchievementRewardTiers | null> };
+  /** Read-only server tiers for the claim view and the menu badge, one owner for both (#1950, app/achievement-rewards.ts). */
+  achievementRewards?: AchievementRewardsUi;
 
   /** Without it the shop and the wardrobe have no Sets tab. */
   sets?: CosmeticSetUi;
