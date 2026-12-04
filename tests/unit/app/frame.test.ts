@@ -1,3 +1,5 @@
+import { setCameraTarget } from '../../../src/game/camera';
+import { setFit, view as liveView } from '../../../src/render/view';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { createFxState } from '../../../src/fx/state';
@@ -640,4 +642,61 @@ it.each([0, 1, 2])('builds event HUD difficulty and streak from selected level %
   const scene = frame.buildScene();
   expect(scene.rules.level).toBe(level);
   expect(scene.streak).toEqual({ cur: 3, best: 7 });
+});
+
+it('draws surviving decor, camera and HUD between ticks without changing their tick state', () => {
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  const s = app.session; s.match.phase = 'menu';
+  setFit(800, 600, 1);
+  setCameraTarget(s.camera, { ...s.camera.cur, zoom: 2 }, 1000);
+  s.hud.scoreFx = { idx: 0, t: 10 };
+  s.hud.zoomFx = { text: 'NICE!', color: '#fff', t: 4, name: 'Ada' };
+  s.fxState.particles.push(
+    { x: 0, y: 0, vx: 1, vy: 1, life: 1, color: '#fff' },
+    { x: 10, y: 100, vx: 4, vy: -2, life: 20, color: '#fff' },
+    { x: 40, y: 499, vx: 4, vy: 4, life: 20, color: '#fff', size: 3, floor: 500, sand: true },
+  );
+  s.fxState.confetti.push({ x: 20, y: 100, vx: 4, vy: -2, rot: 1, vr: 0.4, w: 6, h: 3, color: '#fff', life: 100 });
+  s.fxState.puffs.push({ x: 50, t: 4 }); s.fxState.ripples.push({ x: 60, y: 470, t: 8 });
+  const scenery = sceneryFixture();
+  scenery.clouds.push({ x: 100, y: 50, s: 0.4, v: 2, a: 1, img: {} as HTMLCanvasElement });
+  const frame = createFrame({ app, scenery, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => 'm-inventory',
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  frame.step();
+  const current = JSON.stringify(s.fxState);
+  const decor = frame.buildScene(0.5).decor;
+  expect(decor.particles).toHaveLength(2); // the expired first item must not become the survivor's predecessor
+  expect(decor.particles[0]).toMatchObject({ x: 12, y: 99, life: 19.5 });
+  expect(decor.particles[1]).toMatchObject({ x: 42, y: 499.5 });
+  expect(decor.confetti[0]).toMatchObject({ x: 22, y: 99, rot: 1.2, life: 99.5 });
+  expect(decor.puffs[0].t).toBe(4.5); expect(decor.ripples[0].t).toBe(8.5);
+  expect(decor.clouds[0].x).toBe(101);
+  expect(frame.buildScene(0.5).hud).toMatchObject({ scoreFx: { t: 9.5 }, zoomFx: { t: 4.5 } });
+  expect(s.hud).toMatchObject({ scoreFx: { t: 9 }, zoomFx: { t: 5 } });
+  const camera = { ...s.camera.cur };
+  frame.draw(0, false); expect(liveView.s).toBe(1);
+  frame.draw(0.5, false); expect(liveView.s).toBeCloseTo((1 + camera.zoom) / 2);
+  frame.draw(1, false); expect(liveView.s).toBe(camera.zoom);
+  expect(s.camera.cur).toEqual(camera);
+  setCameraTarget(s.camera, { ...camera, zoom: 1 }, 0);
+  frame.draw(0, false); expect(liveView.s).toBe(1); // navigation/resize jumps never smear
+  const firstView = frame.buildScene(0.25);
+  const pieces = firstView.decor.particles, piece = pieces[0], cosmetic = firstView.match.blobs[0].cos;
+  const nextView = frame.buildScene(0.75);
+  expect(nextView.decor).toBe(firstView.decor);
+  expect(nextView.decor.particles).toBe(pieces); expect(nextView.decor.particles[0]).toBe(piece);
+  expect(nextView.match.blobs[0].cos).toBe(cosmetic);
+  expect(JSON.stringify(s.fxState)).toBe(current);
+  const born = { x: 200, y: 120, vx: 1, vy: -1, life: 20, color: '#fff' };
+  s.fxState.particles.push(born);
+  expect(frame.buildScene(0).decor.particles.at(-1)).toBe(born);
+  const frozen = frame.buildScene(1);
+  expect(frozen.match).toBe(s.match); expect(frozen.hud).toBe(s.hud);
+  expect(frozen.decor.particles).toBe(s.fxState.particles); expect(frozen.decor.clouds).toBe(scenery.clouds);
+  s.hud.zoomFx = { text: 'Next', color: '#fff', t: 10 };
+  frame.step();
+  expect(frame.buildScene(0.5).hud.zoomFx).toMatchObject({ text: 'Next', t: 10.5 });
+  expect(frame.buildScene(0.5).hud.zoomFx).not.toHaveProperty('name');
 });

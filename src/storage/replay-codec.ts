@@ -53,7 +53,7 @@ const string = (v: unknown): v is string => typeof v === 'string';
 const pair = (v: unknown, test: (x: unknown) => boolean): boolean => Array.isArray(v) && v.length === 2 && v.every(test);
 const scores = (v: unknown): boolean => pair(v, natural);
 function rules(v: unknown): boolean {
-  if (!object(v) || !['bot', '2p', 'bots', 'tournament', 'online'].includes(String(v.mode))
+  if (!object(v) || !string(v.mode) || !['bot', '2p', 'bots', 'tournament', 'online'].includes(v.mode)
     || typeof v.turbo !== 'boolean' || ![1, 3, 5].includes(Number(v.setsMode)) || typeof v.setsMode !== 'number') return false;
   const c = v.custom;
   if (!object(c) || typeof c.on !== 'boolean' || typeof c.deuce !== 'boolean') return false;
@@ -79,7 +79,7 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
     || !natural(v.ballStyle) || !string(v.build) || !pair(v.names, string) || !scores(v.score) || !scores(v.sets)
     || !pair(v.colors, c => pair(c, string))
     || !pair(v.skins, s => object(s) && string(s.id) && Array.isArray(s.parts) && s.parts.every(string))
-    || !pair(v.faces, f => object(f) && ['neutral', 'jump', 'smash', 'lost', 'cheer'].includes(String(f.kind))
+    || !pair(v.faces, f => object(f) && string(f.kind) && ['neutral', 'jump', 'smash', 'lost', 'cheer'].includes(f.kind)
       && finite(f.framesLeft) && Number.isSafeInteger(f.framesLeft) && f.framesLeft >= -1)
     || !string(v.body) || !Array.isArray(v.marks) || v.length > MAX_TICKS) return false;
   if (v.tournament !== undefined && (!object(v.tournament) || !string(v.tournament.round) || !v.tournament.round || !natural(v.tournament.matchIndex))) return false;

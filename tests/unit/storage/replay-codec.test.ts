@@ -35,6 +35,16 @@ describe('replay codec', () => {
     doc.rules.custom.points = 25;
     expect(log.rules.custom.points).toBe(15);
   });
+  it('1864 rejects arrays in enum fields even when their string coercion names a valid value', () => {
+    const doc = codec.encodeReplay!(replayLog(), replayMeta());
+    for (const bad of [
+      { ...doc, rules: { ...doc.rules, mode: ['online'] } },
+      { ...doc, faces: [{ ...doc.faces[0], kind: ['neutral'] }, doc.faces[1]] },
+    ]) {
+      expect(codec.validateReplayDoc!(bad)).toBe(false);
+      expect(() => codec.decodeReplay!(bad as typeof doc)).toThrow('Invalid replay data');
+    }
+  });
   it('rejects malformed metadata, rules and incomplete or oversized runs', () => {
     const doc = codec.encodeReplay!(replayLog(), replayMeta());
     expect(codec.validateReplayDoc!(doc)).toBe(true);

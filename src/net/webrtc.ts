@@ -30,7 +30,7 @@ export function canonicalEventDescriptor(value: unknown): WeeklyEventDescriptor 
 export type PairType = 'host' | 'srflx' | 'prflx' | 'relay' | 'unknown';
 
 export interface PeerLink {
-  /** Over one reliable, ordered DataChannel. Messages that arrive before the first `onMessage` are kept for it. */
+  /** Over one reliable, ordered DataChannel. Keeps at most 256 messages while no `onMessage` listener is attached. */
   channel: Channel;
   close(): void;
   /** Once, when the channel closes, ICE fails or stays `disconnected` past the grace, also after `close()`. Returns the unsubscribe. */
@@ -124,6 +124,10 @@ const CHANNEL_LABEL = 'wobble';
 const TURN_REFRESH_BEFORE_MS = 150_000;
 const TURN_REFRESH_WAIT_MS = 2000;
 const MAX_BUFFERED_SIGNALS = 256;
+/** Preserve the handshake prefix during listener gaps; drop later arrivals once full. */
+const MAX_PEER_BACKLOG = 256;
+/** UTF-16 code units, checked before JSON.parse; ample room for the handshake and all control messages. */
+const MAX_PEER_MESSAGE_CHARS = 16_384;
 
 /** How long a link may sit in ICE `disconnected` before it counts as lost and the reconnect flow starts. */
 export const ICE_DISCONNECTED_GRACE_MS = 4000;
@@ -150,7 +154,7 @@ export function fingerprintOf(sdp: string | undefined): string | null {
 }
 
 function decodeNetMsg(raw: unknown): NetMsg | null {
-  if (typeof raw !== 'string') return null;
+  if (typeof raw !== 'string' || raw.length > MAX_PEER_MESSAGE_CHARS) return null;
   try { return parseNetMsg(JSON.parse(raw)); } catch { return null; }
 }
 
@@ -196,7 +200,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
   dc.addEventListener('message', e => {
     const msg = decodeNetMsg(e.data);
     if (!msg) return;
-    if (listeners.size === 0) backlog.push(msg);
+    if (listeners.size === 0) { if (backlog.length < MAX_PEER_BACKLOG) backlog.push(msg); }
     else for (const cb of [...listeners]) cb(msg);
   });
   dc.addEventListener('close', ended);
