@@ -37,9 +37,9 @@ const HTML = `<div id="m-sub" hidden>
       <div class="screentitle head" data-i18n="menu.mode.title"></div>
     </div>
     <div class="cards">
+      ${group('mg-online', 'menu.online.title', '', 'oc-title')}
       ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'bot', 'menu.mode.bot', 'menu.mode.botSub')}${tile('bots', 'bots', 'menu.mode.bots', 'menu.mode.botsSub')}${careerEntryHtml}</div>`)}
       ${group('mg-local', 'menu.mode.groupLocal', `<div class="tiles">${tile('2p', '2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'tournament', 'menu.mode.tour', 'menu.mode.tourSub')}</div>`)}
-      ${group('mg-online', 'menu.online.title', '', 'oc-title')}
     </div>
     <span class="sr-only" id="m-sub-2p-reason"></span>
   </div>`;
@@ -50,7 +50,8 @@ export const MODE_SELECT_DEF: ScreenDef = {
   primary: root => {
     const id = root.dataset.returnFocus;
     delete root.dataset.returnFocus;
-    return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? root.querySelector<HTMLElement>('.modebtn');
+    const firstTile = [...root.querySelectorAll<HTMLButtonElement>('.modebtn')].find(tile => !tile.hidden && !tile.disabled);
+    return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? firstTile ?? null;
   },
 };
 
@@ -76,7 +77,7 @@ export interface ModeSelectPorts {
   deviceEnv: UiContext['deviceEnv'];
 }
 
-/** Moduskarten ("Wie spielst du?"): the weekly event banner, then the groups Allein, Zu zweit an einem Gerät and Online (#1439). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, opens the lobby or the leaderboard. */
+/** Moduskarten ("Wie spielst du?"): the weekly event banner, then the groups Online, Allein and Zu zweit an einem Gerät (#1888). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, opens the lobby or the leaderboard. */
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
@@ -127,7 +128,9 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'));
     return true;
   }
-  el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); }));
+  el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {
+    if (b.dataset.mode) b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); });
+  });
   const career = $('mode-career'), careerNext = $('mode-career-next'), careerArt = career.querySelector<HTMLCanvasElement>('canvas')!;
   career.addEventListener('click', () => { returnFocus('mode-career'); ctx.career?.open(); });
   /** The card names the next opponent of the shown profile; Purist hides it, and so does a context without the career port. */

@@ -218,16 +218,18 @@ const lastBoss = CAREER_OPPONENTS[CAREER_OPPONENTS.length - 1]!;
 const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
 const modeCases: LibraryCase[] = [
   {
-    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then the groups Allein (Gegen Bot, Bot vs Bot and the Karriere card, as big as the bot tiles, with the next opponent's look and name, #1818), Zu zweit an einem Gerät (2 Spieler, Turnier) and Online (the Online card under the group heading), nothing scrolls at 390×844. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then Online (Quick-Match and Ranked tiles, followed by the friend button and leaderboard link), Allein (Gegen Bot, Bot vs Bot and the Karriere card, as big as the bot tiles, with the next opponent's look and name, #1818), Zu zweit an einem Gerät (2 Spieler, Turnier), nothing scrolls at 390×844. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'],
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
     expectations: [
-      { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-solo + #mg-local + #mg-online:last-child' },
+      { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-online + #mg-solo + #mg-local:last-child' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
       { state: 'career', selector: '#mg-solo > .tiles > .modebtn[data-mode="bots"] + #mode-career[data-mode="career"]:last-child:not([hidden]) > .mode-name + #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
       { state: 'career', selector: `#mode-career > canvas[data-thumb="${CAREER_OPPONENTS[0]!.skin.parts[0]}"]:first-child` },
+      { state: 'online-search-tiles', selector: '#oc-quick.modebtn > .mode-art[aria-hidden="true"] + .mode-name[data-i18n="menu.online.quick"]' },
+      { state: 'online-search-tiles', selector: '#oc-ranked.modebtn > .mode-art[aria-hidden="true"] + .mode-name#oc-ranked-name' },
       { state: 'online-card', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby]) #oc-quick', role: 'button' },
       ...([['group-solo', 'mg-solo', 'mg-solo-title', 'menu.mode.groupSolo', ['bot', 'bots']], ['group-local', 'mg-local', 'mg-local-title', 'menu.mode.groupLocal', ['2p', 'tournament']]] as const).flatMap(([state, id, heading, key, modes]) => [
         { state, selector: `#${id}[role="group"][aria-labelledby="${heading}"] > h2#${heading}.mode-group-title:first-child`, text: () => t(key) },
@@ -265,14 +267,20 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, {}, 'long-name'),
   },
   {
-    ...decl('online-card'), title: 'Online card · signed in', group: 'Screens', description: `The Online card under the mode tiles, signed in: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Bestenliste opens the leaderboard (emits leaderboard.open). ${FIXTURE_NOTE}`,
+    ...decl('online-card'), title: 'Online card · signed in', group: 'Screens', description: `The Online search tiles before the solo and local modes, signed in: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Bestenliste opens the leaderboard (emits leaderboard.open). ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
     expectations: [
+      { state: 'default', selector: '#m-sub .cards > #mg-online:first-child + #mg-solo + #mg-local:last-child' },
+      { state: 'default', selector: '#oc-quick.modebtn > .mode-art[aria-hidden="true"] > svg.mode-icon' },
+      { state: 'default', selector: '#oc-ranked.modebtn > .mode-art[aria-hidden="true"] + .mode-name[data-fit]' },
       { state: 'default', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby])' },
+      { state: 'default', selector: '#m-sub .cards > #mg-online:first-child + #mg-solo + #mg-local:last-child' },
+      { state: 'default', selector: '#oc-quick.modebtn > .mode-art[aria-hidden="true"] > svg.mode-icon' },
+      { state: 'default', selector: '#oc-ranked.modebtn > .mode-art[aria-hidden="true"] + .mode-name[data-fit]' },
       { state: 'default', selector: '#mg-online > #oc-title', text: () => t('menu.online.title') },
-      { state: 'default', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
-      { state: 'default', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.ranked') },
+      { state: 'default', selector: '.online-card #oc-quick.modebtn:enabled', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'default', selector: '.online-card #oc-ranked.modebtn:enabled', role: 'button', text: () => t('menu.online.ranked') },
       { state: 'default', selector: '.online-card #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
       { state: 'default', selector: '.online-card #oc-leaderboard:enabled', role: 'button', text: () => t('menu.online.leaderboard') },
     ],
@@ -348,7 +356,7 @@ const modeCases: LibraryCase[] = [
   {
     ...decl('mode-select-two-player-locked'), title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad. No weekly event port: no banner; the Allein group heading comes first.',
-    expectations: [{ state: '2p-locked', selector: 'button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'no-event', selector: '#m-sub .cards > #mg-solo:first-child > #mg-solo-title:first-child', absent: '.weekly-event' }],
+    expectations: [{ state: '2p-locked', selector: 'button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'no-event', selector: '#m-sub .cards > #mg-online:first-child > #oc-title:first-child', absent: '.weekly-event' }],
     mount: fixture => mountModes(fixture, { phone: true }),
   },
 ];

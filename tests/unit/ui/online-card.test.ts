@@ -96,7 +96,7 @@ describe('online card: server unreachable (#1426 T3)', () => {
   });
   it('account lookup pending: Ranked reads Ranked, is disabled and starts no search a guest would fail', () => {
     const t = setup(SIGNED_OUT, { ready: false });
-    expect(t.$('oc-ranked').textContent).toBe(t$('menu.online.ranked'));
+    expect(t.$('oc-ranked').querySelector('.mode-name')!.textContent).toBe(t$('menu.online.ranked'));
     expect(t.$('oc-ranked').disabled).toBe(true);
     t.$('oc-ranked').click();
     expect(t.ranked).not.toHaveBeenCalled();
@@ -106,7 +106,7 @@ describe('online card: server unreachable (#1426 T3)', () => {
 describe('online card: Ranked, leaderboard and lobby (#1426)', () => {
   it('signed in: Ranked starts the ranked search from the play screen', () => {
     const t = setup(SIGNED_IN);
-    expect(t.$('oc-ranked').textContent).toBe(t$('menu.online.ranked'));
+    expect(t.$('oc-ranked').querySelector('.mode-name')!.textContent).toBe(t$('menu.online.ranked'));
     t.$('oc-ranked').click();
     expect(t.ranked).toHaveBeenCalledTimes(1);
     expect(t.open).toHaveBeenCalledWith('play');
@@ -115,7 +115,7 @@ describe('online card: Ranked, leaderboard and lobby (#1426)', () => {
   it('signed out: Ranked reads "Für Ranked anmelden" and opens sign-in, never the ranked search', () => {
     const t = setup(SIGNED_OUT);
     expect(t.$('oc-ranked').hidden).toBe(false);
-    expect(t.$('oc-ranked').textContent).toBe(t$('menu.online.rankedSignIn'));
+    expect(t.$('oc-ranked').querySelector('.mode-name')!.textContent).toBe(t$('menu.online.rankedSignIn'));
     t.$('oc-ranked').click();
     expect(t.signIn).toHaveBeenCalledTimes(1);
     expect(t.ranked).not.toHaveBeenCalled();
@@ -163,16 +163,44 @@ describe('online card: Quick-Match and cancel (#1426)', () => {
     t.popTo('m-sub');
     expect(t.doc.activeElement?.id, "expected '#oc-quick' to be the active element").toBe('oc-quick');
     expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.id).toBe('oc-quick');
-    expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.dataset.mode).toBe('bot');
+    expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.id).toBe('oc-quick');
   });
 
   it('a later click on the play screen replaces a pending return target', () => {
     const t = setup();
     t.modes.returnFocus('oc-quick');
     t.modes.el.click();
-    expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.dataset.mode).toBe('bot');
+    expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.id).toBe('oc-quick');
     t.modes.returnFocus('oc-quick');
     t.$('oc-friend').click();
     expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.id).toBe('oc-friend');
+  });
+});
+
+// The label is the only mutable part: account and locale changes must keep each tile's picture.
+describe('Online search tiles (#1888)', () => {
+  it('uses the mode tile structure, with different decorative pictures and a label below each', () => {
+    const t = setup(SIGNED_OUT);
+    for (const id of ['oc-quick', 'oc-ranked']) {
+      const tile = t.$(id);
+      expect(tile.classList.contains('modebtn'), id).toBe(true);
+      expect(tile.children.map(n => n.className), id).toEqual(['mode-art', 'mode-name']);
+      expect(tile.children[0].getAttribute('aria-hidden')).toBe('true');
+      expect(tile.querySelector('svg')).toBeTruthy();
+    }
+    t.modes.render();
+    expect(t.$('oc-ranked').querySelector('svg')).toBeTruthy();
+  });
+  it('a blocked or hidden Online tile is skipped by initial keyboard focus', () => {
+    const t = setup(SIGNED_IN, { reach: 'unreachable' });
+    expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.dataset.mode).toBe('bot');
+  });
+  it('cancelling Ranked returns focus to Ranked without starting an offline match setup', () => {
+    const t = setup(SIGNED_IN);
+    t.$('oc-ranked').click();
+    expect(t.router.visible()).toBe('m-online-status');
+    t.popTo('m-sub');
+    expect(t.doc.activeElement?.id).toBe('oc-ranked');
+    expect(t.ranked).toHaveBeenCalledTimes(1);
   });
 });
