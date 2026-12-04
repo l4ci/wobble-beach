@@ -25,7 +25,7 @@ let handle: StatsHandle | null = null;
 let showPendingRewards: ((offline: boolean) => void) | null = null;
 let showKnownRewards: ((offline: boolean) => void) | null = null;
 async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false, rewardTiers?: AchievementRewardTiers): Promise<void> {
-  const [{ mountStats }, model] = await Promise.all([import('../../../src/ui/screens/stats'), screenModel(fixture, { profile: true, ...options })]);
+  const [{ mountStats }, { createAchievementRewards }, model] = await Promise.all([import('../../../src/ui/screens/stats'), import('../../../src/app/achievement-rewards'), screenModel(fixture, { profile: true, ...options })]);
   const profile = model.ctx.session.profile;
   if (shape && profile) shape(model.ctx.session.stats[profile.id]);
   // The shape can raise tiers; unless the case asks for open claims they count as claimed, like the screenModel default.
@@ -34,7 +34,9 @@ async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: S
   const ctx = offline ? { ...model.ctx, economy: { shown: () => null, mode: () => 'offline' as const } } : model.ctx;
   if (rewardTiers) {
     let tiers: AchievementRewardTiers | null = rewardTiers, disconnected = offline;
-    Object.assign(ctx, { economy: { shown: () => null, mode: () => disconnected ? 'offline' as const : 'live' as const }, achievementRewards: { read: async () => tiers } });
+    const mode = (): 'offline' | 'live' => disconnected ? 'offline' : 'live';
+    // The production owner of the tiers over an in-memory read (#1950).
+    Object.assign(ctx, { economy: { shown: () => null, mode }, achievementRewards: createAchievementRewards({ scope: () => null, mode, read: async () => tiers }) });
     showPendingRewards = offline => { tiers = null; disconnected = offline; handle!.show('menu', 'ach'); };
     showKnownRewards = offline => { tiers = rewardTiers; disconnected = offline; handle!.show('menu', 'ach'); };
   }
