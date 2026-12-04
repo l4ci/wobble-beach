@@ -142,10 +142,11 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats'),
   },
   {
-    ...meta, ...decl('stats-achievements'), title: 'Stats · achievements tab', description: `Achievement grid with tiers and locked entries, reached by the tab chip. ${NOTE}`,
+    ...meta, ...decl('stats-achievements'), title: 'Stats · achievements tab', description: `Achievement grid with tiers and locked entries, reached by the tab chip. Progress and next-tier phrases wrap as units on phones. ${NOTE}`,
      obligations: ['Every achievement definition itself is catalogued by registry-achievements.'], expectations: [
       { state: 'achievements', selector: '#m-stats .sect[data-sec="ach"]:not([hidden]) #pf-ach .achr', absent: '#m-stats .sect[data-sec="stats"]:not([hidden])' },
       { state: 'achievements', selector: '#st-tab-ach[aria-selected=true]' },
+      { state: 'achievements', selector: '#pf-ach .achr small .ach-part' },
       { state: 'tab-switch', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])', act: () => click('#st-tabs button[data-tab="stats"]') },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach'),
   },

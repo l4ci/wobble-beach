@@ -33,9 +33,9 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const title = (prev ?? tiers[0])?.[1] ?? '';
   const payableTier = opts.payableTier === undefined ? opts.rewardTier : opts.payableTier;
   const nextGold = opts.gold && !maxed && (payableTier === undefined || (payableTier !== null && tier + 1 <= payableTier)) ? achTierGold(ac, tier + 1) : 0;
-  const sub = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)} → ${next?.[1] ?? ''}`;
+  const progress = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)}`;
   // The next tier's gold: coin and amount drawn, the screen reader hears "N gold" instead (#1406).
-  const tierGold = nextGold > 0 ? ` · <span class="ach-gold"><span aria-hidden="true">+${nextGold}</span>${GOLD_COIN}<span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span>` : '';
+  const tierGold = nextGold > 0 ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-gold"><span aria-hidden="true">+${nextGold}</span>${GOLD_COIN}<span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span></span>` : '';
   const dots = tiers.length > 1
     ? `<span class="pips" role="img" aria-label="${t('screens.ach.tierOf', { n: tier, total: tiers.length })}">${tiers.map((_, k) => `<i${k < tier ? ' class="on"' : ''}></i>`).join('')}</span>`
     : '';
@@ -44,12 +44,15 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned, opts.rewardTier) : 0;
   const noGold = opts.gold && ((reached && (achTierGold(ac, tier) === 0 || (opts.rewardTier != null && tier > opts.rewardTier)))
     || (!maxed && payableTier != null && tier + 1 > payableTier));
-  const rewardNote = noGold ? ` · <span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span>`
-    : opts.gold && opts.claim && opts.rewardTier === null ? ` · <span class="ach-reward-pending">${esc(t(opts.offline ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold'))}</span>` : '';
+  const rewardNote = noGold ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span></span>`
+    : opts.gold && opts.claim && opts.rewardTier === null ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-reward-pending">${esc(t(opts.offline ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold'))}</span></span>` : '';
+  // Prefer the break before the next tier; oversized phrases can still wrap inside the column (#1897).
+  const progressPart = `<span class="ach-part"><span class="ach-piece">${esc(ac.name)}</span><span class="ach-piece"><span class="line-sep"> · </span>${esc(progress)}</span>${maxed ? rewardNote : ''}</span>`;
+  const tierPart = maxed ? '' : ` <span class="ach-part"><span class="ach-piece">→ <span class="ach-tier-name">${esc(next?.[1] ?? '')}</span></span>${tierGold}${rewardNote}</span>`;
   const end = open > 0
     ? `<button type="button" class="ach-claim" data-claim="${ac.id}"${opts.offline ? ` disabled title="${esc(t('screens.shop.needsConnection'))}"` : ''} aria-label="${esc(t('screens.ach.claimAria', { gold: open, name: ac.name }) + (opts.offline ? `. ${t('screens.shop.needsConnection')}` : ''))}">${GOLD_COIN}<span aria-hidden="true">${open}</span></button>`
     : `<span class="mark" role="img" aria-label="${t(reached ? 'screens.ach.markDone' : 'screens.ach.markLocked')}">${reached ? CHECK : LOCK}</span>`;
-  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${esc(ac.name)} · ${esc(sub)}${tierGold}${rewardNote}</small>${bar}</div>${end}</div>`;
+  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${progressPart}${tierPart}</small>${bar}</div>${end}</div>`;
 }
 
 /** Own line of an unlock toast (#1406): a paying tier names its reward ready to claim; `gold` 0 adds no line. */

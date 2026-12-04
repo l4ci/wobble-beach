@@ -62,7 +62,7 @@ export function profileHeader(profile: Profile, xp: number, rank?: number | { id
     + (rank == null ? '' : `<button type="button" id="pf-rank" class="pf-rank"${rankTitle(rank)}>${esc(rankLabel(rank))}</button>`)
     + `<div class="xpbar"><i style="width:${pct}%"></i></div>`
     + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div>`
-    + `<div class="xpline milestone">${t('screens.profile.milestone', { level: m.level, reward: esc(m.item ? itemLabel(m.item) : t('screens.common.gold', { n: m.gold })) })}</div></div>`;
+    + `<div class="xpline milestone"><span class="ach-part"><span class="ach-piece">${t('screens.profile.milestone', { level: m.level, reward: `<span class="ach-piece milestone-reward">${esc(m.item ? itemLabel(m.item) : t('screens.common.gold', { n: m.gold }))}</span>` }).replace(' · ', '</span><span class="ach-piece"><span class="line-sep"> · </span>')}</span></span></div></div>`;
 }
 
 /** The leaderboard standing the profile header shows, only for the board profile: the rank while listed, or the idle window while inactive. */
