@@ -93,6 +93,11 @@ export const PRESETS: Record<string, Record<string, string>> = {
       inventory: ['bumps', 'color:Gold', 'color:Gelb', 'cap:gold', 'cap:gelb'], stats: { gold: 1500, goldEarned: 1500, xp: 20000 } }),
     'bv.settings': JSON.stringify({ ...JSON.parse(settings('bot')), botColorChoice: 'Gelb' }),
   },
+  /** Snowman set with its colour and ball owned; the card previews all five parts (#1884). */
+  playerSnowman: withProfile('bot', {
+    ...profile,
+    inventory: ['bumps', 'carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball'],
+  }),
   playerInventory: withProfile('bot', {
     ...profile,
     skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },

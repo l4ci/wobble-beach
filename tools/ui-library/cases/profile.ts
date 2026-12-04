@@ -648,6 +648,10 @@ const shopSets: LibraryCase[] = [
     description: `The Sets tab after New and Seasonal: one item-sized card per set on sale, with one dressed wobble, its rarest part’s rarity, the set price (20 % off the missing parts, rounded down) and the single prices struck through. The player owns the Santa beard, so Santa costs less. Select a card to buy in the footer; a bought set stays as a complete card. ${NOTE}`,
 
     expectations: [
+      { state: 'set-with-colour', selector: `${setCard('snowman')} canvas[data-set-thumb*="color:Schneemann"]` },
+      { state: 'set-with-colour', selector: `${setCard('snowman')} > .sr-only`, text: partSpoken('color:Schneemann', false) },
+      { state: 'set-with-ball', selector: `${setCard('snowman')} canvas[data-set-thumb*="ball:snowball"]` },
+      { state: 'set-with-ball', selector: `${setCard('snowman')} > .sr-only`, text: partSpoken('ball:snowball', false) },
       { state: 'sets-chip', selector: '#shop-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets'), absent: '#shop-cats [data-chip="featured"].on' },
       { state: 'set-cards', selector: setCard('santa'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-cards', selector: setCard('elf'), text: () => t('screens.cosmeticSet.elf') },
       { state: 'set-cards', selector: `${setCard('santa')} canvas[data-set-thumb="santahat santabeard santaoutfit"]` }, { state: 'set-cards', selector: `${setCard('elf')} canvas[data-set-thumb="elfhat elfoutfit"]` },
@@ -832,7 +836,12 @@ async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[]
   const p = model.ctx.session.profile!;
   const screen = mountInventory(cardRoot(), { ...model.ctx,
     // The sets port runs the real equipSet on the fixture profile; the game passes app/profile-service.ts `equipSet` through UiContext.sets (#1282).
-    sets: { list: COSMETIC_SETS, equipSet(id: string) { p.skin = equipSet(p, id); fixture.emit({ name: 'profile.equipSet', value: id }); } },
+    sets: { list: COSMETIC_SETS, equipSet(id: string) {
+      const loadout = equipSet(p, id); p.skin = loadout.skin;
+      if (loadout.color) { p.color = loadout.color; delete p.colorRandom; }
+      if (loadout.ball) { p.ball = loadout.ball; delete p.ballRandom; }
+      fixture.emit({ name: 'profile.equipSet', value: id });
+    } },
   });
   model.ctx.router.register(screen.def, screen.el); screen.show();
   if (document.querySelector('#inv-cats [data-chip="sets"]')) click('#inv-cats [data-chip="sets"]');
@@ -844,9 +853,14 @@ const wardrobeSetsMeta = {
 const wardrobeSetCases: LibraryCase[] = [
   {
     ...wardrobeSetsMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets tab',
-    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the full outfit is previewed), Elf is complete (announced to screen readers). The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686), the sunglasses a part-owned Rapper card (#1742). The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
+    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the full outfit is previewed), Elf is complete (announced to screen readers). The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686), the sunglasses a part-owned Rapper card (#1742). The Snowman card includes the owned snow colour and snowball, with the wearable parts missing. The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
 
     expectations: [
+      { state: 'set-with-colour', selector: invSet('snowman', ' canvas[data-set-thumb*="color:Schneemann"]') },
+      { state: 'set-with-colour', selector: invSet('snowman', ' > span.sr-only'), text: partSpoken('color:Schneemann', true) },
+      { state: 'set-with-ball', selector: invSet('snowman', ' canvas[data-set-thumb*="ball:snowball"]') },
+      { state: 'set-with-ball', selector: invSet('snowman', '.on .inv-check'), act: () => click(`${invSet('snowman')} button[data-wear-set="snowman"]`) },
+      { state: 'set-with-ball', selector: invSet('snowman', ' > span.sr-only'), text: partSpoken('ball:snowball', true) },
       { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
       { state: 'set-card-parts', selector: invSet('santa', ' b'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-card-parts', selector: invSet('elf', ' b'), text: () => t('screens.cosmeticSet.elf') },
       { state: 'set-card-parts', selector: invSet('santa', ' canvas[data-set-thumb="santahat santabeard santaoutfit"]') },
@@ -862,7 +876,7 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'wardrobe-set-sections', selector: '#inv-setsec-holidays + .inv-set[data-set="santa"]' },
       { state: 'wardrobe-set-sections', selector: '#inv-grid > h2.shop-sec#inv-setsec-beach', text: () => t('screens.setCategory.beach') },
     ],
-    mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'elfhat', 'elfoutfit']),
+    mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'elfhat', 'elfoutfit', 'color:Schneemann', 'ball:snowball']),
   },
   {
     ...wardrobeSetsMeta, ...decl('wardrobe-sets-none'), title: 'Wardrobe · no Sets tab without a set part',

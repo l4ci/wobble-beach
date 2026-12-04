@@ -288,6 +288,20 @@ describe('match end through the host path (profile-service + MemoryRepository)',
       expect(buySet('nope')).toBe(false);
     });
 
+    it('wear set applies colour and ball, clears Random and saves once', () => {
+      const p = winterBuyer(0, ['color:Schneemann', 'ball:snowball']);
+      p.colorRandom = p.ballRandom = true;
+      const skin = p.skin;
+      const save = vi.spyOn(repo, 'saveProfiles');
+      equipSet('snowman');
+      expect(p.color).toBe('Schneemann');
+      expect(p.ball).toBe('ball:snowball');
+      expect(p.colorRandom).toBeUndefined();
+      expect(p.ballRandom).toBeUndefined();
+      expect(p.skin).toEqual(skin);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
     it('wear set equips the owned parts on the profile and the menu figure, keeps other slots and saves', async () => {
       const p = winterBuyer(0, ['santahat', 'santabeard']);
       p.skin = { ...p.skin, parts: ['cap'] };
