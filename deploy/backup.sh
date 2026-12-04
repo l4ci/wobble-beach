@@ -105,7 +105,8 @@ known_hosts="$(env_value BACKUP_KNOWN_HOSTS '')"
   die 'invalid backup target; local copies retained'
 [[ "$ssh_key" =~ ^/[a-zA-Z0-9_./-]+$ && "$known_hosts" =~ ^/[a-zA-Z0-9_./-]+$ ]] ||
   die 'invalid SSH file paths; local copies retained'
-remote_keep_days="$(env_value BACKUP_REMOTE_KEEP_DAYS 0)"
+# Default 14 days (#1378, #1867): off-host dumps also hold deleted accounts. Only an explicit 0 keeps them indefinitely.
+remote_keep_days="$(env_value BACKUP_REMOTE_KEEP_DAYS 14)"
 [[ "$remote_keep_days" =~ ^(0|[1-9][0-9]{0,3})$ ]] ||
   die 'invalid remote retention settings; local copies retained'
 remote_host="${target%%:*}"
