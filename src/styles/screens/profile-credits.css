@@ -20,6 +20,14 @@
   .xpbar{height:10px;border-radius:5px;background:#dfe3ec;overflow:hidden;border:1px solid var(--ink)}
   .xpbar i{display:block;height:100%;background:var(--p)}
   .xpline{font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--text-hint)}
+  /* Clip a separator in the gap when its following phrase starts a wrapped phone line (#1897). */
+  @media (max-width:700px){
+    .xpline.milestone{display:block}
+    .ach-part{display:inline-flex;flex-wrap:wrap;column-gap:.8em;max-width:100%;overflow:hidden;vertical-align:bottom}
+    .ach-piece{position:relative;max-width:100%;overflow-wrap:anywhere}
+    .ach-tier-name{display:inline-block;max-width:100%}
+    .line-sep{position:absolute;right:100%;width:.8em;text-align:center;white-space:pre}
+  }
   .xpline b{color:var(--ink)}
   /* Erfolgszeilen (#1143): Maße aus docs/design/2026-11-15-overlay-screens.html, nur Zeilen, keine Buttons, Chips, Tabs oder Eingaben */
   /* Kopf des Erfolge-Tabs (#1235): Filter links, Stufenzähler rechts; Banner und Tab benennen den Screen. */
