@@ -35,6 +35,22 @@ it('disconnecting a live identity pauses sync and preserves the dirty account co
 });
 
 describe('223 account collection controller', () => {
+  it('1865 keeps a linked device local conflict choice through the normal write when local select is refused', async () => {
+    const s = server(), c = await linked(s);
+    const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Keep local';
+    await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
+    s.setAccount('Remote');
+    await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('conflict');
+    const answer = s.answer.getMockImplementation()!;
+    s.answer.mockImplementation(req => req.path.endsWith('/select') && req.body?.choice === 'local'
+      ? Promise.resolve(replyOf(400, { error: 'invalid-choice' })) : answer(req));
+    await c.cloud.resolve('local');
+    expect(c.cloud.view.status).toBe('ready');
+    expect(names(s.account!.collection)).toEqual(['Keep local']);
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Keep local');
+    expect(c.cloud.repo.root()).not.toHaveProperty('selection');
+  });
   it.each([['local', 1130, 1700], ['account', 1110, 1650]] as const)('997 two devices settle milestone rewards, resolve with %s and reload without double pay or item loss', async (choice, gold, xp) => {
     const s = server(), a = await client(s);
     await a.guest.saveStats('p', { ...newProfileStats(), xp: 1550, gold: 1000, goldEarned: 1000, rewardLevel: 4 });
@@ -192,7 +208,7 @@ describe('223 account collection controller', () => {
     expect(s.log.some(x => x.method === 'PUT')).toBe(false);
     expect(names(s.account!.collection)).toEqual(['Other device']); expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Offline');
     await c.cloud.resolve('local');
-    expect(s.log.at(-1)?.body).toMatchObject({ choice: 'local', accountRevision: 2 });
+    expect(s.log.at(-1)).toMatchObject({ method: 'PUT', path: '/v4/account/saves', body: { revision: 2 } });
     expect(names(s.account!.collection)).toEqual(['Offline']); expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.repo.state()?.dirty).toBe(false);
   });
   it('936 keeping the account on a linked device replaces the changed device save', async () => {
@@ -552,7 +568,7 @@ describe('223 account response boundaries', () => {
     const set = c.kv.set, fetch = s.answer.getMockImplementation()!;
     s.answer.mockImplementation(async req => {
       const response = await fetch(req);
-      if (req.path.endsWith('/select') && response.kind === 'ok') c.kv.set = () => { throw new Error('quota'); };
+      if (req.method === 'PUT' && response.kind === 'ok') c.kv.set = () => { throw new Error('quota'); };
       return response;
     });
     await c.cloud.resolve('local'); c.kv.set = set; s.answer.mockImplementation(fetch);

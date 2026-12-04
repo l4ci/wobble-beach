@@ -28,6 +28,7 @@
 @import './motion.css';
 
 @import './app-controls.css';
+@import './link-status.css';
 
 @import './components/control-bar.css';
 @import './components/chart.css';

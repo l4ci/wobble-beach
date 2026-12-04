@@ -1,5 +1,5 @@
 import { PROTECTED_PROFILE_FIELDS, type AccountCollection, type ProtectedProfileField } from '@wobble/shared';
-import { clampCareerStep, levelFor, milestoneItemsUpTo } from '@wobble/shared/match';
+import { clampCareerStep, defaultSkinRef, FREE_ITEMS, levelFor, milestoneItemsUpTo } from '@wobble/shared/match';
 import { claimOf } from './achievement-claims';
 import { AccountSaveError } from './account-save-store';
 import { EMPTY_BALANCE } from './ledger';
@@ -30,7 +30,8 @@ export const profileIdOf = (key: unknown): string | null => typeof key === 'stri
 
 /**
  * The collection with the server's view in every protected field: `inventory` of each `profile:<id>` (with the milestone items
- * of reached levels, `fencedInventory`), the rest of each `stats:<id>`. Every other document and field stays as sent. A field the client codec leaves absent stays absent while its
+ * of reached levels, `fencedInventory`), the rest of each `stats:<id>`. Worn equipment is limited to that inventory or free
+ * items. Every other document and field stays as sent. A field the client codec leaves absent stays absent while its
  * view is the value absence stands for, so an untouched profile keeps its bytes. Runs on the request body before it is
  * normalised, so the plausibility checks see the fenced document: a document that is no record passes through for them to refuse.
  * `keepHigherCareer` (#1725, the save choice of a kept local save only): a sent `careerStep` above the server's stays, so a guest
@@ -42,7 +43,16 @@ export function fenceCollection(incoming: AccountCollection, viewOf: (profileId:
     const id = profileIdOf(d.key);
     if (id === null) return d;
     const view = viewOf(id), sent = d.body;
-    if (d.key.startsWith('profile:')) return { ...d, body: { ...sent, inventory: fencedInventory(sent.inventory, view) } };
+    if (d.key.startsWith('profile:')) {
+      const inventory = fencedInventory(sent.inventory, view);
+      // Check equipment against the fenced inventory, never against ownership claimed by the client.
+      const owns = (id: unknown): id is string => typeof id === 'string' && (FREE_ITEMS.includes(id) || inventory.includes(id));
+      const skin = isRecord(sent.skin) ? { ...sent.skin,
+        id: owns(sent.skin.id) ? sent.skin.id : defaultSkinRef().id,
+        parts: Array.isArray(sent.skin.parts) ? sent.skin.parts.filter(owns) : sent.skin.parts,
+      } : sent.skin;
+      return { ...d, body: { ...sent, inventory, ...('skin' in sent ? { skin } : {}) } };
+    }
     const body: Record<string, unknown> = { ...sent };
     for (const k of STATS_FIELDS) {
       if (!(k in sent) && ABSENT_MEANS[k]?.(view[k])) continue;

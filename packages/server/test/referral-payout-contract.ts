@@ -67,8 +67,24 @@ export function referralPayoutContract(name: string, make: () => Promise<PayoutR
         await expect(halted).rejects.toBeInstanceOf(DeletionPendingError);
       };
       const referralRows = async (accountId: string) => (await store.ledger.entries(accountId)).filter(e => e.source === 'referral');
-      return { store, link, device, bound, play, fence, referralRows };
+      return { store, link, device, bound, play, fence, referralRows, deviceOf: (proof: AccountProof) => devices.get(proof.accountId)! };
     }
+
+    it.each([false, true])('1865 hides referral names when hidden or pending deletion, just like invitation (paid: %s)', async paid => {
+      const r = await setup(), { inviter, invitee } = await r.bound();
+      if (paid) for (let i = 1; i <= GAMES; i++) await r.play(invitee, T0 + i * 1000);
+      const device = r.deviceOf(invitee), code = await r.store.referrals.code(invitee.accountId);
+      await r.store.boardEntries.publish(invitee, device, { profileId: 'p1', name: 'Kim', country: 'DE', chosen: true });
+      expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ name: 'Kim' }]);
+      await r.store.boardEntries.setHidden(invitee, device, true);
+      expect(await r.store.referrals.invitation(code, null, T0)).toMatchObject({ name: null });
+      expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ name: null, paid }]);
+      await r.store.boardEntries.setHidden(invitee, device, false);
+      expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ name: 'Kim' }]);
+      await r.fence(invitee);
+      expect(await r.store.referrals.invitation(code, null, T0)).toMatchObject({ name: null });
+      expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ name: null, paid }]);
+    });
 
     it('books the reward rows of both sides at the settlement time of the counted match', async () => {
       const r = await setup(), { inviter, invitee } = await r.bound();

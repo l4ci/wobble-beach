@@ -148,7 +148,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   function closeConflict(): void { pending = null; conflict = null; }
   /**
-   * Keeps one save: the server writes it to the account, links this device and deletes its guest docs; then the device
+   * Keeps one save: the server writes it to the account, linking a guest device and deleting its guest docs; then the device
    * takes the kept save. `dropGuest` deletes the losing guest save of this device after that commit.
    */
   async function commitSelect(choice: 'local' | 'account', remote: Candidates, local: LocalCapture, dropGuest: boolean, c: number, scope: string | null, epoch: number, other = remote.account?.collection): Promise<void> {
@@ -163,7 +163,10 @@ export function createAccountCloud(d: Deps): AccountCloud {
     const wireChoice = choice === 'account' && remote.account && collectionsEqual(chosen, remote.account.collection) ? 'account' : 'local';
     let result: ReturnType<typeof versionOf>;
     try {
-      result = versionOf(await call(ROUTES.accountSavesSelect, { local: wireChoice === 'local' ? chosen : local.collection, accountRevision: remote.account?.revision ?? 0, deviceRevision: remote.device.revision, choice: wireChoice }));
+      // A linked device cannot adopt a local save again (#1865). Its conflict/recovery choice is a normal fenced write.
+      result = versionOf(remote.device.linked && wireChoice === 'local'
+        ? await call(ROUTES.accountSavesWrite, { collection: chosen, revision: remote.account?.revision ?? 0 })
+        : await call(ROUTES.accountSavesSelect, { local: wireChoice === 'local' ? chosen : local.collection, accountRevision: remote.account?.revision ?? 0, deviceRevision: remote.device.revision, choice: wireChoice }));
     } catch (error) {
       // Only this call's new staging may be cancelled after a definitive rejection. Joining another
       // request makes it shared: that request may already have committed, even when this one gets 409.

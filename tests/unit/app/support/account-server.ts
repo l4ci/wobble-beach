@@ -47,6 +47,7 @@ export function server() {
     if (path.endsWith('/select')) {
       if (body.accountRevision !== (account?.revision ?? 0) || body.deviceRevision !== device.revision) return json({ error: 'conflict' }, 409);
       if (body.choice !== 'local' && body.choice !== 'account') return json({ error: 'collection' }, 400);
+      if (device.linked && body.choice === 'local') return json({ error: 'invalid-choice' }, 400);
       const chosen = body.choice === 'local' ? body.local : account?.collection; if (!chosen) return json({ error: 'invalid-choice' }, 400);
       // One online save: the kept one goes to the account, the guest docs of this device are deleted, nothing is archived.
       account = { collection: fence ? fence(chosen as AccountCollection) : chosen as AccountCollection, revision: (account?.revision ?? 0)+1 }; device.collection = []; device.linked = true; return replied(account);
