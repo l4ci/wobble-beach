@@ -299,15 +299,19 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
   // The session ended earlier: every account call answers 401 and the line asks for a new login.
   { name: 'signed-out', preset: 'playerSignedOut', run: openKonto(/Abgemeldet · Gaststand aktiv/) },
-  // Another tab changed the account root while the sync failed: the retry sees the new epoch and pauses.
+  // Another tab changed the account root while the sync failed: its storage event pauses this tab.
   // The app reloads right after (bootstrap.ts, reason 'scope'); the aborted reload keeps the paused line on screen.
   { name: 'paused', preset: 'playerAccount', api: 'error', run: openKonto(/Synchronisation fehlgeschlagen/, async (page) => {
-    await page.evaluate(() => {
-      const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
-      localStorage.setItem('bv.accounts.v1', JSON.stringify({ ...root, epoch: root.epoch + 1 }));
-    });
+    // Let entry reads finish before aborting navigation. Clicking retry also refreshes the identity in parallel;
+    // its late menu/achievement read races the aborted reload in WebKit. Deliver the actual cross-tab signal instead.
+    await page.waitForLoadState('networkidle');
     await page.route((url) => url.pathname.endsWith('/index.html'), (route) => route.abort('aborted'));
-    await click(page, '#account-status [data-action="refresh"]');
+    await page.evaluate(() => {
+      const key = 'bv.accounts.v1', oldValue = localStorage.getItem(key)!;
+      const root = JSON.parse(oldValue), newValue = JSON.stringify({ ...root, epoch: root.epoch + 1 });
+      localStorage.setItem(key, newValue);
+      window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage }));
+    });
     await expect(page.locator('#account-status')).toContainText(/Synchronisation pausiert/);
     await expect(page.locator('#account-status [data-action="refresh"]')).toHaveText('Erneut prüfen');
   }) },

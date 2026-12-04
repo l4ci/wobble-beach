@@ -74,6 +74,7 @@ describe('local match recording through tickGame', () => {
     expect(checksumMatch(replayMatch(decodeReplay(doc)))).toBe(live);
     expect(doc.finalChecksum).toBe(live);
     expect(doc).toHaveProperty('initialFrame', 998);
+    expect(doc.rules.simVersion).toBe(5);
     expect(doc.rules.mode).toBe(mode); expect(service.list()[0].id).toBe(doc.id);
     const log = decodeReplay(doc), cfg = configFromRules(log.rules), rng = seededRng(log.seed);
     const m = newMatchState(doc.colors, doc.names); m.frame = log.initialFrame ?? 0; restartMatch(m, cfg, rng);
