@@ -63,7 +63,7 @@
     .shopgrid{grid-template-columns:repeat(auto-fill,minmax(max(98px,calc((100% - 17px) / 3)),1fr))}
   }
   .shopitem{position:relative;min-width:0;box-sizing:border-box;background:#f1f3f8;border:3px solid var(--ink);border-radius:14px;padding:8px 6px 10px;box-shadow:0 3px 0 var(--ink);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font:inherit;color:var(--ink);cursor:pointer;transition:transform .08s,box-shadow .08s}
-  .shopitem:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  .shopitem:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .shopitem.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
   .shopitem:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .shopitem b{max-width:100%;font-size:13px;line-height:1.2;overflow-wrap:anywhere;hyphens:manual}
@@ -86,7 +86,7 @@
   /* Sets share the item grid's single-cell footprint and thumbnail. */
   .shop-countdown{grid-column:1/-1;margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
   .shopitem.shop-set.complete,.shopitem.owned{cursor:default}
-  .shopitem.shop-set.complete:active,.shopitem.owned:active{transform:none;box-shadow:0 3px 0 var(--ink)}
+  .shopitem.shop-set.complete:is(:active,.pressed),.shopitem.owned:is(:active,.pressed){transform:none;box-shadow:0 3px 0 var(--ink)}
   .shop-set > span[aria-hidden]{max-width:100%;min-width:0}
   .shop-set-prices{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 6px}
   .shopitem .shop-set-full{color:var(--text-hint);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -132,7 +132,7 @@
   .inv-tile.picked{border-color:var(--o-fill)}
   .inv-tile.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5);box-shadow:none}
   .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;line-height:1.2;text-align:center;position:relative;transition:transform .08s}
-  .inv-main:active{transform:translateY(2px)}
+  .inv-main:is(:active,.pressed){transform:translateY(2px)}
   .inv-main:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:8px}
   .inv-main b{max-width:100%;overflow-wrap:anywhere}
   .inv-main canvas,.inv-x{position:static;width:64px;height:64px;display:block}
@@ -175,7 +175,7 @@
   .item-bar-strip[hidden]{display:none}
   /* The shop's bar is its card's .actions row: keep the generic button look off the swatches. */
   .item-bar .item-bar-strip .inv-sw{min-height:0;max-width:none;padding:0;border-width:0;border-radius:0;box-shadow:none}
-  .item-bar .item-bar-strip .inv-sw:active{transform:none}
+  .item-bar .item-bar-strip .inv-sw:is(:active,.pressed){transform:none}
   .item-bar-strip .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
   .item-bar-strip .vsw small{font-size:.625rem;font-weight:700;color:var(--text-hint);margin-top:-6px}
   .item-bar-row{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:var(--item-bar-row);display:flex;align-items:center;gap:var(--ctl-gap)}
@@ -201,7 +201,7 @@
   .item-bar .item-bar-buy{grid-area:2/2}
   .item-bar .item-bar-cancel{grid-area:2/3}
   .item-bar .item-bar-row button{flex:none;box-sizing:border-box;min-height:var(--ctl-h);max-width:none;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
-  .item-bar .item-bar-row button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  .item-bar .item-bar-row button:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .item-bar .item-bar-row button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
   .item-bar .item-bar-row button.item-bar-cancel{padding:0 12px;font-size:13px;border-width:2px;box-shadow:none;background:transparent}
   .item-bar .item-bar-row button:disabled{opacity:.55;cursor:default}

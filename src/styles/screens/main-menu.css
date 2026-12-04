@@ -40,7 +40,7 @@
   .lvring b{font-variant-numeric:tabular-nums;font-size:13px;color:#fff;background:var(--ink);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;line-height:1}
   .pfpill .lvring{width:22px;height:22px}.pfpill .lvring svg{width:100%;height:100%}.pfpill .lvring b{width:16px;height:16px}
   .lvring.lg{width:56px;height:56px}.lvring.lg b{width:40px;height:40px;font-size:17px}
-  .pfpill:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+  .pfpill:is(:active,.pressed){transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
   .pfpill i{width:18px;height:18px;border-radius:50%;background:var(--p);border:2px solid var(--ink);flex:none}
   .back{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));z-index:2}
 
@@ -63,7 +63,7 @@
   .home-rail{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(var(--home-top) + var(--ctl-h) + 14px);display:flex;flex-direction:column;gap:8px}
   .home-icon{position:relative;display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
   .home-icon .dock-icon{width:18px;height:18px}
-  .home-icon:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  .home-icon:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   /* Focus ring of the mockup (section H): ink with a white edge, so it reads on the sky, the sand and the cream bar alike; keyboard and gamepad (#menu.kb) share it. */
   #menu :is(.home-icon,.home-nav-side>button,.home-quick button,.home-go):focus-visible,#menu.kb :is(.home-icon,.home-nav-side>button,.home-quick button,.home-go):focus{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
   #menu .home-go:focus-visible,#menu.kb .home-go:focus{outline-offset:3px;box-shadow:0 0 0 2px #fff,0 6px 0 var(--ink)}
@@ -153,3 +153,5 @@
 .home-quick > .weekend-bonus{grid-column:1/-1;grid-row:1}
 .home-quick:has(> .weekend-bonus) > .event-chip{grid-row:2}
 .weekly-event > .weekend-bonus{margin-top:10px}
+
+.home-top .gold-chip:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}

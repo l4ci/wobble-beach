@@ -1,7 +1,8 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { INTERACTION_CONTROLS } from '../../tools/ui-library/cases/interaction.decl';
 
-async function open(page: Page, id: string) {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&view=whole`);
+async function open(page: Page, id: string, verify = 'off') {
+  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=${verify}&view=whole`);
   // Canonical source frames import the Vite graph; wait within the test budget rather than the 5s assertion default.
   await page.waitForFunction(() => document.getElementById('preview-state')?.textContent !== 'Loading', undefined, { timeout: 0 });
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
@@ -77,4 +78,92 @@ test('six existing mouse hover effects keep their appearance (#1895)', async ({ 
     await expect(control).toHaveCSS(property, expected);
   }
   console.log('existing mouse hover effects preserved: 6/6');
+});
+
+const pressDistances = {
+  button: 3, action: 3, chip: 3, tab: 0, dropdown: 3, help: 2, shop: 2, wardrobe: 2,
+  'item-action': 2, profile: 4, 'home-icon': 3, gold: 3, gear: 3, pause: 3,
+};
+
+for (const [name, , selector] of INTERACTION_CONTROLS) {
+  test(`#1896 ${name}: native hover and press match the catalog preview`, async ({ page }) => {
+    const frame = await open(page, `interaction-${name}`);
+    const control = frame.locator(selector).first();
+    await expect(control).toBeVisible();
+    await control.hover();
+    await expect(control).toHaveCSS('background-color', name === 'help' ? 'rgb(29, 35, 64)' : 'rgb(255, 244, 220)');
+    if (name === 'help') await expect(control).toHaveCSS('color', 'rgb(255, 255, 255)');
+    const hover = await control.evaluate(el => getComputedStyle(el).backgroundColor);
+    if (['button', 'help', 'gear'].includes(name)) await page.screenshot({ path: test.info().outputPath(`${name}-hover.png`) });
+    await page.mouse.down();
+    const distance = pressDistances[name];
+    await expect(control).toHaveCSS('transform', distance ? `matrix(1, 0, 0, 1, 0, ${distance})` : 'none');
+    // Finish production transitions before comparing the held press with the preview.
+    await control.evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
+    const press = await control.evaluate(el => ({ transform: getComputedStyle(el).transform, shadow: getComputedStyle(el).boxShadow, background: getComputedStyle(el).backgroundColor }));
+    await page.mouse.up(); await page.mouse.move(0, 0);
+    const preview = await open(page, `interaction-${name}`, 'on');
+    await expect(page.locator('#expectations li:not([data-status="pass"])')).toHaveCount(0);
+    const sample = preview.locator(selector).first();
+    await expect(sample).toHaveClass(/pressed/);
+    await expect(sample).toHaveCSS('transform', press.transform);
+    await expect(sample).toHaveCSS('box-shadow', press.shadow);
+    await expect(sample).toHaveCSS('background-color', press.background);
+    await sample.evaluate(el => {
+      el.classList.replace('pressed', 'hover');
+      if (el.classList.contains('helpbtn')) el.dispatchEvent(new MouseEvent('mouseenter'));
+    });
+    await expect(sample).toHaveCSS('background-color', hover);
+  });
+}
+
+test('#1896 selected chips, tabs and semantic fills retain their colour', async ({ page }) => {
+  for (const [id, selector] of [['chips-basic', '.chip.on'], ['tab-row', '[aria-selected="true"]'], ['controls-compact', '.actions .primary, .btn.primary, .btn.danger']] as const) {
+    const frame = await open(page, id);
+    for (const control of await frame.locator(selector).all()) {
+      const before = await control.evaluate(el => ({ color: getComputedStyle(el).backgroundColor, image: getComputedStyle(el).backgroundImage }));
+      await control.hover();
+      expect(await control.evaluate(el => ({ color: getComputedStyle(el).backgroundColor, image: getComputedStyle(el).backgroundImage }))).toEqual(before);
+      await page.mouse.move(0, 0);
+    }
+  }
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+  test('#1896 touch never acquires the shared hover tint', async ({ page }) => {
+    for (const [name, , selector] of INTERACTION_CONTROLS.filter(([name]) => name !== 'help')) {
+      const frame = await open(page, `interaction-${name}`);
+      const control = frame.locator(selector).first();
+      const before = await control.evaluate(el => getComputedStyle(el).backgroundColor);
+      await control.hover();
+      await expect(control, name).toHaveCSS('background-color', before);
+    }
+  });
+});
+
+test('#1896 reduced motion makes feedback immediate', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [name, , selector] of INTERACTION_CONTROLS) {
+    const frame = await open(page, `interaction-${name}`);
+    const control = frame.locator(selector).first();
+    await control.hover(); await page.mouse.down();
+    await expect(control).toHaveCSS('transition-duration', '0s');
+    await page.mouse.up(); await page.mouse.move(0, 0);
+  }
+});
+
+
+test('#1896 catalog displays rest, hover and held press together', async ({ page }) => {
+  await page.goto('/tools/ui-library/index.html?case=interaction-button&verify=on');
+  await expect(page.locator('#expectations li[data-status="pass"]')).toHaveCount(3);
+  for (const [state, fill, transform] of [
+    ['rest', 'rgb(255, 255, 255)', 'none'],
+    ['hover', 'rgb(255, 244, 220)', 'none'],
+    ['pressed', 'rgb(255, 244, 220)', 'matrix(1, 0, 0, 1, 0, 3)'],
+  ] as const) {
+    const control = page.frameLocator(`figure[data-state="${state}"] iframe`).locator('[data-state="buttons"] .btn').first();
+    await expect(control).toHaveCSS('background-color', fill);
+    await expect(control).toHaveCSS('transform', transform);
+  }
 });
