@@ -5,7 +5,7 @@ import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttr
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, type ItemSlot } from '../../data/items';
 import { colorLabel, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
@@ -25,6 +25,7 @@ import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, setCategoryKey } from '../text-keys';
+import { INVENTORY_DEF } from './defs';
 
 /** The wardrobe's element ids in the shared selected-item bar (#1683). */
 const BAR_IDS = { strip: 'inv-vbar', row: 'inv-buybar', line: 'inv-buy-line', name: 'inv-buy-name', price: 'inv-buy-price', buy: 'inv-buy', cancel: 'inv-no' } as const;
@@ -38,7 +39,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
       ${closeButton('inv-back', 'screens.inv.back')}
     </div>`;
 
-export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
+export { INVENTORY_DEF } from './defs';
 
 /** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
 export const SLOTS = CATEGORY_TABS;

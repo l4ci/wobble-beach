@@ -11,6 +11,7 @@ import type { MatchGroup } from './match';
 import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
 import type { InputGroup } from './input';
 import type { AppCore } from '../core';
+import { screenHost } from '../lazy-screen';
 
 export interface MenuGroup {
   menu: ReturnType<typeof createMenu>;
@@ -52,7 +53,7 @@ function registerScreens(h: MenuInputs): void {
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { h.routing.router.register(s.def, host); h.routing.screenHandles.set(s.def.id, s); };
   register(h.matchScreens.tournamentOverlay, h.matchScreens.tournamentOverlay.host);
-  for (const s of [h.profileScreens.onboarding, h.profileScreens.profileScreen, h.profileScreens.statsScreen, h.profileScreens.questScreen, h.profileScreens.settingsScreen, h.profileScreens.adminScreen, h.profileScreens.leaderboardScreen, h.profileScreens.credits, h.profileScreens.career, h.profileScreens.notFound, h.profileScreens.news, h.profileScreens.shop, h.profileScreens.inventory, h.profileScreens.replays, h.profileScreens.replayViewer, h.profileScreens.zoomBar]) register(s, s.el);
+  for (const s of [h.profileScreens.onboarding, h.profileScreens.profileScreen, h.profileScreens.statsScreen, h.profileScreens.questScreen, h.profileScreens.settingsScreen, h.profileScreens.adminScreen, h.profileScreens.leaderboardScreen, h.profileScreens.credits, h.profileScreens.career, h.profileScreens.notFound, h.profileScreens.news, h.profileScreens.shop, h.profileScreens.inventory, h.profileScreens.replays, h.profileScreens.replayViewer, h.profileScreens.zoomBar]) register(s, screenHost(s));
   for (const s of [h.menuScreens.tournamentSetup, h.menuScreens.matchSetup, h.menuScreens.onlineStatus, h.menuScreens.onlineLobby, h.menuScreens.pauseMenu, h.menuScreens.modeSelect, h.menuScreens.mainMenu]) register(s, s.el);
   // Eine Ansicht mit Flag, die niemand registriert hat, wäre ein stilles No-op: lieber Startfehler.
   for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!h.routing.screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);

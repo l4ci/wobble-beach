@@ -4,7 +4,7 @@
  * links to the English translation and carries the notice that the German version governs.
  */
 import { getLang, t, type Lang } from '../../i18n';
-import { legalHref } from './pages';
+import { legalHref } from './paths';
 
 /** Markup of the link row's host; `renderLegalLinks` fills it. */
 export const legalLinksHost = (id: string): string => `<p class="legal-links" id="${id}"></p>`;

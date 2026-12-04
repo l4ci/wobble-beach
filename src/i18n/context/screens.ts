@@ -44,6 +44,8 @@ export const ctxScreens = {
 
   // ----- common -----
   'screens.common.back': 'Back button on screens (top left, with an arrow added by the layout). Max ~12 characters.',
+  'screens.common.loadFailed': 'Title of a short notice when a screen could not be downloaded (bad connection, or the game was just updated). Max ~40 characters.',
+  'screens.common.loadRetry': 'Second line of that notice: tapping the notice tries to load the screen again. Max ~40 characters.',
   'screens.common.close': 'Button and aria label that closes a dialog or panel. Max ~12 characters.',
   'screens.common.yourGold': 'Label next to the gold balance of the player in the shop and wardrobe header. "Gold" is the in-game currency, not the metal. Max ~16 characters.',
   'screens.common.gold': 'Gold amount with unit, for example a price on a shop card or a reward. {n} is a whole number; "Gold" is the in-game currency. Max ~12 characters.',

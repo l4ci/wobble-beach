@@ -97,11 +97,13 @@ it('preserves every existing achievement, stat and quest wrapper byte for byte',
 it('retains every approved contact-sheet drawing, including all vendored SVG bytes', async () => {
   const { readFileSync } = await import('node:fs');
   const approved = JSON.parse(readFileSync(new URL('./fixtures/approved-icon-glyphs.json', import.meta.url), 'utf8')) as Record<string, string>;
-  const modules = import.meta.glob('../../../src/render/icons/*-registry.ts', { eager: true }) as Record<string, { glyphs?: readonly { id: string; svg: string }[] }>;
+  const modules = import.meta.glob('../../../src/render/icons/*-registry.ts', { eager: true }) as Record<string, { glyphs?: readonly { id: string; svg?: string }[] }>;
+  // Flags are files fetched when shown (#1878); their bytes are the upstream files themselves.
+  const flagFile = (id: string) => readFileSync(new URL(`../../../src/render/icons/flags/${id.toLowerCase()}.svg`, import.meta.url), 'utf8');
   const actual: Record<string, string> = {};
   for (const [path, module] of Object.entries(modules)) {
     const group = path.split('/').at(-1)!.replace('-registry.ts', '');
-    for (const glyph of module.glyphs ?? []) actual[`${group}:${glyph.id}`] = hash(glyph.svg);
+    for (const glyph of module.glyphs ?? []) actual[`${group}:${glyph.id}`] = hash(group === 'flag' ? flagFile(glyph.id) : glyph.svg!);
   }
   expect(actual).toEqual(approved);
 });

@@ -1,0 +1,126 @@
+import type { ScreenId } from '../config/screens';
+import type { HiddenHost, ScreenDef } from '../ui/router';
+import type { ScreenHandle } from '../ui/screens/types';
+
+type Method = (...args: never[]) => unknown;
+type IdleKeys<H> = { [K in keyof H]-?: NonNullable<H[K]> extends Method ? (ReturnType<NonNullable<H[K]>> extends void ? never : K) : K }[keyof H];
+type ActionKeys<H> = Exclude<keyof H, IdleKeys<H>>;
+
+/**
+ * What a screen answers before its module arrived: every value and every method that returns something, except the
+ * `el` and `def` the group supplies. Action methods (returning nothing) wait for the module unless listed here too:
+ * list one whose call on a closed screen must not load it (a `leave`, a hidden re-render).
+ */
+export type Idle<H extends ScreenHandle> = Omit<Pick<H, IdleKeys<H>>, 'el' | 'def'> & Partial<Pick<H, ActionKeys<H>>>;
+
+export interface LazyScreen<H extends ScreenHandle> {
+  /** Stands in for the screen wherever the wiring keeps its handle: answers from `idle` until mounted, then forwards. */
+  readonly handle: H;
+  /** Mounts the screen once; a failed load is retried by the next call. */
+  load(): Promise<H>;
+}
+
+export interface LazyScreensDeps {
+  /** The screen on show: an action waiting for its module is dropped when the player moved on meanwhile. */
+  visible(): ScreenId | null;
+  /** The module did not arrive; `retry` repeats the action that wanted it. `repeated`: a retry failed too. */
+  failed(retry: () => void, repeated: boolean): void;
+  /** A screen just mounted, before any waiting action runs on it. */
+  mounted(screen: ScreenHandle): void;
+}
+
+export interface LazyScreens {
+  /** `module` fetches the screen's code and answers with its mount, called once. */
+  screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: NoInfer<Idle<H>>): LazyScreen<H>;
+  /** Runs `then` at once for a mounted or eager screen, else after its module arrived (same rules as a waiting action). */
+  when(id: ScreenId, then: () => void): void;
+  /** Starts loading the code of every screen not mounted yet, all at once; mounts nothing. A failure waits for `preload` or the first open. */
+  warm(): void;
+  /** Fetches every screen's code at once, then mounts the screens not mounted yet in declaration order; a failed one is left for its first open. */
+  preload(): Promise<void>;
+}
+
+/** Router host of a lazy handle (hidden until mounted), else the handle's own element. */
+export function screenHost(handle: ScreenHandle): HiddenHost {
+  return hosts.get(handle) ?? handle.el;
+}
+const hosts = new WeakMap<object, HiddenHost>();
+
+/**
+ * Screens a new visitor does not need for the menu or the first match, fetched when first opened (#1878).
+ * Until then the old screen stays on show, so the player never sees a blank card; the newest action wins.
+ */
+export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
+  const loaders = new Map<ScreenId, { load(): Promise<unknown>; warm(): void; ready(): boolean }>();
+  let latest = 0;
+
+  /** Runs `then` once `load` settles, unless a newer action came or the visible screen changed while waiting. */
+  function after(load: () => Promise<unknown>, then: () => void): void {
+    const ticket = ++latest, from = d.visible();
+    let tries = 0;
+    const attempt = (): void => {
+      tries++;
+      load().then(() => { if (ticket === latest && d.visible() === from) then(); }, () => { if (ticket === latest) d.failed(attempt, tries > 1); });
+    };
+    attempt();
+  }
+
+  function screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: Idle<H>): LazyScreen<H> {
+    let mounted: H | null = null;
+    let loading: Promise<H> | null = null;
+    const assigned = new Map<PropertyKey, unknown>();
+    const placeholder = document.createElement('section');
+    placeholder.hidden = true;
+    let warming: Promise<() => H> | null = null;
+    const warm = (): Promise<() => H> => warming ??= module().catch((error: unknown) => { warming = null; throw error; });
+    const load = (): Promise<H> => loading ??= warm().then(mount => {
+      const h = mount();
+      d.mounted(h);
+      for (const [key, value] of assigned) Reflect.set(h, key, value);
+      mounted = h;
+      return h;
+    }, (error: unknown) => { loading = null; throw error; });
+    const handle = new Proxy({} as H, {
+      get(_, key) {
+        if (mounted) {
+          const value: unknown = Reflect.get(mounted, key);
+          return typeof value === 'function' ? (value as Method).bind(mounted) : value;
+        }
+        if (key === 'def') return def;
+        if (key === 'el') return placeholder;
+        if (assigned.has(key)) return assigned.get(key);
+        if (key in idle) return (idle as Record<PropertyKey, unknown>)[key];
+        if (key === 'render') return () => {};
+        if (typeof key === 'symbol' || key === 'then') return undefined;
+        return (...args: unknown[]) => { after(load, () => { (Reflect.get(mounted!, key) as (...a: unknown[]) => void).apply(mounted, args); }); };
+      },
+      set(_, key, value) {
+        if (mounted) return Reflect.set(mounted, key, value);
+        assigned.set(key, value);
+        return true;
+      },
+    });
+    hosts.set(handle, {
+      get hidden() { return mounted ? mounted.el.hidden : true; },
+      set hidden(value) { if (mounted) mounted.el.hidden = value; },
+    });
+    loaders.set(def.id, { load, warm: () => { if (!mounted) warm().catch(() => undefined); }, ready: () => mounted !== null });
+    return { handle, load };
+  }
+
+  return {
+    screen,
+    when(id, then) {
+      const lazy = loaders.get(id);
+      if (!lazy || lazy.ready()) then();
+      else after(lazy.load, then);
+    },
+    warm() {
+      for (const lazy of loaders.values()) lazy.warm();
+    },
+    async preload() {
+      for (const lazy of loaders.values()) lazy.warm();
+      for (const lazy of loaders.values()) await lazy.load().catch(() => undefined);
+    },
+  };
+}

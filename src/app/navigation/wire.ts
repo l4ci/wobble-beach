@@ -48,7 +48,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: DestinationState } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'credits' | 'career' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'credits' | 'career' | 'lazy' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
@@ -99,6 +99,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
       if (id === 'm-step1') h.uiCtx.home.title();
     },
     replayScreen: (id, returning) => replay($(id), returning),
+    whenMounted: (id, run) => h.lazy.when(id, run),
     onlineStatus: h.onlineStatus,
     openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from),
@@ -189,7 +190,7 @@ function applyDestination(h: NavigationContext, url: URL, intakeSource: Navigati
   if (dest.pendingSharedReplay && url.hash === '#/replays/view') {
     const doc = dest.pendingSharedReplay; dest.pendingSharedReplay = null;
     dest.offeredRoom = null; dest.pendingDestination = null; h.online.service?.leave();
-    updateRoomAddress(location, history, null); h.session.toMainMenu(); void h.openReplay(doc); return;
+    updateRoomAddress(location, history, null); h.session.toMainMenu(); h.openReplay(doc); return;
   }
   dest.pendingSharedReplay = null;
   const source = dest.resumedSource ?? intakeSource;
@@ -285,9 +286,13 @@ function createReplayLinks(h: NavigationContext): ReturnType<typeof bindReplayLi
     page: location, history, openShared: token => replayService.openShared(token),
     prepare: () => { if (h.routes.requiresLeave(destination())) h.session.pauseGame('menu'); },
     open: doc => {
-      // The verified payload stays in memory; the usual history transaction guards a live departure.
-      h.dest.pendingSharedReplay = doc;
-      history.replaceState(history.state, '', destination()); h.navigation.intake();
+      // The viewer module comes first (#1878): the transaction that opens it must find it mounted, or the history entry
+      // is written before the viewer is on show.
+      h.lazy.when('m-replay-viewer', () => {
+        // The verified payload stays in memory; the usual history transaction guards a live departure.
+        h.dest.pendingSharedReplay = doc;
+        history.replaceState(history.state, '', destination()); h.navigation.intake();
+      });
     },
     router: { show: () => showAfterReplayLink({ session: S, leaves: h.routes.requiresLeave(destination()), menu: h.menu, onlineStatus: h.onlineStatus }) },
     notify: key => toast(t(key)),

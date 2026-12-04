@@ -3,6 +3,7 @@ import { expect, expectTypeOf, it } from 'vitest';
 import { ICON_IDS } from '../../../src/config/icon-ids';
 import { icon } from '../../../src/ui/components/icon';
 import { prepareCanvasIcon, canvasIconSource } from '../../../src/render/icons/canvas';
+import { iconImageUrl } from '../../../src/render/icons/svg-source';
 import { registry as achievement, GLYPH_OF } from '../../../src/render/icons/achievement-registry';
 import { registry as cosmetic } from '../../../src/render/icons/cosmetic-registry';
 import { registry as device } from '../../../src/render/icons/device-registry';
@@ -81,7 +82,8 @@ it('has exactly one definition object per id, with neither missing nor invented 
   const registry = Object.assign({}, ...Object.values(registries));
   for (const id of ICON_IDS) {
     expect(icon(id, registry), id).toMatch(/^<(svg|img) /);
-    expect(canvasIconSource(id, registry), id).toContain('xmlns="http://www.w3.org/2000/svg"');
+    if (id.startsWith('flag:')) expect(iconImageUrl(id, registry), id).toMatch(/\/flags\/[a-z]{2}\.svg$/);
+    else expect(canvasIconSource(id, registry), id).toContain('xmlns="http://www.w3.org/2000/svg"');
   }
 });
 
@@ -98,4 +100,10 @@ it('preserves the device registry id union at the adapter boundary', () => {
 
 it('unlock metadata resolves the same drawings as achievement rows', () => {
   for (const a of ACH) expect(a.ic, a.id).toBe(`achievement:${GLYPH_OF[a.id]}`);
+});
+
+it('links each flag as its own file instead of inlining its SVG in the first-load code (#1878)', () => {
+  const markup = icon('flag:DE', flag, { label: 'Deutschland' });
+  expect(markup).toMatch(/^<img src="[^"]*\/flags\/de\.svg" alt="Deutschland">$/);
+  expect(markup).not.toContain('data:');
 });

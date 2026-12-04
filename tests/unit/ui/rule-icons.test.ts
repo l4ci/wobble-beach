@@ -24,7 +24,8 @@ it.each(['de', 'en'] as const)('%s keeps labels plain and supplies approved icon
     expect(label.label).toBe(t(key));
     expect(label.label).not.toMatch(/🛠|🐢|⚡|🚀|🌙|🪐|🏀|🫧|<svg/);
     expect(label.icon?.id).toBe(id);
-    expect(label.icon?.registry[id]?.svg).toContain('<svg');
+    const definition = label.icon?.registry[id];
+    expect(definition && 'svg' in definition ? definition.svg : '').toContain('<svg');
   }
   expect(ruleLabel('menu.setup.standard').icon).toBeUndefined();
 });

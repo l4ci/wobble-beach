@@ -59,6 +59,13 @@ const langChunkName = (facade: string | null): string | undefined => {
 const chunkOf = (bundle: OutputBundle, test: (facade: string) => boolean): OutputChunk[] =>
   Object.values(bundle).filter((o): o is OutputChunk => o.type === 'chunk' && !!o.facadeModuleId && test(o.facadeModuleId.split('\\').join('/')));
 
+/** Chunks holding each boot module: Rollup leaves `facadeModuleId` null on a dynamic entry that itself imports lazily (#1878). */
+const bootChunks = (bundle: OutputBundle, modules: RegExp[]): OutputChunk[] => modules.map(module => {
+  const found = Object.values(bundle).find((o): o is OutputChunk => o.type === 'chunk' && o.moduleIds.some(id => module.test(id.split('\\').join('/'))));
+  if (!found) throw new Error(`Missing boot chunk: ${module}`);
+  return found;
+});
+
 const preloadLinks = (files: string[]): string => files.map(f => `<link rel="modulepreload" crossorigin href="./${f}">`).join('\n');
 
 /** Emit real nested documents after Vite has resolved the root's relative asset URLs. */
@@ -72,7 +79,7 @@ function languageEntriesPlugin(): Plugin {
       if (entry?.type !== 'asset' || typeof entry.source !== 'string') return;
       // The entry script only discovers these chunks after it runs; naming them in the HTML starts the fetch with it.
       const entryChunks = new Set(Object.values(bundle).filter(o => o.type === 'chunk' && o.isEntry).map(o => o.fileName));
-      const boot = withImports(bundle, chunkOf(bundle, f => /\/src\/app\/(bootstrap|wiring)\.ts$/.test(f)).map(c => c.fileName), entryChunks);
+      const boot = withImports(bundle, bootChunks(bundle, [/\/src\/app\/bootstrap\.ts$/, /\/src\/app\/wiring\.ts$/]).map(c => c.fileName), entryChunks);
       const root = entry.source.replace('</head>', `${preloadLinks(boot)}\n</head>`);
       entry.source = root;
       const firstLoads: { name: string; files: string[] }[] = [];
@@ -132,6 +139,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     outDir: 'dist',
+    // Flags stay files: inlined as data URLs they would land back in the first-load JS (#1878).
+    assetsInlineLimit: file => (/\/src\/render\/icons\/flags\/[^/]+\.svg$/.test(file.split('\\').join('/')) ? false : undefined),
     rollupOptions: {
       // A table chunk would otherwise be called "index-<hash>": name it after its language.
       output: { chunkFileNames: chunk => `assets/${langChunkName(chunk.facadeModuleId) ?? '[name]'}-[hash].js` },
