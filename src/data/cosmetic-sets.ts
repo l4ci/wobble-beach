@@ -53,6 +53,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'easterbunny', category: 'holidays', items: ['bunnyears', 'bunnynose', 'eastereggcostume'] },
   { id: 'halloweenghost', category: 'spooky', items: ['witchhat', 'ghostsheet'] },
   { id: 'snowman', category: 'holidays', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] },
+  { id: 'gingerbread', category: 'holidays', items: ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'] },
   { id: 'ski', category: 'sport', items: ['earmuffs', 'skigoggles', 'skisuit'] },
   { id: 'penguin', category: 'animals', items: ['penguincostume', 'scarf'] },
   // #1729: beach sets of new items; permanent. Shark and Seagull are beach animals and sit in Animals (#1734 ruling).

@@ -43,8 +43,8 @@ test('monocle rims surround the actual front eye and leave it visible across fac
         const ax = (state.sway + (idx === 0 ? 9 : -9)) * sx * shr, ay = (uy - 2) * sy * shr;
         const world = (x, y) => ({ x: 150 + 3 * (ax + scale * (Math.cos(angle) * x - Math.sin(angle) * y)),
           y: 330 + 3 * (ay + scale * (Math.sin(angle) * x + Math.cos(angle) * y)) });
-        // Eye ink differs per style: charcoal lumps are drawn in slate fill, all others in the default ink.
-        const inkRgb = eyeKind === 'charcoaleyes' ? [40, 44, 49] : [36, 26, 20];
+        // Eye ink differs per style: charcoal lumps are drawn in slate fill, candy sweets in red fill, all others in the default ink.
+        const inkRgb = eyeKind === 'charcoaleyes' ? [40, 44, 49] : eyeKind === 'candyeyes' ? [224, 56, 62] : [36, 26, 20];
         const isInk = (d, n) => d[n] === inkRgb[0] && d[n + 1] === inkRgb[1] && d[n + 2] === inkRgb[2];
         const render = monocle => {
           ctx.resetTransform(); ctx.clearRect(0, 0, 300, 400); ctx.setTransform(3, 0, 0, 3, 150, 330);

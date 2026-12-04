@@ -192,7 +192,30 @@ function googly(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
   ctx.restore();
 }
 
+const CANDY = { fill: '#e0383e', edge: '#bf262c' };
+
+/** Glossy round red sweets, with a different candy contour/lid for each expression. */
+function candy(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
+  ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing; side *= f.facing;
+  const c = f.tint ?? CANDY;
+  const ry = kind === 'jump' ? 6.2 : kind === 'lost' ? 4 : kind === 'smash' ? 4.7 : 5;
+  ctx.translate(gx * 0.5, gy * 0.5);
+  ctx.beginPath(); ctx.ellipse(0, 0, 5, ry, 0, 0, TAU); ctx.fillStyle = c.fill; ctx.fill(); stroke(ctx, c.edge, 1.2);
+  if (kind === 'cheer') {
+    ctx.beginPath(); ctx.moveTo(-3, 1); ctx.quadraticCurveTo(0, -3, 3, 1); stroke(ctx, '#fffaf2', 1.8);
+  } else {
+    ctx.beginPath(); ctx.ellipse(-1.5, -ry * 0.4, 1.3, 0.9, -0.5, 0, TAU); ctx.fillStyle = '#fffaf2'; ctx.fill();
+    if (kind === 'smash') {
+      ctx.beginPath(); ctx.moveTo(-4, -4 - side); ctx.lineTo(4, -4 + side); stroke(ctx, c.edge, 2);
+    } else if (kind === 'lost') {
+      ctx.beginPath(); ctx.moveTo(-3, 2); ctx.quadraticCurveTo(0, 0, 3, 2); stroke(ctx, c.edge, 1);
+    }
+  }
+  ctx.restore();
+}
+
 export const EYE_STYLES: Record<string, EyeStyle> = {
+  candyeyes: { id: 'candyeyes', swatch: CANDY.fill, draw: candy },
   charcoaleyes: { id: 'charcoaleyes', swatch: CHARCOAL.fill, draw: charcoal },
   roundeyes: { id: 'roundeyes', swatch: BASE.fill, draw: round },
   cateyes: { id: 'cateyes', swatch: BASE.fill, draw: cat },
