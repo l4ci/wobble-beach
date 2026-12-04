@@ -70,7 +70,9 @@ export function runProfile(profile: Profile, speed = 1, prediction = 8, measure:
   for (const p of peers) while (p.runner.ticks < target) p.runner.tick();
   const result = {
     profile, speed, delay, tickMs, maxLead, ticks: target,
-    reactionMs: peers.map(p => p.firstMotionMs),
+    // The opening countdown deliberately ignores movement. Measure network reaction
+    // from the first controllable tick, retaining the full match for convergence.
+    reactionMs: peers.map(p => p.firstMotionMs === null ? null : p.firstMotionMs - 180 * tickMs),
     stalls: peers.map(p => p.stalls), waitPhases: peers.map(p => p.phases),
     sums: peers.map(p => checksumMatch(p.match)),
     replaySums: peers.map(p => checksumMatch(replayMatch({ seed, rules, frames: p.lockstep.framesThrough(p.runner.stepped) }))),

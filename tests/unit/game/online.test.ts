@@ -386,6 +386,8 @@ describe('controls (AC-7)', () => {
     const [host, guest] = [peer(0, link), peer(1, link, result(), () => right)];
     const x0 = guest.app.session.match.blobs[1].x, h0 = host.app.session.match.blobs[0].x;
     play(link, [host, guest], ps => ps.every(p => ticks(p) >= 100));
+    for (const p of [host, guest]) expect(p.app.session.match.blobs[1].x).toBe(x0); // countdown ignores held input
+    play(link, [host, guest], ps => ps.every(p => ticks(p) >= 210));
     for (const p of [host, guest]) {
       expect(p.app.session.match.blobs[1].x).toBeGreaterThan(x0);
       expect(p.app.session.match.blobs[0].x).toBe(h0);
