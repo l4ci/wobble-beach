@@ -1,4 +1,4 @@
-import { caseDeclaration, kase } from '../case-declaration';
+import { caseDeclaration, kase } from '../case-declaration.ts';
 
 export const order = 32;
 /** Reuse the owning production fixtures, including their event handlers and surrounding selectors. */
