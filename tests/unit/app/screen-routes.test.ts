@@ -41,12 +41,45 @@ describe('screen route presentation', () => {
     const replayScreen = vi.fn();
     const routes = createScreenRoutes({
       session: app.session, router: { visible: () => 'm-online', show: vi.fn() },
-      menu: { showContainer: vi.fn() }, render: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(),
+      menu: { showContainer: vi.fn() }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(),
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
     routes.apply(new URL('https://game.test/de/#/play'), 'history');
     expect(replayScreen).toHaveBeenLastCalledWith('m-sub', true);
     routes.apply(new URL('https://game.test/de/#/play'), 'initial');
     expect(replayScreen).toHaveBeenLastCalledWith('m-sub', false);
+  });
+});
+
+describe('screen rendering through the registered screen handles', () => {
+  function setup(ids: string[]) {
+    const app = createAppState({ createFxState, rng: seededRng(1) });
+    app.session.profile = {} as NonNullable<typeof app.session.profile>;
+    const handles = new Map(ids.map(id => [id, { render: vi.fn() }]));
+    const homeTitle = vi.fn();
+    const routes = createScreenRoutes({
+      session: app.session, router: { visible: () => null, show: vi.fn() }, menu: { showContainer: vi.fn(), closeMenu: vi.fn() },
+      screenHandles: handles, homeTitle, replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(),
+      selectMode: vi.fn(), notice: vi.fn(),
+    } as unknown as Parameters<typeof createScreenRoutes>[0]);
+    const rendered = () => [...handles].filter(([, h]) => h.render.mock.calls.length > 0).map(([id]) => id);
+    return { app, routes, homeTitle, rendered };
+  }
+  it.each([['/credits', 'm-credits'], ['/career', 'm-career'], ['/play', 'm-sub'], ['/nowhere', 'm-notfound'], ['', 'm-step1']])('renders the handle registered for %s', (path, id) => {
+    const f = setup(['m-step1', 'm-sub', 'm-credits', 'm-career', 'm-notfound', 'm-profile']);
+    f.routes.apply(at(path), 'initial');
+    expect(f.rendered()).toEqual([id]);
+    expect(f.homeTitle).toHaveBeenCalledTimes(id === 'm-step1' ? 1 : 0);
+  });
+  it('renders the tournament overlay by its id', () => {
+    const f = setup(['tour']);
+    f.app.session.mode = 'tournament'; f.app.session.match.phase = 'tourney';
+    f.routes.apply(at('/tournament'), 'initial');
+    expect(f.rendered()).toEqual(['tour']);
+  });
+  it('renders nothing for a screen without a registered handle', () => {
+    const f = setup(['m-step1']);
+    expect(() => f.routes.apply(at('/credits'), 'initial')).not.toThrow();
+    expect(f.rendered()).toEqual([]);
   });
 });
 
@@ -71,7 +104,7 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   let accountEnabled = true;
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, quests, settings: { target: () => null },
-    render: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
+    screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
   return { app, routes, notice, focusPauseStats, openLeaderboard, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
@@ -248,7 +281,7 @@ describe('account tab routes', () => {
     const open = vi.fn(), replayScreen = vi.fn();
     const routes = createScreenRoutes({
       session: app.session, router: { visible: () => 'm-online', show: vi.fn() },
-      menu: { showContainer: vi.fn() }, render: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(), onlineStatus: { open },
+      menu: { showContainer: vi.fn() }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(), onlineStatus: { open },
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
     routes.apply(new URL('https://game.test/de/#/play/online/status'), 'initial');
     expect(open).toHaveBeenLastCalledWith('address');
