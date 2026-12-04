@@ -43,6 +43,8 @@ for (const [name, tag] of [['shop', '@desktop'], ['shop-mobile', '@mobile']] as 
 test('one more grid row changes no pixel of the shop category chips @desktop', async ({ browser }, info) => {
   const { context, page } = await openShop(browser, info, 'shop');
   try {
+    // Since #1894 the tiles keep two name lines, and the full grid nearly fills the card's height cap. Six tiles leave the card room to grow by a row.
+    await page.evaluate(() => [...document.querySelectorAll('#shop-grid .shopitem')].slice(6).forEach(el => el.remove()));
     await grow(page, 0);
     const before = await chips(page);
     const top = (await cardOrigin(page))[1]!;
