@@ -426,6 +426,10 @@ const setupCases: LibraryCase[] = [
       { state: 'points-open', selector: '#cu-points .dd.open [role=listbox]:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-basic')!.click(); document.querySelector<HTMLButtonElement>('#cu-points .dd-btn')!.click(); } },
       { state: 'gravity-open', selector: '#cu-grav .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-environment')!.click(); document.querySelector<HTMLButtonElement>('#cu-grav .dd-btn')!.click(); } },
       { state: 'locked-controls', selector: '#cu-points [role=combobox]:disabled', also: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); document.getElementById('tab-cu-basic')!.click(); } },
+      // Reset to defaults (#1965): disabled while every rule is standard, enabled after a change, disabled in a locked panel.
+      { state: 'reset-disabled', selector: '#reset-cu-:disabled', text: () => t('menu.setup.resetRules') },
+      { state: 'reset-enabled', selector: '#reset-cu-:not(:disabled)', text: () => t('menu.setup.resetRules'), act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .55; api.render(); } },
+      { state: 'reset-locked', selector: '#reset-cu-:disabled', also: '#cu-points [role=combobox]:disabled', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .55; mutableQuery(api).menuMode = 'pause'; api.render(); } },
     ]),
   // VS bar on a phone (#1441): the frame width is the phone width, so open frame.html?case=…&verify=off at 320, 375 or 390 to see it there.
   { ...setup('setup-vs-bot-names', 'Setup · VS bar, long bot name', 'Each plate keeps the mark and the name on one line, a long name ends in an ellipsis, and the level or difficulty sits on its own line below.', { mode: 'bot', profile: true },

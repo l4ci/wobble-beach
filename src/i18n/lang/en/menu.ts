@@ -91,6 +91,7 @@ export const enMenu = {
   // match setup
   'menu.setup.game': 'Game',
   'menu.setup.rules': 'Rules',
+  'menu.setup.resetRules': 'Reset to defaults',
   'menu.setup.sets': 'Sets',
   'menu.setup.speed': 'Speed',
   'menu.setup.points': 'Points',

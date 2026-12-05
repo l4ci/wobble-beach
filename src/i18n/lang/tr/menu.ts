@@ -80,6 +80,7 @@ export const trMenu = {
   "menu.online.retry": "Tekrar dene",
   "menu.setup.game": "Oyun",
   "menu.setup.rules": "Kurallar",
+  "menu.setup.resetRules": "Varsayılana sıfırla",
   "menu.setup.sets": "Set",
   "menu.setup.speed": "Hız",
   "menu.setup.points": "Puan",

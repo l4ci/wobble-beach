@@ -91,6 +91,7 @@ export const plMenu = {
   // match setup
   'menu.setup.game': "Gra",
   'menu.setup.rules': "Zasady",
+  'menu.setup.resetRules': 'Przywróć domyślne',
   'menu.setup.sets': "Sety",
   'menu.setup.speed': "Tempo",
   'menu.setup.points': "Punkty",
