@@ -122,6 +122,19 @@ test.describe('interaction polish', () => {
     }
   });
 
+  test('reduced motion leaves no infinite animation running on home; the Play icon bobs otherwise (#2017)', async ({ page }) => {
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion });
+      const frame = await open(page, 'home-profile');
+      await expect(frame.locator('.home-go .go-icon')).toBeVisible();
+      const loops = await frame.locator('body').evaluate(() => document.getAnimations()
+        .filter(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity)
+        .map(a => `${(a.effect as KeyframeEffect).target?.getAttribute('class') ?? '?'}:${(a as CSSAnimation).animationName}`));
+      if (reducedMotion === 'reduce') expect(loops).toEqual([]);
+      else expect(loops.some(loop => loop.includes('go-icon') && loop.endsWith(':go-bob'))).toBe(true);
+    }
+  });
+
   test('cartoon surfaces retain their active fill and the search indicator buttons sink on press', async ({ page }) => {
     let frame = await open(page, 'chips-basic');
     const chip = frame.locator('.chip:not(.on):not(:disabled)').first();
