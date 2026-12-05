@@ -3,7 +3,7 @@ import { BALL_ITEMS } from '../data/balls';
 import { COLOR_ITEMS, FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemInSeason, type Item, type CosmeticItem } from '../data/items';
 import { compareRelease, releaseOf } from '../data/releases';
 import type { Profile, ProfileStats } from '../config/types';
-import { cosmeticSetById, type CosmeticSet } from '../data/cosmetic-sets';
+import { COSMETIC_SETS, SET_DISCOUNT_PERCENT, cosmeticSetById, type CosmeticSet } from '../data/cosmetic-sets';
 import { setOffer, type SetOffer } from './cosmetic-sets';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
@@ -82,6 +82,30 @@ function offer(seasons: readonly SeasonId[], catalog: readonly Item[]): Cosmetic
 export function saleCatalogue(catalog: readonly Item[] = ITEMS): CosmeticItem[] {
   return offer(SEASON_IDS, catalog);
 }
+
+/** What a catalogue version names: the sold items with their prices and seasons, the sets and the set discount. */
+export interface SaleTable { items: readonly CosmeticItem[]; sets: readonly CosmeticSet[]; setDiscountPercent: number }
+
+/**
+ * The catalogue version of a sale table (#1949): a 32-bit FNV-1a hash of its content, reduced to the wire range 0..999 999 of
+ * `quoteVersion`. Any change to an item's sale status, price or season, a set's parts or the set discount changes it.
+ */
+export function catalogueVersionOf(table: SaleTable): number {
+  const text = JSON.stringify({
+    items: table.items.map(i => [i.id, i.price, 'season' in i ? i.season ?? null : null]),
+    sets: table.sets.map(s => [s.id, s.items]),
+    setDiscountPercent: table.setDiscountPercent,
+  });
+  let hash = 0x811c9dc5;
+  for (let n = 0; n < text.length; n++) hash = Math.imul(hash ^ text.charCodeAt(n), 0x01000193);
+  return (hash >>> 0) % 1_000_000;
+}
+
+/**
+ * Version of the sale catalogue this bundle sells from. A server purchase names it and is refused as stale on any other
+ * (#1344, sets #1433). Derived from the table, so it needs no hand edit.
+ */
+export const CATALOGUE_VERSION = catalogueVersionOf({ items: saleCatalogue(), sets: COSMETIC_SETS, setDiscountPercent: SET_DISCOUNT_PERCENT });
 
 /** Offered items of one part (`cap`, `cap:rot`, …); a ball or colour is a group of one. */
 export interface ShopGroup { part: string; items: CosmeticItem[] }

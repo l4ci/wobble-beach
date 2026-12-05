@@ -10,6 +10,8 @@ import { CANONICAL_VERSION } from '@wobble/shared/match';
 import { createTicketClient, type TicketClient } from '../../../src/app/online/match-ticket';
 import { createAccountRequests } from '../../../src/app/account-request';
 import { ECONOMY_DEADLINE_MS } from '../../../src/app/economy-service';
+import { COSMETIC_SETS, SET_DISCOUNT_PERCENT } from '../../../src/data/cosmetic-sets';
+import { catalogueVersionOf, saleCatalogue } from '../../../src/profile/shop';
 
 /** The server of #1346 on the memory store with a ledger, plus the fetch and ticket client a browser would hold. */
 const closers: (() => Promise<void>)[] = [];
@@ -33,6 +35,16 @@ export const fetchVia = (app: App, a: Account, hook?: { fail?(url: string, metho
   const headers = new Headers();
   for (const [k, v] of Object.entries(res.headers)) if (typeof v === 'string') headers.set(k, v);
   return new Response(res.statusCode === 204 ? null : res.body, { status: res.statusCode, headers });
+}) as typeof fetch;
+
+/** The catalogue version of an older bundle (#1949): its sale table lacks the first item sold today. */
+export const OLD_CATALOGUE_VERSION = catalogueVersionOf({ items: saleCatalogue().slice(1), sets: COSMETIC_SETS, setDiscountPercent: SET_DISCOUNT_PERCENT });
+
+/** `f` as a browser on the older bundle sends it: every purchase names `OLD_CATALOGUE_VERSION` as its quote. */
+export const oldBundle = (f: typeof fetch): typeof fetch => ((input: string | URL | Request, init: RequestInit = {}) => {
+  const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+  const quoted = typeof body === 'object' && body !== null && 'quoteVersion' in body;
+  return f(input, quoted ? { ...init, body: JSON.stringify({ ...body, quoteVersion: OLD_CATALOGUE_VERSION }) } : init);
 }) as typeof fetch;
 
 /** The signed-in request of the economy: the same adapter the wiring builds, with its deadline. `a` null: signed out. */

@@ -8,7 +8,6 @@ vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }
 vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
 vi.mock('../../../src/game/skins', async orig => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
-import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import type { AccountCollection } from '@wobble/shared';
 import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { baselineOf } from '../../../packages/server/src/achievement-progress';
@@ -24,7 +23,7 @@ import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { writeEconomyCache, readEconomyCache, readEconomyCommands } from '../../../src/storage/account-economy';
 import { toast } from '../../../src/ui/components/toast';
 import { t } from '../../../src/i18n';
-import { economyApi, economyRig, fetchVia, type Held } from './economy-rig';
+import { economyApi, economyRig, fetchVia, oldBundle, type Held } from './economy-rig';
 import { economyPortOf } from './support/economy-port';
 import type { ServerEconomy } from '../../../src/app/economy-port';
 
@@ -51,7 +50,7 @@ const titles = () => vi.mocked(toast).mock.calls.map(([c]) => (typeof c === 'str
 afterEach(() => { vi.useRealTimers(); vi.mocked(toast).mockClear(); });
 
 /** A client profile with 500 local gold and a server that holds 100 of it for the same profile id. */
-async function live(over: { economyLive?: boolean; serverGold?: number; quoteVersion?: () => number; stats?: Record<string, unknown>; fail?: (url: string, method: string) => 'before' | 'after' | null; online?: () => boolean; startAt?: number } = {}) {
+async function live(over: { economyLive?: boolean; serverGold?: number; oldBundle?: boolean; stats?: Record<string, unknown>; fail?: (url: string, method: string) => 'before' | 'after' | null; online?: () => boolean; startAt?: number } = {}) {
   const plain = serviceWith();
   const p = plain.createProfile(draft);
   const st = S.stats[p.id]!;
@@ -65,10 +64,10 @@ async function live(over: { economyLive?: boolean; serverGold?: number; quoteVer
       balance: { gold, xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 },
     }));
   }
-  const kv = memory();
+  const kv = memory(), f = fetchVia(r.app, a, { fail: over.fail });
   let n = 0;
   const economy = createEconomyService({
-    kv, api: economyApi(fetchVia(r.app, a, { fail: over.fail }), a), online: over.online ?? (() => true), newRequestId: () => `req${++n}`, quoteVersion: over.quoteVersion,
+    kv, api: economyApi(over.oldBundle ? oldBundle(f) : f, a), online: over.online ?? (() => true), newRequestId: () => `req${++n}`,
     session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => undefined, pending: () => 0,
   });
   await economy.refresh(p.id);
@@ -93,7 +92,7 @@ describe('buyItem on a live profile', () => {
   });
 
   it('a stale quote has its own message and books nothing', async () => {
-    const x = await live({ quoteVersion: () => CATALOGUE_VERSION + 1 });
+    const x = await live({ oldBundle: true });
     expect(await x.service.buyItem(CAP)).toBe(false);
     expect(titles()).toEqual([t('screens.shop.staleQuote')]);
     expect(x.p.inventory).not.toContain(CAP);
@@ -177,7 +176,7 @@ describe('buySet on a live profile (#1523)', () => {
 
   it('a stale quote has the item message and books nothing', async () => {
     winter();
-    const x = await live({ serverGold: 5000, quoteVersion: () => CATALOGUE_VERSION + 1 });
+    const x = await live({ serverGold: 5000, oldBundle: true });
     expect(await x.service.buySet(ELF)).toBe(false);
     expect(titles()).toEqual([t('screens.shop.staleQuote')]);
     expect(x.p.inventory).not.toContain(ELF_PARTS[0]);

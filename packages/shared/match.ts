@@ -31,13 +31,12 @@ export { parseQuestState } from '../../src/storage/quest-codec';
 export { decodeProfiles } from '../../src/storage/profile-codec';
 export { decodeStats } from '../../src/storage/stats-codec';
 export type { QuestInventory, QuestMatchCapture, QuestMatchResult, QuestState } from '../../src/config/quests';
-// The shop's sale catalogue and calendar (#1344): the server prices purchases from the client's own catalogue and version.
-export { CATALOGUE_VERSION } from '../../src/data/items';
 // Account equipment follows server ownership only while the economy fence is live.
 export { FREE_ITEMS } from '../../src/data/items';
 export { defaultSkinRef } from '../../src/config/skin';
 export type { CosmeticItem } from '../../src/data/items';
-export { saleCatalogue } from '../../src/profile/shop';
+// The shop's sale catalogue and calendar (#1344): the server prices purchases from the client's own catalogue and version.
+export { CATALOGUE_VERSION, saleCatalogue } from '../../src/profile/shop';
 // Cosmetic sets (#1433): part of the versioned sale catalogue; the server prices a set with the client's own rule.
 export { COSMETIC_SETS } from '../../src/data/cosmetic-sets';
 export type { CosmeticSet } from '../../src/data/cosmetic-sets';

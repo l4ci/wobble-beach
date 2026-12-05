@@ -4,7 +4,7 @@ import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { readEconomyCommands } from '../../../src/storage/account-economy';
 import { KEYS } from '../../../src/storage/keys';
 import { createEconomyService } from '../../../src/app/economy-service';
-import { economyApi, economyRig, fetchVia, type Held } from './economy-rig';
+import { economyApi, economyRig, fetchVia, oldBundle, type Held } from './economy-rig';
 
 // #1346 slice 4: the shop and claim commands of a live profile. The server books; the client only asks, once per request id.
 const CAP = 'cap:rot', CAP_PRICE = 60, WITCH = 'witchhat';
@@ -23,12 +23,12 @@ async function rig(gold = 100) {
   }));
   return { r, a };
 }
-function serviceOf(r: Awaited<ReturnType<typeof economyRig>>, a: Held, over: { fail?: (url: string, method: string) => 'before' | 'after' | null; fetch?: typeof fetch; online?: () => boolean; kv?: KeyValueStore; quoteVersion?: () => number; ids?: string[] } = {}) {
+function serviceOf(r: Awaited<ReturnType<typeof economyRig>>, a: Held, over: { fail?: (url: string, method: string) => 'before' | 'after' | null; fetch?: typeof fetch; online?: () => boolean; kv?: KeyValueStore; oldBundle?: boolean; ids?: string[] } = {}) {
   const kv = over.kv ?? memory(), changes = { n: 0 }, ids = over.ids ?? ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'];
   let n = 0;
-  const f = over.fetch ?? fetchVia(r.app, a, { fail: over.fail });
+  const plain = over.fetch ?? fetchVia(r.app, a, { fail: over.fail }), f = over.oldBundle ? oldBundle(plain) : plain;
   const service = createEconomyService({
-    kv, api: economyApi(f, a), online: over.online ?? (() => true), newRequestId: () => ids[n++] ?? `x${n}`, quoteVersion: over.quoteVersion,
+    kv, api: economyApi(f, a), online: over.online ?? (() => true), newRequestId: () => ids[n++] ?? `x${n}`,
     session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }), changed: () => { changes.n++; }, pending: () => 0,
   });
   return { service, kv, changes };
@@ -85,7 +85,7 @@ describe('economy command: shop', () => {
   });
 
   it.each([
-    ['stale-quote', { quoteVersion: () => CATALOGUE_VERSION + 1 }, shop(), { kind: 'refused', error: 'stale-quote', version: CATALOGUE_VERSION }],
+    ['stale-quote', { oldBundle: true }, shop(), { kind: 'refused', error: 'stale-quote', version: CATALOGUE_VERSION }],
     ['short', {}, shop('spacesuit'), { kind: 'refused', error: 'short', missing: 340 }],
     ['out-of-season', {}, shop(WITCH), { kind: 'refused', error: 'out-of-season' }],
   ] as const)('refusal %s', async (_n, over, cmd, expected) => {
@@ -97,10 +97,10 @@ describe('economy command: shop', () => {
     expect(await purchases(r, a)).toHaveLength(0);
   });
 
-  it('a reloaded client uses the new catalogue after a stale v2 refusal and books once', async () => {
+  it('a reloaded client uses the new catalogue after a stale refusal of the old bundle and books once', async () => {
     const { r, a } = await rig();
     const kv = memory();
-    const old = serviceOf(r, a, { kv, quoteVersion: () => 2, ids: ['old-quote'] });
+    const old = serviceOf(r, a, { kv, oldBundle: true, ids: ['old-quote'] });
     await old.service.refresh('p1');
     expect(await old.service.command(shop('roundeyes:blau'))).toEqual({ kind: 'refused', error: 'stale-quote', version: CATALOGUE_VERSION });
     expect(await purchases(r, a)).toHaveLength(0);
