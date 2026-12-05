@@ -5,7 +5,7 @@ import { defaultSkinRef } from '../../config/skin';
 import { t } from '../../i18n';
 import type { HandshakeHost } from '../../net/handshake';
 import type { Cosmetics } from '../../net/protocol';
-import { levelFor } from '../../profile/economy';
+import { levelFor, shownEconomy } from '../../profile/economy';
 import type { Rng } from '../../sim/rng';
 import type { AppState } from '../../game/state';
 
@@ -18,6 +18,8 @@ export interface CosmeticsPorts {
   /** The one non-simulation random source: a random colour, a seed. */
   rng: Rng;
   invite?: InviteDeps;
+  /** The server's booked gold and XP of a profile while its economy is live (#1983): the level sent to the opponent. Absent: local. */
+  serverEconomy?(profileId: string): { gold: number; xp: number } | null;
 }
 
 export interface OnlineCosmetics {
@@ -41,7 +43,7 @@ export function createCosmetics(ports: CosmeticsPorts): OnlineCosmetics {
       const choice = p?.color ?? S.playerColor;
       const color = choice === 'random' ? COLOR_NAMES[Math.floor(rng.next() * COLOR_NAMES.length)] : choice;
       const skin = p?.skin ?? defaultSkinRef();
-      const level = p ? levelFor(S.stats[p.id]?.xp ?? 0) : null;
+      const level = p ? levelFor(shownEconomy(ports.serverEconomy?.(p.id), S.stats[p.id]).xp) : null;
       return { ball: equippedBall(p), name, color, skin: { id: skin.id, parts: [...skin.parts] }, country: p ? countryCode(p.country, 'XX') : 'XX', level };
     },
     inviteOffer: () => invite?.token() ?? undefined,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afkAward, awardFor, fullMatchOf, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, nextMilestone, thresholdFor, tournamentAward } from '../../../src/profile/economy';
+import { afkAward, awardFor, fullMatchOf, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, nextMilestone, shownEconomy, thresholdFor, tournamentAward } from '../../../src/profile/economy';
 import { tournamentAwards } from '../../../src/profile/tournament-awards';
 import { itemById } from '../../../src/data/items';
 import { seededRng } from '../../../src/sim/rng';
@@ -319,5 +319,18 @@ describe('fullMatchOf in a Custom tournament (#1667)', () => {
     const rules = (mode: '2p' | 'tournament') => ({ mode, turbo: true, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT, on: true, points } });
     expect(fullMatchOf(rules('tournament'))).toBe(full);
     expect(fullMatchOf(rules('2p'))).toBe(full);
+  });
+});
+
+describe('shownEconomy: the gold and XP a profile shows (#1983)', () => {
+  const own = { gold: 120, xp: 1600 };
+  it('a live view wins over the frozen local stats, pending included', () => {
+    expect(shownEconomy({ gold: 4321, xp: 99, pending: 15 }, own)).toEqual({ gold: 4321, xp: 99, pending: 15 });
+    expect(shownEconomy({ gold: 4321, xp: 99 }, own)).toEqual({ gold: 4321, xp: 99, pending: 0 });
+  });
+  it('a guest or the switch off shows the local stats, 0 without them', () => {
+    expect(shownEconomy(null, own)).toEqual({ gold: 120, xp: 1600, pending: 0 });
+    expect(shownEconomy(undefined, own)).toEqual({ gold: 120, xp: 1600, pending: 0 });
+    expect(shownEconomy(null, undefined)).toEqual({ gold: 0, xp: 0, pending: 0 });
   });
 });

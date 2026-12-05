@@ -141,7 +141,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
     weekendFactor: () => weekendBonusAt(h.online.eventNow()).factor,
-    rng: mathRng, profileOf: profileAt, generateBot: () => createBotIdentity(botRng), pickPersonality,
+    rng: mathRng, profileOf: profileAt, serverEconomy: id => h.account.economy?.view(id) ?? null, generateBot: () => createBotIdentity(botRng), pickPersonality,
     ruleWords: r => ruleChanges(r).map(p => p.label),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),

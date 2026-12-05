@@ -22,6 +22,7 @@ import type { Profile, ProfileStats } from '../../config/types';
 import { itemFootView, liveButton, renderItemBar, shopButton, type ItemBarView } from '../item-foot';
 import type { SeasonId } from '../../data/seasons';
 import { SHOP_DEF } from './defs';
+import { shownEconomy } from '../../profile/economy';
 
 /** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
 /** The shop's element ids in the shared selected-item bar (#1683). */
@@ -141,7 +142,8 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     return tiles(featuredShop(seasons(), ctx.catalog).newest?.items ?? []);
   }
   /** The server's gold while its economy is live for the profile, else the profile's own (#1346). */
-  const statsOf = (p: Profile): ProfileStats => ({ ...s.stats[p.id], gold: ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id].gold });
+  const goldOf = (p: Profile): number => shownEconomy(ctx.economy?.shown(p.id), s.stats[p.id]).gold;
+  const statsOf = (p: Profile): ProfileStats => ({ ...s.stats[p.id], gold: goldOf(p) });
   const modeOf = (p: Profile) => ctx.economy?.mode?.(p.id) ?? 'local';
   const liveOf = <V extends { label: string; disabled: boolean }>(p: Profile, button: V): V => liveButton(button, modeOf(p), ctx.economy?.busy?.(p.id) ?? false);
   /** The footer (#1683, the wardrobe's bar): colours still on sale, name and price (warning colour when too dear), and the one buy button. */
@@ -236,7 +238,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   function render(focus: ShopFocus | null = focusBefore()): void {
     title();
     const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; renderItemBar($('shop-foot'), null, BAR_IDS); return; }
-    $('shop-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id].gold);   // the server's balance while its economy is live (#1346)
+    $('shop-gold').textContent = String(goldOf(p));   // the server's balance while its economy is live (#1346)
     legend.render();
     // An ended season or emptied Sets tab loses its chip and hands over to its neighbour (#1121); New stays (#1684).
     const visible = shopTabs(p.inventory, seasons(), ctx.catalog, ctx.sets?.list), shown = nextShopTab(tab, visible);

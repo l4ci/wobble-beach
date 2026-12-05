@@ -6,7 +6,7 @@ import type { BoardCountryLockedRejection, BoardUi } from '../contracts/board';
 import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import { COLORS, playerTextColor } from '../../data/colors';
 import { countries, flagCode } from '../../data/countries';
-import { levelProgress, nextMilestone } from '../../profile/economy';
+import { levelProgress, nextMilestone, shownEconomy } from '../../profile/economy';
 import { itemLabel } from '../item-label';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
@@ -206,7 +206,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     $('pf-head').style.display = on ? '' : 'none';
     if (!on) return;
     const rank = profileRank(ctx.leaderboard?.view() ?? null, ctx.board?.view().boardProfileId ?? null, s.profile!.id);
-    const head = profileHeader(s.profile!, ctx.economy?.shown(s.profile!.id)?.xp ?? s.stats[s.profile!.id]?.xp ?? 0, rank);   // the server's XP while its economy is live (#1346)
+    const head = profileHeader(s.profile!, shownEconomy(ctx.economy?.shown(s.profile!.id), s.stats[s.profile!.id]).xp, rank);   // the server's XP while its economy is live (#1346)
     // Identical markup keeps its nodes (a leaderboard refresh re-renders the header): WebKit drops a click whose pressed node was replaced.
     if (head !== shownHead) { shownHead = head; $('pf-head').innerHTML = head; }
   }

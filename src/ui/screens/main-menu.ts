@@ -30,6 +30,7 @@ import { NEWS, unreadCount } from '../../data/news';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { eventRemaining } from '../components/weekly-event-entry';
 import { GOLD_COIN } from '../components/gold-chip';
+import { shownEconomy } from '../../profile/economy';
 import { escapeHtml as esc } from '@wobble/shared/text';
 
 /** Zustand der Inventar-Kachel: ohne aktives Profil gesperrt, mit Hinweis im Tooltip (#21 AC-2). */
@@ -355,11 +356,11 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     gold.hidden = !profile || !f.progression;   // Purist hides gold with the rest of the progression
     $('m-purist').hidden = !ctx.session.purist;
     if (profile && f.progression) {
-      const live = ctx.economy?.shown(profile.id) ?? null;   // the server's balance while its economy is live (#1346)
-      const n = String(live?.gold ?? ctx.session.stats[profile.id]?.gold ?? 0);
+      const shown = shownEconomy(ctx.economy?.shown(profile.id), ctx.session.stats[profile.id]);   // the server's balance while its economy is live (#1346)
+      const n = String(shown.gold);
       if ($('m-gold-n').textContent !== n) $('m-gold-n').textContent = n;
       // Gold of finished matches the server has not booked yet (the device was offline): a small note after the balance.
-      const waiting = live && live.pending > 0 ? t('screens.menu.goldPending', { n: live.pending }) : '';
+      const waiting = shown.pending > 0 ? t('screens.menu.goldPending', { n: shown.pending }) : '';
       const note = $('m-gold-pending');
       if (note.textContent !== waiting) note.textContent = waiting;
       note.hidden = waiting === '';

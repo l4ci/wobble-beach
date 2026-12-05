@@ -64,7 +64,7 @@ function setupDom() {
 
 afterEach(() => { configureChips({ afterPick: () => {} }); vi.unstubAllGlobals(); });
 
-function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: string[] = [], custom = false) {
+function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: string[] = [], custom = false, serverXp?: number) {
   const dom = setupDom();
   const app = createAppState({ createFxState, rng: seededRng(7) }), s = app.session;
   const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
@@ -75,6 +75,7 @@ function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: 
     router: { show: (id: string) => { shown.push(id); } }, home: { to: (id: string) => { shown.push(`home:${id}`); } },
     query: { phase: menuMode === 'pause' ? 'paused' : 'menu', twoHumans: () => twoHumans(app), menuMode, tiltDenied: false, profileAt: (i: number) => (i === 0 ? profile : null), profileById: () => null, inputSelection: () => ['wasd'], botName: () => 'Bob', blobColor: (i: number) => s.match.blobs[i].color },
     actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
+    ...serverXp === undefined ? {} : { economy: { shown: () => ({ gold: 0, xp: serverXp, pending: 0 }) } },
   } as unknown as UiContext;
   mountMatchSetup(dom.root, ctx).render();
   return { ...dom, session: s };
@@ -89,6 +90,10 @@ describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
     expect(html).toMatch(/<span class="pname"><span class="inline-icon" data-icon="achievement:robot">[^]*?<\/span><b>Bob<\/b><\/span><small>Schwer<\/small>/);
     expect(html).not.toMatch(/[\u{1F1E6}-\u{1F1FF}\u{1F916}]/u);
     expect(html).toContain('aria-label="Anna, Land: Österreich, Stufe 5"');
+  });
+  it('zeigt das Level der Server-XP, solange die Wirtschaft live ist (#1983)', () => {
+    const html = (mounted(false, 'start', [], false, 99).get('m-vs') as unknown as { html: string }).html;
+    expect(html).toMatch(/<b>Anna<\/b><\/span><small>Lv 1<\/small>/);
   });
   it('Purist blendet das Level in Text und Sprachlabel aus, die Flagge bleibt', () => {
     const html = header(true);

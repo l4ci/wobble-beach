@@ -5,6 +5,7 @@ import { COLOR_NAMES } from '../../../src/data/colors';
 import { createAppState } from '../../../src/game/state';
 import { seededRng, type Rng } from '../../../src/sim/rng';
 import type { HandshakeHost } from '../../../src/net/handshake';
+import { newProfileStats } from '../../../src/profile/model';
 
 function setup(invite?: Parameters<typeof createCosmetics>[0]['invite'], rng: Rng = seededRng(2)) {
   const S = createAppState({ createFxState, rng: seededRng(1) }).session;
@@ -18,6 +19,15 @@ describe('online cosmetics', () => {
     S.profile = null;
     S.playerNames[0] = 'x'.repeat(30);
     expect(cos.own().name).toBe('x'.repeat(18));
+  });
+
+  it('own() sends the level of the server XP while the economy is live (#1983)', () => {
+    const S = createAppState({ createFxState, rng: seededRng(1) }).session;
+    S.profile = { id: 'p1', name: 'Anna', color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
+    S.stats = { p1: { ...newProfileStats(), xp: 1600 } };
+    expect(createCosmetics({ session: S, rng: seededRng(2) }).own().level).toBe(5);
+    expect(createCosmetics({ session: S, rng: seededRng(2), serverEconomy: () => ({ gold: 0, xp: 99 }) }).own().level).toBe(1);
+    expect(createCosmetics({ session: S, rng: seededRng(2), serverEconomy: () => null }).own().level).toBe(5);
   });
 
   it('own() resolves a random colour through the injected rng', () => {

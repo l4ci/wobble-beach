@@ -24,6 +24,7 @@ import { insertCard, type ScreenHandle } from './types';
 import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
+import { shownEconomy } from '../../profile/economy';
 import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, setCategoryKey } from '../text-keys';
 import { INVENTORY_DEF } from './defs';
 
@@ -194,7 +195,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const sets = ownedSets();
     if (cat === SETS_TAB && !sets.length) cat = visibleCategories()[0];
     if (cat === SETS_TAB) {
-      $('inv-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? s.stats[p.id]?.gold ?? 0);   // the server's balance while its economy is live (#1346)
+      $('inv-gold').textContent = String(shownEconomy(ctx.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
       legend.render();
       renderItemBar($('inv-foot'), null, BAR_IDS); footAction = null;
       renderChips(true);
@@ -205,9 +206,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       return;
     }
     // The server's gold while its economy is live (#1346): the price check and the shown balance read the same number.
-    const serverGold = ctx.economy?.shown(p.id)?.gold;
-    const view = inventoryView({ profile: p, stats: serverGold === undefined ? s.stats[p.id] : { ...s.stats[p.id], gold: serverGold }, category: cat, picked, preview }, inventoryLabels());
-    $('inv-gold').textContent = String(ctx.economy?.shown(p.id)?.gold ?? view.gold);
+    const own = s.stats[p.id], { gold } = shownEconomy(ctx.economy?.shown(p.id), own);
+    const view = inventoryView({ profile: p, stats: own && { ...own, gold }, category: cat, picked, preview }, inventoryLabels());
+    $('inv-gold').textContent = String(gold);
     legend.render();
     const { barTile, variants } = view;
     footAction = null;
