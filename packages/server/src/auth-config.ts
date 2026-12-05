@@ -1,3 +1,5 @@
+import { envInt } from './env-int';
+
 export interface AuthPolicy {
   origin: string; loginTtlMs: number; idleMs: number; absoluteMs: number;
   requestsPerIp: number; requestsPerAddress: number; confirmPerIp: number; confirmPerToken: number;
@@ -16,11 +18,7 @@ export function loadAuthPolicy(env: Readonly<Record<string, string | undefined>>
   const origin = env.PUBLIC_ORIGIN || 'https://wobble-beach.gg';
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'https:') throw new Error('PUBLIC_ORIGIN must be a bare HTTPS origin');
-  const bounded = (name: string, fallback: number, max: number): number => {
-    const raw = env[name]; const n = raw === undefined || raw === '' ? fallback : Number(raw);
-    if (!Number.isSafeInteger(n) || n < 1 || n > max) throw new Error(`${name} must be an integer in 1..${max}`);
-    return n;
-  };
+  const bounded = (name: string, fallback: number, max: number): number => envInt(env, name, { min: 1, max, fallback });
   const out: AuthPolicy = { origin,
     loginTtlMs: bounded('AUTH_LOGIN_TTL_MS', 900000, 3600000), idleMs: bounded('AUTH_IDLE_MS', 604800000, 2592000000),
     absoluteMs: bounded('AUTH_ABSOLUTE_MS', 2592000000, 7776000000),
