@@ -99,6 +99,11 @@ export function questEnded(q: Pick<QuestInstance, 'typeId' | 'params'>, now: num
   return end !== null && now >= end;
 }
 
+/** Eligibility within a displayed/current period; period membership is checked by the caller. */
+export function questClaimable(q: QuestInstance, now: number): boolean {
+  return q.progress >= q.target && !q.receipt && !questEnded(q, now);
+}
+
 export const QUEST_MODIFIERS = [
   ['gravity', 1.4],
   ['gravity', 0.55],

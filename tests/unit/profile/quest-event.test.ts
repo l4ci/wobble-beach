@@ -4,7 +4,7 @@ import type { QuestActivation, QuestInstance, QuestMatchResult, QuestState } fro
 import { eventRuleInputs } from '../../../src/config/weekly-event';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { activateQuests, captureQuestMatch, claimQuest, settleQuestMatch } from '../../../src/profile/quest-model';
-import { questDefinition } from '../../../src/profile/quest-catalogue';
+import { questClaimable, questDefinition } from '../../../src/profile/quest-catalogue';
 import { parseQuestState } from '../../../src/storage/quest-codec';
 
 // #1586: the weekly quest W15 asks for three normally ended matches of the event the board names.
@@ -34,6 +34,19 @@ function settled(s: QuestState, profileId: string, rules: RuleInputs, event: { w
 const identity = { weekId: EVENT.weekId, eventId: EVENT.eventId };
 
 describe('W15 event quest (#1586)', () => {
+  it.each([
+    [2, undefined, EVENT.endsAt - 1, false],
+    [3, undefined, EVENT.endsAt - 1, true],
+    [4, undefined, EVENT.endsAt - 1, true],
+    [3, 'paid', EVENT.endsAt - 1, false],
+    [3, undefined, EVENT.endsAt, false],
+    [3, undefined, EVENT.endsAt + 1, false],
+  ] as const)('claim eligibility: progress %i, receipt %s, time %i', (progress, receipt, now, expected) => {
+    const q = { ...w15(board(eventProfile()))!, progress, receipt };
+    expect(questClaimable(q, now)).toBe(expected);
+    expect(questClaimable({ ...q, typeId: 'W05', params: {} }, now)).toBe(progress >= q.target && !receipt);
+  });
+
   it('is a weekly V-tier quest for 150 gold and three matches (maintainer decision of 2026-11-28)', () => {
     expect(questDefinition('W15')).toMatchObject({ slot: 'V', gold: 150, targets: [3], metric: 'matches' });
   });

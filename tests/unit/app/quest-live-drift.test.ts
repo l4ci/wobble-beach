@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ROUTES, type MatchTicket, type MatchVerdict } from '@wobble/shared/protocol';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import { activateQuests } from '../../../src/profile/quest-model';
-import { questEventAt } from '../../../src/profile/quest-catalogue';
+import { questEventAt, questEndsAt } from '../../../src/profile/quest-catalogue';
 import { questInventory } from '../../../src/profile/quest-inventory';
 import { newProfileStats } from '../../../src/profile/model';
 import { decodeProfiles } from '../../../src/storage/profile-codec';
@@ -166,14 +166,32 @@ describe('1549 quest progress after the opening', () => {
 
 describe('1549 quest service with server-owned quests', () => {
   const base = activateQuests(undefined, { profileId: PID, now: THURSDAY, zone: ZONE, inventory, intentional: false }).state;
-  const service = (server: () => QuestState | null | undefined) => {
+  const service = (server: () => QuestState | null | undefined, now = () => THURSDAY + 1000) => {
     const stats = newProfileStats();
     stats.quests = structuredClone(base);
     return createQuestService({
-      getStats: id => (id === PID ? stats : undefined), inventory: () => inventory, activeProfileId: () => PID, now: () => THURSDAY + 1000, zone: () => ZONE,
+      getStats: id => (id === PID ? stats : undefined), inventory: () => inventory, activeProfileId: () => PID, now, zone: () => ZONE,
       saveStats: async () => ({ ok: true }), schedule: () => () => undefined, reportSave: () => undefined, server,
     });
   };
+
+  it.each([0, 1000])('does not announce ready or gold when an event quest finishes %i ms after its end', offset => {
+    const s = structuredClone(base);
+    s.zone = 'America/Los_Angeles'; // Its local week continues after the UTC event ends.
+    const event = s.weekly.quests.find(q => q.slot === 'V')!;
+    const identity = questEventAt(THURSDAY)!;
+    Object.assign(event, { typeId: 'W15', target: 3, progress: 2, params: { eventWeek: identity.weekId, eventId: identity.eventId } });
+    let now = questEndsAt(event)! - 1;
+    const q = service(() => s, () => now), events: (QuestCreditEvent | undefined)[] = [];
+    q.subscribe(e => events.push(e));
+    q.serverChanged(PID);
+    now += 1 + offset;
+    event.progress = event.target;
+    q.serverChanged(PID);
+    expect(q.view(PID).state?.weekly.quests.find(x => x.id === event.id)?.progress).toBe(event.target);
+    expect(events.filter(Boolean)).toEqual([]);
+    q.dispose();
+  });
 
   it('announces a quest once when the server state turns it claimable; the first state seen announces nothing', () => {
     let s: QuestState = structuredClone(base);

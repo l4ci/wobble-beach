@@ -1,6 +1,6 @@
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type VerifiedResult } from '@wobble/shared';
 import {
-  activateQuests, calendarAt, claimQuest, decodeProfiles, decodeStats, parseQuestState, questEnded, questEventAt, questInventory, settleQuestMatch,
+  activateQuests, calendarAt, claimQuest, decodeProfiles, decodeStats, parseQuestState, questClaimable, questEnded, questEventAt, questInventory, settleQuestMatch,
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
@@ -187,7 +187,7 @@ export function decideQuestClaim(input: QuestClaimInput, s: QuestClaimState): { 
   // A W15 quest ends with its event (#1586), before its period may: like a quest of a past period, it is not one to claim.
   if (!q || questEnded(q, input.at)) return { result: { kind: 'unknown-quest' } };
   if (s.booked || q.receipt) return { result: { kind: 'claimed' } };
-  if (q.progress < q.target) return { result: { kind: 'unfinished' } };
+  if (!questClaimable(q, input.at)) return { result: { kind: 'unfinished' } };
   const paid = claimQuest(s.state, q.id, input.at);
   return { result: { kind: 'ok', claim: { requestId: input.requestId, profileId: input.profileId, questId: q.id, gold: paid.gold, bookedAt: input.at } }, state: paid.state };
 }

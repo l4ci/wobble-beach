@@ -4,7 +4,7 @@ import type { SaveResult } from '../storage/repository';
 import { parseQuestState } from '../storage/quest-codec';
 import { activateQuests, captureQuestMatch, claimQuest, settleQuestMatch } from '../profile/quest-model';
 import { calendarAt } from '../profile/quest-calendar';
-import { questEventAt } from '../profile/quest-catalogue';
+import { questClaimable, questEventAt } from '../profile/quest-catalogue';
 import { applyAward } from '../profile/economy';
 import type { QuestInstance, QuestMatchCapture, QuestReduction } from '../config/quests';
 export type QuestSaveStatus = 'loading' | 'saving' | 'saved' | 'error' | 'unsupported';
@@ -70,7 +70,7 @@ interface Entry {
   tries: number;
 }
 const instances = (state: QuestState): QuestInstance[] => [state.daily, state.weekly, ...state.archived].flatMap(p => p.quests);
-const claimable = (state: QuestState): QuestInstance[] => [...state.daily.quests, ...state.weekly.quests].filter(q => q.progress >= q.target && !q.receipt);
+const claimable = (state: QuestState, now: number): QuestInstance[] => [...state.daily.quests, ...state.weekly.quests].filter(q => questClaimable(q, now));
 /** The client pays quest gold at the claim, never at completion (#1408). */
 const CLAIM = { claim: true } as const;
 const RETRY_MS = 2000, RETRY_MAX = 5;
@@ -151,9 +151,10 @@ export function createQuestService(deps: QuestServiceDeps) {
       }
     }
     // A board seen for the first time announces nothing: only a quest that reaches its target here is new.
-    const waiting = new Set(entry.state ? claimable(entry.state).map(q => q.id) : []);
+    const now = deps.now();
+    const waiting = new Set(entry.state ? claimable(entry.state, now).map(q => q.id) : []);
     if (entry.state) {
-      for (const q of claimable(reduction.state)) {
+      for (const q of claimable(reduction.state, now)) {
         if (!waiting.has(q.id)) entry.ready.set(q.id, q);
       }
     }
@@ -233,7 +234,7 @@ export function createQuestService(deps: QuestServiceDeps) {
     entry.status = 'saved';
     entry.tries = 0;
     entry.readyIds = new Set(entry.state ? instances(entry.state).map(q => q.id) : []);
-    const newlyCredited = [...entry.pending.values()], newlyReady = [...entry.ready.values()];
+    const newlyCredited = [...entry.pending.values()], newlyReady = [...entry.ready.values()].filter(q => questClaimable(q, deps.now()));
     entry.pending.clear();
     entry.ready.clear();
     releaseSettled(entry);
@@ -508,7 +509,7 @@ export function createQuestService(deps: QuestServiceDeps) {
   function serverChanged(id: string): void {
     const s = deps.server?.(id);
     if (s === undefined) { serverClaimable.delete(id); emit(); return; }
-    const shown = serverShown(s), now = shown ? claimable(shown) : [], before = serverClaimable.get(id);
+    const shown = serverShown(s), now = shown ? claimable(shown, deps.now()) : [], before = serverClaimable.get(id);
     serverClaimable.set(id, new Set(now.map(q => q.id)));
     const fresh = before ? now.filter(q => !before.has(q.id)) : [];
     if (fresh.length) emit({ kind: 'ready', profileId: id, gold: fresh.reduce((n, q) => n + q.gold, 0), instanceIds: fresh.map(q => q.id), typeIds: fresh.map(q => q.typeId) });

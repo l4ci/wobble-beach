@@ -7,7 +7,7 @@ import type {
 } from '../config/quests';
 import { calendarAt } from './quest-calendar';
 import {
-  DAILY_SLOTS, QUEST_CATALOGUE, QUEST_CATALOGUE_VERSION, QUEST_EVENT_MIN_MS, QUEST_MODIFIERS, WEEKLY_SLOTS, eventFitsWeek, questEnded, questTier, type QuestDefinition,
+  DAILY_SLOTS, QUEST_CATALOGUE, QUEST_CATALOGUE_VERSION, QUEST_EVENT_MIN_MS, QUEST_MODIFIERS, WEEKLY_SLOTS, eventFitsWeek, questClaimable, questTier, type QuestDefinition,
 } from './quest-catalogue';
 import { questIncrement } from './quest-progress';
 
@@ -191,7 +191,7 @@ export function claimQuest(previous: QuestState, instanceId: string, now: number
   ];
   const q = current.find(quest => quest.id === instanceId);
   // A W15 quest ends with its event (#1586), which can be before its period does.
-  if (!q || q.receipt || q.progress < q.target || questEnded(q, now)) return { state: previous, gold: 0 };
+  if (!q || !questClaimable(q, now)) return { state: previous, gold: 0 };
   const state: QuestState = { ...previous, daily: copyPeriod(previous.daily), weekly: copyPeriod(previous.weekly), archived: previous.archived.map(copyPeriod) };
   const paid = [...state.daily.quests, ...state.weekly.quests].find(quest => quest.id === instanceId)!;
   paid.receipt = `quest:${paid.id}`;
