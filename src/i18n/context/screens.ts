@@ -343,6 +343,7 @@ export const ctxScreens = {
   'screens.shop.buying': "Button label while a purchase waits for the server. Max ~20 characters.",
   'screens.shop.staleQuote': "Toast when the server refuses a purchase because the game's prices are out of date; the player reloads. Max ~70 characters.",
   'screens.shop.outOfSeason': "Toast when the server refuses a purchase because the item is not on sale in its season. Max ~40 characters.",
+  'screens.shop.notForSale': "Toast when a purchase is refused because the shop never sells the item (a level reward), on this device or on the server. Max ~40 characters.",
   'screens.shop.notBooked': "Toast when a purchase or claim did not reach the server's ledger and nothing was spent. Max ~40 characters.",
   'screens.shop.toastBought': 'Toast after a successful purchase. Exclamation, max ~14 characters.',
   'screens.inv.note': 'Small note in the wardrobe: changes are saved right away, no save button. Max ~30 characters.',

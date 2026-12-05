@@ -16,7 +16,6 @@ import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../
 import { settleGame } from '../profile/settle';
 import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
-import type { BuyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/item-label';
 import { applyAward, fullMatchOf, gameAwards, shownEconomy, type GameAwardView } from '../profile/economy';
 import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
@@ -31,7 +30,7 @@ import { SETS_ICON, categoryIcon } from '../ui/cosmetic-tiles';
 import { categoryOfItem } from '../profile/categories';
 import { unlockToastNote } from '../ui/components/achievement-row';
 import { t } from '../i18n';
-import { cosmeticSetKey, seasonKey } from '../ui/text-keys';
+import { cosmeticSetKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { ruleInputs } from '../game/session';
@@ -46,6 +45,7 @@ import { cosmeticSetById } from '../data/cosmetic-sets';
 import type { ColorName } from '../data/colors';
 import { evidenceOf } from '../game/online-terminal';
 import { createAfkSettlement } from './afk-settlement';
+import { refusalTitle } from './purchase-refusal';
 import { isMatchLive, isMatchPresent } from '../sim/phase-class';
 import type { BuyOutcome, EconomyPort, NotBooked } from './economy-port';
 import type { Host } from './host';
@@ -350,26 +350,19 @@ export function createProfileService(d: ProfileServiceDeps) {
     return gold;
   }
 
-  /** A refused purchase: `buy`/`buySet` would throw here; the screen gets a toast instead of an error. */
-  function refusePurchase(status: Exclude<BuyStatus, { kind: 'buyable' }>, sub: string): false {
-    toast({ notice: 'mark:warning', title: status.kind === 'season' ? t(seasonKey(status.season)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub, show: () => visibleFeatures(S).inventory });
-    return false;
-  }
-  /** The message of a shop command the server did not book: the same for an item and a set (#1523). */
+  /**
+   * The message of a purchase that did not happen, the same for an item and a set (#1523): a refusal of the local check (`buy`/`buySet`
+   * would throw there) and one of the server read alike (#1987); offline needs a connection, any other unbooked answer reads as not booked.
+   */
   function shopNotBooked(res: NotBooked, sub: string): void {
-    const title = (key: string): void => notBooked(sub, t(key as 'screens.shop.notBooked'));
     if (res.kind === 'offline') needsConnection(sub);
-    else if (res.kind === 'refused' && res.error === 'short') title('screens.shop.toastShort');
-    else if (res.kind === 'refused' && res.error === 'owned') title('screens.shop.toastOwned');
-    else if (res.kind === 'refused' && res.error === 'out-of-season') title('screens.shop.outOfSeason');
-    else if (res.kind === 'refused' && res.error === 'stale-quote') title('screens.shop.staleQuote');
-    else title('screens.shop.notBooked');
+    else notBooked(sub, t(refusalTitle(res.kind === 'refused' ? res.error : '')));
   }
   /** The player's feedback of a purchase, the same for an item and a set: tiers the write crossed, then the refusal or the confirmation with the icon of what was bought (`gain`, #1715). */
   function purchaseFeedback(p: Profile, out: BuyOutcome, sub: string, gain: GainIconId, bought?: () => void): boolean {
     if (out.kind === 'offline') { needsConnection(sub); return false; }
     announceUnlocks(p.id, out.unlocks);
-    if (out.kind === 'refused') return refusePurchase(out.status, sub);
+    if (out.kind === 'refused') { notBooked(sub, t(refusalTitle(out.status.kind))); return false; }
     if (out.kind === 'not-booked') { shopNotBooked(out.result, sub); return false; }
     bought?.();
     toast({ gain, title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory });

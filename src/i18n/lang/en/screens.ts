@@ -327,6 +327,7 @@ export const enScreens = {
   'screens.shop.buying': "Buying…",
   'screens.shop.staleQuote': "Prices changed. Reload the game to buy.",
   'screens.shop.outOfSeason': "This item is out of season.",
+  'screens.shop.notForSale': "Not for sale",
   'screens.shop.notBooked': "Not booked. Try again.",
   'screens.shop.toastBought': 'Bought!',
   'screens.inv.note': 'Saved instantly',

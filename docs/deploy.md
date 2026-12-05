@@ -12,6 +12,8 @@ Die öffentliche Origin ist `https://wobble-beach.gg`. `www.wobble-beach.gg` lei
 
 Die optionalen Anmelde-Limits stehen in `deploy/.env.example`; Regeln und Zeitfenster beschreibt [Konten](accounts.md). `AUTH_MAIL_ADDRESS_BUCKET_CAPACITY` begrenzt die eigene Registry der Mail-Buckets je Adresse, `AUTH_BUCKET_CAPACITY` die übrigen Konto-Buckets (je IP, globale Mail-Grenzen, Bestätigung und Sitzung). Beide haben unabhängig voneinander den Standard 10000 und die Obergrenze 1000000 Buckets. Compose reicht fehlende Werte als leere Zeichenfolge durch; der Server verwendet dann den Standard. Bestehende `deploy/.env`-Dateien, auch auf Eve, brauchen für die neue Adresskapazität keinen Eintrag. Ein Wert in `AUTH_BUCKET_CAPACITY` ändert die Adresskapazität nicht.
 
+Ganzzahlige API-Umgebungswerte (Ports, Limits und Zeitfenster) dürfen nur Dezimalziffern `0` bis `9` enthalten; führende Nullen sind erlaubt. Leer oder nicht gesetzt bedeutet Standard. Vorzeichen, Leerzeichen, Dezimalpunkte, Exponenten wie `1e3` und Hexadezimalwerte wie `0x10` stoppen den Start. Die bisherigen Wertebereiche bleiben bestehen. Integer-Fehlermeldungen nennen die Variable und den erlaubten Bereich, ohne den eingegebenen Wert auszugeben.
+
 Eine Sicherungskopie von `deploy/.env` gehört nie in den Checkout: Dort ist sie unversioniert und macht `git status` schmutzig (`.gitignore` ignoriert `deploy/.env.*` außer `deploy/.env.example`, aber die Datei läge trotzdem neben den Geheimnissen im Repository). Sicherungen unter `/srv/wobble-beach/backups` ablegen, mit Modus 600:
 
 ```

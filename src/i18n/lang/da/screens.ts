@@ -315,6 +315,7 @@ export const daScreens = {
   'screens.shop.buying': "Køber…",
   'screens.shop.staleQuote': "Priserne er ændret. Genindlæs spillet for at købe.",
   'screens.shop.outOfSeason': "Denne ting er uden for sæson.",
+  'screens.shop.notForSale': "Ikke til salg",
   'screens.shop.notBooked': "Ikke bogført. Prøv igen.",
   'screens.shop.toastBought': "Købt!",
   'screens.inv.note': "Gemmes med det samme",

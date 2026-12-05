@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { FALLBACK_LANG, fallbackValue, type Lang } from '@wobble/shared/languages';
 import { loadAuthPolicy } from './auth-config';
+import { envInt } from './env-int';
 interface LoginCopy { subject: string; text(link: string, code?: string): string }
 const BILINGUAL_LOGIN: LoginCopy = { subject: 'Wobble Beach – Anmeldung / Sign in', text: (link, code) => `Bestätige deine Anmeldung / Confirm your sign-in:\n${link}\n${code ? `\nOder gib diesen Code im Browser ein, in dem du die Anmeldung angefordert hast / Or enter this code in the browser where you requested the sign-in:\n${code}\n` : ''}\nWenn du dies nicht angefordert hast, ignoriere diese Nachricht. / Ignore this message if you did not request it.` };
 // Keep the existing bilingual content byte-identical; complete unpublished catalogues are ready for the fit/publish pass.
@@ -51,8 +52,7 @@ export interface Mailer { sendLogin(email: string, link: string, purpose?: 'logi
 export interface SmtpConfig { host: string; port: number; secure: boolean; user: string; pass: string; from: string; /** Validated PUBLIC_ORIGIN for the public mail image and footer. */ publicOrigin?: string; /** Optional trusted CA for private SMTP infrastructure; never disables verification. */ ca?: string }
 export function loadSmtpConfig(env: Readonly<Record<string, string | undefined>>): SmtpConfig | undefined {
   if (!env.SMTP_HOST) return undefined;
-  const port = Number(env.SMTP_PORT || '465');
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('SMTP_PORT must be in 1..65535');
+  const port = envInt(env, 'SMTP_PORT', { min: 1, max: 65535, fallback: 465 });
   if (env.SMTP_SECURE && !['0','1'].includes(env.SMTP_SECURE)) throw new Error('SMTP_SECURE must be 0 or 1');
   for (const name of ['SMTP_USER','SMTP_PASS','SMTP_FROM']) if (!env[name]) throw new Error(`${name} is required`);
   if (/[\r\n]/.test(env.SMTP_FROM!)) throw new Error('SMTP_FROM must not contain newlines');

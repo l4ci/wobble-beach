@@ -1,6 +1,7 @@
 import type { AccountCollection, AccountSave, AccountSaveCandidates, AccountSaveKnown, AccountSavePoll, AccountSelection, AccountSaveErrorCode } from '@wobble/shared';
 import { decodeStats, growthStep, type GrowthBase } from '@wobble/shared';
 import { QuotaError } from './store';
+import { envInt } from './env-int';
 export interface AccountProof { accountId: string; sessionHash: string; now(): number }
 export interface AccountSaveLimits { maxDocs: number; maxBytes: number }
 export const DEFAULT_ACCOUNT_SAVE_LIMITS: AccountSaveLimits = { maxDocs: 500, maxBytes: 1024*1024 };
@@ -42,8 +43,7 @@ export function loadAccountSaveLimits(env: Readonly<Record<string,string|undefin
   const names:Record<keyof AccountSaveLimits,string>={maxDocs:'ACCOUNT_MAX_DOCS',maxBytes:'ACCOUNT_MAX_BYTES'};
   const maxima:AccountSaveLimits={maxDocs:10000,maxBytes:ACCOUNT_BODY_BYTES-65536};
   for(const key of Object.keys(names) as (keyof AccountSaveLimits)[]) {
-    if(env[names[key]]===undefined||env[names[key]]==='')continue;const n=Number(env[names[key]]);
-    if(!Number.isSafeInteger(n)||n<1||n>maxima[key])throw new Error(`${names[key]} must be an integer in 1..${maxima[key]}`);out[key]=n;
+    out[key] = envInt(env, names[key], { min: 1, max: maxima[key], fallback: DEFAULT_ACCOUNT_SAVE_LIMITS[key] });
   }
   return out;
 }

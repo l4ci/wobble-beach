@@ -288,6 +288,15 @@ describe('match end through the host path (profile-service + MemoryRepository)',
       expect(buySet('nope')).toBe(false);
     });
 
+    it('1987 a local refusal has the title of the matching server refusal; a level reward is not for sale, not short of gold', () => {
+      const p = winterBuyer(100000);
+      const titleOf = (buy: () => unknown) => { vi.mocked(toast).mockClear(); expect(buy()).toBe(false); return vi.mocked(toast).mock.calls.at(-1)?.[0]; };
+      expect(titleOf(() => buyItem('headband:gold'))).toMatchObject({ notice: 'mark:warning', title: t('screens.shop.notForSale') });
+      expect(p.inventory).not.toContain('headband:gold');
+      vi.setSystemTime(new Date(2026, 10, 15));   // November: Santa is not on sale
+      expect(titleOf(() => buySet('santa'))).toMatchObject({ notice: 'mark:warning', title: t('screens.shop.outOfSeason'), sub: t(cosmeticSetKey('santa')) });
+    });
+
     it('wear set applies colour and ball, clears Random and saves once', () => {
       const p = winterBuyer(0, ['color:Schneemann', 'ball:snowball']);
       p.colorRandom = p.ballRandom = true;
@@ -1318,7 +1327,7 @@ it('uses the local season calendar for purchases and preserves owned seasonal eq
     expect(buyItem('cap')).toBe(false);
     expect(p.inventory).not.toContain('cap');
     expect(S.stats[p.id].gold).toBe(500);
-    expect(vi.mocked(toast).mock.lastCall?.[0]).toMatchObject({ title: 'Nur im Winter' });
+    expect(vi.mocked(toast).mock.lastCall?.[0]).toMatchObject({ title: t('screens.shop.outOfSeason') });
     vi.setSystemTime(new Date(2026, 11, 1));
     expect(buyItem('cap')).toBe(true);
     expect(S.stats[p.id].gold).toBe(440);

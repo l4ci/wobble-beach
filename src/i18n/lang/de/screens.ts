@@ -325,6 +325,7 @@ export const deScreens = {
   'screens.shop.buying': "Kaufe…",
   'screens.shop.staleQuote': "Preise haben sich geändert. Lade das Spiel neu, um zu kaufen.",
   'screens.shop.outOfSeason': "Dieses Item ist gerade außer Saison.",
+  'screens.shop.notForSale': "Nicht verkäuflich",
   'screens.shop.notBooked': "Nicht gebucht. Versuch es nochmal.",
   'screens.shop.toastBought': 'Gekauft!',
   'screens.inv.note': 'Wird sofort gespeichert',

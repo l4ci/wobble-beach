@@ -34,7 +34,7 @@ function serverSourceFiles(): string[] {
   return readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.ts')).map(f => join(dir, f));
 }
 
-/** Names the server reads: `env.X`, `process.env.X`, `env['X']` and quoted names in the env tables of the config loaders. */
+/** Names the server reads: env properties, envInt calls and quoted names in the config loaders' env tables. */
 function serverEnvNames(): Set<string> {
   const names = new Set<string>();
   for (const file of serverSourceFiles()) {
@@ -42,6 +42,7 @@ function serverEnvNames(): Set<string> {
     if (!/\benv\b/.test(src)) continue;
     for (const m of src.matchAll(/\benv\.([A-Z][A-Z0-9_]*)\b/g)) names.add(m[1]!);
     for (const m of src.matchAll(/\benv\[\s*'([A-Z][A-Z0-9_]*)'\s*\]/g)) names.add(m[1]!);
+    for (const m of src.matchAll(/\benvInt\(\s*env,\s*'([A-Z][A-Z0-9_]*)'/g)) names.add(m[1]!);
     // Loader tables (`ENV_NAMES`, `POOL_ENV_NAMES`, `names`, `bounded('NAME', ...)`, `['A','B']`): quoted ALL_CAPS words with an underscore.
     for (const m of src.matchAll(/'([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)'/g)) names.add(m[1]!);
   }
