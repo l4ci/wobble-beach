@@ -4,6 +4,9 @@ import type { Msg } from '../../types';
 export const frScreens = {
   'screens.weekend.title': 'Bonus du week-end',
   'screens.weekend.rewards': '×{factor} XP + or',
+  'screens.weekend.badge': 'Week-end ×{factor}',
+  'screens.weekend.open': 'Afficher les détails du bonus du week-end',
+  'screens.weekend.rule': 'Le samedi et le dimanche (UTC), chaque match rapporte ×{factor} XP et or.',
   "screens.fullscreen.homeHint": "Ajoute cette page à l’écran d’accueil pour jouer sans les barres du navigateur.",
   "screens.settings.fullscreen": "Plein écran",
   "screens.fullscreen.title": "Jouer en plein écran ?",

@@ -271,8 +271,10 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
 });
 
 // #1439: the grouped play menu. From every control, every direction is tried; together they reach every control, by arrow key and by pad.
-for (const [width, height] of [[390, 844], [844, 390]] as const) for (const input of ['arrows', 'pad'] as const) {
-  test(`play menu groups (#1439): ${input} reach every control at ${width}x${height} @desktop`, async ({ page }) => {
+// The clock is pinned: on a UTC weekend the play heading carries the Weekend Bonus badge (#1968), which arrows and the pad must reach too.
+for (const [width, height] of [[390, 844], [844, 390]] as const) for (const input of ['arrows', 'pad'] as const) for (const day of ['weekday', 'weekend'] as const) {
+  test(`play menu groups (#1439): ${input} reach every control at ${width}x${height} on a ${day} @desktop`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(day === 'weekend' ? '2026-11-28T12:00:00Z' : '2026-11-26T12:00:00Z'));
     await page.setViewportSize({ width, height });
     await boot(page);
     await openPlay(page);
@@ -294,9 +296,29 @@ for (const [width, height] of [[390, 844], [844, 390]] as const) for (const inpu
     }
     expect([...reached].sort(), `${input} ${width}x${height}`).toEqual([...all].sort());
     // This build has no account service, so Ranked and Bestenliste stay hidden; the unit test pins their place in the order.
-    expect(all).toEqual(['m-sub-back', 'weekly-event-toggle', 'oc-quick', 'oc-friend', 'mode-bot', 'mode-bots', 'mode-career', 'mode-2p', 'mode-tournament']);
+    expect(all).toEqual(['m-sub-back', ...(day === 'weekend' ? ['m-sub-weekend'] : []), 'weekly-event-toggle', 'oc-quick', 'oc-friend', 'mode-bot', 'mode-bots', 'mode-career', 'mode-2p', 'mode-tournament']);
   });
 }
+
+// #1968: on a UTC weekend the home and play screens carry the Weekend Bonus badge; the pad reaches it, A opens its popup, B closes it.
+test('Weekend Bonus badge: pad up reaches it, A opens the details, B returns the focus @desktop', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  for (const [screen, start] of [['m-step1', '#m-event'], ['m-sub', '#weekly-event-toggle']] as const) {
+    if (screen === 'm-sub') await openPlay(page);
+    const badge = page.locator(`#${screen}-weekend`);
+    await expect(badge).toBeVisible();
+    await page.locator(start).focus();
+    await tap(page, 12);
+    await expect(badge).toBeFocused();
+    await tap(page, 0);
+    await expect(page.locator(`#${screen} .weekend-pop`)).toBeVisible();
+    await tap(page, 1);
+    await expect(page.locator(`#${screen} .weekend-pop`)).toHaveCount(0);
+    await expect(badge).toBeFocused();
+  }
+});
 
 for (const [date, seasons] of [
   ['2026-07-01', []], ['2026-12-01', ['winter']], ['2026-12-20', ['christmas', 'winter']],

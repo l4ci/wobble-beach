@@ -6,13 +6,14 @@ import { screenModel } from '../screen-fixture';
 import { serviceModel } from '../net-fixture';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 
-const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active', 'inactive', 'purist'].map(state => ({
+const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active', 'open', 'inactive', 'purist'].map(state => ({
   ...decl(`weekend-bonus-${screen}-${state}`), title: `Weekend Bonus · ${screen} · ${state}`, group: 'Screens',
-  description: 'Canonical screen with the UTC weekend notice beside the weekly event. Purist hides the notice; the fixture clock can cross Monday midnight.',
+  description: 'Canonical screen with the UTC weekend badge (a tilted sticker button); `open` shows its details popup. Purist hides the badge; the fixture clock can cross Monday midnight.',
   sources: [{ file: 'src/ui/components/weekend-bonus.ts', symbol: 'mountWeekendBonus' }, { file: `src/ui/screens/${screen === 'home' ? 'main-menu' : 'mode-select'}.ts`, symbol: screen === 'home' ? 'mountMainMenu' : 'mountModeSelect' }],
   owners: [screen === 'home' ? 'm-step1' : 'm-sub'],
-  capabilities: 'Production screen and notice, fixture UTC clock and safe actions.',
-  expectations: [{ state, selector: screen === 'home' ? '#m-step1' : '#m-sub', ...(state === 'active' ? {} : { absent: '.weekend-bonus' }) }],
+  capabilities: 'Production screen, badge and popup, fixture UTC clock and safe actions.',
+  expectations: [{ state, selector: screen === 'home' ? '#m-step1' : '#m-sub', ...(state === 'active' || state === 'open' ? {} : { absent: '.weekend-bonus' }) },
+    ...(state === 'open' ? [{ state, selector: '.weekend-pop:not([hidden])', text: () => t('screens.weekend.title') }] : [])],
   async mount(fixture) {
     const model = screen === 'play' ? await serviceModel(fixture, { account: 'signed-in', profile: true, purist: state === 'purist' }) : await screenModel(fixture, { profile: true, purist: state === 'purist' });
     let clock = Date.parse(state === 'inactive' ? '2026-11-30T00:00:00Z' : '2026-11-29T12:00:00Z');
@@ -23,6 +24,7 @@ const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active',
       : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
     model.ctx.router.register(handle.def, handle.el); model.ctx.router.show(handle.def.id); handle.render();
     window.__weekendBonusFixture = { advance: ms => { clock += ms; } };
+    if (state === 'open') document.querySelector<HTMLButtonElement>('.weekend-bonus')!.click();
   },
 })));
 const summaries: LibraryCase[] = ['with', 'without', 'purist'].map(state => ({

@@ -83,7 +83,7 @@ for (const locale of ['de-DE', 'en-US']) {
 // #1439 Q3 (maintainer): below 667 px height the content may scroll. A narrow short window (320x568, 360x500) then only has
 // to keep every control reachable by scroll, inside the width, with 44 px tiles and banner; the other sizes still show everything at once.
 // #1663: Allein and Zu zweit sit side by side only in a short window wide enough for two groups (640 px); a narrow one keeps the column.
-// #1962: the clock is pinned; a Thursday shows no weekend notice, a Sunday of the same event week shows it in the event group.
+// #1962/#1968: the clock is pinned; a Thursday shows no weekend badge, a Sunday of the same event week shows it under the heading.
 for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [844, 390]] as const) for (const weekend of [false, true]) {
   const mayScroll = height < 667 && width < 640;
   const sideBySide = height <= 520 && width >= 640;
@@ -97,7 +97,7 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
     await openPlay(page);
     await finishAnimations(page);
     await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator('#m-sub .weekend-bonus'), 'the pinned clock decides the weekend notice').toHaveCount(weekend ? 1 : 0);
+    await expect(page.locator('#m-sub .weekend-bonus'), 'the pinned clock decides the weekend badge').toHaveCount(weekend ? 1 : 0);
     const facts = await page.locator('#m-sub').evaluate(root => {
       const cards = root.querySelector<HTMLElement>('.cards')!;
       const boxes = [...root.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
@@ -108,6 +108,15 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
         sideBySide: (() => { const solo = root.querySelector('#mg-solo')!.getBoundingClientRect(), local = root.querySelector('#mg-local')!.getBoundingClientRect(); return local.top < solo.bottom && local.left >= solo.right; })() };
     });
     expect(facts).toEqual({ count: 7, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-online', 'mg-solo', 'mg-local'], sideBySide });
+    // #1968: the weekend badge is whole on screen and covers no other control.
+    if (weekend) expect(await page.locator('#m-sub .weekend-bonus').evaluate(badge => {
+      const b = badge.getBoundingClientRect();
+      const covered = [...document.querySelectorAll<HTMLElement>('button, a, [tabindex="0"]')].filter(c => c !== badge && c.getClientRects().length > 0 && !c.closest('[hidden]')).filter(c => {
+        const r = c.getBoundingClientRect();
+        return r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;
+      }).map(c => c.id || c.className);
+      return { covered, onScreen: b.left >= 0 && b.right <= innerWidth && b.top >= 0 };
+    })).toEqual({ covered: [], onScreen: true });
     const geometry = await page.locator('#m-sub .cards').evaluate(cards => {
       const area = cards.getBoundingClientRect();
       const tiles = [...cards.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
