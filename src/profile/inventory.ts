@@ -35,13 +35,13 @@ export function equip(p: Pick<Profile, 'skin' | 'inventory'>, itemId: string): S
   return withItem(p.skin, itemId);
 }
 
-/** Owned set equipment; absent colour/ball choices stay as they are. Does not mutate the profile. */
-export function equipSet(p: Pick<Profile, 'skin' | 'inventory'>, setId: string): { skin: SkinRef; color?: ColorName; ball?: BallId } {
+/** Owned set equipment over the default skin (#1974): slots the set does not cover, or covers with an unowned part, go back to their default. Absent colour/ball choices stay as they are. Does not mutate the profile. */
+export function equipSet(p: Pick<Profile, 'inventory'>, setId: string): { skin: SkinRef; color?: ColorName; ball?: BallId } {
   const set = cosmeticSetById(setId);
   if (!set) throw new Error(`unknown set: ${setId}`);
   const owned = setLoadoutIds({ items: set.items.filter(id => p.inventory.includes(id)) });
   return {
-    skin: owned.parts.reduce(withItem, p.skin),
+    skin: owned.parts.reduce(withItem, defaultSkinRef()),
     ...(owned.color ? { color: owned.color } : {}),
     ...(owned.ball ? { ball: owned.ball } : {}),
   };

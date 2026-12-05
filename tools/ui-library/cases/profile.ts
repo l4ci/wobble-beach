@@ -858,7 +858,7 @@ const wardrobeSetsMeta = {
 const wardrobeSetCases: LibraryCase[] = [
   {
     ...wardrobeSetsMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets tab',
-    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the full outfit is previewed), Elf is complete (announced to screen readers). The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686), the sunglasses a part-owned Rapper card (#1742). The Snowman card includes the owned snow colour and snowball, with the wearable parts missing. The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
+    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the full outfit is previewed), Elf is complete (announced to screen readers). The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686), the sunglasses a part-owned Rapper card (#1742). The Snowman card includes the owned snow colour and snowball, with the wearable parts missing. The player wears curls, a cap, sunglasses and a lei; Wear set on Santa puts on the Santa hat and beard and takes the curls, cap, sunglasses and lei off (#1974). ${NOTE}`,
 
     expectations: [
       { state: 'set-with-colour', selector: invSet('snowman', ' canvas[data-set-thumb*="color:Schneemann"]') },

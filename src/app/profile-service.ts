@@ -256,7 +256,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     else equipSkin(app, S.profile, equip(S.profile, id));
     saveProfile();
   }
-  /** Wear set (#1282): every owned part of the set at once, other slots as they were; saved at once like `equipItem`. */
+  /** Wear set (#1282, #1974): every owned part of the set at once, other slots back to their default; saved at once like `equipItem`. */
   function equipSet(id: string): void {
     if (!S.profile) return;
     const loadout = equipSetParts(S.profile, id);

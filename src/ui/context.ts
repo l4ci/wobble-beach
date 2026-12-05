@@ -217,7 +217,7 @@ export interface CosmeticSetUi {
   list: readonly CosmeticSet[];
   /** Buys every missing part for the set price; false (with the shop's toast) when the set is not buyable. */
   buySet(id: string): boolean | Promise<boolean>;
-  /** Equips every owned part of the set; other slots stay as they were. */
+  /** Equips every owned part of the set; other slots go back to their default (#1974). */
   equipSet(id: string): void;
 }
 
