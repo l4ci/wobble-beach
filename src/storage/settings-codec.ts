@@ -1,3 +1,4 @@
+import { clipPlayerName } from '@wobble/shared/protocol';
 import { decodeInputPreferences, emptyInputPreferences } from '../profile/input-selection';
 import { DIFF } from '../config/difficulty';
 import { DEFAULT_TILT_SENSITIVITY, MAX_VOLUME, VIEW_ZOOM_MIN } from '../config/constants';
@@ -9,6 +10,7 @@ import { COLORS } from '../data/colors';
 import type { ColorName } from '../data/colors';
 import { PLAY_HISTORY_MODES, POINT_SOUND_STYLES } from '../config/types';
 import type { Device, FxFlags, Settings, TourPlayerSeed } from '../config/types';
+import { FALLBACK_PLAYER_NAME } from './profile-codec';
 
 
 const MODES: readonly GameMode[] = ['bot', '2p', 'bots', 'tournament'];
@@ -118,7 +120,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   else if (st.coopUseProfile !== false) out.coopProf = ['__active', null];   // migration: old flag -> active profile
   // legacy 2552: coopUseProfile === false assigns nothing, so coopProf keeps its default
   // #1815: a `botPersonality` choice from #1724 is not read; every bot match draws its personality.
-  if (Array.isArray(st.playerNames)) st.playerNames.forEach((n: unknown, i: number) => { if (i < 2 && n) out.playerNames[i] = String(n).slice(0, 18); });
+  if (Array.isArray(st.playerNames)) st.playerNames.forEach((n: unknown, i: number) => { const name = i < 2 && n ? clipPlayerName(String(n)) : ''; if (name) out.playerNames[i] = name; });
   return out;
 }
 
@@ -134,7 +136,7 @@ export function decodeTourPlayers(raw: string | null): TourPlayerSeed[] | null {
   const tp = parse(raw);
   if (!Array.isArray(tp)) return null;
   return tp.filter((p) => p && p.name).map((p) => ({
-    name: String(p.name).slice(0, 18),
+    name: clipPlayerName(String(p.name)) || FALLBACK_PLAYER_NAME,
     color: isColor(p.color) ? p.color : 'Orange',
     device: (p.device || 'wasd') as Device,
     profileId: p.profileId || (p.profile ? '__active' : null),

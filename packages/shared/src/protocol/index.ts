@@ -3,6 +3,7 @@ export * from './account';
 export * from './connect-failure';
 export * from './replay';
 export * from './board';
+export * from './player-name';
 export * from './rating';
 export * from './referral';
 export * from './leaderboard';
