@@ -324,6 +324,7 @@ export const deScreens = {
   'screens.inv.equip': 'Anlegen',
   'screens.inv.wearSet': 'Set anlegen',
   'screens.inv.setComplete': 'Set komplett',
+  'screens.inv.setOwned': '{owned}/{total} Teile im Besitz',
   'screens.inv.equipped': 'Angelegt',
   'screens.inv.none': 'Keins',
   'screens.inv.default': 'Standard',

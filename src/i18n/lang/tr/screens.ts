@@ -314,6 +314,7 @@ export const trScreens = {
   "screens.inv.equip": "Kuşan",
   "screens.inv.wearSet": "Seti kuşan",
   "screens.inv.setComplete": "Set tamam",
+  'screens.inv.setOwned': '{owned}/{total} parçaya sahip',
   "screens.inv.equipped": "Kuşanıldı",
   "screens.inv.none": "Yok",
   "screens.inv.default": "Standart",

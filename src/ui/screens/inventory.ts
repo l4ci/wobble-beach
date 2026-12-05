@@ -148,19 +148,21 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   /** Sets with an owned part (#1282) by category (#1734); empty without the sets port. */
   const ownedSets = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? []) : [];
-  /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
-   * Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
+  /** One item-sized card per set: owned parts on the wobble, rarest-member border and partial ownership count.
+   * Both the group and wear action name the owned count and every part's ownership state. */
   function setCardHtml(w: WardrobeSet): string {
-    const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`;
-    const spoken = [...setPartsSpoken(w.parts),
+    const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`, statusId = `${nameId}-status`;
+    const owned = w.parts.filter(p => p.owned).map(p => p.id), total = w.parts.length;
+    const spoken = [t('screens.inv.setOwned', { owned: owned.length, total }), ...setPartsSpoken(w.parts),
       ...w.complete ? [t('screens.inv.setComplete')] : [], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
     const items = w.parts.map(p => p.id), rarityItem = setRarityItem(items);
-    return `<div class="inv-tile inv-set${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}"${rarityAttributes(rarityItem)} role="group" aria-labelledby="${nameId}">` +
-      `<button type="button" class="inv-main inv-set-wear" data-wear-set="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc(t('screens.inv.wearSet') + ': ' + name)}">` +
-      `${setThumbHtml(items)}<span id="${nameId}">${cosmeticNameHtml(name, rarityItem, 'card')}</span>` +
+    return `<div class="inv-tile inv-set${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}"${rarityAttributes(rarityItem)} role="group" aria-labelledby="${nameId} ${statusId}">` +
+      `<button type="button" class="inv-main inv-set-wear" data-wear-set="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc(t('screens.inv.wearSet') + ': ' + name + ', ' + spoken)}">` +
+      `${setThumbHtml(owned)}<span id="${nameId}">${cosmeticNameHtml(name, rarityItem, 'card')}</span>` +
+      (w.complete ? '' : `<small class="inv-set-count" aria-hidden="true">${owned.length}/${total}</small>`) +
       `${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
       (w.complete ? `<small class="inv-set-done sr-only" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
-      `<span class="sr-only">${esc(spoken)}</span></div>`;
+      `<span id="${statusId}" class="sr-only" aria-hidden="true">${esc(spoken)}</span></div>`;
   }
   /** The category chips; the Sets chip comes last, so the wardrobe still opens on its first category. */
   function renderChips(withSets: boolean): void {

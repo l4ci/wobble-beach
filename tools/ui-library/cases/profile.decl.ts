@@ -74,7 +74,7 @@ export const caseDecls = [
   kase('shop-sets-too-expensive', 'set-too-expensive'),
   kase('shop-sets-out-of-season', 'sets-out-of-season'),
   kase('shop-sets-all-complete', 'sets-chip-absent'),
-  kase('wardrobe-sets', 'set-with-colour', 'set-with-ball', 'wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn', 'wardrobe-set-sections'),
+  kase('wardrobe-sets', 'set-with-colour', 'set-with-ball', 'wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-owned-count', 'set-complete-mark', 'set-worn', 'wardrobe-set-sections'),
   kase('wardrobe-sets-none', 'wardrobe-sets-absent')
 ];
 export const decl = caseDeclaration(caseDecls);

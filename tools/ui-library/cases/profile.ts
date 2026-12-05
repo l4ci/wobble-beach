@@ -858,7 +858,7 @@ const wardrobeSetsMeta = {
 const wardrobeSetCases: LibraryCase[] = [
   {
     ...wardrobeSetsMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets tab',
-    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the full outfit is previewed), Elf is complete (announced to screen readers). The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686), the sunglasses a part-owned Rapper card (#1742). The Snowman card includes the owned snow colour and snowball, with the wearable parts missing. The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
+    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa previews only the owned hat and beard, with a visible 2/3 count; Elf is complete, with no count. Each card and wear button announces the owned count and each part's ownership. The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686), the sunglasses a part-owned Rapper card (#1742). Snowman previews the owned snow colour and snowball, with the wearable parts missing. Wear set runs the production equipSet. ${NOTE}`,
 
     expectations: [
       { state: 'set-with-colour', selector: invSet('snowman', ' canvas[data-set-thumb*="color:Schneemann"]') },
@@ -868,7 +868,9 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'set-with-ball', selector: invSet('snowman', ' > span.sr-only'), text: partSpoken('ball:snowball', true) },
       { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
       { state: 'set-card-parts', selector: invSet('santa', ' b'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-card-parts', selector: invSet('elf', ' b'), text: () => t('screens.cosmeticSet.elf') },
-      { state: 'set-card-parts', selector: invSet('santa', ' canvas[data-set-thumb="santahat santabeard santaoutfit"]') },
+      { state: 'set-card-parts', selector: invSet('santa', ' canvas[data-set-thumb="santahat santabeard"]') },
+      { state: 'set-card-parts', selector: invSet('elf', ' canvas[data-set-thumb="elfhat elfoutfit"]') },
+      { state: 'set-owned-count', selector: invSet('santa', ' .inv-set-count'), text: '2/3', absent: invSet('elf', ' .inv-set-count') },
       // The spoken line names each part with its state: the missing outfit and the owned hat (#1835).
       { state: 'set-part-missing', selector: invSet('santa', ' > span.sr-only'), text: partSpoken('santaoutfit', false) },
       { state: 'set-part-missing', selector: invSet('santa', ' > span.sr-only'), text: partSpoken('santahat', true) },

@@ -326,6 +326,7 @@ export const plScreens = {
   'screens.inv.equip': 'Załóż',
   'screens.inv.wearSet': 'Załóż zestaw',
   'screens.inv.setComplete': 'Zestaw kompletny',
+  'screens.inv.setOwned': '{owned}/{total} posiadanych części',
   'screens.inv.equipped': 'Założone',
   'screens.inv.none': "Brak",
   'screens.inv.default': "Domyślne",

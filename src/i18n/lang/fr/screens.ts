@@ -314,6 +314,7 @@ export const frScreens = {
   "screens.inv.equip": "Équiper",
   "screens.inv.wearSet": "Équiper l’ensemble",
   "screens.inv.setComplete": "Ensemble complet",
+  'screens.inv.setOwned': '{owned}/{total} éléments possédés',
   "screens.inv.equipped": "Équipé",
   "screens.inv.none": "Aucun",
   "screens.inv.default": "Par défaut",

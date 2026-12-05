@@ -342,6 +342,7 @@ export const ctxScreens = {
   'screens.inv.equip': 'Primary footer button that wears the previewed owned item. Verb, max ~12 characters.',
   'screens.inv.wearSet': 'Button on a cosmetic-set card in the wardrobe Sets tab: wears every owned part of the set at once (hat, beard, outfit). Verb phrase, max ~18 characters. "Set" is the cosmetic set, not the volleyball set.',
   'screens.inv.setComplete': 'Mark on a wardrobe set card when the player owns every part of the cosmetic set. Max ~16 characters.',
+  'screens.inv.setOwned': 'Accessible name of a wardrobe set card and its Wear set button. {owned} parts owned out of {total}; keep both numbers. The visible badge uses only the ratio.',
   'screens.inv.equipped': 'Disabled footer button state when the previewed item is already worn. Max ~14 characters.',
   'screens.inv.none': 'Wardrobe grid entry that removes the item of this slot (empty choice). Feminine/neuter ok; means "nothing". Max ~12 characters.',
   'screens.inv.default': 'Wardrobe grid entry that restores the standard look of this slot. Max ~14 characters.',

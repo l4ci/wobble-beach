@@ -205,6 +205,38 @@ test.describe('shop-sets (#1282)', () => {
 });
 
 test.describe('wardrobe-sets (#1282)', () => {
+  test('1976 partial set cards preview only owned parts and show their count', async ({ page }) => {
+    const frame = await open(page, 'wardrobe-sets', '320x568');
+    const santa = frame.locator('#inv-grid .inv-set[data-set="santa"]');
+    await expect(santa.locator('canvas')).toHaveAttribute('data-set-thumb', 'santahat santabeard');
+    await expect(santa.locator('.inv-set-count')).toBeVisible();
+    await expect(santa.locator('.inv-set-count')).toHaveText('2/3');
+    await expect(santa).toHaveAccessibleName(/2\/3.*Weihnachtsmannanzug: Nicht im Besitz/);
+    await expect(santa.getByRole('button')).toHaveAccessibleName(/2\/3.*Weihnachtsmannanzug: Nicht im Besitz/);
+    const elf = frame.locator('#inv-grid .inv-set[data-set="elf"]');
+    await expect(elf.locator('canvas')).toHaveAttribute('data-set-thumb', 'elfhat elfoutfit');
+    await expect(elf.locator('.inv-set-count')).toHaveCount(0);
+  });
+
+  test('1976 owned counts cover all eight languages', async ({ page }) => {
+    const labels = {
+      de: '2/3 Teile im Besitz', en: '2/3 parts owned', da: '2/3 dele ejet',
+      es: '2/3 piezas en propiedad', fr: '2/3 éléments possédés', it: '2/3 parti possedute',
+      pl: '2/3 posiadanych części', tr: '2/3 parçaya sahip',
+    };
+    const reports = [];
+    for (const [locale, label] of Object.entries(labels)) {
+      await page.goto(`/tools/ui-library/frame.html?case=wardrobe-sets&verify=off&locale=${locale}`);
+      const card = page.locator('#inv-grid .inv-set[data-set="santa"]');
+      await expect(card).toBeVisible();
+      reports.push({ locale, visible: await card.locator('.inv-set-count').isVisible(),
+        count: (await card.locator('.inv-set-count').allTextContents()).join(''),
+        named: (await card.ariaSnapshot()).includes(label) });
+    }
+    console.log(`AC-2: visible 2/3 count in ${reports.filter(r => r.visible && r.count === '2/3').length}/8 languages`);
+    expect(reports).toEqual(Object.keys(labels).map(locale => ({ locale, visible: true, count: '2/3', named: true })));
+  });
+
   test('Wear set dresses the owned parts of a set and leaves the other slots as they were', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1600 });
     await page.goto('/tools/ui-library/index.html?case=wardrobe-sets&viewport=390x844');
@@ -232,17 +264,16 @@ test.describe('wardrobe-sets (#1282)', () => {
     await expect(frame.locator('#inv-grid .inv-tile.on .inv-main[data-none]'), 'the unowned outfit is not worn').toHaveCount(1);
   });
 
-  test('a wardrobe set card reads as the set name, then each part with its state, then Wear set', async ({ page }) => {
+  test('a wardrobe set card and its wear action name the owned count and every part state', async ({ page }) => {
     const frame = await open(page, 'wardrobe-sets');
-    await expect(frame.locator('#inv-grid')).toMatchAriaSnapshot(`
-      - tabpanel "Sets":
-        - group "Weihnachtsmann , Perle":
-          - 'button "Set anlegen: Weihnachtsmann"'
-          - text: "Weihnachtsmütze: Im Besitz, Weißer Weihnachtsbart: Im Besitz, Weihnachtsmannanzug: Nicht im Besitz"
-        - group "Weihnachtself , Perle":
-          - 'button "Set anlegen: Weihnachtself"'
-          - text: "Elfenmütze: Im Besitz, Elfenanzug: Im Besitz, Set komplett"
-    `);
+    const santa = frame.locator('#inv-grid .inv-set[data-set="santa"]');
+    const partial = '2/3 Teile im Besitz, Weihnachtsmütze: Im Besitz, Weißer Weihnachtsbart: Im Besitz, Weihnachtsmannanzug: Nicht im Besitz';
+    await expect(santa).toHaveAccessibleName(`Weihnachtsmann , Perle ${partial}`);
+    await expect(santa.getByRole('button')).toHaveAccessibleName(`Set anlegen: Weihnachtsmann, ${partial}`);
+    const elf = frame.locator('#inv-grid .inv-set[data-set="elf"]');
+    const complete = '2/2 Teile im Besitz, Elfenmütze: Im Besitz, Elfenanzug: Im Besitz, Set komplett';
+    await expect(elf).toHaveAccessibleName(`Weihnachtself , Perle ${complete}`);
+    await expect(elf.getByRole('button')).toHaveAccessibleName(`Set anlegen: Weihnachtself, ${complete}`);
   });
 
   test('the wardrobe set cards fit a 320px phone without sideways scroll', async ({ page }) => {
@@ -281,7 +312,8 @@ for (const [id, gridId, cardSelector, regularClass] of [
     expect(facts.height).toBeCloseTo(facts.regularHeight, 1);
     expect(facts.rarity).toBe('pearl');
     const card = frame.locator(`#${gridId} ${cardSelector}`).first();
-    await expect(card.locator('canvas[data-set-thumb]')).toHaveAttribute('data-set-thumb', 'santahat santabeard santaoutfit');
+    await expect(card.locator('canvas[data-set-thumb]')).toHaveAttribute('data-set-thumb',
+      id === 'wardrobe-sets' ? 'santahat santabeard' : 'santahat santabeard santaoutfit');
     await expect(card).toContainText('Weihnachtsmütze:');
     await expect(card).toContainText('Weißer Weihnachtsbart:');
     await expect(card).toContainText('Weihnachtsmannanzug:');
