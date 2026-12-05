@@ -7,6 +7,18 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadSmtpConfig, smtpMailer, type SmtpConfig } from '../src/mailer';
 import { LANGS } from '../../../src/i18n/registry';
 
+/** Read the actual delivered MIME part, independent of Nodemailer's random boundary. */
+function mimePart(message: string, type: 'text/plain' | 'text/html'): string | undefined {
+  const headers = message.split('\r\n\r\n')[0]!;
+  const boundary = /boundary="([^"]+)"/i.exec(headers)?.[1];
+  const part = (boundary ? message.split(`--${boundary}`) : [message]).find(part => part.includes(`Content-Type: ${type};`));
+  if (!part) return undefined;
+  const split = part.indexOf('\r\n\r\n');
+  const body = part.slice(split + 4).replace(/\r\n$/, '');
+  if (/Content-Transfer-Encoding: base64/i.test(part.slice(0, split))) return Buffer.from(body, 'base64').toString('utf8');
+  return Buffer.from(body.replace(/=\r\n/g, '').replace(/=([0-9A-F]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))), 'binary').toString('utf8');
+}
+
 describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
   const suffix=process.env.ROTA_DB_SUFFIX ?? 'w2';
   const testPort=Number(process.env.SMTP_TEST_PORT ?? (process.env.ROTA_PORT_BASE ? String(Number(process.env.ROTA_PORT_BASE)+2) : '0'));
@@ -53,17 +65,25 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
   it('puts the sign-in code next to the link in both languages, and never in a deletion mail',async()=>{
     const mailer=smtpMailer(config);try{
       await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-token=secret-w2','login','048213');
+      expect(messages[0]).toContain('Content-Type: multipart/alternative;');
+      expect(mimePart(messages[0]!, 'text/plain')).toContain('048213');
+      expect(mimePart(messages[0]!, 'text/html')).toContain('Fast am Strand!');
+      expect(mimePart(messages[0]!, 'text/html')).toContain('Almost on the beach!');
       const login=messages[0]!.replace(/=\r\n/g,'').replace(/=3D/g,'=');
       expect(login).toContain('/#account-token=secret-w2');expect(login).toContain('048213');expect(login).toContain('Oder gib diesen Code');expect(login).toContain('Or enter this code');
       await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete','048213');
       expect(messages[1]).not.toContain('048213');
+      expect(messages[1]).toContain('Content-Type: multipart/alternative;');
+      expect(mimePart(messages[1]!, 'text/plain')).toContain('Konto-Löschung bestätigen');
+      expect(mimePart(messages[1]!, 'text/html')).toContain('Konto löschen?');
+      expect(mimePart(messages[1]!, 'text/html')).toContain('Delete your account?');
     }finally{mailer.close();}
   });
   it('dispatches public locales while preserving the bilingual de/en content', async () => {
     const content = (message: string) => {
-      const [headers, ...parts] = message.split('\r\n\r\n');
+      const [headers] = message.split('\r\n\r\n');
       return { subject: headers!.replace(/\r\n[ \t]+/g, ' ').split('\r\n').find(line => line.startsWith('Subject:')),
-        text: parts.join('\r\n\r\n').replace(/=\r\n/g, '').replace(/=3D/g, '=') };
+        text: mimePart(message, 'text/plain') };
     };
     const mailer = smtpMailer(config);
     try {
