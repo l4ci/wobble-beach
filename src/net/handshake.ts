@@ -1,7 +1,7 @@
 import { isBallId } from '../config/balls';
 import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky';
 import { samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
-import { eventForWeek, isEventPlaylist, isObj, pickCustomRules, sameEventPlaylist, type EventPlaylist } from '@wobble/shared/protocol';
+import { eventForWeek, isEventPlaylist, isObj, pickCustomRules, playerName, sameEventPlaylist, type EventPlaylist } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import type { Channel } from './channel';
 import { inviteHash } from './invite';
@@ -20,7 +20,7 @@ export const DELAY_MIN = 2, DELAY_MAX = 4, PING_COUNT = 5;
 const MAX_INVITE = 64;
 /** A server ticket id, as the match routes accept it. */
 const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const MAX_NAME = 18, MAX_COLOR = 24, MAX_SKIN_ID = 32, MAX_PARTS = 16;
+const MAX_COLOR = 24, MAX_SKIN_ID = 32, MAX_PARTS = 16;
 
 /** Input delay in frames for a measured round trip: half the rtt plus 8 ms of slack, rounded up to whole ticks. */
 export function delayFor(rttMs: number, tickMs: number): number {
@@ -38,13 +38,14 @@ export function parseRules(v: unknown): RuleInputs | null {
   return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom };
 }
 
-/** Ball IDs must exist; skin shape only: whether the skin id exists is `resolveSkin`'s call (D31). Returns a fresh copy, never the wire object. */
+/** Ball IDs must exist; the name follows the shared player-name rule (stripped, refused when empty or too long); skin shape only: whether the skin id exists is `resolveSkin`'s call (D31). Returns a fresh copy, never the wire object. */
 export function parseCosmetics(v: unknown): Cosmetics | null {
   if (!isObj(v) || !isBallId(v.ball) || typeof v.name !== 'string' || typeof v.color !== 'string' || !isObj(v.skin)) return null;
   const { id, parts } = v.skin;
-  if (v.name.length < 1 || v.name.length > MAX_NAME || v.color.length > MAX_COLOR) return null;
+  const name = playerName(v.name);
+  if (name === null || v.color.length > MAX_COLOR) return null;
   if (typeof id !== 'string' || id.length > MAX_SKIN_ID || !Array.isArray(parts) || parts.length > MAX_PARTS || !parts.every(p => typeof p === 'string')) return null;
-  return { ball: v.ball, name: v.name, color: v.color, skin: { id, parts: [...parts as string[]] }, country: parseCountry(v.country), level: parseLevel(v.level) };
+  return { ball: v.ball, name, color: v.color, skin: { id, parts: [...parts as string[]] }, country: parseCountry(v.country), level: parseLevel(v.level) };
 }
 
 /** Optional display metadata degrades to neutral (`XX`/null) instead of rejecting an otherwise valid handshake. Whether the code is in the catalogue is the display layer's call. */
