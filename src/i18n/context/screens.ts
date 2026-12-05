@@ -19,6 +19,9 @@ const REACTION = 'One-line help text in settings explaining how to send a quick 
 export const ctxScreens = {
   'screens.weekend.title': 'Name of the automatic Saturday/Sunday match reward bonus, used on home/play notices and the match summary. Short noun phrase, max ~28 characters.',
   'screens.weekend.rewards': 'Reward multiplier under the weekend bonus name on home/play. {factor} is the shared numeric multiplier, currently 2; applies to match XP and gold. Keep under 28 characters.',
+  'screens.weekend.badge': 'Short text on the small rotated weekend sticker button on home/play. {factor} is the multiplier, currently 2. Keep under 16 characters.',
+  'screens.weekend.open': 'Accessible name of the weekend sticker button: says that it opens the weekend bonus details popup.',
+  'screens.weekend.rule': 'Sentence in the weekend details popup: the bonus runs Saturday and Sunday in UTC and every match then pays {factor} times XP and gold.',
   'screens.fullscreen.homeHint': 'Text-only fallback for browsers without page fullscreen, displayed in Settings and in a one-time popup. Suggest adding this page to the device home screen to hide browser bars; do not imply an automatic installation action or name browser-specific steps. One neutral sentence, max ~150 characters.',
   'screens.settings.fullscreen': 'Label and accessible name of the on/off fullscreen switch on the Settings Display tab. Short noun phrase, max ~24 characters.',
   'screens.fullscreen.title': 'Heading of a one-time modal offering browser fullscreen from the main menu. Brief question addressed to the player, max ~32 characters.',

@@ -146,22 +146,23 @@
     .home-nav-side>button{font-size:11px;margin:0}
   }
 
-/* The weekend notice shares the event chip's ink, sun and rounded outline. */
-.weekend-bonus{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:3px 10px;padding:7px 12px;border:2px solid var(--ink);border-radius:14px;background:var(--sun);color:var(--ink);font:700 13px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.weekend-bonus strong{font-size:14px}
-.weekend-bonus small{font-size:12px;white-space:nowrap}
-.home-quick > .weekend-bonus{grid-column:1/-1;grid-row:1}
-.home-quick:has(> .weekend-bonus) > .event-chip{grid-row:2}
-.weekly-event > .weekend-bonus{margin-top:10px}
-/* #1962: in the one-row quick play all three chips share the second row, so the event chip keeps its middle place. */
-@media (min-width:601px){.home-quick:has(> .weekend-bonus) > button{grid-row:2}}
-/* Short screens keep the stage's 80 px floor: a slimmer notice on the home, and on the play screen the notice
-   sits beside the event button instead of below it, as the cards have no height to spare at 844x390. */
-@media (max-height:500px){.home-quick > .weekend-bonus{padding-block:4px}}
-@media (max-height:520px) and (min-width:640px){
-  .weekly-event:has(> .weekend-bonus){display:flex;align-items:stretch;gap:var(--space-2)}
-  .weekly-event > #weekly-event-toggle{flex:1 1 0;min-width:0}
-  .weekly-event > .weekend-bonus{flex:0 1 auto;max-width:55%;margin-top:0;align-content:center;padding-block:3px}
-}
+/* #1968: the UTC weekend bonus is a small sun sticker (a 32px menu control, #1114), tilted, that opens its details popup (ui/components/weekend-bonus.ts).
+   It sits over free sky or sand and never takes a row of its own. The host-scoped selector outranks `.home-quick button`. */
+button.weekend-bonus,:is(.home-quick,.mode-heading) > button.weekend-bonus{position:absolute;z-index:1;box-sizing:border-box;display:block;height:32px;min-height:0;margin:0;padding:0 12px;border:2px solid var(--ink);border-radius:999px;
+  background:var(--sun);color:var(--ink);font:700 14px/28px Fredoka,"Fredoka Fallback",system-ui,sans-serif;white-space:nowrap;cursor:pointer;pointer-events:auto;
+  box-shadow:0 3px 0 var(--ink);transform:rotate(5deg);transition:transform .08s,box-shadow .08s}
+:is(.home-quick,.mode-heading) > button.weekend-bonus:active{transform:rotate(5deg) translateY(2px);box-shadow:0 1px 0 var(--ink)}
+@media (hover:hover){:is(.home-quick,.mode-heading) > button.weekend-bonus:hover{background:#ffe066}}
+.mode-heading > button.weekend-bonus:focus-visible,#menu.kb .mode-heading > button.weekend-bonus:focus{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
+/* Home: just above the right end of the event chip (its own row on phones, the middle cell of the one-row quick play). */
+.home-quick > button.weekend-bonus{grid-column:1/-1;grid-row:1/2;right:8px;bottom:calc(100% + 8px)}
+@media (min-width:601px){.home-quick > button.weekend-bonus{grid-column:2/3;right:4px}}
+/* Play: under the right end of the tilted heading, in the gap above the event banner whose badge sits at its left. */
+.mode-heading > button.weekend-bonus{right:0;top:calc(100% + 2px);transform:rotate(9deg)}   /* the heading turns -4deg: the sticker shows +5deg */
+.mode-heading > button.weekend-bonus:active{transform:rotate(9deg) translateY(2px)}
+@media (prefers-reduced-motion:reduce){:is(.home-quick,.mode-heading) > button.weekend-bonus{transition:none}}
+.weekend-pop .board-body p{margin:0 0 var(--space-2);font-weight:600;font-size:15px;line-height:1.4}
+.weekend-pop .board-body .weekend-rewards{font:400 26px/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+.weekend-pop .board-body .weekend-countdown{margin-bottom:0;color:var(--text-hint);font-variant-numeric:tabular-nums}
 
 .home-top .gold-chip:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}

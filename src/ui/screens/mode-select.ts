@@ -100,7 +100,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     quick: event => { returnFocus('weekly-event-toggle'); events.quick(event); },
     host: event => { returnFocus('weekly-event-toggle'); events.host(event); },
   }, el) : null;
-  const weekend = mountWeekendBonus(weeklyEvent?.el ?? cards, () => ctx.weeklyEvent?.now() ?? ctx.actions.online.eventNow?.() ?? Date.now(), () => s.purist);
+  const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.mode-heading')!, el, () => ctx.weeklyEvent?.now() ?? ctx.actions.online.eventNow?.() ?? Date.now(), () => s.purist);
   /** A search started here returns here on cancel (origin `play`), with the focus on the button that started it. */
   const showSearch = (): void => ctx.screens.onlineStatus.open('play');
   // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.

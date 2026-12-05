@@ -3,6 +3,9 @@ import type { Msg } from '../../types';
 export const itScreens = {
   'screens.weekend.title': 'Bonus del fine settimana',
   'screens.weekend.rewards': '×{factor} XP + oro',
+  'screens.weekend.badge': 'Weekend ×{factor}',
+  'screens.weekend.open': 'Mostra i dettagli del bonus del fine settimana',
+  'screens.weekend.rule': 'Sabato e domenica (UTC) ogni partita dà ×{factor} XP e oro.',
   "screens.fullscreen.homeHint": "Aggiungi questa pagina alla schermata Home per giocare senza le barre del browser.",
   "screens.settings.fullscreen": "Schermo intero",
   "screens.fullscreen.title": "Giocare a schermo intero?",
