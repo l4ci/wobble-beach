@@ -8,6 +8,7 @@ import type { InputLog, ReplayRules } from '../sim/replay';
 import type { Side } from '../sim/types';
 import { SIM_VERSION } from '../sim/version';
 import { MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from './input-body';
+import { isCustomChoice, isCustomShape } from '@wobble/shared/protocol';
 
 export { MAX_TICKS };
 
@@ -55,16 +56,8 @@ const scores = (v: unknown): boolean => pair(v, natural);
 function rules(v: unknown): boolean {
   if (!object(v) || !string(v.mode) || !['bot', '2p', 'bots', 'tournament', 'online'].includes(v.mode)
     || typeof v.turbo !== 'boolean' || ![1, 3, 5].includes(Number(v.setsMode)) || typeof v.setsMode !== 'number') return false;
-  const c = v.custom;
-  if (!object(c) || typeof c.on !== 'boolean' || typeof c.deuce !== 'boolean') return false;
-  for (const k of ['speed', 'sets', 'points', 'gravity', 'ball', 'touches']) if (!finite(c[k]) || c[k] <= 0) return false;
-  // Replays from before #1691 to #1693 lack these three; they play as the default
-  for (const k of ['net', 'bounce', 'blob']) if (c[k] !== undefined && (!finite(c[k]) || c[k] <= 0)) return false;
-  // and from before #1694 to #1696 these
-  // and from before #1697 and #1698 these
-  for (const k of ['golden', 'catchup', 'speedup']) if (c[k] !== undefined && typeof c[k] !== 'boolean') return false;
-  if (c.time !== undefined && (!finite(c.time) || c.time < 0)) return false;
-  if (c.jump !== undefined && (!finite(c.jump) || c.jump <= 0)) return false;
+  // Shape only: each number finite and above 0, or 0 where 0 is a choice (`time`); a field from #1691 to #1698 may be absent, it plays as the default
+  if (!isCustomShape(v.custom, (n, k) => finite(n) && (isCustomChoice(k, 0) ? n >= 0 : n > 0))) return false;
   return (v.simVersion === undefined || (natural(v.simVersion) && v.simVersion >= 4 && v.simVersion <= SIM_VERSION))
     && (v.level === undefined || natural(v.level)) && (v.ballR === undefined || (finite(v.ballR) && v.ballR > 0))
     && (v.maxTouches === undefined || (natural(v.maxTouches) && v.maxTouches > 0))

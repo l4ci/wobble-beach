@@ -2,10 +2,10 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, RATING_PROVISIONAL_GAMES, ROUTES,
-  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
+  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest, isQuestVisitRequest, pickCustomRules, sameEventPlaylist, weeklyEventAt,
   type EventPlaylist, type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchVerdict, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
-import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, careerOpponent, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { CANONICAL_VERSION, DIFF, careerOpponent, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
 import type { AccountProof } from '../account-save-store';
 import { matchChain, matchDigest } from '../match-digest';
@@ -21,11 +21,8 @@ const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level, each personality a known one. Online forces its level. */
 export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   // A client from before #1691 to #1698 sends no modifier fields: they are the default.
-  const sent: Partial<MatchTicketRequest['rules']['custom']> = req.rules.custom;
-  const c = { ...req.rules.custom, net: sent.net ?? 1, bounce: sent.bounce ?? 1, blob: sent.blob ?? 1, golden: sent.golden ?? false, time: sent.time ?? 0, catchup: sent.catchup ?? false, speedup: sent.speedup ?? false, jump: sent.jump ?? 1 };
-  for (const k of ['speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup', 'speedup', 'jump'] as const) {
-    if (!(CUSTOM_CHOICES[k] as readonly unknown[]).includes(c[k])) return null;
-  }
+  const custom = pickCustomRules(req.rules.custom, true);
+  if (!custom) return null;
   let level = req.mode === 'online' ? ONLINE_LEVEL : req.level ?? 1;
   if (!Number.isInteger(level) || level < 0 || level >= DIFF.length) return null;
   if (req.mode === 'online') level = ONLINE_LEVEL;
@@ -34,7 +31,7 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   if (personality && !personality.every(isBotPersonality)) return null;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
-    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches, net: c.net, bounce: c.bounce, blob: c.blob, golden: c.golden, time: c.time, catchup: c.catchup, speedup: c.speedup, jump: c.jump },
+    custom,
   };
 }
 
