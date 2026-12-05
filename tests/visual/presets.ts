@@ -98,6 +98,12 @@ export const PRESETS: Record<string, Record<string, string>> = {
     ...profile,
     inventory: ['bumps', 'carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball'],
   }),
+  /** Complete wardrobe sets with partial Ninja/Rapper ownership, so only complete cards appear (#1976). */
+  playerWardrobeSets: withProfile('bot', {
+    ...profile,
+    skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
+    inventory: ['bumps', 'plain', 'cap:rot', 'sunglasses', 'headband', 'santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'sandcastlehat', 'bucketspadebelt', 'color:Sand', 'ball:beach'],
+  }),
   playerInventory: withProfile('bot', {
     ...profile,
     skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },

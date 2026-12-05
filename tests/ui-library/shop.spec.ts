@@ -226,7 +226,20 @@ test.describe('shop-sets (#1282)', () => {
 });
 
 test.describe('wardrobe-sets (#1282)', () => {
-  test('Wear set dresses the owned parts of a set and resets the other slots (#1974)', async ({ page }) => {
+  test('1976 only complete sets appear; partial sets and ownership counts are absent', async ({ page }) => {
+    const frame = await open(page, 'wardrobe-sets', '320x568');
+    const grid = frame.locator('#inv-grid');
+    await expect(grid.locator('.inv-set')).toHaveCount(4);
+    for (const id of ['santa', 'elf', 'snowman', 'sandcastle']) {
+      await expect(grid.locator(`.inv-set[data-set="${id}"]`)).toHaveClass(/\bcomplete\b/);
+    }
+    await expect(grid.locator('.inv-set[data-set="lifeguard"], .inv-set[data-set="ninja"], .inv-set[data-set="hawaii"], .inv-set[data-set="rapper"]')).toHaveCount(0);
+    await expect(grid.locator('.inv-set-count')).toHaveCount(0);
+    await expect(grid.locator('.inv-set[data-set="santa"] canvas')).toHaveAttribute('data-set-thumb', 'santahat santabeard santaoutfit');
+    await expect(grid.locator('.inv-set[data-set="snowman"] canvas')).toHaveAttribute('data-set-thumb', 'carrotnose charcoaleyes bobblebeanie color:Schneemann ball:snowball');
+  });
+
+  test('Wear set dresses a complete set and resets the other slots (#1974)', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1600 });
     await page.goto('/tools/ui-library/index.html?case=wardrobe-sets&viewport=390x844');
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
@@ -255,20 +268,16 @@ test.describe('wardrobe-sets (#1282)', () => {
     await expect(frame.locator('#inv-grid .inv-tile.on .inv-main[data-part="curls"]'), 'the curls come off').toHaveCount(0);
     await bare('eye-line', 'the sunglasses come off');
     await bare('neck', 'the lei comes off');
-    await bare('body', 'the unowned outfit is not worn');
+    await worn('body', 'santaoutfit');
   });
 
-  test('a wardrobe set card reads as the set name, then each part with its state, then Wear set', async ({ page }) => {
+  test('a complete wardrobe set keeps the set name, wear action and spoken completion', async ({ page }) => {
     const frame = await open(page, 'wardrobe-sets');
-    await expect(frame.locator('#inv-grid')).toMatchAriaSnapshot(`
-      - tabpanel "Sets":
-        - group "Weihnachtsmann , Perle":
-          - 'button "Set anlegen: Weihnachtsmann"'
-          - text: "Weihnachtsmütze: Im Besitz, Weißer Weihnachtsbart: Im Besitz, Weihnachtsmannanzug: Nicht im Besitz"
-        - group "Weihnachtself , Perle":
-          - 'button "Set anlegen: Weihnachtself"'
-          - text: "Elfenmütze: Im Besitz, Elfenanzug: Im Besitz, Set komplett"
-    `);
+    const santa = frame.locator('#inv-grid .inv-set[data-set="santa"]');
+    await expect(santa).toHaveAccessibleName('Weihnachtsmann , Perle');
+    await expect(santa.getByRole('button')).toHaveAccessibleName('Set anlegen: Weihnachtsmann');
+    await expect(santa.locator('> span.sr-only')).toHaveText('Weihnachtsmütze: Im Besitz, Weißer Weihnachtsbart: Im Besitz, Weihnachtsmannanzug: Im Besitz, Set komplett');
+    await expect(santa.locator('.inv-set-count')).toHaveCount(0);
   });
 
   test('the wardrobe set cards fit a 320px phone without sideways scroll', async ({ page }) => {

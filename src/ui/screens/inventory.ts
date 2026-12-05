@@ -146,7 +146,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `${cosmeticNameHtml(tile.name, isRandom ? RANDOM_PART : thumb, 'card')}${tile.owned ? '' : `<span class="inv-lock">${icon('mark:lock', marks, { label: t('screens.ach.markLocked') })} ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
       (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
-  /** Sets with an owned part (#1282) by category (#1734); empty without the sets port. */
+  /** Complete owned sets (#1976) by category (#1734); empty without the sets port. */
   const ownedSets = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? []) : [];
   /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
    * Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */

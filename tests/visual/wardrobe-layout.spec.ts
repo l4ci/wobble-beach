@@ -26,8 +26,9 @@ for (const locale of ['de-DE', 'en-US']) {
         });
         // #1122: one scrolling chip row at every width, the ribbon on the panel edge, the gold small beside it.
         expect(layout.rows).toBe(1);
-        // Nine categories plus Sets: the worn sunglasses are a Rapper part (#1742), so the Sets chip shows.
-        expect(layout.count).toBe(10);
+        // #1976: sunglasses alone do not complete Rapper, so this preset has nine item categories and no Sets chip.
+        expect(layout.count).toBe(9);
+        await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(0);
         await expect(page.locator('#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
         expect(layout.ribbonTop).toBeGreaterThanOrEqual(0);
         expect(layout.ribbonX).toBeGreaterThanOrEqual(layout.cardLeft);
