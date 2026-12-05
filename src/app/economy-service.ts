@@ -76,8 +76,6 @@ export interface EconomyDeps {
   /** The clock and zone of the visit's day (#1549); default the browser's. Seams for the tests. */
   now?(): number;
   zone?(): string;
-  /** The catalogue version of a purchase quote; defaults to this bundle's. A seam for the stale-quote test. */
-  quoteVersion?(): number;
   session(): { accountId: string; csrfToken: string } | null;
   /** The cache changed: screens that show a number re-render. */
   changed(): void;
@@ -237,8 +235,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
           writeEconomyCommands(deps.kv, left);
         };
         const requestId = entry.requestId;
-        const quoteVersion = deps.quoteVersion?.() ?? CATALOGUE_VERSION;
-        const res = await deps.api.send(descriptor.route, { body: descriptor.body({ requestId, quoteVersion }), errorBody: true });
+        const res = await deps.api.send(descriptor.route, { body: descriptor.body({ requestId, quoteVersion: CATALOGUE_VERSION }), errorBody: true });
         if (res.kind === 'signed-out') return { kind: 'failed' };
         heard(res.status);
         if (res.kind === 'ok') {
