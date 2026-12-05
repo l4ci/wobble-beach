@@ -1,3 +1,5 @@
+import { envInt } from './env-int';
+
 /** Server limits. Defaults per the #10 plan; every value is overridable via env. */
 export interface Limits {
   /** Max request body in bytes (413 above). */
@@ -145,11 +147,7 @@ export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>
 
 /** `PORT` as a TCP port (1–65535), default 3000; anything else is a startup error, not a silent NaN. */
 export function loadPort(env: Readonly<Record<string, string | undefined>>): number {
-  const raw = env.PORT;
-  if (raw === undefined || raw === '') return 3000;
-  const n = Number(raw);
-  if (!/^[0-9]+$/.test(raw) || !Number.isInteger(n) || n < 1 || n > 65535) throw new Error(`PORT must be an integer in 1..65535, got "${raw}"`);
-  return n;
+  return envInt(env, 'PORT', { min: 1, max: 65535, fallback: 3000 });
 }
 
 /**
@@ -167,11 +165,8 @@ export function loadSignalBuildIds(env: Readonly<Record<string, string | undefin
 export function loadLimits(env: Readonly<Record<string, string | undefined>>): Limits {
   const out = { ...DEFAULT_LIMITS };
   for (const k of Object.keys(ENV_NAMES) as (keyof Limits)[]) {
-    const raw = env[ENV_NAMES[k]];
-    if (raw === undefined || raw === '') continue;
-    const n = Number(raw);
-    if (!Number.isInteger(n) || n <= 0) throw new Error(`${ENV_NAMES[k]} must be a positive integer, got "${raw}"`);
-    out[k] = n;
+    // These limits have no upper bound; retain that range while tightening the notation.
+    out[k] = envInt(env, ENV_NAMES[k], { min: 1, max: Infinity, fallback: DEFAULT_LIMITS[k] });
   }
   return out;
 }
@@ -200,11 +195,7 @@ const POOL_ENV_NAMES: Record<keyof PoolConfig, string> = {
 export function loadPoolConfig(env: Readonly<Record<string, string | undefined>>): PoolConfig {
   const out = { ...DEFAULT_POOL_CONFIG };
   for (const k of Object.keys(POOL_ENV_NAMES) as (keyof PoolConfig)[]) {
-    const raw = env[POOL_ENV_NAMES[k]];
-    if (raw === undefined || raw === '') continue;
-    const n = Number(raw);
-    if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) throw new Error(`${POOL_ENV_NAMES[k]} must be a positive integer, got "${raw}"`);
-    out[k] = n;
+    out[k] = envInt(env, POOL_ENV_NAMES[k], { min: 1, max: Number.MAX_SAFE_INTEGER, fallback: DEFAULT_POOL_CONFIG[k] });
   }
   return out;
 }
@@ -231,11 +222,7 @@ const LEADERBOARD_ENV_NAMES: Record<keyof LeaderboardConfig, string> = {
 export function loadLeaderboardConfig(env: Readonly<Record<string, string | undefined>>): LeaderboardConfig {
   const out = { ...DEFAULT_LEADERBOARD_CONFIG };
   for (const k of Object.keys(LEADERBOARD_ENV_NAMES) as (keyof LeaderboardConfig)[]) {
-    const name = LEADERBOARD_ENV_NAMES[k], raw = env[name];
-    if (raw === undefined || raw === '') continue;
-    const n = Number(raw), min = k === 'activeDays' ? 1 : 0;
-    if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(n) || n < min) throw new Error(`${name} must be ${min ? 'a positive' : 'a non-negative'} integer, got "${raw}"`);
-    out[k] = n;
+    out[k] = envInt(env, LEADERBOARD_ENV_NAMES[k], { min: k === 'activeDays' ? 1 : 0, max: Number.MAX_SAFE_INTEGER, fallback: DEFAULT_LEADERBOARD_CONFIG[k] });
   }
   return out;
 }
@@ -251,11 +238,7 @@ const REFERRAL_ENV_NAMES: Record<keyof ReferralConfig, string> = { gold: 'REFERR
 export function loadReferralConfig(env: Readonly<Record<string, string | undefined>>): ReferralConfig {
   const out = { ...DEFAULT_REFERRAL_CONFIG };
   for (const k of Object.keys(REFERRAL_ENV_NAMES) as (keyof ReferralConfig)[]) {
-    const raw = env[REFERRAL_ENV_NAMES[k]];
-    if (raw === undefined || raw === '') continue;
-    const n = Number(raw);
-    if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) throw new Error(`${REFERRAL_ENV_NAMES[k]} must be a positive integer, got "${raw}"`);
-    out[k] = n;
+    out[k] = envInt(env, REFERRAL_ENV_NAMES[k], { min: 1, max: Number.MAX_SAFE_INTEGER, fallback: DEFAULT_REFERRAL_CONFIG[k] });
   }
   return out;
 }

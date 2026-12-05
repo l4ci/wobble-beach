@@ -529,6 +529,10 @@ export const SCENARIOS: Scenario[] = [
     // The attract match (#1240) at a fixed tick: past the countdown, mid-rally, no HUD.
     name: 'onboarding', preset: 'empty', viewport, compare: 'ref', run: async page => { await tick(page, 300); },
   })),
+  ...([{ width: 844, height: 390 }, { width: 740, height: 360 }]).map((size): Scenario => ({
+    name: `onboarding-start-${size.width}x${size.height}`, preset: 'empty', viewport: 'desktop', compare: 'ref',
+    async run(page) { await setViewport(page, size); await tick(page, 300); },
+  })),
   ...(['desktop', 'mobile'] as const).flatMap(viewport => (['profile', 'login', 'mail'] as const).map((view): Scenario => ({
     name: `onboarding-${view}`, preset: 'empty', viewport, compare: 'ref', cloud: true,
     async routes(context) {
