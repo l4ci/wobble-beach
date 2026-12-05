@@ -129,7 +129,7 @@ export const deScreens = {
   'screens.settings.puristHelp': 'Blobby-Volley-Gefühl ohne Meta-Spiel: festes Mittagslicht, alle Figuren im Standard-Skin, keine Shop-, Inventar-, Replay- und Erfolge-Buttons, kein Level, keine Toasts und keine Belohnungskarte. Gilt nur auf diesem Gerät. XP, Gold und Erfolge laufen im Hintergrund weiter und sind nach dem Ausschalten wieder da.',
   'screens.settings.showOwned': 'Besitz im Shop zeigen',
   'screens.settings.showOwnedQuestion': 'Was zeigt dieser Schalter?',
-  'screens.settings.showOwnedHelp': 'Aus: Der Shop blendet Sets, die du komplett besitzt, und Teile, die du schon hast, aus und zeigt nur, was du noch kaufen kannst. An: Sie bleiben im Shop, als im Besitz markiert. Die Garderobe zeigt immer alles, was du besitzt.',
+  'screens.settings.showOwnedHelp': 'Aus: Der Shop blendet Sets, die du komplett besitzt, und Teile, die du schon hast, aus und zeigt nur, was du noch kaufen kannst. An: Sie bleiben im Shop, als im Besitz markiert. Die Umkleide zeigt immer alles, was du besitzt.',
   'screens.settings.reactions': 'Reaktionen:',
   'screens.settings.reactions.mouse': 'Rechte Maustaste halten, Maus bewegen zum Zielen, loslassen zum Senden.',
   'screens.settings.reactions.wasd': '{key} halten, eine Richtungstaste (W/A/S/D) drücken, {key} loslassen zum Senden.',
