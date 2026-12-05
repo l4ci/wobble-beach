@@ -1,3 +1,4 @@
+import { clipPlayerName } from '@wobble/shared/protocol';
 import { countryCode } from '../data/countries';
 import { newProfileStats } from '../profile/model';
 import { normStats } from './stats-codec';
@@ -7,6 +8,9 @@ import type { Device, Profile, ProfileStats } from '../config/types';
 export { newProfileStats };
 
 /** Input preferences belong to this device's settings, never to a stored or synced identity. */
+/** A stored name that cleans to nothing (only control or bidi characters) keeps its entry under this name instead of losing it. */
+export const FALLBACK_PLAYER_NAME = 'Player';
+
 export function omitDevice<T extends object>(identity: T): Omit<T, 'device'> {
   const { device: _device, ...rest } = identity as T & { device?: unknown };
   return rest;
@@ -21,7 +25,7 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
   if (!equipment) return null;
   return {
     id: o.id || newId(),
-    name: String(o.name).slice(0, 18),
+    name: clipPlayerName(String(o.name)) || FALLBACK_PLAYER_NAME,
     color: equipment.color,
     device: (o.device || 'auto') as Device,
     ball: equipment.ball,

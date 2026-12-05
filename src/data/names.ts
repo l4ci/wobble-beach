@@ -1,3 +1,4 @@
+import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
 import { tList } from '../i18n';
 
 // ---------- Zufällige, nerdige Spielernamen ----------
@@ -11,5 +12,5 @@ export function randomName(rand: () => number): string {
   else if (r < 0.7) n = pick(TITLE) + ' ' + pick(NOUN);
   else if (r < 0.88) n = pick(FIXED);
   else n = pick(NOUN) + pick([' 42', ' 1337', ' 3000', ' 404', ' 2.0', ' Jr.', ' XXL']);
-  return n.slice(0, 18);
+  return n.slice(0, PLAYER_NAME_MAX);
 }
