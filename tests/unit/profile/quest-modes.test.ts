@@ -20,7 +20,7 @@ function instance(id: QuestInstance['typeId']): QuestInstance {
 
 /** A finished match through the real progress rules; Custom rules are set the way a player would set them. */
 function counts(q: QuestInstance, mode: GameMode, custom: 'off' | 'low' | 'ok' | 'blocked'): boolean {
-  const rules = { ...CUSTOM_DEFAULT, on: custom !== 'off', sets: 3, points: custom === 'low' ? 10 : 15, gravity: custom === 'blocked' ? 1.4 : 1 };
+  const rules = { ...CUSTOM_DEFAULT, on: custom !== 'off', sets: 3, speed: 1.25, points: custom === 'low' ? 10 : 15, gravity: custom === 'blocked' ? 1.4 : 1 };
   if (q.params.rule) rules[q.params.rule] = q.params.value!;
   const match: QuestMatchCapture = {
     matchId: 'm', profileId: 'p', side: 1, sequence: 1, instanceIds: [],
@@ -31,13 +31,12 @@ function counts(q: QuestInstance, mode: GameMode, custom: 'off' | 'low' | 'ok' |
 }
 
 const STANDARD = { crossed: ['bots'], custom: 'mild' } as const;   // #1946: mild Custom rules count
-const TURBO = { crossed: ['bots'], custom: 'crossed' } as const;   // Custom rules switch Turbo off
 const GUARDED = { crossed: ['bots'], custom: 'min-points' } as const;
 const BOT = { crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' } as const;
 const CUSTOM = { crossed: ['bots'], custom: 'required' } as const;   // #1667: a Custom tournament counts as a Custom 2 Players match
 /** Written out per quest on purpose: the expectation must not be computed the way quest-modes.ts computes it. */
 const EXPECTED: Record<string, { crossed: readonly string[]; custom: string }> = {
-  D01: STANDARD, D02: STANDARD, D03: STANDARD, D04: BOT, D05: GUARDED, D06: GUARDED, D07: GUARDED, D08: TURBO,
+  D01: STANDARD, D02: STANDARD, D03: STANDARD, D04: BOT, D05: GUARDED, D06: GUARDED, D07: GUARDED, D08: STANDARD,
   D09: STANDARD, D10: STANDARD, D11: STANDARD, D12: STANDARD,
   D13: CUSTOM, D14: CUSTOM, D15: CUSTOM, D16: CUSTOM, D17: CUSTOM, D18: CUSTOM,
   W02: GUARDED, W03: BOT, W04: BOT, W05: STANDARD, W06: STANDARD, W07: STANDARD, W08: STANDARD,
@@ -82,7 +81,7 @@ describe('quest help rules follow the progress rules', () => {
   it('pins the known rule differences', () => {
     // Bot quests count with Custom rules from 15 points, D04 checks the bot level, D08 needs Turbo, D12 needs Best-of-3 (#1946: also through Custom sets).
     expect(questModeRules(instance('D04'))).toEqual({ crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' });
-    expect(questModeRules(instance('D08'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
+    expect(questModeRules(instance('D08'))).toEqual({ crossed: ['bots'], custom: 'mild' });   // #1946: Custom speed 1.25 is Turbo
     expect(questModeRules(instance('D12'))).toEqual({ crossed: ['bots'], custom: 'mild' });
     expect(questModeRules(instance('W09'))).toEqual({ crossed: ['bots'], custom: 'required' });
     expect(Object.keys(EXPECTED)).toHaveLength(QUEST_CATALOGUE.length - 2);

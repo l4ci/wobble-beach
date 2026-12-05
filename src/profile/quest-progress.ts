@@ -1,5 +1,5 @@
 import { eventForWeek } from '@wobble/shared/protocol';
-import { CUSTOM_DEFAULT, customOn, effSets, type CustomRules, type RuleInputs } from '../config/rules';
+import { CUSTOM_DEFAULT, customOn, effSets, speedFactor, type CustomRules, type RuleInputs } from '../config/rules';
 import type { QuestInstance, QuestMatchCapture, QuestMatchResult } from '../config/quests';
 import { questDefinition } from './quest-catalogue';
 
@@ -10,6 +10,9 @@ import { questDefinition } from './quest-catalogue';
 export const QUEST_MILD_CUSTOM: { readonly [K in keyof CustomRules]?: readonly CustomRules[K][] } = {
   sets: [1, 3, 5], points: [15, 21, 25], speed: [1.25], net: [1.3], catchup: [true], speedup: [true], jump: [1.25],
 };
+
+/** The speed factor of a Turbo match; a mild Custom match at this speed counts as Turbo for D08 (#1946). */
+const TURBO_SPEED = 1.25;
 
 /** True when Custom rules are off, or differ from the defaults only in values `QUEST_MILD_CUSTOM` allows. A field a stored match lacks plays as its default. */
 export function mildCustom(r: RuleInputs): boolean {
@@ -59,8 +62,8 @@ export function questEligible(q: QuestInstance, match: QuestMatchCapture): boole
   if (id === 'D07' && match.loadout.ball !== q.params.ball) {
     return false;
   }
-  // Custom rules switch Turbo off (`speedFactor`), so only a match without them is a Turbo match.
-  if (id === 'D08' && (!match.rules.turbo || custom)) {
+  // The speed the match plays (#1946): the Turbo setting, or Custom speed 1.25 (Custom rules ignore the Turbo setting).
+  if (id === 'D08' && speedFactor(match.rules) !== TURBO_SPEED) {
     return false;
   }
   // The sets the match plays: Custom sets when Custom rules are on (#1946), else the sets setting.

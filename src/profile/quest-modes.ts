@@ -21,8 +21,8 @@ type CustomState = 'off' | 'low' | 'ok' | 'blocked';
  * or set as the quest needs plus a rule no standard quest accepts (gravity, see `QUEST_MILD_CUSTOM`).
  */
 function probe(q: QuestInstance, mode: GameMode, custom: CustomState): QuestMatchCapture {
-  // Best of 3 either way (`setsMode` and Custom `sets`), so the best-of-3 quest D12 reads the same match with Custom rules on.
-  const rules = { ...CUSTOM_DEFAULT, on: custom !== 'off', sets: 3, points: custom === 'low' ? 10 : 15, gravity: custom === 'blocked' ? 1.4 : 1 };
+  // Best of 3 and Turbo speed either way (`setsMode`/`turbo` and Custom `sets`/`speed`), so D12 and D08 read the same match with Custom rules on.
+  const rules = { ...CUSTOM_DEFAULT, on: custom !== 'off', sets: 3, speed: 1.25, points: custom === 'low' ? 10 : 15, gravity: custom === 'blocked' ? 1.4 : 1 };
   if (q.params.rule) rules[q.params.rule] = q.params.value!;
   return {
     matchId: 'probe', profileId: 'probe', side: 0, sequence: 0, instanceIds: [],

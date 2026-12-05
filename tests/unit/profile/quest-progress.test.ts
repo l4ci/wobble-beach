@@ -44,8 +44,8 @@ describe('per-row counting contract', () => {
       expect(questIncrement(q, { ...m, rules: { ...m.rules, custom: { ...m.rules.custom, [rule]: 999 } } }, result)).toBe(0);
     }
     if (def.restriction === 'standard') {
-      // #1946: mild Custom rules count (except for Turbo, which Custom rules switch off); a blocked rule never does.
-      expect(questIncrement(q, { ...m, rules: { ...m.rules, custom: { ...m.rules.custom, on: true, sets: 3 } } }, result) !== 0).toBe(def.id !== 'D08');
+      // #1946: mild Custom rules count (speed 1.25 is Turbo for D08); a blocked rule never does.
+      expect(questIncrement(q, { ...m, rules: { ...m.rules, custom: { ...m.rules.custom, on: true, sets: 3, speed: 1.25 } } }, result)).not.toBe(0);
       expect(questIncrement(q, { ...m, rules: { ...m.rules, custom: { ...m.rules.custom, on: true, gravity: 1.4 } } }, result)).toBe(0);
     }
   });
@@ -140,8 +140,18 @@ describe('mild Custom rules count for standard quests (#1946)', () => {
     expect(questEligible(q('D12'), { ...capture, rules: { ...capture.rules, setsMode: 3 } })).toBe(true);
   });
 
-  it('D08 still needs Turbo, which Custom rules switch off', () => {
-    expect(questEligible(q('D08'), { ...custom({}), rules: { ...custom({}).rules, turbo: true } })).toBe(false);
+  it('D08 counts the Turbo speed: the Turbo setting, or Custom speed 1.25 (the turbo flag alone does not count under Custom rules)', () => {
+    expect(questEligible(q('D08'), custom({ speed: 1.25 }))).toBe(true);
+    expect(questEligible(q('D08'), custom({ speed: 1 }))).toBe(false);
+    expect(questEligible(q('D08'), { ...custom({ speed: 1 }), rules: { ...custom({ speed: 1 }).rules, turbo: true } })).toBe(false);
+    expect(questEligible(q('D08'), custom({ speed: 1.25, gravity: 1.4 }))).toBe(false);
+    expect(questEligible(q('D08'), { ...capture, rules: { ...capture.rules, turbo: true } })).toBe(true);
+    expect(questEligible(q('D08'), { ...capture, rules: { ...capture.rules, turbo: false } })).toBe(false);
+  });
+
+  it('Goldie (Custom speed 1.25) counts for the Turbo quest; the other bosses play at normal speed and do not', () => {
+    for (const o of CAREER_OPPONENTS.filter(o => o.boss))
+      expect(questEligible(q('D08'), { ...capture, rules: careerRuleInputs(o) }), o.id).toBe(o.id === 'goldie');
   });
 
   it.each(CAREER_OPPONENTS.filter(o => o.boss))('career boss $id counts for the standard quests and the best-of-3 quest', o => {
