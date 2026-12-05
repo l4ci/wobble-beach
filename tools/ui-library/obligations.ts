@@ -1,6 +1,6 @@
-import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups';
+import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups.ts';
 export { ICON_GLYPH_GROUPS };
-import { COSMETICS, type CosmeticRecord } from '../../src/data/cosmetic-records';
+import { COSMETICS, type CosmeticRecord } from '../../src/data/cosmetic-records.ts';
 import { BALL_IDS } from '../../src/config/balls';
 import { ACH } from '../../src/data/achievements';
 import { COLOR_NAMES, FREE_COLORS, HAIR_TINTS as HAIR_TINT_TABLE, PATTERN_IDS } from '../../src/data/colors';
