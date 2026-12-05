@@ -6,6 +6,7 @@ import { DeletionPendingError, fileDeletionJournal, type DeletionHooks } from '.
 import { CloudUnavailableError } from '../store';
 import { cookieSecret } from '../http/auth';
 import { describeError } from '../error-log';
+import { requestedMailLang } from '../mailer';
 export interface AccountDeletionDeps extends DeletionHooks { journalPath:string; onUncertain?:()=>void }
 export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClosed:()=>void):void {
  if(deps.auth?.store.memoryDeletion)deps.store.deletions.bindAuth?.(deps.auth.store.memoryDeletion);
@@ -22,7 +23,9 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClose
   const token=deps.newSecret();const policy=deps.auth.policy;
   const email=await deps.auth.store.issueDeletion(deps.hashSecret(token),proof,proof.now()+policy.loginTtlMs);
   if(!email)return reply.code(401).send({error:'unauthorized'});
-  try{await deps.auth.mailer.sendLogin(email,`${policy.origin}/#account-delete-token=${encodeURIComponent(token)}`,'delete');}
+  // The language the game showed when the player asked; legacy clients send none and get the fallback language.
+  const lang=requestedMailLang((req.body as {lang?:unknown}|null)?.lang);
+  try{await deps.auth.mailer.sendLogin(email,`${policy.origin}/#account-delete-token=${encodeURIComponent(token)}`,'delete',undefined,lang);}
   catch{return reply.code(503).send({error:'account-unavailable'});}
   return reply.code(202).send({status:'sent'});
  });

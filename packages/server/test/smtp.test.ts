@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { createServer, type TLSSocket } from 'node:tls';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadSmtpConfig, smtpMailer, type SmtpConfig } from '../src/mailer';
-import { LANGS } from '../../../src/i18n/registry';
 
 /** Read the actual delivered MIME part, independent of Nodemailer's random boundary. */
 function mimePart(message: string, type: 'text/plain' | 'text/html'): string | undefined {
@@ -62,61 +61,40 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
       expect(messages[0]!.replace(/=\r\n/g,'').replace(/=3D/g,'=')).toContain('https://wobble-beach.gg/#account-token=secret-w2');
     }finally{mailer.close();}
   });
-  it('puts the sign-in code next to the link in both languages, and never in a deletion mail',async()=>{
+  it('puts the sign-in code next to the link, and never in a deletion mail',async()=>{
     const mailer=smtpMailer(config);try{
-      await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-token=secret-w2','login','048213');
+      await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-token=secret-w2','login','048213','de');
       expect(messages[0]).toContain('Content-Type: multipart/alternative;');
       expect(mimePart(messages[0]!, 'text/plain')).toContain('048213');
       expect(mimePart(messages[0]!, 'text/html')).toContain('Fast am Strand!');
-      expect(mimePart(messages[0]!, 'text/html')).toContain('Almost on the beach!');
+      expect(mimePart(messages[0]!, 'text/html')).not.toContain('Almost on the beach!');
       const login=messages[0]!.replace(/=\r\n/g,'').replace(/=3D/g,'=');
-      expect(login).toContain('/#account-token=secret-w2');expect(login).toContain('048213');expect(login).toContain('Oder gib diesen Code');expect(login).toContain('Or enter this code');
-      await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete','048213');
+      expect(login).toContain('/#account-token=secret-w2');expect(login).toContain('048213');
+      await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete','048213','de');
       expect(messages[1]).not.toContain('048213');
       expect(messages[1]).toContain('Content-Type: multipart/alternative;');
-      expect(mimePart(messages[1]!, 'text/plain')).toContain('Konto-Löschung bestätigen');
+      expect(mimePart(messages[1]!, 'text/plain')).toContain('Du hast die Löschung');
       expect(mimePart(messages[1]!, 'text/html')).toContain('Konto löschen?');
-      expect(mimePart(messages[1]!, 'text/html')).toContain('Delete your account?');
+      expect(mimePart(messages[1]!, 'text/html')).not.toContain('Delete your account?');
     }finally{mailer.close();}
   });
-  it('dispatches public locales while preserving the bilingual de/en content', async () => {
-    const content = (message: string) => {
-      const [headers] = message.split('\r\n\r\n');
-      return { subject: headers!.replace(/\r\n[ \t]+/g, ' ').split('\r\n').find(line => line.startsWith('Subject:')),
-        text: mimePart(message, 'text/plain') };
-    };
-    const mailer = smtpMailer(config);
-    try {
-      const link = 'https://wobble-beach.gg/#account-token=locale-fixture';
-      await mailer.sendLogin('player@example.com', link, 'login', '048213');
-      const legacy = content(messages[0]!);
-      for (const lang of LANGS) {
-        await mailer.sendLogin('player@example.com', link, 'login', '048213', lang);
-        const localized = content(messages.at(-1)!);
-        expect(localized.subject).toBeTruthy();
-        expect(localized.text).toContain(link);
-        expect(localized.text).toContain('048213');
-        if (lang === 'de' || lang === 'en') expect(localized).toEqual(legacy);
-      }
-    } finally { mailer.close(); }
-  });
-  it.each([['es', 'Confirma tu inicio'], ['it', 'Conferma il tuo accesso'], ['fr', 'Confirme ta connexion'], ['pl', 'Potwierdź logowanie'], ['tr', 'Girişini onayla'], ['da', 'Bekræft din login']] as const)('has translated login copy ready for unpublished %s', async (lang, phrase) => {
+  it.each([['de', 'Bestätige deine Anmeldung'], ['en', 'Confirm your sign-in'], ['es', 'Confirma tu inicio'], ['it', 'Conferma il tuo accesso'], ['fr', 'Confirme ta connexion'], ['pl', 'Potwierdź logowanie'], ['tr', 'girişini onayla'], ['da', 'Bekræft dit login']] as const)('delivers the %s sign-in mail as branded HTML plus text over SMTP', async (lang, phrase) => {
     const mailer = smtpMailer(config);
     try {
       const link = 'https://wobble-beach.gg/#account-token=locale-fixture';
       await mailer.sendLogin('player@example.com', link, 'login', '048213', lang);
-      const body = messages[0]!.split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/=\r\n/g, '');
-      const text = Buffer.from(body.replace(/=([0-9A-F]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))), 'binary').toString('utf8');
+      expect(messages[0]).toContain('Content-Type: multipart/alternative;');
+      const text = mimePart(messages[0]!, 'text/plain');
       expect(text).toContain(phrase);
       expect(text).toContain(link);
       expect(text).toContain('048213');
-      expect(text).not.toContain('Confirm your sign-in');
+      expect(mimePart(messages[0]!, 'text/html')).toContain(`<html lang="${lang}">`);
     } finally { mailer.close(); }
   });
   it('sends purpose-specific deletion confirmation mail without implying that opening the link deletes data',async()=>{
     const mailer=smtpMailer(config);try{await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete');
       const text=messages[0]!.replace(/=\r\n/g,'').replace(/=3D/g,'=');
-      expect(text).toContain('/#account-delete-token=secret-w2');expect(text).toContain('Opening the link does not delete anything');expect(text).toContain('Local copies remain');
+      expect(text).toContain('/#account-delete-token=secret-w2');expect(text).toContain('Opening the link deletes nothing');expect(text).toContain('Local copies remain');
       const encoded=messages[0]!.split('Subject: ')[1]!.split('\r\nMIME-Version:')[0]!.replace(/\r\n[ \t]+/g,'');
       const subject=encoded.replace(/=\?UTF-8\?([BQ])\?(.+?)\?=/gi,(_all,mode:string,word:string)=>mode.toUpperCase()==='B'?Buffer.from(word,'base64').toString('utf8'):Buffer.from(word.replace(/_/g,' ').replace(/=([0-9A-F]{2})/gi,(_m,hex:string)=>String.fromCharCode(Number.parseInt(hex,16))),'binary').toString('utf8'));
       expect(subject).toContain('Delete account');
