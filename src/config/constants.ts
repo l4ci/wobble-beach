@@ -5,8 +5,8 @@ export const BALL_R0 = 28, BALL_G0 = 0.28, HIT_SPEED = 13.2, MAX_FALL = 18;
 export const BLOB_R_LOW = 31, BLOB_R_UP = 23, BLOB_LOW_Y = 31, BLOB_UP_Y = 70;
 export const BLOB_SPEED = 5.46, BLOB_JUMP = -14.2, BLOB_G0 = 0.62, BLOB_G_HOLD0 = 0.42;
 export const DEFAULT_MAX_TOUCHES = 3;
-/** Sentinel der Berührungsgrenze im Eigenen Modus: so viele Berührungen gelten als unbegrenzt. */
-export const TOUCHES_UNLIMITED = 99;
+/** Sentinel der Berührungsgrenze im Eigenen Modus: so viele Berührungen gelten als unbegrenzt (mit den Regelfeldern in `@wobble/shared`). */
+export { TOUCHES_UNLIMITED } from '@wobble/shared/protocol';
 /** Simulationsschritte pro Sekunde (Tempo-Faktor 1). */
 export const TICK_HZ = 60;
 /** Mindestvorsprung bei Verlängerung: Ein Satz endet erst bei so vielen Punkten Abstand. */

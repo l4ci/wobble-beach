@@ -5,6 +5,7 @@
  */
 import { isBracketId } from './tournament';
 import { WEEKEND_BONUS_FACTOR, isEventPlaylist, type EventPlaylist } from '../weekly-event';
+import { CUSTOM_DEFAULT, isCustomShape, type CustomRules } from '../custom-rules';
 
 /** `bots` (bot against bot) is not a ticket mode: it settles nothing. */
 export const MATCH_TICKET_MODES = ['bot', '2p', 'tournament', 'online'] as const;
@@ -26,8 +27,8 @@ export const MATCH_TICKET_BODY_LIMIT = 4096;
  */
 export const MATCH_MAX_INITIAL_FRAME = 2 ** 31 - 1 - MATCH_LOG_TICKS;
 
-/** Custom-mode fields as the client's `CustomRules`; the server checks every value against the allowed choices. `net`, `bounce`, `blob`, `golden`, `time`, `catchup`, `speedup` and `jump` may be absent in a request or ticket from before #1691 to #1698: they are the default. */
-export interface MatchCustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number; net: number; bounce: number; blob: number; golden: boolean; time: number; catchup: boolean; speedup: boolean; jump: number }
+/** Custom-mode fields (`CUSTOM_FIELDS`); the server checks every value against the allowed choices. A late field may be absent in a request or ticket from before #1691 to #1698: it is the default. */
+export type MatchCustomRules = CustomRules;
 /** Rules a ticket request names (no `level`, no ball or touch overrides). */
 export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5 }
 /**
@@ -114,11 +115,11 @@ export interface MatchTicket {
 }
 /**
  * The rules of every ranked ticket: what quick match plays online (the client's `QUICK_RULES` with the default custom rules).
- * Written out here because the wire contract cannot import the client; a server test pins `level` to `ONLINE_LEVEL`.
+ * The level is written out because the wire contract cannot import the client; a server test pins it to `ONLINE_LEVEL`.
  */
 export const RANKED_RULES: MatchStoredRules = {
   mode: 'online', turbo: false, setsMode: 1, level: 1,
-  custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 },
+  custom: { ...CUSTOM_DEFAULT },
 };
 /** The request of a ranked pass (#1330): the seat's own version, profile and declared claim, as a join carries them. */
 export interface MatchRankedPassRequest { version: string; profileId?: string; declared: MatchDeclared }
@@ -221,10 +222,7 @@ export const isQuestVisitRequest = (v: unknown): v is QuestVisitRequest => isObj
 export const isMatchDeclared = (v: unknown): v is MatchDeclared => isObj(v) && hasOnly(v, ['loadout', 'questPeriod']) && isLoadout(v.loadout) && isQuestPeriod(v.questPeriod);
 const isPair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
-const isCustom = (v: unknown): v is MatchCustomRules =>
-  isObj(v) && typeof v.on === 'boolean' && typeof v.deuce === 'boolean' && isNum(v.speed) && isNum(v.sets) && isNum(v.points) && isNum(v.gravity) && isNum(v.ball) && isNum(v.touches)
-    && [v.net, v.bounce, v.blob, v.time, v.jump].every(f => f === undefined || isNum(f))
-    && [v.golden, v.catchup, v.speedup].every(f => f === undefined || typeof f === 'boolean');
+const isCustom = (v: unknown): v is MatchCustomRules => isCustomShape(v, isNum);
 
 const isRequestRules = (v: unknown, mode: MatchTicketMode): v is MatchRequestRules =>
   isObj(v) && v.mode === mode && isCustom(v.custom) && typeof v.turbo === 'boolean' && (v.setsMode === 1 || v.setsMode === 3 || v.setsMode === 5);
