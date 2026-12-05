@@ -44,7 +44,7 @@ export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement
     }
     if (!badge) {
       const button = badge = document.createElement('button');
-      button.type = 'button'; button.className = 'weekend-bonus';
+      button.type = 'button'; button.className = 'weekend-bonus'; button.id = `${popupHost.id}-weekend`;
       button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-expanded', 'false');
       button.addEventListener('click', () => openDetails(button));
       container.appendChild(button);
