@@ -12,7 +12,7 @@ import { eventRemaining } from './weekly-event-entry';
  */
 export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement, now: () => number, purist: () => boolean): { render(): void } {
   const popId = `${popupHost.id}-weekend-details`;
-  let badge: HTMLButtonElement | null = null;
+  let badge: HTMLButtonElement | null = null, badgeLabel = '';
   let open: { pop: HTMLElement; dispose(): void } | null = null;
   const write = (node: HTMLElement, text: string) => { if (node.textContent !== text) node.textContent = text; };
 
@@ -39,7 +39,7 @@ export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement
     const ms = now(), bonus = weekendBonusAt(ms);
     if (purist() || bonus.factor === 1 || bonus.endsAt === null) {
       // The bonus ended (or Purist): an open popup lost its reason, so it closes without moving the focus anywhere.
-      open?.dispose(); badge?.remove(); badge = null;
+      open?.dispose(); badge?.remove(); badge = null; badgeLabel = '';
       return;
     }
     if (!badge) {
@@ -51,7 +51,7 @@ export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement
     }
     write(badge, t('screens.weekend.badge', { factor: bonus.factor }));
     const label = t('screens.weekend.open');
-    if (badge.getAttribute('aria-label') !== label) badge.setAttribute('aria-label', label);
+    if (label !== badgeLabel) badge.setAttribute('aria-label', badgeLabel = label);
     if (!open) return;
     for (const [selector, text] of [
       ['h1', t('screens.weekend.title')],
