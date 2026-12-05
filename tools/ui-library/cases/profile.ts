@@ -11,6 +11,8 @@ import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '.
 import { click, fastConfirm } from '../acts';
 import { t } from '../../../src/i18n';
 import { FREE_COLORS, COLOR_NAMES } from '../../../src/data/colors';
+import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
+import { cosmeticById } from '../../../src/data/items';
 import { screenModel, type ScreenOptions } from '../screen-fixture';
 
 const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
@@ -661,6 +663,22 @@ const partSpoken = (id: string, owned: boolean) => () => `${itemLabel(id)}: ${t(
 const setPrice = (id: string) => () => goldText(setOffers.get(id)!.price);
 const setFull = (id: string) => () => goldText(setOffers.get(id)!.fullPrice);
 const setCard = (id: string, tag = '') => `#shop-grid ${tag}.shop-set[data-part="set:${id}"]`;
+const setSave = (id: string) => () => t('screens.shop.setSave', { gold: goldText(setOffers.get(id)!.fullPrice - setOffers.get(id)!.price) });
+/** The buy bar of a selected set (#1966): every part with its single price, the owned ones struck through, the price against the sum and the saving. */
+function setBarExpectations(id: string, owned: readonly string[]): StateExpectation[] {
+  const state = owned.length ? 'set-bar-some-owned' : 'set-bar-none-owned', bar = '#shop-foot:not([hidden])';
+  const parts = COSMETIC_SETS.find(s => s.id === id)!.items;
+  return [
+    { state, selector: `${bar} .item-bar-strip:not([hidden])[role="group"]` },
+    ...parts.map((part, i): StateExpectation => ({ state, selector: `${bar} .item-bar-strip > ${owned.includes(part) ? 's.set-part.owned' : 'span.set-part'}:nth-child(${i + 1})`,
+      text: () => `${itemLabel(part)}${goldText(cosmeticById(part)!.price)}` })),
+    ...owned.length ? [] : [{ state, selector: bar, absent: `${bar} .set-part.owned` }],
+    { state, selector: `${bar} .item-foot-price:not(.short)`, text: setPrice(id) },
+    { state, selector: `${bar} s.item-foot-full`, text: setFull(id) },
+    { state, selector: `${bar} .item-foot-save`, text: setSave(id) },
+    { state, selector: `${bar} #shop-buy[data-buy-set="${id}"]:not(:disabled)`, text: () => t('screens.shop.buy') },
+  ];
+}
 const setsMeta = {
   ...shopMeta, sources: [src('shop.ts', 'mountShop / setCardHtml', '#shop-grid .shop-set'), { file: 'src/profile/cosmetic-sets.ts', symbol: 'setOffer' }, { file: 'src/profile/shop.ts', symbol: 'setBuyStatus / buySet' }],
   obligations: ['The game passes the same sets port through UiContext.sets (#1282). Buying runs the real buySet on the fixture profile. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
@@ -743,8 +761,23 @@ const shopSets: LibraryCase[] = [
       { state: 'set-too-expensive', selector: `${setCard('elf')}.on` },
       { state: 'set-too-expensive', selector: '#shop-foot .item-foot-price.short', text: setPrice('elf') },
       { state: 'set-too-expensive', selector: '#shop-buy[data-buy-set="elf"]:disabled', text: () => t('screens.shop.short', { missing: setOffers.get('elf')!.price - 50 }) },
+      // #1966: the parts and the saving stay in the bar of a set the player cannot afford.
+      { state: 'set-bar-too-expensive', selector: '#shop-foot .item-bar-strip:not([hidden]) .set-part:not(.owned)', text: () => `${itemLabel('elfhat')}${goldText(cosmeticById('elfhat')!.price)}` },
+      { state: 'set-bar-too-expensive', selector: '#shop-foot .item-foot-save', text: setSave('elf') },
     ],
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 50, sets: {}, select: 'set:elf' }),
+  },
+  {
+    ...setsMeta, ...decl('shop-set-bar-some-owned'), title: 'Shop · set buy bar · some parts owned',
+    description: `Santa selected while the player owns the Santa beard (#1966): the bar names the set, its price, the struck-through sum of the missing parts and the saving in gold; the strip lists every part with its single price, the owned beard struck through. ${NOTE}`,
+    expectations: setBarExpectations('santa', ['santabeard']),
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { own: ['santabeard'] }, select: 'set:santa' }),
+  },
+  {
+    ...setsMeta, ...decl('shop-set-bar-none-owned'), title: 'Shop · set buy bar · no part owned',
+    description: `Elf selected with no part owned (#1966): every part with its single price, none struck through, the set price against the sum of all parts and the saving. ${NOTE}`,
+    expectations: setBarExpectations('elf', []),
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: {}, select: 'set:elf' }),
   },
   {
     ...setsMeta, ...decl('shop-sets-out-of-season'), title: 'Shop · Sets tab out of season (July)',

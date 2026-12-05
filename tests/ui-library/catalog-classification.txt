@@ -295,6 +295,8 @@ shop-owned-hidden composition
 shop-rarity-help composition
 shop-seasonal-in-season composition
 shop-selected composition
+shop-set-bar-none-owned composition
+shop-set-bar-some-owned composition
 shop-sets composition
 shop-sets-all-complete composition
 shop-sets-complete composition
@@ -347,9 +349,11 @@ wardrobe-tile-states composition
 wardrobe-variant-bar composition
 weekend-bonus-home-active composition
 weekend-bonus-home-inactive composition
+weekend-bonus-home-open composition
 weekend-bonus-home-purist composition
 weekend-bonus-play-active composition
 weekend-bonus-play-inactive composition
+weekend-bonus-play-open composition
 weekend-bonus-play-purist composition
 weekend-bonus-summary-purist composition
 weekend-bonus-summary-with composition

@@ -4,6 +4,9 @@ import type { Msg } from '../../types';
 export const daScreens = {
   'screens.weekend.title': 'Weekendbonus',
   'screens.weekend.rewards': '×{factor} XP + guld',
+  'screens.weekend.badge': 'Weekend ×{factor}',
+  'screens.weekend.open': 'Vis detaljer om weekendbonussen',
+  'screens.weekend.rule': 'Lørdag og søndag (UTC) giver hver kamp ×{factor} XP og guld.',
   "screens.fullscreen.homeHint": "Føj denne side til din hjemmeskærm for at spille uden browserens værktøjslinjer.",
   "screens.settings.fullscreen": "Fuld skærm",
   "screens.fullscreen.title": "Spil i fuld skærm?",
@@ -288,6 +291,8 @@ export const daScreens = {
   'screens.shop.new': "Nyt",
   'screens.shop.sets': 'Sæt',
   'screens.shop.setPrice': '{price} i stedet for {full}',
+  'screens.shop.setSave': 'Du sparer {gold}',
+  'screens.shop.setItems': 'Sættets dele',
   'screens.shop.endsIn': 'Slutter om {time}',
   'screens.shop.onSale': "På tilbud nu",
   'screens.shop.newIn': "Ny i version {version}",

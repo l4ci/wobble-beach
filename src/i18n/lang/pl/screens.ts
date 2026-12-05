@@ -4,6 +4,9 @@ import type { Msg } from '../../types';
 export const plScreens = {
   'screens.weekend.title': 'Bonus weekendowy',
   'screens.weekend.rewards': '×{factor} XP + złoto',
+  'screens.weekend.badge': 'Weekend ×{factor}',
+  'screens.weekend.open': 'Pokaż szczegóły bonusu weekendowego',
+  'screens.weekend.rule': 'W sobotę i niedzielę (UTC) każdy mecz daje ×{factor} XP i złoto.',
   "screens.fullscreen.homeHint": "Dodaj tę stronę do ekranu głównego, aby grać bez pasków przeglądarki.",
   "screens.settings.fullscreen": "Pełny ekran",
   "screens.fullscreen.title": "Grać na pełnym ekranie?",
@@ -300,6 +303,8 @@ export const plScreens = {
   'screens.shop.new': "Nowości",
   'screens.shop.sets': 'Zestawy',
   'screens.shop.setPrice': '{price} zamiast {full}',
+  'screens.shop.setSave': 'Oszczędzasz {gold}',
+  'screens.shop.setItems': 'Elementy zestawu',
   'screens.shop.endsIn': 'Kończy się za {time}',
   'screens.shop.onSale': "Teraz w promocji",
   'screens.shop.newIn': "Nowość w wersji {version}",

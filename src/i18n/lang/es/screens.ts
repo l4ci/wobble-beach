@@ -4,6 +4,9 @@ import type { Msg } from '../../types';
 export const esScreens = {
   'screens.weekend.title': 'Bono de fin de semana',
   'screens.weekend.rewards': '×{factor} XP + oro',
+  'screens.weekend.badge': 'Fin de semana ×{factor}',
+  'screens.weekend.open': 'Ver los detalles del bono de fin de semana',
+  'screens.weekend.rule': 'Sábado y domingo (UTC), cada partido da ×{factor} XP y oro.',
   "screens.fullscreen.homeHint": "Añade esta página a la pantalla de inicio para jugar sin las barras del navegador.",
   "screens.settings.fullscreen": "Pantalla completa",
   "screens.fullscreen.title": "¿Jugar a pantalla completa?",
@@ -288,6 +291,8 @@ export const esScreens = {
   'screens.shop.new': 'Novedades',
   'screens.shop.sets': 'Conjuntos',
   'screens.shop.setPrice': '{price} en lugar de {full}',
+  'screens.shop.setSave': 'Ahorras {gold}',
+  'screens.shop.setItems': 'Piezas del conjunto',
   'screens.shop.endsIn': 'Termina en {time}',
   'screens.shop.onSale': 'En oferta',
   'screens.shop.newIn': 'Nuevo en la versión {version}',

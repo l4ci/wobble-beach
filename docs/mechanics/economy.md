@@ -21,7 +21,7 @@ Lokal zu zweit: Eine Seite, die im ganzen Match keine Eingabe gesendet hat, erh�
 
 ## Weekend Bonus
 
-Matches, die von Samstag 00:00 UTC bis Montag 00:00 UTC beginnen, zahlen das 2-Fache an Match-XP und Match-Gold, einschließlich Siegesserie. Der Faktor wird nach Bot-Faktor und Serie angewendet. Bei Kontomatches entscheidet die Ausstellungszeit des Server-Tickets, ohne Ticket die Gerätezeit in UTC beim Start. Der Faktor bleibt bis zum Ende des Matches erhalten. Quest-, Erfolgs-, Level-, Einladungs- und Turnierpodiumsgold bleiben einfach. Hauptmenü und Spielen-Seite zeigen den aktiven Bonus, die Ergebnisanzeige nennt den Mehrbetrag als „Weekend Bonus“. Purist verbirgt diese Anzeigen; die Buchung läuft weiter.
+Matches, die von Samstag 00:00 UTC bis Montag 00:00 UTC beginnen, zahlen das 2-Fache an Match-XP und Match-Gold, einschließlich Siegesserie. Der Faktor wird nach Bot-Faktor und Serie angewendet. Bei Kontomatches entscheidet die Ausstellungszeit des Server-Tickets, ohne Ticket die Gerätezeit in UTC beim Start. Der Faktor bleibt bis zum Ende des Matches erhalten. Quest-, Erfolgs-, Level-, Einladungs- und Turnierpodiumsgold bleiben einfach. Hauptmenü und Spielen-Seite zeigen den aktiven Bonus als kleinen, schrägen Aufkleber „Weekend ×2“; ein Tipp darauf öffnet ein Popup mit dem, was sich verdoppelt, den Tagen (Samstag und Sonntag, UTC) und dem laufenden Countdown (#1968). Die Ergebnisanzeige nennt den Mehrbetrag als „Weekend Bonus“. Purist verbirgt diese Anzeigen; die Buchung läuft weiter.
 
 ## Gold
 

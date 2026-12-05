@@ -17,8 +17,8 @@ const SIZES = [
 ];
 /** Every control of the home, in reading order. */
 /**
- * #1962: the UTC weekend bonus adds a notice above the quick-play row on Saturday and Sunday. Every case pins the clock:
- * a Thursday without the notice, a Sunday of the same event week with it.
+ * #1962/#1968: the UTC weekend bonus adds a small badge above the event chip on Saturday and Sunday. Every case pins the clock:
+ * a Thursday without the badge, a Sunday of the same event week with it.
  */
 const WEEKDAY = Date.parse('2026-11-19T12:00:00Z'), WEEKEND = Date.parse('2026-11-22T12:00:00Z');
 const CLOCKS = [{ label: '', weekend: false }, { label: ' with the weekend bonus', weekend: true }];
@@ -40,7 +40,7 @@ async function openHome(page: Page, width: number, height: number, history: bool
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('#m-playbig')).toBeVisible();
-  await expect(page.locator('#m-step1 .weekend-bonus'), 'the pinned clock decides the weekend notice').toHaveCount(weekend ? 1 : 0);
+  await expect(page.locator('#m-step1 .weekend-bonus'), 'the pinned clock decides the weekend badge').toHaveCount(weekend ? 1 : 0);
 }
 
 test('home #1096: landscape entries shrink from the unchanged portrait sizes @desktop @mobile', async ({ page }) => {
@@ -182,7 +182,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
     await openHome(page, width, height, true, weekend);
     await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
     const selectors = ['[data-quick="tournament"]', '#m-event', '[data-quick="2p"]'];
-    await expect(page.locator('.home-quick button')).toHaveCount(3);
+    await expect(page.locator('.home-quick button:not(.weekend-bonus)')).toHaveCount(3);
     const boxes = [];
     for (const selector of selectors) {
       const b = (await page.locator(selector).boundingBox())!;
@@ -190,6 +190,13 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       expect(b.height).toBeLessThanOrEqual(56);
       expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width);
       expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(height);
+      boxes.push(b);
+    }
+    // #1968: the weekend badge sits on screen and covers no chip.
+    if (weekend) {
+      const b = (await page.locator('#m-step1 .weekend-bonus').boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width);
+      expect(b.y).toBeGreaterThanOrEqual(0);
       boxes.push(b);
     }
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {

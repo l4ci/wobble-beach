@@ -19,6 +19,9 @@ const REACTION = 'One-line help text in settings explaining how to send a quick 
 export const ctxScreens = {
   'screens.weekend.title': 'Name of the automatic Saturday/Sunday match reward bonus, used on home/play notices and the match summary. Short noun phrase, max ~28 characters.',
   'screens.weekend.rewards': 'Reward multiplier under the weekend bonus name on home/play. {factor} is the shared numeric multiplier, currently 2; applies to match XP and gold. Keep under 28 characters.',
+  'screens.weekend.badge': 'Short text on the small rotated weekend sticker button on home/play. {factor} is the multiplier, currently 2. Keep under 16 characters.',
+  'screens.weekend.open': 'Accessible name of the weekend sticker button: says that it opens the weekend bonus details popup.',
+  'screens.weekend.rule': 'Sentence in the weekend details popup: the bonus runs Saturday and Sunday in UTC and every match then pays {factor} times XP and gold.',
   'screens.fullscreen.homeHint': 'Text-only fallback for browsers without page fullscreen, displayed in Settings and in a one-time popup. Suggest adding this page to the device home screen to hide browser bars; do not imply an automatic installation action or name browser-specific steps. One neutral sentence, max ~150 characters.',
   'screens.settings.fullscreen': 'Label and accessible name of the on/off fullscreen switch on the Settings Display tab. Short noun phrase, max ~24 characters.',
   'screens.fullscreen.title': 'Heading of a one-time modal offering browser fullscreen from the main menu. Brief question addressed to the player, max ~32 characters.',
@@ -316,6 +319,8 @@ export const ctxScreens = {
   'screens.shop.new': 'Shop tab that lists the items of the newest game version (a showcase of what is new). Max ~16 characters.',
   'screens.shop.sets': 'Shop tab for cosmetic sets: items that belong together (hat, beard, outfit) sold as one discounted offer. Not the volleyball set. Max ~16 characters.',
   'screens.shop.setPrice': 'Screen-reader text of a set price: {price} is the discounted set price, {full} the struck-through sum of the single prices, both already formatted as "N Gold".',
+  'screens.shop.setSave': 'Saving of a cosmetic set in the shop buy bar and its screen-reader line: buying the set costs this much less than buying its missing parts alone. {gold} is already formatted as "N Gold". Max ~22 characters.',
+  'screens.shop.setItems': 'Accessible name of the list of a set\'s parts (each with its single price) in the shop buy bar. Max ~20 characters.',
   'screens.shop.endsIn': 'Live countdown above a season’s item list; {time} is a short duration like "3d 04:12:09". Max ~24 characters.',
   'screens.shop.onSale': 'Badge or heading for items currently discounted. Max ~20 characters.',
   'screens.shop.newIn': 'Badge for items added in a game version. {version} is a version number like 1.4. Max ~24 characters.',

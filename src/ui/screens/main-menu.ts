@@ -136,7 +136,7 @@ export interface MainMenuPorts {
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
-  const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
+  const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
   const offer = ctx.fullscreen ? mountFullscreenOffer(document.body, ctx.fullscreen) : null;
   const invitation = ctx.referralOffer ? mountReferralOffer(document.body, ctx.referralOffer) : null;
   /** Both offers open only on the visible start menu and wait behind any other open dialog; the invitation goes first (#1806). */

@@ -18,15 +18,38 @@ for (const active of [true, false]) {
     await page.evaluate(() => { window.__tick(1); });
     await finishAnimations(page);
     const home = page.locator('#m-step1 .weekend-bonus');
-    if (active) await expect(home).toContainText('Weekend Bonus');
+    if (active) await expect(home).toHaveText('Weekend ×2');
     else await expect(home).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath(`weekend-home-${active}.png`) });
     await openPlay(page);
     await finishAnimations(page);
     const play = page.locator('#m-sub .weekend-bonus');
-    if (active) await expect(play).toContainText('Weekend Bonus');
+    if (active) await expect(play).toHaveText('Weekend ×2');
     else await expect(play).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath(`weekend-play-${active}.png`) });
     expect(await page.locator('body').evaluate(el => el.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+// #1968 AC-2/AC-3: the menu keyboard (the pad's path) reaches the badge from the event entry; Enter opens the details, Back closes them.
+test('Weekend Bonus badge: arrow focus, Enter opens, Escape returns the focus @desktop', async ({ page }) => {
+  await page.clock.setFixedTime(Date.parse('2026-11-22T12:00:00Z'));
+  await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.player);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dist/index.html');
+  await expect(page.locator('#m-playbig')).toBeVisible();
+  for (const [screen, start] of [['#m-step1', '#m-event'], ['#m-sub', '#weekly-event-toggle']] as const) {
+    if (screen === '#m-sub') await openPlay(page);
+    await finishAnimations(page);
+    const badge = page.locator(`${screen} .weekend-bonus`);
+    await page.locator(start).focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(badge).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(`${screen} .weekend-pop`)).toBeVisible();
+    await expect(page.locator(`${screen} .weekend-pop .pclose`)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator(`${screen} .weekend-pop`)).toHaveCount(0);
+    await expect(badge).toBeFocused();
+  }
+});

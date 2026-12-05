@@ -176,17 +176,35 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     return `<button type="button" class="shopitem shop-set${on ? ' on' : ''}" data-part="${SET_PART}${esc(o.set.id)}"${rarityAttributes(rarityItem)} aria-pressed="${on}">${body}` +
       `<span class="shop-set-prices" aria-hidden="true"><small class="shop-price">${esc(gold(o.price))}</small><s class="shop-set-full">${esc(gold(o.fullPrice))}</s></span>${tail}</button>`;
   }
-  /** The footer of a selected set: its name and price (warning colour when too dear) and the one buy button. */
+  /** A set part's single price, from the shop's catalogue (the library's sample catalogue) or the game's. */
+  const partPrice = (id: string): number => (ctx.catalog?.find(i => i.id === id) ?? cosmeticById(id))?.price ?? 0;
+  /** What buying the set saves against buying its missing parts alone (#1966); 0 when the discount rounds away. */
+  const setSaving = (o: SetOffer): number => o.fullPrice - o.price;
+  /**
+   * The footer of a selected set (#1966): its name, price (warning colour when too dear), the struck-through sum of the missing parts and
+   * the saving, then every part with its single price in the strip, the owned ones struck through, beside the one buy button.
+   */
   function setFootView(o: SetOffer): ItemBarView {
     const p = s.profile!, status = setBuyStatus(p, statsOf(p), o.set, seasons(), ctx.catalog);
     const b = liveOf(p, shopButton(status));   // live: through the server's set route (#1523), like an item
-    return { strip: null, line: { nameHtml: `<span class="cosmetic-name"><b>${esc(setName(o))}</b></span>`, priceText: gold(o.price), priceShort: status.kind === 'short' },
+    const parts = o.set.items.map(id => {
+      const tag = o.owned.includes(id) ? 's' : 'span';
+      return `<${tag} class="set-part${tag === 's' ? ' owned' : ''}"><b>${esc(itemLabel(id))}</b><small>${esc(gold(partPrice(id)))}</small></${tag}>`;
+    }).join('');
+    const save = setSaving(o);
+    return { strip: parts, stripLabel: t('screens.shop.setItems'),
+      line: { nameHtml: `<span class="cosmetic-name"><b>${esc(setName(o))}</b></span>`, priceText: gold(o.price), priceShort: status.kind === 'short',
+        ...save > 0 ? { fullText: gold(o.fullPrice), saveText: t('screens.shop.setSave', { gold: gold(save) }) } : {} },
       button: { label: b.label, disabled: b.disabled, data: { 'buy-set': o.set.id } } };
   }
+  /** The spoken footer: set name, every part with its single price or owned state, the price against the sum, the saving, then why the button is off. */
   function setStatusText(o: SetOffer): string {
     const p = s.profile!, status = setBuyStatus(p, statsOf(p), o.set, seasons(), ctx.catalog), button = liveOf(p, shopButton(status));
     const note = status.kind === 'short' || (status.kind === 'buyable' && button.disabled) ? button.label : '';
-    return `${setName(o)}, ${t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })}${note ? `, ${note}` : ''}`;
+    const parts = o.set.items.map(id => `${itemLabel(id)}: ${o.owned.includes(id) ? t('screens.shop.owned') : gold(partPrice(id))}`);
+    const save = setSaving(o);
+    return [setName(o), ...parts, t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) }),
+      ...save > 0 ? [t('screens.shop.setSave', { gold: gold(save) })] : [], ...note ? [note] : []].join(', ');
   }
   /** The Sets view's sections (#1734) over every offered set, so a category of complete sets keeps its heading; `shown` drops complete sets unless the setting shows them (#1967). */
   function setView(): { section: SetSection<SetOffer>; shown: SetOffer[] }[] {

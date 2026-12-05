@@ -391,6 +391,22 @@ describe('Sets tab (#1282)', () => {
     expect(chips(m as never)).toEqual(['featured', 'seasonal:winter']);
     expect(focused()).toBe('#shop-cats [data-chip="seasonal:winter"]');
   });
+  it('a selected set lists every part with its single price, owned parts struck through, and the saving (#1966)', () => {
+    const m = mountSets(['santabeard']); m.screen.open('sets');
+    m.d.get('shop-grid').fire('click', { target: { closest: () => ({ dataset: { part: 'set:santa' } }) } });
+    const santa = setOffer(['santabeard'], cosmeticSetById('santa')!, winter), save = santa.fullPrice - santa.price;
+    const price = (id: string) => ITEMS.find(i => i.id === id)!.price;
+    const foot = m.d.get('shop-foot').innerHTML;
+    expect(foot).toMatch(/<div class="item-bar-strip" role="group" aria-label="Teile des Sets" id="shop-colors">/);
+    expect(foot).toContain(`<span class="set-part"><b>${itemLabel('santahat')}</b><small>${price('santahat')} Gold</small></span>`);
+    expect(foot).toContain(`<s class="set-part owned"><b>${itemLabel('santabeard')}</b><small>${price('santabeard')} Gold</small></s>`);
+    expect(foot).toContain(`<span class="set-part"><b>${itemLabel('santaoutfit')}</b><small>${price('santaoutfit')} Gold</small></span>`);
+    // The set price, the struck-through sum of the missing parts and the saving in gold.
+    expect(save).toBeGreaterThan(0);
+    expect(foot).toContain(`>${santa.price} Gold</span><s class="item-foot-full">${santa.fullPrice} Gold</s><span class="item-foot-save">Du sparst ${save} Gold</span>`);
+    expect(m.d.get('shop-status').textContent).toBe(`Weihnachtsmann, ${itemLabel('santahat')}: ${price('santahat')} Gold, ${itemLabel('santabeard')}: Im Besitz, ` +
+      `${itemLabel('santaoutfit')}: ${price('santaoutfit')} Gold, ${santa.price} Gold statt ${santa.fullPrice} Gold, Du sparst ${save} Gold`);
+  });
 
   it('too little gold: the footer warns and disables the button with the missing amount', () => {
     const elf = setOffer([], COSMETIC_SETS[1]!, winter), m = mountSets([], elf.price - 7); m.screen.open('sets');
