@@ -237,7 +237,7 @@ test.describe('wardrobe-sets (#1282)', () => {
     expect(reports).toEqual(Object.keys(labels).map(locale => ({ locale, visible: true, count: '2/3', named: true })));
   });
 
-  test('Wear set dresses the owned parts of a set and leaves the other slots as they were', async ({ page }) => {
+  test('Wear set dresses the owned parts of a set and resets the other slots (#1974)', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1600 });
     await page.goto('/tools/ui-library/index.html?case=wardrobe-sets&viewport=390x844');
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
@@ -255,13 +255,18 @@ test.describe('wardrobe-sets (#1282)', () => {
       await frame.locator(`#inv-cats [data-chip="${chip}"]`).click();
       await expect(frame.locator(`#inv-grid .inv-tile.on .inv-main[data-part="${part}"]`), `${chip} wears ${part}`).toHaveCount(1);
     };
+    const bare = async (chip: string, why: string) => {
+      await frame.locator(`#inv-cats [data-chip="${chip}"]`).click();
+      await expect(frame.locator('#inv-grid .inv-tile.on .inv-main[data-none]'), why).toHaveCount(1);
+    };
     await worn('head-top', 'santahat');   // replaced the cap
     await worn('mouth', 'santabeard');
-    await worn('hair', 'curls');          // kept: a head-top does not take the hair off
-    await worn('eye-line', 'sunglasses');
-    await worn('neck', 'lei');
-    await frame.locator('#inv-cats [data-chip="body"]').click();
-    await expect(frame.locator('#inv-grid .inv-tile.on .inv-main[data-none]'), 'the unowned outfit is not worn').toHaveCount(1);
+    // #1974: the set puts on its look as a whole; slots it does not cover go back to empty.
+    await frame.locator('#inv-cats [data-chip="hair"]').click();   // hair has no empty tile: the default head stands in
+    await expect(frame.locator('#inv-grid .inv-tile.on .inv-main[data-part="curls"]'), 'the curls come off').toHaveCount(0);
+    await bare('eye-line', 'the sunglasses come off');
+    await bare('neck', 'the lei comes off');
+    await bare('body', 'the unowned outfit is not worn');
   });
 
   test('a wardrobe set card and its wear action name the owned count and every part state', async ({ page }) => {

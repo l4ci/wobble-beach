@@ -302,14 +302,15 @@ describe('match end through the host path (profile-service + MemoryRepository)',
       expect(save).toHaveBeenCalledTimes(1);
     });
 
-    it('wear set equips the owned parts on the profile and the menu figure, keeps other slots and saves', async () => {
+    it('wear set equips the owned parts on the profile and the menu figure, resets other slots and saves', async () => {
       const p = winterBuyer(0, ['santahat', 'santabeard']);
-      p.skin = { ...p.skin, parts: ['cap'] };
+      p.skin = { ...p.skin, parts: ['cap', 'sunglasses'] };
       const save = vi.spyOn(repo, 'saveProfiles');
       equipSet('santa');
       expect(p.skin.parts).toEqual(expect.arrayContaining(['santahat', 'santabeard']));
       expect(p.skin.parts).not.toContain('cap');   // the head-top slot takes the set's hat
       expect(p.skin.parts).not.toContain('santaoutfit');   // not owned
+      expect(p.skin.parts).not.toContain('sunglasses');   // #1974: a slot the set does not cover goes back to the default
       expect(S.skins[0].parts).toEqual(p.skin.parts);
       expect(save).toHaveBeenCalled();
     });
