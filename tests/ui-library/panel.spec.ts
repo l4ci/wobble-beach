@@ -424,7 +424,8 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-default.png`) });
     await page.locator('#ol-rules button').last().click();
     await expect(page.locator('#ol-custom [role=combobox]')).toHaveCount(11);
-    await expect(page.locator('#ol-custom .chip')).toHaveCount(8);
+    await expect(page.locator('#ol-custom .chips .chip')).toHaveCount(8);
+    await expect(page.locator('#ol-custom #reset-olcu-')).toBeVisible();
     await page.locator('#ol-join').scrollIntoViewIfNeeded();
     await expect(page.locator('#ol-join')).toBeInViewport();
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-custom.png`) });

@@ -1,7 +1,7 @@
 import { mountHelpTip } from './help-tip';
 import { tabRow } from './tab-row';
 import { dropdown, type DropdownOption } from './dropdown';
-import { chips, type ChipOption } from './chips';
+import { chips, runAfterPick, type ChipOption } from './chips';
 import { ruleLabel } from './rule-icons';
 import { modifierKeys } from '../text-keys';
 import { icon } from './icon';
@@ -56,7 +56,7 @@ const activeTabs = new WeakMap<HTMLElement, RuleTab>();
 /** Stable rows, tips and tab panels: redraws after a pick retain the selected tab and help-button focus. */
 export function customRuleRowsHtml(prefix: string, separator = '\n      '): string {
   const row = (key: string) => `<div class="row cu tipped" id="r-${prefix}${key}"><span class="rule-label"><span class="rl" id="l-${prefix}${key}"></span><span id="h-${prefix}${key}"></span></span><span class="${CHIP_ROWS.includes(key) ? 'chips' : 'ddhost'}" id="${prefix}${key}"></span></div>`;
-  return `<div class="custom-rule-controls" id="rules-${prefix}"><div id="tabs-${prefix}"></div>${(Object.keys(GROUPS) as RuleTab[]).map(group => `<div role="tabpanel" id="panel-${prefix}${group}" aria-labelledby="tab-${prefix}${group}"${group === 'basic' ? '' : ' hidden'}>${GROUPS[group].map(row).join(separator)}</div>`).join(separator)}</div>`;
+  return `<div class="custom-rule-controls" id="rules-${prefix}"><div id="tabs-${prefix}"></div>${(Object.keys(GROUPS) as RuleTab[]).map(group => `<div role="tabpanel" id="panel-${prefix}${group}" aria-labelledby="tab-${prefix}${group}"${group === 'basic' ? '' : ' hidden'}>${GROUPS[group].map(row).join(separator)}</div>`).join(separator)}<div class="cu-reset"><button type="button" class="chip" id="reset-${prefix}"></button></div></div>`;
 }
 
 function renderTabs(prefix: string, rules: CustomRules): void {
@@ -85,6 +85,36 @@ function renderTabs(prefix: string, rules: CustomRules): void {
   select(activeTabs.get(host) ?? 'basic');
 }
 
+/** True when every modifier has its standard value; `on` is not a modifier. */
+export function customRulesAreDefault(rules: CustomRules): boolean {
+  return (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).every(field => field === 'on' || rules[field] === CUSTOM_DEFAULT[field]);
+}
+
+/** Sets every modifier back to `CUSTOM_DEFAULT` (#1965); Custom itself stays as it is. */
+export function resetCustomRules(rules: CustomRules): void {
+  Object.assign(rules, CUSTOM_DEFAULT, { on: rules.on });
+}
+
+/** The rules each reset button writes to: the latest render's, so one listener serves every redraw. */
+const resetTargets = new WeakMap<HTMLButtonElement, CustomRules>();
+
+function renderReset(prefix: string, rules: CustomRules, locked: boolean): void {
+  const button = $(`reset-${prefix}`) as HTMLButtonElement;
+  if (!resetTargets.has(button)) button.addEventListener('click', () => {
+    const target = resetTargets.get(button);
+    if (!target || button.disabled) return;
+    resetCustomRules(target);
+    runAfterPick(button);
+    // The redraw disables the button; keep keyboard and pad focus in the panel on the open tab.
+    if (button.disabled) $(`tabs-${prefix}`).querySelector<HTMLElement>('[aria-selected=true]')?.focus({ preventScroll: true });
+  });
+  resetTargets.set(button, rules);
+  button.textContent = t('menu.setup.resetRules');
+  const off = locked || customRulesAreDefault(rules);
+  button.disabled = off;
+  button.classList.toggle('off', off);
+}
+
 /**
  * Writes the labels and controls of the rows from `customRuleRowsHtml(prefix)` for `rules`. A pick writes into `rules`; the
  * screen redraws through the chips' after-pick hook. `locked` disables every control, marks each label with the lock and
@@ -92,6 +122,7 @@ function renderTabs(prefix: string, rules: CustomRules): void {
  */
 export function renderCustomRuleControls(prefix: string, rules: CustomRules, locked: boolean): void {
   renderTabs(prefix, rules);
+  renderReset(prefix, rules, locked);
   for (const [key, label, help] of RULE_ROWS) {
     $(`l-${prefix}${key}`).innerHTML = esc(t(label)) + (locked ? LOCK_MARK : '');
     const host = $(`h-${prefix}${key}`);
