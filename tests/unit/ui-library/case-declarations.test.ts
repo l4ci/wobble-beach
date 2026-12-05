@@ -40,6 +40,16 @@ describe('case group declarations', () => {
     const files = readdirSync(directory);
     expect(groups.filter(name => !files.includes(name.replace('.ts', '.decl.ts')))).toEqual([]);
   });
+  it('keeps only cross-group obligations in the central list; a group-specific one lives in its group (#1985)', async () => {
+    const groupOf = new Map<string, string>();
+    for (const name of readdirSync(directory).filter(file => file.endsWith('.decl.ts'))) {
+      const group = await import(`../../../${directory}/${name}`) as { caseDecls: readonly { id: string }[] };
+      for (const decl of group.caseDecls) groupOf.set(decl.id, name);
+    }
+    const { obligations: central } = await import('../../../tools/ui-library/obligations');
+    const local = central.filter(o => !o.exclusion && new Set(o.cases.map(id => groupOf.get(id))).size === 1);
+    expect(local.map(o => `${o.key} -> ${groupOf.get(o.cases[0])}`)).toEqual([]);
+  });
 });
 
 // Exercise the real Node checker with a new group, without loading browser code or editing a central list.

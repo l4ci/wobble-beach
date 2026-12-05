@@ -1,4 +1,7 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
+import { C, U, at } from '../obligations.ts';
+import type { Obligation } from '../types.ts';
+import { NEWS, newestFirst } from '../../../src/data/news.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 10;
@@ -60,3 +63,99 @@ export const caseDecls = [
   kase('home-news-account', 'news-account-count')
 ];
 export const decl = caseDeclaration(caseDecls);
+
+const HOME = ['home-guest', 'home-profile'];
+/** Every post is an `oldest-post` entry of the `news` case except the newest, which `news-newest` shows (#1675). */
+const NEWEST_NEWS_ID = newestFirst(NEWS)[0].id;
+/** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
+export const obligations: readonly Obligation[] = [
+  ...([['credits', 'credits', 'default'], ['main-menu', 'home-guest', 'profile-guest'], ['match-setup', 'setup-bot', 'bot'], ['match-setup-model', 'setup-bot', 'bot'], ['mode-select', 'mode-select', 'all-modes'], ['news', 'news', 'default'], ['not-found', 'not-found', 'default'], ['onboarding', 'onboarding', 'default'], ['tournament-setup', 'tournament-setup', 'default'], ['types', 'credits', 'default']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
+  ...([['custom-rule-controls', 'setup-custom-rules', 'custom-rules'], ['input-selection', 'setup-local-two', 'input-free'], ['lock-reason', 'mode-select-two-player-locked', '2p-locked'], ['slot', 'setup-local-two', 'slots']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'history-career', 'locale-review', 'duo-browser-landscape'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-history-career', 'home-locale-review']),
+  at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
+  at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
+  ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
+  at(`${U}main-menu.ts`, 'control:button#m-event', 'event chip', ['event-chip'], ['home-event']),
+  at(`${U}main-menu.ts`, 'control:button#m-gold', 'gold balance, opens the shop', ['gold-chip'], ['home-profile']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'gold chip note: gold waiting to be booked (#1346)', ['gold-pending'], ['home-gold-pending']),
+  at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-purist', 'label button', ['purist-label'], ['home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-shop1', 'dock icon', ['shop-hidden', 'shop-visible', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
+  // #1439: the groups Allein, Zu zweit an einem Gerät and Online, the no-event order and the banner with the longest event name.
+  at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes', 'group-solo', 'group-local', 'group-online', 'no-event', 'banner-long-name'], ['mode-select', 'mode-select-two-player-locked', 'mode-select-event-long-name']),
+  at(`${U}mode-select.ts`, 'control:button#m-sub-back', 'back button', ['all-modes'], ['mode-select']),
+  at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament'], ['mode-select', 'mode-select-two-player-locked']),
+  // The career entry (#1725): the next opponent, the complete career, hidden in Purist.
+  at(`${U}mode-select.ts`, 'control:button#mode-career', 'career entry', ['career', 'career-complete', 'purist'], ['mode-select', 'mode-select-career-complete', 'mode-select-purist']),
+  // Online card (#1426): Quick-Match and Freund einladen in the Online group.
+  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out', 'accounts-off'], ['online-card', 'online-card-signed-out', 'online-card-accounts-off'])),
+  // Ranked and the leaderboard link (#1426 T2): signed in, signed out (Ranked opens sign-in); not rendered with accounts off.
+  ...['control:button#oc-ranked', 'control:button#oc-leaderboard'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out'], ['online-card', 'online-card-signed-out'])),
+  at(`${C}online-card.ts`, 'state:OnlineCardModel.state.default', 'online card state', ['default'], ['online-card']),
+  at(`${C}online-card.ts`, 'state:OnlineCardModel.state.signed-out', 'online card state', ['signed-out'], ['online-card-signed-out']),
+  at(`${C}online-card.ts`, 'state:OnlineCardModel.state.accounts-off', 'online card state', ['accounts-off'], ['online-card-accounts-off']),
+  // Server reach and a running search (#1426 T3): the three buttons are disabled; offline and unreachable show the status line and Retry.
+  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend', 'control:button#oc-ranked', 'control:button#oc-leaderboard'].map(id => at(`${C}online-card.ts`, id, 'online card', ['unreachable', 'offline', 'search-running'], ['online-card-unreachable', 'online-card-offline', 'online-card-search-running'])),
+  at(`${C}online-card.ts`, 'control:button#oc-retry', 'online card retry', ['unreachable', 'offline', 'retried'], ['online-card-unreachable', 'online-card-offline']),
+  ...(['offline', 'unreachable', 'search-running'] as const).map(state => at(`${C}online-card.ts`, `state:OnlineCardModel.state.${state}`, 'online card state', [state], [`online-card-${state}`])),
+  at('src/config/online-view.ts', 'state:OnlineReach.ok', 'online card reach', ['default'], ['online-card']),
+  // The one rule for whether a ranked search can start (#1425): the Online card and Nochmal Ranked on the online end screen.
+  at(`${C}online-card.ts`, 'control:button#oc-ranked', 'online card', ['lookup-pending'], ['online-card-lookup']),
+  at(`${C}online-card.ts`, 'state:RankedStart.hidden', 'ranked start rule', ['accounts-off'], ['online-card-accounts-off']),
+  at(`${C}online-card.ts`, 'state:RankedStart.wait', 'ranked start rule', ['lookup-pending'], ['online-card-lookup']),
+  at(`${C}online-card.ts`, 'state:RankedStart.sign-in', 'ranked start rule', ['signed-out'], ['online-card-signed-out']),
+  at(`${C}online-card.ts`, 'state:RankedStart.blocked', 'ranked start rule', ['unreachable', 'offline'], ['online-card-unreachable', 'online-card-offline']),
+  ...(['offline', 'unreachable'] as const).map(reach => at('src/config/online-view.ts', `state:OnlineReach.${reach}`, 'online card reach', [reach], [`online-card-${reach}`])),
+  at(`${U}match-setup.ts`, 'screen:m-step2', 'setup screen', ['bot', 'bots', 'local-two', 'tournament-match', 'custom-rules', 'vs-name-line', 'vs-detail-line', 'vs-two-names'], ['setup-bot', 'setup-bots', 'setup-local-two', 'setup-tournament-match', 'setup-custom-rules', 'setup-vs-bot-names', 'setup-vs-two-names']),
+  ...[1, 2].flatMap(i => [
+    at(`${U}match-setup.ts`, `control:button#pf-edit${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
+    at(`${U}match-setup.ts`, `control:button#pf-detach${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
+    at(`${U}match-setup.ts`, `control:input#n-name${i}`, 'name field', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),
+    at(`${U}match-setup.ts`, `control:button#n-rnd${i}`, 'random-name button', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),
+  ]),
+  at(`${U}match-setup.ts`, 'control:button#m-play', 'primary play button', ['regular-rules', 'input-free', 'play-disabled', 'paused-resume'], ['setup-bot', 'setup-local-two', 'setup-local-two-conflict', 'setup-paused']),
+  at(`${C}input-selection.ts`, 'control:create:button@deviceSelectionChips', 'device chips', ['default'], ['onboarding']),
+  at(`${C}input-selection.ts`, 'control:create:button@inputSelectionChips', 'device chips', ['regular-rules', 'local-two'], ['setup-bot', 'setup-local-two']),
+  at(`${C}slot.ts`, 'control:create:input@renderSlot', 'slot name field', ['slots'], ['setup-local-two']),
+  at(`${U}tournament-setup.ts`, 'screen:m-tour', 'tournament setup screen', ['default', 'populated', 'long-names', 'setup-flow'], ['tournament-setup']),
+  at(`${U}tournament-setup.ts`, 'control:button#t-start', 'primary play button', ['default', 'populated'], ['tournament-setup']),
+  at(`${U}tournament-setup.ts`, 'control:button#t-rules-edit', 'opens the Custom rules popup', ['open', 'changed'], ['tournament-rules-popup']),
+  at(`${U}tournament-setup.ts`, 'control:create:button@renderTourSetup', 'player row button', ['populated'], ['tournament-setup']),
+  at(`${U}onboarding.ts`, 'screen:m-onboard', 'onboarding screen', ['start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-new', 'new-profile choice', ['start'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-login', 'login choice', ['start'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:input#ob-email', 'login email field', ['login'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-login-send', 'send-link button', ['login'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-login-back', 'login back button', ['login', 'mail-sent'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:input#ob-name', 'name field', ['default', 'editing-draft'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-rnd', 'random-name button', ['editing-draft'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:select#ob-country', 'country select', ['default'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:select#ob-start-lang', 'start language select', ['start'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:select#ob-lang', 'language select', ['default'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-back', 'profile back button', ['default'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-go', 'primary button', ['default'], ['onboarding']),
+  at('src/ui/screens/defs.ts', 'screen:m-credits', 'credits screen', ['default'], ['credits']),
+  at(`${C}link-icon.ts`, 'ui-module', 'link icon module', ['default'], ['credits']),
+  at(`${C}link-icon.ts`, 'control:a.link-icon', 'credits link icon', ['default'], ['credits']),
+  at(`${U}not-found.ts`, 'screen:m-notfound', '404 screen', ['default'], ['not-found']),
+  at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge', 'news-loading', 'news-account-count'], ['home-news', 'home-news-loading', 'home-news-account']),
+  at(`${U}news.ts`, 'screen:m-news', 'news screen', ['default', 'newest-post', 'long-post', 'short-post'], ['news', 'news-newest', 'news-long', 'news-short']),
+  at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['prev-disabled', 'default'], ['news', 'news-steps']),
+  at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled', 'default'], ['news', 'news-newest', 'news-steps']),
+  ...NEWS.map(({ id }) => id === NEWEST_NEWS_ID
+    ? at('src/data/news.ts', `registry:NEWS.${id}`, 'news entry', ['newest-post'], ['news-newest'])
+    : at('src/data/news.ts', `registry:NEWS.${id}`, 'news entry', ['oldest-post'], ['news'])),
+  at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
+  // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
+  at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
+  at('src/ui/screens/defs.ts', 'ui-module', 'router entries of the screens fetched when first opened (#1878)', ['default'], ['credits']),
+  at(`${C}scroll-fade.ts`, 'ui-module', 'scroll fade', ['fade-top', 'fade-mid', 'fade-end'], ['panel-fade']),
+  at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-locale-review']),
+  at(`${C}custom-rule-controls.ts`, 'control:button#reset-', 'reset rules button', ['reset-disabled', 'reset-enabled', 'reset-locked'], ['setup-custom-rules']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'achievement claim badge', ['claims-open', 'claims-none'], ['home-ach-claims', 'home-ach-claims-none']),
+  at('src/ui/context.ts', 'state:SessionQuery.menuMode.start', 'menu mode', ['account-nudge-shown', 'regular-rules'], ['home-account-signed-out', 'setup-bot']),
+  at('src/ui/context.ts', 'state:SessionQuery.menuMode.pause', 'menu mode', ['paused-resume'], ['setup-paused']),
+];

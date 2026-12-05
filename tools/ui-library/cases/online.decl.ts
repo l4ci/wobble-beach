@@ -1,4 +1,6 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
+import { C, U, at, same } from '../obligations.ts';
+import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 16;
@@ -29,3 +31,51 @@ export const caseDecls = [
   kase('online-end-reasons', 'over', 'desync', 'disconnected', 'abandoned', 'left', 'scoreless', 'simultaneous', 'forfeit', 'afk')
 ];
 export const decl = caseDeclaration(caseDecls);
+
+const L = `${U}online-lobby.ts`;
+const S = `${U}online-status.ts`;
+const P = `${U}online-pause.ts`;
+const Q = `${U}online-quick-bar.ts`;
+const E = `${U}online-end.ts`;
+const OV = 'src/config/online-view.ts';
+/** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
+export const obligations: readonly Obligation[] = [
+  at(`${U}online-status.ts`, 'ui-module', 'online status module', ['idle', 'event-search', 'event-no-opponent', 'event-found'], ['online-status-phases', 'online-event-status']),
+  at(`${U}online-quick-bar.ts`, 'ui-module', 'background search module', ['searching', 'found', 'event-background', 'event-accept'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card', 'online-event-bar']),
+  at(`${U}online-end.ts`, 'ui-module', 'online end module', ['rematch-available', 'event-rematch', 'event-new-week'], ['online-end', 'online-event-end', 'online-event-end-expired']),
+  ...([['online-lobby', 'online-lobby', 'default'], ['online-pause', 'online-pause-remote', 'menu']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
+  ...([['rating-change', 'rating-change', 'gain'], ['rule-pills', 'rule-pills', 'turbo']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  at(L, 'screen:m-online', 'online lobby', ['default', 'custom-rules'], ['online-lobby']),
+  at(L, 'control:button.chip', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
+  at(L, 'control:button.chip@2', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
+  at(L, 'control:button#ol-create', 'primary button', ['default', 'custom-rules'], ['online-lobby']),
+  at(L, 'control:input#ol-code', 'code field', ['join-disabled', 'join-ready'], ['online-lobby']),
+  at(L, 'control:button#ol-join', 'primary button', ['join-disabled', 'join-ready'], ['online-lobby']),
+  at(S, 'screen:m-online-status', 'online status', ['idle', 'ranked-search', 'room-code', 'waiting', 'connecting', 'found', 'failed'], ['online-status-phases']),
+  at(S, 'control:button#os-start', 'primary button', ['found-host', 'found-guest'], ['online-status-views']),
+  at(S, 'control:button#os-share', 'primary button', ['quick-alternatives', 'host-waiting'], ['online-status-views']),
+  at(S, 'control:button#os-standard', 'Standard quick match', ['event-search', 'event-no-opponent', 'event-found'], ['online-event-status']),
+  at(S, 'control:button#os-bot', 'button', ['quick-alternatives'], ['online-status-views']),
+  at(S, 'control:button#os-reload', 'primary button', ['version'], ['online-status-failures']),
+  at(S, 'control:button#os-quick-instead', 'Quick instead', ['ranked-waiting-30'], ['online-status-ranked']),
+  at(S, 'control:button#os-signin', 'primary button', ['signin'], ['online-status-failures']),
+  at(S, 'control:button#os-retry', 'primary button', ['unreachable'], ['online-status-failures']),
+  at(P, 'control:button#op-end', 'overlay button', ['can-end'], ['online-pause-remote']),
+  at(Q, 'control:button#oq-play', 'overlay button', ['found'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card']),
+  at(Q, 'control:button#oq-cancel', 'overlay button', ['searching', 'found'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card']),
+  at(E, 'control:button#oe-rematch', 'overlay button', ['rematch-available', 'rematch-requested', 'connection-lost', 'ranked-no-rematch'], ['online-end']),
+  at(E, 'control:button#oe-rematch', 'overlay button', ['ranked-again'], ['online-end-ranked']),
+  at(E, 'control:button#oe-newroom', 'overlay button', ['connection-lost'], ['online-end']),
+  at(E, 'control:button#oe-leave', 'overlay button', ['rematch-available'], ['online-end']),
+  at(E, 'state:OnlineEndResult.win', 'ribbon: win', ['rematch-available', 'ranked-rated', 'departure-win', 'scored-win'], ['online-end', 'online-end-departure', 'online-end-afk']),
+  at(E, 'state:OnlineEndResult.loss', 'ribbon: loss', ['match-lost', 'departure-loss', 'scored-loss'], ['online-end', 'online-end-departure', 'online-end-afk']),
+  at(E, 'state:OnlineEndResult.void', 'ribbon: no result', ['aborted', 'unscored-untouched'], ['online-end', 'online-end-afk']),
+  ...same(S, 'StatusModel.kind', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'status kind', 'online-status-phases'),
+  ...same(OV, 'OnlineConnPhase', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'connection phase', 'online-status-phases'),
+  ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin', 'unreachable'], 'connection failure', 'online-status-failures'),
+  ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
+  ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
+  ...same(OV, 'OnlineEndReason', ['forfeit', 'scoreless', 'simultaneous', 'over', 'afk', 'desync', 'abandoned', 'disconnected', 'left'], 'session end reason', 'online-end-reasons'),
+  at(`${U}online-status.ts`, 'control:input#os-url-box', 'readonly field', ['host-waiting'], ['online-status-views']),
+  at(`${U}online-status.ts`, 'control:button#os-copy', 'button', ['host-waiting'], ['online-status-views']),
+];

@@ -1,5 +1,6 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
-import { PATTERN_IDS } from '../obligations.ts';
+import { PATTERN_IDS, C, at, members } from '../obligations.ts';
+import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 19;
@@ -23,3 +24,18 @@ export const caseDecls = [
   kase('canvas-present-ball', ...['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`)))
 ];
 export const decl = caseDeclaration(caseDecls);
+
+const DAYS = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
+const SKY = 'src/config/sky.ts';
+const SEASONS = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
+const FACES = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
+/** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
+export const obligations: readonly Obligation[] = [
+  at(`${C}match-status.ts`, 'ui-module', 'component module', ['accessibility-description'], ['canvas-hud']),
+  at('src/data/colors.ts', 'state:Palette.material.gold', 'body material', ['Gold', 'Gold-purist'], ['canvas-gold']),
+  at('src/data/colors.ts', 'state:Palette.material.snow', 'body material', ['snowman', 'snowman-purist'], ['canvas-winter']),
+  ...members('src/data/colors.ts', ['registry:PATTERN_IDS.*'], PATTERN_IDS, 'body pattern', 'canvas-patterns'),
+  ...DAYS.flatMap(d => [at(SKY, `state:Daytime.${d}`, 'daytime backdrop', [d], ['canvas-daytimes']), at(SKY, `registry:DAYTIMES.${d}`, 'daytime backdrop', [d], ['canvas-daytimes'])]),
+  ...SEASONS.flatMap(id => [at(SKY, `state:SeasonId.${id}`, 'season decoration', [id], ['canvas-seasons']), at(SKY, `registry:SEASON_IDS.${id}`, 'season decoration', [id], ['canvas-seasons'])]),
+  ...FACES.map(kind => at('src/storage/replay-codec.ts', `state:ReplayFace.kind.${kind}`, 'face expression', [kind], ['canvas-faces'])),
+];
