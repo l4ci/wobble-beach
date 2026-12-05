@@ -32,6 +32,7 @@ export const esQuests = {
   'quests.help.crossed': 'No cuenta en:',
   'quests.help.customName': 'Reglas propias',
   'quests.help.customMin': 'Con Reglas propias, el partido cuenta a partir de 15 puntos por set.',
+  'quests.help.customMild': "Con Reglas propias solo cuentan estos cambios: Sets, 15+ puntos, Turbo, red alta, Remontada, Rally veloz, Salto lunar.",
   'quests.help.customReq': 'Solo cuenta con Reglas propias: {modifier}, al menos 15 puntos por set.',
   'quests.help.D01': 'Termina un partido sin abandonarlo.',
   'quests.help.points': 'Consigue {n} puntos. Solo cuentan los partidos terminados sin abandonarlos.',

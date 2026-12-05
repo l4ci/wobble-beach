@@ -19,8 +19,8 @@ function instance(id: QuestInstance['typeId']): QuestInstance {
 }
 
 /** A finished match through the real progress rules; Custom rules are set the way a player would set them. */
-function counts(q: QuestInstance, mode: GameMode, custom: 'off' | 'low' | 'ok'): boolean {
-  const rules = { ...CUSTOM_DEFAULT, on: custom !== 'off', points: custom === 'low' ? 10 : 15 };
+function counts(q: QuestInstance, mode: GameMode, custom: 'off' | 'low' | 'ok' | 'blocked'): boolean {
+  const rules = { ...CUSTOM_DEFAULT, on: custom !== 'off', sets: 3, points: custom === 'low' ? 10 : 15, gravity: custom === 'blocked' ? 1.4 : 1 };
   if (q.params.rule) rules[q.params.rule] = q.params.value!;
   const match: QuestMatchCapture = {
     matchId: 'm', profileId: 'p', side: 1, sequence: 1, instanceIds: [],
@@ -30,13 +30,14 @@ function counts(q: QuestInstance, mode: GameMode, custom: 'off' | 'low' | 'ok'):
   return questIncrement(q, match, result) !== 0;
 }
 
-const STANDARD = { crossed: ['bots'], custom: 'crossed' } as const;
+const STANDARD = { crossed: ['bots'], custom: 'mild' } as const;   // #1946: mild Custom rules count
+const TURBO = { crossed: ['bots'], custom: 'crossed' } as const;   // Custom rules switch Turbo off
 const GUARDED = { crossed: ['bots'], custom: 'min-points' } as const;
 const BOT = { crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' } as const;
 const CUSTOM = { crossed: ['bots'], custom: 'required' } as const;   // #1667: a Custom tournament counts as a Custom 2 Players match
 /** Written out per quest on purpose: the expectation must not be computed the way quest-modes.ts computes it. */
 const EXPECTED: Record<string, { crossed: readonly string[]; custom: string }> = {
-  D01: STANDARD, D02: STANDARD, D03: STANDARD, D04: BOT, D05: GUARDED, D06: GUARDED, D07: GUARDED, D08: STANDARD,
+  D01: STANDARD, D02: STANDARD, D03: STANDARD, D04: BOT, D05: GUARDED, D06: GUARDED, D07: GUARDED, D08: TURBO,
   D09: STANDARD, D10: STANDARD, D11: STANDARD, D12: STANDARD,
   D13: CUSTOM, D14: CUSTOM, D15: CUSTOM, D16: CUSTOM, D17: CUSTOM, D18: CUSTOM,
   W02: GUARDED, W03: BOT, W04: BOT, W05: STANDARD, W06: STANDARD, W07: STANDARD, W08: STANDARD,
@@ -58,11 +59,11 @@ describe('quest help rules follow the progress rules', () => {
   it('describes its Custom rules behaviour as the progress rules apply it', () => {
     for (const def of QUEST_CATALOGUE.filter(d => d.id !== 'W01' && d.id !== 'W15')) {
       const q = instance(def.id);
-      const any = (custom: 'off' | 'low' | 'ok') => (['bot', '2p', 'online'] as const).some(mode => counts(q, mode, custom));
+      const any = (custom: 'off' | 'low' | 'ok' | 'blocked') => (['bot', '2p', 'online'] as const).some(mode => counts(q, mode, custom));
       const kind = questModeRules(q).custom;
-      // Each kind is a claim about real matches, checked through questIncrement.
-      expect(kind === 'crossed' ? [any('off'), any('ok')] : kind === 'min-points' ? [any('off'), any('low'), any('ok')] : [any('off'), any('ok')])
-        .toEqual(kind === 'crossed' ? [true, false] : kind === 'min-points' ? [true, false, true] : [false, true]);
+      // Each kind is a claim about real matches, checked through questIncrement: [off, low, ok, blocked].
+      const claim = { crossed: [true, false, false, false], 'min-points': [true, false, true, true], mild: [true, false, true, false], required: [false, false, true, true], none: [] }[kind];
+      expect(kind === 'none' ? [] : [any('off'), any('low'), any('ok'), any('blocked')]).toEqual(claim);
     }
   });
 
@@ -79,10 +80,10 @@ describe('quest help rules follow the progress rules', () => {
   });
 
   it('pins the known rule differences', () => {
-    // Bot quests count with Custom rules from 15 points, D04 checks the bot level, D08 needs Turbo, D12 needs Best-of-3.
+    // Bot quests count with Custom rules from 15 points, D04 checks the bot level, D08 needs Turbo, D12 needs Best-of-3 (#1946: also through Custom sets).
     expect(questModeRules(instance('D04'))).toEqual({ crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' });
     expect(questModeRules(instance('D08'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
-    expect(questModeRules(instance('D12'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
+    expect(questModeRules(instance('D12'))).toEqual({ crossed: ['bots'], custom: 'mild' });
     expect(questModeRules(instance('W09'))).toEqual({ crossed: ['bots'], custom: 'required' });
     expect(Object.keys(EXPECTED)).toHaveLength(QUEST_CATALOGUE.length - 2);
   });

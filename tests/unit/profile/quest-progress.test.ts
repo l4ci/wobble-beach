@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { QUEST_CATALOGUE, QUEST_MODIFIERS } from '../../../src/profile/quest-catalogue';
 import { questEligible, questIncrement } from '../../../src/profile/quest-progress';
-import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { CUSTOM_CHOICES, CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
+import { careerRuleInputs } from '../../../src/profile/career';
 import type { QuestInstance, QuestMatchCapture, QuestMatchResult } from '../../../src/config/quests';
 const capture: QuestMatchCapture = {
   matchId: 'm', profileId: 'p', side: 1, sequence: 1, instanceIds: [], rules: {
@@ -41,8 +43,11 @@ describe('per-row counting contract', () => {
       const rule = q.params.rule!;
       expect(questIncrement(q, { ...m, rules: { ...m.rules, custom: { ...m.rules.custom, [rule]: 999 } } }, result)).toBe(0);
     }
-    if (def.restriction === 'standard')
-      expect(questIncrement(q, { ...m, rules: { ...m.rules, custom: { ...m.rules.custom, on: true } } }, result)).toBe(0);
+    if (def.restriction === 'standard') {
+      // #1946: mild Custom rules count (except for Turbo, which Custom rules switch off); a blocked rule never does.
+      expect(questIncrement(q, { ...m, rules: { ...m.rules, custom: { ...m.rules.custom, on: true, sets: 3 } } }, result) !== 0).toBe(def.id !== 'D08');
+      expect(questIncrement(q, { ...m, rules: { ...m.rules, custom: { ...m.rules.custom, on: true, gravity: 1.4 } } }, result)).toBe(0);
+    }
   });
   it('counts all sets and the captured side', () => {
     const q: QuestInstance = {
@@ -57,10 +62,11 @@ describe('questEligible', () => {
   const q = (typeId: QuestInstance['typeId'], params: QuestInstance['params'] = {}): QuestInstance => ({ id: 'q', typeId, slot: 'A', target: 5, gold: 5, progress: 0, distinct: [], params });
   const inMode = (mode: QuestMatchCapture['rules']['mode'], custom: Partial<typeof CUSTOM_DEFAULT> = {}): QuestMatchCapture => ({ ...capture, rules: { ...capture.rules, mode, custom: { ...CUSTOM_DEFAULT, ...custom } } });
 
-  it('a standard quest counts in every mode but Bot vs Bot, and not with Custom rules on', () => {
+  it('a standard quest counts in every mode but Bot vs Bot, and with Custom rules only when they are mild', () => {
     for (const mode of ['bot', '2p', 'tournament', 'online'] as const) expect(questEligible(q('D01'), inMode(mode))).toBe(true);
     expect(questEligible(q('D01'), inMode('bots'))).toBe(false);
-    expect(questEligible(q('D01'), inMode('2p', { on: true, points: 21 }))).toBe(false);
+    expect(questEligible(q('D01'), inMode('2p', { on: true, points: 21 }))).toBe(true);
+    expect(questEligible(q('D01'), inMode('2p', { on: true, points: 21, gravity: 1.4 }))).toBe(false);
   });
 
   it('a bot quest counts only against a bot, from 15 points with Custom rules, and D04 checks the level', () => {
@@ -103,5 +109,43 @@ describe('a Custom tournament match counts as a Custom local match (#1667)', () 
       const q: QuestInstance = { id: 'q', typeId: def.id, slot: def.slot, target: 99, gold: def.gold, progress: 0, distinct: [], params };
       expect(questEligible(q, at('tournament')), def.id).toBe(questEligible(q, at('2p')));
     }
+  });
+});
+
+describe('mild Custom rules count for standard quests (#1946)', () => {
+  const q = (typeId: QuestInstance['typeId']): QuestInstance => ({ id: 'q', typeId, slot: 'A', target: 5, gold: 5, progress: 0, distinct: [], params: {} });
+  const custom = (rules: Partial<typeof CUSTOM_DEFAULT>, mode: QuestMatchCapture['rules']['mode'] = '2p'): QuestMatchCapture =>
+    ({ ...capture, rules: { mode, turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, ...rules } } });
+  /** The list the maintainer approved on #1946: every other value of every other rule blocks. */
+  const ALLOWED: Partial<Record<keyof typeof CUSTOM_DEFAULT, readonly unknown[]>> = {
+    sets: [1, 3, 5], points: [15, 21, 25], speed: [1.25], net: [1.3], catchup: [true], speedup: [true], jump: [1.25],
+  };
+
+  it('every Custom choice counts exactly when it is on the approved list, in every mode where D01 counts', () => {
+    for (const [rule, values] of Object.entries(CUSTOM_CHOICES) as [keyof typeof CUSTOM_DEFAULT, readonly unknown[]][]) {
+      for (const value of values) {
+        const allowed = value === CUSTOM_DEFAULT[rule] || (ALLOWED[rule] ?? []).includes(value);
+        for (const mode of ['bot', '2p', 'tournament', 'online'] as const)
+          expect(questEligible(q('D01'), custom({ [rule]: value }, mode)), `${rule}=${String(value)} in ${mode}`).toBe(allowed);
+      }
+    }
+  });
+
+  it('D12 counts best of 3 through the Custom sets rule, and reads the sets the match plays', () => {
+    expect(questEligible(q('D12'), custom({ sets: 3 }))).toBe(true);
+    expect(questEligible(q('D12'), custom({ sets: 3, catchup: true }))).toBe(true);
+    expect(questEligible(q('D12'), custom({ sets: 3, gravity: 1.4 }))).toBe(false);
+    expect(questEligible(q('D12'), custom({ sets: 5 }))).toBe(false);
+    expect(questEligible(q('D12'), { ...custom({ sets: 1 }), rules: { ...custom({ sets: 1 }).rules, setsMode: 3 } })).toBe(false);
+    expect(questEligible(q('D12'), { ...capture, rules: { ...capture.rules, setsMode: 3 } })).toBe(true);
+  });
+
+  it('D08 still needs Turbo, which Custom rules switch off', () => {
+    expect(questEligible(q('D08'), { ...custom({}), rules: { ...custom({}).rules, turbo: true } })).toBe(false);
+  });
+
+  it.each(CAREER_OPPONENTS.filter(o => o.boss))('career boss $id counts for the standard quests and the best-of-3 quest', o => {
+    const match: QuestMatchCapture = { ...capture, rules: careerRuleInputs(o) };
+    for (const id of ['D01', 'D02', 'D09', 'D10', 'D12', 'W05'] as const) expect(questEligible(q(id), match), id).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 
-for (const kind of ['standard', 'bot', 'custom', 'completed']) {
+for (const kind of ['standard', 'turbo', 'bot', 'custom', 'completed']) {
   test(`quest help ${kind}: closed and open states verify with verification on`, async ({ page }) => {
     await page.goto(`/tools/ui-library/index.html?case=quests-help-${kind}`);
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
@@ -42,6 +42,17 @@ test('quest help draws 20px crossed icons for the modes where the quest does not
   expect(Math.round(box!.width)).toBe(20);
   await expect(frame.locator('[data-quest-row] .helppanel .hp-list li')).toHaveText(['2 Spieler', 'Turnier', 'Online', 'Bot vs Bot']);
   await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('15 Punkten pro Satz');
+});
+
+test('a standard quest names the mild Custom rules it accepts; the Turbo quest crosses Custom rules (#1946)', async ({ page }) => {
+  for (const [id, custom] of [['quests-help-standard', 0], ['quests-help-turbo', 1]] as const) {
+    await openQuest(page, id, '&verify=off');
+    const frame = page.frameLocator('iframe[aria-label$="· closed"]');
+    await frame.locator('[data-quest-row] .helpbtn').click();
+    await expect(frame.locator('[data-quest-row] .helppanel .hp-list li[data-mode="custom"]')).toHaveCount(custom);
+    await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toHaveCount(1 - custom);
+    if (!custom) await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('Mondsprung');
+  }
 });
 
 test('quest entry is reachable in the phone home composition', async ({ page }) => {
