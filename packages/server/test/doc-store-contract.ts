@@ -156,6 +156,14 @@ export function docStoreContract(name: string, make: () => Promise<DocStore>): v
         expect((await store.upsert(dev, [doc(2, 500)], q)).accepted).toEqual(['stats:k2']);
       });
 
+      it('checks the quota at each step: a later shrink in the same push does not cover an earlier growth', async () => {
+        const q = { maxDocs: 100, maxBytes: 600 };
+        await store.upsert(dev, [doc(1, 500)], q);
+        await expect(store.upsert(dev, [doc(2, 300), tomb(1)], q)).rejects.toBeInstanceOf(QuotaError);
+        expect((await store.since(dev, 0, 10)).docs).toEqual([doc(1, 500)]);
+        expect((await store.upsert(dev, [tomb(1), doc(2, 300)], q)).accepted).toEqual(['stats:k1', 'stats:k2']);
+      });
+
       it('a rejected (older) push costs nothing', async () => {
         const q = { maxDocs: 1, maxBytes: 1e6 };
         await store.upsert(dev, [{ ...doc(1), updatedAt: 9 }], q);
