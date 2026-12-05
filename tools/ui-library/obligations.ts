@@ -1,64 +1,47 @@
-import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups.ts';
+import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups';
 export { ICON_GLYPH_GROUPS };
-import { COSMETICS, recordItemIds, type CosmeticRecord } from '../../src/data/cosmetic-records.ts';
-import { MILESTONE_ITEMS } from '../../src/data/level-rewards.ts';
+import { COSMETICS, type CosmeticRecord } from '../../src/data/cosmetic-records';
+import { BALL_IDS } from '../../src/config/balls';
+import { ACH } from '../../src/data/achievements';
+import { COLOR_NAMES, FREE_COLORS, HAIR_TINTS as HAIR_TINT_TABLE, PATTERN_IDS } from '../../src/data/colors';
+import { COUNTRY_CODES } from '../../src/data/countries';
+import { ITEMS as ITEM_DEFS, ITEM_SLOT_ORDER } from '../../src/data/items';
+import { INPUT_ORDER } from '../../src/profile/input-selection';
+import { STAT_ICON_IDS } from '../../src/config/icon-ids';
+import { QUEST_ICONS } from '../../src/render/icons/quest-registry';
+import { STAT_GROUP_ICON, STAT_IDS } from '../../src/ui/components/stat-icons';
 import type { Obligation } from './types';
+export { QUEST_HELP_KINDS } from './quest-contract';
 
 /**
- * Lists of the live registries the catalog enumerates (colours, balls, items, item slots, countries, achievements,
- * input devices). Node scripts cannot import most of src/ (extensionless specifiers), so the other lists are committed
- * snapshots, and tests/unit/ui-library/t3-contract.test.ts compares every list with the live registry.
- * Cosmetics, icon groups and news posts come from Node-compatible production leaves instead of a snapshot: colours, balls
- * and items in catalogue order from their records (`src/data/cosmetic-records.ts`, #1431), posts from `src/data/news.ts`
- * (#1675, imported by `cases/screens.decl.ts`).
+ * The live registries the catalog enumerates, read from src/ (#1986): the vitest suites and the browser load src/
+ * directly, and `pnpm check:ui-library` loads this file through Vite's SSR loader. No list here is a hand-kept copy.
  */
 export const recordsOf = <K extends CosmeticRecord['kind']>(...kinds: K[]): Extract<CosmeticRecord, { kind: K }>[] =>
   COSMETICS.filter((r): r is Extract<CosmeticRecord, { kind: K }> => (kinds as string[]).includes(r.kind));
-export const COLORS: readonly string[] = recordsOf('color').map(r => r.id.slice('color:'.length));
-export const BALLS: readonly string[] = recordsOf('ball').map(r => r.id);
-export const HAIR_TINTS: readonly string[] = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
-export const ITEMS: readonly string[] = [...recordsOf('part', 'variant').flatMap(recordItemIds), ...Object.values(MILESTONE_ITEMS)];
-export const SLOTS: readonly string[] = ['headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
-export const COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
-export const ACHIEVEMENTS: readonly string[] = ['games', 'wins', 'points', 'touches', 'smashes', 'smashgame', 'rally', 'streak', 'bothard', 'shutouts', 'comebacks', 'turbo', 'bo3', 'clean', 'tours', 'reactions', 'replays', 'onlinewins', 'goldearned', 'wardrobe', 'sets', 'invites', 'rematch', 'houserules', 'newsreader', 'sun', 'logoball', 'turtle', 'fish', 'post', 'deadball', 'owl', 'zero', 'credits', 'polyglot', 'time', 'screensaver'];
-/** Colours owned from the start (FREE_COLORS); every other colour is a locked, priced colour swatch. */
-/** Body patterns (#1273), as `PATTERN_IDS` in data/colors.ts: one `canvas-patterns` state each. */
-export const PATTERN_IDS: readonly string[] = [
-  'sunset',
-  'camouflage',
-  'zebra',
-  'leopard',
-  'pastelrainbow',
-  'giraffe',
-  'cow',
-  'tiger',
-  'dalmatian',
-  'frog',
-  'confetti',
-  'heart',
-  'clover',
-  'easteregg',
-  'skeleton',
-  'zombie',
-  'gingerbread',
-  'frostedice',
-];
-export const FREE_COLOR_NAMES: readonly string[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
-export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];
+export const COLORS: readonly string[] = COLOR_NAMES;
+export const BALLS: readonly string[] = BALL_IDS;
+export const HAIR_TINTS: readonly string[] = Object.keys(HAIR_TINT_TABLE);
+export const ITEMS: readonly string[] = ITEM_DEFS.map(item => item.id);
+export const SLOTS: readonly string[] = ITEM_SLOT_ORDER;
+export const COUNTRIES: readonly string[] = COUNTRY_CODES;
+export const ACHIEVEMENTS: readonly string[] = ACH.map(a => a.id);
+/** Body patterns (#1273): one `canvas-patterns` state each. */
+export { PATTERN_IDS };
+/** Colours owned from the start; every other colour is a locked, priced colour swatch. */
+export const FREE_COLOR_NAMES: readonly string[] = FREE_COLORS;
+export const DEVICES: readonly string[] = INPUT_ORDER;
 
-
-/** Mirrors QUEST_ICONS in src/ui/components/quest-icons.ts; the case `quests-icons` declares one state per name. */
-export const QUEST_ICON_NAMES = ['matches', 'points', 'touches', 'wins', 'sets', 'smashes', 'dates', 'colors', 'levels', 'fallback'] as const;
-export const STAT_ICON_NAMES = ['net', 'ball', 'shield', 'glass', 'games', 'wins', 'losses', 'rate', 'streak', 'points', 'touches', 'smash', 'fault', 'rally', 'bot', 'bracket', 'clock', 'coin'] as const;
-export const STAT_NAMES = ['games', 'wins', 'losses', 'streak', 'winRate', 'points', 'touches', 'smashes', 'faults', 'rally', 'botWins', 'tournaments', 'time', 'gold'] as const;
-export const STAT_GROUP_NAMES = ['match', 'play', 'foe', 'time'] as const;
+/** The case `quests-icons` declares one state per quest icon name. */
+export const QUEST_ICON_NAMES = Object.keys(QUEST_ICONS) as (keyof typeof QUEST_ICONS)[];
+export const STAT_ICON_NAMES = STAT_ICON_IDS.map(id => id.slice('stat:'.length));
+export const STAT_NAMES = STAT_IDS;
+export const STAT_GROUP_NAMES = Object.keys(STAT_GROUP_ICON) as (keyof typeof STAT_GROUP_ICON)[];
 export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
 export const ICON_SHEET_STATES = ['night-panel', 'night-text', 'night-chip', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 /** Path prefixes and shared component files the group obligation lists name their sources with. */
 export const U = 'src/ui/screens/', C = 'src/ui/components/';
 export const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
-/** Mirrors QUEST_HELP_KINDS in quest-contract.ts (Node scripts cannot import it); the case ids are `quests-help-<kind>`. */
-export const QUEST_HELP_KINDS = ['standard', 'bot', 'custom', 'completed', 'event'] as const;
 export const BINDING_STATES = ['default', 'arrows', 'pad-connected', 'pad-disconnected', 'pad-nonstandard', 'capture-key', 'capture-pad', 'conflict', 'conflict-multi', 'reserved', 'reset-confirm', 'not-saved', 'keyboard-focus', 'pad-focus'] as const;
 /** One reviewed occurrence: candidate id (relative to its file) -> family -> required states -> cases that show them. */
 export const at = (file: string, id: string, family: string, states: readonly string[], cases: readonly string[]): Obligation =>
