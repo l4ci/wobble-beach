@@ -1,4 +1,5 @@
 import { bool, int, lit, nullable, obj, str, type Check } from './check';
+import { PLAYER_NAME_MAX } from './player-name';
 
 /** Country codes of the public board, equal to the client's `COUNTRY_CODES` (same order; `XX` = no flag). A unit test guards the parity. */
 export const BOARD_COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
@@ -13,7 +14,7 @@ export const BOARD_CONTINENT: Readonly<Record<string, BoardContinent | null>> = 
   XX: null,
 };
 /** Longest board name in UTF-16 code units, after trim and NFC. */
-export const BOARD_NAME_MAX = 18;
+export const BOARD_NAME_MAX = PLAYER_NAME_MAX;
 
 /** Control, line/paragraph separator and format characters are refused (bidi overrides and isolates, LRM/RLM, zero-width space and non-joiner, BOM), except ZWJ and the emoji tag characters, which emoji sequences need. */
 const REFUSED = /[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]/u;

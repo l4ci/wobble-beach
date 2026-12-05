@@ -3,6 +3,7 @@ import { isEventPlaylist, isWeeklyEventDescriptor, type EventPlaylist, type Week
 import { isIceReply, type IceServerEntry } from './ice';
 import { isMatchTicket, type MatchTicket } from './match';
 import { isObj, lit, opt, str, tagged, variant, type Check } from './check';
+import { playerName } from './player-name';
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
 
@@ -15,8 +16,6 @@ export const SIGNAL_IDLE_MS = 5 * 60_000;
 /** First start for a pair admitted before reset: 15s acceptance + 15s handshake + 15s scheduling margin. */
 export const EVENT_ADMISSION_GRACE_MS = 45_000;
 
-/** Longest host name a `create` may carry; the same limit as a profile name in the handshake. */
-export const SIGNAL_NAME_MAX = 18;
 export type SignalLang = 'de' | 'en';
 export type SignalRole = 'host' | 'guest';
 export const SIGNAL_ERROR_CODES = ['not-found', 'full', 'too-large', 'bad-request', 'queue-full', 'expired', 'event-expired', 'event-unavailable', 'ranked-pass', 'ranked-failed'] as const;
@@ -98,15 +97,6 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),
 });
 
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g;
-
-/** The name in a `create`: trimmed, control characters stripped, 1 to `SIGNAL_NAME_MAX` characters; undefined otherwise. */
-function cleanName(v: unknown): string | undefined {
-  if (typeof v !== 'string') return undefined;
-  const name = v.replace(CONTROL_CHARS, '').trim();
-  return name.length >= 1 && name.length <= SIGNAL_NAME_MAX ? name : undefined;
-}
 
 function cleanPlaylist(value: unknown): EventPlaylist | null {
   return isEventPlaylist(value) ? {
@@ -132,7 +122,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case 'create': {
       const playlist = v.playlist === undefined ? undefined : cleanPlaylist(v.playlist);
       if (playlist === null) return null;
-      const name = cleanName(v.name);
+      const name = playerName(v.name) ?? undefined;
       const lang = v.lang === 'de' || v.lang === 'en' ? v.lang : undefined;
       return { t: 'create', ...turnUser, ...(playlist ? { playlist } : {}), ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
     }

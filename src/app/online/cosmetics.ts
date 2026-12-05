@@ -1,3 +1,4 @@
+import { clipPlayerName } from '@wobble/shared/protocol';
 import { equippedBall } from '../../data/balls';
 import { COLOR_NAMES } from '../../data/colors';
 import { countryCode } from '../../data/countries';
@@ -39,7 +40,7 @@ export function createCosmetics(ports: CosmeticsPorts): OnlineCosmetics {
   return {
     own() {
       const p = S.profile;
-      const name = (p?.name ?? S.playerNames[0]).slice(0, 18) || t('menu.player');
+      const name = clipPlayerName(p?.name ?? S.playerNames[0]) || t('menu.player');
       const choice = p?.color ?? S.playerColor;
       const color = choice === 'random' ? COLOR_NAMES[Math.floor(rng.next() * COLOR_NAMES.length)] : choice;
       const skin = p?.skin ?? defaultSkinRef();

@@ -25,6 +25,7 @@ import { mountAccountTab, type AccountPorts } from './account';
 import { mountReferralTab, referralDate } from './referral';
 import type { ReferralUi } from '../contracts/referral';
 import { applyI18n } from '../i18n-dom';
+import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
 import { t } from '../../i18n';
 
 /** `BoardUi.choose` rejected because the chosen profile's country is locked (#1699). */
@@ -35,7 +36,7 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
       <div id="pf-tabs"></div>
       <div class="sect" data-sec="settings" id="pf-pane-settings">
         <div class="row" id="pf-switchrow"><span class="rl" data-i18n="screens.profile.profiles"></span><span class="chips" id="pf-switch"></span></div>
-        <div class="row prow"><label class="rl" for="pf-name" data-i18n="screens.common.name"></label><input id="pf-name" maxlength="18" autocomplete="nickname" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
+        <div class="row prow"><label class="rl" for="pf-name" data-i18n="screens.common.name"></label><input id="pf-name" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select><span class="flag-preview" id="pf-flag" aria-hidden="true"></span></div>
         <p class="pf-note" id="pf-country-lock" hidden></p>
         <div class="row" id="pf-board-headrow" hidden><span class="rl" data-i18n="screens.profile.boardTitle"></span></div>
@@ -312,7 +313,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     else if (profileFrom === 'tour') ctx.screens.tournamentSetup.syncProfiles();
     ctx.profileActions.refreshButton();
   }
-  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector<HTMLButtonElement>('.chip.on'); if (on) renderChipLabel(on, personOption(s.profile!.id, s.profile!.name)); pfDirty = true; } });
+  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, PLAYER_NAME_MAX)); renderHead(); const on = $('pf-switch').querySelector<HTMLButtonElement>('.chip.on'); if (on) renderChipLabel(on, personOption(s.profile!.id, s.profile!.name)); pfDirty = true; } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; showFlagPreview($('pf-flag'), v); ctx.profileActions.setCountry(v); });
   // The rank is re-rendered with the header, so the click is taken on the stable header element.

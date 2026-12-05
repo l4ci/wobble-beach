@@ -19,6 +19,7 @@ import { colorOptions } from '../components/color-options';
 import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
 import { participantMarkHtml, personIcon, diceIcon } from '../components/participant-mark';
+import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
 import { t, type TextKey } from '../../i18n';
 import { diffKey } from '../text-keys';
 import { applyI18n } from '../i18n-dom';
@@ -45,9 +46,9 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     <div class="sect" id="m-names">
       <div class="label" data-i18n="menu.setup.players"></div>
       <div class="row" id="r-prof1"><span class="rl" id="l-prof1"></span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach1" data-i18n="screens.slot.detach"></button></div>
-      <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="18" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button><span class="chips" id="pf-pick1"></span></div>
+      <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button><span class="chips" id="pf-pick1"></span></div>
       <div class="row" id="r-prof2" hidden><span class="rl" id="l-prof2">P2</span><span class="pfchip" id="pf-chip2"></span><button class="chip" id="pf-edit2" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach2" data-i18n="screens.slot.detach"></button></div>
-      <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" aria-labelledby="l-name2" maxlength="18" autocomplete="off" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd2" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button><span class="chips" id="pf-pick2"></span></div>
+      <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" aria-labelledby="l-name2" maxlength="${PLAYER_NAME_MAX}" autocomplete="off" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd2" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button><span class="chips" id="pf-pick2"></span></div>
     </div>
     <div class="slots" id="m-slots" hidden></div>
     <div class="sect" id="m-input">
