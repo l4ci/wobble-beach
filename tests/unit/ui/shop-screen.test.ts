@@ -14,13 +14,15 @@ type Profile = NonNullable<ShopPorts['session']['profile']>;
 const december = activeSeasons(2026, 12, 1);
 /** The catalogue up to 0.17.0, like the library's New cases (#1729): a long newest release with colours, so the tests do not move with each release. */
 const sample = ITEMS.filter(i => { const r = releaseOf(i); return r === undefined || compareRelease(r, '0.17.0') <= 0; });
-function mount(profile: Profile | null, gold = 1000, seasons: readonly SeasonId[] = []) {
+function mount(profile: Profile | null, gold = 1000, seasons: readonly SeasonId[] = [], showOwnedInShop = false) {
   const d = stubDom(), show = vi.fn(), to = vi.fn();
   const stats = { gold } as never;
   // A purchase moves the item into the inventory and takes its price, like the real action.
   const buyItem = vi.fn((id: string) => { profile?.inventory.push(id); return true; });
-  const ctx: ShopPorts = { router: { show }, home: { to }, actions: { buyItem }, session: { profile, stats: { p1: stats } }, query: { itemSeasons: () => seasons }, catalog: sample };
-  return { d, show, to, buyItem, screen: mountShop(d.root, ctx) };
+  // Live like the game's session: the settings screen writes `showOwnedInShop` in place (#1967).
+  const session = { profile, stats: { p1: stats }, showOwnedInShop };
+  const ctx: ShopPorts = { router: { show }, home: { to }, actions: { buyItem }, session, query: { itemSeasons: () => seasons }, catalog: sample };
+  return { d, show, to, buyItem, session, screen: mountShop(d.root, ctx) };
 }
 type M = ReturnType<typeof mount>;
 const owning = (...inventory: string[]) => ({ id: 'p1', inventory }) as unknown as Profile;
@@ -94,8 +96,8 @@ it('a tile the player cannot afford stays selectable: footer price in warning co
   expect(foot(m).innerHTML).toContain('shop-price short');
   expect(foot(m).innerHTML).toMatch(new RegExp(`data-buy="${item.id}"[^>]*disabled[^>]*>Noch ${item.price} Gold<`));
 });
-it('Kaufen buys the selected item, the selection clears and the bought part stays on New as an owned card', () => {
-  const m = mount(owning()); m.screen.open();
+it('Kaufen buys the selected item, the selection clears and the bought part stays on New as an owned card (setting on)', () => {
+  const m = mount(owning(), 1000, [], true); m.screen.open();
   const single = newParts().filter(g => g.items.length === 1), [first, second] = single as [typeof single[0], typeof single[0]];
   tile(m, first.part); buy(m, first.items[0]!.id);
   expect(m.buyItem.mock.calls).toEqual([[first.items[0]!.id]]);
@@ -129,8 +131,8 @@ it('the first unbought colour is preselected; the footer offers only unbought co
   expect(grid(m)).toMatch(buttonTile('tophat'));   // other colours are still on sale
   expect(grid(m)).not.toContain(`data-id="${tops[2]}"`);
 });
-it('a fully bought part stays on New as an owned card: marked, no price, not selectable', () => {
-  const m = mount(owning(...tops)); m.screen.open();
+it('a fully bought part stays on New as an owned card: marked, no price, not selectable (setting on)', () => {
+  const m = mount(owning(...tops), 1000, [], true); m.screen.open();
   const card = grid(m).split('<div').find(b => b.includes('data-part="tophat"'))!.split('</div>')[0]!;
   expect(grid(m)).toContain(ownedCard('tophat'));
   expect(card).toContain('class="shop-owned">Im Besitz</small>');
@@ -153,12 +155,44 @@ it('buying the last seasonal item keeps its active season tab', () => {
   expect(chips(m)).toEqual(['featured', 'seasonal:winter']);
   expect(activeChip(m)).toBe('seasonal:winter');
 });
-it('everything bought: the New tab stays and lists the newest release as owned cards (AC-4)', () => {
-  const m = mount(owning(...saleCatalogue().map(i => i.id)), 1000, december); m.screen.open();
+it('everything bought: the New tab stays and lists the newest release as owned cards (AC-4, setting on)', () => {
+  const m = mount(owning(...saleCatalogue().map(i => i.id)), 1000, december, true); m.screen.open();
   expect(chips(m)).toEqual(['featured', 'seasonal:winter']);
   expect(m.d.get('shop-cats').hidden).toBe(false);
   expect(tiles(m)).toBe(shopGroups(newest(), [], true).length);
   expect(grid(m)).not.toContain('<button');
+  expect(grid(m)).not.toContain('Alles gekauft');
+});
+
+// #1967: owned cards hide by default; the device setting "Show owned items in the shop" brings them back.
+const ownAll = '<p class="shop-empty">Hier besitzt du schon alles</p>';
+it('by default a fully bought part leaves New; the unbought parts stay (#1967 AC-1)', () => {
+  const m = mount(owning(...tops)); m.screen.open();
+  expect(grid(m)).not.toContain('data-part="tophat"');
+  expect(tiles(m)).toBe(newParts().length - 1);
+  expect(grid(m)).not.toContain('shopitem owned');
+});
+it('turning the setting on and off changes the open shop on its next render (#1967 AC-2, AC-3)', () => {
+  const m = mount(owning(...tops)); m.screen.open();
+  m.session.showOwnedInShop = true; m.screen.render();
+  expect(grid(m)).toContain(ownedCard('tophat'));
+  m.session.showOwnedInShop = false; m.screen.render();
+  expect(grid(m)).not.toContain('data-part="tophat"');
+});
+it('a bought part leaves New at once; the next tile keeps the focus (#1967 AC-1)', () => {
+  const owned = tops.slice(0, -1), m = mount(owning(...owned)); m.screen.open();
+  const parts = shopGroups(newest(), owned).map(g => g.part), at = parts.indexOf('tophat');
+  const focused = trackFocus(m);
+  tile(m, 'tophat'); buy(m, tops.at(-1)!);
+  expect(grid(m)).not.toContain('data-part="tophat"');
+  expect(focused()).toBe(tileSel(parts[at + 1]!));
+});
+it('everything bought, setting off: the New tab stays with its heading and the own-everything line, no cards (#1967 AC-4)', () => {
+  const m = mount(owning(...saleCatalogue().map(i => i.id)), 1000, december); m.screen.open();
+  expect(chips(m)).toEqual(['featured', 'seasonal:winter']);
+  expect(tiles(m)).toBe(0);
+  expect(grid(m)).toMatch(/^<h2 class="shop-sec">[^<]+<\/h2><p class="shop-empty">/);
+  expect(grid(m)).toContain(ownAll);
   expect(grid(m)).not.toContain('Alles gekauft');
 });
 
@@ -217,7 +251,7 @@ it('after a purchase with colours left, focus stays on the same tile', () => {
   expect(focused()).toBe(tileSel('tophat'));
 });
 it('after the last colour of a part, focus moves to the next tile', () => {
-  const owned = tops.slice(0, -1), m = mount(owning(...owned)); m.screen.open();
+  const owned = tops.slice(0, -1), m = mount(owning(...owned), 1000, [], true); m.screen.open();
   const parts = shopGroups(newest(), owned).map(g => g.part), at = parts.indexOf('tophat');
   expect(at).toBeGreaterThanOrEqual(0); expect(at).toBeLessThan(parts.length - 1);
   const focused = trackFocus(m);
@@ -227,7 +261,7 @@ it('after the last colour of a part, focus moves to the next tile', () => {
 });
 it('after the last tile of the grid, focus moves to the previous tile', () => {
   const groups = newParts(), last = groups.at(-1)!, before = groups.at(-2)!;
-  const owned = last.items.slice(0, -1).map(i => i.id), m = mount(owning(...owned)); m.screen.open();
+  const owned = last.items.slice(0, -1).map(i => i.id), m = mount(owning(...owned), 1000, [], true); m.screen.open();
   const focused = trackFocus(m);
   tile(m, last.part); buy(m, last.items.at(-1)!.id);
   expect(grid(m)).toContain(ownedCard(last.part));
@@ -251,14 +285,14 @@ it('after the very last purchase, focus moves to the New chip, which stays', () 
 
 describe('Sets tab (#1282)', () => {
   const winter = activeSeasons(2026, 12, 1);
-  function mountSets(inventory: string[], gold = 1000, withPort = true, list: readonly CosmeticSet[] = COSMETIC_SETS) {
+  function mountSets(inventory: string[], gold = 1000, withPort = true, list: readonly CosmeticSet[] = COSMETIC_SETS, showOwnedInShop = false) {
     const d = stubDom(), profile = owning(...inventory), stats = { gold } as { gold: number };
     // Like the game action: a status check first, so a disabled purchase changes nothing.
     const buySetPort = vi.fn((id: string) => {
       if (setBuyStatus(profile, stats as never, COSMETIC_SETS.find(s => s.id === id)!, winter).kind !== 'buyable') return false;
       buySet(profile, stats as never, id, winter); return true;
     });
-    const ctx: ShopPorts = { router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn(() => true) }, session: { profile, stats: { p1: stats as never } },
+    const ctx: ShopPorts = { router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn(() => true) }, session: { profile, stats: { p1: stats as never }, showOwnedInShop },
       query: { itemSeasons: () => winter }, ...withPort ? { sets: { list, buySet: buySetPort } } : {} };
     return { d, profile, stats, buySetPort, screen: mountShop(d.root, ctx) };
   }
@@ -280,8 +314,8 @@ describe('Sets tab (#1282)', () => {
     expect(html).toContain(`<span class="sr-only">Weihnachtsmann, Perle, ${itemLabel('santahat')}: Nicht im Besitz, ${itemLabel('santabeard')}: Im Besitz, ${itemLabel('santaoutfit')}: Nicht im Besitz, ${santa.price} Gold statt ${santa.fullPrice} Gold</span>`);
   });
 
-  it('a selected set buys through the port once; a complete set has no buy action', () => {
-    const m = mountSets([]); m.screen.open('sets');
+  it('a selected set buys through the port once; a complete set has no buy action (setting on)', () => {
+    const m = mountSets([], 1000, true, COSMETIC_SETS, true); m.screen.open('sets');
     m.d.get('shop-grid').fire('click', { target: { closest: () => ({ dataset: { part: 'set:elf' } }) } });
     expect(m.d.get('shop-foot').innerHTML).toMatch(/id="shop-buy" data-buy-set="elf"(?![^>]*disabled)/);
     buySetClick(m, 'elf');
@@ -320,6 +354,43 @@ describe('Sets tab (#1282)', () => {
     expect(m.d.get('shop-setcats').hidden).toBe(true);
   });
 
+  // #1967: complete sets hide by default.
+  const holidays = COSMETIC_SETS.filter(s => s.category === 'holidays' && setOffer([], s, winter).offered);
+  it('by default a complete set leaves the Sets view (#1967 AC-1)', () => {
+    const m = mountSets(['elfhat', 'elfoutfit']); m.screen.open('sets');
+    expect(m.d.get('shop-grid').innerHTML).not.toContain('data-part="set:elf"');
+    expect(m.d.get('shop-grid').innerHTML).toContain('data-part="set:santa"');
+  });
+  it('a section of complete sets keeps its heading with the own-everything line; its jump chip goes (#1967 AC-4)', () => {
+    expect(holidays.length).toBeGreaterThan(1);
+    const m = mountSets(holidays.flatMap(s => s.items)); m.screen.open('sets');
+    const html = m.d.get('shop-grid').innerHTML;
+    expect(html).toContain(`<h2 class="shop-sec" id="shop-setsec-holidays" data-empty="">Feiertage</h2>${ownAll}`);
+    expect(html).not.toMatch(/data-part="set:(santa|elf)"/);
+    const rest = setSections(setsShop([], winter, COSMETIC_SETS), o => o.set, winter).map(s => s.category).filter(c => c !== 'holidays');
+    expect(jumps(m)).toEqual(rest);
+    m.screen.render();
+    expect(jumps(m)).toEqual(rest);
+  });
+  it('buying a set removes its card and focuses the next card (#1967 AC-5)', () => {
+    const m = mountSets([]); m.screen.open('sets');
+    const order = [...m.d.get('shop-grid').innerHTML.matchAll(/<button[^>]*data-part="(set:[^"]+)"/g)].map(x => x[1]!), at = order.indexOf('set:elf');
+    expect(at).toBeGreaterThanOrEqual(0); expect(at).toBeLessThan(order.length - 1);
+    const focused = trackFocus(m as never);
+    m.d.get('shop-grid').fire('click', { target: { closest: () => ({ dataset: { part: 'set:elf' } }) } });
+    buySetClick(m, 'elf');
+    expect(m.d.get('shop-grid').innerHTML).not.toContain('data-part="set:elf"');
+    expect(focused()).toBe(tileSel(order[at + 1]!));
+  });
+  it('buying the last open set drops the Sets tab and focuses the neighbouring chip (#1967 AC-5)', () => {
+    const santa = cosmeticSetById('santa')!, elf = cosmeticSetById('elf')!;
+    const m = mountSets([...santa.items], 1000, true, [santa, elf]); m.screen.open('sets');
+    const focused = trackFocus(m as never);
+    m.d.get('shop-grid').fire('click', { target: { closest: () => ({ dataset: { part: 'set:elf' } }) } });
+    buySetClick(m, 'elf');
+    expect(chips(m as never)).toEqual(['featured', 'seasonal:winter']);
+    expect(focused()).toBe('#shop-cats [data-chip="seasonal:winter"]');
+  });
   it('a selected set lists every part with its single price, owned parts struck through, and the saving (#1966)', () => {
     const m = mountSets(['santabeard']); m.screen.open('sets');
     m.d.get('shop-grid').fire('click', { target: { closest: () => ({ dataset: { part: 'set:santa' } }) } });

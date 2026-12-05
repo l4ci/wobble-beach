@@ -10,7 +10,7 @@ function mount(seasons: ReturnType<typeof activeSeasons>, remaining: (season: Se
   const d = stubDom();
   const profile = { id: 'p1', inventory: [] } as unknown as NonNullable<ShopPorts['session']['profile']>;
   const ctx: ShopPorts = {
-    router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn(() => true) }, session: { profile, stats: { p1: { gold: 999 } as never } },
+    router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn(() => true) }, session: { profile, stats: { p1: { gold: 999 } as never }, showOwnedInShop: false },
     query: { itemSeasons: () => seasons, itemSeasonRemaining: remaining },
   };
   const screen = mountShop(d.root, ctx);
