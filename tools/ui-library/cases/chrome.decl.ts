@@ -1,4 +1,6 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
+import { C, U, at, same } from '../obligations.ts';
+import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 17;
@@ -25,3 +27,37 @@ export const caseDecls = [
   kase('board-hosts', 'narrow', 'default', 'wide', 'title-text')
 ];
 export const decl = caseDeclaration(caseDecls);
+
+const P = `${U}pause.ts`;
+const O = `${U}tournament-overlay.ts`;
+const G = `${U}game-over.ts`;
+const nav = `${C}navigation-leave.ts`;
+/** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
+export const obligations: readonly Obligation[] = [
+  ...([['control-hint', 'control-hint', 'keyboard'], ['game-over', 'game-over-awards', 'one-award'], ['pause', 'pause-overview', 'bot'], ['tilt-hud', 'tilt-hud', 'permission-visible'], ['touch-sticks', 'touch-sticks', 'sticks'], ['tournament-overlay', 'tournament-running', 'title']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
+  ...([['award-presenter', 'game-over-awards', 'one-award'], ['custom-rule-rows', 'pause-overview', 'custom-rules'], ['rule-icons', 'pause-overview', 'custom-rules'], ['level-ring', 'level-ring', 'partial'], ['logo', 'menu-brand', 'home'], ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  at(`${C}reaction-wheel.ts`, 'ui-module', 'component module', ['open'], ['reaction-picker-touch']),
+  // One tagline is drawn at random per visit; each is a text variant of the brand's home state.
+  ...['lan', 'free', 'again', 'gg', 'set', 'ball', 'wind', 'lag', 'controller', 'skill', 'sport', 'grass', 'sunscreen', 'sand', 'boss', 'abs']
+    .map(k => at(`${U}main-menu.ts`, `registry:MAIN_TAGLINES.menu.main.tagline.${k}`, 'home tagline', ['home'], ['menu-brand'])),
+  at(`${U}touch-sticks.ts`, 'control:button#react-btn', 'touch reaction opener', ['closed', 'open'], ['reaction-picker-touch']),
+  at(`${C}reaction-wheel.ts`, 'control:create:button@mountReactionWheel', 'reaction slot', ['open', 'locked'], ['reaction-picker-touch']),
+  at(`${C}board.ts`, 'ui-module', 'board on the game overlay host', ['narrow', 'default', 'wide', 'title-text'], ['board-hosts']),
+  ...same(`${C}board.ts`, 'BoardOptions.size', ['narrow', 'wide'], 'board size', 'board-hosts'),
+  at(P, 'screen:m-pause', 'pause screen', ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'], ['pause-overview']),
+  at(P, 'control:button#p-resume', 'primary button', ['resume'], ['pause-actions']),
+  at(P, 'control:button#p-settings', 'button', ['settings'], ['pause-actions']),
+  at(P, 'control:button#p-stats', 'button', ['stats'], ['pause-actions']),
+  at(P, 'control:button#p-main', 'leave button', ['give-up', 'leave', 'end-game', 'online-leave'], ['pause-actions', 'pause-online']),
+  at(O, 'screen:tour', 'tournament overlay', ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'input-conflict', 'finished', 'podium', 'stats-box', 'losers-bracket', 'grand-final'],
+    ['tournament-running', 'tournament-conflict', 'tournament-finished', 'tournament-double']),
+  at(O, 'control:button#t-abort', 'back button', ['abort', 'to-menu'], ['tournament-running', 'tournament-finished']),
+  at(O, 'control:button#t-abort-cancel', 'button', ['back'], ['tournament-abort-confirm']),
+  at(O, 'control:button#t-abort-go', 'danger button', ['countdown'], ['tournament-abort-confirm']),
+  at(O, 'control:button#t-go', 'primary button', ['start', 'start-disabled', 'again'], ['tournament-running', 'tournament-conflict', 'tournament-finished']),
+  at(`${U}tilt-hud.ts`, 'control:button#tiltperm', 'permission prompt', ['permission-visible', 'hidden', 'granted-hidden'], ['tilt-hud']),
+  at(G, 'control:create:button@render', 'game over button', ['bot', '2p', 'tournament'], ['game-over-buttons']),
+  at('index.html', 'control:button#menubtn', 'menu button', ['menu', 'in-match', 'close', 'hidden'], ['menu-button']),
+  at(nav, 'control:button#navigation-stay', 'primary button', ['open', 'stay'], ['navigation-leave']),
+  at(nav, 'control:button#navigation-confirm-leave', 'button', ['open', 'leave'], ['navigation-leave']),
+];

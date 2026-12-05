@@ -1,4 +1,6 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
+import { C, at, members, same } from '../obligations.ts';
+import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 3;
@@ -17,3 +19,12 @@ export const caseDecls = [
   kase('foundation-motion', 'animated', 'reduced-motion')
 ];
 export const decl = caseDeclaration(caseDecls);
+
+const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'ranked', 'career', 'weekly', 'custom'] as const;
+/** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
+export const obligations: readonly Obligation[] = [
+  ...([['mode-icons', 'foundation-mode-icons', 'bot'], ['range-number', 'foundation-range-number', 'volume']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  ...same(`${C}mode-icons.ts`, 'ModeIconId', MODE_ICON_NAMES, 'mode icon', 'foundation-mode-icons'),
+  ...members(`${C}mode-icons.ts`, ['registry:MODE_ICON_PATHS.*'], MODE_ICON_NAMES, 'mode icon path', 'foundation-mode-icons'),
+  at(`${C}range-number.ts`, 'control:create:input@mountRangeNumber', 'range and number fields', ['volume', 'tilt', 'locale-en'], ['foundation-range-number']),
+];

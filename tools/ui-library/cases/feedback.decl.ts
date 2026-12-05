@@ -1,4 +1,6 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
+import { C, at } from '../obligations.ts';
+import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 9;
@@ -10,3 +12,15 @@ export const caseDecls = [
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled')
 ];
 export const decl = caseDeclaration(caseDecls);
+
+/** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
+export const obligations: readonly Obligation[] = [
+  at(`${C}toast.ts`, 'control:create:button@mountQueue', 'dismiss a notification', ['text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'three-stacked', 'queue-draining', 'dismissed'], ['feedback-toast']),
+  // #1715: a toast that reports no gain shows a notice mark; gain toasts show the icon of the thing (one state each in feedback-toast).
+  at(`${C}toast.ts`, 'state:NoticeIconId.mark:info', 'plain notice mark', ['text-toast'], ['feedback-toast']),
+  at(`${C}toast.ts`, 'state:NoticeIconId.mark:warning', 'warning notice mark', ['warning-toast', 'needs-connection-toast'], ['feedback-toast']),
+  ...([['confirm', 'feedback-confirm', 'idle'], ['spinner', 'feedback-spinner', 'boot-screen'], ['start-wait', 'feedback-start-wait', 'waiting'], ['toast', 'feedback-toast', 'text-toast']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  at(`${C}confirm.ts`, 'control:button~ ', 'danger link', ['link', 'cancelled'], ['feedback-danger-link']),
+  at(`${C}confirm.ts`, 'control:button~screens.common.cancel', 'danger cancel button', ['box-open', 'cancelled'], ['feedback-danger-link']),
+  at(`${C}confirm.ts`, 'control:button~ @2', 'danger final button', ['box-open', 'final-ready'], ['feedback-danger-link']),
+];

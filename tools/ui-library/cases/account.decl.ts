@@ -1,4 +1,6 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
+import { C, U, at, same } from '../obligations.ts';
+import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 13;
@@ -24,3 +26,45 @@ export const caseDecls = [
   kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value', 'growth')
 ];
 export const decl = caseDeclaration(caseDecls);
+
+const A = `${U}account.ts`;
+const M = `${U}admin.ts`;
+const XA = 'src/ui/contracts/account.ts';
+const XM = 'src/ui/contracts/admin.ts';
+/** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
+export const obligations: readonly Obligation[] = [
+  ...([['account', 'account-session', 'anonymous'], ['admin', 'admin-status', 'ready']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
+  ...([['collection-summary', 'save-conflict', 'selection'], ['save-conflict', 'save-conflict', 'selection'], ['login-code', 'account-code', 'code-field']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
+  at(A, 'control:button#account-send', 'submit button', ['anonymous', 'invalid-link-form', 'busy'], ['account-session', 'account-busy']),
+  at(A, 'control:button#account-tag-copy', 'copy own player tag', ['tagged'], ['account-session']),
+  at(A, 'control:button#account-logout', 'button', ['player', 'admin', 'busy'], ['account-session', 'account-busy']),
+  at(A, 'control:button.btn', 'status action button', ['pending-confirmation', 'device-bound', 'disabled', 'paused'], ['account-confirmation', 'account-save-status']),
+  ...[['confirm', 'pending-confirmation', 'account-confirmation'], ['connect', 'device-bound', 'account-save-status'], ['reactivate', 'disabled', 'account-save-status'], ['refresh', 'paused', 'account-save-status'], ['resolve', 'conflict', 'account-save-status']]
+    .map(([action, state, kase]) => at(A, `state:KontoAction.${action}`, 'status action', [state], [kase])),
+  ...same(A, 'KontoModel.form', ['hidden', 'send', 'resend'], 'e-mail form mode', 'account-form'),
+  ...same(A, 'AccountDeleteModel.stage', ['request', 'sent', 'final', 'deleted', 'error'], 'deletion stage', 'account-deletion'),
+  at('src/ui/screens/defs.ts', 'screen:m-admin', 'admin screen', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], ['admin-status', 'admin-tracking']),
+  at(M, 'control:button#admin-go-statistics', 'Home link', ['ready', 'unavailable'], ['admin-home']),
+  at(M, 'control:button#admin-period-7', 'period selection', ['recorded'], ['admin-tracking']),
+  at(M, 'control:button#admin-period-30', 'period selection', ['period-30'], ['admin-tracking']),
+  at(M, 'control:button#admin-refresh', 'button', ['ready', 'loading', 'denied', 'rate-limited'], ['admin-status']),
+  at(M, 'control:button#admin-accounts-next', 'next account page', ['ready', 'last-page', 'loading', 'denied', 'rate-limited'], ['admin-accounts']),
+  ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
+  ...same(XA, 'AccountView.status', ['save-choice-pending'], 'logout refusal', 'account-sign-out-refused'),
+  ...same(XA, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
+  at(XA, 'state:AccountSaveCandidate.source.local', 'save source', ['selection'], ['save-conflict']),
+  at(XA, 'state:AccountSaveCandidate.source.account', 'save source', ['selection'], ['save-conflict']),
+  at(XA, 'state:AccountSaveCandidate.source.tab', 'save source', ['tab'], ['save-conflict']),
+  at(XA, 'state:AccountSaveReply.economy.live', 'economy of a save reply (#1347)', ['selection'], ['save-conflict-economy-live']),
+  at(XA, 'state:AccountSaveReply.economy.shadow', 'economy of a save reply (#1347)', ['selection'], ['save-conflict']),
+  at(`${C}save-conflict.ts`, 'control:button.btn', 'keep button', ['selection', 'tab'], ['save-conflict']),
+  at(`${C}save-conflict.ts`, 'control:button[data-act=later]', 'later button', ['selection'], ['save-conflict']),
+  at(`${C}save-conflict.ts`, 'control:button[data-act=back]', 'back button', ['confirm'], ['save-conflict']),
+  at(`${C}save-conflict.ts`, 'control:button[data-act=confirm]', 'confirm button', ['confirm'], ['save-conflict']),
+  ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
+  ...same(XM, 'AdminView.accountsStatus', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'account list status', 'admin-accounts'),
+  ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'admin status', 'admin-status'),
+  // Label lists moved into ui/text-keys.ts so their text keys are checked; each list is still rendered by its screen.
+  ...(['accounts', 'devices', 'storage'] as const).map(group => at('src/ui/text-keys.ts', `registry:ADMIN_FIELDS.${group}`, 'admin figure rows', [group], ['admin-figures'])),
+];
