@@ -178,6 +178,8 @@ for (const [width, height] of [[390, 844], [844, 390]]) {
     console.log(`WELCOME_METRIC ${width}x${height}: visible=${simultaneous}`);
     expect(simultaneous).toBe(1);
     await expect(page.locator('#toast')).toBeHidden();
+    // install() still advances with wall time; freeze before measuring the exact lifetime boundary.
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
     await page.clock.runFor(8000);
     if (dismiss === 'escape') await page.keyboard.press('Escape');
     else if (dismiss === 'dim') await page.mouse.click(8, 8);
