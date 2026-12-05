@@ -128,3 +128,43 @@ test('arrow navigation keeps tile focus after Enter and No @desktop', async ({ p
   await page.waitForTimeout(80);   // negative, real wait for the same 30 ms refocus timer
   await expect(tile).toBeFocused();
 });
+
+// #1945: on an iPhone (Chrome for iOS, WebKit) a tapped category chip sometimes turned invisible. Not reproduced in emulation;
+// the likely cause is the tapped chip node being replaced by an innerHTML rebuild during the tap. Each tap keeps the row's nodes,
+// and the selected chip's fill contrasts with the panel behind the row and its label with the fill.
+test('a tapped wardrobe category chip keeps its node and its selected look @mobile', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(preset => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  }, PRESETS.playerGold);
+  await page.goto('/dist/index.html');
+  await page.locator('#m-inv1').tap();
+  const chips = page.locator('#inv-cats [data-chip]');
+  await chips.evaluateAll(nodes => { (window as unknown as { chipNodes: Element[] }).chipNodes = nodes; });
+  const ids = await chips.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).dataset.chip!));
+  expect(ids).toContain('sets');
+  for (const id of [...ids.slice(1), ids[0]!]) {
+    const chip = page.locator(`#inv-cats [data-chip="${id}"]`);
+    await chip.scrollIntoViewIfNeeded();
+    await chip.tap();
+    await expect(chip).toHaveAttribute('aria-selected', 'true');
+    const look = await chip.evaluate(el => {
+      const rgb = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      const lum = (c: string) => { const [r, g, b] = rgb(c).map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+      const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+      let host = el.parentElement!;   // the row is transparent: the panel behind it paints the background
+      while (getComputedStyle(host).backgroundColor === 'rgba(0, 0, 0, 0)') host = host.parentElement!;
+      const style = getComputedStyle(el), box = el.getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return {
+        kept: (window as unknown as { chipNodes: Element[] }).chipNodes.includes(el),
+        fill: ratio(style.backgroundColor, getComputedStyle(host).backgroundColor), label: ratio(style.color, style.backgroundColor),
+        opacity: Number(style.opacity), onTop: !!top && el.contains(top),
+      };
+    });
+    expect(look, id).toEqual({ kept: true, fill: expect.any(Number), label: expect.any(Number), opacity: 1, onTop: true });
+    expect(look.fill, `${id} fill against the panel`).toBeGreaterThanOrEqual(3);
+    expect(look.label, `${id} label against the fill`).toBeGreaterThanOrEqual(3);
+    await expect(page.locator('#inv-cats .chip.on')).toHaveCount(1);
+  }
+});
