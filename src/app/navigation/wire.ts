@@ -16,7 +16,7 @@ import { historyBackSelector } from '../../config/screens';
 import { t } from '../../i18n';
 import type { ReplayDoc } from '../../storage/replay-codec';
 import type { AccountGroup, AccountLinks } from '../wire/account';
-import type { ProfileScreens, MenuScreens, MatchScreens } from '../wire/screens';
+import type { ProfileScreens, MenuScreens } from '../wire/screens';
 import type { MenuGroup } from '../wire/menu';
 import type { MatchGroup } from '../wire/match';
 import type { OnlineGroup } from '../wire/online';
@@ -48,15 +48,14 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: DestinationState } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'credits' | 'career' | 'lazy' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
-  Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'> &
+  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'lazy' | 'news' | 'onboarding' | 'openReplay' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
   Pick<OnlineGroup, 'online'> &
-  Pick<RoutingGroup, 'replayLinksSlot' | 'router' | 'screenNav'> &
+  Pick<RoutingGroup, 'replayLinksSlot' | 'router' | 'screenHandles' | 'screenNav'> &
   Pick<UiContextGroup, 'setLanguage' | 'uiCtx'> &
-  Pick<InputGroup, 'settingsUi'> &
-  Pick<MatchScreens, 'tournamentOverlay'>;
+  Pick<InputGroup, 'settingsUi'>;
 type NavigationContext = NavigationInputs & NavigationGroup;
 
 export function createDestinationState(initialLinks: AccountLinks): DestinationState {
@@ -93,11 +92,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
   return createScreenRoutes({
     session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, quests: h.questScreen, settings: h.settingsScreen, settingsUi: h.settingsUi,
     selectMode: mode => h.modeSelect.select(mode, false),
-    render: id => {
-      const screens = [h.mainMenu, h.modeSelect, h.matchSetup, h.tournamentSetup, h.onlineLobby, h.onlineStatus, h.credits, h.career, h.notFound, h.replayViewer, h.tournamentOverlay];
-      screens.find(screen => screen.def.id === id)?.render();
-      if (id === 'm-step1') h.uiCtx.home.title();
-    },
+    screenHandles: h.screenHandles, homeTitle: () => h.uiCtx.home.title(),
     replayScreen: (id, returning) => replay($(id), returning),
     whenMounted: (id, run) => h.lazy.when(id, run),
     onlineStatus: h.onlineStatus,

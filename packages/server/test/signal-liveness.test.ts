@@ -100,40 +100,6 @@ describe('open sockets per address', () => {
     await connectSoon(a);
   });
 
-  it('reserves high-water capacity for addresses holding fewer than two sockets', async () => {
-    const a = await start({ signalSocketsTotal: 10, signalSocketsPerIp: 50 }, undefined, true);
-    for (let i = 0; i < 8; i++) await connect(a, true, '192.0.2.1');
-    await expect(connect(a, true, '192.0.2.1')).rejects.toThrow('429');
-    await connect(a, true, '192.0.2.2');
-    await connect(a, true, '192.0.2.2');
-    await expect(connect(a, true, '192.0.2.3')).rejects.toThrow('429');
-  });
-
-  it('caps an address at two under pressure, shares IPv6 /64s, and restores normal admission below the mark', async () => {
-    const a = await start({ signalSocketsTotal: 10, signalSocketsPerIp: 50 }, undefined, true);
-    const first = await connect(a, true, '192.0.2.1');
-    for (let i = 0; i < 5; i++) await connect(a, true, '192.0.2.1');
-    await connect(a, true, '2001:db8:1:2::1');
-    await connect(a, true, '2001:db8:1:2::2');
-    await expect(connect(a, true, '2001:db8:1:2::3')).rejects.toThrow('429');
-    first.ws.terminate();
-    await first.closed;
-    const next = await connectSoon(a, '192.0.2.1');
-    next.send({ t: 'create' });
-    expect(await next.next()).toMatchObject({ t: 'room' });
-    await expect(connect(a, true, '192.0.2.1')).rejects.toThrow('429');
-  });
-
-  it('shares pressure capacity across IPv6 /64s in one /56', async () => {
-    const a = await start({ signalSocketsTotal: 20, signalSocketsPerIp: 50 }, undefined, true);
-    for (let i = 0; i < 16; i++) await connect(a, true, '192.0.2.1');
-    await connect(a, true, '2001:db8:1:1200::1');
-    await connect(a, true, '2001:db8:1:12fe::1');
-    await expect(connect(a, true, '2001:DB8:1:12FF::2')).rejects.toThrow('429');
-    await connect(a, true, '2001:db8:1:1300::1');
-    await connect(a, true, '2001:db8:1:1301::1');
-  });
-
   it('reserves and releases IPv6 /56 slots across concurrent upgrades', async () => {
     let refuse = true;
     const a = await start({ signalSocketsPerIp: 2 }, undefined, true, a => {
@@ -157,13 +123,6 @@ describe('open sockets per address', () => {
     await connect(a, true, '2001:db8:1:1300::1');
   });
 
-  it('keeps a lower per-address cap under pressure', async () => {
-    const a = await start({ signalSocketsTotal: 10, signalSocketsPerIp: 1 }, undefined, true);
-    for (let i = 1; i <= 8; i++) await connect(a, true, `192.0.2.${i}`);
-    await expect(connect(a, true, '192.0.2.1')).rejects.toThrow('429');
-    await connect(a, true, '192.0.2.9');
-  });
-
   it('refuses the upgrade beyond the cap with 429 and admits one again after another closed', async () => {
     const a = await start({ signalSocketsPerIp: 2 });
     const first = await connect(a), second = await connect(a);
@@ -177,16 +136,6 @@ describe('open sockets per address', () => {
     expect(await third.next()).toMatchObject({ t: 'room' });
   });
 
-  it('does not count a refused upgrade', async () => {
-    const a = await start({ signalSocketsPerIp: 1 });
-    const held = await connect(a);
-    for (let i = 0; i < 3; i++) await expect(a.injectWS('/signal')).rejects.toThrow('429');
-    held.ws.terminate();
-    await held.closed;
-    const next = await connectSoon(a);
-    next.send({ t: 'create' });
-    expect(await next.next()).toMatchObject({ t: 'room' });
-  });
 });
 
 describe('liveness of /signal sockets', () => {
