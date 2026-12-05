@@ -1,6 +1,7 @@
 import { sameEventPlaylist, weeklyEventAt, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineView } from '../../config/online-view';
+import { countedOnlineResult, type OnlineCountedResult } from '../../config/online-result';
 import type { ScreenRouter } from '../router';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import { getLang, t } from '../../i18n';
@@ -19,6 +20,7 @@ import { rulePills } from '../components/rule-pills';
 export type OnlineEndResult = 'win' | 'loss' | 'void';
 
 export interface OnlineEndModel {
+  /** Repeat the court's set score and stats only for a settled match played out on court. */ played: boolean;
   playlist?: WeeklyEventDescriptor; visible: boolean; note: string; rematchLabel: string; rematchDisabled: boolean;
   /** The result and its ribbon text ("Sieg!", "Niederlage", "Ungewertet"). */ result: OnlineEndResult; title: string;
   /** A weekly event: its name and full rules, read before the explicit rematch (rule pills); absent otherwise. */ event?: { name: string; rules: string[] };
@@ -35,30 +37,12 @@ function afkNote(v: OnlineView): string {
 }
 
 /**
- * The court winner counts only for a session that ended `over`: the deciding checkpoint was verified and the result recorded. The
- * simulation reaches `over` earlier; a desync, a lost link or an abandon in that window drops the result (#1652 review).
- */
-export const settledCourtWinner = (v: OnlineView, courtWinner: 0 | 1 | null): 0 | 1 | null => v.endReason === 'over' ? courtWinner : null;
-
-/**
- * Who won, from the end's own record: a departure, an agreed AFK end or a pause forfeit name their winner; a match played out and
- * settled on the court (`settledCourtWinner`) has one too. Anything else (a lost link, a desync, a scoreless abort, an unscored
- * AFK end) counts for nobody.
- */
-export function endResult(v: OnlineView, courtWinner: 0 | 1 | null): OnlineEndResult {
-  const winner = v.departureEnd ? v.departureEnd.winner
-    : v.afkEnd ? (v.afkEnd.kind === 'scored' ? v.afkEnd.winner : null)
-    : v.forfeitWinner ?? settledCourtWinner(v, courtWinner);
-  return winner === null ? 'void' : winner === v.side ? 'win' : 'loss';
-}
-
-/**
  * The end-of-match overlay of an online match: after our ask the button waits, after the other side left it is locked.
  * `rankedReady`: a new ranked search can start (`rankedStart` is `search`); after a ranked match it turns the locked Rematch into Nochmal Ranked.
- * `courtWinner`: the side with more sets once the simulation is `over`, null before; it counts only for a settled end (`endResult`).
+ * `courtWinner`: the side with more sets once the simulation is `over`, null before; the shared result classifies whether it counts.
  */
 export function endModel(mode: string, v: OnlineView, now?: number, rankedReady = false, courtWinner: 0 | 1 | null = null): OnlineEndModel {
-  const model = ordinaryEndModel(mode, v, rankedReady, endResult(v, courtWinner));
+  const model = ordinaryEndModel(mode, v, rankedReady, countedOnlineResult(v, courtWinner));
   if (!v.playlist) return model;
   const expired = now !== undefined && now >= v.playlist.endsAt;
   const playlist = expired ? weeklyEventAt(now) : v.playlist;
@@ -68,8 +52,9 @@ export function endModel(mode: string, v: OnlineView, now?: number, rankedReady 
   return model;
 }
 
-function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, result: OnlineEndResult): OnlineEndModel {
-  const title = t(`online.end.title.${result}`);
+function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, counted: OnlineCountedResult): OnlineEndModel {
+  const result: OnlineEndResult = counted.winner === null ? 'void' : counted.winner === v.side ? 'win' : 'loss';
+  const title = t(`online.end.title.${result}`), played = counted.kind === 'court';
   const { rematch, error } = v.conn;
   const visible = mode === 'online' && v.phase === 'ended';
   const departure = v.departureEnd;
@@ -79,12 +64,12 @@ function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, res
   // Where a ranked search can start, the locked Rematch becomes Nochmal Ranked: a new search on the server, never the same opponent.
   // The no-rematch note only explains a locked Rematch, so it goes with the button (maintainer, #1425).
   if (!v.conn.policy.rematch) {
-    if (rankedReady) return { result, title, visible, note, rematchLabel: t('online.end.rankedAgain'), rematchDisabled: false, newRoom: false, rankedAgain: true };
-    return { result, title, visible, note: [note, t('online.end.rankedNote')].filter(Boolean).join(' · '), rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: false, rankedAgain: false };
+    if (rankedReady) return { result, title, played, visible, note, rematchLabel: t('online.end.rankedAgain'), rematchDisabled: false, newRoom: false, rankedAgain: true };
+    return { result, title, played, visible, note: [note, t('online.end.rankedNote')].filter(Boolean).join(' · '), rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: false, rankedAgain: false };
   }
-  if (!v.connectionAlive || error) return { result, title, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: true, rankedAgain: false };
-  if (rematch.mine) return { result, title, visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false, rankedAgain: false };
-  return { result, title, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false, rankedAgain: false };
+  if (!v.connectionAlive || error) return { result, title, played, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: true, rankedAgain: false };
+  if (rematch.mine) return { result, title, played, visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false, rankedAgain: false };
+  return { result, title, played, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false, rankedAgain: false };
 }
 
 // The online end board (#1204 T11, mockup section I): on the game overlay host like the result board, no X (no neutral "go
@@ -175,7 +160,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     if (m.title !== shownTitle) { shownTitle = m.title; setBoardTitle(el, m.title); }
     // The board covers the painted score and stats lines of the court, so a match played out repeats them (as the result board).
     const online = ctx.query.online;
-    const played = settledCourtWinner(online, courtWinner()) !== null && !online.departureEnd && !online.afkEnd && online.forfeitWinner == null;
+    const played = m.played;
     const scoreKey = played ? JSON.stringify([ctx.query.matchScore.sets, ctx.query.matchScore.setScores, ctx.query.matchScore.stats, getLang()]) : '';
     if (scoreKey !== shownScore) {
       shownScore = scoreKey;

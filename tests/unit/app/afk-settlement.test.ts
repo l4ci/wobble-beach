@@ -9,6 +9,9 @@ import { seededRng } from '../../../src/sim/rng';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { normProfile } from '../../../src/storage/profile-codec';
 import { newProfileStats } from '../../../src/profile/model';
+import type { OnlineEndReason, OnlineView } from '../../../src/config/online-view';
+import { endModel } from '../../../src/ui/screens/online-end';
+import { countedOnlineResult } from '../../../src/config/online-result';
 
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 
@@ -32,6 +35,61 @@ function fixture() {
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+// Every reason owns a row: a new terminal must classify the board and the held streak together.
+const endCases = {
+  over: [{ winner: 0 }, { winner: 1, court: 1 }, { winner: null, court: null }],
+  forfeit: [{ winner: 0, end: { forfeitWinner: 0 } }, { winner: 1, end: { forfeitWinner: 1 } }, { winner: null }],
+  afk: [
+    { winner: 1, end: { afkEnd: { kind: 'scored', winner: 1, basis: 'points', sets: [0, 0], score: [3, 7] } } },
+    { winner: null, end: { afkEnd: { kind: 'unscored', reason: 'untouched' } } },
+    { winner: null, end: { afkEnd: { kind: 'unscored', reason: 'simultaneous' } } },
+    { winner: null },
+  ],
+  left: [{ winner: 0, end: { departureEnd: { winner: 0, sets: [0, 0], score: [3, 7] } } }, { winner: null }],
+  disconnected: [{ winner: 1, end: { departureEnd: { winner: 1, sets: [0, 0], score: [3, 7] } } }, { winner: null }],
+  scoreless: [{ winner: null }], simultaneous: [{ winner: null }], desync: [{ winner: null }], abandoned: [{ winner: null }],
+} satisfies Record<OnlineEndReason, { winner: 0 | 1 | null; court?: 0 | 1 | null; end?: Partial<OnlineView> }[]>;
+
+describe('one counted result for the end board and streak tracking', () => {
+  for (const [reason, cases] of Object.entries(endCases)) for (const [index, entry] of cases.entries()) {
+    const c: { winner: 0 | 1 | null; court?: 0 | 1 | null; end?: Partial<OnlineView> } = entry;
+    it.each([0, 1] as const)(`${reason} outcome ${index}, local side %i`, async side => {
+      const { S, repo, mine, settlement, reportSave } = fixture();
+      S.online.side = side; S.online.phase = 'playing';
+      S.stats[mine.id].rewardStreak = 7; S.match.score = [0, 1];
+      await settlement.track();
+      expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0 });
+      const court = c.court === undefined ? 0 : c.court;
+      S.match.phase = court === null ? 'play' : 'over'; S.match.sets = court === 1 ? [0, 1] : [1, 0];
+      Object.assign(S.online, { phase: 'ended', endReason: reason, ...c.end });
+      expect(countedOnlineResult(S.online, court)).toMatchObject({ reason, winner: c.winner });
+      const board = endModel('online', S.online, undefined, false, court);
+      expect(board.result).toBe(c.winner === null ? 'void' : c.winner === side ? 'win' : 'loss');
+      expect(board.played).toBe(reason === 'over' && c.winner !== null);
+      reportSave.mockClear();
+      expect(await settlement.track()).toBe(c.winner === null);
+      expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: c.winner === null ? 7 : 0 });
+      expect(reportSave).toHaveBeenCalledTimes(c.winner === null ? 1 : 0);
+      expect(await settlement.track()).toBe(false); // restoring consumes the hold
+      expect(reportSave).toHaveBeenCalledTimes(c.winner === null ? 1 : 0);
+    });
+  }
+
+  it('only restores an ended online match with a hold for the same identity', async () => {
+    const { S, repo, mine, settlement } = fixture();
+    S.online.phase = 'playing'; S.stats[mine.id].rewardStreak = 7; S.match.score = [0, 1];
+    await settlement.track();
+    S.online.endReason = 'desync';
+    expect(await settlement.track()).toBe(false); // still playing
+    S.online.phase = 'ended'; S.mode = 'bot';
+    expect(await settlement.track()).toBe(false);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0 });
+    S.mode = 'online'; S.matchIdentity++;
+    expect(await settlement.track()).toBe(false);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0 });
+  });
+});
 
 describe('AFK settlement through injected dependencies', () => {
   it.each(['scored', 'departure'] as const)('uses the pinned weekend factor for %s settlement after Monday begins', async kind => {

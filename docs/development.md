@@ -33,6 +33,8 @@ Die [Stats-Sync-Architektur](stats-sync.md) beschreibt die deklarativen Feldrege
 
 `createAppState` erhält `rng` und `createFxState` als Abhängigkeiten. `src/app/host.ts` übergibt die Factory aus `src/fx/state.ts`; `game/` importiert keine Effektlogik. Die gemeinsamen Zustandsverträge liegen in `src/config/fx-state.ts` und `src/config/gimmick-state.ts`. Bestehende Typimporte aus `fx/` bleiben über Re-Exports gültig.
 
+`src/config/online-result.ts` klassifiziert beendete Online-Matches für Ergebnis-Board und Belohnungsserie gemeinsam. Vorrang haben Abgang, AFK-Ergebnis und Pausenaufgabe; der Sieger auf dem Feld zählt nur mit dem Endgrund `over`. Nur dieses ausgespielte Ergebnis wiederholt Satzstand und Statistik im Board. Ein neuer `OnlineEndReason` muss in der vollständigen Fallunterscheidung eingeordnet werden, sonst schlägt die Typprüfung fehl.
+
 ## Größenbudget des ersten Ladens
 
 `node scripts/check-size-budget.mjs` prüft einen vorhandenen Produktionsbuild in `dist/`; `--dist <Ordner>` wählt einen anderen Build. Das Gate führt den Check direkt nach seinem isolierten Produktionsbuild aus und baut dafür kein zweites Mal. Testbuilds mit `WB_DEBUG_HOOK=1` werden abgelehnt.

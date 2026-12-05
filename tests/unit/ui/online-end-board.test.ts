@@ -17,35 +17,6 @@ const view = (rest: Partial<OnlineView> = {}, conn: Partial<OnlineView['conn']> 
 });
 
 describe('endModel: the result in the ribbon', () => {
-  const result = (v: OnlineView, court: 0 | 1 | null = null) => endModel('online', v, undefined, false, court).result;
-
-  it('a match played out on the court: the side with more sets is ours or not', () => {
-    expect(result(view({ endReason: 'over' }), 0)).toBe('win');
-    expect(result(view({ endReason: 'over' }), 1)).toBe('loss');
-    expect(result(view({ side: 1, endReason: 'over' }), 1)).toBe('win');
-  });
-
-  // Review of #1652: the simulation reaches `over` before the checkpoint is verified; a desync or a lost link in that window ends
-  // the session with another reason and drops the held result, so nothing is recorded or rated. The court winner does not count.
-  it('a court result that never settled counts for nobody: desync, P2P disconnect, abandon', () => {
-    for (const endReason of ['desync', 'disconnected', 'abandoned'] as const) expect(result(view({ endReason }), 0), endReason).toBe('void');
-  });
-
-  it('a departure, an agreed AFK end or a pause forfeit name their own winner', () => {
-    const score = { sets: [0, 0] as const, score: [3, 7] as const };
-    expect(result(view({ departureEnd: { winner: 0, ...score } }))).toBe('win');
-    expect(result(view({ departureEnd: { winner: 1, ...score } }))).toBe('loss');
-    expect(result(view({ afkEnd: { kind: 'scored', winner: 1, basis: 'points', ...score } }))).toBe('loss');
-    expect(result(view({ forfeitWinner: 0 }))).toBe('win');
-    expect(result(view({ side: 1, forfeitWinner: 0 }))).toBe('loss');
-  });
-
-  it('an end without a result: unscored AFK, a lost link, a scoreless abort', () => {
-    expect(result(view({ afkEnd: { kind: 'unscored', reason: 'untouched' } }))).toBe('void');
-    expect(result(view({ connectionAlive: false }, { error: 'closed' }))).toBe('void');
-    expect(result(view({ message: 'Vor dem ersten Punkt zu lange unterbrochen.' }))).toBe('void');
-  });
-
   it('names the result in the ribbon text', () => {
     expect(endModel('online', view({ endReason: 'over' }), undefined, false, 0).title).toBe('Sieg!');
     expect(endModel('online', view({ endReason: 'over' }), undefined, false, 1).title).toBe('Niederlage');
@@ -66,6 +37,28 @@ function mount(online: OnlineView, phase: string, sets: [number, number]) {
 }
 
 describe('the online end board', () => {
+  it('repeats the score and stats only for the court result, respecting winner-source priority', () => {
+    const scored = { winner: 1 as const, sets: [0, 0] as const, score: [3, 7] as const };
+    const online = view({ endReason: 'over' });
+    const m = mount(online, 'over', [1, 0]);
+    m.screen.render();
+    expect(m.node('.go-score').hidden).toBe(false);
+    expect(m.node('.go-stats').hidden).toBe(false);
+    expect(m.node('.go-score').innerHTML).toContain('1 : 0');
+    for (const end of [
+      { forfeitWinner: 1 as const },
+      { afkEnd: { kind: 'unscored' as const, reason: 'untouched' as const } },
+      { afkEnd: { kind: 'scored' as const, basis: 'points' as const, ...scored } },
+      { departureEnd: { ...scored, winner: 0 as const } },
+    ]) {
+      Object.assign(online, end);
+      m.screen.render();
+      expect(m.title()).toBe(end.departureEnd ? 'Sieg!' : end.afkEnd?.kind === 'unscored' ? 'Ungewertet' : 'Niederlage');
+      expect(m.node('.go-score').hidden).toBe(true);
+      expect(m.node('.go-stats').hidden).toBe(true);
+    }
+  });
+
   it('a won ranked match reads Sieg! in the ribbon', () => {
     const m = mount(view({ endReason: 'over' }, { policy: RANKED }), 'over', [1, 0]);
     m.screen.render();
