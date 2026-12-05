@@ -149,7 +149,7 @@ test('free items, level rewards and Gold have no tier, and the tier labels trans
 });
 
 test.describe('shop-sets (#1282)', () => {
-  test('the Sets chip follows Seasonal, and buying a set takes the set price once and completes the card', async ({ page }) => {
+  test('the Sets chip follows Seasonal, and buying a set takes the set price once and removes its card (#1967)', async ({ page }) => {
     await page.goto('/tools/ui-library/index.html?case=shop-sets&viewport=390x844');
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
     await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
@@ -169,12 +169,12 @@ test.describe('shop-sets (#1282)', () => {
     await expect(frame.locator('#shop-status')).toContainText(`${price} Gold`);
     await frame.locator('#shop-buy').click();
     await expect(frame.locator('#shop-gold')).toHaveText(String(gold - price));
-    await expect(frame.locator('#shop-grid .shop-set.complete[data-part="set:elf"] .shop-set-done')).toHaveCount(1);
+    // "Show owned items in the shop" is off by default: the complete set leaves, focus moves to the next card (#1967 AC-5).
+    await expect(frame.locator('#shop-grid [data-part="set:elf"]')).toHaveCount(0);
     await expect(frame.locator('#shop-foot')).toBeHidden();
-    await expect(frame.locator('#shop-cats [data-chip="sets"]')).toBeFocused();
-    // Santa is still open, so the tab stays; the bought set offers no purchase.
+    await expect(frame.locator('#shop-grid button.shop-set:focus')).toHaveCount(1);
+    // Santa is still open, so the tab stays.
     await expect(frame.locator('#shop-grid button.shop-set[data-part="set:santa"]')).toBeVisible();
-    await expect(frame.locator('#shop-grid button.shop-set[data-part="set:elf"]')).toHaveCount(0);
   });
 
   test('a set card reads as one line: set name, each part with its state, the price once', async ({ page }) => {
@@ -194,7 +194,7 @@ test.describe('shop-sets (#1282)', () => {
     await expect(frame.locator('#shop-grid .shop-set[data-part="set:santa"] canvas')).toHaveCount(1);
   });
 
-  for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete']) {
+  for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-owned-hidden', 'shop-owned-hidden', 'shop-all-owned-hidden', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete']) {
     test(`${id} passes its expectations`, async ({ page }) => {
       await page.goto(`/tools/ui-library/index.html?case=${id}&viewport=390x844`);
       await expect(page.locator('#preview-state')).toHaveText('Rendered');

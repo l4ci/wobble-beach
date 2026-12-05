@@ -49,6 +49,8 @@ export interface Settings {
   tiltSensitivity: number;
   /** Puristen-Modus (#81): blendet Skins, Shop, Inventar, Erfolge und Fortschritt lokal aus; Werte laufen weiter. */
   purist: boolean;
+  /** Shop (#1967): show owned cards (complete sets, fully bought parts); off hides them. Device-local like the other settings. */
+  showOwnedInShop: boolean;
   /** Last main-menu account reminder, milliseconds since epoch; 0 = never shown. */
   accountNudgeLastShown: number;
   /** The one-time page-fullscreen offer was shown on this device; absent until then, never synced. */

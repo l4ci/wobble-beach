@@ -6,7 +6,7 @@ import type { CosmeticSetUi, SessionQuery, SessionView, UiActions } from '../con
 import type { HomeReturn, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
 import { FEATURED_TAB, shopTabSeason, SETS_TAB, buyStatus, featuredShop, isShopTab, nextShopTab, seasonalShop, setBuyStatus, setsShop, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
-import { setSeason, setSections, type SetOffer } from '../../profile/cosmetic-sets';
+import { setSeason, setSections, type SetOffer, type SetSection } from '../../profile/cosmetic-sets';
 import type { SetCategory } from '../../data/cosmetic-sets';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
 import { SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
@@ -78,7 +78,8 @@ export interface ShopPorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'buyItem'>;
-  session: Pick<SessionView, 'profile' | 'stats'>;
+  /** `showOwnedInShop` (#1967) is read live on every render: off hides complete sets and fully bought parts. */
+  session: Pick<SessionView, 'profile' | 'stats' | 'showOwnedInShop'>;
   /** Cosmetic sets (#1282). Without this port the shop has no Sets tab. */
   sets?: Pick<CosmeticSetUi, 'list' | 'buySet'>;
 }
@@ -95,6 +96,8 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const seasons = () => ctx.query?.itemSeasons?.() ?? [];
   const owned = (i: CosmeticItem) => s.profile!.inventory.includes(i.id);
   const unbought = (g: ShopGroup): CosmeticItem[] => g.items.filter(i => !owned(i));
+  /** The line in place of a tab or set section that hiding owned cards left empty (#1967). */
+  const ownAllHtml = (): string => `<p class="shop-empty">${esc(t('screens.shop.ownAll'))}</p>`;
 
   function thumbHtml(item: CosmeticItem): string {
     const ball = ballById(item.id), color = colorOfItem(item.id);
@@ -127,9 +130,9 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   }
   const countdownLabel = (season: SeasonId): string => t('screens.shop.endsIn', { time: countdownText(ctx.query?.itemSeasonRemaining?.(season) ?? 0) });
   const tiles = (items: readonly CosmeticItem[]): ShopGroup[] => shopGroups(items, s.profile!.inventory);
-  /** The New tab's heading and every part of the newest release; owned parts as owned cards. */
+  /** The New tab's heading and the parts of the newest release: owned parts as owned cards while the setting shows them (#1967), else the own-everything line once none is left. */
   const section = (heading: string, groups: readonly ShopGroup[]): string =>
-    groups.length ? `<h2 class="shop-sec">${esc(heading)}</h2>${groups.map(g => unbought(g).length ? tileHtml(g) : ownedHtml(g)).join('')}` : '';
+    `<h2 class="shop-sec">${esc(heading)}</h2>${groups.length ? groups.map(g => unbought(g).length ? tileHtml(g) : ownedHtml(g)).join('') : ownAllHtml()}`;
   /** The selectable tiles of the active tab in display order (owned cards on New are not). */
   function groupsOf(): ShopGroup[] {
     const season = shopTabSeason(tab);
@@ -185,6 +188,14 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const note = status.kind === 'short' || (status.kind === 'buyable' && button.disabled) ? button.label : '';
     return `${setName(o)}, ${t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })}${note ? `, ${note}` : ''}`;
   }
+  /** The Sets view's sections (#1734) over every offered set, so a category of complete sets keeps its heading; `shown` drops complete sets unless the setting shows them (#1967). */
+  function setView(): { section: SetSection<SetOffer>; shown: SetOffer[] }[] {
+    return setSections(setOffers(), o => o.set, seasons(), ctx.catalog).map(section => ({ section, shown: section.entries.filter(o => s.showOwnedInShop || !o.complete) }));
+  }
+  /** The selectable set cards in display order: a purchase hands focus to a neighbour from this list. */
+  const setOrder = (): string[] => setView().flatMap(v => v.shown.filter(o => !o.complete).map(o => SET_PART + o.set.id));
+  /** Jump chips only for sections with a card left (#1967 AC-4). */
+  const jumpCategories = (): SetCategory[] => setView().filter(v => v.shown.length).map(v => v.section.category);
   const selectedSet = (offers: readonly SetOffer[]): SetOffer | undefined => offers.find(o => !o.complete && sel?.part === SET_PART + o.set.id);
 
   function statusText(group: ShopGroup): string {
@@ -232,7 +243,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (!visible.length) $('shop-grid').innerHTML = `<p class="shop-empty" role="status">${esc(t('screens.shop.allBought'))}</p>`;
     else if (tab === FEATURED) {
       const f = featuredShop(seasons(), ctx.catalog);
-      $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), shopGroups(f.newest.items, p.inventory, true)) : '';
+      $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), shopGroups(f.newest.items, p.inventory, s.showOwnedInShop)) : '';
     } else {
       const season = shopTabSeason(tab)!;
       $('shop-grid').innerHTML = `<p class="shop-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` + groups.map(tileHtml).join('');
@@ -259,13 +270,14 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   }
   /** The Sets tab (#1282): set cards under one heading per category (#1734); a selected set fills the footer. */
   function renderSets(focus: ShopFocus | null): void {
-    const offers = setOffers(), chosen = selectedSet(offers), sections = setSections(offers, o => o.set, seasons(), ctx.catalog);
+    const chosen = selectedSet(setOffers()), view = setView();
     if (!chosen) sel = null;
     renderItemBar($('shop-foot'), chosen ? setFootView(chosen) : null, BAR_IDS);
     $('shop-status').textContent = chosen ? setStatusText(chosen) : '';
-    $('shop-grid').innerHTML = sections.map(sec =>
-      `<h2 class="shop-sec" id="${setSectionId(sec.category)}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(setCardHtml).join('')}`).join('');
-    renderJumps(sections.map(sec => sec.category));
+    // A section that hiding left empty keeps its heading, marked so the scroll spy skips it, over the own-everything line (#1967).
+    $('shop-grid').innerHTML = view.map(({ section: sec, shown }) =>
+      `<h2 class="shop-sec" id="${setSectionId(sec.category)}"${shown.length ? '' : ' data-empty=""'}>${esc(t(setCategoryKey(sec.category)))}</h2>${shown.length ? shown.map(setCardHtml).join('') : ownAllHtml()}`).join('');
+    renderJumps(jumpCategories());
     paintThumbs();
     syncCountdown();
     if (focus) restoreFocus(focus);
@@ -296,14 +308,14 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   bindChipRow($('shop-setcats'), id => {
     const heading = el.querySelector<HTMLElement>(`#${setSectionId(id)}`); if (!heading) return;
     jump = id as SetCategory; pinned = true;
-    renderJumps(setSections(setOffers(), o => o.set, seasons(), ctx.catalog).map(sec => sec.category));
+    renderJumps(jumpCategories());
     el.scrollTop += heading.getBoundingClientRect().top - jumpEdge() - 4;
   });
   /** Scrolling by hand moves the active jump chip to the last heading that reached the row. */
   el.addEventListener('scroll', () => {
     const row = $('shop-setcats'); if (tab !== SETS_TAB || row.hidden) return;
     if (pinned) { pinned = false; return; }   // the jump's own scroll: the chosen chip stays, also for a last section too short to reach the row
-    const edge = jumpEdge() + 8, headings = [...el.querySelectorAll<HTMLElement>('#shop-grid .shop-sec')];
+    const edge = jumpEdge() + 8, headings = [...el.querySelectorAll<HTMLElement>('#shop-grid .shop-sec:not([data-empty])')];
     const inView = headings.filter(h => h.getBoundingClientRect().top <= edge).at(-1) ?? headings[0];
     const id = inView?.id.slice('shop-setsec-'.length) as SetCategory | undefined;
     if (!id || id === jump) return;
@@ -321,6 +333,11 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const hidden = tile.getBoundingClientRect().bottom - $('shop-foot').getBoundingClientRect().top;
     if (hidden > -6) el.scrollTop += hidden + 6;
   }
+  /** Focus after a purchase: `order[at]` itself while still selectable, else the next of `order`, else the ones before it nearest first, else the active chip. */
+  function focusNeighbour(order: readonly string[], at: number, now: readonly string[]): void {
+    const from = Math.max(at, 0), left = new Set(now), next = [...order.slice(from), ...order.slice(0, from).reverse()].find(x => left.has(x));
+    restoreFocus({ part: next ?? '' });
+  }
   $('shop-grid').addEventListener('click', e => {
     const part = closestTarget(e, 'button.shopitem')?.dataset.part; if (!part) return;
     sel = sel?.part === part ? null : { part, id: '' };   // an empty id resolves to the first unbought colour in render
@@ -331,9 +348,12 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const setId = closestTarget(e, 'button[data-buy-set]')?.dataset.buySet;
     if (setId) {
       if (!ctx.sets || sel?.part !== SET_PART + setId) return;
+      const before = setOrder(), at = before.indexOf(sel.part);
       const finish = (bought: boolean): void => {
         if (!bought) { render(); return; }
-        sel = null; render({ chip: SETS_TAB });   // the bought card stays as a complete card, which takes no focus
+        // The bought card leaves (or stays as a complete card, which takes no focus): focus the next card, else the one before, else the active chip (#1967 AC-5).
+        sel = null; render(null);
+        focusNeighbour(before, at, setOrder());
       };
       const bought = ctx.sets.buySet(setId);
       if (typeof bought === 'boolean') finish(bought);
@@ -343,13 +363,12 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const id = closestTarget(e, 'button[data-buy]')?.dataset.buy;
     if (id) {
       if (!sel || !cosmeticById(id)) return;
-      const before = groupsOf().map(g => g.part), at = before.indexOf(sel.part), part = sel.part;
+      const before = groupsOf().map(g => g.part), at = before.indexOf(sel.part);
       const finish = (bought: boolean): void => {
         if (!bought) { render(); return; }
         sel = null; render(null);
         // Focus: the tile again while colours are left, else the neighbour after it, else the one before, else the active chip.
-        const left = new Set(groupsOf().map(g => g.part)), next = [part, ...before.slice(at + 1), ...before.slice(0, at).reverse()].find(x => left.has(x));
-        restoreFocus({ part: next ?? '' });
+        focusNeighbour(before, at, groupsOf().map(g => g.part));
       };
       // A live profile buys through the server: the answer comes later (#1346); a local purchase answers at once.
       const bought = ctx.actions.buyItem(id);

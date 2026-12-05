@@ -63,11 +63,18 @@ describe('decodeSettings', () => {
     expect(dec({ purist: 'ja' }).purist).toBe(false);
     expect(decodeSettings(encodeSettings({ ...D, purist: true }), D).purist).toBe(true);
   });
+  it('showOwnedInShop (#1967): off by default and for old saves, only true turns it on, true survives encode/decode', () => {
+    expect(D.showOwnedInShop).toBe(false);
+    expect(dec({ level: 1 }).showOwnedInShop).toBe(false);
+    expect(dec({ showOwnedInShop: true }).showOwnedInShop).toBe(true);
+    expect(dec({ showOwnedInShop: 'yes' }).showOwnedInShop).toBe(false);
+    expect(decodeSettings(encodeSettings({ ...D, showOwnedInShop: true }), D).showOwnedInShop).toBe(true);
+  });
   it('preserves historical settings while discarding the obsolete global ball override', () => {
     const raw = fixture('settings-current.json');
     const { ballChoice: _obsolete, ...retained } = JSON.parse(raw);
-    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings,
-      custom: { ...retained.custom, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } });   // the fixture predates #838 and #1691 to #1698: today's keys
+    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings, showOwnedInShop: false,
+      custom: { ...retained.custom, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } });   // the fixture predates #838, #1691 to #1698 and #1967: today's keys
   });
   it('coopUseProfile:false without coopProf keeps the default (legacy 2552)', () => {
     expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual(D.coopProf);

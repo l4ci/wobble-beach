@@ -288,8 +288,10 @@ setup-tournament-match composition
 setup-vs-bot-names composition
 setup-vs-two-names composition
 shop-all-owned composition
+shop-all-owned-hidden composition
 shop-featured-in-season composition
 shop-featured-out-of-season composition
+shop-owned-hidden composition
 shop-rarity-help composition
 shop-seasonal-in-season composition
 shop-selected composition
@@ -298,6 +300,7 @@ shop-sets-all-complete composition
 shop-sets-complete composition
 shop-sets-one-category composition
 shop-sets-out-of-season composition
+shop-sets-owned-hidden composition
 shop-sets-too-expensive composition
 shop-too-expensive composition
 shop-variants-bought composition

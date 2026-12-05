@@ -20,7 +20,7 @@ type Mode = 'local' | 'live' | 'offline';
 function mount(over: { mode?: Mode; busy?: boolean; localGold?: number; serverGold?: number; sets?: boolean } = {}, inFlight: { busy?: boolean } = over) {
   const d = stubDom(), profile = { id: 'p1', inventory: [] } as unknown as Profile, winter = activeSeasons(2026, 12, 1);
   const ctx: ShopPorts = {
-    router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn(() => true) }, session: { profile, stats: { p1: { gold: over.localGold ?? 1000 } as never } },
+    router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn(() => true) }, session: { profile, stats: { p1: { gold: over.localGold ?? 1000 } as never }, showOwnedInShop: false },
     ...over.mode ? { economy: { shown: () => (over.mode === 'local' ? null : { gold: over.serverGold ?? 1000, xp: 0, pending: 0 }), mode: () => over.mode!, busy: () => inFlight.busy ?? false } } : {},
     ...over.sets ? { query: { itemSeasons: () => winter }, sets: { list: COSMETIC_SETS, buySet: vi.fn(() => false) } } : {},
   };
