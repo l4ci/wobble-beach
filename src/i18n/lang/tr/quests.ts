@@ -32,6 +32,7 @@ export const trQuests = {
   "quests.help.crossed": "Şunlarda sayılmaz:",
   "quests.help.customName": "Özel kurallar",
   "quests.help.customMin": "Özel kurallarda maç, set başına 15 puandan itibaren sayılır.",
+  "quests.help.customMild": "Özel kurallarda yalnızca şu değişiklikler sayılır: Set, 15+ puan, Turbo, yüksek file, Yakalama, Hızlanan seri, Ay zıplaması.",
   "quests.help.customReq": "Yalnızca Özel kurallarla sayılır: {modifier}, set başına en az 15 puan.",
   "quests.help.D01": "Bir maçı normal şekilde bitir.",
   "quests.help.points": "{n} puan topla. Yalnızca normal biten maçlar sayılır.",

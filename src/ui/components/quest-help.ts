@@ -36,6 +36,7 @@ export function questHelpHtml(q: QuestInstance): string {
   const crossed = rules.crossed.map(mode => `<li data-mode="${mode}">${modeIconCrossed(mode)}<span>${esc(t(MODE_NAME[mode]))}</span></li>`);
   if (rules.custom === 'crossed') crossed.push(`<li data-mode="custom">${modeIconCrossed('custom')}<span>${esc(t('quests.help.customName'))}</span></li>`);
   const condition = rules.custom === 'min-points' ? t('quests.help.customMin')
+    : rules.custom === 'mild' ? t('quests.help.customMild')
     : rules.custom === 'required' ? t('quests.help.customReq', { modifier: modifierText(q) }) : '';
   return `<p class="hp-what">${esc(questHelpWhat(q))}</p>${crossed.length ? `<p class="hp-h">${esc(t('quests.help.crossed'))}</p><ul class="hp-list">${crossed.join('')}</ul>` : ''}${condition ? `<p class="hp-cust">${modeIcon('custom')}<span>${esc(condition)}</span></p>` : ''}`;
 }

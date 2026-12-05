@@ -1,7 +1,27 @@
 import { eventForWeek } from '@wobble/shared/protocol';
-import { customOn } from '../config/rules';
+import { CUSTOM_DEFAULT, customOn, effSets, speedFactor, type CustomRules, type RuleInputs } from '../config/rules';
 import type { QuestInstance, QuestMatchCapture, QuestMatchResult } from '../config/quests';
 import { questDefinition } from './quest-catalogue';
+
+/**
+ * Custom rule values a standard quest accepts besides the defaults (#1946, list approved by the maintainer): changes that keep
+ * the match a normal full-length game. Every other value of every rule blocks. No career rule: a boss counts through its rules.
+ */
+export const QUEST_MILD_CUSTOM: { readonly [K in keyof CustomRules]?: readonly CustomRules[K][] } = {
+  sets: [1, 3, 5], points: [15, 21, 25], speed: [1.25], net: [1.3], catchup: [true], speedup: [true], jump: [1.25],
+};
+
+/** The speed factor of a Turbo match; a mild Custom match at this speed counts as Turbo for D08 (#1946). */
+const TURBO_SPEED = 1.25;
+
+/** True when Custom rules are off, or differ from the defaults only in values `QUEST_MILD_CUSTOM` allows. A field a stored match lacks plays as its default. */
+export function mildCustom(r: RuleInputs): boolean {
+  if (!customOn(r)) return true;
+  return (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).every(k => {
+    const value = r.custom[k] ?? CUSTOM_DEFAULT[k];
+    return k === 'on' || value === CUSTOM_DEFAULT[k] || (QUEST_MILD_CUSTOM[k] as readonly unknown[] | undefined)?.includes(value) === true;
+  });
+}
 
 /**
  * Whether a match of this shape can count for the quest at all, before the end kind and the metric are read.
@@ -17,7 +37,7 @@ export function questEligible(q: QuestInstance, match: QuestMatchCapture): boole
   const bot = match.rules.mode === 'bot';
   const id = q.typeId;
   if (def.restriction === 'event') return eventMatch(q, match);
-  if (def.restriction === 'standard' && custom) {
+  if (def.restriction === 'standard' && !mildCustom(match.rules)) {
     return false;
   }
   if ((def.restriction === 'guarded' || def.restriction === 'custom') && custom && match.rules.custom.points < 15) {
@@ -42,10 +62,12 @@ export function questEligible(q: QuestInstance, match: QuestMatchCapture): boole
   if (id === 'D07' && match.loadout.ball !== q.params.ball) {
     return false;
   }
-  if (id === 'D08' && !match.rules.turbo) {
+  // The speed the match plays (#1946): the Turbo setting, or Custom speed 1.25 (Custom rules ignore the Turbo setting).
+  if (id === 'D08' && speedFactor(match.rules) !== TURBO_SPEED) {
     return false;
   }
-  if (id === 'D12' && match.rules.setsMode !== 3) {
+  // The sets the match plays: Custom sets when Custom rules are on (#1946), else the sets setting.
+  if (id === 'D12' && effSets(match.rules) !== 3) {
     return false;
   }
   return true;

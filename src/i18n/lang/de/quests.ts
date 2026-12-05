@@ -29,6 +29,7 @@ export const deQuests = {
   "quests.help.crossed": "Zählt nicht in:",
   "quests.help.customName": "Custom-Regeln",
   "quests.help.customMin": "Mit Custom-Regeln zählt das Spiel ab 15 Punkten pro Satz.",
+  "quests.help.customMild": "Mit Custom-Regeln zählt es nur mit diesen Änderungen: Sätze, ab 15 Punkten, Turbo, hohes Netz, Aufholhilfe, Rallye-Tempo, Mondsprung.",
   "quests.help.customReq": "Zählt nur mit Custom-Regeln: {modifier}, mindestens 15 Punkte pro Satz.",
   "quests.help.D01": "Spiele ein Spiel regulär zu Ende.",
   "quests.help.points": "Sammle {n} Punkte. Es zählen nur regulär beendete Spiele.",
