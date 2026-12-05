@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQuestService, type QuestCreditEvent } from '../../../src/app/quest-service';
 import { activateQuests } from '../../../src/profile/quest-model';
+import { questEventAt } from '../../../src/profile/quest-catalogue';
+import { eventRuleInputs } from '../../../src/config/weekly-event';
+import { weeklyEventAt } from '@wobble/shared/protocol';
 import { newProfileStats } from '../../../src/profile/model';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { ProfileStats } from '../../../src/config/types';
@@ -129,6 +132,39 @@ const result: QuestMatchResult = {
   touches: [1, 30],
   smashes: [0, 5]
 };
+
+it.each(['settlement', 'save'] as const)('announces no event gold when the event ends before local %s completes', async stage => {
+  const f = fixture();
+  const state = f.stats.p!.quests as QuestState;
+  const event = weeklyEventAt(initialNow), identity = questEventAt(initialNow)!;
+  state.zone = 'America/Los_Angeles';
+  state.weekly.catalogueVersion = 2;
+  const quest = state.weekly.quests.find(q => q.slot === 'V')!;
+  Object.assign(quest, { typeId: 'W15', target: 3, progress: 2, receipt: undefined, distinct: [], params: { eventWeek: identity.weekId, eventId: identity.eventId } });
+  f.time(event.endsAt - 1);
+  await f.service.activate('p', false);
+  f.service.start([{ ...start, rules: eventRuleInputs(event, 'bot'), event: identity }]);
+  // Let the start save finish before holding the settlement write.
+  await f.service.retry('p');
+  const events: QuestCreditEvent[] = [];
+  f.service.subscribe(e => { if (e) events.push(e); });
+  const finish = stage === 'save' ? deferNextSave(f) : null;
+  if (stage === 'settlement') f.time(event.endsAt);
+  const settled = f.service.settle(result);
+  if (finish) {
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(f.service.view('p').status).toBe('saving');
+    f.time(event.endsAt);
+    finish({ ok: true });
+  }
+  await settled;
+  expect(f.service.view('p').state?.weekly.quests.find(q => q.id === quest.id)).toMatchObject({ progress: 3, receipt: undefined });
+  expect(events.filter(e => e.instanceIds.includes(quest.id))).toEqual([]);
+  expect(await f.service.claim('p', quest.id)).toBe(0);
+  expect(f.stats.p!.gold).toBe(100);
+  f.service.dispose();
+});
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   vi.clearAllTimers();

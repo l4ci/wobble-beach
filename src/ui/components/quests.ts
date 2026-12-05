@@ -5,7 +5,7 @@ import { onLangChange, t } from '../../i18n';
 import { questGoalKey } from '../text-keys';
 import { esc } from '../dom';
 import { calendarAt, questCountdown } from '../../profile/quest-calendar';
-import { questEnded, questEndsAt } from '../../profile/quest-catalogue';
+import { questClaimable, questEnded, questEndsAt } from '../../profile/quest-catalogue';
 import { mountRichHelpTip } from './help-tip';
 import { QUEST_CHECK, QUEST_COIN, questIcon, questSavingMark, type QuestSavingMark } from './quest-icons';
 import { questHelpHtml, questParamName } from './quest-help';
@@ -58,7 +58,7 @@ export interface QuestRowClock { now: number; reset: number }
 /** A finished quest without a receipt waits for its claim (#1408); a receipt still saving is `complete-pending`. An event quest not paid when its event ends is `ended`. */
 function questPhase(q: QuestInstance, pending: readonly string[], at = Date.now()) {
   if (!q.receipt && questEnded(q, at)) return 'ended';
-  return q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress >= q.target ? 'claimable' : q.progress > 0 ? 'in-progress' : 'open';
+  return q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : questClaimable(q, at) ? 'claimable' : q.progress > 0 ? 'in-progress' : 'open';
 }
 /** The claim button of a finished quest (#1408): the achievement claim look (coin and amount); the aria-label names goal and gold. */
 function claimButton(q: QuestInstance, label: string, offline = false): string {
@@ -196,7 +196,7 @@ export function questOpenCount(state: QuestState | null, at = Date.now()): numbe
 /** Current daily and weekly quests that are finished and wait for their claim (#1408); null means the board is not available. */
 export function questClaimCount(state: QuestState | null, at = Date.now()): number | null {
   if (!state) return null;
-  return [...state.daily.quests, ...state.weekly.quests].filter(quest => quest.progress >= quest.target && !quest.receipt && !questEnded(quest, at)).length;
+  return [...state.daily.quests, ...state.weekly.quests].filter(quest => questClaimable(quest, at)).length;
 }
 
 /** Only persisted receipts count as credited; reaching the target alone can still be saving. An ended event quest never gets paid, so it does not block "all credited". */
