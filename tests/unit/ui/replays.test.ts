@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { visibleFeatures } from '../../../src/profile/features';
 import type { UiContext } from '../../../src/ui/context';
@@ -32,7 +32,9 @@ function context(purist = false) {
     actions: { openReplays }, replays: { list: () => [], verify: () => 'ok', remove: () => true }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) } as unknown as UiContext;
   return { ctx, openReplays, show, to };
 }
-afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
+// #1962: the home mounts the UTC weekend notice on Saturday and Sunday; pin a Thursday so the fake document needs no createElement.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-11-19T12:00:00Z')); });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); setLang('de'); });
 describe('local replay list (#377)', () => {
   it('exposes replay visibility alongside the other purist features', () => {
     expect(visibleFeatures({ purist: false })).toHaveProperty('replays', true);

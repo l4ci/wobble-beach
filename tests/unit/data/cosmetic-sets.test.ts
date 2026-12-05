@@ -41,6 +41,33 @@ it('counts complete sets only', () => {
   expect(completeSets(['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit'])).toBe(2);
 });
 
+/** A set's wearable parts; its colour and ball are pinned on their own in MATCHING. */
+const isColourOrBall = (id: string) => id.startsWith('color:') || id.startsWith('ball:');
+const wearables = (id: string) => cosmeticSetById(id)?.items.filter(i => !isColourOrBall(i));
+
+// #1884 put a colour and a ball into the Snowman set; #1944 adds the approved table (orchestrator relay round 33: rows A1 to
+// A7 and B3). Every other set has neither, and the colour and ball come after the wearable parts.
+const MATCHING: Readonly<Record<string, readonly string[]>> = {
+  hawaii: ['ball:coconut'],
+  leprechaun: ['color:Kleeblatt'],
+  easterbunny: ['color:Ostereier', 'ball:easteregg'],
+  halloweenghost: ['ball:pumpkin'],
+  snowman: ['color:Schneemann', 'ball:snowball'],
+  gingerbread: ['color:Lebkuchen'],
+  sandcastle: ['color:Sand', 'ball:beach'],
+  frog: ['color:Frosch'],
+  giraffe: ['color:Giraffe'],
+};
+
+it('gives the approved sets their matching colour and ball, after the wearable parts, and no other set either (#1944)', () => {
+  const extras = Object.fromEntries(COSMETIC_SETS.map(s => [s.id, s.items.filter(isColourOrBall)]).filter(([, e]) => e.length));
+  expect(extras).toEqual(MATCHING);
+  for (const set of COSMETIC_SETS) {
+    const firstExtra = set.items.findIndex(isColourOrBall);
+    if (firstExtra >= 0) expect(set.items.slice(firstExtra).every(isColourOrBall), set.id).toBe(true);
+  }
+});
+
 // #1686: the confirmed list (orchestrator decision on AC-1, round 29). A colour variant is its own item id (`cap:rot`), so a
 // set entry names one colour (ruling 5) and only that colour is owned, priced and worn for the set (ruling 6).
 const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
@@ -76,7 +103,7 @@ const CONFIRMED: Readonly<Record<string, readonly string[]>> = {
   leprechaun: ['leprechaunhat', 'leprechaunsuit'],
   easterbunny: ['bunnyears', 'bunnynose', 'eastereggcostume'],
   halloweenghost: ['witchhat', 'ghostsheet'],
-  snowman: ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball'],
+  snowman: ['carrotnose', 'charcoaleyes', 'bobblebeanie'],
   gingerbread: ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'],
   ski: ['earmuffs', 'skigoggles', 'skisuit'],
   penguin: ['penguincostume', 'scarf'],
@@ -98,7 +125,7 @@ it('ships the confirmed sets of #1686 and #1742, then the beach sets Shark (#172
   const order = Object.keys(CONFIRMED);
   order.splice(order.indexOf('tourist') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows the #1742 sets
   expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle', 'icecream', ...Object.keys(ANIMALS)]);
-  for (const [id, items] of Object.entries(CONFIRMED)) expect(cosmeticSetById(id)?.items, id).toEqual(items);
+  for (const [id, items] of Object.entries(CONFIRMED)) expect(wearables(id), id).toEqual(items);
 });
 
 it('an item, in any colour, belongs to one set only (ruling 1)', () => {
@@ -166,7 +193,7 @@ it('ships the permanent Seagull set of a new hood and a new body', () => {
 // #1732: the Sandcastle beach set, two new items. Beach sets stay permanent (#1734); each part sells alone too.
 it('ships the permanent Sandcastle set of a new sandcastle hat and a new bucket and spade belt', () => {
   const items = ['sandcastlehat', 'bucketspadebelt'];
-  expect(cosmeticSetById('sandcastle')?.items).toEqual(items);
+  expect(wearables('sandcastle')).toEqual(items);
   expect(items.map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
   expect(items.map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
   expect(items.map(id => priceOf(id))).toEqual([130, 130]);
@@ -175,7 +202,7 @@ it('ships the permanent Sandcastle set of a new sandcastle hat and a new bucket 
 // #1727: one new permanent body per animal head; it sells alone at the price of the other costume bodies.
 it('ships the eight permanent animal sets of an existing head and a new body', () => {
   for (const [id, [head, body]] of Object.entries(ANIMALS)) {
-    expect(cosmeticSetById(id)?.items, id).toEqual([head, body]);
+    expect(wearables(id), id).toEqual([head, body]);
     expect(itemById(body)?.slot, body).toBe('body');
     expect([itemById(head)?.season, itemById(body)?.season], id).toEqual([undefined, undefined]);
     expect(priceOf(body), body).toBe(priceOf('sharkbody'));

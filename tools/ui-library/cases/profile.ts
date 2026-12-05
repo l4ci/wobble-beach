@@ -652,6 +652,11 @@ const shopSets: LibraryCase[] = [
       { state: 'set-with-colour', selector: `${setCard('snowman')} > .sr-only`, text: partSpoken('color:Schneemann', false) },
       { state: 'set-with-ball', selector: `${setCard('snowman')} canvas[data-set-thumb*="ball:snowball"]` },
       { state: 'set-with-ball', selector: `${setCard('snowman')} > .sr-only`, text: partSpoken('ball:snowball', false) },
+      // #1944: permanent sets with a matching colour or ball show them on the card too (Sandcastle, Frog, Hawaii).
+      { state: 'set-with-colour', selector: `${setCard('sandcastle')} canvas[data-set-thumb*="color:Sand"]` },
+      { state: 'set-with-colour', selector: `${setCard('frog')} canvas[data-set-thumb*="color:Frosch"]` },
+      { state: 'set-with-ball', selector: `${setCard('sandcastle')} canvas[data-set-thumb*="ball:beach"]` },
+      { state: 'set-with-ball', selector: `${setCard('hawaii')} canvas[data-set-thumb*="ball:coconut"]` },
       { state: 'sets-chip', selector: '#shop-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets'), absent: '#shop-cats [data-chip="featured"].on' },
       { state: 'set-cards', selector: setCard('santa'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-cards', selector: setCard('elf'), text: () => t('screens.cosmeticSet.elf') },
       { state: 'set-cards', selector: `${setCard('santa')} canvas[data-set-thumb="santahat santabeard santaoutfit"]` }, { state: 'set-cards', selector: `${setCard('elf')} canvas[data-set-thumb="elfhat elfoutfit"]` },

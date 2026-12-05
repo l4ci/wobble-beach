@@ -16,9 +16,16 @@ const SIZES = [
   { name: 'narrow 320x568', width: 320, height: 568 },
 ];
 /** Every control of the home, in reading order. */
+/**
+ * #1962: the UTC weekend bonus adds a notice above the quick-play row on Saturday and Sunday. Every case pins the clock:
+ * a Thursday without the notice, a Sunday of the same event week with it.
+ */
+const WEEKDAY = Date.parse('2026-11-19T12:00:00Z'), WEEKEND = Date.parse('2026-11-22T12:00:00Z');
+const CLOCKS = [{ label: '', weekend: false }, { label: ' with the weekend bonus', weekend: true }];
 const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '[data-quick="bot"]', '#m-event', '[data-quick="online"]', '#m-inv1', '#m-shop1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
 
-async function openHome(page: Page, width: number, height: number, history: boolean | 'reverse' = false): Promise<void> {
+async function openHome(page: Page, width: number, height: number, history: boolean | 'reverse' = false, weekend = false): Promise<void> {
+  await page.clock.setFixedTime(weekend ? WEEKEND : WEEKDAY);
   await page.addInitScript(({ preset, history }) => {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     if (history) {
@@ -33,6 +40,7 @@ async function openHome(page: Page, width: number, height: number, history: bool
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('#m-playbig')).toBeVisible();
+  await expect(page.locator('#m-step1 .weekend-bonus'), 'the pinned clock decides the weekend notice').toHaveCount(weekend ? 1 : 0);
 }
 
 test('home #1096: landscape entries shrink from the unchanged portrait sizes @desktop @mobile', async ({ page }) => {
@@ -57,9 +65,9 @@ test('home #1096: landscape entries shrink from the unchanged portrait sizes @de
   }
 });
 
-for (const { name, width, height } of SIZES) {
-  test(`home fits ${name}: every control inside the screen and none over another @desktop`, async ({ page }) => {
-    await openHome(page, width, height);
+for (const { name, width, height } of SIZES) for (const { label, weekend } of CLOCKS) {
+  test(`home fits ${name}${label}: every control inside the screen and none over another @desktop`, async ({ page }) => {
+    await openHome(page, width, height, false, weekend);
     const boxes: { id: string; x: number; y: number; w: number; h: number }[] = [];
     for (const id of CONTROLS) {
       const el = page.locator(id).first();
@@ -84,8 +92,8 @@ for (const { name, width, height } of SIZES) {
     expect(scroll.w).toBeLessThanOrEqual(scroll.iw); expect(scroll.h).toBeLessThanOrEqual(scroll.ih);
   });
 
-  test(`home ${name}: bottom-bar entries are at least 44px, top icons stay 32px, Spielen is centred @desktop`, async ({ page }) => {
-    await openHome(page, width, height);
+  test(`home ${name}${label}: bottom-bar entries are at least 44px, top icons stay 32px, Spielen is centred @desktop`, async ({ page }) => {
+    await openHome(page, width, height, false, weekend);
     for (const id of ['#m-inv1', '#m-shop1', '#m-quests', '#m-ach1']) {
       const b = await page.locator(id).boundingBox();
       if (!b) continue;
@@ -106,8 +114,8 @@ for (const { name, width, height } of SIZES) {
     expect(Math.abs(go.x + go.width / 2 - width / 2), 'Spielen centre').toBeLessThanOrEqual(1);
   });
 
-  test(`home ${name}: the quest entry stays clear of the brand @desktop`, async ({ page }) => {
-    await openHome(page, width, height);
+  test(`home ${name}${label}: the quest entry stays clear of the brand @desktop`, async ({ page }) => {
+    await openHome(page, width, height, false, weekend);
     const quest = (await page.locator('#m-quests').boundingBox())!;
     const brand = await page.evaluate(() => {   // the glyphs of the logo words and the tagline, not their full-width blocks
       const ink = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
@@ -120,13 +128,13 @@ for (const { name, width, height } of SIZES) {
 }
 
 /** #1687: 871x553 is the iPhone Duo inner display in landscape with the browser bars shown (34 px bottom safe area, round 28 reading). */
-for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 0 })), { name: 'wide low 871x553', width: 871, height: 553, inset: 34 }]) {
-  test(`home ${name}: the wobble stands on the line above the quick-play row, below the brand @desktop`, async ({ page, browserName }) => {
+for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 0 })), { name: 'wide low 871x553', width: 871, height: 553, inset: 34 }]) for (const { label, weekend } of CLOCKS) {
+  test(`home ${name}${label}: the wobble stands on the line above the quick-play row, below the brand @desktop`, async ({ page, browserName }) => {
     if (inset && browserName === 'chromium') {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: inset, left: 0 } });
     }
-    await openHome(page, width, height);
+    await openHome(page, width, height, false, weekend);
     const figure = () => page.evaluate(() => {
       const c = document.querySelector('#c')!.getBoundingClientRect(), v = window.__wbDebug!.sceneView();
       const box = (selector: string) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return { top: r.top - c.top, bottom: r.bottom - c.top }; };
@@ -169,9 +177,9 @@ test('home: Tab reaches every entry and the focus ring shows @desktop', async ({
 });
 
 
-for (const { name, width, height } of SIZES) {
-  test(`home history fits ${name}: three chips, bounded heights and no overlap @desktop`, async ({ page }) => {
-    await openHome(page, width, height, true);
+for (const { name, width, height } of SIZES) for (const { label, weekend } of CLOCKS) {
+  test(`home history fits ${name}${label}: three chips, bounded heights and no overlap @desktop`, async ({ page }) => {
+    await openHome(page, width, height, true, weekend);
     await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
     const selectors = ['[data-quick="tournament"]', '#m-event', '[data-quick="2p"]'];
     await expect(page.locator('.home-quick button')).toHaveCount(3);
@@ -205,8 +213,8 @@ test('home history: Tab follows last, event, most played @desktop', async ({ pag
 });
 
 
-test('home reversed history: Online, event, Bot share visual and Tab order @desktop', async ({ page, browserName }) => {
-  await openHome(page, 844, 390, 'reverse');
+for (const { label, weekend } of CLOCKS) test(`home reversed history${label}: Online, event, Bot share visual and Tab order @desktop`, async ({ page, browserName }) => {
+  await openHome(page, 844, 390, 'reverse', weekend);
   const selectors = ['[data-quick="online"]', '#m-event', '[data-quick="bot"]'];
   const boxes = await Promise.all(selectors.map(selector => page.locator(selector).boundingBox()));
   expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);

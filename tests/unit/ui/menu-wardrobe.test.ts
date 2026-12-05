@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { toast } from '../../../src/ui/components/toast';
 import type { UiContext } from '../../../src/ui/context';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-afterEach(() => vi.unstubAllGlobals());
+// #1962: the home mounts the UTC weekend notice on Saturday and Sunday; pin a Thursday so the fake document needs no createElement.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-11-19T12:00:00Z')); });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 function dom() {
   const nodes = new Map<string, ReturnType<typeof node>>();
