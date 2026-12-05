@@ -13,13 +13,13 @@ import { pgTournamentStore } from './pg-tournaments';
 import { pgAdminStore } from './pg-admin-store';
 import { pgEconomyCutover } from './pg-economy-cutover';
 import { pgReferralStore } from './pg-referral-store';
-import { wins } from '@wobble/shared';
+import { planPush, type PushQuota, type PushRow } from './doc-push';
 import type pg from 'pg';
 import { pgAccountSaves, type AccountTransactionOptions } from './pg-account-saves';
 import { pgDeletions } from './pg-deletion-store';
 import { liveAccount, liveDevice } from './pg-read-fence';
 import { AccountSaveError } from './account-save-store';
-import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type GrowthBase, type GrowthGuard, type StoreResult, type SyncDoc } from './store';
+import { QuotaError, CloudDeletedError, CloudUnavailableError, type DocKey, type DocStore, type GrowthBase, type GrowthGuard, type StoreResult, type SyncDoc } from './store';
 
 interface DocRow { key: string; body: string | null; updated_at: string; seq: string; growth_base?: string | null }
 
@@ -103,12 +103,12 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     /**
      * One transaction per push, serialised per device by a transaction-scoped advisory lock. Seqs of one device are
      * therefore allocated and committed in the same order, so a pull that has seen seq n never misses a smaller seq
-     * committed later. LWW is decided by the shared `wins()` in TypeScript, the same function the client runs, so
-     * client and server can never pick different winners (no second rule in SQL). An accepted update takes a new seq,
+     * committed later. LWW, growth guard and quota are decided in TypeScript by `planPush`, shared with the memory store;
+     * its LWW is `wins()`, the same function the client runs, so client and server can never pick different winners
+     * (no second rule in SQL). An accepted update takes a new seq,
      * so it is pulled again.
      */
     async upsert(deviceId, docs, quota, guard?: GrowthGuard): Promise<StoreResult> {
-      const res: StoreResult = { accepted: [], rejected: [] };
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -116,57 +116,42 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
         const device=await client.query<{account_id:string|null}>('SELECT account_id FROM devices WHERE id=$1 FOR UPDATE',[deviceId]);
         if(!device.rowCount)throw new CloudDeletedError();
         if(device.rows[0]?.account_id)throw new AccountSaveError('account-linked');
-        // Totals of the device under the lock; each accepted write adjusts them. Over a bound: ROLLBACK, nothing stored.
-        let count = 0, bytes = 0;
+        // Totals of the device under the lock, for the quota. Over a bound planPush throws: ROLLBACK, nothing stored.
+        let limits: PushQuota | undefined;
         if (quota) {
           const t = await client.query<{ n: string; b: string }>(
             'SELECT count(*) AS n, coalesce(sum(octet_length(key) + coalesce(octet_length(body), 0)), 0) AS b FROM docs WHERE device_id = $1', [deviceId],
           );
-          count = Number(t.rows[0]!.n); bytes = Number(t.rows[0]!.b);
+          limits = { limits: quota, totals: { count: Number(t.rows[0]!.n), bytes: Number(t.rows[0]!.b) } };
         }
-        // One locked read of every pushed key, then LWW and quota in memory, then one write: the query count does not depend on the push size.
-        const stored = new Map<string, SyncDoc>();
-        const bases = new Map<string, GrowthBase | null>(); // growth baseline per key, as stored and as accepted
+        // One locked read of every pushed key, then the shared push rule in memory, then one write: the query count does not depend on the push size.
+        const stored = new Map<string, PushRow>();
         if (docs.length) {
           const cur = await client.query<DocRow>(
             'SELECT key, body, updated_at, seq, growth_base FROM docs WHERE device_id = $1 AND key = ANY($2::text[]) FOR UPDATE', [deviceId, docs.map(d => d.key)],
           );
-          for (const r of cur.rows) { stored.set(r.key, toDoc(r)); if (r.growth_base) bases.set(r.key, JSON.parse(r.growth_base) as GrowthBase); }
+          for (const r of cur.rows) stored.set(r.key, { doc: toDoc(r), base: r.growth_base ? JSON.parse(r.growth_base) as GrowthBase : null });
         }
-        const writes = new Map<string, SyncDoc>(); // last accepted doc per key, in first-accepted order
-        for (const d of docs) {
-          const row = stored.get(d.key);
-          if (row && !wins(d, row)) { res.rejected.push(storedDoc(row)); continue; }
-          const base = guard ? guard(d, bases.get(d.key) ?? null) : null;
-          if (base === false) continue; // refused by the growth guard: the route reports it
-          if (quota) {
-            count += row ? 0 : 1;
-            bytes += docBytes(d) - (row ? docBytes(row) : 0);
-            if (count > quota.maxDocs || bytes > quota.maxBytes) throw new QuotaError('device quota exceeded');
-          }
-          bases.set(d.key, base);
-          stored.set(d.key, d); writes.set(d.key, d); // a later duplicate key in the same push sees this one, as before
-          res.accepted.push(d.key);
-        }
-        if (writes.size) {
-          const w = [...writes.values()];
+        const plan = planPush(docs, k => stored.get(k), limits, guard);
+        if (plan.writes.size) {
+          const w = [...plan.writes.values()];
           await client.query(
             `INSERT INTO docs (device_id, key, body, updated_at, growth_base)
              SELECT $1, t.k, t.b, t.u, t.g FROM unnest($2::text[], $3::text[], $4::bigint[], $5::text[]) WITH ORDINALITY AS t(k, b, u, g, o) ORDER BY t.o
              ON CONFLICT (device_id, key) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, growth_base = excluded.growth_base, seq = ${NEXT_SEQ}`,
-            [deviceId, w.map(d => d.key), w.map(d => d.body === null ? null : JSON.stringify(d.body)), w.map(d => d.updatedAt), w.map(d => { const b = bases.get(d.key); return b ? JSON.stringify(b) : null; })],
+            [deviceId, w.map(r => r.doc.key), w.map(r => r.doc.body === null ? null : JSON.stringify(r.doc.body)), w.map(r => r.doc.updatedAt), w.map(r => r.base ? JSON.stringify(r.base) : null)],
           );
         }
-        if(res.accepted.length)await client.query('UPDATE devices SET cloud_revision=cloud_revision+1 WHERE id=$1',[deviceId]);
+        if(plan.result.accepted.length)await client.query('UPDATE devices SET cloud_revision=cloud_revision+1 WHERE id=$1',[deviceId]);
         await opts.beforeCommit?.(deviceId);
         await client.query('COMMIT');
+        return plan.result;
       } catch (e) {
         await client.query('ROLLBACK').catch(() => undefined);
         throw e;
       } finally {
         client.release();
       }
-      return res;
     },
 
     async current(deviceId, keys) {

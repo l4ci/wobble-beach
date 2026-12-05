@@ -19,7 +19,7 @@ import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow, seriesStart, utcDay, type AdminStore, type DeviceDay } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
 import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
-import { wins } from '@wobble/shared';
+import { planPush } from './doc-push';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
 import { memoryReferralBook, type MemoryReferralBook, type ReferralDeps } from './referral-store';
@@ -263,23 +263,12 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
       if(fenced(memberships.get(deviceId)))throw new CloudUnavailableError();
       if(memberships.has(deviceId))throw new AccountSaveError('account-linked');
       const mine = rows.get(deviceId)!;
-      const res: StoreResult = { accepted: [], rejected: [] };
-      const next = new Map(mine); // applied only if the whole push fits
-      let count = mine.size, bytes = [...mine.values()].reduce((n, r) => n + docBytes(r.doc), 0);
-      for (const d of docs) {
-        const cur = next.get(d.key);
-        if (cur && !wins(d, cur.doc)) { res.rejected.push(storedDoc(cur.doc)); continue; }
-        const base = guard ? guard(d, cur?.base ?? null) : null;
-        if (base === false) continue; // refused by the growth guard: the route reports it
-        if (!cur) count++;
-        bytes += docBytes(d) - (cur ? docBytes(cur.doc) : 0);
-        next.set(d.key, { doc: d, seq: ++seq, ...(base ? { base } : {}) });
-        res.accepted.push(d.key);
-      }
-      if (quota && (count > quota.maxDocs || bytes > quota.maxBytes)) throw new QuotaError('device quota exceeded');
-      rows.set(deviceId, next);
-      if(res.accepted.length)revisions.set(deviceId,(revisions.get(deviceId)??0)+1);
-      return res;
+      const limits = quota && { limits: quota, totals: { count: mine.size, bytes: [...mine.values()].reduce((n, r) => n + docBytes(r.doc), 0) } };
+      // Throws QuotaError before any write, so a refused push stores none of it.
+      const { result, writes } = planPush(docs, k => { const r = mine.get(k); return r && { doc: r.doc, base: r.base ?? null }; }, limits, guard);
+      for (const [k, w] of writes) mine.set(k, { doc: w.doc, seq: ++seq, ...(w.base ? { base: w.base } : {}) });
+      if(result.accepted.length)revisions.set(deviceId,(revisions.get(deviceId)??0)+1);
+      return result;
     },
     async current(deviceId, keys) {
       const mine = rows.get(deviceId);
