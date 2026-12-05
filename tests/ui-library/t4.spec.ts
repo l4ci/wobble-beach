@@ -479,7 +479,8 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
   await frame.locator('#ol-rules button').last().click();
   const custom = frame.locator('#ol-custom');
   await expect(custom.getByRole('combobox', { includeHidden: true })).toHaveCount(11);
-  await expect(custom.locator('.chip')).toHaveCount(8);
+  await expect(custom.locator('.chips .chip')).toHaveCount(8);
+  await expect(custom.locator('#reset-olcu-')).toHaveCount(1);
   const points = custom.getByRole('combobox', { name: /Punkte/ });
   await points.focus(); await points.press('Enter'); await points.press('Home'); await points.press('Enter');
   await expect(points).toContainText('bis 5');
