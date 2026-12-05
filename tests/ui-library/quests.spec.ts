@@ -44,6 +44,14 @@ test('quest help draws 20px crossed icons for the modes where the quest does not
   await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('15 Punkten pro Satz');
 });
 
+test('a standard quest names the mild Custom rules it accepts instead of crossing Custom rules (#1946)', async ({ page }) => {
+  await openQuest(page, 'quests-help-standard', '&verify=off');
+  const frame = page.frameLocator('iframe[aria-label$="· closed"]');
+  await frame.locator('[data-quest-row] .helpbtn').click();
+  await expect(frame.locator('[data-quest-row] .helppanel .hp-list li[data-mode="custom"]')).toHaveCount(0);
+  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('Mondsprung');
+});
+
 test('quest entry is reachable in the phone home composition', async ({ page }) => {
   await page.goto('/tools/ui-library/index.html?case=home-profile&verify=off&viewport=390x844');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
