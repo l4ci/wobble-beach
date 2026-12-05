@@ -89,6 +89,7 @@ export const deMenu = {
   // Match-Setup
   'menu.setup.game': 'Spiel',
   'menu.setup.rules': 'Regeln',
+  'menu.setup.resetRules': 'Auf Standard zurücksetzen',
   'menu.setup.sets': 'Sätze',
   'menu.setup.speed': 'Tempo',
   'menu.setup.points': 'Punkte',

@@ -82,6 +82,7 @@ export const ctxMenu = {
   // match setup
   'menu.setup.game': 'Heading of the game section of match setup (sets, speed, points). Keep under 16 characters.',
   'menu.setup.rules': 'Heading of the rules section of match setup. Keep under 16 characters.',
+  'menu.setup.resetRules': 'Button under the Custom rules tabs: sets every rule back to its standard value (Custom stays on). Disabled while all rules are standard. Keep under 26 characters.',
   'menu.setup.sets': 'Row label for match length in volleyball sets: 1 set, best of 3, best of 5. Keep under 16 characters.',
   'menu.setup.speed': 'Label of the row choosing game speed (slow, normal, turbo, hyper). Keep under 16 characters.',
   'menu.setup.points': 'Label of the row choosing the target score per set. "Punkte" are rally points scored, not skill points. Keep under 16 characters.',

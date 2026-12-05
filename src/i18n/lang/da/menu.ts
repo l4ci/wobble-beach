@@ -85,6 +85,7 @@ export const daMenu = {
   // match setup
   'menu.setup.game': "Spil",
   'menu.setup.rules': "Regler",
+  'menu.setup.resetRules': 'Nulstil til standard',
   'menu.setup.sets': "Sæt",
   'menu.setup.speed': "Tempo",
   'menu.setup.points': "Point",

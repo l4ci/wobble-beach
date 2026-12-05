@@ -80,6 +80,7 @@ export const itMenu = {
   'menu.online.retry': 'Riprova',
   'menu.setup.game': 'Partita',
   'menu.setup.rules': 'Regole',
+  'menu.setup.resetRules': 'Ripristina predefiniti',
   'menu.setup.sets': 'Set',
   'menu.setup.speed': 'Velocità',
   'menu.setup.points': 'Punti',
