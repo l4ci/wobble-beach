@@ -194,7 +194,28 @@ test.describe('shop-sets (#1282)', () => {
     await expect(frame.locator('#shop-grid .shop-set[data-part="set:santa"] canvas')).toHaveCount(1);
   });
 
-  for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete']) {
+  // #1966: the set's buy bar lists its parts and the saving; the caption may wrap, the strip scrolls sideways, the buy button stays whole.
+  for (const viewport of ['320x568', '390x844', '844x390', '1280x800']) {
+    test(`the set buy bar fits at ${viewport}: caption inside the bar, buy button whole and on screen`, async ({ page }) => {
+      const frame = await open(page, 'shop-set-bar-some-owned', viewport);
+      const fit = await frame.locator('#shop-foot').evaluate(bar => {
+        const box = bar.getBoundingClientRect(), buy = bar.querySelector('#shop-buy')!.getBoundingClientRect();
+        const line = [...bar.querySelectorAll('.item-foot-line > *')].map(el => el.getBoundingClientRect());
+        const strip = bar.querySelector<HTMLElement>('.item-bar-strip')!;
+        return {
+          buyInside: buy.left >= box.left - 1 && buy.right <= box.right + 1 && buy.top >= box.top - 1 && buy.bottom <= box.bottom + 1 && buy.bottom <= innerHeight + 1,
+          buyText: (bar.querySelector<HTMLElement>('#shop-buy')!.scrollWidth - bar.querySelector<HTMLElement>('#shop-buy')!.clientWidth),
+          lineInside: line.every(r => r.left >= box.left - 1 && r.right <= box.right + 1),
+          stripBeforeBuy: strip.getBoundingClientRect().right <= buy.left + 1,
+          parts: strip.querySelectorAll('.set-part').length,
+          cardOverflow: bar.closest('.cv')!.scrollWidth - bar.closest('.cv')!.clientWidth,
+        };
+      });
+      expect(fit).toEqual({ buyInside: true, buyText: 0, lineInside: true, stripBeforeBuy: true, parts: 3, cardOverflow: 0 });
+    });
+  }
+
+  for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-set-bar-some-owned', 'shop-set-bar-none-owned']) {
     test(`${id} passes its expectations`, async ({ page }) => {
       await page.goto(`/tools/ui-library/index.html?case=${id}&viewport=390x844`);
       await expect(page.locator('#preview-state')).toHaveText('Rendered');

@@ -71,7 +71,9 @@ export const caseDecls = [
   kase('shop-sets', 'set-with-colour', 'set-with-ball', 'sets-chip', 'set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought', 'set-categories', 'set-jump', 'set-season-mark'),
   kase('shop-sets-one-category', 'set-one-category'),
   kase('shop-sets-complete', 'set-complete'),
-  kase('shop-sets-too-expensive', 'set-too-expensive'),
+  kase('shop-sets-too-expensive', 'set-too-expensive', 'set-bar-too-expensive'),
+  kase('shop-set-bar-some-owned', 'set-bar-some-owned'),
+  kase('shop-set-bar-none-owned', 'set-bar-none-owned'),
   kase('shop-sets-out-of-season', 'sets-out-of-season'),
   kase('shop-sets-all-complete', 'sets-chip-absent'),
   kase('wardrobe-sets', 'set-with-colour', 'set-with-ball', 'wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn', 'wardrobe-set-sections'),
@@ -88,11 +90,11 @@ export const obligations: readonly Obligation[] = [
     // wardrobe
     'purchase-confirm', 'affordable', 'unaffordable', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive', 'footer-owned', 'footer-equipped', 'needs-connection', 'buy-pending',
     // shop: items, then sets
-    'footer-buy', 'too-expensive', 'colour-choice', 'set-selected', 'set-bought', 'set-too-expensive', 'set-buy-pending',
+    'footer-buy', 'too-expensive', 'colour-choice', 'set-selected', 'set-bought', 'set-too-expensive', 'set-buy-pending', 'set-bar-some-owned', 'set-bar-none-owned', 'set-bar-too-expensive',
     ...ITEM_BAR_STATES,
   ], [
     'wardrobe-needs-connection', 'wardrobe-buy-pending', 'wardrobe-preview-purchase', 'wardrobe-footer-states',
-    'shop-selected', 'shop-too-expensive', 'shop-variants-bought', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets', 'shop-sets-too-expensive', 'shop-sets-buy-pending', 'item-bar',
+    'shop-selected', 'shop-too-expensive', 'shop-variants-bought', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets', 'shop-sets-too-expensive', 'shop-sets-buy-pending', 'shop-set-bar-some-owned', 'shop-set-bar-none-owned', 'item-bar',
   ]),
   at(BAR, 'control:button.item-bar-cancel', 'Cancel of the selected-item bar (wardrobe)', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
   // Invite friends (#1703): the tab module, its controls, the view status and the profile tab id.

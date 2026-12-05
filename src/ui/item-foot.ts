@@ -55,18 +55,23 @@ export function itemFootView(i: ItemFootInput): ItemFootView {
   };
 }
 
+/** The name line's content: name and price, and for a set (#1966) the struck-through sum of its missing parts and the saving. */
+export type ItemFootLine = Pick<ItemFootView, 'nameHtml' | 'priceText' | 'priceShort'> & { fullText?: string; saveText?: string };
 /** Name line shared by both screens; `ids` lets the wardrobe keep its element ids. */
-export function itemFootLineHtml(v: Pick<ItemFootView, 'nameHtml' | 'priceText' | 'priceShort'>, ids: { name?: string; price?: string } = {}): string {
+export function itemFootLineHtml(v: ItemFootLine, ids: { name?: string; price?: string } = {}): string {
   const id = (key: string | undefined) => key ? ` id="${key}"` : '';
-  return `<span class="item-foot-name"${id(ids.name)}>${v.nameHtml}</span><span class="shop-price${v.priceShort ? ' short' : ''} item-foot-price"${id(ids.price)}>${esc(v.priceText)}</span>`;
+  return `<span class="item-foot-name"${id(ids.name)}>${v.nameHtml}</span><span class="shop-price${v.priceShort ? ' short' : ''} item-foot-price"${id(ids.price)}>${esc(v.priceText)}</span>` +
+    (v.fullText ? `<s class="item-foot-full">${esc(v.fullText)}</s>` : '') + (v.saveText ? `<span class="item-foot-save">${esc(v.saveText)}</span>` : '');
 }
 
 /** Element ids of one screen's selected-item bar; the screens keep the ids their tests and focus code already use. */
 export interface ItemBarIds { strip: string; row?: string; line?: string; name?: string; price?: string; buy: string; cancel?: string }
-/** What the bar shows: the colour swatches (null: no strip), the name line, the primary button and, in the wardrobe, Cancel. */
+/** What the bar shows: the colour swatches or a set's parts (null: no strip), the name line, the primary button and, in the wardrobe, Cancel. */
 export interface ItemBarView {
   strip: string | null;
-  line: Pick<ItemFootView, 'nameHtml' | 'priceText' | 'priceShort'>;
+  /** The strip's accessible name; default: the colour choice. A set's strip lists its parts (#1966). */
+  stripLabel?: string;
+  line: ItemFootLine;
   /** `data` becomes the button's `data-*` attributes (kebab-case keys), e.g. `{ buy: id }` → `data-buy`. */
   button: { label: string; disabled: boolean; data: Readonly<Record<string, string>> };
   /** Undefined: the screen has no Cancel. False keeps its place (#1556), so the primary button does not move. */
@@ -81,7 +86,7 @@ const idAttr = (key: string | undefined) => key ? ` id="${key}"` : '';
  */
 export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
   const data = Object.entries(v.button.data).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
-  return `<div class="item-bar-strip" role="group" aria-label="${esc(t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>` +
+  return `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>` +
     `<div class="item-bar-row"${idAttr(ids.row)}><div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>` +
     `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` +
     (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)}${v.cancel ? '' : ' style="visibility:hidden"'}>${esc(t('screens.inv.no'))}</button>` : '') + `</div>`;

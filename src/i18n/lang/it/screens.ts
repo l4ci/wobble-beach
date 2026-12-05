@@ -284,6 +284,8 @@ export const itScreens = {
   'screens.shop.new': 'Novità',
   'screens.shop.sets': 'Set',
   'screens.shop.setPrice': '{price} invece di {full}',
+  'screens.shop.setSave': 'Risparmi {gold}',
+  'screens.shop.setItems': 'Pezzi del set',
   'screens.shop.endsIn': 'Termina tra {time}',
   'screens.shop.onSale': 'In offerta',
   'screens.shop.newIn': 'Novità nella versione {version}',

@@ -297,6 +297,8 @@ export const plScreens = {
   'screens.shop.new': "Nowości",
   'screens.shop.sets': 'Zestawy',
   'screens.shop.setPrice': '{price} zamiast {full}',
+  'screens.shop.setSave': 'Oszczędzasz {gold}',
+  'screens.shop.setItems': 'Elementy zestawu',
   'screens.shop.endsIn': 'Kończy się za {time}',
   'screens.shop.onSale': "Teraz w promocji",
   'screens.shop.newIn': "Nowość w wersji {version}",

@@ -293,6 +293,8 @@ shop-featured-out-of-season composition
 shop-rarity-help composition
 shop-seasonal-in-season composition
 shop-selected composition
+shop-set-bar-none-owned composition
+shop-set-bar-some-owned composition
 shop-sets composition
 shop-sets-all-complete composition
 shop-sets-complete composition

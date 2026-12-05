@@ -285,6 +285,8 @@ export const esScreens = {
   'screens.shop.new': 'Novedades',
   'screens.shop.sets': 'Conjuntos',
   'screens.shop.setPrice': '{price} en lugar de {full}',
+  'screens.shop.setSave': 'Ahorras {gold}',
+  'screens.shop.setItems': 'Piezas del conjunto',
   'screens.shop.endsIn': 'Termina en {time}',
   'screens.shop.onSale': 'En oferta',
   'screens.shop.newIn': 'Nuevo en la versión {version}',

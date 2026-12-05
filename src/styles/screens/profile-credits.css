@@ -206,6 +206,16 @@
   .item-bar .item-foot-line .rarity-pill{height:16px;padding:0 3px;border-width:1.5px}
   .item-bar .item-foot-line .rarity-pill svg{width:11px;height:11px}
   .item-bar .item-foot-price{flex:none;font-size:12px;line-height:16px}
+  /* A set (#1966): the price, the struck-through sum of the missing parts and the saving; on a narrow bar the line wraps
+     to a second caption line, as a long name does. The strip lists the parts, name over single price, owned ones struck. */
+  .item-bar .item-foot-line:has(.item-foot-save){flex-wrap:wrap;row-gap:0}
+  .item-bar .item-foot-full{flex:none;color:var(--text-hint);font-size:12px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
+  .item-bar .item-foot-save{flex:none;padding:0 6px;border-radius:999px;background:var(--ok-fill);color:var(--ink);font-size:11px;line-height:16px;white-space:nowrap}
+  .item-bar-strip .set-part{flex:none;display:flex;flex-direction:column;justify-content:center;line-height:15px;color:var(--ink);text-decoration:none}
+  .item-bar-strip .set-part + .set-part{margin-left:6px}
+  .item-bar-strip .set-part b{font-size:12px}
+  .item-bar-strip .set-part small{font-size:11px;font-weight:600;color:var(--text-hint);font-variant-numeric:tabular-nums}
+  .item-bar-strip .set-part.owned > *{color:var(--text-hint);text-decoration:line-through}
   .item-bar .item-bar-buy{grid-area:2/2}
   .item-bar .item-bar-cancel{grid-area:2/3}
   .item-bar .item-bar-row button{flex:none;box-sizing:border-box;min-height:var(--ctl-h);max-width:none;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
