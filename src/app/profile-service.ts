@@ -18,7 +18,7 @@ import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canoni
 import { previewRunningGame } from '../profile/preview';
 import type { BuyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/item-label';
-import { applyAward, fullMatchOf, gameAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, fullMatchOf, gameAwards, shownEconomy, type GameAwardView } from '../profile/economy';
 import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
@@ -390,7 +390,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   /** XP des Profils; Level und Ringfüllung werden daraus abgeleitet. */
-  function xpOf(p: Profile): number { return d.economy.view(p.id)?.xp ?? statsOf(p).xp; }
+  function xpOf(p: Profile): number { return shownEconomy(d.economy.view(p.id), statsOf(p)).xp; }
 
   function secret(key: string, n = 1): void {
     if (!S.profile) return;

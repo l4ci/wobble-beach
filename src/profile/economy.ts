@@ -136,6 +136,17 @@ export function applyAward(st: ProfileStats, a: Award): void {
   if (a.gold > 0) st.goldEarned = (st.goldEarned ?? 0) + a.gold;   // lifetime total: spending lowers `gold`, never this
 }
 
+/** The gold and XP a profile shows, and the gold of its results the server has not booked yet. */
+export interface ShownEconomy { gold: number; xp: number; pending: number }
+/**
+ * The one read of the gold and XP shown for a profile (#1983): the server's booked numbers while its economy is live (`server`
+ * non-null, also offline from the cache), else the profile's own stats, 0 without them. Every screen and level reader goes
+ * through here: while the economy is live, the award guard freezes the local `gold` and `xp`.
+ */
+export function shownEconomy(server: { gold: number; xp: number; pending?: number } | null | undefined, own: Pick<ProfileStats, 'gold' | 'xp'> | null | undefined): ShownEconomy {
+  return server ? { gold: server.gold, xp: server.xp, pending: server.pending ?? 0 } : { gold: own?.gold ?? 0, xp: own?.xp ?? 0, pending: 0 };
+}
+
 /** Anzeigewerte eines Spiels für das Game-Over-Overlay (Profilseite mit Award). */
 export interface GameAwardView {
   name: string; xp: number; gold: number; goldPoints?: number; goldSets?: number; goldGame?: number; goldFactor?: number; xpBefore: number; xpAfter: number;

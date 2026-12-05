@@ -33,6 +33,13 @@ describe('newGame setzt playerLevels aus dem Profil der Seite', () => {
   it('Coop mit zwei Profilen: Level aus den jeweiligen XP', () => {
     expect(setup('2p', [profile('a'), profile('b')])).toEqual([5, 1]);
   });
+  it('liest die Server-XP, solange die Wirtschaft des Profils live ist (#1983)', () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) });
+    app.session.mode = '2p'; app.session.devs = ['wasd', 'arrows'];
+    app.session.stats = { a: { ...newProfileStats(), xp: 1600 }, b: { ...newProfileStats(), xp: 1600 } };
+    newGame(app, { rng: seededRng(1), profileOf: i => [profile('a'), profile('b')][i], serverEconomy: id => (id === 'a' ? { gold: 0, xp: 99 } : null) });
+    expect(app.session.playerLevels).toEqual([1, 5]);
+  });
   it('Gast und Bot-Seite bleiben null', () => {
     expect(setup('bot', [profile('a'), null])).toEqual([5, null]);
     expect(setup('2p', [null, profile('b')])).toEqual([null, 1]);

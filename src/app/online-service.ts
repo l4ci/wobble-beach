@@ -26,7 +26,7 @@ import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-
 import { createAttempts, type Attempt } from './online/attempt';
 import { createQuickMatch, QuickNobody, QuickUnanswered, RankedFailed, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createSignalLifecycle } from './online/signal-lifecycle';
-import { createCosmetics, type InviteDeps } from './online/cosmetics';
+import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
 import { createEventSession } from './online/event-session';
 import { createMatchSeat, TICKETS_OFF_MS, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
@@ -107,6 +107,8 @@ export interface OnlineDeps {
   profileChannel?: (channel: Channel) => ProfiledChannel;
   /** Invite achievement: the host's token, the guest's own id for hashing, and the host's record of a link-joined guest. */
   invite?: InviteDeps;
+  /** The server's gold and XP of a live profile (#1983): the level the handshake sends. Absent: the profile's own stats. */
+  serverEconomy?: CosmeticsPorts['serverEconomy'];
   /** `certificate`: the page's one DTLS certificate (`pageCertificate`); without it every link shows a new fingerprint and no reconnect is accepted. */
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer; certificate?: () => Promise<RTCCertificate | null> };
   /** The match ticket routes (#1329); absent without an account API. A seat that is signed out never calls them. */
@@ -206,7 +208,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
     return sig;
   };
-  const { own, inviteOffer, linkJoinOf, countLinkJoin, newSeed } = createCosmetics({ session: S, rng: d.rng, invite: d.invite });
+  const { own, inviteOffer, linkJoinOf, countLinkJoin, newSeed } = createCosmetics({ session: S, rng: d.rng, invite: d.invite, serverEconomy: d.serverEconomy });
   const tickets = d.tickets ?? null;
   const seatLog: SeatLog = d.log ?? { info: line => console.info(line), warn: line => console.warn(line) };
   const seatTimers: SeatTimers = { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };

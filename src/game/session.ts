@@ -5,7 +5,7 @@ import * as R from '../config/rules';
 import { COLORS, fallbackColor, type ColorName } from '../data/colors';
 import { pickDaytime, type Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
-import { levelFor } from '../profile/economy';
+import { levelFor, shownEconomy } from '../profile/economy';
 import { newMatchState, resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { seededRng, type Rng } from '../sim/rng';
 import { checksumMatch } from '../sim/checksum';
@@ -65,6 +65,8 @@ export interface SessionDeps {
   flashControlHint(humans: boolean): void;
   /** Profil, das auf dieser Seite spielt (null = keins). */
   profileOf(side: Side): Profile | null;
+  /** The server's booked gold and XP of a profile while its economy is live (#1983); null or absent: the profile's own stats. */
+  serverEconomy?(profileId: string): { gold: number; xp: number } | null;
   /** The server ticket the next local bot match plays on (#1346); only a `bot` match takes it. Null or absent: the match seeds itself from `rng`. */
   ticket?: MatchTicketGrant | null;
   /** A ticketed match is over: its input log and the checksum of the state after its last tick. Never called for an abandoned match. */
@@ -81,7 +83,7 @@ export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [In
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'serverEconomy' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
@@ -186,7 +188,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   s.botWatchRecordedSeconds = 0; s.inputSeen = [false, false];
   assignSkins(app, deps.profileOf);
   for (const i of [0, 1] as const) s.ballBySide[i] = isBot(app, i) ? DEFAULT_BALL : equippedBall(deps.profileOf(i));
-  for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; s.playerCountries[i] = p ? p.country : null; }
+  for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(shownEconomy(deps.serverEconomy?.(p.id), s.stats[p.id]).xp) : null; s.playerCountries[i] = p ? p.country : null; }
   s.lastAwards = [null, null];
   newGameFx(app, deps);
   pickSetDaytime(app, deps.rng);
@@ -207,7 +209,7 @@ function newGameFx(app: AppState, deps: Pick<MatchStartDeps, 'ruleWords'>): void
   if (career && words.length) showReason(app.session.hud, [t(career.nameKey), ...words].join(' · '));
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */
-export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'replay' | 'weekendFactor' | 'ruleWords'>): void {
+export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'serverEconomy' | 'replay' | 'weekendFactor' | 'ruleWords'>): void {
   prepareBotIdentities(app, deps.generateBot);
   newGame(app, deps);
 }

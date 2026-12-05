@@ -32,7 +32,7 @@ describe('1950 achievements screen reads the shared reward tiers', () => {
     let mode: 'local' | 'live' = 'local';
     const read = vi.fn(async () => paidWins);
     const ctx = {
-      economy: { mode: () => mode },
+      economy: { shown: () => null, mode: () => mode },
       achievementRewards: createAchievementRewards({ scope: () => 'a', mode: () => mode, read }),
       router: { show: (id: string) => { d.get(id).hidden = false; } },
       home: { title() {} },
@@ -49,5 +49,27 @@ describe('1950 achievements screen reads the shared reward tiers', () => {
     await settle();
     expect(read).toHaveBeenCalledWith('p');
     expect(d.get('pf-ach').innerHTML).toContain('data-claim="wins"');
+  });
+});
+
+describe('1983 the Gold tile reads the gold the profile shows', () => {
+  const goldTile = (economy?: { shown: () => { gold: number; xp: number; pending: number } | null }): string => {
+    const d = dom();
+    const ctx = {
+      ...economy ? { economy: { ...economy, mode: () => 'live' } } : {},
+      router: { show: (id: string) => { d.get(id).hidden = false; } },
+      home: { title() {} },
+      query: { features: { achievements: true, progression: true } },
+      session: { profile: { id: 'p', inventory: [] }, stats: { p: { ...newProfileStats(), gold: 120 } } },
+    } as unknown as StatsPorts;
+    mountStats(d.root, ctx, () => {}).show('menu', 'stats');
+    return /data-stat="gold"[^]*?<b[^>]*>([^<]*)</.exec(d.get('pf-stats').innerHTML)?.[1] ?? 'no tile';
+  };
+  it('shows the server balance while the economy is live, not the frozen local gold', () => {
+    expect(goldTile({ shown: () => ({ gold: 4321, xp: 0, pending: 0 }) })).toBe('4321');
+  });
+  it('shows the local gold for a guest or with the switch off', () => {
+    expect(goldTile()).toBe('120');
+    expect(goldTile({ shown: () => null })).toBe('120');
   });
 });
