@@ -83,10 +83,12 @@ for (const locale of ['de-DE', 'en-US']) {
 // #1439 Q3 (maintainer): below 667 px height the content may scroll. A narrow short window (320x568, 360x500) then only has
 // to keep every control reachable by scroll, inside the width, with 44 px tiles and banner; the other sizes still show everything at once.
 // #1663: Allein and Zu zweit sit side by side only in a short window wide enough for two groups (640 px); a narrow one keeps the column.
-for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [844, 390]] as const) {
+// #1962: the clock is pinned; a Thursday shows no weekend notice, a Sunday of the same event week shows it in the event group.
+for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [844, 390]] as const) for (const weekend of [false, true]) {
   const mayScroll = height < 667 && width < 640;
   const sideBySide = height <= 520 && width >= 640;
-  test(`play screen at ${width}x${height}: banner, three groups and the Online card ${mayScroll ? 'reachable by scroll' : 'fit, nothing scrolls'} @desktop @mobile`, async ({ page }) => {
+  test(`play screen at ${width}x${height}${weekend ? ' with the weekend bonus' : ''}: banner, three groups and the Online card ${mayScroll ? 'reachable by scroll' : 'fit, nothing scrolls'} @desktop @mobile`, async ({ page }) => {
+    await page.clock.setFixedTime(Date.parse(weekend ? '2026-11-22T12:00:00Z' : '2026-11-19T12:00:00Z'));
     await page.addInitScript(preset => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     }, PRESETS.player);
@@ -95,6 +97,7 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
     await openPlay(page);
     await finishAnimations(page);
     await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('#m-sub .weekend-bonus'), 'the pinned clock decides the weekend notice').toHaveCount(weekend ? 1 : 0);
     const facts = await page.locator('#m-sub').evaluate(root => {
       const cards = root.querySelector<HTMLElement>('.cards')!;
       const boxes = [...root.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());

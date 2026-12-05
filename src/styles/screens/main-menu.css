@@ -153,5 +153,15 @@
 .home-quick > .weekend-bonus{grid-column:1/-1;grid-row:1}
 .home-quick:has(> .weekend-bonus) > .event-chip{grid-row:2}
 .weekly-event > .weekend-bonus{margin-top:10px}
+/* #1962: in the one-row quick play all three chips share the second row, so the event chip keeps its middle place. */
+@media (min-width:601px){.home-quick:has(> .weekend-bonus) > button{grid-row:2}}
+/* Short screens keep the stage's 80 px floor: a slimmer notice on the home, and on the play screen the notice
+   sits beside the event button instead of below it, as the cards have no height to spare at 844x390. */
+@media (max-height:500px){.home-quick > .weekend-bonus{padding-block:4px}}
+@media (max-height:520px) and (min-width:640px){
+  .weekly-event:has(> .weekend-bonus){display:flex;align-items:stretch;gap:var(--space-2)}
+  .weekly-event > #weekly-event-toggle{flex:1 1 0;min-width:0}
+  .weekly-event > .weekend-bonus{flex:0 1 auto;max-width:55%;margin-top:0;align-content:center;padding-block:3px}
+}
 
 .home-top .gold-chip:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}

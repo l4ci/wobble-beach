@@ -4,9 +4,20 @@ declare global {
   interface Window { __peerWire: { readonly sent: number; readonly received: number; links(): number; open(): boolean } }
 }
 
-/** Install before navigation; observe native RTC delivery without replacing the transport. */
+const DAY_MS = 86_400_000, WEEK_MS = 7 * DAY_MS;
+/**
+ * #1962: Thursday 12:00 UTC of the current UTC week (Monday start; the epoch was a Thursday). The weekend bonus pays extra
+ * gold and XP on Saturday and Sunday, so match rewards on the real date change at the weekend. The real server keeps its own
+ * clock; staying in the same Monday-based week keeps both on the same weekly event.
+ */
+export function weekdayNoon(now: number): number {
+  const monday = Math.floor((now - 4 * DAY_MS) / WEEK_MS) * WEEK_MS + 4 * DAY_MS;
+  return monday + 3 * DAY_MS + 12 * 3_600_000;
+}
+
+/** Install before navigation, at a weekday (see `weekdayNoon`); observe native RTC delivery without replacing the transport. */
 export async function installPeerClock(page: Page): Promise<void> {
-  await page.clock.install();
+  await page.clock.install({ time: weekdayNoon(Date.now()) });
   await page.addInitScript(() => {
     const channels = new Set<RTCDataChannel>();
     const counts = new Map<RTCDataChannel, { sent: number; received: number }>();
