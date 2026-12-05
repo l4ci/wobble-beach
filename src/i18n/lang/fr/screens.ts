@@ -285,6 +285,8 @@ export const frScreens = {
   "screens.shop.new": "Nouveautés",
   "screens.shop.sets": "Ensembles",
   "screens.shop.setPrice": "{price} au lieu de {full}",
+  "screens.shop.setSave": "Tu économises {gold}",
+  "screens.shop.setItems": "Pièces de l’ensemble",
   "screens.shop.endsIn": "Se termine dans {time}",
   "screens.shop.onSale": "En promotion",
   "screens.shop.newIn": "Nouveauté version {version}",

@@ -295,6 +295,8 @@ export const deScreens = {
   'screens.shop.new': 'Neu',
   'screens.shop.sets': 'Sets',
   'screens.shop.setPrice': '{price} statt {full}',
+  'screens.shop.setSave': 'Du sparst {gold}',
+  'screens.shop.setItems': 'Teile des Sets',
   'screens.shop.endsIn': 'Endet in {time}',
   'screens.shop.onSale': 'Jetzt im Angebot',
   'screens.shop.newIn': 'Neu in Version {version}',

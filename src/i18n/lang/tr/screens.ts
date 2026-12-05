@@ -285,6 +285,8 @@ export const trScreens = {
   "screens.shop.new": "Yeni",
   "screens.shop.sets": "Setler",
   "screens.shop.setPrice": "{full} yerine {price}",
+  "screens.shop.setSave": "{gold} tasarruf edersin",
+  "screens.shop.setItems": "Setin parçaları",
   "screens.shop.endsIn": "Bitmesine {time}",
   "screens.shop.onSale": "Şimdi indirimde",
   "screens.shop.newIn": "Yeni: sürüm {version}",

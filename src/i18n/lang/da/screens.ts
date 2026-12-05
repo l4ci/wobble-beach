@@ -285,6 +285,8 @@ export const daScreens = {
   'screens.shop.new': "Nyt",
   'screens.shop.sets': 'Sæt',
   'screens.shop.setPrice': '{price} i stedet for {full}',
+  'screens.shop.setSave': 'Du sparer {gold}',
+  'screens.shop.setItems': 'Sættets dele',
   'screens.shop.endsIn': 'Slutter om {time}',
   'screens.shop.onSale': "På tilbud nu",
   'screens.shop.newIn': "Ny i version {version}",
