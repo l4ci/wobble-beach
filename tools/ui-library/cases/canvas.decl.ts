@@ -1,4 +1,5 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
+import { DAYTIMES as DAYS, SEASON_IDS as SEASONS } from '../../../src/config/sky';
 import { PATTERN_IDS, C, at, members } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 
@@ -25,9 +26,7 @@ export const caseDecls = [
 ];
 export const decl = caseDeclaration(caseDecls);
 
-const DAYS = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
 const SKY = 'src/config/sky.ts';
-const SEASONS = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
 const FACES = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [

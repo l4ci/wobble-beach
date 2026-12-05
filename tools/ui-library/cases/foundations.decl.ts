@@ -1,4 +1,5 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
+import { MODE_ICON_IDS as MODE_ICON_NAMES } from '../../../src/ui/components/mode-icons';
 import { C, at, members, same } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 
@@ -20,7 +21,6 @@ export const caseDecls = [
 ];
 export const decl = caseDeclaration(caseDecls);
 
-const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'ranked', 'career', 'weekly', 'custom'] as const;
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
   ...([['mode-icons', 'foundation-mode-icons', 'bot'], ['range-number', 'foundation-range-number', 'volume']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),

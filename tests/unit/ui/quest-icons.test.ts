@@ -18,13 +18,8 @@ describe('quest icons', () => {
 });
 
 describe('icon name lists', () => {
-  it('keeps the library contract and the obligation mirror equal to QUEST_ICONS', async () => {
+  it('keeps the library contract equal to QUEST_ICONS', async () => {
     const { REQUIRED_CASES } = await import('../../ui-library/t3-contract');
-    const names = Object.keys(QUEST_ICONS).sort();
-    expect([...REQUIRED_CASES['quests-icons']!].sort()).toEqual(names);
-    const { readFileSync } = await import('node:fs');
-    const src = readFileSync('tools/ui-library/obligations.ts', 'utf8');
-    const mirror = /const QUEST_ICON_NAMES = \[([^\]]*)\]/.exec(src)![1]!.split(',').map(n => n.trim().replace(/'/g, '')).filter(Boolean).sort();
-    expect(mirror).toEqual(names);
+    expect([...REQUIRED_CASES['quests-icons']!].sort()).toEqual(Object.keys(QUEST_ICONS).sort());
   });
 });
