@@ -4,8 +4,9 @@ import { decodeInputPreferences, reduceInputPreferences, type InputCapabilities,
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import type { KeyValueStore } from './kv-repository';
 import { KEYS } from './keys';
-import { docKey, parseDocKey } from './doc-keys';
+import { docKey, parseDocKey, parseLocalKey } from './doc-keys';
 import { fromDocs, toDocs } from './sync-docs';
+import { cyrb53 } from './sync-core';
 import { decodeProfiles } from './profile-codec';
 import { DIFF } from '../config/difficulty';
 
@@ -36,7 +37,7 @@ export interface LocalCapture { collection: AccountCollection; preferences: Inpu
 const emptyRoot = (): AccountRoot => ({ version: 1, scope: null, epoch: 0, holdGuest: false, guestLinked: false, disabled: false, accounts: {} });
 export const collectionsEqual = (a: AccountCollection, b: AccountCollection): boolean => JSON.stringify(a) === JSON.stringify(b);
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-export const isGuestKey = (key: string): boolean => key === KEYS.identities || key === KEYS.activeProfile || /^bv\.(stats|streak)\./.test(key);
+export const isGuestKey = (key: string): boolean => key === KEYS.identities || key === KEYS.activeProfile || parseLocalKey(key) !== null;
 
 /** Invalid persisted ownership never becomes a fresh guest namespace. */
 export function readAccountRoot(kv: KeyValueStore): AccountRoot {
@@ -223,20 +224,21 @@ export function resolveTabConflict(kv: KeyValueStore, at: AccountPosition, id: s
 }
 
 export const freshPreferences = (): InputPreferences => ({ version: 2, choices: {}, recovery: {}, deleted: [] });
-/** 53-bit string hash (cyrb53): identifies the guest collection a device last linked or signed out with. */
+/** Identifies the guest collection a device last linked or signed out with; persisted in `guestBaselines`, so the format stays fixed. */
 export function guestHash(c: AccountCollection): string {
-  const text = JSON.stringify(c); let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) { const ch = text.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return `${text.length}:${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
+  const text = JSON.stringify(c);
+  return `${text.length}:${cyrb53(text).toString(36)}`;
+}
+/** Local keys of the guest's synced documents: every stored one plus each profile's stats and each level's streak. */
+export function guestDocKeys(kv: KeyValueStore, ids: readonly string[]): Set<string> {
+  const keys = [...(kv.keys?.() ?? []), ...ids.map(KEYS.stats), ...[...DIFF.keys()].map(KEYS.streak)];
+  return new Set(keys.filter(key => parseLocalKey(key) !== null));
 }
 export function guestSaveKeys(kv: KeyValueStore, genId: () => string): Record<string, string> {
   const raw: Record<string, string> = {};
   const identities = kv.get(KEYS.identities); if (identities !== null) raw[KEYS.identities] = identities;
-  const profiles = decodeProfiles(identities, null, genId).profiles;
-  const keys = new Set([...(kv.keys?.() ?? []), ...profiles.map(p => KEYS.stats(p.id)), ...[...DIFF.keys()].map(KEYS.streak)]);
-  for (const key of keys) if (/^bv\.(stats|streak)\./.test(key)) { const value = kv.get(key); if (value !== null) raw[key] = value; }
+  const ids = decodeProfiles(identities, null, genId).profiles.map(p => p.id);
+  for (const key of guestDocKeys(kv, ids)) { const value = kv.get(key); if (value !== null) raw[key] = value; }
   const active = kv.get(KEYS.activeProfile); if (active !== null) raw[KEYS.activeProfile] = active;
   return raw;
 }
@@ -310,8 +312,8 @@ function setGuestBaseline(kv: KeyValueStore, genId: () => string, epoch: number,
 function dropGuestSave(kv: KeyValueStore, genId: () => string, original?: Record<string, string>): void {
   const ids = decodeProfiles(kv.get(KEYS.identities), null, genId).profiles.map(p => p.id);
   kv.set(KEYS.identities, '[]'); kv.remove(KEYS.activeProfile);
-  const keys = new Set([...Object.keys(original ?? {}).filter(key => /^bv\.(stats|streak)\./.test(key)), ...(kv.keys?.() ?? []).filter(key => /^bv\.(stats|streak)\./.test(key)), ...ids.map(KEYS.stats), ...[...DIFF.keys()].map(KEYS.streak)]);
-  for (const key of keys) kv.remove(key);
+  for (const key of Object.keys(original ?? {})) if (parseLocalKey(key)) kv.remove(key);
+  for (const key of guestDocKeys(kv, ids)) kv.remove(key);
 }
 
 /**
