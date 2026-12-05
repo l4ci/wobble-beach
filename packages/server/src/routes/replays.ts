@@ -10,6 +10,7 @@ import { createFixedWindow } from '../fixed-window';
 /** Account replay ids are minted by the client (`newId`: base36); shared ids are server UUIDs. Anything else never reaches SQL (NUL bytes raise Postgres 22021). */
 const ACCOUNT_ID=/^[A-Za-z0-9_-]{1,64}$/;
 const SHARE_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isReplayBody=(body:unknown):boolean=>body!==null&&typeof body==='object'&&!Array.isArray(body);
 
 export function replaysRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>,limits:Limits):void {
   const now=app.now;
@@ -27,14 +28,15 @@ export function replaysRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:Fas
   };
   app.get(ROUTES.accountReplays.path,options,(req,reply)=>run(req,reply,async(proof,device)=>({replays:await store.listAccount(proof,device)})));
   app.get<{Params:{id:string}}>(ROUTES.accountReplayRead.path,options,(req,reply)=>run(req,reply,async(proof,device)=>{if(!ACCOUNT_ID.test(req.params.id))return reply.code(400).send({error:'invalid-id'});const row=await store.readAccount(proof,device,req.params.id);return row?reply.send(row.body):reply.code(404).send({error:'not-found'});}));
-  app.put<{Params:{id:string}}>(ROUTES.accountReplayPut.path,options,(req,reply)=>run(req,reply,async(proof,device)=>{if(!ACCOUNT_ID.test(req.params.id))return reply.code(400).send({error:'invalid-id'});await store.putAccount(proof,device,req.params.id,req.body);return reply.code(204).send();}));
+  app.put<{Params:{id:string}}>(ROUTES.accountReplayPut.path,options,(req,reply)=>run(req,reply,async(proof,device)=>{if(!ACCOUNT_ID.test(req.params.id))return reply.code(400).send({error:'invalid-id'});if(!isReplayBody(req.body))return reply.code(400).send({error:'invalid-body'});await store.putAccount(proof,device,req.params.id,req.body);return reply.code(204).send();}));
   app.delete<{Params:{id:string}}>(ROUTES.accountReplayDelete.path,options,(req,reply)=>run(req,reply,async(proof,device)=>{if(!ACCOUNT_ID.test(req.params.id))return reply.code(400).send({error:'invalid-id'});await store.deleteAccount(proof,device,req.params.id);return reply.code(204).send();}));
   app.post(ROUTES.replayShare.path,{
     bodyLimit:REPLAY_BODY_BYTES,
     config:{rateLimit:{max:SHARES_PER_HOUR,timeWindow:'1 hour',keyGenerator:async req=>{const device=await deviceOf(req);return device?`device:${device}`:`ip:${clientKey(req.ip)}`;}}},
   },async(req,reply)=>{
     reply.header('Cache-Control','no-store');if(!await deviceOf(req))throw new AuthError(401,'unauthorized');
-    if(!shareBytes.take(clientKey(req.ip),Buffer.byteLength(JSON.stringify(req.body)??'')))return reply.code(429).send({error:'share-quota'});
+    if(!isReplayBody(req.body))return reply.code(400).send({error:'invalid-body'});
+    if(!shareBytes.take(clientKey(req.ip),Buffer.byteLength(JSON.stringify(req.body))))return reply.code(429).send({error:'share-quota'});
     return {shareId:await store.share(req.body,now(),limits.maxSharedBytes)} satisfies ShareReply;
   });
   app.get<{Params:{shareId:string}}>(ROUTES.replayShared.path,async(req,reply)=>{
