@@ -313,7 +313,6 @@ export const itScreens = {
   'screens.inv.equip': 'Equipaggia',
   'screens.inv.wearSet': 'Equipaggia set',
   'screens.inv.setComplete': 'Set completo',
-  'screens.inv.setOwned': '{owned}/{total} parti possedute',
   'screens.inv.equipped': 'Equipaggiato',
   'screens.inv.none': 'Nessuno',
   'screens.inv.default': 'Standard',

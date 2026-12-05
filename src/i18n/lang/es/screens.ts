@@ -314,7 +314,6 @@ export const esScreens = {
   'screens.inv.equip': 'Equipar',
   'screens.inv.wearSet': 'Equipar conjunto',
   'screens.inv.setComplete': 'Conjunto completo',
-  'screens.inv.setOwned': '{owned}/{total} piezas en propiedad',
   'screens.inv.equipped': 'Equipado',
   'screens.inv.none': 'Nada',
   'screens.inv.default': 'Estándar',

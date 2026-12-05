@@ -314,7 +314,6 @@ export const daScreens = {
   'screens.inv.equip': 'Udstyr',
   'screens.inv.wearSet': 'Udstyr sæt',
   'screens.inv.setComplete': 'Sæt komplet',
-  'screens.inv.setOwned': '{owned}/{total} dele ejet',
   'screens.inv.equipped': 'Udstyret',
   'screens.inv.none': "Ingen",
   'screens.inv.default': "Standard",

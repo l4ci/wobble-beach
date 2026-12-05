@@ -65,7 +65,7 @@ export function variantSwatchHtml(w: VariantSwatch): string {
     (w.note ? `<small aria-hidden="true">${w.locked ? icon('mark:lock', marks) + ' ' : ''}${esc(w.note)}</small>` : '') + `</span>`;
 }
 
-/** Ownership stays available in the spoken part list; each screen chooses which parts to preview. */
+/** Ownership stays available in the spoken part list; the picture previews the whole set. */
 export interface SetPart { id: string; owned: boolean }
 export const setThumbHtml = (items: readonly string[]): string =>
   `<canvas class="ic" width="64" height="64" data-set-thumb="${esc(items.join(' '))}" aria-hidden="true"></canvas>`;

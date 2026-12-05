@@ -80,9 +80,9 @@ export function inventoryPreviewSkin(skin: SkinRef, preview: string | null): Ski
   return preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
 }
 
-/** The wardrobe's Sets tab (#1282): every set with at least one owned part, in list order. */
+/** The wardrobe's Sets tab (#1976): only fully owned sets, including their colour and ball, in list order. */
 export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[]): WardrobeSet[] {
-  return sets.map(set => setOffer(p.inventory, set)).filter(o => o.owned.length > 0).map(o => {
+  return sets.map(set => setOffer(p.inventory, set)).filter(o => o.complete).map(o => {
     const parts = o.set.items.map(id => {
       return { id, owned: o.owned.includes(id), worn: wearsSaved(p, id) };
     });

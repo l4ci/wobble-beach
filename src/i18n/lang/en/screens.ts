@@ -326,7 +326,6 @@ export const enScreens = {
   'screens.inv.equip': 'Equip',
   'screens.inv.wearSet': 'Wear set',
   'screens.inv.setComplete': 'Set complete',
-  'screens.inv.setOwned': '{owned}/{total} parts owned',
   'screens.inv.equipped': 'Equipped',
   'screens.inv.none': 'None',
   'screens.inv.default': 'Default',

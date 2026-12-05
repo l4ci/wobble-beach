@@ -831,13 +831,11 @@ const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state 
 // ---------------------------------------------------------------- Wardrobe Sets tab (#1282)
 const SET_WORN = ['curls', 'cap', 'sunglasses', 'lei'] as const;
 const invSet = (id: string, more = '') => `#inv-grid .inv-set[data-set="${id}"]${more}`;
-async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[], options: { noSetParts?: boolean } = {}): Promise<void> {
+async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[]): Promise<void> {
   const [{ mountInventory }, { COSMETIC_SETS }, { equipSet }] = await Promise.all([
     import('../../../src/ui/screens/inventory'), import('../../../src/data/cosmetic-sets'), import('../../../src/profile/inventory'),
   ]);
-  // The base wardrobe holds parts of sets (#1686: the red cap, the headband, the lei; #1742: the sunglasses); `noSetParts` drops them.
-  const keep = (id: string) => !options.noSetParts || !COSMETIC_SETS.some(s => s.items.includes(id));
-  const model = await screenModel(fixture, { profile: true, inventory: [...OWNED, 'lei', 'curls', ...own].filter(keep), skinParts: SET_WORN.filter(keep), gold: 500 });
+  const model = await screenModel(fixture, { profile: true, inventory: [...OWNED, 'lei', 'curls', ...own], skinParts: SET_WORN, gold: 500 });
   const p = model.ctx.session.profile!;
   const screen = mountInventory(cardRoot(), { ...model.ctx,
     // The sets port runs the real equipSet on the fixture profile; the game passes app/profile-service.ts `equipSet` through UiContext.sets (#1282).
@@ -858,7 +856,7 @@ const wardrobeSetsMeta = {
 const wardrobeSetCases: LibraryCase[] = [
   {
     ...wardrobeSetsMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets tab',
-    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa previews only the owned hat and beard, with a visible 2/3 count; Elf is complete, with no count. Each card and wear button announces the owned count and each part's ownership. The red cap, the headband and the lei add part-owned Lifeguard, Ninja and Hawaii cards (#1686), the sunglasses a part-owned Rapper card (#1742). Snowman previews the owned snow colour and snowball, with the wearable parts missing. The player wears curls, a cap, sunglasses and a lei; Wear set on Santa puts on the owned hat and beard and resets the uncovered slots (#1974). ${NOTE}`,
+    description: `Only complete sets appear in the wardrobe. Santa, Elf, Snowman and Sandcastle are fully owned; their cards preview every part, including colour and ball. Partly owned Lifeguard, Ninja, Hawaii and Rapper sets are absent. Cards announce completion without an owned/total count. Wear set runs the production equipSet and resets uncovered slots (#1974). ${NOTE}`,
 
     expectations: [
       { state: 'set-with-colour', selector: invSet('snowman', ' canvas[data-set-thumb*="color:Schneemann"]') },
@@ -868,14 +866,11 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'set-with-ball', selector: invSet('snowman', ' > span.sr-only'), text: partSpoken('ball:snowball', true) },
       { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
       { state: 'set-card-parts', selector: invSet('santa', ' b'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-card-parts', selector: invSet('elf', ' b'), text: () => t('screens.cosmeticSet.elf') },
-      { state: 'set-card-parts', selector: invSet('santa', ' canvas[data-set-thumb="santahat santabeard"]') },
+      { state: 'set-card-parts', selector: invSet('santa', ' canvas[data-set-thumb="santahat santabeard santaoutfit"]') },
       { state: 'set-card-parts', selector: invSet('elf', ' canvas[data-set-thumb="elfhat elfoutfit"]') },
-      { state: 'set-owned-count', selector: invSet('santa', ' .inv-set-count'), text: '2/3', absent: invSet('elf', ' .inv-set-count') },
-      // The spoken line names each part with its state: the missing outfit and the owned hat (#1835).
-      { state: 'set-part-missing', selector: invSet('santa', ' > span.sr-only'), text: partSpoken('santaoutfit', false) },
-      { state: 'set-part-missing', selector: invSet('santa', ' > span.sr-only'), text: partSpoken('santahat', true) },
+      { state: 'set-partial-hidden', selector: invSet('elf'), absent: [invSet('lifeguard'), invSet('ninja'), invSet('hawaii'), invSet('rapper')].join(', ') },
       // Complete is announced in the card's spoken line, not by a hidden mark (#1835).
-      { state: 'set-complete-mark', selector: invSet('elf', '.complete > span.sr-only'), text: () => t('screens.inv.setComplete'), absent: invSet('santa', '.complete') },
+      { state: 'set-complete-mark', selector: invSet('elf', '.complete > span.sr-only'), text: () => t('screens.inv.setComplete') },
       { state: 'set-worn', selector: invSet('santa', '.on .inv-check'), absent: invSet('elf', '.on'), act: () => click(`${invSet('santa')} button[data-wear-set="santa"]`) },
       { state: 'set-worn', selector: `${invSet('santa')} button.inv-set-wear`, text: () => t('screens.cosmeticSet.santa') },
       // #1734: the shop's categories, one heading per category with an owned set.
@@ -883,14 +878,14 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'wardrobe-set-sections', selector: '#inv-setsec-holidays + .inv-set[data-set="santa"]' },
       { state: 'wardrobe-set-sections', selector: '#inv-grid > h2.shop-sec#inv-setsec-beach', text: () => t('screens.setCategory.beach') },
     ],
-    mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'elfhat', 'elfoutfit', 'color:Schneemann', 'ball:snowball']),
+    mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball', 'sandcastlehat', 'bucketspadebelt', 'color:Sand', 'ball:beach']),
   },
   {
-    ...wardrobeSetsMeta, ...decl('wardrobe-sets-none'), title: 'Wardrobe · no Sets tab without a set part',
-    description: `The player owns no part of any set, so the wardrobe has no Sets chip even with the sets port. ${NOTE}`,
+    ...wardrobeSetsMeta, ...decl('wardrobe-sets-none'), title: 'Wardrobe · no Sets tab without a complete set',
+    description: `The player owns the Santa hat and beard, plus the Snowman colour and ball, but neither full set. The wardrobe has no Sets chip even with the sets port. ${NOTE}`,
 
     expectations: [{ state: 'wardrobe-sets-absent', selector: '#inv-cats [data-chip="color"].on', absent: '#inv-cats [data-chip="sets"], #inv-grid .inv-set' }],
-    mount: fixture => mountWardrobeSets(fixture, [], { noSetParts: true }),
+    mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'color:Schneemann', 'ball:snowball']),
   },
 ];
 
