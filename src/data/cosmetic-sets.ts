@@ -16,6 +16,8 @@ export interface CosmeticSet { id: string; category: SetCategory; items: readonl
 export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'santa', category: 'holidays', items: ['santahat', 'santabeard', 'santaoutfit'] },
   { id: 'elf', category: 'holidays', items: ['elfhat', 'elfoutfit'] },
+  // #1884/#1944: a set may end with one wobble colour and one ball that match its theme (Snowman, Gingerbread, Easter bunny,
+  // Leprechaun, Halloween ghost, Hawaii, Sandcastle, Frog, Giraffe); a seasonal one only in a set of the same season.
   // #1686: sets from items already in the catalogue. Permanent first, then seasonal: a set with one seasonal part sells only in
   // that season, and holds seasonal parts of one season only. An item belongs to one set, in one colour: `cap:rot` is the red cap.
   { id: 'knight', category: 'heroes', items: ['knighthelmet', 'knightarmor'] },
@@ -39,7 +41,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'pirate', category: 'heroes', items: ['pirate', 'eyepatch', 'piratebelt'] },
   { id: 'vampire', category: 'spooky', items: ['vampirecape', 'fangs'] },
   { id: 'snorkeller', category: 'beach', items: ['divingmask', 'snorkel', 'wetsuit'] },
-  { id: 'hawaii', category: 'beach', items: ['pineapplehat', 'lei', 'hawaiishirt'] },
+  { id: 'hawaii', category: 'beach', items: ['pineapplehat', 'lei', 'hawaiishirt', 'ball:coconut'] },
   { id: 'champion', category: 'sport', items: ['visor', 'goldmedal', 'volleyballjersey'] },
   // #1742: the six sets of the #1686 scope comment, each item in its default colour.
   { id: 'ballerina', category: 'style', items: ['bun', 'tutu'] },
@@ -49,11 +51,11 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'tourist', category: 'beach', items: ['camera', 'heartglasses', 'stripedswimsuit'] },
   // #1728: beach set from new items.
   { id: 'surfer', category: 'beach', items: ['surferhair', 'boardshorts', 'shellnecklace'] },
-  { id: 'leprechaun', category: 'holidays', items: ['leprechaunhat', 'leprechaunsuit'] },
-  { id: 'easterbunny', category: 'holidays', items: ['bunnyears', 'bunnynose', 'eastereggcostume'] },
-  { id: 'halloweenghost', category: 'spooky', items: ['witchhat', 'ghostsheet'] },
+  { id: 'leprechaun', category: 'holidays', items: ['leprechaunhat', 'leprechaunsuit', 'color:Kleeblatt'] },
+  { id: 'easterbunny', category: 'holidays', items: ['bunnyears', 'bunnynose', 'eastereggcostume', 'color:Ostereier', 'ball:easteregg'] },
+  { id: 'halloweenghost', category: 'spooky', items: ['witchhat', 'ghostsheet', 'ball:pumpkin'] },
   { id: 'snowman', category: 'holidays', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball'] },
-  { id: 'gingerbread', category: 'holidays', items: ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'] },
+  { id: 'gingerbread', category: 'holidays', items: ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl', 'color:Lebkuchen'] },
   { id: 'ski', category: 'sport', items: ['earmuffs', 'skigoggles', 'skisuit'] },
   { id: 'penguin', category: 'animals', items: ['penguincostume', 'scarf'] },
   // #1729: beach sets of new items; permanent. Shark and Seagull are beach animals and sit in Animals (#1734 ruling).
@@ -61,17 +63,17 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   // #1733: the Seagull beach set; a beach animal like the Shark (#1734 ruling).
   { id: 'seagull', category: 'animals', items: ['seagullhood', 'seagullbody'] },
   // #1732: the Sandcastle beach set.
-  { id: 'sandcastle', category: 'beach', items: ['sandcastlehat', 'bucketspadebelt'] },
+  { id: 'sandcastle', category: 'beach', items: ['sandcastlehat', 'bucketspadebelt', 'color:Sand', 'ball:beach'] },
   // #1730: the Ice cream seller beach set; Beach, not Jobs (maintainer ruling on #1734).
   { id: 'icecream', category: 'beach', items: ['sellerhat', 'stripedapron', 'icecreamcone'] },
   // #1727: animal sets, the existing head in its default colour plus a new body of that colour; permanent.
-  { id: 'frog', category: 'animals', items: ['froghood', 'frogbody'] },
+  { id: 'frog', category: 'animals', items: ['froghood', 'frogbody', 'color:Frosch'] },
   { id: 'panda', category: 'animals', items: ['pandahood', 'pandabody'] },
   { id: 'cat', category: 'animals', items: ['catears', 'catbody'] },
   { id: 'chicken', category: 'animals', items: ['chickencomb', 'chickenbody'] },
   { id: 'crab', category: 'animals', items: ['crabclawhat', 'crabbody'] },
   { id: 'octopus', category: 'animals', items: ['octopushat', 'octopusbody'] },
-  { id: 'giraffe', category: 'animals', items: ['giraffehorns', 'giraffebody'] },
+  { id: 'giraffe', category: 'animals', items: ['giraffehorns', 'giraffebody', 'color:Giraffe'] },
   { id: 'lion', category: 'animals', items: ['lionmane', 'lionbody'] },
 ];
 
