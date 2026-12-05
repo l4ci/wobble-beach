@@ -22,6 +22,22 @@ async function fixture(limits?:Partial<Limits>){
 const summary={mode:'bot',names:['A','B'],score:[2,0]};
 const doc={rules:{mode:'bot'},names:['A','B'],score:[2,0],arbitrary:'the server stores this without format validation'};
 describe('378 replay routes',()=>{
+ it.each([['PUT','/account/replays/id'],['POST','/replays/share']] as const)('%s %s rejects a missing body with 400 (#2007)',async(method,url)=>{
+  const f=await fixture();
+  const response=await f.app.inject({method,url,headers:f.headers});
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toEqual({error:'invalid-body'});
+ });
+ it.each([['PUT','/account/replays/id'],['POST','/replays/share']] as const)('%s %s rejects non-object bodies without storing or charging share bytes (#2007)',async(method,url)=>{
+  const f=await fixture({shareBytesPerDayPerIp:Buffer.byteLength(JSON.stringify(doc))});
+  for(const body of [null,[],true,42,'replay']){
+   const response=await f.app.inject({method,url,headers:{...f.headers,'content-type':'application/json'},payload:JSON.stringify(body)});
+   expect(response.statusCode,JSON.stringify(body)).toBe(400);
+   expect(response.json()).toEqual({error:'invalid-body'});
+  }
+  expect((await f.app.inject({url:'/account/replays',headers:f.headers})).json().replays).toEqual([]);
+  expect((await f.app.inject({method,url,headers:f.headers,payload:doc})).statusCode).toBe(method==='PUT'?204:200);
+ });
  it('requires both session and device; mutations require CSRF and the allowed origin',async()=>{
   const f=await fixture();
   expect((await f.app.inject({url:'/account/replays',headers:f.headers})).statusCode).toBe(200);

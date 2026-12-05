@@ -1,0 +1,19 @@
+/** Longest player name in UTF-16 code units: profile, handshake, signal `create`, board and the name inputs. */
+export const PLAYER_NAME_MAX = 18;
+
+/** Control characters, line/paragraph separators, bidi embeddings, overrides and isolates: they could reverse or break the text around a name. */
+// eslint-disable-next-line no-control-regex
+const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g;
+
+/** A raw name with the unsafe characters stripped, then trimmed. */
+const strip = (raw: string): string => raw.replace(UNSAFE, '').trim();
+
+/** The one player-name rule for names from the wire: stripped and trimmed, 1 to `PLAYER_NAME_MAX` characters; null otherwise. The board refuses more on top (`boardName`). */
+export function playerName(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const name = strip(v);
+  return name.length >= 1 && name.length <= PLAYER_NAME_MAX ? name : null;
+}
+
+/** The same rule for stored and typed names, which are cut instead of refused: stripped, trimmed and cut to `PLAYER_NAME_MAX`; '' when nothing is left. */
+export const clipPlayerName = (raw: string): string => strip(raw).slice(0, PLAYER_NAME_MAX).trim();

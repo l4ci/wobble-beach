@@ -1,3 +1,4 @@
+import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
 import { decl } from './foundations.decl';
 export { order } from './foundations.decl';
 import type { FixtureContext, LibraryCase, SourceRef } from '../types';
@@ -169,7 +170,7 @@ export const foundations: LibraryCase[] = [
     ],
     async mount({ card }) {
       const root = specimen(card, 'Fields');
-      html(root, `<div class="row prow"><span class="rl" data-i18n="screens.common.name"></span><input maxlength="18" spellcheck="false" placeholder="Ada"></div>
+      html(root, `<div class="row prow"><span class="rl" data-i18n="screens.common.name"></span><input maxlength="${PLAYER_NAME_MAX}" spellcheck="false" placeholder="Ada"></div>
         <div class="row"><div class="tilt-sensitivity"><input type="range" min="1" max="10" value="5" aria-label="Range"></div></div>
         <div class="row prow"><input disabled value="Disabled" aria-label="Disabled"></div>`);
     },
