@@ -489,12 +489,24 @@ test('223 same-origin completed matches and awards survive hydration and reload 
     await expect(first.locator('#m-profile1')).toContainText('Both matches');
     const second = await context.newPage(); await second.goto('/');
     await expect(second.locator('#m-profile1')).toContainText('Both matches');
+    // Keep this race covered with slower renderer tasks, as in a loaded gate.
+    for (const page of [first, second]) {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    }
     await Promise.all([first, second].map(page => page.evaluate(() => {
       const test = (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest;
       test.holdMatch();
     })));
     const complete = (page: Page, winner: 0 | 1) => page.evaluate(w => (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.complete(w), winner);
-    const won = await complete(first, 0), lost = await complete(second, 1);
+    const won = await complete(first, 0);
+    // Let the winning upload be acknowledged before creating the stale tab result. Otherwise the reload below
+    // can abort that upload's response: picking the tab save then correctly opens a second, account conflict.
+    await expect.poll(() => first.evaluate(() => {
+      const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
+      return root.accounts[root.scope].dirty;
+    })).toBe(false);
+    const lost = await complete(second, 1);
     expect(won.games).toBe(1); expect(lost.games).toBe(1);
     expect(won.wins).toBe(1); expect(lost.losses).toBe(1);
     expect(won.xp).toBeGreaterThan(lost.xp); expect(won.gold).toBeGreaterThan(lost.gold);
