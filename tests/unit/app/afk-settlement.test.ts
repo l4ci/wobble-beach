@@ -12,6 +12,8 @@ import { newProfileStats } from '../../../src/profile/model';
 import type { OnlineEndReason, OnlineView } from '../../../src/config/online-view';
 import { endModel } from '../../../src/ui/screens/online-end';
 import { countedOnlineResult } from '../../../src/config/online-result';
+import { settleVerified } from '../../../src/profile/canonical-match';
+import type { Phase } from '../../../src/sim/types';
 
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 
@@ -408,4 +410,37 @@ describe('departure streak protection', () => {
     await reboot.settlement.track();
     expect(reboot.S.stats[mine.id].rewardStreak).toBe(0);
   });
+});
+
+// #1993: the client's end card and the server ledger settle an AFK or departure end with one rule. Every row is settled on
+// both sides of the seam with the same facts; the time-limit row is the case where a set ends on time at 3-2 and the next set
+// stands at 3-2 in play: the evidence equals a set break, so both read it as one (maintainer decision on #1993).
+describe('client and server settle AFK and departure ends alike', () => {
+  type Pair = [number, number];
+  const timed = { mode: 'online' as const, turbo: false, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT, on: true, time: 60 } };
+  const rows: { name: string; phase: Phase; sets: Pair; setScores: Pair[]; score: Pair; timeLimit?: boolean }[] = [
+    { name: 'first set in play', phase: 'play', sets: [0, 0], setScores: [], score: [8, 3] },
+    { name: 'second set in play', phase: 'play', sets: [1, 0], setScores: [[15, 8]], score: [4, 2] },
+    { name: 'between points', phase: 'point', sets: [0, 1], setScores: [[9, 15]], score: [6, 6] },
+    { name: 'set break', phase: 'setend', sets: [1, 0], setScores: [[15, 8]], score: [15, 8] },
+    { name: 'final checksum wait', phase: 'over', sets: [2, 0], setScores: [[15, 8], [15, 10]], score: [15, 10] },
+    { name: 'time-limit set break', phase: 'setend', sets: [1, 0], setScores: [[3, 2]], score: [3, 2], timeLimit: true },
+    { name: 'time-limit next set level with the last', phase: 'play', sets: [1, 0], setScores: [[3, 2]], score: [3, 2], timeLimit: true },
+  ];
+  for (const r of rows) for (const kind of ['scored', 'departure'] as const) {
+    it.each([[0, 0], [0, 1], [1, 0], [1, 1]] as const)(`${kind} at ${r.name}: side %i, winner %i`, async (side, winner) => {
+      const { S, mine, settlement } = fixture();
+      if (r.timeLimit) S.online.rules = timed;
+      S.online.side = side; S.match.phase = r.phase;
+      S.match.sets = [...r.sets]; S.match.setScores = r.setScores.map(p => [...p] as Pair); S.match.score = [...r.score];
+      const evidence = { sets: r.sets, score: r.score, setScores: r.setScores };
+      const outcome = kind === 'scored'
+        ? { kind, id: '77:parity', winner, basis: 'points' as const, evidence }
+        : { kind, id: '77:parity', winner, evidence };
+      expect(await settlement.record(outcome)).toBe(true);
+      const facts = { winner, ...evidence, smashes: S.match.stats.smashes, playSeconds: S.match.playSeconds, ending: kind === 'scored' ? 'afk' as const : 'departure' as const };
+      const server = settleVerified(newProfileStats(), facts, S.online.rules!, side, { hour: 12, name: mine.name, inventory: [...mine.inventory], weekendFactor: S.weekendFactor });
+      expect(S.lastAwards[side]).toEqual(server!.view);
+    });
+  }
 });

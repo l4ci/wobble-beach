@@ -3,8 +3,7 @@ import { ruleInputs } from '../game/session';
 import { onlineProfileAt, isLive } from '../game/online-match';
 import { newProfileStats } from '../profile/model';
 import { hasAfkReceipt } from '../profile/stats';
-import { afkBase, departureBase, fullMatchOf } from '../profile/economy';
-import { settleGame } from '../profile/settle';
+import { settleEarlyEnd } from '../profile/settle';
 import { countedOnlineResult } from '../config/online-result';
 
 import type { Session } from '../game/state';
@@ -113,12 +112,8 @@ export function createAfkSettlement(deps: AfkSettlementDeps) {
     if (!p || pendingAfk?.id === outcome.id) return false;
     const st = S.stats[p.id] || (S.stats[p.id] = newProfileStats());
     if (hasAfkReceipt(st, outcome.id) || !claim()) return false;
-    const { evidence } = outcome, rules = ruleInputs(S), end = { ...evidence, smashes: match.stats.smashes };
-    // During a set break (and the final checksum wait), score is already the last entry in setScores.
-    const openScore = outcome.kind === 'departure' && (match.phase === 'setend' || match.phase === 'over') ? [0, 0] as const : evidence.score;
-    const base = outcome.kind === 'departure' ? departureBase(end, outcome.winner, side, rules, openScore) : afkBase(end, outcome.winner, side, rules);
-    const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + openScore[i]) as [number, number];
-    const settle = () => settleGame(st, { kind: outcome.kind === 'departure' ? 'departure' : 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id, full: fullMatchOf(rules) }, { weekendFactor: S.weekendFactor, hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
+    const end = { ...outcome.evidence, smashes: match.stats.smashes }, kind = outcome.kind === 'departure' ? 'departure' : 'afk';
+    const settle = () => settleEarlyEnd(st, { kind, name: p.name, side, winner: outcome.winner, end, rules: ruleInputs(S), stats: match.stats, playSeconds: match.playSeconds, receiptId: outcome.id }, { weekendFactor: S.weekendFactor, hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
     const { view, unlocks } = deps.keepServerEconomy ? deps.keepServerEconomy(p, st, settle) : settle();
     const publish = (): void => {
       S.lastAwards = side === 0 ? [view, null] : [null, view];
