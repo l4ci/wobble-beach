@@ -32,6 +32,7 @@ export const daQuests = {
   'quests.help.crossed': "Tæller ikke i:",
   'quests.help.customName': "Egne regler",
   'quests.help.customMin': "Med egne regler tæller kampen fra 15 point pr. sæt.",
+  'quests.help.customMild': "Med egne regler tæller kun disse ændringer: Sæt, 15+ point, Turbo, højt net, Indhentning, Hurtig rally, Månespring.",
   'quests.help.customReq': "Tæller kun med egne regler: {modifier}, mindst 15 point pr. sæt.",
   'quests.help.D01': "Spil en kamp normalt til ende.",
   'quests.help.points': "Score {n} point. Kun kampe, der slutter normalt, tæller.",

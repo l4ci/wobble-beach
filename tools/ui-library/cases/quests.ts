@@ -94,7 +94,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   state.daily.quests[1].params = { rule: 'gravity', value: 1.4 };
   if (!isEventPhase(phase)) state.weekly.quests[0].params = { rule: 'gravity', value: 1.4 };
   if (phase.startsWith('help-') && phase !== 'help-event') {
-    // One row per help case: a standard quest, a bot quest, a Custom-rules quest and a credited quest.
+    // One row per help case: a standard quest (mild Custom rules count, #1946), a bot quest, a Custom-rules quest and a credited quest.
     const kind = phase.slice(5) as typeof QUEST_HELP_KINDS[number];
     const row: QuestInstance = kind === 'bot' ? { ...instance('p-ada', 'D04', 'A', 1, 5), params: { botLevel: 1 } }
       : kind === 'custom' ? { ...instance('p-ada', 'D13', 'B', 2, 10), params: { rule: 'gravity', value: 1.4 } }
@@ -308,7 +308,7 @@ export const questCases: LibraryCase[] = [
     const panel = '[data-quest-row] .helppanel';
     const openPanel = (): void => { const button = document.querySelector<HTMLButtonElement>('[data-quest-row] .helpbtn'); if (button?.getAttribute('aria-expanded') !== 'true') button?.click(); };
     // The crossed modes and the Custom line differ per kind; each kind's open state names what its rules draw.
-    const drawn = { event: `${panel}:not([hidden]) .hp-what`, standard: `${panel}:not([hidden]) .hp-list li[data-mode="custom"] .mode-cross`, bot: `${panel}:not([hidden]) .hp-list li[data-mode="online"] .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li[data-mode="bots"] .mode-cross` }[kind];
+    const drawn = { event: `${panel}:not([hidden]) .hp-what`, standard: `${panel}:not([hidden]) .hp-cust .mode-icon`, bot: `${panel}:not([hidden]) .hp-list li[data-mode="online"] .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li[data-mode="bots"] .mode-cross` }[kind];
     return {
       ...decl(`quests-help-${kind}`), title: `Quests · help text · ${kind}`, group: 'Controls', presentation: 'atom', cellHeight: 420, sources, owners: ['quests'],
       description: `Quest row with its help button, closed and open, for a ${kind} quest. The tooltip is the shared mountRichHelpTip; the crossed modes come from questModeRules.`,
