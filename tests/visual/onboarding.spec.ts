@@ -281,3 +281,28 @@ for (const { width, height, tag } of [
     await expect(page.locator('#ob-email')).toBeVisible();
   });
 }
+
+for (const size of [{ width: 844, height: 390 }, { width: 740, height: 360 }]) {
+  test(`start buttons fit without scrolling at ${size.width}x${size.height} (#2015) @desktop`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/dist/index.html');
+    await expectBooted(page, '#m-onboard');
+    await page.evaluate(async () => { await document.fonts.ready; });
+    await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+    const card = page.locator('#m-onboard');
+    expect(await card.evaluate(el => el.scrollTop)).toBe(0);
+    const clip = (await card.boundingBox())!;
+    for (const id of ['ob-new', 'ob-login']) {
+      const button = page.locator(`#${id}`);
+      const box = (await button.boundingBox())!;
+      expect(box.y, `${id} top`).toBeGreaterThanOrEqual(Math.max(0, clip.y));
+      expect(box.y + box.height, `${id} bottom`).toBeLessThanOrEqual(Math.min(size.height, clip.y + clip.height));
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      expect(await button.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }), `${id} receives a tap without scrolling`).toBe(true);
+    }
+  });
+}
