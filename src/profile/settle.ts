@@ -1,11 +1,11 @@
 import { BOT_FACTOR } from '../data/economy';
 import { ownedCounts } from '../data/achievements';
-import type { GameMode } from '../config/rules';
+import type { GameMode, RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
 import type { MatchStats } from '../sim/types';
 import { mutateWithUnlocks, type AchievementUnlock } from './achievements';
-import { applyAward, levelFor, levelRewards, milestoneItemsUpTo, type Award, type GameAwardView } from './economy';
+import { afkBase, applyAward, departureBase, fullMatchOf, levelFor, levelRewards, milestoneItemsUpTo, type Award, type EarlyEnd, type GameAwardView } from './economy';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, type StreakAward } from './reward-streak';
 import { careerAdvance } from './career';
 import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordOnlineWin, recordProfileSide, type MatchResult } from './stats';
@@ -128,4 +128,32 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
     },
   );
   return { ...result, unlocks };
+}
+
+/**
+ * Whether an early end was read during a set break: the running score is already the last finished set's. Read from the score,
+ * so the client and the server, which keeps no phase, decide alike. A time-limit set level with the set before it (set 1 ends
+ * 3-2 on time, set 2 stands at 3-2) carries the same evidence and counts as a break too (maintainer decision on #1993).
+ */
+export function atSetBreak(e: Pick<EarlyEnd, 'score' | 'setScores'>): boolean {
+  const last = e.setScores[e.setScores.length - 1];
+  return !!last && (e.score[0] !== 0 || e.score[1] !== 0) && last[0] === e.score[0] && last[1] === e.score[1];
+}
+
+/** One side's peer-agreed AFK or departure end, as the client's `afk-settlement` and the server's `settleVerified` know it. */
+export interface EarlyEndOutcome {
+  kind: 'afk' | 'departure'; name: string; side: 0 | 1; winner: 0 | 1;
+  end: EarlyEnd; rules: RuleInputs; stats: MatchStats; playSeconds: number; receiptId: string;
+}
+
+/**
+ * Settles an AFK or departure end into `st` (mutated): the one rule of the client's end card and the server ledger (#1993).
+ * A departure pays the running set as a played game, 0-0 during a set break, where the score is already in `setScores`.
+ */
+export function settleEarlyEnd(st: ProfileStats, o: EarlyEndOutcome, ctx: Parameters<typeof settleGame>[2]): Settlement {
+  const { end, side, winner, rules } = o;
+  const openScore: readonly [number, number] = o.kind === 'departure' && atSetBreak(end) ? [0, 0] : end.score;
+  const base = o.kind === 'departure' ? departureBase(end, winner, side, rules, openScore) : afkBase(end, winner, side, rules);
+  const points = [0, 1].map(i => end.setScores.reduce((n, s) => n + s[i]!, 0) + openScore[i]!) as [number, number];
+  return settleGame(st, { kind: o.kind, name: o.name, side, winner, points, stats: o.stats, playSeconds: o.playSeconds, base, receiptId: o.receiptId, full: fullMatchOf(rules) }, ctx);
 }
