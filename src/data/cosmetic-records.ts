@@ -32,14 +32,6 @@ export interface BallRecord extends CosmeticSale { kind: 'ball'; id: BallId }
 export interface ColorRecord extends CosmeticSale { kind: 'color'; id: `color:${ColorName}` }
 export type CosmeticRecord = PartRecord | VariantRecord | BallRecord | ColorRecord;
 
-/**
- * Version of the sale catalogue: which cosmetics the shop sells, at what price, in which season. A server purchase names the
- * version its price came from and is refused as stale on any other (#1344). Bump it with every change to a sold item's
- * price, season or sale status (a new or changed record below), and to a cosmetic set's parts or the set discount (#1433);
- * `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
- */
-export const CATALOGUE_VERSION = 15;
-
 /** Hair colours shared by hairstyles and moustaches; the tints are `HAIR_TINTS` in `colors.ts`. */
 const HAIR = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
 

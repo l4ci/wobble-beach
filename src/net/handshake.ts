@@ -1,7 +1,7 @@
 import { isBallId } from '../config/balls';
 import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky';
-import { CUSTOM_CHOICES as CC, samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
-import { eventForWeek, isEventPlaylist, isObj, sameEventPlaylist, type EventPlaylist } from '@wobble/shared/protocol';
+import { samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
+import { eventForWeek, isEventPlaylist, isObj, pickCustomRules, sameEventPlaylist, type EventPlaylist } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import type { Channel } from './channel';
 import { inviteHash } from './invite';
@@ -31,18 +31,11 @@ export function delayFor(rttMs: number, tickMs: number): number {
 const rejectReason = (v: unknown): RejectReason => (v === 'version' ? 'version' : 'invalid');
 const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
 
-function parseRules(v: unknown): RuleInputs | null {
+/** Online rules from a hello, strict: every Custom field present and one of its allowed values (the table in `@wobble/shared`). */
+export function parseRules(v: unknown): RuleInputs | null {
   if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom)) return null;
-  const c = v.custom;
-  if (typeof c.on !== 'boolean' || !oneOf(CC.speed, c.speed) || !oneOf(CC.sets, c.sets) || !oneOf(CC.points, c.points)
-    || !oneOf(CC.deuce, c.deuce) || !oneOf(CC.gravity, c.gravity) || !oneOf(CC.ball, c.ball) || !oneOf(CC.touches, c.touches)
-    || !oneOf(CC.net, c.net) || !oneOf(CC.bounce, c.bounce) || !oneOf(CC.blob, c.blob)
-    || !oneOf(CC.golden, c.golden) || !oneOf(CC.time, c.time) || !oneOf(CC.catchup, c.catchup)
-    || !oneOf(CC.speedup, c.speedup) || !oneOf(CC.jump, c.jump)) return null;
-  return {
-    mode: 'online', turbo: v.turbo, setsMode: v.setsMode,
-    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches, net: c.net, bounce: c.bounce, blob: c.blob, golden: c.golden, time: c.time, catchup: c.catchup, speedup: c.speedup, jump: c.jump },
-  };
+  const custom = pickCustomRules(v.custom, false);
+  return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom };
 }
 
 /** Ball IDs must exist; skin shape only: whether the skin id exists is `resolveSkin`'s call (D31). Returns a fresh copy, never the wire object. */

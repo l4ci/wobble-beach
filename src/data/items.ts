@@ -114,9 +114,6 @@ export function itemInSeason(item: CosmeticItem | undefined, seasons: readonly S
   return !item || !('season' in item) || item.season === undefined || seasons.includes(item.season);
 }
 
-/** Version of the sale catalogue; it lives beside the records it versions. */
-export { CATALOGUE_VERSION } from './cosmetic-records';
-
 /** Immer besessen, nie im Shop. */
 export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL, ...FREE_COLORS.map(colorItemId)];
 

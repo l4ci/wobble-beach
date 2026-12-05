@@ -1,4 +1,5 @@
 import { isObj } from './protocol/check';
+import { CUSTOM_CHOICES, CUSTOM_FIELD_DEFAULTS, type CustomField } from './custom-rules';
 
 export type WeeklyEventId = 'jupiter' | 'moon' | 'mini' | 'moon-huge' | 'slow-mini' | 'slow-jupiter';
 export type WeeklyEventNameKey = `event.name.${WeeklyEventId}`;
@@ -10,25 +11,9 @@ export interface EventPlaylist {
   readonly eventId: WeeklyEventId;
 }
 
-/** Complete curated v1 rules; these deliberately introduce no new gameplay choice. */
-export interface WeeklyEventRules {
-  readonly on: true;
-  readonly speed: 0.75 | 1;
-  readonly sets: 1;
-  readonly points: 15;
-  readonly deuce: true;
-  readonly gravity: 1 | 0.55 | 1.4;
-  readonly ball: 1 | 1.6 | 0.7;
-  readonly touches: 3;
-  readonly net: 1 | 0.7 | 1.3;
-  readonly bounce: 1 | 0.8 | 1.2;
-  readonly blob: 1 | 0.75 | 1.35;
-  readonly golden: boolean;
-  readonly time: 0 | 60 | 90 | 120;
-  readonly catchup: boolean;
-  readonly speedup: boolean;
-  readonly jump: 1 | 0.75 | 1.25;
-}
+/** Complete curated v1 rules; these deliberately introduce no new gameplay choice: a few fields are held at one value. */
+export type WeeklyEventRules = { readonly on: true; readonly speed: 0.75 | 1; readonly sets: 1; readonly points: 15; readonly deuce: true; readonly touches: 3 }
+  & { readonly [K in Exclude<CustomField, 'speed' | 'sets' | 'points' | 'deuce' | 'touches'>]: (typeof CUSTOM_CHOICES)[K][number] };
 
 export interface WeeklyEventDescriptor extends EventPlaylist {
   readonly nameKey: WeeklyEventNameKey;
@@ -44,10 +29,7 @@ export interface WeeklyEventPreset {
   readonly rules: WeeklyEventRules;
 }
 
-const BASE_RULES: WeeklyEventRules = Object.freeze({
-  on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1,
-  golden: false, time: 0, catchup: false, speedup: false, jump: 1,
-});
+const BASE_RULES: WeeklyEventRules = Object.freeze({ on: true, ...CUSTOM_FIELD_DEFAULTS });
 
 function preset(eventId: WeeklyEventId, overrides: Partial<WeeklyEventRules>): WeeklyEventPreset {
   const nameKey: WeeklyEventNameKey = `event.name.${eventId}`;

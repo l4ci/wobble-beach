@@ -1,24 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { SEASON_IDS } from '../../../src/data/seasons';
-import { COSMETIC_SETS, type CosmeticSet } from '../../../src/data/cosmetic-sets';
+import { COSMETIC_SETS, SET_DISCOUNT_PERCENT, type CosmeticSet } from '../../../src/data/cosmetic-sets';
 import { setOffer } from '../../../src/profile/cosmetic-sets';
-import { CATALOGUE_VERSION, ITEMS, FREE_ITEMS, COLOR_ITEMS, cosmeticById } from '../../../src/data/items';
+import { ITEMS, FREE_ITEMS, COLOR_ITEMS, cosmeticById, type CosmeticItem } from '../../../src/data/items';
 import { BALL_ITEMS } from '../../../src/data/balls';
-import { buySet, saleCatalogue } from '../../../src/profile/shop';
+import { CATALOGUE_VERSION, buySet, catalogueVersionOf, saleCatalogue } from '../../../src/profile/shop';
 import type { Profile, ProfileStats } from '../../../src/config/types';
 import { decideSet, setPurchaseEntries, setPurchaseOf } from '../src/shop';
 import { catalogueItem, quote, quoteSet, seasonsAt, setOfItem, splitSetPrice } from '../src/catalogue';
 
 // AC-4 (#1344): the server's catalogue is the client's, item for item and price for price, at the current version.
 const sold = new Set(saleCatalogue().map(i => i.id));
+/** The version of an older catalogue (#1949): today's sale table with `items` and `sets` rewritten. */
+const versionOf = (items: (sale: CosmeticItem[]) => CosmeticItem[], sets: (all: readonly CosmeticSet[]) => readonly CosmeticSet[] = all => all) =>
+  catalogueVersionOf({ items: items(saleCatalogue()), sets: sets(COSMETIC_SETS), setDiscountPercent: SET_DISCOUNT_PERCENT });
 
 describe('server sale catalogue', () => {
   it('quotes the four Gingerbread items and their set with the client Christmas rule (#1856)', () => {
     const ids = ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'];
+    // A client from before Gingerbread sells none of its items and has no Gingerbread set.
+    const before = versionOf(sale => sale.filter(i => !ids.includes(i.id) && i.id !== 'color:Lebkuchen'), all => all.filter(s => s.id !== 'gingerbread'));
+    expect(before).not.toBe(CATALOGUE_VERSION);
     for (const id of ids) {
       expect(quote(id, CATALOGUE_VERSION), id).toMatchObject({ kind: 'ok', season: 'christmas' });
       expect(catalogueItem(id)?.price).toBe(cosmeticById(id)?.price);
-      expect(quote(id, 12)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+      expect(quote(id, before)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
     }
     expect(quoteSet('gingerbread', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: [...ids, 'color:Lebkuchen'], seasons: ['christmas'] });
     for (const [at, onSale] of [[Date.UTC(2026, 11, 11, 12), false], [Date.UTC(2026, 11, 13, 12), true],
@@ -35,15 +41,17 @@ describe('server sale catalogue', () => {
     }
   });
 
-  it('quotes the Mummy and Vampire parts as Halloween at the current version (#1735) and refuses a version-11 quote', () => {
-    expect(CATALOGUE_VERSION).toBeGreaterThanOrEqual(12);
-    // A client still on version 11 sells Mummy and Vampire all year; its quote is refused, not booked out of season.
-    expect(quote('fangs', 11)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
-    expect(quoteSet('vampire', [], 11)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
-    for (const id of ['mummywrap', 'mummybody', 'vampirecape', 'vampirecape:rot', 'fangs', 'fangs:grau']) expect(quote(id, CATALOGUE_VERSION), id).toMatchObject({ kind: 'ok', season: 'halloween' });
+  it('quotes the Mummy and Vampire parts as Halloween at the current version (#1735) and refuses an all-year quote', () => {
+    const halloween = ['mummywrap', 'mummybody', 'vampirecape', 'vampirecape:rot', 'fangs', 'fangs:grau'];
+    // A client from before #1735 sells Mummy and Vampire all year; its quote is refused, not booked out of season.
+    const allYear = versionOf(sale => sale.map(i => halloween.includes(i.id) ? { ...i, season: undefined } : i));
+    expect(allYear).not.toBe(CATALOGUE_VERSION);
+    expect(quote('fangs', allYear)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+    expect(quoteSet('vampire', [], allYear)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
+    for (const id of halloween) expect(quote(id, CATALOGUE_VERSION), id).toMatchObject({ kind: 'ok', season: 'halloween' });
     expect(quoteSet('mummy', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['mummywrap', 'mummybody'], seasons: ['halloween'] });
     expect(quoteSet('vampire', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['vampirecape', 'fangs'], seasons: ['halloween'] });
-    // The sets of versions 10 and 11 stay permanent.
+    // The Ice Cream and Surfer sets stay permanent.
     expect(quote('roundeyes:blau', CATALOGUE_VERSION)).toEqual({ kind: 'ok', price: 20, season: undefined });
     expect(quoteSet('icecream', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['sellerhat', 'stripedapron', 'icecreamcone'], seasons: [] });
     expect(quote('frogbody', CATALOGUE_VERSION)).toEqual({ kind: 'ok', price: 240, season: undefined });

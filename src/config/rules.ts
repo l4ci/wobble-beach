@@ -1,33 +1,12 @@
-import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, GROUND, NET_TOP, TOUCHES_UNLIMITED, TICK_HZ } from './constants';
+import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, GROUND, NET_TOP, TICK_HZ } from './constants';
+import { CUSTOM_DEFAULT, type CustomRules } from '@wobble/shared/protocol';
 
-// Eigener Modus (Lokal Coop, Bot, Turnier und Online): Regeln frei wählbar
-export interface CustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number; net: number; bounce: number; blob: number; golden: boolean; time: number; catchup: boolean; speedup: boolean; jump: number }
+// Eigener Modus (Lokal Coop, Bot, Turnier und Online): Regeln frei wählbar. Felder, wählbare Werte (die UI hängt nur Beschriftungen an)
+// und Vorgaben stehen einmal in `@wobble/shared` (#1948).
+export { CUSTOM_CHOICES, CUSTOM_DEFAULT, type CustomRules } from '@wobble/shared/protocol';
 export type GameMode = 'bot' | '2p' | 'bots' | 'tournament' | 'online';
 export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5 }
 
-/** Wählbare Werte des Eigenen Modus (die UI hängt nur Beschriftungen an). */
-export const CUSTOM_CHOICES = {
-  speed: [0.75, 1, 1.25, 1.5],
-  sets: [1, 3, 5],
-  points: [5, 10, 15, 21, 25],
-  deuce: [true, false],
-  gravity: [1, 0.55, 1.4],
-  ball: [1, 1.6, 0.7],
-  touches: [1, 2, 3, TOUCHES_UNLIMITED],
-  /** Factors on the net height (#1691), the speed the ball keeps at a contact (#1692) and the wobble size (#1693). */
-  net: [1, 0.7, 1.3],
-  bounce: [1, 0.8, 1.2],
-  blob: [1, 0.75, 1.35],
-  /** One point decides a set (#1694); seconds of play per set, 0 = no limit (#1695); the leader runs slower (#1696). */
-  golden: [false, true],
-  time: [0, 60, 90, 120],
-  catchup: [false, true],
-  /** Each touch of a rally speeds the ball up (#1697); factor on the take-off speed of a jump (#1698). */
-  speedup: [false, true],
-  jump: [1, 0.75, 1.25],
-} as const;
-
-export const CUSTOM_DEFAULT: CustomRules = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 };
 /** True when custom rules can end a set before the points target: golden point (#1694) or a time limit (#1695). Such a match is short. */
 export function endsSetsEarly(custom: Partial<Pick<CustomRules, 'on' | 'golden' | 'time'>>): boolean { return !!custom.on && (!!custom.golden || !!custom.time); }
 /** A Custom tournament pays first-place gold and counts for tournament achievements from this points target on (#1667 D1); never with golden point or a time limit. */

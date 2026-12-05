@@ -48,7 +48,7 @@ Alle Katalogdaten eines Items stehen in einem Datensatz (#1431). Ein neues Teil 
    - `rarity` setzt den Preis (`RARITIES` in `rarity.ts`); eine Variante mit anderer Stufe steht in `variantRarity`. Ohne `rarity` wird das Item nicht verkauft.
    - `season` nur für saisonale Items. `release`: die nächste Version (siehe `CHANGELOG.md`).
    - Bälle (`kind: 'ball'`) und Farben (`kind: 'color'`) haben auch einen Datensatz; ihre Reihenfolge folgt `BALL_IDS` (`src/config/balls.ts`) und `COLORS` (`src/data/colors.ts`).
-3. Im selben Modul `CATALOGUE_VERSION` erhöhen, sobald sich ändert, was der Shop verkauft (neues verkauftes Item, Preis, Saison), und in `tests/unit/profile/catalogue-version.test.ts` die Prüfsumme der neuen Version ergänzen (der Fehlschlag nennt sie; alte nie ändern).
+3. Die Katalogversion nicht anfassen: `CATALOGUE_VERSION` (`src/profile/shop.ts`) ist eine Prüfsumme der Verkaufstabelle und ändert sich von selbst, wenn sich ändert, was der Shop verkauft (#1949).
 4. Namen in allen Sprachen unter `src/i18n/lang/*/screens.ts` (`screens.item.*`, gegebenenfalls `screens.variant.*`) und der Kontext in `src/i18n/context/screens.ts`.
 
 Keine Testliste und keine Zeile in `tools/ui-library/obligations.ts`: `tests/unit/data/cosmetic-records.test.ts` prüft Datensätze, Zeichnungen und Anker, und der UI-Library-Katalog liest die Liste direkt. Augen bleiben außerhalb der `PARTS`-Prüfung; `items.test.ts` und `tests/assets/eyes.test.mjs` prüfen ihre Auflösung und echte Ausdrucks-/Farbpixel. Neue Augenfamilien zur Formenmatrix des Canvas-Tests hinzufügen.
