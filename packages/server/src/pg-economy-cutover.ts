@@ -76,7 +76,7 @@ const basesOf = (save: SaveRow): AccountBases => (save.growth_base ? JSON.parse(
  *   2. `ledger_balances` IN EXCLUSIVE MODE. Every path that writes ledger rows (settlement, shop, claims, podium) takes its
  *      balance rows first (lock order step 6, pg-match-store.ts), so this waits for each one in flight to commit and keeps new
  *      ones out until COMMIT. The highest entry id read after it is an exact boundary, and a settlement that waited reads the
- *      epoch afterwards (`bookSettled`), so a ticket issued before `opened_at` books `preopen`. Plain reads (the economy read)
+ *      epoch afterwards (`writePatch`), so a ticket issued before `opened_at` books `preopen`. Plain reads (the economy read)
  *      do not wait;
  *   3. epoch 1 with the boundary, one opening per live profile of every stored save, the balance rows replaced by the openings,
  *      and each profile's achievement baseline frozen (`freezeBaseline`) and the quests its snapshot already paid closed

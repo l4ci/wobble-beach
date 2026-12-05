@@ -3,12 +3,14 @@ import type { StoredTicket, TicketPatch } from './match-store';
 import type { EndingLimits } from './match-endings';
 import { endingOf, heldPair, heldSeats, type HeldSeats, type PairRow } from './ending-counts';
 import { ratingDecision } from './rating';
+import { issuedBeforeOpening } from './issued-before-opening';
 
 export type ClosingEffect =
   | { kind: 'rate'; result: VerifiedResult }
   | { kind: 'hold' | 'write-ticket' }
   | { kind: 'log'; why: string }
-  | { kind: 'book' | 'quests' | 'progress'; result: VerifiedResult; held: HeldSeats | null }
+  | { kind: 'book'; result: VerifiedResult; held: HeldSeats | null; preopen: boolean }
+  | { kind: 'quests' | 'progress'; result: VerifiedResult; held: HeldSeats | null }
   /**
    * A settled career ticket (#1725), after `write-ticket` so the closing ticket counts: books the first-win gold the profile
    * earned and was not paid, only while the economy is live. A loss books no gold of its own; an earlier win's waiting gold still goes.
@@ -19,8 +21,10 @@ export type ClosingEffect =
  * The policy of one ticket write. Prepare its ending count first, then pass the pair INCLUDING that ending to `effects`.
  * PostgreSQL prepares the count in its transaction; memory stages it until `write-ticket`, so a failed rating publishes
  * neither the ticket nor its count. The returned effects are data: the adapters supply only their storage operations.
+ * `openedAt` is the caller's open epoch timestamp, held stable through closing; each reward effect carries its own eligibility.
  */
-export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits) {
+export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits, openedAt: number | null = null) {
+  const preopen = issuedBeforeOpening(t.issuedAt, openedAt);
   return {
     ending: endingOf(t, p),
     effects(pair: PairRow | null): ClosingEffect[] {
@@ -31,7 +35,9 @@ export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits
       if (rating && rating.kind !== 'rate') effects.push({ kind: 'log', why: rating.why });
       if (p.status === 'settled' && p.result) {
         const held = heldSeats(pair, t, p, lim);
-        for (const kind of ['book', 'quests', 'progress'] as const) effects.push({ kind, result: p.result, held });
+        effects.push({ kind: 'book', result: p.result, held, preopen });
+        // Preopen seats credit neither store. Each effect carries the decision, independent of the credit order.
+        for (const kind of ['progress', 'quests'] as const) effects.push({ kind, result: p.result, held: preopen ? [true, true] : held });
         if (t.career && t.mode === 'bot') effects.push({ kind: 'career' });
       }
       return effects;
