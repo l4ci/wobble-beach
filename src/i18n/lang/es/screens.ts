@@ -315,6 +315,7 @@ export const esScreens = {
   'screens.shop.buying': "Comprando…",
   'screens.shop.staleQuote': "Los precios han cambiado. Recarga el juego para comprar.",
   'screens.shop.outOfSeason': "Este objeto está fuera de temporada.",
+  'screens.shop.notForSale': "No está a la venta",
   'screens.shop.notBooked': "No registrado. Inténtalo de nuevo.",
   'screens.shop.toastBought': '¡Comprado!',
   'screens.inv.note': 'Se guarda al instante',

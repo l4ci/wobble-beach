@@ -327,6 +327,7 @@ export const plScreens = {
   'screens.shop.buying': "Kupuję…",
   'screens.shop.staleQuote': "Ceny się zmieniły. Przeładuj grę, aby kupić.",
   'screens.shop.outOfSeason': "Ten przedmiot jest poza sezonem.",
+  'screens.shop.notForSale': "Nie na sprzedaż",
   'screens.shop.notBooked': "Nie zapisano. Spróbuj ponownie.",
   'screens.shop.toastBought': "Kupione!",
   'screens.inv.note': "Zapisuje się od razu",

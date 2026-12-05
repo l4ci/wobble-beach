@@ -315,6 +315,7 @@ export const trScreens = {
   "screens.shop.buying": "Alınıyor…",
   "screens.shop.staleQuote": "Fiyatlar değişti. Satın almak için oyunu yenile.",
   "screens.shop.outOfSeason": "Bu eşya sezon dışı.",
+  "screens.shop.notForSale": "Satılık değil",
   "screens.shop.notBooked": "Kaydedilmedi. Tekrar dene.",
   "screens.shop.toastBought": "Satın alındı!",
   "screens.inv.note": "Anında kaydedilir",

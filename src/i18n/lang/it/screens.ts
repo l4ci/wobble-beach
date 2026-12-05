@@ -314,6 +314,7 @@ export const itScreens = {
   'screens.shop.buying': "Acquisto…",
   'screens.shop.staleQuote': "I prezzi sono cambiati. Ricarica il gioco per comprare.",
   'screens.shop.outOfSeason': "Questo oggetto è fuori stagione.",
+  'screens.shop.notForSale': "Non in vendita",
   'screens.shop.notBooked': "Non registrato. Riprova.",
   'screens.shop.toastBought': 'Acquistato!',
   'screens.inv.note': 'Salvataggio immediato',
