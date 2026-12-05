@@ -30,6 +30,7 @@ export const itQuests = {
   'quests.help.crossed': 'Non conta in:',
   'quests.help.customName': 'Regole personalizzate',
   'quests.help.customMin': 'Con regole personalizzate, la partita conta da 15 punti per set.',
+  'quests.help.customMild': "Con regole personalizzate contano solo queste modifiche: Set, 15+ punti, Turbo, rete alta, Rimonta, Scambio rapido, Salto lunare.",
   'quests.help.customReq': 'Conta solo con regole personalizzate: {modifier}, almeno 15 punti per set.',
   'quests.help.D01': 'Concludi regolarmente una partita.',
   'quests.help.points': 'Segna {n} punti. Contano solo le partite concluse regolarmente.',

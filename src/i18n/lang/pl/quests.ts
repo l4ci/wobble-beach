@@ -29,6 +29,7 @@ export const plQuests = {
   "quests.help.crossed": "Nie liczy się w:",
   "quests.help.customName": "Własne zasady",
   "quests.help.customMin": "Przy własnych zasadach mecz liczy się od 15 punktów na set.",
+  "quests.help.customMild": "Przy własnych zasadach liczą się tylko te zmiany: Sety, 15+ punktów, Turbo, wysoka siatka, Pościg, Szybka wymiana, Skok księżycowy.",
   "quests.help.customReq": "Liczy się tylko przy własnych zasadach: {modifier}, co najmniej 15 punktów na set.",
   "quests.help.D01": "Ukończ jeden mecz bez poddania się.",
   "quests.help.points": "Zdobądź punkty: {n}. Liczą się tylko mecze zakończone bez poddania się.",
