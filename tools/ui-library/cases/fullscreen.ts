@@ -63,6 +63,11 @@ export const fullscreenCases: LibraryCase[] = [{
     const [{ mountFullscreenOffer }, { toast }] = await Promise.all([import('../../../src/ui/components/fullscreen-offer'), import('../../../src/ui/components/toast')]);
     const state = new URLSearchParams(location.search).get('state') ?? 'shown';
     let due = !state.startsWith('deferred-'), active = state === 'active', supported = !state.includes('unsupported'), standalone = state.startsWith('standalone-'), shown = 0, requests = 0, refused = false, inClick = false;
+    let welcomeQueued = false;
+    const welcome = (): void => {
+      if (welcomeQueued) return;
+      welcomeQueued = true; toast(t('screens.onboard.toast', { name: 'Beach guest' }));
+    };
     const paint = (): void => { Object.assign(document.documentElement.dataset, { fullscreenShown: String(shown), fullscreenRequests: String(requests) }); };
     document.addEventListener('click', () => { inClick = true; }, true);
     document.addEventListener('click', () => { inClick = false; });
@@ -79,10 +84,10 @@ export const fullscreenCases: LibraryCase[] = [{
     document.addEventListener('fixture-fullscreen-reset', event => {
       offer.close(); const state = (event as CustomEvent<string>).detail; due = !state?.startsWith('deferred-');
       active = state === 'active'; supported = !state?.includes('unsupported'); standalone = !!state?.startsWith('standalone-'); shown = 0; requests = 0; paint(); offer.open();
-      if (state === 'welcome-held') toast(t('screens.onboard.toast', { name: 'Beach guest' }));
+      if (state === 'welcome-held') welcome();
     });
     paint(); offer.open();
-    if (state === 'welcome-held') toast(t('screens.onboard.toast', { name: 'Beach guest' }));
+    if (state === 'welcome-held') welcome();
   },
 }];
 

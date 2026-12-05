@@ -195,6 +195,10 @@ for (const [width, height] of [[390, 844], [844, 390]]) {
 }
 
 test('fullscreen welcome-held verifies in the catalog', async ({ page }) => {
+  await page.clock.install();
   await open(page, 'fullscreen-offer', 'welcome-held');
   await expect(page.locator('#toast')).toBeHidden();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await page.locator('#fullscreen-decline').click();
+  await expect(page.locator('#toast .toast-item')).toHaveCount(1);
 });
