@@ -73,6 +73,7 @@ beforeAll(() => {
   mkdirSync(join(fixture, 'scripts'));
   cpSync('scripts/check-ui-library.mjs', join(fixture, 'scripts/check-ui-library.mjs'));
   cpSync('index.html', join(fixture, 'index.html'));
+  cpSync('tsconfig.json', join(fixture, 'tsconfig.json'));
   writeFileSync(join(fixture, 'package.json'), '{"type":"module"}');
   symlinkSync(resolve('node_modules'), join(fixture, 'node_modules'), 'dir');
   writeFileSync(join(fixture, owner), `export const markup = '<button id="local-save">Save</button>';\nexport type LocalState = 'idle' | 'busy';`);
