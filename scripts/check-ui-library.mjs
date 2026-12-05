@@ -1,14 +1,19 @@
 // Strict by default (exit 1 while any obligation is open); --progress summarizes and exits 0.
+// The catalog reads its registries from src/ (#1986), so the modules load through Vite's SSR loader like gen-docs.mjs.
+import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { discover } from '../tools/ui-library/discover.ts';
-import { scanCandidates } from '../tools/ui-library/scan.ts';
-import { evaluateCoverage } from '../tools/ui-library/reconcile.ts';
 
-import { loadCaseCatalog } from '../tools/ui-library/case-declarations.ts';
-
-const { caseDecls, obligations } = await loadCaseCatalog();
-const candidates = discover(fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), scanCandidates);
-const { gaps, counts } = evaluateCoverage({ candidates, obligations, cases: caseDecls });
+const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
+const server = await createServer({ root, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
+let gaps, counts;
+try {
+  const load = (p) => server.ssrLoadModule(`/tools/ui-library/${p}`);
+  const [{ discover }, { scanCandidates }, { evaluateCoverage }, { loadCaseCatalog }] = await Promise.all(['discover.ts', 'scan.ts', 'reconcile.ts', 'case-declarations.ts'].map(load));
+  const { caseDecls, obligations } = await loadCaseCatalog();
+  ({ gaps, counts } = evaluateCoverage({ candidates: discover(root, scanCandidates), obligations, cases: caseDecls }));
+} finally {
+  await server.close();
+}
 const progress = process.argv.includes('--progress');
 const byKind = new Map();
 for (const g of gaps) byKind.set(g.kind, (byKind.get(g.kind) ?? 0) + 1);
