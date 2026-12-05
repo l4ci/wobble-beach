@@ -5,6 +5,7 @@ import { newProfileStats } from '../profile/model';
 import { hasAfkReceipt } from '../profile/stats';
 import { afkBase, departureBase, fullMatchOf } from '../profile/economy';
 import { settleGame } from '../profile/settle';
+import { countedOnlineResult } from '../config/online-result';
 
 import type { Session } from '../game/state';
 import type { Profile, ProfileStats } from '../config/types';
@@ -54,10 +55,9 @@ export function createAfkSettlement(deps: AfkSettlementDeps) {
     if (S.mode !== 'online') return false;
     const o = S.online;
     if (o.phase === 'ended') {
-      const uncounted = o.endReason === 'desync' || o.endReason === 'scoreless' || o.endReason === 'simultaneous' || o.endReason === 'abandoned'
-        || (o.endReason === 'afk' && o.afkEnd?.kind === 'unscored')
-        || ((o.endReason === 'left' || o.endReason === 'disconnected') && !o.departureEnd);
-      const id = uncounted ? restoreStreak() : null;
+      const courtWinner = match.phase === 'over' ? (match.sets[1] > match.sets[0] ? 1 : 0) : null;
+      const result = countedOnlineResult(o, courtWinner);
+      const id = result.kind === 'uncounted' ? restoreStreak() : null;
       if (!id) return false;
       const saved = repo.saveStats(id, S.stats[id]); deps.reportSave(saved);
       return (await saved).ok;
