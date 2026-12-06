@@ -1,16 +1,16 @@
 #!/bin/sh
-# Meldet den Zustand der öffentlichen Adresse an healthchecks.io (siehe docs/deploy.md, "Externes Monitoring").
-# Zwei unabhängige Prüfungen über den Edge-Proxy (deckt Caddy und TLS mit ab). Je Prüfung folgt ein Erfolgs-Ping
-# oder ein /fail-Ping an die eigene Ping-URL. Nur curl, kein Bashismus.
+# Reports public-origin health to healthchecks.io (see docs/deploy.md, "Health route, request log and monitoring").
+# Two independent checks through the edge proxy (including Caddy and TLS). Each sends a success ping
+# or a /fail ping to its own ping URL. Only curl, no Bashisms.
 #
-# HEALTHCHECK_API_PING_URL  Check "API": GET /api/healthz, erwartet 200 und "cloud":true im Body.
-# HEALTHCHECK_WEB_PING_URL  Check "Spiel": GET /, erwartet 200 und den Marker id="wrap" aus index.html.
-#                           Die Ping-URLs sind geheim (nur in deploy/.env auf dem Host). Leer: Prüfung entfällt.
-# SITE_ORIGIN               Standard https://wobble-beach.gg
+# HEALTHCHECK_API_PING_URL  Check "API": GET /api/healthz, expects 200 and "cloud":true in the body.
+# HEALTHCHECK_WEB_PING_URL  Check "Spiel": GET /, expects 200 and the marker id="wrap" from index.html.
+#                           Ping URLs are secret (only in deploy/.env on the host). Empty: skip the check.
+# SITE_ORIGIN               Default https://wobble-beach.gg
 #
-# Je Prüfung steht eine Zeile auf stdout (im Journal): `api ok`, `web FAIL`, bei einem Ping-Fehler `api ping-error`.
-# Die Ping-URL erscheint nie in der Ausgabe.
-# Exit 0, wenn alle Pings ankamen (auch /fail); sonst 1, damit systemd den Lauf als fehlgeschlagen zeigt.
+# Each check writes one stdout line (in the journal): `api ok`, `web FAIL`, or `api ping-error` on a ping error.
+# The ping URL never appears in output.
+# Exit 0 if all pings arrived (including /fail); otherwise 1 so systemd marks the run as failed.
 set -eu
 
 SITE_ORIGIN="${SITE_ORIGIN:-https://wobble-beach.gg}"
@@ -26,11 +26,11 @@ check() {
   ping_url="${2%/}"
   [ -n "$ping_url" ] || return 0
   suffix="/fail"; state="FAIL"
-  # Gesund: Status 200 (-f) und der Marker im Body.
+  # Healthy: status 200 (-f) and the body marker.
   if curl -fsS -m 10 -o "$body" "$3" 2>/dev/null && grep -qF "$4" "$body"; then suffix=""; state="ok"; fi
   printf '%s %s\n' "$name" "$state"
-  # Die URL geht über stdin an curl (-K -), damit sie nicht in der Prozessliste steht.
-  # Flags nach der healthchecks.io-Doku für Shell-Skripte: -m 10 --retry 5.
+  # Pass the URL to curl through stdin (-K -) so it stays out of the process list.
+  # Flags per the healthchecks.io shell-script docs: -m 10 --retry 5.
   printf 'url = "%s%s"\n' "$ping_url" "$suffix" | curl -fsS -m 10 --retry 5 -o /dev/null -K - || { rc=1; printf '%s ping-error\n' "$name"; }
 }
 

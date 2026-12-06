@@ -2,7 +2,7 @@
 # Pre-deploy step: dump the database, then apply pending migrations in a one-off container.
 # deploy/deploy.sh runs it between its build and the recreate of `api` (skip with --no-migrate). Do not
 # build by hand before deploy.sh: the rollback images must be tagged first. If a migration fails, this
-# script fails and the running api container stays on the old image. Details: docs/deploy.md, "Datenbank-Migrationen".
+# script fails and the running api container stays on the old image. Details: docs/deploy.md, "Database migrations".
 # Exit codes: 3 = no dump (db not running or healthy, or the dump failed, is empty or truncated), nothing
 # migrated; other non-zero = the migration failed after a good dump (dist/migrate.mjs exits 1).
 #
