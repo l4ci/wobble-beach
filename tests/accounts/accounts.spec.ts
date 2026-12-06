@@ -69,13 +69,13 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
   const b = await browser.newContext({ locale: 'en-US' });
   try {
     const first = await a.newPage(), second = await b.newPage();
-    await profile(first, 'Keep after delete');
+    await profile(first, 'Keep after delete', true);
     await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(first);
     await confirmLink(first, await requestLink(first, 'delete@example.test'));
     await expect(first.locator('#m-profile1')).toContainText('Keep after delete');
     const oldAccount = (await (await a.request.get(origin + '/api/account')).json()).accountId as string;
-    await profile(second, 'Earlier guest');
+    await profile(second, 'Earlier guest', true);
     await expect.poll(() => second.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     const oldBearer = (await second.evaluate(() => localStorage.getItem('bv.sync.token')))!;
     await account(second);
@@ -146,13 +146,22 @@ test.afterEach(async () => {
   if (journalDirectory) await rm(journalDirectory, { recursive: true, force: true });
 });
 
-async function profile(page: Page, name: string): Promise<void> {
+/** A guest profile through onboarding. `played` gives it one lost game: a save without progress never reaches the popup (#2030). */
+async function profile(page: Page, name: string, played = false): Promise<void> {
   await page.goto('/');
   await page.locator('#ob-new').click();
   await page.locator('#ob-name').fill(name);
   await page.locator('#ob-go').click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  if (played) {
+    await page.evaluate(() => {
+      const key = 'bv.stats.' + localStorage.getItem('bv.activeProfile');
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), games: 1, losses: 1 }));
+    });
+    await page.reload();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  }
   await dismissFullscreenOffer(page);
 }
 /** The conflict popup; a modal dialog, so nothing behind it can be clicked while it is open. */
@@ -347,13 +356,13 @@ test('223 two browsers both edit: the second one chooses in the popup, and the c
   const b = await browser.newContext({ locale: 'en-US' });
   try {
     const first = await a.newPage(), second = await b.newPage();
-    await profile(first, 'Account A');
+    await profile(first, 'Account A', true);
     await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(first);
     await confirmLink(first, await requestLink(first, 'shared@example.test'));
     await expect(first.locator('#m-profile1')).toContainText('Account A');
 
-    await profile(second, 'Device B');
+    await profile(second, 'Device B', true);
     await expect.poll(() => second.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(second);
     const link = await requestLink(second, 'shared@example.test');
@@ -412,7 +421,7 @@ test('400 a rename before polling an unchanged account selection syncs without a
   const readsHeld = new Promise<void>(resolve => { releaseReads = resolve; });
   try {
     const first = await a.newPage(), second = await b.newPage();
-    await profile(first, 'Account A');
+    await profile(first, 'Account A', true);
     await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(first);
     await confirmLink(first, await requestLink(first, 'before-poll@example.test'));
@@ -423,7 +432,7 @@ test('400 a rename before polling an unchanged account selection syncs without a
       await route.continue();
     });
 
-    await profile(second, 'Device B');
+    await profile(second, 'Device B', true);
     await expect.poll(() => second.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(second);
     await confirmLinkToPopup(second, await requestLink(second, 'before-poll@example.test'));
@@ -628,7 +637,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
       await first.reload(); await account(first);
       await expect(first.locator('#account-status')).toContainText(/Save synced/);
     }
-    await profile(second, 'Second device'); await account(second);
+    await profile(second, 'Second device', true); await account(second);
     await confirmLinkToPopup(second, await requestLink(second, 'ball-upgrade@example.test'));
     await resolveConflict(second, 'other');
     await expect(second.locator('#m-profile1')).toContainText('Upgrade player');
@@ -691,11 +700,11 @@ for (const reason of ['expiry', 'logout'] as const) {
 }
 
 /** A player whose account already holds a profile, in their own browser context. */
-async function seededAccount(browser: import('@playwright/test').Browser, email: string, name: string): Promise<void> {
+async function seededAccount(browser: import('@playwright/test').Browser, email: string, name: string, played = false): Promise<void> {
   const context = await browser.newContext({ locale: 'en-US' });
   try {
     const page = await context.newPage();
-    await profile(page, name);
+    await profile(page, name, played);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(page);
     await confirmLink(page, await requestLink(page, email));
@@ -808,11 +817,11 @@ test('877 sign-in link in a fresh browser: one confirm click loads the account p
 });
 
 test('936 sign-in with guest progress opens the popup; a failed choice keeps both saves, a good one deletes the other', async ({ browser }) => {
-  await seededAccount(browser, 'conflict@example.test', 'Cloud Player');
+  await seededAccount(browser, 'conflict@example.test', 'Cloud Player', true);
   const b = await browser.newContext({ locale: 'en-US' });
   try {
     const page = await b.newPage();
-    await profile(page, 'Guest Local');
+    await profile(page, 'Guest Local', true);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     const secret = (await page.evaluate(() => localStorage.getItem('bv.sync.token')))!;
     const deviceId = (await guestStore.deviceBySecretHash(createHash('sha256').update(secret).digest('hex')))!;
@@ -860,11 +869,11 @@ test('936 a conflict that arises during a match waits for the menu', async ({ br
   const harness = <T>(page: Page, run: (h: Harness) => T) => page.evaluate(`(${run.toString()})(window.accountMatchTest)`) as Promise<Awaited<T>>;
   try {
     const first = await a.newPage(), second = await b.newPage();
-    await profile(first, 'Account A');
+    await profile(first, 'Account A', true);
     await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(first);
     await confirmLink(first, await requestLink(first, 'match@example.test'));
-    await profile(second, 'Device B');
+    await profile(second, 'Device B', true);
     await expect.poll(() => second.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(second);
     await confirmLinkToPopup(second, await requestLink(second, 'match@example.test'));
@@ -898,11 +907,11 @@ test('936 a conflict that arises during a match waits for the menu', async ({ br
 });
 
 test('936 signing out after keeping the account leaves a playable device', async ({ browser }) => {
-  await seededAccount(browser, 'signout@example.test', 'Cloud Keeper');
+  await seededAccount(browser, 'signout@example.test', 'Cloud Keeper', true);
   const context = await browser.newContext({ locale: 'en-US' });
   try {
     const page = await context.newPage();
-    await profile(page, 'Guest Gone');
+    await profile(page, 'Guest Gone', true);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(page);
     await confirmLinkToPopup(page, await requestLink(page, 'signout@example.test'));
@@ -938,7 +947,7 @@ const accountStats = (page: Page) => page.evaluate(() => {
 });
 /** A guest browser that beats the first `steps` career opponents, signs in to `email` and keeps its own save in the popup. */
 async function keptGuestCareer(browser: import('@playwright/test').Browser, email: string, steps: number) {
-  await seededAccount(browser, email, 'Cloud Career');
+  await seededAccount(browser, email, 'Cloud Career', true);
   const b = await browser.newContext({ locale: 'en-US' });
   const page = await b.newPage();
   await profile(page, 'Guest Career');
