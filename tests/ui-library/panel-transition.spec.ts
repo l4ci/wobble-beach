@@ -80,3 +80,19 @@ test('the opening state fails when the panel does not animate', async ({ page })
   await expect(page.locator('#preview-state')).toHaveText('Rendered', { timeout: 25_000 });
   await expect(page.locator('#expectations li[data-state="opening"]')).toHaveAttribute('data-status', 'fail');
 });
+
+// #2019: exits settle without the opening curve's overshoot.
+test('closing uses a shorter ease-out drop while opening keeps its lift', async ({ page }) => {
+  const frame = await open(page);
+  const close = await frame.locator('#cardwrap').evaluate(panel => {
+    panel.querySelector<HTMLElement>('.cv:not([hidden]) > .pclose')!.click();
+    const animations = panel.getAnimations();
+    for (const animation of animations) animation.pause();
+    const drop = animations.find(a => (a as CSSAnimation).animationName === 'panel-drop')!;
+    return { duration: drop.effect!.getTiming().duration, easing: drop.effect!.getTiming().easing,
+      end: (drop.effect as KeyframeEffect).getKeyframes().at(-1) };
+  });
+  expect(close.duration).toBe(150);
+  expect(close.easing).toBe('ease-out');
+  expect(close.end).toMatchObject({ translate: '0px 6px', scale: '0.98' });
+});
