@@ -1,5 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
+import { LANGS } from '../../src/i18n';
 
 // Shop in the new look (#1121): the chip row, select-then-buy footer and the grid at phone widths.
 async function open(page: Page, id: string, viewport = '1280x800') {
@@ -210,7 +211,7 @@ test.describe('shop-sets (#1282)', () => {
     });
   }
 
-  for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-owned-hidden', 'shop-owned-hidden', 'shop-all-owned-hidden', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-set-bar-some-owned', 'shop-set-bar-none-owned']) {
+  for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-owned-hidden', 'shop-owned-hidden', 'shop-all-owned-hidden', 'shop-seasonal-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-set-bar-some-owned', 'shop-set-bar-none-owned']) {
     test(`${id} passes its expectations`, async ({ page }) => {
       await navigateCase(page, id, { query: '&viewport=390x844' });
       await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
@@ -312,5 +313,26 @@ for (const [id, gridId, cardSelector, regularClass] of [
     await expect(card).toContainText('Weihnachtsmütze:');
     await expect(card).toContainText('Weißer Weihnachtsbart:');
     await expect(card).toContainText('Weihnachtsmannanzug:');
+  });
+}
+
+// #2071 AC-3: the empty state of a complete season tab, New tab and set section fits the smallest landscape and a phone in every language.
+for (const viewport of ['568x320', '390x844']) {
+  test(`${viewport}: the empty state of a complete tab or set section fits in all languages`, async ({ page }) => {
+    for (const locale of LANGS) {
+      for (const id of ['shop-seasonal-complete', 'shop-all-owned-hidden', 'shop-sets-owned-hidden']) {
+        const frame = await navigateCase(page, id, { query: `&verify=off&viewport=${viewport}&locale=${locale}` });
+        const empty = frame.locator('#shop-grid .shop-empty').first();
+        await expect(empty, `${locale} ${id}`).toBeVisible();
+        const fit = await empty.evaluate(el => {
+          const card = el.closest('.cv')!, box = el.getBoundingClientRect(), text = el.querySelector('p')!, icon = el.querySelector('.shop-empty-ic')!.getBoundingClientRect();
+          const range = document.createRange(); range.selectNodeContents(text);
+          const line = range.getBoundingClientRect(), c = card.getBoundingClientRect();
+          return { cardOverflow: card.scrollWidth - card.clientWidth, textInside: line.left >= box.left - 0.5 && line.right <= box.right + 0.5, inCard: box.left >= c.left && box.right <= c.right, iconAbove: icon.bottom <= line.top + 0.5, icon: icon.width > 0 };
+        });
+        expect(fit, `${locale} ${id}`).toEqual({ cardOverflow: 0, textInside: true, inCard: true, iconAbove: true, icon: true });
+        await expect(frame.locator('#shop-grid [role="status"]'), `${locale} ${id}: announced at most once`).toHaveCount(id === 'shop-sets-owned-hidden' ? 0 : 1);
+      }
+    }
   });
 }

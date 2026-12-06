@@ -527,6 +527,8 @@ const shopMeta = {
 /** The New-tab cases show the catalogue as of this release: a long list with colours, so their states and the card-height
  * specs do not move with each new release (the live game lists the newest one; the Shark set made it two plain items, #1729). */
 const FEATURED_SAMPLE = '0.17.0';
+/** The one empty state of a fully bought tab or set section (#2071): the shopping-bag icon over the own-everything line. */
+const emptyState = (at: string) => `${at} > .shop-empty-ic[aria-hidden="true"] > svg`;
 const shopInSeason: LibraryCase = {
   ...shopMeta, ...decl('shop-featured-in-season'), title: 'Shop · New · winter (December)',
   description: `Default New tab in December: "New in version" lists the newest release only (the winter items sit in the Seasonal tab), one tile per part with no buy button. The shop has no category tabs (#1684): single items are bought in the wardrobe. The profile owns one top hat colour (its tile shows dots for the other colours only) and every Robin Hood hat colour (an owned card, since "Show owned items in the shop" is on here; off, see Shop · New · owned hidden). The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
@@ -563,6 +565,17 @@ const shopSeasonalTab: LibraryCase = {
     { state: 'countdown', selector: '#shop-grid > .shop-countdown', text: () => t('screens.shop.endsIn', { time: '3d 04:12:09' }) },
   ],
   mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter' }),
+};
+/** #2071: a season tab whose items are all bought keeps its countdown, but never shows it alone. */
+const shopSeasonalComplete: LibraryCase = {
+  ...shopMeta, ...decl('shop-seasonal-complete'), title: 'Shop · Seasonal tab · everything bought',
+  description: `The player owns every winter item in December: the Seasonal tab keeps its chip and countdown, and the empty state (shopping-bag icon and a line that says the player owns everything here) follows it, announced once (role="status"). The same empty state ends a complete New tab (Shop · everything bought · owned hidden) and a complete set section (Shop · Sets tab · complete sets hidden). ${NOTE}`,
+  expectations: [
+    { state: 'event-tab-complete', selector: '#shop-cats [data-chip="seasonal:winter"].on[aria-selected="true"]' },
+    { state: 'event-tab-complete', selector: '#shop-grid > .shop-countdown + .shop-empty[role="status"] > p', text: () => t('screens.shop.ownAll'), absent: '#shop-grid .shopitem, #shop-foot:not([hidden])' },
+    { state: 'event-tab-complete', selector: emptyState('#shop-grid > .shop-countdown + .shop-empty') },
+  ],
+  mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', everythingBought: true }),
 };
 const shopOverlappingSeasons: LibraryCase = {
   ...shopMeta, ...decl('shop-overlapping-seasons'), title: 'Shop · Christmas and winter tabs',
@@ -646,10 +659,11 @@ const shopSelected: LibraryCase[] = [
   },
   {
     ...shopMeta, ...decl('shop-all-owned-hidden'), title: 'Shop · everything bought · owned hidden (default)',
-    description: `The player owns everything on sale and "Show owned items in the shop" is off (#1967 AC-4): the New tab keeps its chip and heading, and one line says the player owns everything here instead of an empty area. ${NOTE}`,
+    description: `The player owns everything on sale and "Show owned items in the shop" is off (#1967 AC-4): the New tab keeps its chip and heading, and the empty state (icon and a line that says the player owns everything here) replaces an empty area (#2071). ${NOTE}`,
     expectations: [
-      { state: 'own-all-line', selector: '#shop-cats:not([hidden]) [data-chip="featured"].on' },
-      { state: 'own-all-line', selector: '#shop-grid > h2.shop-sec + p.shop-empty', text: () => t('screens.shop.ownAll'), absent: '#shop-grid .shopitem' },
+      { state: 'item-tab-complete', selector: '#shop-cats:not([hidden]) [data-chip="featured"].on' },
+      { state: 'item-tab-complete', selector: '#shop-grid > h2.shop-sec + .shop-empty[role="status"] > p', text: () => t('screens.shop.ownAll'), absent: '#shop-grid .shopitem' },
+      { state: 'item-tab-complete', selector: emptyState('#shop-grid > h2.shop-sec + .shop-empty') },
     ],
     mount: fixture => mountShopCase(fixture, 'in-season', { featuredUpTo: FEATURED_SAMPLE, everythingBought: true }),
   },
@@ -743,10 +757,11 @@ const shopSets: LibraryCase[] = [
   },
   {
     ...setsMeta, ...decl('shop-sets-owned-hidden'), title: 'Shop · Sets tab · complete sets hidden (default)',
-    description: `The player owns every Holidays set and "Show owned items in the shop" is off (#1967): their cards are gone, the Holidays heading stays over a line that says the player owns everything here, and the jump row has no Holidays chip. ${NOTE}`,
+    description: `The player owns every Holidays set and "Show owned items in the shop" is off (#1967): their cards are gone, the Holidays heading stays over the empty state (icon and a line that says the player owns everything here, #2071; not announced, since several sections may be empty), and the jump row has no Holidays chip. ${NOTE}`,
     expectations: [
       { state: 'complete-hidden', selector: '#shop-grid > h2.shop-sec#shop-setsec-holidays[data-empty]', text: () => t('screens.setCategory.holidays'), absent: `${setCard('santa')}, ${setCard('elf')}, #shop-grid .shop-set.complete` },
-      { state: 'section-own-all', selector: '#shop-setsec-holidays + p.shop-empty', text: () => t('screens.shop.ownAll') },
+      { state: 'set-section-complete', selector: '#shop-setsec-holidays + .shop-empty:not([role]) > p', text: () => t('screens.shop.ownAll') },
+      { state: 'set-section-complete', selector: emptyState('#shop-setsec-holidays + .shop-empty') },
       { state: 'jump-skips-empty', selector: '#shop-setcats:not([hidden]) [data-chip]:first-child', absent: '#shop-setcats [data-chip="holidays"]' },
     ],
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { ownCategory: 'holidays' } }),
@@ -832,7 +847,7 @@ const shopLive: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 500, sets: {}, select: 'set:elf', economy: { mode: 'live', busy: true } }),
   },
 ];
-const shopCases: LibraryCase[] = [shopInSeason, shopOwnedHidden, shopSeasonalTab, shopOutOfSeason, ...shopSelected, ...shopSets, ...shopLive];
+const shopCases: LibraryCase[] = [shopInSeason, shopOwnedHidden, shopSeasonalTab, shopSeasonalComplete, shopOutOfSeason, ...shopSelected, ...shopSets, ...shopLive];
 
 const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] as const).map(state => ({
   ...invMeta, ...decl(`wardrobe-present-${state}`), title: `Wardrobe · present ball · ${state}`,

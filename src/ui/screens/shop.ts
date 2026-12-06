@@ -12,6 +12,8 @@ import { colorOfItem, cosmeticById, type CosmeticItem } from '../../data/items';
 import { SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { closeButton } from '../components/close-button';
+import { icon } from '../components/icon';
+import { registry as marks } from '../../render/icons/mark-registry';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
@@ -97,8 +99,12 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const seasons = () => ctx.query?.itemSeasons?.() ?? [];
   const owned = (i: CosmeticItem) => s.profile!.inventory.includes(i.id);
   const unbought = (g: ShopGroup): CosmeticItem[] => g.items.filter(i => !owned(i));
-  /** The line in place of a tab or set section that hiding owned cards left empty (#1967). */
-  const ownAllHtml = (): string => `<p class="shop-empty">${esc(t('screens.shop.ownAll'))}</p>`;
+  /**
+   * The empty state of a fully bought tab or set section (#1967, #2071): the shopping-bag icon over the own-everything line.
+   * A whole tab announces it once (`live`); a set section does not, since several sections of one view may be empty.
+   */
+  const ownAllHtml = (live: boolean): string =>
+    `<div class="shop-empty"${live ? ' role="status"' : ''}><span class="shop-empty-ic" aria-hidden="true">${icon('mark:shopping', marks)}</span><p>${esc(t('screens.shop.ownAll'))}</p></div>`;
 
   function thumbHtml(item: CosmeticItem): string {
     const ball = ballById(item.id), color = colorOfItem(item.id);
@@ -133,7 +139,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const tiles = (items: readonly CosmeticItem[]): ShopGroup[] => shopGroups(items, s.profile!.inventory);
   /** The New tab's heading and the parts of the newest release: owned parts as owned cards while the setting shows them (#1967), else the own-everything line once none is left. */
   const section = (heading: string, groups: readonly ShopGroup[]): string =>
-    `<h2 class="shop-sec">${esc(heading)}</h2>${groups.length ? groups.map(g => unbought(g).length ? tileHtml(g) : ownedHtml(g)).join('') : ownAllHtml()}`;
+    `<h2 class="shop-sec">${esc(heading)}</h2>${groups.length ? groups.map(g => unbought(g).length ? tileHtml(g) : ownedHtml(g)).join('') : ownAllHtml(true)}`;
   /** The selectable tiles of the active tab in display order (owned cards on New are not). */
   function groupsOf(): ShopGroup[] {
     const season = shopTabSeason(tab);
@@ -266,7 +272,8 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), shopGroups(f.newest.items, p.inventory, s.showOwnedInShop)) : '';
     } else {
       const season = shopTabSeason(tab)!;
-      $('shop-grid').innerHTML = `<p class="shop-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` + groups.map(tileHtml).join('');
+      // A fully bought season keeps its countdown over the empty state, never the countdown alone (#2071).
+      $('shop-grid').innerHTML = `<p class="shop-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` + (groups.length ? groups.map(tileHtml).join('') : ownAllHtml(true));
     }
     paintThumbs();
     syncCountdown();
@@ -296,7 +303,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     $('shop-status').textContent = chosen ? setStatusText(chosen) : '';
     // A section that hiding left empty keeps its heading, marked so the scroll spy skips it, over the own-everything line (#1967).
     $('shop-grid').innerHTML = view.map(({ section: sec, shown }) =>
-      `<h2 class="shop-sec" id="${setSectionId(sec.category)}"${shown.length ? '' : ' data-empty=""'}>${esc(t(setCategoryKey(sec.category)))}</h2>${shown.length ? shown.map(setCardHtml).join('') : ownAllHtml()}`).join('');
+      `<h2 class="shop-sec" id="${setSectionId(sec.category)}"${shown.length ? '' : ' data-empty=""'}>${esc(t(setCategoryKey(sec.category)))}</h2>${shown.length ? shown.map(setCardHtml).join('') : ownAllHtml(false)}`).join('');
     renderJumps(jumpCategories());
     paintThumbs();
     syncCountdown();

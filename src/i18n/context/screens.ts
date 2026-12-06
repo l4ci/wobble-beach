@@ -329,7 +329,7 @@ export const ctxScreens = {
   'screens.shop.short': 'Disabled-buy label: the player lacks gold. {missing} is the missing amount (whole number). Max ~18 characters.',
   'screens.shop.buy': 'Buy button on a shop card. Verb, max ~12 characters.',
   'screens.shop.allBought': 'Empty-shop state shown instead of the item grid once the player owns everything the shop sells. Max ~24 characters.',
-  'screens.shop.ownAll': 'Short line in place of a shop tab or set section that is empty because the player owns everything in it and owned items are hidden. Max ~32 characters.',
+  'screens.shop.ownAll': 'Short line in place of a shop tab or set section that is empty because the player owns everything in it (owned items hidden; a season tab always), under an icon. Max ~32 characters.',
   'rarity.pebble': 'Beach rarity name, used as the accessible name of an icon-only pill after the cosmetic name, and in the rarity legend. One noun, max 16 characters.',
   'rarity.shell': 'Beach rarity name, used as the accessible name of an icon-only pill after the cosmetic name, and in the rarity legend. One noun, max 16 characters.',
   'rarity.starfish': 'Beach rarity name, used as the accessible name of an icon-only pill after the cosmetic name, and in the rarity legend. One noun, max 16 characters.',
