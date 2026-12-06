@@ -237,7 +237,7 @@ const localEntry = {
 };
 function localQueue(over: { kv?: KeyValueStore; submit?: () => Promise<Reply<MatchVerdict>>; status?: () => Promise<Reply<MatchTicketStatus>>; account?: () => string | null } = {}) {
   const kv = over.kv ?? memory(), booked: string[] = [], notBooked: QueuedResult[] = [];
-  const submit = vi.fn(over.submit ?? (async () => failure(503))), status = vi.fn(over.status ?? (async () => failure(503)));
+  const submit = vi.fn(over.submit ?? (async () => failure(503, 'busy'))), status = vi.fn(over.status ?? (async () => failure(503, 'busy')));
   const queue = createResultQueue({ kv, client: { submit, status }, account: over.account ?? (() => 'a'), now: () => 0, schedule: () => undefined,
     onBooked: id => booked.push(id), onNotBooked: e => notBooked.push(e) });
   return { kv, queue, booked, notBooked, submit, status };
