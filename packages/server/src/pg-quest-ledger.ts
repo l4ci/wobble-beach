@@ -27,7 +27,7 @@ export async function questDocs(client: Client, accountId: string, profileId: st
 
 /**
  * Creates (if missing) and locks the balance rows of `pairs` in (account, profile) order: step 6 of the settlement lock order, and
- * the lock every quest write of a profile takes before its `quest_state` row (step 7), so two writers of one profile's quests
+ * the lock every quest write of a profile takes before its `quest_state` row (step 8), so two writers of one profile's quests
  * wait on the balance row and the state row is never inserted twice. The pairs whose row this call created.
  */
 export async function lockBalances(client: Client, pairs: readonly (readonly [string, string])[], at: number): Promise<Set<string>> {
@@ -84,7 +84,7 @@ export async function dropUnpaid(client: Client, fresh: Set<string>, pairs: read
 /**
  * Credits the quests of the seats of a ticket this transaction settles with `result` (#1345), after its ledger booking and under
  * the same locks: (1)-(5) as `lockTicket` (accounts, ticket, ending counts, ratings), (6) the seats' balance rows in (account, profile)
- * order, (7) their `quest_state` rows in the same order. Under its own savepoint: a fault is reported and rolled back, the ticket and its match booking still commit
+ * order, (8) their `quest_state` rows in the same order. Under its own savepoint: a fault is reported and rolled back, the ticket and its match booking still commit
  * (shadow). A lock conflict or a statement timeout fails the whole transaction, as in `bookSettled`
  * (`isLockConflict`), so the ticket stays open and its retry credits once. A seat whose match gold `held` holds (`seatHeld`, #1479)
  * is not credited and its rows are not locked.
@@ -117,7 +117,7 @@ export async function creditQuests(client: Client, t: StoredTicket, result: Veri
 /**
  * The opening's close (`closeAtOpening`, #1531) of the profile's quest state, in the opening's transaction. That transaction
  * holds `ledger_balances` IN EXCLUSIVE MODE, which every quest writer takes before its `quest_state` row (lock order step 6
- * before 7), so no claim or settlement of the profile runs in between. Writes only when it closes a quest, and then creates the
+ * before 8), so no claim or settlement of the profile runs in between. Writes only when it closes a quest, and then creates the
  * row when the profile has none yet (#1539); the count.
  */
 export async function closeQuestsAtOpening(client: Client, accountId: string, profileId: string, claimed: readonly string[], at: number): Promise<number> {
@@ -138,7 +138,7 @@ export function pgQuestStore(pool: pg.Pool): QuestStore {
     state: (accountId, profileId) => readQuestState(pool, accountId, profileId, false),
     /**
      * Lock order as a settlement's tail: (1) the requester's account row (`withAccountTransaction`), (6) the profile's balance row,
-     * (7) its quest state row. No ticket is held, and a settlement takes its balance rows before its quest rows too, so a visit
+     * (8) its quest state row. No ticket is held, and a settlement takes its balance rows before its quest rows too, so a visit
      * and a settlement of one profile wait on the balance row, never on each other in a cycle.
      */
     visit(proof, device, profileId, at) {
@@ -155,7 +155,7 @@ export function pgQuestStore(pool: pg.Pool): QuestStore {
     /**
      * A quest claim (#1408 AC-5), one transaction per request, in the visit's lock order: (1) the requester's account row
      * (`withAccountTransaction`, `FOR NO KEY UPDATE`; it serialises every claim of the account, so the request-id and receipt reads
-     * cannot race), (6) the profile's balance row, (7) its quest state row. A settlement takes (6) before (7) too, so a claim and
+     * cannot race), (6) the profile's balance row, (8) its quest state row. A settlement takes (6) before (8) too, so a claim and
      * a settlement of one profile wait on the balance row and the settlement cannot write back a state without the receipt. The
      * ledger's unique key on the receipt and the request index of migration 025 are the last fences.
      */

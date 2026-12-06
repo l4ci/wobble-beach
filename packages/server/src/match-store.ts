@@ -538,7 +538,7 @@ export function memoryMatchStore(
    * seat's (#1496).
    */
   const write = (t: StoredTicket, patch: TicketPatch, now: number, lim: EndingLimits, idle: [boolean, boolean] | null = null): void => {
-    const closing = ticketClosing(t, patch, lim), at = patch.closedAt ?? now;
+    const closing = ticketClosing(t, patch, lim, effects.ledger?.openedAt?.() ?? null), at = patch.closedAt ?? now;
     const count = closing.ending ? effects.endings?.count(t, closing.ending) : null;
     for (const effect of closing.effects(count?.pair ?? null)) {
       switch (effect.kind) {
@@ -546,7 +546,7 @@ export function memoryMatchStore(
         case 'hold': effects.ratings?.hold(t, at); break;
         case 'write-ticket': count?.commit(); applyPatch(t, patch); break;
         case 'log': logRatingSkip(t, effect.why); break;
-        case 'book': effects.ledger?.book(t, effect.result, at, idle, effect.held); break;
+        case 'book': effects.ledger?.book(t, effect.result, at, idle, effect.held, effect.preopen); break;
         case 'quests': effects.quests?.credit(t, effect.result, at, effect.held); break;
         case 'progress': effects.progress?.credit(t, effect.result, at, idle, gaps, effect.held); break;
         case 'career': if (t.accountId !== null && t.profileId !== null) effects.career?.book(t.accountId, t.profileId, careerWins(t.accountId, t.profileId, true), at); break;

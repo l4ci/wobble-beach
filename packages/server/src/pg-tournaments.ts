@@ -1,4 +1,6 @@
 import type pg from 'pg';
+import { issuedBeforeOpening } from './issued-before-opening';
+import { openedAtIn } from './pg-ledger';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { decideRegistration, registrationEntry, type StoredBracket, type TournamentStore } from './tournaments';
 import { withAccountTransaction } from './pg-account-transaction';
@@ -44,10 +46,10 @@ export function pgTournamentStore(pool: pg.Pool): TournamentStore {
         });
         if (decision.kind !== 'book') return decision;
         await lockBalances(client, [[me, input.profileId]], input.at);
-        // Read after the balance lock, as bookSettled does: an opening holds ledger_balances exclusively, so it is either done or not begun.
-        const opened = (await client.query<{ opened_at: string }>('SELECT opened_at FROM economy_epochs WHERE closed_at IS NULL')).rows[0];
+        // Read under the balance lock: an opening holds ledger_balances exclusively, so it is either done or not begun.
+        const openedAt = await openedAtIn(client);
         const final = tickets.find(t => t.id === ids[ids.length - 1])!;
-        const e = registrationEntry(me, input.profileId, input.bracketId, input.at, ECONOMY_VERSION, opened !== undefined && final.issuedAt < Number(opened.opened_at));
+        const e = registrationEntry(me, input.profileId, input.bracketId, input.at, ECONOMY_VERSION, issuedBeforeOpening(final.issuedAt, openedAt));
         await client.query('UPDATE tournament_brackets SET paid_at=$2, paid_profile_id=$3, final_ticket_id=$4 WHERE id=$1', [input.bracketId, input.at, input.profileId, ids[ids.length - 1]]);
         // A `preopen` row books and moves nothing (the posting step's unpaid rule).
         await pgPostEntries(client, [e], input.at, 'throw');

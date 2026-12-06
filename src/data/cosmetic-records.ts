@@ -6,8 +6,7 @@ import type { Rarity } from './rarity';
 
 /**
  * One record per cosmetic (#1431): every fact the catalogue needs about an item, keyed by its item id. `items.ts`, `balls.ts`,
- * `rarity.ts` and `releases.ts` derive their tables from this list; `tools/ui-library/obligations.ts` imports it in Node,
- * so this module keeps type-only imports. Draw code, palettes and translations live elsewhere.
+ * `rarity.ts` and `releases.ts` derive their tables from this list. Draw code, palettes and translations live elsewhere.
  *
  * `rarity`: shop tier, which sets the price band; without one the item is never sold (free, reward or the Gold exception).
  * `season`: sold only in that calendar season. `release`: the version it first shipped in, for the shop's Featured view;

@@ -45,8 +45,8 @@ async function gapTickets(client: Client, accountId: string, profileId: string, 
 }
 
 /**
- * Counts the seats of a ticket this transaction settles with `result` (#1481), after its ledger booking and quest credit and under
- * the same locks: (1)-(7) as `lockTicket`, then (8) the seats' `achievement_progress` rows in (account, profile) order, created
+ * Counts the seats of a ticket this transaction settles with `result` (#1481), after its ledger booking and under
+ * the same locks: (1)-(6) as `lockTicket`, then (7) the seats' `achievement_progress` rows in (account, profile) order, created
  * if missing and locked. Under its own savepoint: a fault is reported and rolled back, the ticket, its booking and its quests
  * still commit (shadow). A lock conflict or a statement timeout fails the whole transaction, as in `bookSettled`, so the ticket
  * stays open and its retry counts once. A seat in `held` (`heldSeats`) is skipped: it gains no progress from the match (#1496).

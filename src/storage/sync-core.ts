@@ -151,18 +151,22 @@ export function rebase(stored: Profile[], mine: Profile[], before: Map<string, s
 
 export const order = (list: Profile[], id: string): number => { const i = list.findIndex(p => p.id === id); return i < 0 ? list.length : i; };
 
-/** Non-cryptographic 53-bit string hash (cyrb53): detects "body changed since it was stamped". */
-export function hash(body: unknown): string {
-  const str = JSON.stringify(body);
+/** Non-cryptographic 53-bit string hash (cyrb53); the one core behind both persisted hash formats. */
+export function cyrb53(text: string): number {
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < str.length; i++) {
-    const c = str.charCodeAt(i);
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
     h1 = Math.imul(h1 ^ c, 2654435761);
     h2 = Math.imul(h2 ^ c, 1597334677);
   }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+/** Detects "body changed since it was stamped"; persisted in proofs, so the format stays fixed. */
+export function hash(body: unknown): string {
+  return cyrb53(JSON.stringify(body)).toString(16);
 }
 
 /* ---- Run state: pause, failure counting and the status the host sees ---- */

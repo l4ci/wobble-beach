@@ -1,7 +1,7 @@
 import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { memoryBoardEntryStore } from './board-entry-store';
-import { memoryMatchStore, type StoredTicket } from './match-store';
+import { memoryMatchStore } from './match-store';
 import { memoryLedgerStore, postEntries } from './ledger';
 import { careerEntriesOf, type CareerBooker } from './career';
 import { memoryRatingStore } from './rating';
@@ -10,8 +10,7 @@ import { memoryLeaderboardStore } from './leaderboard';
 import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
-import { memoryAchievementProgress, type ProgressCreditor } from './achievement-progress';
-import type { HeldSeats } from './ending-counts';
+import { memoryAchievementProgress } from './achievement-progress';
 import { memoryBracketBook, memoryTournamentStore } from './tournaments';
 import { liveEconomy, memoryEconomyCutover, serverWrittenBases } from './economy-cutover';
 import { profileViews } from './economy-fence';
@@ -76,12 +75,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const endings=memoryEndingCounts();
   const leaderboard=memoryLeaderboardStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
-  // A ticket issued before the open epoch's opening books `preopen` and counts nothing: no quest credit, no progress (#1530).
-  const uncounted=(t:StoredTicket,held:HeldSeats|null):HeldSeats|null=>{const e=ledger.cutover.epoch();return e&&t.issuedAt<e.openedAt?[true,true]:held;};
-  // The closing rule orders these independent writes; the cutover excludes preopen seats from both credit stores.
-  const questCreditor={credit:(...a:Parameters<typeof quests.credit>)=>quests.credit(a[0],a[1],a[2],uncounted(a[0],a[3]??null))};
   const progress=memoryAchievementProgress();
-  const creditor:ProgressCreditor={credit:(t,result,at,idle,gaps,held)=>progress.credit(t,result,at,idle,gaps,uncounted(t,held))};
   const brackets=memoryBracketBook();
   // The one economy-live rule (#1822) that career gold and the invite reward's payout ask.
   const economyOn=():boolean=>liveEconomy(opts.economyLive,()=>ledger.cutover.epoch()!==null);
@@ -91,7 +85,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     ledger.post(accountId,profileId,(entries,balance)=>postEntries(undefined,entries,balance,
       careerEntriesOf(accountId,profileId,earned,entries.filter(e=>e.source==='career'&&e.profileId===profileId).map(e=>e.ticketId),at)));
   }};
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests:questCreditor,progress:creditor,career},brackets);
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests,progress,career},brackets);
   const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
