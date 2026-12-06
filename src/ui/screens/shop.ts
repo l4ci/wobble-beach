@@ -100,11 +100,11 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const owned = (i: CosmeticItem) => s.profile!.inventory.includes(i.id);
   const unbought = (g: ShopGroup): CosmeticItem[] => g.items.filter(i => !owned(i));
   /**
-   * The empty state of a fully bought tab or set section (#1967, #2071): the shopping-bag icon over the own-everything line.
+   * The empty state of a fully bought tab, set section or whole shop (#1967, #2071): the shopping-bag icon over the own-everything line.
    * A whole tab announces it once (`live`); a set section does not, since several sections of one view may be empty.
    */
-  const ownAllHtml = (live: boolean): string =>
-    `<div class="shop-empty"${live ? ' role="status"' : ''}><span class="shop-empty-ic" aria-hidden="true">${icon('mark:shopping', marks)}</span><p>${esc(t('screens.shop.ownAll'))}</p></div>`;
+  const ownAllHtml = (live: boolean, text = t('screens.shop.ownAll')): string =>
+    `<div class="shop-empty"${live ? ' role="status"' : ''}><span class="shop-empty-ic" aria-hidden="true">${icon('mark:shopping', marks)}</span><p>${esc(text)}</p></div>`;
 
   function thumbHtml(item: CosmeticItem): string {
     const ball = ballById(item.id), color = colorOfItem(item.id);
@@ -266,7 +266,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     renderItemBar($('shop-foot'), group ? footView(group) : null, BAR_IDS);
     // The footer is rebuilt on every change, so a persistent polite region says the new selection, price and missing amount.
     $('shop-status').textContent = group ? statusText(group) : '';
-    if (!visible.length) $('shop-grid').innerHTML = `<p class="shop-empty" role="status">${esc(t('screens.shop.allBought'))}</p>`;
+    if (!visible.length) $('shop-grid').innerHTML = ownAllHtml(true, t('screens.shop.allBought'));
     else if (tab === FEATURED) {
       const f = featuredShop(seasons(), ctx.newUpTo);
       $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), shopGroups(f.newest.items, p.inventory, s.showOwnedInShop)) : '';

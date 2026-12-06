@@ -211,7 +211,7 @@ test.describe('shop-sets (#1282)', () => {
     });
   }
 
-  for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-owned-hidden', 'shop-owned-hidden', 'shop-all-owned-hidden', 'shop-seasonal-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-set-bar-some-owned', 'shop-set-bar-none-owned']) {
+  for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-owned-hidden', 'shop-owned-hidden', 'shop-all-owned-hidden', 'shop-seasonal-complete', 'shop-all-bought', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-set-bar-some-owned', 'shop-set-bar-none-owned']) {
     test(`${id} passes its expectations`, async ({ page }) => {
       await navigateCase(page, id, { query: '&viewport=390x844' });
       await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
@@ -316,11 +316,11 @@ for (const [id, gridId, cardSelector, regularClass] of [
   });
 }
 
-// #2071 AC-3: the empty state of a complete season tab, New tab and set section fits the smallest landscape and a phone in every language.
+// #2071 AC-3: the empty state of a complete season tab, New tab, set section and whole shop fits the smallest landscape and a phone in every language.
 for (const viewport of ['568x320', '390x844']) {
   test(`${viewport}: the empty state of a complete tab or set section fits in all languages`, async ({ page }) => {
     for (const locale of LANGS) {
-      for (const id of ['shop-seasonal-complete', 'shop-all-owned-hidden', 'shop-sets-owned-hidden']) {
+      for (const id of ['shop-seasonal-complete', 'shop-all-owned-hidden', 'shop-sets-owned-hidden', 'shop-all-bought']) {
         const frame = await navigateCase(page, id, { query: `&verify=off&viewport=${viewport}&locale=${locale}` });
         const empty = frame.locator('#shop-grid .shop-empty').first();
         await expect(empty, `${locale} ${id}`).toBeVisible();

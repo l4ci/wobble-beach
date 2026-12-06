@@ -667,6 +667,16 @@ const shopSelected: LibraryCase[] = [
     ],
     mount: fixture => mountShopCase(fixture, 'in-season', { featuredUpTo: FEATURED_SAMPLE, everythingBought: true }),
   },
+  {
+    ...shopMeta, ...decl('shop-all-bought'), title: 'Shop · no tab left',
+    description: `No tab is left (July: no season; no Sets tab; the New tab capped before the first release, the fixture's way to empty it): the chip row hides and the grid shows the same empty state as a complete tab, with the everything-bought text, announced once (role="status", #2071). ${NOTE}`,
+    expectations: [
+      { state: 'shop-complete', selector: '#shop-cats[hidden]' },
+      { state: 'shop-complete', selector: '#shop-grid > .shop-empty[role="status"]:only-child > p', text: () => t('screens.shop.allBought'), absent: '#shop-grid .shopitem, #shop-foot:not([hidden])' },
+      { state: 'shop-complete', selector: emptyState('#shop-grid > .shop-empty') },
+    ],
+    mount: fixture => mountShopCase(fixture, 'out-of-season', { featuredUpTo: '0.0.0' }),
+  },
 ];
 // ---------------------------------------------------------------- Shop · cosmetic sets (#1282, T1: library only)
 const goldText = (n: number) => t('screens.common.gold', { n });

@@ -165,7 +165,7 @@ it('everything bought: the New tab stays and lists the newest release as owned c
 
 // #1967: owned cards hide by default; the device setting "Show owned items in the shop" brings them back.
 /** The empty state of a fully bought tab or set section (#2071): the shopping-bag icon and the own-everything line; a whole tab announces it once (role="status"). */
-const emptyState = (live: boolean) => new RegExp(`<div class="shop-empty"${live ? ' role="status"' : ''}><span class="shop-empty-ic" aria-hidden="true"><svg [^]*?</svg></span><p>Hier besitzt du schon alles</p></div>`);
+const emptyState = (live: boolean, text = 'Hier besitzt du schon alles') => new RegExp(`<div class="shop-empty"${live ? ' role="status"' : ''}><span class="shop-empty-ic" aria-hidden="true"><svg [^]*?</svg></span><p>${text}</p></div>`);
 it('by default a fully bought part leaves New; the unbought parts stay (#1967 AC-1)', () => {
   const m = mount(owning(...tops)); m.screen.open();
   expect(grid(m)).not.toContain('data-part="tophat"');
@@ -451,4 +451,13 @@ it('buying the last item of a season tab replaces its tiles with the empty state
   tile(m, shopGroups(seasonalShop(['winter']), winter.slice(0, -1))[0]!.part); buy(m, last);
   expect(tiles(m)).toBe(0);
   expect(grid(m)).toMatch(emptyState(true));
+});
+
+it('a shop with no tab left shows the same empty state with the everything-bought text (#2071 relay)', () => {
+  const d = stubDom(), session = { profile: owning(), stats: { p1: { gold: 0 } as never }, showOwnedInShop: false };
+  // No season in July, no sets port, and a release cap before the first release: no tab is left.
+  const screen = mountShop(d.root, { router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn() }, session, query: { itemSeasons: () => [] }, newUpTo: '0.0.0' });
+  screen.open();
+  expect(d.get('shop-cats').hidden).toBe(true);
+  expect(d.get('shop-grid').innerHTML).toMatch(new RegExp(`^${emptyState(true, 'Alles gekauft').source}$`));
 });
