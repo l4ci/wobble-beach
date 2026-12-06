@@ -452,6 +452,35 @@ it('buying the last item of a season tab replaces its tiles with the empty state
   expect(tiles(m)).toBe(0);
   expect(grid(m)).toMatch(emptyState(true));
 });
+// #2079: season tabs follow "Show owned items in the shop" like New: owned parts come back as owned cards while it is on.
+it('a season tab hides an owned part by default and shows it as an owned card with the setting on (#2079 AC-1)', () => {
+  const groups = shopGroups(seasonalShop(['winter']), []), part = groups[0]!.part, owned = groups[0]!.items.map(i => i.id);
+  const m = mount(owning(...owned), 1000, december); m.screen.open('seasonal:winter');
+  expect(grid(m)).not.toContain(`data-part="${part}"`);
+  expect(tiles(m)).toBe(groups.length - 1);
+  m.session.showOwnedInShop = true; m.screen.render();
+  expect(grid(m)).toContain(ownedCard(part));
+  expect(grid(m)).not.toMatch(buttonTile(part));
+  expect(tiles(m)).toBe(groups.length);
+  m.session.showOwnedInShop = false; m.screen.render();
+  expect(grid(m)).not.toContain(`data-part="${part}"`);
+});
+it('a fully bought season tab with the setting on lists its parts as owned cards under the countdown, no empty state (#2079 AC-2)', () => {
+  const winter = seasonalShop(['winter']).map(i => i.id);
+  const m = mount(owning(...winter), 1000, december, true); m.screen.open('seasonal:winter');
+  expect(activeChip(m)).toBe('seasonal:winter');
+  expect(grid(m)).toMatch(/^<p class="shop-countdown" data-season="winter">[^<]*<\/p><div class="shopitem owned"/);
+  expect(tiles(m)).toBe(shopGroups(seasonalShop(['winter']), [], true).length);
+  expect(grid(m)).not.toContain('<button');
+  expect(grid(m)).not.toContain('shop-empty');
+  expect(foot(m).hidden).toBe(true);
+});
+it('an owned card on a season tab cannot be selected (#2079)', () => {
+  const groups = shopGroups(seasonalShop(['winter']), []), part = groups[0]!.part;
+  const m = mount(owning(...groups[0]!.items.map(i => i.id)), 1000, december, true); m.screen.open('seasonal:winter');
+  tile(m, part);
+  expect(foot(m).hidden).toBe(true);
+});
 
 it('a shop with no tab left shows the same empty state with the everything-bought text (#2071 relay)', () => {
   const d = stubDom(), session = { profile: owning(), stats: { p1: { gold: 0 } as never }, showOwnedInShop: false };

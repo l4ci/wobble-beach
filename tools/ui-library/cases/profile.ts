@@ -484,6 +484,8 @@ interface ShopCaseOptions { /** The server owns the profile's economy (#1346): `
   featuredUpTo?: string; everythingBought?: boolean; select?: string;
   /** The device setting "Show owned items in the shop" (#1967); off, the production default, hides complete sets and fully bought parts. */
   showOwned?: boolean;
+  /** Further owned items beside SHOP_OWNED (#2079: a bought winter part on the Seasonal tab). */
+  own?: readonly string[];
   sets?: { own?: readonly string[]; ownAll?: boolean; /** Every part of this category's sets owned (#1967 empty section). */ ownCategory?: string; /** Only these sets in the port (#1734 one-category sample). */ only?: readonly string[] } }
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
 const setOffers = new Map<string, { price: number; fullPrice: number }>();
@@ -495,7 +497,7 @@ async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopM
   const seasons = activeSeasons(2026, shopMonth[season], options.day ?? 1);
   const ownSets = options.sets?.ownAll ? COSMETIC_SETS.flatMap(s => s.items)
     : options.sets?.ownCategory ? COSMETIC_SETS.filter(s => s.category === options.sets!.ownCategory).flatMap(s => s.items) : options.sets?.own ?? [];
-  const inventory = options.everythingBought ? saleCatalogue().map(i => i.id) : [...new Set([...SHOP_OWNED, ...ownSets])];
+  const inventory = options.everythingBought ? saleCatalogue().map(i => i.id) : [...new Set([...SHOP_OWNED, ...options.own ?? [], ...ownSets])];
   const model = await screenModel(fixture, { profile: true, gold: options.gold ?? 500, inventory });
   const p = model.ctx.session.profile!;
   model.ctx.session.showOwnedInShop = options.showOwned ?? false;
@@ -576,6 +578,25 @@ const shopSeasonalComplete: LibraryCase = {
     { state: 'event-tab-complete', selector: emptyState('#shop-grid > .shop-countdown + .shop-empty') },
   ],
   mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', everythingBought: true }),
+};
+/** #2079: season tabs follow "Show owned items in the shop" like New. The Santa hat, a winter part without colours, is bought. */
+const shopSeasonalOwnedShown: LibraryCase = {
+  ...shopMeta, ...decl('shop-seasonal-owned-shown'), title: 'Shop · Seasonal tab · owned shown',
+  description: `Seasonal tab in December with "Show owned items in the shop" on: the bought Santa hat stays as an owned card (no price, no selection, as on New); the other winter parts keep their tiles under the countdown. ${NOTE}`,
+  expectations: [
+    { state: 'season-owned-shown', selector: '#shop-grid div.shopitem.owned[data-part="santahat"] .shop-owned', text: () => t('screens.shop.owned'),
+      absent: '#shop-grid button.shopitem[data-part="santahat"], #shop-grid .shopitem[data-part="santahat"] .shop-price, #shop-grid .shop-empty' },
+    { state: 'season-owned-shown', selector: '#shop-grid > .shop-countdown ~ button.shopitem[data-part="ball:present"]' },
+  ],
+  mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', own: ['santahat'], showOwned: true }),
+};
+const shopSeasonalOwnedHidden: LibraryCase = {
+  ...shopMeta, ...decl('shop-seasonal-owned-hidden'), title: 'Shop · Seasonal tab · owned hidden (default)',
+  description: `Seasonal tab in December with "Show owned items in the shop" off (the device default): the bought Santa hat has no card; the other winter parts keep their tiles under the countdown. ${NOTE}`,
+  expectations: [
+    { state: 'season-owned-hidden', selector: '#shop-grid > .shop-countdown ~ button.shopitem[data-part="ball:present"]', absent: '#shop-grid [data-part="santahat"], #shop-grid .shopitem.owned' },
+  ],
+  mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', own: ['santahat'] }),
 };
 const shopOverlappingSeasons: LibraryCase = {
   ...shopMeta, ...decl('shop-overlapping-seasons'), title: 'Shop · Christmas and winter tabs',
@@ -857,7 +878,7 @@ const shopLive: LibraryCase[] = [
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 500, sets: {}, select: 'set:elf', economy: { mode: 'live', busy: true } }),
   },
 ];
-const shopCases: LibraryCase[] = [shopInSeason, shopOwnedHidden, shopSeasonalTab, shopSeasonalComplete, shopOutOfSeason, ...shopSelected, ...shopSets, ...shopLive];
+const shopCases: LibraryCase[] = [shopInSeason, shopOwnedHidden, shopSeasonalTab, shopSeasonalComplete, shopSeasonalOwnedShown, shopSeasonalOwnedHidden, shopOutOfSeason, ...shopSelected, ...shopSets, ...shopLive];
 
 const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] as const).map(state => ({
   ...invMeta, ...decl(`wardrobe-present-${state}`), title: `Wardrobe · present ball · ${state}`,

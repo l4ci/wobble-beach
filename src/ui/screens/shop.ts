@@ -137,10 +137,12 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   }
   const countdownLabel = (season: SeasonId): string => t('screens.shop.endsIn', { time: countdownText(ctx.query?.itemSeasonRemaining?.(season) ?? 0) });
   const tiles = (items: readonly CosmeticItem[]): ShopGroup[] => shopGroups(items, s.profile!.inventory);
+  /** A part's card: a selectable tile while a colour is left, else the owned card (New #1967, season tabs #2079). */
+  const cardHtml = (g: ShopGroup): string => unbought(g).length ? tileHtml(g) : ownedHtml(g);
   /** The New tab's heading and the parts of the newest release: owned parts as owned cards while the setting shows them (#1967), else the own-everything line once none is left. */
   const section = (heading: string, groups: readonly ShopGroup[]): string =>
-    `<h2 class="shop-sec">${esc(heading)}</h2>${groups.length ? groups.map(g => unbought(g).length ? tileHtml(g) : ownedHtml(g)).join('') : ownAllHtml(true)}`;
-  /** The selectable tiles of the active tab in display order (owned cards on New are not). */
+    `<h2 class="shop-sec">${esc(heading)}</h2>${groups.length ? groups.map(cardHtml).join('') : ownAllHtml(true)}`;
+  /** The selectable tiles of the active tab in display order (owned cards on New and season tabs are not). */
   function groupsOf(): ShopGroup[] {
     const season = shopTabSeason(tab);
     if (season) return tiles(seasonalShop([season]));
@@ -272,8 +274,10 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), shopGroups(f.newest.items, p.inventory, s.showOwnedInShop)) : '';
     } else {
       const season = shopTabSeason(tab)!;
-      // A fully bought season keeps its countdown over the empty state, never the countdown alone (#2071).
-      $('shop-grid').innerHTML = `<p class="shop-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` + (groups.length ? groups.map(tileHtml).join('') : ownAllHtml(true));
+      // Owned parts stay as owned cards while the setting shows them, as on New (#2079); a fully bought season keeps its
+      // countdown over the empty state, never the countdown alone (#2071).
+      const shown = shopGroups(seasonalShop([season]), p.inventory, s.showOwnedInShop);
+      $('shop-grid').innerHTML = `<p class="shop-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` + (shown.length ? shown.map(cardHtml).join('') : ownAllHtml(true));
     }
     paintThumbs();
     syncCountdown();
