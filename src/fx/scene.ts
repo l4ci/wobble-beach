@@ -12,7 +12,7 @@ export interface SceneEnv {
   ball: { x: number; y: number };
   ballR: number;
   gimmicks: readonly Gimmick[];
-  /** Sonnenmitte in Weltkoordinaten (tageszeitabhängig, schon mit `viewY0` verrechnet); fehlt = Legacy-Sonne bei 660/110. Bei Nacht `sunOn` aus. */
+  /** Sun centre in world coordinates (depends on the time of day, `viewY0` already applied); omitted = legacy sun at 660/110. At night `sunOn` is off. */
   sunPos?: { x: number; y: number };
   /** The home scene hides the net post; omitted keeps the normal court target. */
   postVisible?: boolean;

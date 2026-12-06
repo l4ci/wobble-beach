@@ -11,5 +11,5 @@ import { deData } from './data';
 import { deMeta } from './meta';
 import { deOnline } from './online';
 
-/** Deutsch ist die Quellsprache: seine Schlüssel definieren `MsgKey`, jede weitere Sprache muss sie vollständig abdecken. */
+/** German is the source language: its keys define `MsgKey`; every other language must cover them fully. */
 export const de = { ...deQuests, ...deCareer, ...deWeeklyEvent, ...deMeta, ...deMenu, ...deScreens, ...deGame, ...deData, ...deOnline, ...deAccount, ...deAdmin, ...deLegal } as const;

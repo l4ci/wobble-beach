@@ -26,18 +26,18 @@ export function updateBlob(b: BlobState, idx: Side, ctl: Control, cfg: MatchConf
   const maxX = idx === 0 ? NET_X - NET_W / 2 - r : W - r;
   const nx = Math.max(minX, Math.min(maxX, b.x));
   const atWall = nx !== b.x;
-  if (atWall && !b.cos.atWall) wobble(b, 0.1);   // nur beim ersten Anstoßen, nicht dauerhaft
+  if (atWall && !b.cos.atWall) wobble(b, 0.1);   // only on the first bump, not continuously
   b.cos.atWall = atWall; b.x = nx;
-  if (atWall) b.vx = 0;                       // kein Neigen, wenn man gegen die Wand drückt
-  // Richtungswechsel/Anfahren lässt den Blob wackeln
+  if (atWall) b.vx = 0;                       // no lean while pushing against the wall
+  // a change of direction or starting off makes the blob wobble
   if (Math.sign(prevVx) !== Math.sign(b.vx)) wobble(b, 0.08 * Math.abs(prevVx - b.vx) / BLOB_SPEED);
-  // Feder: Quetsch/Streck-Wabbeln
+  // spring: squash/stretch wobble
   b.wobV += -b.cos.wob * 0.22; b.wobV *= 0.86; b.cos.wob += b.wobV;
-  // Feder: Oberkörper hängt der Bewegung hinterher
-  // In der Luft deutlich weniger Neigung, damit Laufen+Springen nicht verzerrt
+  // spring: the upper body lags behind the movement
+  // much less lean in the air so running + jumping does not distort
   const swayTarget = b.onGround ? -b.vx * 1.7 : -b.vx * 0.45 - b.vy * 0.09;
   b.swayV += (swayTarget - b.cos.sway) * 0.1; b.swayV *= 0.76; b.cos.sway += b.swayV;
-  // leichtes Dauer-Wabbeln beim Laufen
+  // slight constant wobble while running
   b.cos.wobT += Math.abs(b.vx) * 0.08;
   if (b.cd > 0) b.cd--;
   if (b.cos.shrinkT > 0) b.cos.shrinkT--;

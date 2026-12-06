@@ -15,7 +15,7 @@ function circleHit(ball: BallState, ballR: number, bounceK: number, rallyK: numb
   if (d < min && d > 0.001) {
     const nx = dx / d, ny = dy / d;
     ball.x = cx + nx * min; ball.y = cy + ny * min;
-    // Schlagkontrolle: Bewegung des Blobs fließt in den Ball ein (Laufen → Richtung, Sprung → Wucht)
+    // hit control: the blob's movement feeds into the ball (running → direction, jump → force)
     ball.vx = (nx * HIT_SPEED + b.vx * 0.3) * bounceK * rallyK; ball.vy = (ny * HIT_SPEED + (b.vy < 0 ? b.vy * 0.25 : 0)) * bounceK * rallyK;
     return true;
   }

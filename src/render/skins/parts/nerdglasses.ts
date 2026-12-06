@@ -10,7 +10,7 @@ function lens(ctx: CanvasRenderingContext2D, cx: number, frame: string): void {
   ctx.strokeStyle = GLINT; ctx.lineWidth = 1.2; ctx.stroke();
 }
 
-/** Nerd-Brille am Augenlinien-Anker; große eckige helle Gläser, dicker Rahmen in Variantenfarbe, Klebeband am Steg, ein Bügel nach hinten. */
+/** Nerd glasses at the eye-line anchor; large square light lenses, thick frame in the variant colour, tape on the bridge, one temple to the back. */
 export const nerdglasses: SkinPart = {
   id: 'nerdglasses',
   anchor: 'eye-line', swatch: FRAME,

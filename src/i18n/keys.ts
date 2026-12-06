@@ -1,7 +1,7 @@
 import type { de } from './lang/de';
 
 export type MsgKey = keyof typeof de;
-/** Schlüssel, deren deutscher Text eine Liste ist (Quips, Namenslisten). */
+/** Keys whose German text is a list (quips, name lists). */
 export type ListKey = { [K in MsgKey]: (typeof de)[K] extends readonly string[] ? K : never }[MsgKey];
-/** Schlüssel mit einem einzelnen Text. */
+/** Keys with a single text. */
 export type TextKey = Exclude<MsgKey, ListKey>;

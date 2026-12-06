@@ -7,9 +7,9 @@ import type { CosmeticCategory } from '../../profile/categories';
 import type { FootAction } from '../item-foot-model';
 
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number; level?: number }
-/** Eine Kachel = ein Teil (nicht ein Item); `id` ist das Basis-Item, `swatches` die Farbpunkte (Basis zuerst, leer ohne Varianten). */
+/** One tile = one part (not one item); `id` is the base item, `swatches` the colour dots (base first, empty without variants). */
 export interface Tile { part: string; slot: ItemSlot | 'ball' | 'color'; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
-/** `clear`: Tipp auf das, was gerade nur probeweise getragen wird. `preview`: ein besessenes Item wird nur angezeigt, getragen wird es erst über Equip (#1237). */
+/** `clear`: a tap on what is currently worn only on trial. `preview`: an owned item is only shown; it is worn only via Equip (#1237). */
 export type TapTarget = { kind: 'random'; slot: 'ball' | 'color' } | { kind: 'preview'; id: string } | { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number; level?: number } | { kind: 'clear' };
 /** The selected-item bar (#1683): shown for a trial item or an open variant bar; it always names the item (#1682). */
 export interface BuyBar { hidden: boolean; actionId: string | null }

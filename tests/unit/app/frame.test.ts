@@ -700,3 +700,28 @@ it('draws surviving decor, camera and HUD between ticks without changing their t
   expect(frame.buildScene(0.5).hud.zoomFx).toMatchObject({ text: 'Next', t: 10.5 });
   expect(frame.buildScene(0.5).hud.zoomFx).not.toHaveProperty('name');
 });
+
+it('polls only replay menu actions and stops advancing if a menu action closes the player', async () => {
+  const { ReplayPlayer } = await import('../../../src/game/replay-player');
+  const { replayFixture } = await import('../../support/replay-fixture');
+  const player = new ReplayPlayer(); await player.load(replayFixture().doc);
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  app.session.replayPlayer = player;
+  const before = structuredClone(app.session.match);
+  let close = false;
+  const liveInput = vi.fn(), advance = vi.spyOn(player, 'advance');
+  const pollReplayMenu = vi.fn(() => { if (close) { player.dispose(); app.session.replayPlayer = null; } });
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D,
+    visibleScreen: () => 'm-replay-viewer', pollReplayMenu,
+    input: { poll: liveInput, sample: () => { liveInput(); return [IDLE, IDLE]; }, look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi: liveInput, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  frame.step();
+  expect(pollReplayMenu).toHaveBeenCalledOnce();
+  expect(advance).toHaveBeenCalledOnce();
+  close = true; frame.step();
+  expect(pollReplayMenu).toHaveBeenCalledTimes(2);
+  expect(advance).toHaveBeenCalledOnce();
+  expect(liveInput).not.toHaveBeenCalled();
+  expect(app.session.match).toEqual(before);
+});

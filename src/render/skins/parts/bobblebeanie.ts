@@ -4,13 +4,13 @@ import { beginHat, fillStroke } from './hat';
 
 const FILL = '#3aa39a', EDGE = '#1b5953', BOBBLE = '#f6f1e4', BOBBLE_EDGE = '#a39a86';
 
-/** Quadratische Bézier-Koordinate. */
+/** Quadratic Bézier coordinate. */
 const q = (a: number, c: number, b: number, t: number): number => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
 
 /**
- * Strickmütze mit Bommel in Dreiviertelansicht: Kuppel mit Maschenreihen und Wollbommel, gerippter Umschlag, der der
- * Kopfform folgt (hinten tiefer an der Kopfseite, vorne über den Augen; +x auf Seite 0, −x auf Seite 1 über
- * `PartFrame.facing`). Die Maschenreihen rücken zur Blickseite. Die Augen bleiben frei.
+ * Bobble beanie in three-quarter view: dome with knit rows and a wool bobble, ribbed brim that follows the head shape
+ * (lower at the back on the side of the head, above the eyes at the front; +x on side 0, −x on side 1 via
+ * `PartFrame.facing`). The knit rows shift toward the facing side. The eyes stay clear.
  */
 export const bobblebeanie: SkinPart = {
   id: 'bobblebeanie',
@@ -19,7 +19,7 @@ export const bobblebeanie: SkinPart = {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
     const fill = tintFill(ctx, f.tint, FILL, [-25, -20, 25, 13]);
-    // Wollbommel hinter der Kuppel: Flauschrand aus Bögen, zwei Fadenstriche
+    // wool bobble behind the dome: fluffy edge of arcs, two thread strokes
     const bx = -1, by = -24;
     ctx.fillStyle = BOBBLE; ctx.strokeStyle = BOBBLE_EDGE; ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -31,18 +31,18 @@ export const bobblebeanie: SkinPart = {
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(bx - 3, by - 1); ctx.quadraticCurveTo(bx - 1, by + 1, bx - 3, by + 4); ctx.moveTo(bx + 2, by - 3); ctx.quadraticCurveTo(bx + 4, by, bx + 2, by + 3); ctx.stroke();
-    // Kuppel
+    // dome
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.moveTo(-22, 6); ctx.bezierCurveTo(-24, -12, -12, -18, 1, -18); ctx.bezierCurveTo(14, -18, 23, -12, 22, 3); ctx.closePath();
     fillStroke(ctx, fill, edge);
-    // Maschenreihen, zur Blickseite versetzt
+    // knit rows, offset toward the facing side
     ctx.lineWidth = 1.1;
     for (const x of [-12, -4, 4.5, 12.5]) {
       ctx.beginPath();
       for (let y = -13 + Math.abs(x - 1) * 0.25; y < 0; y += 4) { ctx.moveTo(x - 2, y); ctx.lineTo(x, y + 2); ctx.lineTo(x + 2, y); }
       ctx.stroke();
     }
-    // Gerippter Umschlag: hinten tiefer, vorne höher
+    // ribbed brim: lower at the back, higher at the front
     const top = [[-24, 3], [-1, -3], [23, 0]] as const, bottom = [[-24, 13], [-1, 11], [23, 8]] as const;
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.moveTo(top[0][0], top[0][1]); ctx.quadraticCurveTo(top[1][0], top[1][1], top[2][0], top[2][1]);

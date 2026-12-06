@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 const FILL = '#c9a46a', EDGE = '#5e4020', ACCENT = '#9a3f2c', SHIRT = '#fbfaf6';
 
-/** Karomuster auf den Stoff zeichnen; der aktuelle Pfad begrenzt das Muster. */
+/** Draw the check pattern on the fabric; the current path clips the pattern. */
 function checks(ctx: CanvasRenderingContext2D, edge: string, y0: number, y1: number): void {
   ctx.save(); ctx.clip();
   ctx.lineWidth = 0.9; ctx.strokeStyle = edge;
@@ -19,24 +19,24 @@ function checks(ctx: CanvasRenderingContext2D, edge: string, y0: number, y1: num
   ctx.restore();
 }
 
-/** Karierter Detektivmantel mit kurzem Schulterumhang, Kragen und doppelter Knopfreihe; symmetrisch, der Ausschnitt hält das Gesicht frei. */
+/** Checked detective coat with short shoulder cape, collar and double row of buttons; symmetric, the neckline keeps the face clear. */
 export const checkedcoat: SkinPart = {
   id: 'checkedcoat', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // Mantel
+    // coat
     ctx.beginPath(); ctx.rect(-42, -2, 84, 46); ctx.fillStyle = fill; ctx.fill();
     checks(ctx, edge, -2, 44);
-    // Hemd im Ausschnitt
+    // shirt in the neckline
     ctx.fillStyle = SHIRT; ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(10, -2); ctx.lineTo(0, 12); ctx.closePath(); ctx.fill();
-    // Doppelte Knopfreihe
+    // double row of buttons
     ctx.fillStyle = edge;
     for (const y of [26, 34]) for (const x of [-5, 5]) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill(); }
     ctx.strokeStyle = edge; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(0, 44); ctx.stroke();
-    // Schulterumhang mit Kragen
+    // shoulder cape with collar
     const cape = (): void => {
       ctx.beginPath(); ctx.moveTo(-42, -2); ctx.lineTo(-10, -2); ctx.lineTo(-2, 12); ctx.lineTo(-3, 18); ctx.quadraticCurveTo(-24, 22, -42, 18); ctx.closePath();
       ctx.moveTo(42, -2); ctx.lineTo(10, -2); ctx.lineTo(2, 12); ctx.lineTo(3, 18); ctx.quadraticCurveTo(24, 22, 42, 18); ctx.closePath();

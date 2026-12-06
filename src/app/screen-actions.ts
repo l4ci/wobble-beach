@@ -14,7 +14,7 @@ export interface ScreenNavDeps {
   features(): Pick<VisibleFeatures, 'shop' | 'inventory'> & Partial<Pick<VisibleFeatures, 'replays'>>;
 }
 
-/** Shop und Inventar sind im Puristen-Modus nicht erreichbar: ein direkter Aufruf führt ins Hauptmenü. */
+/** Shop and inventory are unreachable in purist mode: a direct call leads to the main menu. */
 export function createScreenNav(d: ScreenNavDeps) {
   const backToMainMenu = (): void => d.home.to('m-step1');
   return {
@@ -34,7 +34,7 @@ export interface PuristDeps {
   renderMainMenu(): void;
 }
 
-/** Puristen-Modus umschalten: Werte bleiben, nur die Sicht wechselt sofort (Skins, Profil-Button, Hauptmenü). */
+/** Toggles purist mode: values stay, only the view changes at once (skins, profile button, main menu). */
 export function createSetPurist(d: PuristDeps): (v: boolean) => void {
   return v => {
     d.session.purist = v; d.saveSettings();
@@ -51,12 +51,12 @@ export interface TiltDeniedDeps {
   setProfileDevice(d: 'touch'): void;
   demoteOnboardingTilt(): void;
   refreshHelp(): void;
-  /** Sichtbare Screens, die ihre Geräte-Auswahl neu zeichnen müssen. */
+  /** Visible screens that must redraw their device choice. */
   rerenderVisible(): void;
   toast(text: string): void;
 }
 
-/** Neigung verweigert (iOS): alle Neigungs-Auswahlen werden zu Touch, der Hinweis erscheint als Toast (im Menü und im Match sichtbar). */
+/** Tilt denied (iOS): every tilt choice becomes touch, the hint appears as a toast (visible in the menu and in a match). */
 export function createTiltDenied(d: TiltDeniedDeps): () => void {
   return () => {
     d.uiState.tiltDenied = true;
@@ -70,7 +70,7 @@ export function createTiltDenied(d: TiltDeniedDeps): () => void {
   };
 }
 
-/** Mauszeiger freigeben, damit Menü, Spielende-Overlay und Spielplan klickbar sind. */
+/** Releases the mouse pointer so the menu, game-over overlay and bracket are clickable. */
 export function releasePointerLock(doc: Pick<Document, 'pointerLockElement' | 'exitPointerLock'> = document): void {
   try { if (doc.pointerLockElement) doc.exitPointerLock(); } catch (e) {}
 }
@@ -82,10 +82,10 @@ export interface InputActionsDeps {
   pauseGame(reason?: 'menu' | 'focus'): void;
 }
 
-/** Tastatur-/Fokus-Entscheidungen des Inputs: Escape und Auto-Pause. */
+/** Keyboard/focus decisions of the input: Escape and auto-pause. */
 export function createInputActions(d: InputActionsDeps) {
   return {
-    /** Im Menü: immer eine Ebene zurück (Pause → weiterspielen); Spielende: Hauptmenü; sonst Pause. */
+    /** In the menu: always one level back (pause → resume); game over: main menu; else pause. */
     escape(): void {
       const { mode, phase } = d.state();
       if (d.menu.menuOpen()) { d.menu.menuBack(); d.menu.kbRefocus(); }
@@ -110,7 +110,7 @@ export function createShowTournamentUi(d: TournamentUiDeps): () => void {
   return () => { d.closeMenu(); d.hideMenuButton(); d.releasePointerLock(); d.showOverlay(); };
 }
 
-/** Zeichnet jede sichtbare Ansicht neu, die in der Registry das Flag trägt (`deviceBound`: Geräte-Auswahl, `rerender`: Sprache/Konto). */
+/** Redraws every visible view that carries the flag in the registry (`deviceBound`: device choice, `rerender`: language/account). */
 export function createRerenderVisible(d: { flag: 'deviceBound' | 'rerender'; router: Pick<ScreenRouter, 'isVisible'>; handles: ReadonlyMap<ScreenId, { render(): void }> }): () => void {
   const ids = screensWhere(d.flag);
   return () => { for (const id of ids) if (d.router.isVisible(id)) d.handles.get(id)?.render(); };
@@ -126,12 +126,12 @@ export interface ResizeDeps {
   rerenderZoom?(open: ScreenId): void;
 }
 
-/** Skalierung; bei offener Umkleide zusätzlich die Kamera an die neue Ausrichtung anpassen. */
+/** Scaling; with the wardrobe open, also fit the camera to the new orientation. */
 export function createResizeHandler(d: ResizeDeps): () => void {
   return () => { d.resizeCanvas(); const open = d.visibleScreen(); if (open === 'm-inventory') d.reorientWardrobe(); else if (open === 'm-step1') d.reorientHome(); else if (open === 'm-zoom' || open === 'm-settings') d.rerenderZoom?.(open); };
 }
 
-/** iOS meldet die Neigungs-Berechtigung; nur "denied" löst die Umstellung auf Touch aus. */
+/** iOS reports the tilt permission; only "denied" triggers the switch to touch. */
 export function createTiltPermissionHandler(onDenied: () => void): (state: string) => void {
   return s => { if (s === 'denied') onDenied(); };
 }

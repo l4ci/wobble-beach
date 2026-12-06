@@ -28,7 +28,7 @@ export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' 
 export interface Scene extends HudScene {
   rules: SceneRules; fx: FxFlags; decor: Decor; ballStyle: BallStyle; look: { x: number; y: number };
   faces: [FaceKind, FaceKind]; skins: [Skin, Skin];
-  /** Tageszeit des Satzes (Mittag im Menü). */
+  /** Time of day of the set (noon in the menu). */
   daytime: Daytime;
   /** Local colour effects; disabled by Purist mode, including during replay. */
   colorEffects?: boolean;
@@ -55,8 +55,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
   drawBackground(ctx, { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime });
-  const shadow = fx.shadows ? daytimeLook(scene.daytime).shadow : null;   // nachts keiner
-  // Abgepfiffener Ball, der am Boden rollt, läuft hinter dem Netzpfosten durch – dafür wird der Mast später noch einmal über ihn gezeichnet
+  const shadow = fx.shadows ? daytimeLook(scene.daytime).shadow : null;   // none at night
+  // A dead ball rolling on the ground passes behind the net post, so the post is drawn over it again later
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
   if (!scene.lobby) drawNet(ctx, shadow, false, rules.netTop);
   for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
@@ -65,7 +65,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const blobEnv = (i: 0 | 1) => ({ shadow, frame: match.frame, phase: match.phase, ball, look: scene.look,
     colorEffects: scene.colorEffects, size: rules.blobK, palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i] });
   drawBlob(ctx, blobs[0], 0, blobEnv(0)); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv(1));
-  // Berührungs-Anzeige unter der jeweiligen Figur (folgt dem Blob)
+  // Touch indicator below each figure (follows the blob)
   if (isMatchRunning(match.phase)) {
     for (let s2 = 0; s2 < 2; s2++) {
       const b = blobs[s2];
@@ -79,7 +79,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     }
   }
   if (!menuScene && scene.reactions) for (let i = 0; i < 2; i++) { const b = scene.reactions[i]; if (b) drawReactionBubble(ctx, blobs[i], b, rules.blobK); }
-  // Bewegungsschweif: Deckkraft folgt der Ballgeschwindigkeit (weich, vom Host geglättet); der Schweif endet am gezeichneten Ball
+  // Motion trail: opacity follows the ball speed (smoothed by the host); the trail ends at the drawn ball
   if (fx.particles && scene.trailIntensity > 0.005 && trail.length > 2) {
     for (let i = 0; i < trail.length; i++) {
       const f = i / trail.length;
@@ -104,7 +104,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.globalAlpha = Math.min(1, c.life / 40);
     ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore();
   }
-  // Staubwolke & Sandkörner vor den Figuren
+  // Dust cloud & sand grains in front of the figures
   for (const q of puffs) {
     const p = q.t / 24;
     ctx.fillStyle = `rgba(222,190,120,${0.45 * (1 - p)})`;

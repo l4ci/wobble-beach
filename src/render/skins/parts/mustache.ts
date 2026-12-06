@@ -3,9 +3,9 @@ import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
 import { applyBeardFrame } from '../beard-frame';
 
-// Koordinaten am Mund-Anker: 12 px unter der Augenlinie. Die Mundoberkante liegt bei y ≈ 0…2, die Augenunterkante bei y ≈ −6:
-// Bärte bleiben in y −5…3 (Ausnahme Fu Manchu, dessen Enden neben dem Mund bis y 12 fallen) und lassen den Mund frei.
-// Die Grundform zeichnet zwei Hälften; der gemeinsame Bart-Frame folgt der Blickseite.
+// Coordinates at the mouth anchor: 12 px below the eye line. The upper mouth edge is at y ≈ 0…2, the lower eye edge at y ≈ −6:
+// moustaches stay in y −5…3 (except Fu Manchu, whose ends fall beside the mouth to y 12) and leave the mouth clear.
+// The base shape draws two halves; the shared moustache frame follows the facing side.
 
 type Half = (ctx: CanvasRenderingContext2D) => void;
 

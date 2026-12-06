@@ -526,6 +526,17 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: viewport === 'desktop' ? 'replay-viewer-hidden' : 'replay-viewer-hidden-mobile', preset: 'player', viewport, compare: 'ref',
+    async run(page) {
+      await openReplayFixture(page);
+      await page.locator('#replay-toggle').click();
+      await page.keyboard.press('Home');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('KeyH');
+      await tick(page, 1);
+    },
+  })),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     // The attract match (#1240) at a fixed tick: past the countdown, mid-rally, no HUD.
     name: 'onboarding', preset: 'empty', viewport, compare: 'ref', run: async page => { await tick(page, 300); },
   })),

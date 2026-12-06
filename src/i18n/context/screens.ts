@@ -32,6 +32,8 @@ export const ctxScreens = {
   // ----- replay viewer, navigation -----
   'screens.replayViewer.failed': 'Error message in the replay viewer when a replay cannot be opened (corrupt or from an incompatible version). One sentence, max ~60 characters.',
   'screens.replayViewer.title': 'Heading of the replay viewer screen. One word, max ~16 characters.',
+  'screens.replayViewer.showControls': 'Accessible name of the small replay button that restores the hidden control bar. Verb phrase, max ~28 characters.',
+  'screens.replayViewer.hideControls': 'Accessible name of the replay button that hides the control bar without changing playback. Verb phrase, max ~28 characters.',
   'screens.replayViewer.play': 'Button label and aria label of the replay play control. Verb, max ~14 characters.',
   'screens.replayViewer.pause': 'Button label and aria label of the replay pause control. Verb, max ~14 characters.',
   'screens.replayViewer.backward': 'Button label that jumps the replay back by 5 seconds. Keep the number and the unit, max ~8 characters. Minus sign is U+2212.',

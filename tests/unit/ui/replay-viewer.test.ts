@@ -13,17 +13,19 @@ function setup() {
   function node() {
     const listeners = new Map<string, Listener>();
     return { hidden: true, textContent: '', style: {} as Record<string, string>, title: '', className: '', children: [] as Child[],
-      attrs: {} as Record<string, string>, disabled: false,
+      attrs: {} as Record<string, string>, disabled: false, focus: vi.fn(),
       addEventListener: (name: string, handler: Listener) => listeners.set(name, handler),
       fire: (name: string, e = {}) => listeners.get(name)?.({ button: 0, pointerId: 1, ...e }),
       setAttribute(name: string, value: string) { this.attrs[name] = value; },
       setPointerCapture() {}, getBoundingClientRect: () => ({ left: 100, width: 500 }),
       replaceChildren() { this.children = []; }, append(n: Child) { this.children.push(n); },
-      querySelectorAll: () => [], querySelector: () => null,
+      querySelectorAll: () => [], querySelector: (selector: string) => selector === '.control-bar' ? get('bar') : null,
       insertAdjacentHTML(_where: string, html: string) { for (const m of html.matchAll(/id="([^"]+)"/g)) get(m[1]); },
     };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
+  let visibilityChanged = () => {};
+  vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { visibilityChanged = cb; } observe() {} });
   vi.stubGlobal('document', { getElementById: get, createElement: node });
   vi.stubGlobal('window', { addEventListener: (name: string, fn: Listener) => global.set(name, fn) });
   const { doc } = replayFixture();
@@ -35,7 +37,7 @@ function setup() {
   const openReplays = vi.fn();
   const screen = mountReplayViewer(node() as unknown as HTMLElement, { replayViewer: playback, actions: { openReplays } } as unknown as UiContext);
   screen.el.hidden = false;
-  return { get, view, playback, global, screen, openReplays };
+  return { get, view, playback, global, screen, openReplays, visibilityChanged: () => visibilityChanged() };
 }
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 it('jumps 300 ticks per tap, repeats while held, and stops on release/cancel', () => {
@@ -73,4 +75,46 @@ it('mirrors buttons with Space and arrows, suppresses double native activation a
   d.get('replay-close').fire('click'); expect(d.playback.close).toHaveBeenCalledOnce(); expect(d.openReplays).toHaveBeenCalledOnce();
   expect(backStep('m-replay-viewer', false)).toEqual({ click: 'replay-close' });
   expect(replayTime(3723)).toBe('1:02');
+});
+
+it('hides and restores only the controls, preserving playing and paused positions', () => {
+  const d = setup();
+  for (const playing of [true, false]) {
+    d.view.playing = playing;
+    d.get('replay-hide').fire('click');
+    expect(d.get('bar').hidden).toBe(true);
+    expect(d.get('replay-show').hidden).toBe(false);
+    expect(d.get('replay-show').focus).toHaveBeenCalled();
+    expect(d.view.tick).toBe(900); expect(d.view.playing).toBe(playing);
+    d.screen.render(); expect(d.get('bar').hidden).toBe(true);
+    d.get('replay-show').fire('click');
+    expect(d.get('bar').hidden).toBe(false);
+    expect(d.get('replay-show').hidden).toBe(true);
+    expect(d.get('replay-hide').focus).toHaveBeenCalled();
+    expect(d.view.tick).toBe(900); expect(d.view.playing).toBe(playing);
+  }
+  expect(d.playback.toggle).not.toHaveBeenCalled();
+  expect(d.playback.pause).not.toHaveBeenCalled();
+  expect(d.playback.seek).not.toHaveBeenCalled();
+  expect(d.playback.step).not.toHaveBeenCalled();
+});
+it('H toggles once per press, hidden transport keys work, and viewer re-entry resets controls', () => {
+  const d = setup();
+  const key = (code: string, extra = {}) => d.global.get('keydown')!({ code, preventDefault: vi.fn(), stopImmediatePropagation: vi.fn(), ...extra });
+  d.view.loading = true;
+  key('KeyH'); expect(d.get('bar').hidden).toBe(true);
+  key('KeyH', { repeat: true }); expect(d.get('bar').hidden).toBe(true);
+  d.view.loading = false;
+  key('Space'); expect(d.view.playing).toBe(false);
+  key('Home'); expect(d.view.tick).toBe(0);
+  key('ArrowRight'); expect(d.view.tick).toBe(300);
+  key('End'); expect(d.view.tick).toBe(d.view.length);
+  key('ArrowLeft'); expect(d.view.tick).toBe(d.view.length - 300);
+  key('KeyH'); expect(d.get('bar').hidden).toBe(false);
+  key('KeyH'); expect(d.get('bar').hidden).toBe(true);
+  d.screen.el.hidden = true; d.visibilityChanged();
+  d.screen.el.hidden = false; d.visibilityChanged();
+  expect(d.get('bar').hidden).toBe(false);
+  expect(d.get('replay-show').hidden).toBe(true);
+  d.screen.el.hidden = true; key('KeyH'); expect(d.get('bar').hidden).toBe(false);
 });

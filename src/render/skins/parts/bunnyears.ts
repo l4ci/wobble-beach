@@ -5,9 +5,9 @@ const FILL = '#f4f1f4', EDGE = '#8f8792', INNER = '#f7a8c4', INNER_EDGE = '#c46b
 const BAND = '#f27aa6', BAND_EDGE = '#a83c66';
 
 /**
- * Hasenohren zu Ostern: rosa Haarreif über den Scheitel bis an die Kopfseiten, darauf zwei lange weiße Ohren mit rosa
- * Innenseite. Das vordere Ohr steht zur Blickrichtung (+x auf Seite 0, −x auf Seite 1 über `PartFrame.facing`) und
- * knickt oben leicht nach vorn, das hintere ist etwas kleiner. Die Augen bleiben frei.
+ * Easter bunny ears: pink headband over the crown down to the sides of the head, with two long white ears with pink
+ * insides. The front ear faces the view direction (+x on side 0, −x on side 1 via `PartFrame.facing`) and bends
+ * slightly forward at the top; the rear one is a bit smaller. The eyes stay clear.
  */
 export const bunnyears: SkinPart = {
   id: 'bunnyears',
@@ -15,18 +15,18 @@ export const bunnyears: SkinPart = {
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);
-    // Ohren auf dem Reif: [x, Neigung, Maßstab, Knick]; erst das hintere, dann das vordere
+    // ears on the band: [x, tilt, scale, bend]; rear one first, then the front one
     for (const [x, tilt, k, bend] of [[-7, -0.2, 0.86, 0], [8, 0.12, 1, 1]] as const) {
       ctx.save(); ctx.translate(x, 2); ctx.rotate(tilt); ctx.scale(k, k);
       ctx.lineWidth = 1.6 / k;
-      // Ohr: schmal am Reif, bauchig in der Mitte, Spitze oben (vorderes Ohr knickt nach vorn)
+      // ear: narrow at the band, bulging in the middle, tip on top (front ear bends forward)
       ctx.beginPath(); ctx.moveTo(-5, 0);
       ctx.bezierCurveTo(-10, -14, -9, -30, -3 + bend * 2, -37 + bend * 2);
       ctx.quadraticCurveTo(2 + bend * 6, -40 + bend * 3, 5 + bend * 3, -31);
       ctx.bezierCurveTo(9, -20, 7, -8, 5, 0);
       ctx.quadraticCurveTo(0, 2, -5, 0); ctx.closePath();
       fillStroke(ctx, fill, edge);
-      // Innenseite
+      // inside
       ctx.lineWidth = 1 / k;
       ctx.beginPath(); ctx.moveTo(-2, -3);
       ctx.bezierCurveTo(-5, -14, -5, -26, -1 + bend, -32 + bend);
@@ -36,7 +36,7 @@ export const bunnyears: SkinPart = {
       fillStroke(ctx, INNER, INNER_EDGE);
       ctx.restore();
     }
-    // Haarreif über den Scheitel, an den Seiten tief am Kopf
+    // headband over the crown, low on the head at the sides
     ctx.lineWidth = 4.4; ctx.strokeStyle = BAND_EDGE;
     ctx.beginPath(); ctx.moveTo(-19, 11); ctx.bezierCurveTo(-18, -3, 16, -4, 20, 9); ctx.stroke();
     ctx.lineWidth = 2.6; ctx.strokeStyle = BAND;

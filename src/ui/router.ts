@@ -16,7 +16,7 @@ export interface HiddenHost { hidden: boolean }
 export class ScreenRouter {
   private readonly entries: { def: ScreenDef; host: HiddenHost }[] = [];
 
-  /** Wird in `show` aufgerufen, nachdem die Sichtbarkeit umgeschaltet ist (also vor jedem folgenden Draw). */
+  /** Called in `show` after the visibility has switched (so before any following draw). */
   onShow?: (id: ScreenId) => void;
 
   /** Wraps every change of visibility; it must call `change` exactly once. The panel close transition reads the state before it (#1116). */

@@ -43,11 +43,11 @@ export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   m.phase = 'countdown'; m.timer = 0; m.countdownN = 3;
 }
 
-/** Legacy `ctlFrom` (step-local). The `jumpPressed` edge is reset where it is sampled (`input/sample.ts`). Bewusste Abweichung: gehaltenes `jump` springt bei jeder Landung erneut (Auto-Repeat, #128). */
+/** Legacy `ctlFrom` (step-local). The `jumpPressed` edge is reset where it is sampled (`input/sample.ts`). Deliberate deviation: a held `jump` jumps again on every landing (auto-repeat, #128). */
 export function controlFrom(inp: InputFrame, b: BlobState): Control {
   let axis = inp.axis;
   if (inp.left) axis = -1; else if (inp.right) axis = 1;
-  else if (inp.dragX !== null) { const d = inp.dragX - b.x; axis = Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 14)); }   // Maus: Figur folgt dem Cursor
+  else if (inp.dragX !== null) { const d = inp.dragX - b.x; axis = Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 14)); }   // mouse: the figure follows the cursor
   return { axis, jump: inp.jumpPressed || inp.jump, jumpHold: inp.jump, speed: 1 };
 }
 
@@ -66,7 +66,7 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
   const { blobs, ball } = m, BALL_R = cfg.ballR;
   const legacyCountdown = (cfg.simVersion ?? SIM_VERSION) < 5;
 
-  if (m.hitStop > 0) { m.hitStop--; return out; }   // Hit-Stop: kurzes Einfrieren bei Schmetterbällen
+  if (m.hitStop > 0) { m.hitStop--; return out; }   // hit-stop: short freeze on smashes
   if ((m.phase === 'countdown' && legacyCountdown) || m.phase === 'serve' || m.phase === 'play' || m.phase === 'point' || m.phase === 'setend') {
     updateBlob(blobs[0], 0, caughtUp(m, 0, cfg, cfg.isBot[0] ? drive(m, 0, cfg, rng) : playerCtl), cfg, m.frame, out);
     updateBlob(blobs[1], 1, caughtUp(m, 1, cfg, cfg.isBot[1] ? drive(m, 1, cfg, rng) : player2Ctl), cfg, m.frame, out);
@@ -90,8 +90,8 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
     }
   }
   if (m.phase === 'serve') {
-    // Ball schwebt über dem Aufschläger, bis der Timer abläuft –
-    // oder bis ihn ein Blob berührt, dann geht es sofort los
+    // the ball floats over the server until the timer runs out –
+    // or until a blob touches it, then play starts at once
     ball.y = 200 + sin(m.frame * 0.1) * 4;
     const touching = blobs.some(b =>
       hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y * cfg.blobK)) < BLOB_R_UP * cfg.blobK + BALL_R ||
@@ -108,9 +108,9 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
       if ((m.phase as MatchState['phase']) !== 'over') blobBallCollision(m, 1, cfg, rng, out);   // cast: TS keeps the 'play' narrowing across the call
     }
   } else if (m.phase === 'point' || m.phase === 'setend' || m.phase === 'over') {
-    // Abgepfiffener Ball rollt aus (auch nach Spielende; die Spieler stehen dann still)
+    // a whistled-dead ball rolls out (also after game end; the players then stand still)
     ball.vy = Math.min(ball.vy + ballG(cfg), MAX_FALL); ball.x += ball.vx * 0.3; ball.y += ball.vy;
-    ball.ang += ball.vx * 0.3 / BALL_R;   // Rollen: Drehung passend zur Bodenbewegung
+    ball.ang += ball.vx * 0.3 / BALL_R;   // rolling: rotation matches the ground movement
     if (ball.y > GROUND - BALL_R) { ball.y = GROUND - BALL_R; ball.vy = Math.abs(ball.vy) < 1 ? 0 : -ball.vy * 0.4; ball.vx *= 0.8; ball.grounded = true; }
     if (ball.x < BALL_R) { ball.x = BALL_R; ball.vx = -ball.vx * 0.6; }
     if (ball.x > W - BALL_R) { ball.x = W - BALL_R; ball.vx = -ball.vx * 0.6; }

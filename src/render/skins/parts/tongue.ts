@@ -1,7 +1,7 @@
 import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
 
-// Koordinaten am Mund-Anker: Zunge hängt aus dem Mund, x ±5, y 1…12. Symmetrisch, kein `facing`. Im Ausdruck smash fehlt sie (Zähne gebleckt).
+// Coordinates at the mouth anchor: the tongue hangs out of the mouth, x ±5, y 1…12. Symmetric, no `facing`. Absent in the smash expression (teeth bared).
 export const TONGUE_BASE = { fill: '#ff5a7a', edge: '#a8213f' } as const;
 
 export const tongue: SkinPart = {

@@ -1,22 +1,22 @@
-/** Screen-Registry: eine Zeile pro Ansicht, alle Nachschlage-Tabellen (Route, Esc, Marke, Zoom, ...) leiten sich daraus ab. */
+/** Screen registry: one row per view; all lookup tables (route, Esc, mark, zoom, ...) derive from it. */
 export interface ScreenMeta {
-  /** Statische Hash-Route (`''` = Start). Fehlt sie, berechnet `route()` die Adresse (Modus, Tab, Match) oder die Ansicht ist adresslos. */
+  /** Static hash route (`''` = start). Without it, `route()` computes the address (mode, tab, match) or the view has no address. */
   readonly path?: string;
-  /** Button, den Esc in dieser Ansicht klickt. */
+  /** Button that Esc clicks in this view. */
   readonly backButton?: string;
-  /** Der Zurück-Button nutzt sein eigenes Rückkehrziel, ohne History-Eintrag: die URL-Navigation fängt seinen Klick nicht ab (Shop: `route()` kennt keine Adresse). */
+  /** The Back button uses its own return target, without a history entry: URL navigation does not intercept its click (Shop: `route()` knows no address). */
   readonly directBack?: true;
-  /** Karte über dem Start: das Logo bleibt hinter dem Scrim sichtbar (#454). */
+  /** Card over the start screen: the logo stays visible behind the scrim (#454). */
   readonly brand?: true;
-  /** Behält den Kamera-Zoom (Hauptmenü, seine Überlagerungen, Umkleide). */
+  /** Keeps the camera zoom (main menu, its overlays, wardrobe). */
   readonly zoom?: true;
-  /** Einstellungs-Zahnrad sichtbar, und Ursprung, zu dem Einstellungen zurückkehren. */
+  /** Settings gear visible, and an origin that Settings returns to. */
   readonly toolbar?: true;
-  /** Menü-Ball: `home` liegt am Hauptmenü-Platz, `wardrobe` ruht neben der Umkleide und zeigt die Vorschau. */
+  /** Menu ball: `home` lies at the main-menu spot, `wardrobe` rests beside the wardrobe and shows the preview. */
   readonly ball?: 'home' | 'wardrobe';
-  /** Zeichnet sich bei Geräte-Änderungen (Gamepad, Zeiger, Neigung verweigert) neu. */
+  /** Redraws on device changes (gamepad, pointer, tilt denied). */
   readonly deviceBound?: true;
-  /** Zeichnet sich bei Sprach- und Kontowechsel neu, wenn sichtbar. */
+  /** Redraws on language and account change when visible. */
   readonly rerender?: true;
 }
 
@@ -55,15 +55,15 @@ const SCREEN_META = {
 } as const satisfies Record<string, ScreenMeta>;
 
 export type ScreenId = keyof typeof SCREEN_META;
-/** Ansichten mit Zahnrad: zugleich die Ursprünge, zu denen Einstellungen zurückkehren. */
+/** Views with the gear: also the origins that Settings returns to. */
 export type ToolbarScreenId = { [K in ScreenId]: (typeof SCREEN_META)[K] extends { toolbar: true } ? K : never }[ScreenId];
 export const SCREEN_IDS = Object.keys(SCREEN_META) as readonly ScreenId[];
 
-/** Nachschlag mit dem weiten Typ: `SCREEN_META[id]` kennt je Eintrag nur dessen Felder. */
+/** Lookup with the wide type: `SCREEN_META[id]` knows only each entry's own fields. */
 export const screenMeta = (id: ScreenId): ScreenMeta => SCREEN_META[id];
 export const isScreenId = (id: string | null | undefined): id is ScreenId => !!id && Object.hasOwn(SCREEN_META, id);
-/** Alle Ansichten (Registrierungsreihenfolge), die ein Flag tragen. */
+/** All views (in registration order) that carry a flag. */
 export const screensWhere = (flag: 'brand' | 'zoom' | 'toolbar' | 'deviceBound' | 'rerender'): ScreenId[] => SCREEN_IDS.filter(id => screenMeta(id)[flag]);
 
-/** CSS-Selektor der Zurück-Buttons, deren Klick über die History läuft (`navigation.back`): alle mit `backButton`, außer `directBack`. */
+/** CSS selector of the Back buttons whose click goes through history (`navigation.back`): all with `backButton`, except `directBack`. */
 export const historyBackSelector = (): string => SCREEN_IDS.flatMap(id => { const m = screenMeta(id); return m.backButton && !m.directBack ? [`#${m.backButton}`] : []; }).join(', ');

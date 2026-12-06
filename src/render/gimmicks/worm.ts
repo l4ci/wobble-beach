@@ -1,11 +1,11 @@
 import type { GimmickOf } from '../../fx/gimmicks/types';
 
 export function drawWorm(ctx: CanvasRenderingContext2D, g: GimmickOf<'worm'>): void {
-  // auftauchen (0-60), umschauen (60-180), abtauchen (180-240)
+  // emerge (0-60), look around (60-180), dive (180-240)
   const up = g.t < 60 ? g.t / 60 : g.t < 180 ? 1 : 1 - (g.t - 180) / 60;
   const h = up * 44;
   ctx.save();
-  ctx.beginPath(); ctx.rect(g.x - 40, g.y - 70, 80, 70); ctx.clip();   // nur über dem Sandloch sichtbar
+  ctx.beginPath(); ctx.rect(g.x - 40, g.y - 70, 80, 70); ctx.clip();   // visible only above the sand hole
   ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(g.x, g.y, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
   const lean = Math.sin(g.t * 0.06) * 8 * (g.t > 60 && g.t < 180 ? 1 : 0.3);
   ctx.strokeStyle = '#d08a5a'; ctx.lineWidth = 16; ctx.lineCap = 'round';

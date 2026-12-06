@@ -15,6 +15,8 @@ export const itScreens = {
   "screens.fullscreen.failed": "Impossibile cambiare lo schermo intero. Riprova nelle Impostazioni.",
   'screens.replayViewer.failed': 'Impossibile aprire questo replay.',
   'screens.replayViewer.title': 'Replay',
+  'screens.replayViewer.showControls': 'Mostra comandi',
+  'screens.replayViewer.hideControls': 'Nascondi comandi',
   'screens.replayViewer.play': 'Riproduci',
   'screens.replayViewer.pause': 'Pausa',
   'screens.replayViewer.backward': '−5 s',

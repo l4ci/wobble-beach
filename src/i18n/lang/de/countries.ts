@@ -1,4 +1,4 @@
-// Ländernamen (Schlüssel `country.<Code>`): eigene Datei, damit `data/countries.ts` sie ohne die ganze Tabelle lesen kann.
+// Country names (keys `country.<Code>`): own file so `data/countries.ts` can read them without the whole table.
 export const deCountries = {
   'country.DE': 'Deutschland',
   'country.AT': 'Österreich',

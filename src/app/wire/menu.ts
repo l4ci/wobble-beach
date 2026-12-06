@@ -33,8 +33,8 @@ interface MenuInputs {
 export function buildMenu(h: MenuInputs): MenuGroup {
   const { match } = h.core.host;
   const { refreshQuests } = h.core.quests;
-  applyI18n(document);   // feste Texte der Screens und von index.html in der Startsprache
-  // Menü-Karten, zu denen man ohne eigenes render() zurückkehrt (Zurück aus Einstellungen/Profil): auch versteckt neu zeichnen
+  applyI18n(document);   // fixed texts of the screens and of index.html in the start language
+  // Menu cards one returns to without their own render() (Back from settings/profile): redraw them even while hidden
   const rerenderMenuCards = (): void => { for (const s of [h.menuScreens.mainMenu, h.menuScreens.modeSelect, h.menuScreens.pauseMenu, h.menuScreens.matchSetup, h.menuScreens.tournamentSetup, h.menuScreens.onlineLobby, h.menuScreens.onlineStatus]) s.render(); };
   installLanguageEffects({ rerenderVisible: () => { h.menuScreens.matchStatus.render(); rerenderMenuCards(); h.routing.rerenderAllVisible(); if (rendersGameOver(match.phase)) h.matchScreens.gameOver.render(); menu.refreshHelp(); } });
   registerScreens(h);
@@ -50,11 +50,11 @@ export function buildMenu(h: MenuInputs): MenuGroup {
 }
 
 function registerScreens(h: MenuInputs): void {
-  // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
+  // Registration order = precedence of router.visible(): #tour (CSS class) first, then the panels (hidden attribute)
   const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { h.routing.router.register(s.def, host); h.routing.screenHandles.set(s.def.id, s); };
   register(h.matchScreens.tournamentOverlay, h.matchScreens.tournamentOverlay.host);
   for (const s of [h.profileScreens.onboarding, h.profileScreens.profileScreen, h.profileScreens.statsScreen, h.profileScreens.questScreen, h.profileScreens.settingsScreen, h.profileScreens.adminScreen, h.profileScreens.leaderboardScreen, h.profileScreens.credits, h.profileScreens.career, h.profileScreens.notFound, h.profileScreens.news, h.profileScreens.shop, h.profileScreens.inventory, h.profileScreens.replays, h.profileScreens.replayViewer, h.profileScreens.zoomBar]) register(s, screenHost(s));
   for (const s of [h.menuScreens.tournamentSetup, h.menuScreens.matchSetup, h.menuScreens.onlineStatus, h.menuScreens.onlineLobby, h.menuScreens.pauseMenu, h.menuScreens.modeSelect, h.menuScreens.mainMenu]) register(s, s.el);
-  // Eine Ansicht mit Flag, die niemand registriert hat, wäre ein stilles No-op: lieber Startfehler.
+  // A flagged view that nobody registered would be a silent no-op: better a startup error.
   for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!h.routing.screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);
 }

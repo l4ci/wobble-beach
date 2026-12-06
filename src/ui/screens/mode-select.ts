@@ -21,7 +21,7 @@ const tile = (mode: GameMode, icon: ModeIconId, name: TextKey, sub: TextKey) =>
   `<button class="modebtn" data-mode="${mode}"${mode === '2p' ? '' : ` data-i18n-title="${sub}"`}><span class="mode-art" aria-hidden="true">${modeIcon(icon)}</span><span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
 
 /**
- * The career card (#1725, #1818): the third tile of the Allein row, as big as vs Bot, with the next opponent's look, the
+ * The career card (#1725, #1818): the third tile of the Solo row, as big as vs Bot, with the next opponent's look, the
  * title and that opponent's name. It opens the career screen, never a match setup, and Purist hides it (the bot tiles
  * then share the row again).
  */

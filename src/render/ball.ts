@@ -8,7 +8,7 @@ export function drawBall(ctx: CanvasRenderingContext2D, ball: BallState, ballR: 
   ctx.beginPath(); ctx.ellipse(ball.x + span.off, ground + 4, ballR * span.scale * Math.max(0.3, 1 - (ground - ball.y) / 700), 6, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.save();
   ctx.translate(ball.x, ball.y);
-  // Muster (rotiert), dann feste Schattierung/Glanz darüber
+  // Pattern (rotated), then fixed shading/gloss on top
   ctx.save(); ctx.beginPath(); ctx.arc(0, 0, ballR, 0, Math.PI * 2); ctx.clip();
   ctx.rotate(ball.ang); style.draw(ctx, ballR);
   ctx.restore();

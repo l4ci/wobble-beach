@@ -1,7 +1,7 @@
 import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
 
-/** Goldmedaille am roten Band: V-Band reicht fest bis ±17 (der Hals-Frame hat kein bodyEdgesAt), Scheibe sitzt 5 Einheiten zur Blickseite versetzt (y 4…14). Nur Gold, keine Varianten. */
+/** Gold medal on a red ribbon: the V ribbon reaches a fixed ±17 (the neck frame has no bodyEdgesAt), the disc sits 5 units offset toward the facing side (y 4…14). Gold only, no variants. */
 export const goldmedal: SkinPart = {
   id: 'goldmedal',
   anchor: 'neck', swatch: '#f4c64e',

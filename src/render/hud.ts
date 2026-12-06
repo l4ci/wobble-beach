@@ -31,12 +31,12 @@ export interface HudScene {
   hudObstruction?: { x: number; y: number; right: number; bottom: number };
   /** The court transform when the HUD draws in the unzoomed `view` (#1559): the ball preview belongs to the ball and follows it. */
   courtView?: View;
-  view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; /** Ländercode je Seite; null = Gast oder Bot (neutrale Flagge). */ countries: [string | null, string | null]; /** Lokale Fortschrittssicht (false im Purist-Modus): blendet das Level aus. */ showLevel: boolean; /** Wiedergabe: Aufzeichnungen tragen keine Profile, das Gast-Verbergen (#467) gilt nur live; #283-Verhalten bleibt. */ replay?: boolean; streak: Streak | undefined; rng: Rng;
-  /** Desktop mit Maus: Score und Namen kompakter (#280). Fehlt der Wert, gilt die volle Größe (mobil). */
+  view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Player level per side; null = guest or bot. */ levels: [number | null, number | null]; /** Country code per side; null = guest or bot (neutral flag). */ countries: [string | null, string | null]; /** Local progress view (false in Purist mode): hides the level. */ showLevel: boolean; /** Replay: recordings carry no profiles, so hiding guests (#467) applies only live; #283 behaviour stays. */ replay?: boolean; streak: Streak | undefined; rng: Rng;
+  /** Desktop with a mouse: score and names more compact (#280). Without the value the full size applies (mobile). */
   hudSize?: HudSize;
 }
 
-/** HUD-Beschriftung je Seite: Flagge + `Name (Lv 4)` für Menschen, Roboter + `Name (Schwer)` für Bots (Namen unverändert). */
+/** HUD label per side: flag + `Name (Lv 4)` for humans, robot + `Name (Hard)` for bots (names unchanged). */
 export function hudLabels(names: [string, string], levels: [number | null, number | null], countries: [string | null, string | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'level'>, showLevel: boolean, replay = false): [ParticipantLabel, ParticipantLabel] {
   const humans = ([0, 1] as const).filter(i => !(rules.mode === 'bots' || (i === 1 && !rules.twoHumans)));
   const showIdentity = replay || showLocalIdentity(rules.mode, humans.map(i => levels[i] !== null));
@@ -48,7 +48,7 @@ export function hudLabels(names: [string, string], levels: [number | null, numbe
   return [side(0), side(1)];
 }
 
-/** Y der Hinweiszeile: fester Abstand unter dem belegten Namensblock (einzeilig 80, zweizeilig weiter unten). */
+/** Y of the hint line: fixed gap below the used name block (80 for one line, lower for two). */
 export function reasonY(labelH: number, m: HudMetrics = hudMetrics('full')): number { return m.nameY + labelH + m.reasonGap; }
 
 /** Where the score block sits: `scoreY` in HUD units, `k` its scale. It moves up and grows when there is sky above the court. */
@@ -96,19 +96,19 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { stats } = result;
   const { scoreFx, zoomFx, reasonTimer, reason, msgTimer, message } = hud;
   if (match.phase === 'menu' || match.phase === 'tourney') return;
-  // Spielstand: wandert nach oben und wächst, wenn über dem Feld Platz ist
+  // Score: moves up and grows when there is room above the court
   const { k, scoreY } = scoreAnchor(view, rules.sets, s.hudObstruction);
   ctx.save();
   ctx.translate(W / 2, scoreY); ctx.scale(k, k);
   ctx.textBaseline = 'top';
   ctx.font = `${m.scoreSize}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
-  // Zahlen fest links/rechts vom Doppelpunkt, Namen zentriert darunter
+  // Numbers fixed left/right of the colon, names centred below
   const cols = [-58, 58];
   ctx.textAlign = 'center';
   inkText(ctx, ':', 0, 0, '#fff');
   for (let i = 0; i < 2; i++) {
     ctx.save();
-    if (scoreFx && scoreFx.idx === i) {        // Zahl des Punktgewinners pulsiert & wackelt
+    if (scoreFx && scoreFx.idx === i) {        // The point winner's number pulses & wobbles
       const f = scoreFx.t / 22;
       ctx.translate(cols[i] + (rng.next() - 0.5) * 6 * f, m.pulseY + (rng.next() - 0.5) * 6 * f); ctx.scale(1 + 0.45 * f, 1 + 0.45 * f); ctx.translate(-cols[i], -m.pulseY);
     }
@@ -120,7 +120,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   if (rules.sets > 1) {
     drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k, view.oy + scoreY * view.s, sameColor(result.blobs[0].color, result.blobs[1].color));
   }
-  // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
+  // Names: fit into the column, first shrink the font, then wrap to two lines if needed
   const labels = hudLabels(names, s.levels, s.countries, rules, s.showLevel, s.replay);
   let labelH = m.lineH;
   const badges = rules.sets > 1 && sameColor(result.blobs[0].color, result.blobs[1].color);
@@ -147,10 +147,10 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   }
   ctx.restore();
   if (zoomFx) drawZoomText(ctx, s, zoomFx);
-  // Statistik & Serie am Spielende, Serie auf dem Startbildschirm
+  // Stats & streak at match end, streak on the start screen
   if (result.phase === 'over') {
     const k = uiK(view), LH2 = Math.round(22 * k);
-    // Hochformat: viel Sand unter dem Feld → Statistik dorthin, statt ans Horizontgedränge
+    // Portrait: lots of sand below the court → stats go there, not into the crowded horizon
     const statsY = view.y1 > GROUND + 260 ? GROUND + 70 : 345 + (k - 1) * 10;
     ctx.save(); ctx.translate(W / 2, statsY); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.font = `bold ${Math.round(15 * k)}px system-ui, sans-serif`; ctx.lineWidth = 4 * k; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.fillStyle = '#fff';
@@ -230,12 +230,12 @@ function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene): void {
 
 function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): void {
   const { view } = s;
-  // 0-6: klatscht von groß auf Zielgröße · 6-30: wabbelt aus (gedämpfte Schwingung) · 30-84: steht · 84-102: verschwindet spiegelbildlich zum Erscheinen
+  // 0-6: slaps from large to target size · 6-30: wobbles out (damped oscillation) · 30-84: holds · 84-102: disappears as a mirror of the entry
   const t = z.t; let sx = 1, sy = 1, alpha = 1, rot = 0;
   if (t < 6) { const p = t / 6; const k = 1.9 - 0.9 * p; sx = k; sy = k; alpha = 0.5 + 0.5 * p; }
   else if (t < 30) {
     const p = t - 6, w = Math.exp(-p * 0.14) * Math.sin(p * 0.75);
-    sx = 1 + w * 0.35; sy = 1 - w * 0.3; rot = w * 0.05;                 // Jelly-Wabbeln
+    sx = 1 + w * 0.35; sy = 1 - w * 0.3; rot = w * 0.05;                 // Jelly wobble
   }
   let drift = 0;
   if (t >= 84 && !z.hold) { const p = Math.min(1, (t - 84) / 18); const k = 1 + 0.9 * p; sx = k; sy = k; alpha = 1 - p; }
@@ -248,12 +248,12 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
   const k = 1 + (uiK(view) - 1) * 0.6, lines0 = z.text.split('\n');
   ctx.font = '64px "Luckiest Guy", "Arial Black", Impact, sans-serif';
   const maxW = Math.max(...lines0.map((l: string) => ctx.measureText(l).width)), avail = (view.x1 - view.x0) - 40;
-  const fit = Math.min(k, avail / Math.max(1, maxW));   // nie breiter als der Bildschirm
+  const fit = Math.min(k, avail / Math.max(1, maxW));   // never wider than the screen
   ctx.translate(W / 2, 250 + drift - (k - 1) * 20); ctx.rotate(rot); ctx.scale(sx * fit, sy * fit);
   ctx.globalAlpha = alpha;
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   const lines = z.text.split('\n'), LH = 62;
-  const m = ctx.measureText(lines[0]), yOff = ((m.actualBoundingBoxAscent || 46) - (m.actualBoundingBoxDescent || 0)) / 2 - (lines.length - 1) * LH / 2; // optische Mitte
+  const m = ctx.measureText(lines[0]), yOff = ((m.actualBoundingBoxAscent || 46) - (m.actualBoundingBoxDescent || 0)) / 2 - (lines.length - 1) * LH / 2; // optical centre
   lines.forEach((ln, i) => {
     const y = yOff + i * LH;
     inkText(ctx, ln, 0, y, z.name !== undefined && ln !== z.name ? '#fff' : playerTextColor(z.color));

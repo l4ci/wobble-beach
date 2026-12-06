@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 
-/** UI-Beschriftungen, die mehrere Screens teilen. Live-Getter: jede Abfrage liest die aktive Sprache. */
+/** UI labels shared by several screens. Live getters: each read uses the active language. */
 export const DEV_LABEL: Record<string, string> = {
   get gamepad() { return t('screens.device.gamepad'); },
   get mouse() { return t('screens.device.mouse'); },

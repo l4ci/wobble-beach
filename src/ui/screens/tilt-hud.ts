@@ -6,7 +6,7 @@ const HTML = `<div id="tilthud" hidden>
 </div>`;
 
 export interface TiltHudHandle {
-  /** `show`: eine Seite wird per Neigung gesteuert; `needsPermission`: iOS-Freigabe steht noch aus. Idempotent. */
+  /** `show`: a side is steered by tilt; `needsPermission`: the iOS permission is still pending. Idempotent. */
   update(show: boolean, needsPermission: boolean): void;
 }
 

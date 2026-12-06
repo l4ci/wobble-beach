@@ -3,16 +3,16 @@ import type { View } from './view';
 import type { LabelMetrics } from './hud-layout';
 import { onLangChange } from '../i18n';
 
-// Jelly-Schrift: Ink-Kontur (10 % der Schriftgröße, min. 2 px) + harter Schatten (6 %) – überall gleich stark
+// Jelly font: ink outline (10 % of the font size, min. 2 px) + hard shadow (6 %), the same strength everywhere
 export function inkText(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, col: string | CanvasGradient | CanvasPattern): void {
   const size = parseFloat(ctx.font) || 16, lw = Math.max(2, size * 0.1), sh = Math.max(1.5, size * 0.06);
   ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = INK;
   ctx.strokeText(t, x, y + sh); ctx.fillStyle = INK; ctx.fillText(t, x, y + sh);
   ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y);
 }
-// Hochformat: Feld ist nur Bildschirmbreite → Texte im Spiel entsprechend hochskalieren
+// Portrait: the court is only screen-wide → scale in-game text up to match
 export function uiK(view: View): number { return Math.min(2, Math.max(1, 0.9 / view.s)); }
-/** Nominelle Höhe einer einzeiligen Beschriftung ab `y`; darunter steht die Hinweiszeile im HUD. */
+/** Nominal height of a one-line label from `y`; the HUD hint line sits below it. */
 export const LABEL_LINE_H = 17;
 const LABEL_FONT = (size: number): string => `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
 interface LabelFit { size: number; lines: readonly string[]; widths: readonly number[]; h: number }
@@ -25,9 +25,9 @@ const DEFAULT_LABEL: LabelMetrics = { start: LABEL_LINE_H, min: 12, wrapStart: 1
 const FIT_CACHE_MAX = 64;
 const fitCache = new Map<string, LabelFit>();
 let fitHooks = false;
-/** Verwirft alle gemerkten Einpassungen (Schrift nachgeladen, Sprache gewechselt). */
+/** Drops all cached fits (font loaded late, language changed). */
 export function clearLabelFits(): void { fitCache.clear(); }
-// Die Breite hängt von der geladenen Schrift ab (`Luckiest Guy` kann nach den ersten Frames eintreffen) und der Text von der Sprache.
+// The width depends on the loaded font (`Luckiest Guy` can arrive after the first frames), and the text on the language.
 function hookLabelFits(): void {
   if (fitHooks) return;
   fitHooks = true;
@@ -35,8 +35,8 @@ function hookLabelFits(): void {
   if (typeof document !== 'undefined' && document.fonts) document.fonts.addEventListener('loadingdone', clearLabelFits);
 }
 
-/** Zeichnet den Namen eingepasst und liefert die belegte Höhe ab `y` (einzeilig `LABEL_LINE_H`, zweizeilig bis zum Fuß der zweiten Zeile).
- *  Die Einpassung wird je Text, Breite und Maße gemerkt; `measureText` läuft nur beim ersten Mal. */
+/** Draws the name fitted and returns the used height from `y` (one line `LABEL_LINE_H`, two lines down to the foot of the second line).
+ *  The fit is cached per text, width and sizes; `measureText` runs only the first time. */
 export function drawFittedLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, m: LabelMetrics = DEFAULT_LABEL, mark?: LabelMark): number {
   const col = ctx.fillStyle;
   const put = (t: string, px: number, py: number) => inkText(ctx, t, px, py, col);
@@ -81,7 +81,7 @@ function measureLabel(ctx: CanvasRenderingContext2D, text: string, maxW: number,
   let size = m.start;
   while (size > m.min && first(text, size) > maxW) size -= 0.5;
   if (first(text, size) <= maxW) return { size, lines: [text], widths: [fit(text, size)], h: m.lineH };
-  // zu lang: an der mittigsten Lücke umbrechen (ohne Lücke: hart teilen)
+  // too long: wrap at the most central space (no space: hard split)
   const words = text.split(' ');
   let l1 = text, l2 = '';
   if (words.length > 1) {

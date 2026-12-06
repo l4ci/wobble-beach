@@ -143,7 +143,7 @@ export function holdGuestCloud(kv: KeyValueStore): void {
   if (!r.holdGuest) { r.holdGuest = true; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); }
 }
 
-/** Ids der lebenden (nicht gelöschten) Profildokumente, in Sammlungsreihenfolge. */
+/** Ids of the live (not deleted) profile documents, in collection order. */
 export function liveProfileIds(collection: AccountCollection): string[] {
   return collection.flatMap(d => { const k = parseDocKey(d.key); return k?.kind === 'profile' && d.body !== null ? [k.id] : []; });
 }

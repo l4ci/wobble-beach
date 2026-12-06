@@ -1,8 +1,8 @@
 import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
 import { tList } from '../i18n';
 
-// ---------- Zufällige, nerdige Spielernamen ----------
-// Listen je Sprache im Wörterbuch (gleiche Längen, damit dieselbe Rng-Folge dieselben Plätze zieht). Erst beim Ziehen lesen.
+// ---------- Random, nerdy player names ----------
+// Lists per language in the dictionary (equal lengths so the same Rng sequence draws the same slots). Read them only when drawing.
 export function randomName(rand: () => number): string {
   const pick = (a: readonly string[]) => a[Math.floor(rand() * a.length)];
   const ADJ = tList('name.adj'), NOUN = tList('name.noun'), TITLE = tList('name.title'), FIXED = tList('name.fixed');

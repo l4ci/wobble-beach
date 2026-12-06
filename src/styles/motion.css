@@ -1,4 +1,4 @@
-  /* Bewegung reduzieren: Einflüge springen ans Ziel (Endzustand kommt aus den Keyframes), nichts läuft in Schleife */
+  /* Reduced motion: fly-ins jump to the target (the end state comes from the keyframes), nothing loops */
   @media (prefers-reduced-motion:reduce){
     /* Panels: cross-fade only, no lift or scale (#1116). */
     .cardwrap{animation-name:panel-fade}

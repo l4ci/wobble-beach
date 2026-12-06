@@ -3,14 +3,14 @@ import type { SkinPart } from '../types';
 
 const SHELL = '#f4ead2', SHELL_EDGE = '#9c8660', CORD = '#6b4423', SCALLOP = '#f2a47e', SCALLOP_EDGE = '#a4553a';
 
-/** Puka-Muscheln entlang der Kordel: x, y, Drehung. */
+/** Puka shells along the cord: x, y, rotation. */
 const PUKAS: ReadonlyArray<readonly [number, number, number]> = [
   [-18, 1.3, -0.5], [-13, 3.5, -0.35], [-8, 5, -0.2], [8, 5, 0.2], [13, 3.5, 0.35], [18, 1.3, 0.5],
 ];
 
 /**
- * Muschelkette (#1728): dünne braune Kordel auf flachem Bogen am Hals, aufgefädelte helle Puka-Muscheln und in der Mitte
- * eine größere Jakobsmuschel. Symmetrisch, kein `facing`.
+ * Shell necklace (#1728): thin brown cord in a flat arc at the neck, strung light puka shells and a larger scallop shell
+ * in the middle. Symmetric, no `facing`.
  */
 export const shellnecklace: SkinPart = {
   id: 'shellnecklace',
@@ -18,15 +18,15 @@ export const shellnecklace: SkinPart = {
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // Kordel
+    // Cord
     ctx.strokeStyle = CORD; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 13, 22, -1); ctx.stroke();
-    // Puka-Muscheln
+    // Puka shells
     ctx.fillStyle = SHELL; ctx.strokeStyle = SHELL_EDGE; ctx.lineWidth = 0.9;
     for (const [x, y, r] of PUKAS) {
       ctx.beginPath(); ctx.ellipse(x, y, 2.6, 2, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
-    // Jakobsmuschel in der Mitte: Fächer mit Rippen und kleinem Schloss
+    // Scallop shell in the middle: fan with ribs and a small hinge
     ctx.fillStyle = SCALLOP; ctx.strokeStyle = SCALLOP_EDGE; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(-2, 5.5); ctx.lineTo(2, 5.5); ctx.lineTo(1.5, 7); ctx.lineTo(-1.5, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, 6.5);

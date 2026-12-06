@@ -51,7 +51,7 @@ export interface EffectSinks {
   onTournamentDue(): void;
 }
 
-// Seiteneffekte eines Sim-Ticks, in der Reihenfolge, in der die Simulation sie ausgelöst hat
+// side effects of a sim tick, in the order the simulation raised them
 export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): void {
   const hud = s.hud;
   for (const e of events) {
@@ -92,7 +92,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'nextSet': resetFaces(s.faces); clearZoom(hud); s.onNextSet(); break;
       case 'countdownTick': showZoom(hud, String(e.n), '#ffffff'); s.countdownSound(); break;
       case 'serveStart': resetFaces(s.faces); showZoom(hud, t('hud.serve'), '#ffffff'); s.serveSound(); break;
-      // Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); der Host macht den Rest von newGame()
+      // Bot vs. Bot: the sim restarted the match state (restartMatch); the host does the rest of newGame()
       case 'matchRestarted': resetFaces(s.faces); s.onMatchRestarted(); break;
       case 'tournamentDue': s.onTournamentDue(); break;
     }

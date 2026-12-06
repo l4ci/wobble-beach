@@ -4,9 +4,9 @@ import type { SkinPart } from '../types';
 const FILL = '#f7f7f4', EDGE = '#9aa0a8', WING = '#b9bfc8', WING_EDGE = '#6a6e76', TIP = '#2b2a30', FEET = '#f5c21b', FEET_EDGE = '#a37a06';
 
 /**
- * Möwenkostüm (#1733): weißer Körper mit angelegten grauen Flügeln und schwarzen Flügelspitzen, hinten der ganze Flügel,
- * vorne sein Rand (`facing`, +x = vorne), unten zwei gelbe Füße. Der Halsrand bleibt unter dem Gesicht; das Muster folgt
- * der Blickrichtung, damit beide Seiten Spiegelbilder sind.
+ * Seagull costume (#1733): white body with folded grey wings and black wing tips, the whole wing at the back,
+ * its edge at the front (`facing`, +x = front), two yellow feet below. The neck edge stays below the face; the pattern follows
+ * the facing so both sides are mirror images.
  */
 export const seagullbody: SkinPart = {
   id: 'seagullbody', anchor: 'body', swatch: FILL, clipToBody: true,
@@ -14,7 +14,7 @@ export const seagullbody: SkinPart = {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.fillStyle = FILL; ctx.fillRect(-42, -2, 84, 46);
-    // Hinterer Flügel: grau, nach hinten unten spitz, mit schwarzer Spitze und weißen Tupfen
+    // Rear wing: grey, pointed back and down, with a black tip and white dots
     ctx.fillStyle = WING; ctx.strokeStyle = WING_EDGE; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(-6, 4);
     ctx.quadraticCurveTo(-30, 2, -38, 30);
@@ -26,16 +26,16 @@ export const seagullbody: SkinPart = {
     ctx.quadraticCurveTo(-30, 28.5, -24, 25); ctx.closePath(); ctx.fill();
     ctx.fillStyle = FILL;
     ctx.beginPath(); ctx.arc(-32, 26, 1.3, 0, Math.PI * 2); ctx.fill();
-    // Vorderer Flügel: schmaler Rand an der Seite
+    // Front wing: narrow edge at the side
     ctx.fillStyle = WING; ctx.strokeStyle = WING_EDGE;
     ctx.beginPath(); ctx.moveTo(24, 5); ctx.quadraticCurveTo(36, 16, 34, 31); ctx.quadraticCurveTo(26, 22, 21, 8); ctx.closePath();
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = TIP;
     ctx.beginPath(); ctx.moveTo(35.2, 24); ctx.quadraticCurveTo(35, 28, 34, 31); ctx.quadraticCurveTo(31, 28, 29.5, 24.5); ctx.closePath(); ctx.fill();
-    // Füße
+    // Feet
     ctx.fillStyle = FEET; ctx.strokeStyle = FEET_EDGE; ctx.lineWidth = 1.2;
     for (const x of [-8, 14]) { ctx.beginPath(); ctx.ellipse(x, 39.5, 8, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-    // Halsrand
+    // Neck edge
     ctx.strokeStyle = EDGE; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 6, 22, -1); ctx.stroke();
     ctx.restore();

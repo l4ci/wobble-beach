@@ -5,9 +5,9 @@ import { DEFAULT_BINDINGS } from '../config/bindings';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
-  /** Einmal pro Frame/Tick: Verbindungen nachführen und die Eingaben der Pad-Seiten setzen. */
+  /** Once per frame/tick: update connections and set the inputs of the pad sides. */
   poll(): void;
-  /** Wird Seite `side` gerade von einem Gamepad gesteuert? */
+  /** Is side `side` currently steered by a gamepad? */
   has(side: number): boolean;
   /**
    * Rebinding (#838): waits until every button of every live standard pad is up, then reports the first fresh press
@@ -19,8 +19,8 @@ export interface PadAdapter {
   state(): { connected: boolean; standard: boolean };
 }
 
-const DEAD = 0.15;              // Totzone der linken Achse (wie beim Touch-Stick)
-const FULL = 0.7;               // ab hier volle Auslenkung
+const DEAD = 0.15;              // dead zone of the left axis (as on the touch stick)
+const FULL = 0.7;               // full deflection from here on
 const BTN_BACK = 1;
 const BTN_LEFT = 14, BTN_RIGHT = 15, BTN_UP = 12, BTN_DOWN = 13;   // D-Pad
 /** Menu navigation stays fixed; play reads the rebindable table (standard pads) or the defaults (other pads). */
@@ -43,8 +43,8 @@ export function createGamepad(
 ): PadAdapter {
   const { host } = core;
   const inputs = sourceInputs(core, 'gamepad');
-  let order: number[] = [];                               // Pad-Indizes, älteste Verbindung zuerst
-  let owner: [number | null, number | null] = [null, null];   // Pad-Index je Seite
+  let order: number[] = [];                               // pad indices, oldest connection first
+  let owner: [number | null, number | null] = [null, null];   // pad index per side
   let active = false;
   const menuHeld = new Map<number, MenuHeld>();
   /** Sides whose menu this pad holds open. */

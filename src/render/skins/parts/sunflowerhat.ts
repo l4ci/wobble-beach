@@ -5,9 +5,9 @@ const PETAL = '#ffcb1f', PETAL_EDGE = '#b8860b', DISC = '#6b3f1d', DISC_EDGE = '
 const LEAF = '#5cb85c', LEAF_EDGE = '#2f7a34';
 
 /**
- * Sonnenblumenhut zu Mittsommer: eine grüne Blattkappe liegt auf dem Kopf (Unterkante folgt der Kopfrundung), darauf
- * eine große Sonnenblume in Dreiviertelansicht, deren Blüte zur Blickrichtung zeigt (+x auf Seite 0, −x auf Seite 1
- * über `PartFrame.facing`). Die Augen bleiben frei.
+ * Midsummer sunflower hat: a green leaf cap sits on the head (lower edge follows the head curve), topped by
+ * a large sunflower in three-quarter view whose bloom faces the facing direction (+x on side 0, −x on side 1
+ * via `PartFrame.facing`). The eyes stay clear.
  */
 export const sunflowerhat: SkinPart = {
   id: 'sunflowerhat',
@@ -15,12 +15,12 @@ export const sunflowerhat: SkinPart = {
   draw(ctx, f) {
     const petal = f.tint?.fill ?? PETAL, petalEdge = f.tint?.edge ?? PETAL_EDGE;
     beginHat(ctx, f, true, 1.6);
-    // Stiel
+    // Stem
     ctx.strokeStyle = LEAF_EDGE; ctx.lineWidth = 4.2;
     ctx.beginPath(); ctx.moveTo(-1, 0); ctx.quadraticCurveTo(0, -8, 2, -14); ctx.stroke();
     ctx.strokeStyle = LEAF; ctx.lineWidth = 2.4;
     ctx.beginPath(); ctx.moveTo(-1, 0); ctx.quadraticCurveTo(0, -8, 2, -14); ctx.stroke();
-    // Blüte: zur Blickrichtung gedreht (Ellipse), Blütenblätter rundum, dann die Scheibe
+    // Bloom: turned to the facing (ellipse), petals all round, then the disc
     ctx.save(); ctx.translate(3, -22); ctx.rotate(0.12); ctx.scale(0.72, 1);
     ctx.lineWidth = 1.2 / 0.72;
     for (const [n, r, off] of [[12, 17, 0], [12, 15, Math.PI / 12]] as const) {
@@ -38,7 +38,7 @@ export const sunflowerhat: SkinPart = {
       ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
-    // Blattkappe auf dem Kopf: zwei Blätter, die an den Seiten anliegen
+    // Leaf cap on the head: two leaves resting at the sides
     ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(-20, 11); ctx.quadraticCurveTo(-20, -2, -4, -2); ctx.quadraticCurveTo(10, -3, 21, 9);
     ctx.quadraticCurveTo(0, 14, -20, 11); ctx.closePath();

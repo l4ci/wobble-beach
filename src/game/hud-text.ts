@@ -14,7 +14,7 @@ export function pointReasonText(why: PointWhy, loser: number, mode: GameMode, na
       return mode === 'bot' && loser === 0 ? t('hud.point.touches.you') : t('hud.point.touches.named', { name: nameOf(loser) });
     }
     default: {
-      // Erschöpfend: ein neuer PointWhy-Code ist hier ein Typfehler, kein falscher Text.
+      // Exhaustive: a new PointWhy code is a type error here, not wrong text.
       const _exhaustive: never = why;
       return _exhaustive;
     }

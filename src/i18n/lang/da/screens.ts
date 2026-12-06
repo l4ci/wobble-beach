@@ -16,6 +16,8 @@ export const daScreens = {
   "screens.fullscreen.failed": "Kunne ikke ændre fuld skærm. Prøv igen i Indstillinger.",
   'screens.replayViewer.failed': "Replayet kunne ikke åbnes.",
   'screens.replayViewer.title': "Replay",
+  'screens.replayViewer.showControls': 'Vis betjening',
+  'screens.replayViewer.hideControls': 'Skjul betjening',
   'screens.replayViewer.play': "Afspil",
   'screens.replayViewer.pause': "Pause",
   'screens.replayViewer.backward': "−5 s",

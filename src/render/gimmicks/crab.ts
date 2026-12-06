@@ -15,14 +15,14 @@ export function drawCrab(ctx: CanvasRenderingContext2D, g: GimmickOf<'partyCrab'
   ctx.save(); ctx.translate(g.x, g.y);
   ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(0, 6, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = color.legs; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {           // Beine (seitlich trippelnd)
+  for (let i = 0; i < 4; i++) {           // legs (scuttling sideways)
     const ph = moving ? Math.sin(g.t * 0.6 + i * 1.5) * 3 : 0, lx = -9 + i * 6;
     ctx.beginPath(); ctx.moveTo(lx, 2); ctx.lineTo(lx - 6, 8 + ph); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(lx, 2); ctx.lineTo(lx + 6, 8 - ph); ctx.stroke();
   }
   ctx.fillStyle = color.body; ctx.beginPath(); ctx.ellipse(0, 0, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
-  const pinch = g.scare! > 0 ? -0.9 + Math.sin(g.t * 0.6) * 0.3 : Math.sin(g.t * 0.15) * 0.3;   // erschreckt: Scheren hoch
-  for (const sd of [-1, 1]) {             // Scheren
+  const pinch = g.scare! > 0 ? -0.9 + Math.sin(g.t * 0.6) * 0.3 : Math.sin(g.t * 0.15) * 0.3;   // scared: claws up
+  for (const sd of [-1, 1]) {             // claws
     ctx.save(); ctx.translate(sd * 16, g.scare! > 0 ? -10 : -4); ctx.rotate(sd * (-0.6 + pinch));
     ctx.fillStyle = color.body; ctx.beginPath(); ctx.ellipse(0, 0, 6, 4.5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = color.tips; ctx.beginPath(); ctx.moveTo(sd * 3, -1); ctx.lineTo(sd * 7, -3); ctx.lineTo(sd * 5, 0); ctx.closePath(); ctx.fill();

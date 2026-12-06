@@ -4,8 +4,8 @@ import type { SkinPart } from '../types';
 const FILL = '#fbf8f0', EDGE = '#9a8f78', FEATHER = '#d6ccb6', WATTLE = '#e0302c', WATTLE_EDGE = '#7a1412';
 
 /**
- * Hühnerkostüm: weißer Federanzug mit geschuppten Federreihen und einem angelegten Flügel an der Seite; ein roter
- * Kehllappen in Kammrot sitzt vorne am Halsrand (`facing`, +x = vorne). Der Halsrand bleibt unter dem Gesicht.
+ * Chicken costume: white feather suit with scaled rows of feathers and a folded wing at the side; a red wattle in
+ * comb red sits at the front of the neckline (`facing`, +x = front). The neckline stays below the face.
  */
 export const chickenbody: SkinPart = {
   id: 'chickenbody', anchor: 'body', swatch: FILL, clipToBody: true,
@@ -14,12 +14,12 @@ export const chickenbody: SkinPart = {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.fillStyle = fill; ctx.fillRect(-42, -2, 84, 46);
-    // Geschuppte Federreihen, versetzt
+    // scaled rows of feathers, staggered
     ctx.strokeStyle = FEATHER; ctx.lineWidth = 1.2;
     for (const [y, off] of [[12, 0], [22, 5], [32, 0], [42, 5]] as const) {
       for (let x = -42 + off; x + 10 <= 42; x += 10) { ctx.beginPath(); ctx.arc(x + 5, y - 4, 5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
     }
-    // Angelegter Flügel: Wurzel vorne an der Schulter, Federspitzen nach hinten unten
+    // folded wing: root at the front of the shoulder, feather tips pointing back and down
     ctx.beginPath(); ctx.moveTo(6, 10);
     ctx.bezierCurveTo(-6, 6, -22, 14, -28, 30);
     ctx.lineTo(-22, 28); ctx.lineTo(-20, 34); ctx.lineTo(-13, 30); ctx.lineTo(-10, 35);
@@ -29,10 +29,10 @@ export const chickenbody: SkinPart = {
     for (const [x0, y0, x1, y1] of [[2, 16, -18, 26], [3, 23, -10, 30]] as const) {
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2, y0 + 1, x1, y1); ctx.stroke();
     }
-    // Halsrand
+    // neckline
     ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 6, 22, -1); ctx.stroke();
-    // Kehllappen vorne am Halsrand
+    // wattle at the front of the neckline
     ctx.beginPath(); ctx.moveTo(13, 2.5);
     ctx.bezierCurveTo(18, 4, 18, 11, 15, 12); ctx.bezierCurveTo(12, 11, 11, 6, 13, 2.5); ctx.closePath();
     ctx.fillStyle = WATTLE; ctx.strokeStyle = WATTLE_EDGE; ctx.lineWidth = 1.2; ctx.fill(); ctx.stroke();
