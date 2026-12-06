@@ -13,7 +13,7 @@ export interface ConfirmOptions {
   onCancel?: () => void;
 }
 
-// Gefährliche Aktionen: Auslöser → „Abbrechen" + „Wirklich …" (erst nach dem Countdown aktiv)
+// Dangerous actions: trigger → "Cancel" + "Really …" (active only after the countdown)
 const confirmTimers: Record<string, ReturnType<typeof setInterval>> = {};
 const confirmLabels: Record<string, TextKey> = {};
 const confirmOpts: Record<string, ConfirmOptions> = {};
@@ -54,7 +54,7 @@ export function openConfirm(id: string): void {
   onToggle?.(true);
 }
 
-/** `labelKey`: Text des „Wirklich …“-Knopfs; er wird bei jedem Schritt neu aufgelöst, damit ein Sprachwechsel mitten im Countdown greift. */
+/** `labelKey`: text of the "Really …" button; it is resolved again on every step so a language change mid-countdown takes effect. */
 export function setupConfirm(id: string, labelKey: TextKey, onConfirm: () => void, opts: ConfirmOptions = {}): void {
   wireConfirm(id, labelKey, onConfirm, opts);
   $(id).addEventListener('click', () => openConfirm(id));

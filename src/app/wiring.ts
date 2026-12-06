@@ -19,7 +19,7 @@ import type { OnlineGroup } from './wire/online';
 import type { NavigationGroup } from './navigation/wire';
 import type { AppCore } from './core';
 
-/** Was der Bootstrap vom aufgebauten Spiel braucht. */
+/** What the bootstrap needs from the built game. */
 export interface Wired {
   step(): void;
   draw(alpha?: number): void;
@@ -46,8 +46,8 @@ export interface Wired {
 }
 
 /**
- * Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden.
- * Jeder Bereich gibt seine fertige Gruppe zurück. Nur echte Rückbezüge auf später gebaute Bereiche laufen über benannte Slots.
+ * Assembles screens, input and game-loop callbacks. Construction only; behaviour lives in the modules wired here.
+ * Each area returns its finished group. Only real back references to areas built later go through named slots.
  */
 export function wire(core: AppCore): Wired {
   const menuScreensSlot = late<MenuScreens>('menu screens');

@@ -16,7 +16,7 @@ import { drawPatternInk } from '../patterns/draw';
 import type { PatternSpec } from '../patterns/types';
 import type { Anchor, PartFrame } from './types';
 
-/** Verformungszustände des Blobs (Eingaben von `blobGeometry`): Ruhe, Streckung, Stauchung, Neigung, Schrumpfen, Mischung. */
+/** Blob deformation states (inputs to `blobGeometry`): rest, stretch, squash, tilt, shrink, mix. */
 export const SHEET_STATES = [
   { label: 'ruhe', wob: 0, sway: 0, shrinkT: 0 },
   { label: 'gestaucht', wob: 0.3, sway: 0, shrinkT: 0 },
@@ -36,8 +36,8 @@ type Ctx = CanvasRenderingContext2D;
 export interface TileView { cx: number; cy: number; size: number }
 
 /**
- * Sichtfenster (Weltkoordinaten, quadratisch) einer Kachel: umschließt den Slot-Rahmen des Ankers in allen
- * Verformungszuständen und beiden Blickrichtungen, plus `VIEW_PAD`. So liegt alles, was der Rahmen erlaubt, im Bild.
+ * View window (world coordinates, square) of a tile: encloses the anchor's slot frame in all
+ * deformation states and both facings, plus `VIEW_PAD`, so everything the frame allows is in the image.
  */
 export function tileView(anchor: Anchor, fr: Box = SLOT_FRAMES[anchor]): TileView {
   const palette = PALETTES.Orange;
@@ -97,7 +97,7 @@ function localRaster(ctx: Ctx, item: Item, facing: 1 | -1, kind: FaceKind, mirro
   return ctx.getImageData(0, 0, N, N).data;
 }
 
-/** Gezeichnete Fläche eines Teils in Anker-Koordinaten (alpha > 0), unveränderte Rahmenkonvention. */
+/** Drawn area of a part in anchor coordinates (alpha > 0), same frame convention. */
 export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1, kind: FaceKind = 'neutral'): Box | null {
   const N = 400, C = N / 2, d = localRaster(ctx, item, facing, kind);
   let x0 = N, y0 = N, x1 = -1, y1 = -1;
@@ -120,7 +120,7 @@ export interface SheetResult {
   patternMetrics?: { faceInk: number; mirror: number; visible: number };
 }
 
-/** Alle Items eines Teils (Basis zuerst, dann Varianten). */
+/** All items of a part (base first, then variants). */
 export const itemsOfPart = (partId: string): Item[] => ITEMS.filter((i) => i.part === partId && i.slot !== 'headShape');
 
 /** Compact plan: no repeated base tiles; extra forms and variants use the resting pose. */
@@ -293,7 +293,7 @@ function renderPartStrip(partId: string, items: Item[], report: Pick<SheetResult
   return { canvas, ...report, tiles };
 }
 
-/** Kontaktbogen eines Teils (Verformung × Blickrichtung × Kopfform, danach alle Varianten) samt Passform-Prüfung. */
+/** Contact sheet of a part (deformation × facing × head shape, then all variants) with fit check. */
 export function renderSheet(partId: string, doc: Document = document): SheetResult {
   const color = colorOfItem(partId);
   if (color) return renderColorSheet(partId, color, doc);

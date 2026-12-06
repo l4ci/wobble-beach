@@ -16,7 +16,7 @@ function heart(ctx: CanvasRenderingContext2D, cx: number, frame: string): void {
   ctx.strokeStyle = GLINT; ctx.lineWidth = 1.2; ctx.stroke();
 }
 
-/** Herzbrille am Augenlinien-Anker; zwei helle Herzgläser mit Rahmen in Variantenfarbe, Steg, Bügel nach hinten über `facing`. */
+/** Heart glasses at the eye-line anchor; two light heart lenses with a frame in the variant colour, bridge, temples to the back via `facing`. */
 export const heartglasses: SkinPart = {
   id: 'heartglasses',
   anchor: 'eye-line', swatch: FRAME,

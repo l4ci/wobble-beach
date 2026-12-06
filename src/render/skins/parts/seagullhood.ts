@@ -4,25 +4,25 @@ import { beginHat, fillStroke } from './hat';
 const FILL = '#f7f7f4', EDGE = '#6a6e76', BEAK = '#f5c21b', BEAK_EDGE = '#a37a06', SPOT = '#e0412f', EYE = '#1f1d22', SHINE = '#ffffff';
 
 /**
- * Möwenkapuze in Dreiviertelansicht (#1733): weiße Kapuze eng auf Scheitel und Kopfseiten, hinten tiefer; vorne über der Stirn ragt der gelbe Schnabel mit rotem Fleck wie ein Schirm nach vorne, darüber das
- * schwarze Möwenauge (+x auf Seite 0, −x auf Seite 1 über `PartFrame.facing`). Das Gesicht bleibt frei.
+ * Seagull hood in three-quarter view (#1733): white hood tight on the crown and head sides, lower at the back; above the forehead the yellow beak with a red spot sticks forward like a visor, with the
+ * black seagull eye above it (+x on side 0, −x on side 1 via `PartFrame.facing`). The face stays clear.
  */
 export const seagullhood: SkinPart = {
   id: 'seagullhood',
   anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     beginHat(ctx, f, true, 1.8);
-    // Kapuze: Kuppel eng am Kopf, hinten tief, vorne die Gesichtsöffnung über der Stirn
+    // Hood: dome tight on the head, low at the back, face opening above the forehead at the front
     ctx.beginPath(); ctx.moveTo(-24, 18);
     ctx.bezierCurveTo(-28, -2, -12, -9, 3, -9);
     ctx.bezierCurveTo(18, -9, 27, 0, 26, 12);
     ctx.quadraticCurveTo(10, 7, -6, 12);
     ctx.quadraticCurveTo(-14, 18, -24, 18); ctx.closePath();
     fillStroke(ctx, FILL, EDGE);
-    // Saum der Gesichtsöffnung
+    // Hem of the face opening
     ctx.strokeStyle = EDGE; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(24.5, 8.5); ctx.quadraticCurveTo(10, 4, -4, 9); ctx.stroke();
-    // Schnabel: kräftiger Oberschnabel mit Hakenspitze, kürzerer Unterschnabel mit rotem Fleck
+    // Beak: strong upper beak with a hooked tip, shorter lower beak with a red spot
     ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(16, -5);
     ctx.quadraticCurveTo(30, -6, 40, 1);
@@ -36,7 +36,7 @@ export const seagullhood: SkinPart = {
     fillStroke(ctx, BEAK, BEAK_EDGE);
     ctx.fillStyle = SPOT;
     ctx.beginPath(); ctx.ellipse(30, 6.4, 2.4, 1.6, 0, 0, Math.PI * 2); ctx.fill();
-    // Möwenauge über dem Schnabelansatz, mit weißem Ring
+    // Seagull eye above the beak base, with a white ring
     ctx.beginPath(); ctx.arc(11, -4, 4, 0, Math.PI * 2);
     fillStroke(ctx, SHINE, EDGE);
     ctx.fillStyle = EYE;

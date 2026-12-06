@@ -15,11 +15,11 @@ export function updateBall(m: MatchState, cfg: MatchConfig, out: SimEvent[]): vo
   ball.ang += ball.vx * 0.03;
   m.trail.push({ x: ball.x, y: ball.y }); if (m.trail.length > 10) m.trail.shift();
 
-  // Wände & Decke
+  // walls & ceiling
   if (ball.x < BALL_R) { ball.x = BALL_R; ball.vx = -ball.vx * wallK; out.push({ kind: 'wall' }); }
   if (ball.x > W - BALL_R) { ball.x = W - BALL_R; ball.vx = -ball.vx * wallK; out.push({ kind: 'wall' }); }
 
-  // Netz (Pfosten als Rechteck + runde Kappe)
+  // net (post as a rectangle + round cap)
   const hw = NET_W / 2;
   const dxTop = ball.x - NET_X, dyTop = ball.y - NET_TOP;
   const dTop = hypot(dxTop, dyTop);
@@ -35,7 +35,7 @@ export function updateBall(m: MatchState, cfg: MatchConfig, out: SimEvent[]): vo
     out.push({ kind: 'net' });
   }
 
-  // Boden
+  // ground
   if (ball.y > GROUND - BALL_R) {
     ball.y = GROUND - BALL_R;
     const side = ball.x < NET_X ? 0 : 1;

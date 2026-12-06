@@ -36,27 +36,27 @@ import type { ReplayViewerUi } from './contracts/replay';
 import type { EconomyPorts } from './contracts/economy';
 
 /**
- * Sicht der UI auf den geteilten Spielzustand. Wiring reicht das echte `Session`-Objekt (game/state.ts) durch:
- * Felder sind live und werden direkt gelesen und geschrieben, Arrays und Objekte (`devs`, `playerNames`,
- * `coopProf`, `custom`, `fx`, `tour`) werden an Ort und Stelle mutiert. Ein neues Settings-Feld ist ohne Änderung
- * hier und im Wiring sichtbar, sobald es im Pick unten steht.
- * Invariante (geprüft in tests/unit/ui/session-view.test.ts): `Session` ist dem Typ zuweisbar. Abgeleitete Werte
- * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
+ * The UI's view of the shared game state. Wiring passes the real `Session` object (game/state.ts) through:
+ * fields are live and are read and written directly; arrays and objects (`devs`, `playerNames`,
+ * `coopProf`, `custom`, `fx`, `tour`) are mutated in place. A new settings field is visible here and in the wiring
+ * without change once it is in the Pick below.
+ * Invariant (checked in tests/unit/ui/session-view.test.ts): `Session` is assignable to the type. Derived values
+ * (target points from `turbo`: config/rules `targetScore`) are never stored alongside, but computed when needed.
  */
 export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice'
   | 'inputPreferences' | 'bindings' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'showOwnedInShop' | 'lang' | 'newsRead' | 'playCounts' | 'lastPlayedMode'> {
   profile: Profile | null;
   profiles: Profile[];
-  /** Statistik je Profil-ID (live). */
+  /** Stats per profile id (live). */
   stats: Record<string, ProfileStats>;
   tour: Tournament;
-  /** Phase vor der Pause (null, wenn nie pausiert). */
+  /** Phase before the pause (null if never paused). */
   readonly pausedFrom: string | null;
-  /** Award des letzten Spiels je Seite (neues Tupel pro Spiel). */
+  /** Award of the last game per side (new tuple per game). */
   readonly lastAwards: readonly [GameAwardView | null, GameAwardView | null];
 }
 
-/** Lesende Ableitungen, die nicht im `Session`-Objekt liegen (Match-Phase, Menümodus, Blobfarben, Profilsuche). */
+/** Read-only derivations that are not in the `Session` object (match phase, menu mode, blob colours, profile lookup). */
 export interface SessionQuery {
   /** Local calendar for acquiring cosmetics; independent of match scenery. */
   itemSeasons?(): readonly import('../data/seasons').SeasonId[];
@@ -68,9 +68,9 @@ export interface SessionQuery {
   inputSelection(id?: string | null): InputSelection;
   readonly phase: string;
   readonly menuMode: 'start' | 'pause';
-  /** Was der Puristen-Modus sichtbar lässt (live, aus `profile/features`). */
+  /** What purist mode leaves visible (live, from `profile/features`). */
   readonly features: VisibleFeatures;
-  /** Neigung verweigert (live): Anzeigen zeigen das effektive Gerät. */
+  /** Tilt denied (live): displays show the effective device. */
   readonly tiltDenied: boolean;
   /** Sensor available and permission granted; live so Settings never offers an unusable action. */
   readonly tiltReady: boolean;
@@ -109,9 +109,9 @@ export type ProfileFrom = 'step1' | 'step2' | 'tour';
 /** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
 export type LeaderboardFrom = 'profile' | 'play' | 'direct';
 
-/** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
+/** Commands the screens trigger that still live in app.js (game flow, profile and settings views); profile operations: `ProfileActions`. */
 export interface UiActions {
-  /** Fragt die Neigungs-Berechtigung an (iOS); nur aus einem Klick-Handler aufrufen. */
+  /** Requests the tilt permission (iOS); call only from a click handler. */
   requestTilt(): Promise<boolean>;
   /** Sets the current holding angle as neutral, without changing permission or sensitivity. */
   recalibrateTilt(): void;
@@ -122,9 +122,9 @@ export interface UiActions {
   applyCoopProfiles(): void;
   applyModeDefaults(): void;
   showProfile(from: ProfileFrom): void;
-  /** Quests als Kartenansicht; Schließen kehrt zu `from` zurück und fokussiert `opener`. */
+  /** Quests as a card view; Close returns to `from` and focuses `opener`. */
   showQuests(from: 'menu' | 'pause', opener: HTMLElement): void;
-  /** Statistik/Erfolge als eigene Ansicht; `from` entscheidet, wohin „Schließen“ führt. */
+  /** Stats/achievements as their own view; `from` decides where "Close" leads. */
   showStats(from: 'menu' | 'pause', tab: 'stats' | 'ach'): void;
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
@@ -135,18 +135,18 @@ export interface UiActions {
   openLeaderboard(from: LeaderboardFrom): void;
   openReplays(): void;
   openShop(): void;
-  /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
+  /** Opens the inventory; in purist mode back to the main menu. */
   openInventory(): void;
-  /** Inventar: Kamera auf die Menü-Figur fahren (`true`) bzw. zurück (`false`). */
+  /** Inventory: move the camera onto the menu figure (`true`) or back (`false`). */
   focusMenuFigure(on: boolean, focus?: 'head' | 'body'): void;
-  /** Puristen-Modus umschalten: speichert und zeichnet Skins, Profil-Button und Hauptmenü sofort neu. */
+  /** Toggles purist mode: saves and redraws skins, profile button and main menu at once. */
   setPurist(v: boolean): void;
-  /** Sprache wechseln: speichert die Wahl, wirkt sofort auf alle Screens, Canvas-Texte und den Seitenkopf. Liefert true, wenn sich die Sprache wirklich geändert hat. */
+  /** Changes the language: saves the choice, applies at once to all screens, canvas texts and the page head. Returns true if the language really changed. */
   setLanguage(lang: Lang): Promise<boolean>;
-  /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
+  /** Buys an item for the active profile (deducts gold, saves profile and stats, toasts). */
   buyItem(id: string): boolean | Promise<boolean>;
   resumeGame(): void;
-  /** "ANPFIFF!" / "WEITER": resume when paused, else start a new game. */
+  /** "KICK OFF!" / "RESUME": resume when paused, else start a new game. */
   startMatch(): void;
   /** Back to the main menu and reset the running match. */
   toMainMenu(): void;
@@ -155,20 +155,20 @@ export interface UiActions {
   /** Bumps a hidden-achievement counter on the active profile. */
   secret(key: string): void;
   newGame(): void;
-  /** Spielende: neue Runde mit gleichem Setup (Turnier: zurück zum Spielplan). */
+  /** Game over: new round with the same setup (tournament: back to the bracket). */
   newRound(): void;
-  /** Spielende: Hauptmenü. */
+  /** Game over: main menu. */
   exitToMenu(): void;
   /** Tournament overlay aborted: back to the start menu. */
   leaveTournament(): void;
   online: OnlineActions;
 }
 
-/** Profil-Operationen (bereitgestellt von app/profile-service.ts): ändern, anlegen, wechseln, ausrüsten; speichern und wenden die Folgen an. */
+/** Profile operations (provided by app/profile-service.ts): change, create, switch, equip; they save and apply the follow-ups. */
 export interface ProfileActions {
   /** Wardrobe Random tile (#577): equips Random for the ball or colour; while worn it rerolls the pick. */
   equipRandom(kind: 'ball' | 'color'): void;
-  /** Profilfeld des aktiven Profils ändern: speichert und wendet die Folgen an. */
+  /** Changes a field of the active profile: saves and applies the follow-ups. */
   setName(name: string): void;
   setColor(color: Profile['color']): void;
   setCountry(country: string): void;
@@ -181,17 +181,17 @@ export interface ProfileActions {
   deleteActive(): Profile;
   /** Onboarding finished: creates and activates the profile (the screen switches the view). */
   createFromDraft(draft: OnboardDraft): Profile;
-  /** Profil-Button (Farbe, Name, Flagge, Level-Badge) neu zeichnen; ohne Level im Puristen-Modus. */
+  /** Redraws the profile button (colour, name, flag, level badge); without level in purist mode. */
   refreshButton(): void;
   /** Achievements (#1406): pays every open tier of achievement `id` to the active profile, saves its stats and toasts; returns the gold paid (0: nothing open). */
   claimAchievement(id: string, rewardTier?: number): number | Promise<number>;
-  /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
+  /** Inventory: equip an owned item; the menu figure changes at once, the profile is saved. */
   equip(id: string): void;
-  /** Inventar: Item probeweise an der Menüfigur zeigen (nur Session, nie gespeichert, kein Besitz nötig). */
+  /** Inventory: show an item on trial on the menu figure (session only, never saved, no ownership needed). */
   preview(id: string): void;
-  /** Inventar: Vorschau verwerfen, die Figur trägt wieder den gespeicherten Skin. */
+  /** Inventory: discard the preview; the figure wears the saved skin again. */
   clearPreview(): void;
-  /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
+  /** Inventory: clear a slot (head shape falls back to the default). */
   unequip(slot: ItemSlot): void;
 }
 
@@ -289,10 +289,10 @@ export interface UiContext {
   screens: ScreenRegistry;
   hasFine: boolean;
   hasCoarse: boolean;
-  /** Touch-Gerät mit Orientierungssensor-API: „Neigung“ ist als Gerät wählbar (#132) */
+  /** Touch device with an orientation sensor API: "tilt" is selectable as a device (#132) */
   hasTilt: boolean;
   hasGamepadApi: boolean;
   bindingPad: BindingPadPort;
-  /** Live gelesene Geräte-Fakten (kein Cache): jede Auswertung sieht Tastatur, Rotation und Gamepad von jetzt. */
+  /** Device facts read live (no cache): every evaluation sees the current keyboard, rotation and gamepad. */
   deviceEnv(): TwoPlayerEnv;
 }

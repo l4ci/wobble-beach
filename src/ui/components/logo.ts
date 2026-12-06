@@ -1,13 +1,13 @@
 /**
- * Menü-Logo „Wobble Beach“ im Brawl-Stil: schwere Kontur, Verlaufsfüllung, leicht wackelnde Buchstaben.
- * Das O in WOBBLE ist ein Volleyball, der hüpft, sich langsam dreht und per Klick Drall bekommt.
- * Wackeln, Hüpfen und Dauerdrehen sind CSS (main-menu.css); nur der Klick-Drall läuft über rAF.
+ * Menu logo "Wobble Beach" in brawl style: heavy outline, gradient fill, slightly wobbling letters.
+ * The O in WOBBLE is a volleyball that bounces, turns slowly and gets spin on click.
+ * Wobble, bounce and steady rotation are CSS (main-menu.css); only the click spin runs via rAF.
  */
 
-/** Feste Verdrehung je Buchstabe (Grad), aus dem Entwurf übernommen: ((i*37)%11-5)*0.7. */
+/** Fixed twist per letter (degrees), taken from the draft: ((i*37)%11-5)*0.7. */
 export const letterTilt = (i: number): number => Math.round(((i * 37) % 11 - 5) * 0.7 * 10) / 10;
 
-/** Ballfelder und Nähte (ViewBox 100×100, Clip-Pfad #wb-logo-clip). Auch Quelle für Favicon und App-Icon (scripts/gen-seo-assets.mjs). */
+/** Ball panels and seams (viewBox 100×100, clip path #wb-logo-clip). Also the source for favicon and app icon (scripts/gen-seo-assets.mjs). */
 export const BALL_PANELS = `<circle cx="50" cy="50" r="44" fill="#fff"/>
   <g clip-path="url(#wb-logo-clip)">
    <path d="M50 6 Q36 46 2 62 L0 0Z" fill="#ffd21f"/>
@@ -18,14 +18,14 @@ export const BALL_PANELS = `<circle cx="50" cy="50" r="44" fill="#fff"/>
    </g>
   </g>`;
 
-/** Glanz und Außenkontur; liegen über den Feldern und drehen nicht mit. */
+/** Gloss and outer outline; they lie over the panels and do not rotate. */
 export const BALL_TOP = `<circle cx="50" cy="50" r="44" fill="url(#wb-logo-shine)"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1d2340" stroke-width="7"/>`;
 
-/** Clip-Pfad und Glanzverlauf, die BALL_PANELS und BALL_TOP referenzieren. */
+/** Clip path and gloss gradient that BALL_PANELS and BALL_TOP reference. */
 export const BALL_DEFS = `<clipPath id="wb-logo-clip"><circle cx="50" cy="50" r="44"/></clipPath>
   <radialGradient id="wb-logo-shine" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
 
-/** Ball-Markup; `id` und `defs` machen Element- und Clip-/Verlaufs-IDs eindeutig, wenn der Ball ein zweites Mal im DOM steht (404-Ansicht). */
+/** Ball markup; `id` and `defs` make element and clip/gradient ids unique when the ball is in the DOM a second time (404 view). */
 export function ballHtml(id = 'm-logo-ball', defs = 'wb-logo'): string {
   const html = `<span class="logo-ball" id="${id}" aria-hidden="true"><span class="spin"><svg class="core" viewBox="0 0 100 100" focusable="false">
   <defs>${BALL_DEFS}</defs>
@@ -35,7 +35,7 @@ export function ballHtml(id = 'm-logo-ball', defs = 'wb-logo'): string {
 }
 const BALL = ballHtml();
 
-/** Ein Logo-Wort; ● steht für den Ball. Klassen w1 (gelb) / w2 (weiß). */
+/** One logo word; ● stands for the ball. Classes w1 (yellow) / w2 (white). */
 export function logoWord(text: string, cls: string, ball = BALL): string {
   const parts = [...text].map((ch, i) => {
     if (ch === '●') return ball;
@@ -44,19 +44,19 @@ export function logoWord(text: string, cls: string, ball = BALL): string {
   return `<span class="w ${cls}" aria-hidden="true">${parts.join('')}</span>`;
 }
 
-/** Markup des Logos; der Name steht für Screenreader im aria-label. */
+/** Logo markup; the name is in the aria-label for screen readers. */
 export const LOGO_HTML = `<div class="logo fly" role="img" aria-label="Wobble Beach">${logoWord('W●BBLE', 'w1')}${logoWord('BEACH', 'w2')}</div>`;
 
-/** Zweites Logo im DOM (Onboarding-Start): eigene Ball- und Clip-IDs, damit das Menü-Logo seine behält. */
+/** Second logo in the DOM (onboarding start): its own ball and clip ids so the menu logo keeps its own. */
 export function logoHtml(ballId: string, defs: string): string {
   const ball = ballHtml(ballId, defs);
   return `<div class="logo fly" role="img" aria-label="Wobble Beach">${logoWord('W●BBLE', 'w1', ball)}${logoWord('BEACH', 'w2', ball)}</div>`;
 }
 
-/** Klicks auf den Ball in einem Menübesuch, die den versteckten Erfolg auslösen. */
+/** Clicks on the ball in one menu visit that trigger the hidden achievement. */
 export const LOGO_CLICK_GOAL = 12;
 
-/** Zählt Treffer und meldet das Erreichen von `goal` genau einmal; `reset` beginnt einen neuen Besuch. */
+/** Counts hits and reports reaching `goal` exactly once; `reset` starts a new visit. */
 export function createClickCounter(goal: number, onReach: () => void): { hit(): void; reset(): void } {
   let n = 0;
   return {
@@ -65,7 +65,7 @@ export function createClickCounter(goal: number, onReach: () => void): { hit(): 
   };
 }
 
-/** Drall-Physik des Klick-Gimmicks: jeder Stoß addiert Tempo, Reibung bremst exponentiell. */
+/** Spin physics of the click gimmick: each kick adds speed, friction slows it exponentially. */
 export const SPIN = { kick: 540, max: 5400, friction: 0.9, stop: 5 } as const;
 export function spinStep(vel: number, dt: number): number {
   const v = vel * Math.exp(-dt * SPIN.friction);
@@ -74,9 +74,9 @@ export function spinStep(vel: number, dt: number): number {
 export const kickSpin = (vel: number): number => Math.min(vel + SPIN.kick, SPIN.max);
 
 /**
- * Klick/Tap auf den Ball: mehr Drall pro Klick, kurzer Pop. Die Schleife läuft nur, solange Drall da ist.
- * `onKick` läuft bei jedem Tap (Ton), `onRelease` einmalig beim ersten Loslassen (Touch zählt erst dann als Geste,
- * z. B. zum Entsperren von Audio). Beides wird übergeben, weil scripts/gen-seo-assets.mjs diese Datei ohne Audio-Module in Node lädt.
+ * Click/tap on the ball: more spin per click, a short pop. The loop runs only while there is spin.
+ * `onKick` runs on every tap (sound), `onRelease` once on the first release (touch counts as a gesture only then,
+ * e.g. to unlock audio). Both are passed in because scripts/gen-seo-assets.mjs loads this file in Node without audio modules.
  */
 export function bindLogoSpin(root: HTMLElement, onKick?: () => void, onRelease?: () => void, ballId = 'm-logo-ball'): void {
   const ball = root.querySelector<HTMLElement>(`#${ballId}`);
@@ -91,7 +91,7 @@ export function bindLogoSpin(root: HTMLElement, onKick?: () => void, onRelease?:
     if (vel > 0 || pop > 0) requestAnimationFrame(frame); else running = false;
   };
   ball.addEventListener('pointerdown', e => {
-    e.stopPropagation();   // kein Szenen-Effekt (input/pointer.ts) für den Ball-Klick
+    e.stopPropagation();   // no scene effect (input/pointer.ts) for the ball click
     vel = kickSpin(vel); pop = 1;
     onKick?.();
     if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }

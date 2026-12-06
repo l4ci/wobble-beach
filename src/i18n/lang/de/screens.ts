@@ -1,4 +1,4 @@
-/** Profil-, Shop-, Einstellungs- und Spielende-Screens samt gemeinsamer Bausteine (Eingabe-Chips, Slots, Toasts). */
+/** Profile, shop, settings and game-end screens with shared building blocks (input chips, slots, toasts). */
 export const deScreens = {
   'screens.weekend.title': 'Wochenendbonus',
   'screens.weekend.rewards': '×{factor} XP + Gold',
@@ -27,7 +27,7 @@ export const deScreens = {
   'screens.navigation.stay': 'Bleiben',
   'screens.navigation.leave': 'Verlassen',
 
-  // ----- gemeinsam -----
+  // ----- Shared -----
   'screens.common.back': 'Zurück',
   'screens.common.close': 'Schließen',
   'screens.common.loadFailed': "Diese Ansicht konnte nicht laden",
@@ -78,7 +78,7 @@ export const deScreens = {
   'screens.title.stats': 'Statistik',
   'screens.title.achievements': 'Erfolge',
 
-  // ----- Eingabegeräte, Slots -----
+  // ----- Input devices, slots -----
   'screens.input.conflict.shared': 'Beide Spieler nutzen dieselbe Eingabe. Bitte wählt unterschiedliche Eingaben.',
   'screens.input.conflict.unavailable': 'Diese Eingabe ist hier nicht verfügbar. Bitte ändert die Belegung.',
   'screens.input.conflict.gamepads': 'Für diese Eingabe fehlen verbundene Gamepads. Bitte verbindet weitere oder ändert die Belegung.',
@@ -111,7 +111,7 @@ export const deScreens = {
   'screens.onboard.mailText': 'Wir haben einen Anmeldelink und einen 6-stelligen Code an {email} geschickt. Öffne den Link oder gib hier den Code ein.',
   'screens.onboard.signedIn': 'Angemeldet. Dein Profil wird geladen.',
 
-  // ----- Einstellungen -----
+  // ----- Settings -----
   'screens.settings.tiltSensitivity': 'Neigungssensibilität',
   'screens.settings.tiltRecalibrate': 'Neigung neu ausrichten',
   'screens.settings.tiltCalibrationHelp': 'Dein aktueller Haltewinkel wird zur neutralen Mitte.',
@@ -197,7 +197,7 @@ export const deScreens = {
   'screens.settings.zoomValue': '{n} %',
   'screens.zoom.save': 'Speichern',
 
-  // ----- Profil -----
+  // ----- Profile -----
   'screens.profile.tabStats': 'Statistik',
   'screens.profile.tabAch': 'Erfolge',
   'screens.profile.profiles': 'Profile',
@@ -279,7 +279,7 @@ export const deScreens = {
   'screens.ach.rewardReady': "Belohnung bereit: {gold} Gold",
   'screens.ach.openClaims': "{n} {n|Belohnung|Belohnungen} abzuholen",
 
-  // ----- Shop, Umkleide -----
+  // ----- Shop, wardrobe -----
   'screens.shop.season.newYear': 'Nur zu Neujahr',
   "screens.shop.seasonName.newYear": "Neujahr",
   "screens.shop.seasonName.valentine": "Valentinstag",
@@ -621,7 +621,7 @@ export const deScreens = {
   'screens.credits.devTitle': 'Entwicklung',
   'screens.credits.dev': `Entwickelt von <a href="https://volkerotto.net" target="_blank" rel="noopener">Volker</a> mithilfe von <a href="https://github.com/l4ci/rota" target="_blank" rel="noopener">rota</a> und AI.`,
 
-  // ----- Spielende -----
+  // ----- Game end -----
   'screens.go.plan': 'Zum Spielplan',
   'screens.go.new': 'Neue Runde',
   'screens.go.exit': 'Exit',
@@ -638,6 +638,6 @@ export const deScreens = {
   'screens.go.levelItem': 'Neu: {name}',
   'screens.inv.levelLocked': 'Stufe {n}',
 
-  // ----- Meldungen -----
+  // ----- Messages -----
   'screens.msg.tiltDenied': 'Neigung nicht erlaubt – es gilt Touch',
 } as const;

@@ -9,7 +9,7 @@ export interface OnlineCardAction { readonly shown: boolean; readonly disabled: 
 
 /**
  * What the Online card shows. `signed-out`: Ranked asks for sign-in instead of searching. `accounts-off`: no account
- * service, so neither Ranked nor the leaderboard link. Quick-Match and Freund einladen stay open to guests.
+ * service, so neither Ranked nor the leaderboard link. Quick-Match and Invite a friend stay open to guests.
  * `offline` / `unreachable` (`OnlineView.reach`): the three buttons are disabled, a status line and Retry show.
  * `search-running`: a search is under way, so the three buttons are disabled and no second search starts.
  */
@@ -34,7 +34,7 @@ const SEARCHING: ReadonlySet<string> = new Set(['waiting', 'connecting', 'found'
 export type OnlineCardAccount = Pick<AccountUi, 'ready'> & { readonly view: Pick<AccountUi['view'], 'enabled' | 'session'> };
 
 /**
- * Whether a ranked search can start, the one rule for every Ranked control (this card, Nochmal Ranked on the online end screen).
+ * Whether a ranked search can start, the one rule for every Ranked control (this card, Ranked again on the online end screen).
  * `hidden`: no account service, so no Ranked at all. `wait`: the first account lookup has not answered. `sign-in`: nobody is
  * signed in, so Ranked would end in `failed('signin')`. `blocked`: the browser is offline or the server unreachable. `search`: it can start.
  */
@@ -71,11 +71,11 @@ export interface OnlineCardPorts {
   ranked(): void;
   /** Ranked while signed out: opens sign-in; the ranked search is never reached. */
   signIn(): void;
-  /** Freund einladen: opens the lobby (room and code). */
+  /** Invite a friend: opens the lobby (room and code). */
   friend(): void;
-  /** Bestenliste: opens the leaderboard. */
+  /** Leaderboard: opens the leaderboard. */
   leaderboard(): void;
-  /** Erneut versuchen: forgets the unreachable server and checks the browser again; the card renders after it. */
+  /** Try again: forgets the unreachable server and checks the browser again; the card renders after it. */
   retry(): void;
 }
 
@@ -91,7 +91,7 @@ const HTML = `<button type="button" class="modebtn" id="oc-quick"><span class="m
   </div>`;
 
 /**
- * The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Freund einladen opens the lobby, the link opens the leaderboard.
+ * The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Invite a friend opens the lobby, the link opens the leaderboard.
  * The heading `#oc-title` of the play screen's Online group (#1439) sits above the card and names the group only: a card labelled
  * by the same heading made a screen reader say Online twice on entering the group (#1663).
  */

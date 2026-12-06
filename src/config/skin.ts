@@ -1,4 +1,4 @@
 import type { SkinRef } from './types';
 
-/** Einzige Quelle des Standard-Skins; frisches Objekt je Aufruf, damit niemand ein geteiltes mutiert. */
+/** Single source of the default skin; a fresh object per call so no one mutates a shared one. */
 export const defaultSkinRef = (): SkinRef => ({ id: 'bumps', parts: [] });

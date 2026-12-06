@@ -13,7 +13,7 @@ import type { BuyBar, InventoryFacts, InventoryLabels, InventoryTileInput, Inven
 
 const RANDOM_PART = 'random';
 
-/** Kacheln eines Slots in `ITEMS`-Reihenfolge; die Kategorie „hair“ listet erst die Kopfformen, dann die Frisuren (Kachel-`slot` bleibt der des Items). Besessen = irgendein Item des Teils im Inventar; „an“ = ein Item des Teils getragen. */
+/** Tiles of a slot in `ITEMS` order; the category "hair" lists the head shapes first, then the hairstyles (the tile `slot` stays the item's). Owned = any item of the part in the inventory; "on" = an item of the part is worn. */
 export function tilesFor(slot: CosmeticCategory, p: InventoryTileInput, labels: InventoryLabels): Tile[] {
   /** Seasonal items (#1236) show only once owned: the wardrobe takes no calendar, and an owned one stays after its season. */
   const visible = (item: { id: string; season?: SeasonId }): boolean => item.season === undefined || p.inventory.includes(item.id);
@@ -51,13 +51,13 @@ export function variantBarFor(tile: Tile): Swatch[] | null {
   return tile.swatches.length > 1 ? tile.swatches : null;
 }
 
-/** Was ein Tipp auf Kachel (oder ihren Punkt) bewirkt. */
+/** What a tap on a tile (or its dot) does. */
 export function tapTarget(t: Tile, s?: Swatch): TapTarget {
   if (t.part === RANDOM_PART && (t.slot === 'ball' || t.slot === 'color')) return { kind: 'random', slot: t.slot };
   if (s) return s.owned ? { kind: 'preview', id: s.id } : s.on ? { kind: 'clear' } : { kind: 'locked', id: s.id, price: s.price, ...(s.level !== undefined ? { level: s.level } : {}) };
   if (!t.owned) return t.worn ? { kind: 'clear' } : { kind: 'locked', id: t.id, price: t.price };
   if (t.worn) return t.slot === 'headShape' || t.slot === 'ball' || t.slot === 'color' ? { kind: 'equip', id: t.id } : { kind: 'unequip', slot: t.slot };
-  return { kind: 'preview', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // Basis steht in der Liste vorn, sonst die erste besessene Variante
+  return { kind: 'preview', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // the base is first in the list, else the first owned variant
 }
 
 /**

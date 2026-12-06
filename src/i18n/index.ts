@@ -1,4 +1,4 @@
-// Sprachschicht: browserfrei. Die Erkennung (navigator.languages) und das Anwenden aufs DOM leben in `app/` und `ui/`.
+// Language layer: browser-free. Detection (navigator.languages) and applying to the DOM live in `app/` and `ui/`.
 import type { ListKey, MsgKey, TextKey } from './keys';
 import type { Msg, Params } from './types';
 import { DEFAULT_LANG, FALLBACK_LANG, fallbackValue, type Lang } from './registry';
@@ -22,7 +22,7 @@ const LOADERS = {
 const loaded: Partial<Record<Lang, Table>> = {};
 const pending: Partial<Record<Lang, Promise<void>>> = {};
 
-/** Lädt die Tabelle einer Sprache (einmal). Schlägt der Abruf fehl, kann ein späterer Aufruf es erneut versuchen. */
+/** Loads a language's table (once). If the fetch fails, a later call can try again. */
 export function loadLang(l: Lang): Promise<void> {
   if (loaded[l]) return Promise.resolve();
   return pending[l] ??= LOADERS[l]().then(table => { loaded[l] = table; }, (e: unknown) => { delete pending[l]; throw e; });
@@ -42,7 +42,7 @@ const listeners = new Set<(l: Lang) => void>();
 
 export const getLang = (): Lang => current;
 
-/** Setzt die aktive Sprache; ihre Tabelle muss geladen sein (`loadLang`), sonst zeigt `t()` Schlüssel. */
+/** Sets the active language; its table must be loaded (`loadLang`), else `t()` shows keys. */
 export function setLang(l: Lang): void {
   if (!loaded[l]) throw new Error(`Language table "${l}" is not loaded`);
   if (l === current) return;
@@ -50,7 +50,7 @@ export function setLang(l: Lang): void {
   for (const cb of [...listeners]) cb(l);
 }
 
-/** Meldet jeden Sprachwechsel; gibt die Abmeldung zurück. */
+/** Reports every language change; returns the unsubscribe. */
 export function onLangChange(cb: (l: Lang) => void): () => void {
   listeners.add(cb);
   return () => { listeners.delete(cb); };
@@ -58,7 +58,7 @@ export function onLangChange(cb: (l: Lang) => void): () => void {
 
 const lookup = (key: string): Msg | undefined => fallbackValue(current, code => loaded[code as Lang]?.[key]);
 
-/** `{name}` → Wert; `{name|eins|mehr}` → Wortform nach der Zahl `name` (Plural-Kategorie `one` der aktiven Sprache, sonst die zweite). */
+/** `{name}` → value; `{name|one|more}` → word form by the number `name` (plural category `one` of the active language, else the second). */
 function fill(text: string, p?: Params): string {
   if (!p) return text;
   return text.replace(/\{(\w+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g, (m, k: string, one?: string, other?: string) => {
@@ -68,16 +68,16 @@ function fill(text: string, p?: Params): string {
   });
 }
 
-/** Text zum Schlüssel in der aktiven Sprache; `{name}` wird aus `params` gefüllt, `{name|eins|mehr}` wählt die Wortform zur Zahl. Unbekannter Schlüssel → der Schlüssel selbst (sichtbar statt Absturz). */
+/** Text for the key in the active language; `{name}` is filled from `params`, `{name|one|more}` picks the word form for the number. Unknown key → the key itself (visible instead of a crash). */
 export function t(key: TextKey, params?: Params): string {
   const m = lookup(key);
   return typeof m === 'string' ? fill(m, params) : key;
 }
 
-/** Für zur Laufzeit gebaute Schlüssel (`menu.diff.${i}`): die eine Stelle, die behauptet, der String sei ein Textschlüssel. Ein unbekannter Schlüssel erscheint in `t` als er selbst. */
+/** For keys built at runtime (`menu.diff.${i}`): the one place that claims the string is a text key. An unknown key shows in `t` as itself. */
 export const textKey = (key: string): TextKey => key as TextKey;
 
-/** Liste zum Schlüssel (Quips, Namenslisten) in der aktiven Sprache. */
+/** List for the key (quips, name lists) in the active language. */
 export function tList(key: ListKey): readonly string[] {
   const m = lookup(key);
   return typeof m === 'string' || m === undefined ? [] : m;

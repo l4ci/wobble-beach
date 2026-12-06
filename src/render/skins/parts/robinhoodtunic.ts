@@ -3,14 +3,14 @@ import type { SkinPart } from '../types';
 
 const FILL = '#3f7a2e', EDGE = '#1d3d14', BELT = '#6b4423', BELT_EDGE = '#2e1c0c', BUCKLE = '#d9b44a', LACE = '#e8d9a8';
 
-/** Grüne Tunika mit geschnürtem V-Ausschnitt, braunem Gürtel und gezacktem Saum; symmetrisch, tiefer Ausschnitt lässt das Gesicht frei. */
+/** Green tunic with a laced V-neck, brown belt and jagged hem; symmetric, the low neckline leaves the face clear. */
 export const robinhoodtunic: SkinPart = {
   id: 'robinhoodtunic', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // Tunika mit gezacktem Saum
+    // Tunic with a jagged hem
     ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 1.3;
     ctx.beginPath(); ctx.moveTo(-42, -2); ctx.lineTo(42, -2); ctx.lineTo(42, 38);
     for (let x = 42; x > -42; x -= 12) { ctx.lineTo(x - 6, 43); ctx.lineTo(x - 12, 38); }
@@ -18,11 +18,11 @@ export const robinhoodtunic: SkinPart = {
     ctx.beginPath(); ctx.moveTo(41, 38);
     for (let x = 42; x > -42; x -= 12) { ctx.lineTo(x - 6, 43); ctx.lineTo(Math.max(x - 12, -41), 38); }
     ctx.stroke();
-    // V-Ausschnitt mit Schnürung
+    // V-neck with lacing
     ctx.beginPath(); ctx.moveTo(-9, -2); ctx.lineTo(0, 14); ctx.lineTo(9, -2); ctx.stroke();
     ctx.strokeStyle = LACE; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(-5, 3); ctx.lineTo(4, 7); ctx.moveTo(5, 3); ctx.lineTo(-4, 7); ctx.moveTo(-3, 8); ctx.lineTo(2, 11); ctx.stroke();
-    // Gürtel mit Schnalle
+    // Belt with buckle
     ctx.fillStyle = BELT; ctx.strokeStyle = BELT_EDGE; ctx.lineWidth = 1.2;
     ctx.fillRect(-42, 24, 84, 6);
     ctx.beginPath(); ctx.moveTo(-42, 24); ctx.lineTo(42, 24); ctx.moveTo(-42, 30); ctx.lineTo(42, 30); ctx.stroke();

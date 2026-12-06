@@ -48,7 +48,7 @@ export function matchParams(tour: Tournament, rng: Rng, poolOf: ColorPoolOf): Ma
   const m = tour.cur!;
   if (tourRandomColors(tour.players, poolOf)) {
     const draw = (pool: readonly ColorName[]) => pool[Math.min(pool.length - 1, Math.floor(rng.next() * pool.length))];
-    // Leerer Pool (Gegner hält die einzige Farbe): a behält die Farbe, b nimmt die erste andere in `FALLBACK_ORDER`, nie `undefined` und nie a's Farbe.
+    // empty pool (the opponent holds the only colour): a keeps the colour, b takes the first other one in `FALLBACK_ORDER`, never `undefined` and never a's colour.
     const poolA = poolOf(m.a), poolB = poolOf(m.b);
     if (poolA.length) m.a.color = draw(poolA);
     const free = poolB.filter(k => k !== m.a.color);

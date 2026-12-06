@@ -3,7 +3,7 @@ import { fillStroke } from './hat';
 
 const FILL = '#e6b98a', EDGE = '#9c6b3e', PAD = '#f7e7cf';
 
-/** Pflaster am Augenlinien-Anker: schräg auf der hinteren Wange unter dem Auge (vorn liegt das Auge am Kopfrand), Mullkissen in der Mitte, Luftlöcher an den Enden. Gerichtet über `PartFrame.facing`; lässt die Augen frei. */
+/** Plaster at the eye-line anchor: diagonal on the rear cheek below the eye (at the front the eye is at the head edge), gauze pad in the middle, air holes at the ends. Directed via `PartFrame.facing`; leaves the eyes clear. */
 export const plaster: SkinPart = {
   id: 'plaster',
   anchor: 'eye-line', swatch: FILL,

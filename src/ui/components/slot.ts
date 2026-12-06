@@ -32,13 +32,13 @@ function diceChip(onRnd: () => void): HTMLButtonElement {
   return b;
 }
 
-// Spieler-Slot (Lokal Coop & Turnier): Profil ODER Name + Farbe, darunter das Eingabegerät
+// Player slot (local coop & tournament): profile OR name + colour, below it the input device
 export function renderSlot<C extends string>(o: SlotOpts<C>): HTMLElement {
   const el = document.createElement('div'); el.className = 'slot';
   el.innerHTML = `<div class="sh">${esc(o.label)}</div>`;
   if (o.profile) {
     const p = o.profile;
-    const col = COLORS_BY_KEY[o.color] ? o.color : p.color;   // tatsächliche Spielfarbe (kann bei Farbkollision abweichen)
+    const col = COLORS_BY_KEY[o.color] ? o.color : p.color;   // actual play colour (may differ on a colour clash)
     el.insertAdjacentHTML('beforeend', `<div class="pfchip"><i class="dot" style="background:${COLORS_BY_KEY[col][0]}"></i>${personIcon()} ${esc(p.name)} ${flagOf(p.country)}</div>`);
     const acts = document.createElement('div'); acts.className = 'chips';
     if (o.onEdit) acts.appendChild(mkChip(t('screens.slot.edit'), o.onEdit));

@@ -10,7 +10,7 @@ export type GimmickLayer = 'sky' | 'sea' | 'sand';
 export interface GimmickEnv {
   fx: Pick<FxFlags, 'gimmicks' | 'sea' | 'particles'>;
   view: { x0: number; x1: number; y0: number };
-  /** Nachts ersetzt die Zufallsauswahl Möwen/Schwalben/Reiher durch Fledermäuse und die Schildkröte durch einen Igel. */
+  /** At night the random pick swaps gulls/swallows/herons for bats and the turtle for a hedgehog. */
   night?: boolean;
   seasons?: readonly SeasonId[];
   reducedMotion?: boolean;

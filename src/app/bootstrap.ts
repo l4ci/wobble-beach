@@ -37,7 +37,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   const { profileById, applyProfileToPlayer1, refreshProfileButton } = core.profiles;
   const { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch } = core.quests;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) accountCloud?.resume(); });
-  // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
+  // 0. Browser language, before the screens build their texts; the stored choice follows once settings are loaded
   await applyLanguage(null, (navigator.languages?.length ? navigator.languages : navigator.language), languageFromPath(location.pathname));
   applyDocumentLanguage();
   // The robot and the neutral flag for the canvas HUD decode beside the storage loads; the flags of the stored profiles follow
@@ -48,7 +48,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // Test builds mount the late screens before the start menu (below); their code loads meanwhile, beside the boot reads.
   const mountEarly = __WB_DEBUG_HOOK__ && !new URLSearchParams(location.search).has('wblazy');
   if (mountEarly) warmScreens();
-  // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
+  // 1. Repository, load settings/profiles/stats/tour players/streaks, migrations (in loadProfiles/loadSettings)
   const inputsReady = await repo.initializeInputs(localInputCapabilities());
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
@@ -62,13 +62,13 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     if (S.profile) saveProfile();
   } catch { S.profiles = []; S.profile = null; } // legacy: corrupt profile data falls back to empty
   const marksReady = Promise.all([bootMarks, prepareParticipantMarks(S.profiles.map(p => countryMark(p.country)))]);
-  // 2. coopProf-Fix, Turnier-Profile abgleichen, aktives Profil auf Spieler 1 anwenden
+  // 2. coopProf fix, reconcile tournament profiles, apply the active profile to player 1
   S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
   tournamentSetup.syncProfiles();
   if (S.profile) { applyProfileToPlayer1(); refreshProfileButton(); }
   await initializeQuests();
-  // 3. Render-Assets sind in createHost() entstanden; Audio initialisiert lazy beim ersten Ton
-  // 4. Farben, Startmenü (Screens sind in wire() gemountet)
+  // 3. Render assets were built in createHost(); audio initializes lazily on the first sound
+  // 4. Colours, start menu (screens are mounted in wire())
   applyColors(true);
   await marksReady;
   // Late screens (#1878) load at idle once the menu works. Test builds mount them before it instead, so every harness wait
@@ -76,7 +76,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   if (mountEarly) await preloadScreens();
   menu.openMenu('start');
   openRoomLink();
-  // 5. Skalierung, Startpositionen, Schrift, Schleife
+  // 5. Scaling, start positions, font, loop
   resize(canvas());
   resetPositions();
   // The score font is preloaded from the HTML (same origin); this starts the load for canvas text, which never triggers one by itself.

@@ -1,6 +1,6 @@
 import type { SkinPart } from '../types';
 
-/** Kleine, ineinandergreifende Metallglieder auf einem flachen Halsbogen. */
+/** Small interlocking metal links on a flat neck arc. */
 const LINKS: ReadonlyArray<readonly [number, number, number]> = [
   [-22, 0, 0.55], [-17, 3, 0.4], [-12, 5.5, 0.3], [-6, 7.5, 0.15],
   [0, 8, 0], [6, 7.5, -0.15], [12, 5.5, -0.3], [17, 3, -0.4], [22, 0, -0.55],

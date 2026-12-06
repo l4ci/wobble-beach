@@ -1,4 +1,4 @@
-/* Reaktionen: Radialmenü und Touch-Knopf. gezeichnete Symbole (#1107) mit der Tinte --ink. */
+/* Reactions: radial menu and touch button. Drawn symbols (#1107) in the --ink colour. */
 .reaction-wheel{position:fixed;width:0;height:0;z-index:7;pointer-events:none}
 .reaction-wheel[hidden]{display:none}
 .reaction-slot{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.45);line-height:1;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);pointer-events:none;transition:transform .08s}
@@ -8,19 +8,19 @@
 .reaction-wheel.locked .reaction-slot{opacity:.35;filter:grayscale(1)}
 .reaction-wheel.locked .reaction-slot.on{transform:none;background:rgba(0,0,0,.45)}
 .reaction-wait{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:14px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap}
-/* Touch-Auswahl eines einzelnen Touch-Spielers (#1359): öffnet am Knopf als Raster über ihm, rechte Kante bündig mit dem Knopf, damit derselbe Daumen wählt.
-   Hochkant zwei Spalten (neben dem runden Stick ist nur die rechte Spalte frei), quer drei Spalten (wenig Höhe). Zu zweit lokal bleibt sie radial um den eigenen Wobble. */
+/* Touch picker of a single touch player (#1359): opens at the button as a grid above it, right edge flush with the button, so the same thumb picks.
+   Portrait two columns (next to the round stick only the right column is free), landscape three columns (little height). In local two-player it stays radial around the own wobble. */
 .reaction-wheel.grid:not([hidden]){width:auto;height:auto;display:grid;grid-template-columns:repeat(3,48px);gap:4px;transform:translate(calc(-100% + 24px),calc(-100% - 32px))}
 .reaction-wheel.grid .reaction-slot{position:static;margin:0}
 .reaction-wheel.grid .reaction-wait{position:static;grid-column:1/-1;order:-1;transform:none;text-align:center}
 .reaction-wheel.grid .reaction-wait:empty{display:none}
 @media (orientation:portrait){.reaction-wheel.grid:not([hidden]){grid-template-columns:repeat(2,48px)}}
-/* Touch-Knopf: der einzige Ort der Platzierung. Rechts über dem Sprungknopf, im Griff des Sprung-Daumens; die Auswahl folgt dem Knopf. */
+/* Touch button: the only place that sets the position. Right above the jump button, in reach of the jump thumb; the picker follows the button. */
 .reactbtn{position:fixed;right:var(--touch-right,24px);bottom:calc(var(--touch-bottom,24px) + var(--jump-size,90px) + 16px);width:48px;height:48px;padding:0;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);line-height:1;display:flex;align-items:center;justify-content:center;z-index:6;touch-action:none}
-/* Schmal hochkant (sichtbare Fläche unter 368 px) reicht das Raster sonst in den runden Stick: Knopf so hoch, dass das Raster 4 px über dem Stick beginnt.
-   Klasse statt Media-Query (#1359): ein versetzter Visual Viewport ist schmaler als der Layout-Viewport, den die Query liest. */
+/* Narrow portrait (visible area under 368 px): the grid would reach into the round stick, so the button sits high enough that the grid starts 4 px above the stick.
+   Class instead of a media query (#1359): an offset visual viewport is narrower than the layout viewport the query reads. */
 .visible-narrow-portrait .reactbtn:not(.two){bottom:calc(var(--touch-bottom,24px) + var(--stick-round,212px) - 48px)}
-/* Zu zweit lokal gehört die rechte Hälfte Spieler 2: der Knopf bleibt auf der Mittellinie wie vor #1359. */
+/* In local two-player the right half belongs to player 2: the button stays on the centre line as before #1359. */
 .reactbtn.two{left:50%;right:auto;margin-left:-24px;bottom:calc(var(--touch-bottom,24px) + 56px)}
 .reactbtn[hidden]{display:none}
 .reactbtn>.inline-icon{width:28px;height:28px;vertical-align:0;color:var(--ink)}

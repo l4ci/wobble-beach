@@ -164,7 +164,7 @@ function beforeIntake(h: NavigationContext, url: URL, source: NavigationSource):
     if (incoming.deletion) identity.receiveDeletionToken(incoming.deletion);
     if (accountLinkShowsSettings()) h.settingsUi.showSettings();
     h.menu.showContainer();
-    // An open profile keeps its opener; the Konto tab reads the session either way.
+    // An open profile keeps its opener; the Account tab reads the session either way.
     if (h.router.visible() === 'm-profile') h.profileScreen.reopen('account'); else h.profileScreen.show('step1', 'account');
     return false;
   }
@@ -173,7 +173,7 @@ function beforeIntake(h: NavigationContext, url: URL, source: NavigationSource):
   if (url.hash === '#/admin' && !roomFromSearch(url.search) && !h.account.ready && identity.view.enabled) {
     dest.pendingAdmin = url.href; return false;
   }
-  // Without a profile every destination, the Konto tab included, waits for the onboarding.
+  // Without a profile every destination, the Account tab included, waits for the onboarding.
   if (!S.profile && url.hash !== '#/onboarding') dest.pendingDestination = { url: url.href, source };
   return true;
 }
@@ -249,7 +249,7 @@ function onBackClick(h: NavigationContext, event: MouseEvent, backButtons: strin
   event.preventDefault(); event.stopImmediatePropagation();
   if (button.id === 'pf-back' && dest.pendingDestination) {
     // A consumed same-tab token added an entry over the existing origin.
-    // Return through that entry instead of replacing the Konto tab with a duplicate Settings URL.
+    // Return through that entry instead of replacing the Account tab with a duplicate Settings URL.
     if (dest.pendingDestination.returnToOrigin) { dest.pendingDestination = null; navigation.back(() => h.closePlayer()); }
     else h.closePlayer();
     return;

@@ -2,7 +2,7 @@
   .credits h3{margin:12px 0 4px;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--text-hint)}
   .credits .big{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:34px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .ptitle:has(> #m-title:empty){display:none}
-  /* Profil-Tab (#1235): das Label bleibt neben seinen Feldern, nur die Chips brechen in ihrer eigenen Spalte um; so haben alle Zeilen denselben Abstand. */
+  /* Profile tab (#1235): the label stays beside its fields, only the chips wrap in their own column; so all rows have the same spacing. */
   #pf-pane-settings > .row{flex-wrap:nowrap}
   #pf-pane-settings > .row > .chips{flex:1 1 0;min-width:0}
   #pf-pane-settings > .row > select{flex:0 1 auto;min-width:0}
@@ -14,7 +14,7 @@
   /* Leave room for the help control and switch when the translated label wraps on a phone. */
   #lb-hiddenrow{flex-wrap:nowrap}
   #pf-board-hiddenrow > .rl,#lb-hiddenrow > .rl{flex:0 1 auto;min-width:0}
-  .pfhead{display:flex;align-items:center;gap:14px;background:#fff;border:3px solid var(--ink);border-radius:40px;padding:12px 16px;box-shadow:0 4px 0 var(--ink);width:100%;box-sizing:border-box;margin:16px 0 12px;position:sticky;top:0;z-index:1}   /* bleibt beim Scrollen stehen wie vorher der Titel (#55) */
+  .pfhead{display:flex;align-items:center;gap:14px;background:#fff;border:3px solid var(--ink);border-radius:40px;padding:12px 16px;box-shadow:0 4px 0 var(--ink);width:100%;box-sizing:border-box;margin:16px 0 12px;position:sticky;top:0;z-index:1}   /* stays put while scrolling, as the title did before (#55) */
   .pfhead .meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
   .pfhead .name{font-size:19px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .xpbar{height:10px;border-radius:5px;background:#dfe3ec;overflow:hidden;border:1px solid var(--ink)}
@@ -29,8 +29,8 @@
     .line-sep{position:absolute;right:100%;width:.8em;text-align:center;white-space:pre}
   }
   .xpline b{color:var(--ink)}
-  /* Erfolgszeilen (#1143): Maße aus docs/design/2026-11-15-overlay-screens.html, nur Zeilen, keine Buttons, Chips, Tabs oder Eingaben */
-  /* Kopf des Erfolge-Tabs (#1235): Filter links, Stufenzähler rechts; Banner und Tab benennen den Screen. */
+  /* Achievement rows (#1143): sizes from docs/design/2026-11-15-overlay-screens.html, rows only, no buttons, chips, tabs or inputs */
+  /* Header of the achievements tab (#1235): filter left, tier counter right; ribbon and tab name the screen. */
   .ach-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;margin:0 0 var(--space-3)}
   #pf-achcount{color:var(--text-hint);font:600 16px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
   .ach-empty{margin:var(--space-3) 0;text-align:center;color:var(--text-hint);font:600 15px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
@@ -63,7 +63,7 @@
   .achr .ach-gold .gold-icon{display:inline-block;width:12px;height:12px;margin-left:2px;vertical-align:-1px}
   .ach-claim:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .ach-claim:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-  /* Ende Erfolgszeilen */
+  /* End of achievement rows */
   /* Shop (#1121): tiles select, the card's sticky footer buys. Three columns from 310px of card width (390px phones). */
   .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
   /* Up to 640px wide, three columns instead of four or five, so item names fit (#1238); two below 310px of grid width. */
@@ -111,9 +111,9 @@
   .shop-price{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
   .shop-price.short{color:var(--danger-text)}
 
-  /* ===== Umkleide (#1122): Sheet im neuen Look =====
-     Sand, Tintenkante, Band und X wie jedes Board, aber kein Dim und keine zentrierte Karte: die Menü-Figur auf dem Canvas bleibt sichtbar.
-     Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante; bis 700 px Höhe 60 %, #1556). Andere Karten bleiben unberührt.
+  /* ===== Wardrobe (#1122): sheet in the new look =====
+     Sand, ink edge, ribbon and X like every board, but no dim and no centred card: the menu figure on the canvas stays visible.
+     Landscape: panel on the right (43 %). Portrait: sheet at the bottom (52 % height, round top edge; up to 700 px height 60 %, #1556). Other cards stay unchanged.
      The safe-area insets come through the --safe-area-* tokens (env() in base.css), so the UI library can show a device inset.
      --inv-top: the room above the sheet; while the search pill shows it takes the shared --panel-floor (online.css, #1719). */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom) var(--safe-area-left);pointer-events:none}

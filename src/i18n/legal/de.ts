@@ -1,11 +1,11 @@
 /**
- * Impressum und Datenschutzerklärung, deutsche und verbindliche Fassung (#1378). Einzige Quelle der Texte:
- * `pnpm gen:legal` erzeugt daraus public/impressum/ und public/datenschutz/. Format: siehe src/ui/legal/render.ts.
- * `PAGE_DE` sind die Texte rund um den Rechtstext (Rücklink, Sprachwechsel, Fußzeile).
- * Offene Punkte würden als `[PRÜFEN: …]` (oder `[Datum]`) im Text stehen; solange einer übrig ist, schlägt
- * tests/unit/ui/legal/open-points.test.ts fehl und der Text darf nicht nach main. Die englische Übersetzung in
- * en.ts folgt dem deutschen Text Abschnitt für Abschnitt.
- * Keine Imports: scripts/gen-legal.mjs lädt diese Datei direkt in Node.
+ * Imprint and privacy policy, German and binding version (#1378). Single source of the texts:
+ * `pnpm gen:legal` renders public/impressum/ and public/datenschutz/ from it. Format: see src/ui/legal/render.ts.
+ * `PAGE_DE` are the texts around the legal text (back link, language switch, footer).
+ * Open points would stand as `[PRÜFEN: …]` (or `[Datum]`) in the text; while any is left,
+ * tests/unit/ui/legal/open-points.test.ts fails and the text must not go to main. The English translation in
+ * en.ts follows the German text section by section.
+ * No imports: scripts/gen-legal.mjs loads this file directly in Node.
  */
 
 export const PAGE_DE = { home: 'Zum Spiel', other: 'English', nav: 'Rechtliches' };

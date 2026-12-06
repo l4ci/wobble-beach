@@ -16,7 +16,7 @@ export function roundName(r: number, R: number): string {
   return left === 0 ? t('tour.round.final') : left === 1 ? t('tour.round.semi') : left === 2 ? t('tour.round.quarter') : t('tour.round.n', { n: r + 1 });
 }
 
-/** Setzt Spielnamen und Freilos-Text aus der Baumstruktur neu (aktive Sprache; idempotent, beim Sprachwechsel erneut aufrufbar). */
+/** Rebuilds game names and bye text from the tree (active language; idempotent, can be called again on a language change). */
 export function relabel(tour: Tournament): void {
   const R = tour.rounds.length;
   tour.rounds.forEach((rd, r) => rd.forEach(m => m.label = roundName(r, R)));
@@ -56,7 +56,7 @@ export function buildBracket(tour: Tournament, rng: Rng): void {
   tour.rounds = []; tour.lb = []; tour.gf = []; tour.third = null; tour.order = [];
   tour.stage = 'running'; tour.cur = null; tour.lastResult = null; tour.bracketId = undefined;   // the server bracket belongs to one run (#1497)
   for (const p of tour.players) p.stats = newPlayerStats();
-  // Hauptrunde (Winners Bracket)
+  // main round (winners bracket)
   const r1: Match[] = [];
   for (let i = 0; i < size / 2; i++) r1.push(mk(seeds[i] ?? null, seeds[size - 1 - i] ?? null, ''));
   tour.rounds.push(r1);
@@ -70,15 +70,15 @@ export function buildBracket(tour: Tournament, rng: Rng): void {
     if (k >= 2) { const semis = tour.rounds[k - 2]; tour.third = mk(undefined, undefined, t('tour.round.third')); tour.third.srcA = src(semis[0], 'L'); tour.third.srcB = src(semis[1], 'L'); }
     tour.rounds.forEach((rd, r) => { if (r === k - 1 && tour.third) tour.order.push(tour.third); tour.order.push(...rd); });
   } else {
-    // Verlierer-Bracket: abwechselnd "Minor" (LB-Sieger gegen neue WB-Verlierer) und "Major" (LB-Sieger untereinander)
+    // losers bracket: alternating "Minor" (LB winners against new WB losers) and "Major" (LB winners against each other)
     let prevLb: Match[] | null = null;
     for (let j = 1; j <= k - 1; j++) {
-      // Runde 2j-1
+      // round 2j-1
       const rdA: Match[] = [];
       if (j === 1) { const wb1 = tour.rounds[0]; for (let i = 0; i < wb1.length / 2; i++) { const m = mk(undefined, undefined, ''); m.srcA = src(wb1[2 * i], 'L'); m.srcB = src(wb1[2 * i + 1], 'L'); rdA.push(m); } }
       else { for (let i = 0; i < prevLb!.length / 2; i++) { const m = mk(undefined, undefined, ''); m.srcA = src(prevLb![2 * i], 'W'); m.srcB = src(prevLb![2 * i + 1], 'W'); rdA.push(m); } }
       tour.lb.push(rdA);
-      // Runde 2j: gegen die Verlierer der WB-Runde j+1 (umgekehrte Reihenfolge, damit sich Gegner nicht sofort wieder treffen)
+      // round 2j: against the losers of WB round j+1 (reverse order so opponents do not meet again at once)
       const wbNext = tour.rounds[j], rdB: Match[] = [];
       for (let i = 0; i < rdA.length; i++) { const m = mk(undefined, undefined, ''); m.srcA = src(rdA[i], 'W'); m.srcB = src(wbNext[wbNext.length - 1 - i], 'L'); rdB.push(m); }
       tour.lb.push(rdB); prevLb = rdB;
@@ -88,7 +88,7 @@ export function buildBracket(tour: Tournament, rng: Rng): void {
     const gf = mk(undefined, undefined, t('tour.round.grandFinal')); gf.srcA = src(wbFinal, 'W');
     gf.srcB = prevLb ? src(prevLb[0], 'W') : src(wbFinal, 'L');
     tour.gf = [gf];
-    // Reihenfolge: WB1, LB1, WB2, LB2, LB3, WB3, LB4, LB5, ..., Grand Final
+    // order: WB1, LB1, WB2, LB2, LB3, WB3, LB4, LB5, ..., Grand Final
     tour.order.push(...tour.rounds[0]);
     if (tour.lb[0]) tour.order.push(...tour.lb[0]);
     for (let r = 1; r < k; r++) {
@@ -116,7 +116,7 @@ export function resolveBracket(tour: Tournament): void {
       }
     }
   }
-  // Double Elimination: gewinnt die Verlierer-Seite das Grand Final, gibt es ein Entscheidungsspiel
+  // double elimination: if the losers side wins the Grand Final, a decider follows
   if (tour.format === 'double' && tour.gf.length === 1 && tour.gf[0].done && tour.gf[0].winner === tour.gf[0].b && tour.gf[0].a !== tour.gf[0].b) {
     const rs = mk(tour.gf[0].a, tour.gf[0].b, t('tour.round.decider')); tour.gf.push(rs); tour.order.push(rs);
   }

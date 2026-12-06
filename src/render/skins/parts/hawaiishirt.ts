@@ -8,7 +8,7 @@ export const hawaiishirt: SkinPart = {
   draw(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.fillStyle = f.tint?.fill ?? '#2f9bb5'; ctx.fillRect(-42, 0, 84, 43);
-    // Gelbes Hemd: gelbe Blüten verschwänden im Stoff, daher weiß und rot.
+    // Yellow shirt: yellow flowers would vanish into the fabric, so white and red.
     const yellow = f.tint?.fill === PALETTES.Gelb.base;
     const [petalA, petalB, heart] = yellow ? ['#fff8ee', '#d94a4a', '#f4c64e'] : ['#fff8ee', '#f4c64e', '#d94a4a'];
     for (const [x, y, c] of [[-22, 10, petalA], [-6, 26, petalB], [20, 14, petalA], [14, 34, petalB], [-26, 34, petalB]] as const) {

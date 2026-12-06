@@ -1,21 +1,21 @@
 import type { Daytime } from '../data/daytime';
 
-/** Schattenvektor relativ zum Mittag (Mittag = 1/1, nach links). Negatives `sx`: Schatten fällt nach rechts. Länge wächst mit tieferer Sonne. */
+/** Shadow vector relative to noon (noon = 1/1, to the left). Negative `sx`: the shadow falls to the right. Length grows as the sun gets lower. */
 export interface Shadow { sx: number; sy: number }
 export interface SunLook { x: number; y: number; drift: number; core: string; mid: string; edge: string }
 export interface DaytimeLook {
-  /** Himmelsverlauf von oben nach unten (Stops 0..1). */
+  /** Sky gradient from top to bottom (stops 0..1). */
   sky: readonly (readonly [number, string])[];
   sun: SunLook | null;
   moon: { x: number; y: number } | null;
-  /** Anzahl sichtbarer Sterne (aus dem festen Sternenfeld). */
+  /** Number of visible stars (from the fixed star field). */
   stars: number;
-  /** Tönung der Wolken-Sprites (source-atop), null = unverändert. */
+  /** Tint of the cloud sprites (source-atop), null = unchanged. */
   cloudTint: string | null;
-  /** Abdunklung/Tönung über Meer und Sand, null = unverändert. */
+  /** Darkening/tint over sea and sand, null = unchanged. */
   seaTint: string | null;
   sandTint: string | null;
-  /** null = keine Schatten (Nacht). */
+  /** null = no shadows (night). */
   shadow: Shadow | null;
 }
 
@@ -23,7 +23,7 @@ const NOON_SUN = { core: 'rgba(255,245,200,1)', mid: 'rgba(255,225,130,.9)', edg
 const LOW_SUN = { core: 'rgba(255,236,190,1)', mid: 'rgba(255,170,90,.9)', edge: 'rgba(255,120,70,0)' };
 
 const LOOKS: Record<Daytime, DaytimeLook> = {
-  // Mittag = Legacy-Stand, pixelgenau (Sonne 660/110, Himmel #1b4fa8 → #cfeeff)
+  // Noon = legacy state, pixel-exact (sun 660/110, sky #1b4fa8 → #cfeeff)
   noon: { sky: [[0, '#1b4fa8'], [1, '#cfeeff']], sun: { x: 660, y: 110, drift: 0.85, ...NOON_SUN }, moon: null, stars: 0,
     cloudTint: null, seaTint: null, sandTint: null, shadow: { sx: 1, sy: 1 } },
   afternoon: { sky: [[0, '#2056ad'], [1, '#f2f0d6']], sun: { x: 735, y: 240, drift: 0.85, core: 'rgba(255,240,190,1)', mid: 'rgba(255,205,110,.9)', edge: 'rgba(255,175,100,0)' }, moon: null, stars: 0,
@@ -39,22 +39,22 @@ const LOOKS: Record<Daytime, DaytimeLook> = {
 };
 export const daytimeLook = (d: Daytime): DaytimeLook => LOOKS[d];
 
-/** Sonnenmitte in Weltkoordinaten (Mittags-/Nachmittagssonne driftet mit der herausgezoomten Kamera), null bei Nacht. */
+/** Sun centre in world coordinates (the noon/afternoon sun drifts with the zoomed-out camera), null at night. */
 export function sunPosition(look: DaytimeLook, viewY0: number): { x: number; y: number } | null {
   return look.sun ? { x: look.sun.x, y: look.sun.y + Math.min(0, viewY0) * look.sun.drift } : null;
 }
 
-/** Ort der Glitzerspur auf dem Meer: unter der Sonne bzw. dem Mond. */
+/** Position of the glitter trail on the sea: below the sun or the moon. */
 export function glitterSource(look: DaytimeLook): { x: number; moon: boolean } {
   return look.sun ? { x: look.sun.x, moon: false } : { x: look.moon!.x, moon: true };
 }
 
-/** Schatten-Ellipse von Figur und Ball: seitlicher Versatz und Streckung folgen dem Schattenvektor (Mittag = 0 / 1, also unverändert). */
+/** Shadow ellipse of figure and ball: side offset and stretch follow the shadow vector (noon = 0 / 1, so unchanged). */
 export function shadowSpan(sh: Shadow): { off: number; scale: number } {
   return { off: -6 * (sh.sx - 1), scale: 1 + 0.3 * (Math.abs(sh.sx) - 1) };
 }
 
-// Festes Sternenfeld (eigener LCG, kein Rng: die Position darf nie vom Spielverlauf abhängen); Weltkoordinaten über die Feldbreite hinaus
+// Fixed star field (own LCG, no Rng: positions must never depend on the match); world coordinates reach past the court width
 export interface Star { x: number; y: number; r: number; p: number }
 export const STAR_FIELD: readonly Star[] = (() => {
   let s = 12345;

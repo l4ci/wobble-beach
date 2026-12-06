@@ -13,12 +13,12 @@ import { eyesForItem, partForItem, resolveSkin } from './registry';
 import { fitFrameFor, SLOT_FRAMES } from './fit';
 
 const NEUTRAL = blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0);
-/** Ausschnitt in Blob-Koordinaten (Welt-px), der in das Kachel-Canvas passt: Kopf, Hals bzw. Körper. */
+/** Crop in blob coordinates (world px) that fits the tile canvas: head, neck or body. */
 const WINDOW = 78, HEAD_Y = -72, NECK_Y = -50, BODY_Y = -28;
 
 /**
- * Vorschau eines Items auf einem neutralen Blob: derselbe Zeichencode wie am Spiel-Blob (Körperpfad, Ankerframes,
- * `SkinPart.draw`), nur mit Standard-Geometrie. Kopfform-Items zeigen ihre Kontur; Teile sitzen auf dem Standardkopf oder ihrer Render-Unterlage.
+ * Preview of an item on a neutral blob: the same drawing code as on the game blob (body path, anchor frames,
+ * `SkinPart.draw`), only with default geometry. Head shape items show their contour; parts sit on the default head or their render underlay.
  */
 export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemId: string, palette: Palette): void {
   const item = itemById(itemId); if (!item) return;

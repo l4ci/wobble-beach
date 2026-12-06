@@ -1,6 +1,6 @@
-/** Menü- und Match-Setup-Texte (Hauptmenü, Moduswahl, Match-/Turnier-Setup, Turnier-Übersicht, Pause, Steuerungshinweise). */
+/** Menu and match-setup texts (main menu, mode choice, match/tournament setup, tournament overview, pause, control hints). */
 export const deMenu = {
-  // gemeinsam
+  // shared
   'menu.back': '← Zurück',
   'menu.you': 'Du',
   'menu.player': 'Spieler',
@@ -8,7 +8,7 @@ export const deMenu = {
   'menu.chip.taken': ' (vom anderen Spieler belegt)',
   'menu.twoPlayerLock': '2 Spieler braucht ein Tablet, eine Tastatur oder einen Controller',
 
-  // Bot-Stufen
+  // bot levels
   'menu.diff.0': 'Leicht',
   'menu.diff.1': 'Mittel',
   'menu.diff.2': 'Schwer',
@@ -20,7 +20,7 @@ export const deMenu = {
   'participant.country.say': 'Land: {country}',
   'participant.country.say.unknown': 'Land unbekannt',
 
-  // Hauptmenü
+  // main menu
   'menu.main.tagline.lan': 'nur für erfahrene LAN-Gamer',
   'menu.main.tagline.free': 'wie Crack, nur gratis',
   'menu.main.tagline.again': 'kann nicht aufhören, will nicht aufhören',
@@ -63,7 +63,7 @@ export const deMenu = {
   'menu.main.shop': 'Shop',
   'menu.main.achievements': 'Erfolge',
 
-  // Moduswahl
+  // mode choice
   'menu.mode.title': 'Wie spielst du?',
   'menu.mode.groupSolo': 'Allein',
   'menu.mode.groupLocal': 'Zu zweit an einem Gerät',
@@ -86,7 +86,7 @@ export const deMenu = {
   'menu.online.offline': 'Keine Internetverbindung',
   'menu.online.retry': 'Erneut versuchen',
 
-  // Match-Setup
+  // match setup
   'menu.setup.game': 'Spiel',
   'menu.setup.rules': 'Regeln',
   'menu.setup.resetRules': 'Auf Standard zurücksetzen',
@@ -133,7 +133,7 @@ export const deMenu = {
   'menu.setup.speedNormal': 'Normal · bis 15',
   'menu.setup.speedTurbo': 'Turbo · bis 10',
 
-  // Turnier-Setup
+  // tournament setup
   'menu.tsetup.title': 'Lokales Turnier',
   'menu.tsetup.sub': '{n} Spieler · {format} Elimination',
   'menu.tsetup.format': 'Format',
@@ -147,7 +147,7 @@ export const deMenu = {
   'menu.tsetup.noPrize': 'Unter {n} Punkten gibt es keinen Turnierpreis.',
   'menu.tsetup.ruleChanged': 'geändert',
 
-  // Turnier-Übersicht
+  // tournament overview
   'menu.tour.abort': 'Abbrechen',
   'menu.tour.startGame': 'SPIEL STARTEN',
   'menu.tour.thirdHead': 'Platz 3',
@@ -182,7 +182,7 @@ export const deMenu = {
   'menu.tour.right': 'rechts',
   'menu.tour.next': 'Nächstes Spiel · {label}',
 
-  // Pause
+  // pause
   'menu.pause.title': 'PAUSE',
   'menu.pause.resume': 'WEITER',
   'menu.pause.settings': 'Einstellungen',
@@ -191,7 +191,7 @@ export const deMenu = {
   'menu.pause.endGame': 'Spiel beenden',
   'menu.pause.leave': 'Verlassen',
 
-  // Steuerungshinweise im Spiel
+  // in-game control hints
   'menu.ctrl.holdLeftTitle': 'Linke Maustaste halten',
   'menu.ctrl.hold': 'halten',
   'menu.ctrl.stickPad': 'Stick / D-Pad',
@@ -205,7 +205,7 @@ export const deMenu = {
   'menu.ctrl.jump': 'Springen',
   'menu.tilt.enable': 'Neigung aktivieren',
 
-  // Steuerungshilfe (Tastatur / Touch)
+  // controls help (keyboard / touch)
   'menu.help.kb.tour': 'Turnier: Geräte stehen im Spielplan · Esc = Pause',
   'menu.help.kb.bots': 'Bot gegen Bot – lehn dich zurück. Esc oder Menü pausiert.',
   'menu.help.kb.two': 'P1: A/D bewegen, W/Leertaste springen · P2: ← → bewegen, ↑ springen · Esc = Pause',

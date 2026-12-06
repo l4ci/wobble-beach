@@ -10,7 +10,7 @@ function lens(ctx: CanvasRenderingContext2D, cx: number, color: string): void {
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.1; ctx.stroke();
 }
 
-/** 3D-Brille am Augenlinien-Anker; Pappgestell, linkes Glas rot, rechtes cyan, feste Farben ohne Varianten. */
+/** 3D glasses on the eye-line anchor; cardboard frame, left lens red, right lens cyan, fixed colours without variants. */
 export const glasses3d: SkinPart = {
   id: 'glasses3d',
   anchor: 'eye-line', swatch: RED,

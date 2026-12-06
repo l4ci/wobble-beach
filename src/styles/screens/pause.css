@@ -22,7 +22,7 @@
   /* Online, the live pause note keeps its corner (a toast may hold the top); the board ends above it. Height: settings-ui.ts. */
   body.pause-online-note #m-pause{padding-bottom:calc(var(--settings-pause-height,72px) + max(24px,calc(env(safe-area-inset-bottom) + 24px)))}
   #menu:not(.hidden) ~ #ctrlhint{display:none}
-  /* Belohnungsblock (#581): ohne Karte, wie die Buttons frei über der Szene; Kontur der Schrift trägt die Lesbarkeit */
+  /* Reward block (#581): no card, free over the scene like the buttons; the text outline carries the legibility */
   .award{display:flex;flex-direction:column;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
   .award .awtotals{display:flex;justify-content:center;align-items:baseline;gap:12px}
   .award .plus{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:26px;line-height:1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
@@ -35,7 +35,7 @@
   .award .awline.levelup{color:#7dff8a}
   .award .awline.levelgold,.award .awline.levelitem{color:#ffd24a}
   .award .awslot{visibility:hidden;font-size:16px;line-height:1.1}
-  /* Kompakte Karten und Button-Zeilen lassen beide Canvas-Statistikzeilen frei, auch mit gedrehten Aktionen. */
+  /* Compact cards and button rows keep both canvas stats lines clear, also with rotated actions. */
   @media (max-width:600px){
     .award{gap:3px}
     .award .awtotals{gap:12px}
@@ -103,7 +103,7 @@
 .navigation-leave-actions button { min-height: var(--ctl-h); }
 
 /* Save choice on the beach board (#1720): the two saves as light cards side by side, one above the other on a narrow phone. */
-/* The step title as the body's headline (the ribbon says "Konto"): the news headline's type, wrapping and hyphenated instead of cut. */
+/* The step title as the body's headline (the ribbon says "Account"): the news headline's type, wrapping and hyphenated instead of cut. */
 #save-conflict .sc-heading { margin: 0 0 var(--space-2); font: 400 22px/1.1 "Luckiest Guy","Luckiest Guy Fallback", Impact, sans-serif; letter-spacing: .5px; color: var(--ink); text-wrap: balance; hyphens: auto; overflow-wrap: anywhere; }
 #save-conflict .board-body > p { margin: 0 0 var(--space-3); line-height: 1.4; }
 #save-conflict .sc-note { margin-top: calc(-1 * var(--space-2)); font-size: 14px; }

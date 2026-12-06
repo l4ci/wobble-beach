@@ -8,7 +8,7 @@ import { dropLockedItems, statsViolations } from './save-sanity';
 import type { SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
-/** Die einzige Liste synchronisierter Profilfelder. `device` gehört den Geräteeinstellungen; ein künftiges Laufzeitfeld bleibt lokal, bis es hier steht. Die Random-Flags erscheinen nur, wenn sie gesetzt sind (byte-identisch zu vor der Allow-List). */
+/** The single list of synced profile fields. `device` belongs to the device settings; a future runtime field stays local until it is listed here. The random flags appear only when set (byte-identical to before the allow-list). */
 const SYNCED_PROFILE_FIELDS = ['id', 'name', 'color', 'ball', 'ballRandom', 'colorRandom', 'ballEquipmentVersion', 'country', 'skin', 'inventory'] as const satisfies readonly (keyof Profile)[];
 const OPTIONAL_PROFILE_FIELDS: ReadonlySet<string> = new Set(['ballRandom', 'colorRandom']);
 export type SyncedProfile = Pick<Profile, typeof SYNCED_PROFILE_FIELDS[number]>;

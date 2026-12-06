@@ -1,7 +1,7 @@
   .setup{position:absolute;left:0;right:0;top:22vh;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));overflow:auto;padding:0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
   .setup .sect{display:contents}
   .setup > :first-child,.setup .sect:first-child > :first-child{margin-top:auto}
-  .setup > :last-child,.setup .sect:last-child > :last-child{margin-bottom:auto}   /* zentriert, aber bei Überlauf scrollbar statt abgeschnitten */
+  .setup > :last-child,.setup .sect:last-child > :last-child{margin-bottom:auto}   /* centred, but scrolls on overflow instead of clipping */
   .setup .label{display:none}
   .setup .slots{width:min(960px,100%);display:flex;flex-wrap:wrap;gap:14px;justify-content:center;padding:14px 0 6px}
   .slot{flex:1 1 250px;max-width:360px;background:rgba(255,255,255,.88);border:3px solid var(--ink);border-radius:22px;padding:12px 14px 14px;box-shadow:0 6px 0 var(--ink);display:flex;flex-direction:column;gap:9px;min-width:0}

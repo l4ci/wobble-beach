@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 const FILL = '#efe6cf', EDGE = '#8f8266', SHADE = '#d8ccb0';
 
-/** Mumienbinden um den Körper: schräg gewickelte Leinenlagen mit Schattenkante und ein loses Ende, das vorne herabhängt (über `PartFrame.facing`, +x = vorne); tiefer Halsrand lässt das Gesicht frei. */
+/** Mummy bandages around the body: diagonally wrapped linen layers with a shadow edge and a loose end hanging at the front (via `PartFrame.facing`, +x = front); a low neck edge leaves the face clear. */
 export const mummybody: SkinPart = {
   id: 'mummybody', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
@@ -11,7 +11,7 @@ export const mummybody: SkinPart = {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.fillStyle = fill; ctx.fillRect(-42, -2, 84, 46);
-    // Bindenlagen, abwechselnd geneigt
+    // Bandage layers, alternately tilted
     ctx.lineWidth = 1.2;
     for (let i = 0; i < 6; i++) {
       const y = 4 + i * 7, d = i % 2 ? 3 : -3;
@@ -20,10 +20,10 @@ export const mummybody: SkinPart = {
       ctx.fill();
       ctx.beginPath(); ctx.moveTo(-42, y - d); ctx.lineTo(42, y + d); ctx.stroke();
     }
-    // Halsrand
+    // Neck edge
     ctx.strokeStyle = edge; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 6, 22, -1); ctx.stroke();
-    // Loses Ende vorne
+    // Loose end at the front
     ctx.fillStyle = fill; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(10, 16); ctx.lineTo(17, 15); ctx.lineTo(19, 31); ctx.lineTo(16, 29); ctx.lineTo(13, 32); ctx.closePath();
     ctx.fill(); ctx.stroke();

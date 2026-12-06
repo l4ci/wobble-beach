@@ -2,8 +2,8 @@ import type { PartFrame, SkinPart } from '../types';
 import { mouthTopY } from '../face';
 import { fillStroke } from './hat';
 
-// Koordinaten am Mund-Anker. Zwei Eckzähne hängen genau an der oberen Mundkante des Ausdrucks (`mouthTopY`), bei x ±2,5…±5.
-// Symmetrisch, kein `facing`. Der Ausdruck kommt aus `f.expression`. Variantenfarbe tönt die Zähne.
+// Coordinates at the mouth anchor. Two canines hang exactly at the upper mouth edge of the expression (`mouthTopY`), at x ±2.5…±5.
+// Symmetric, no `facing`. The expression comes from `f.expression`. The variant colour tints the teeth.
 export const fangs: SkinPart = {
   id: 'fangs',
   anchor: 'mouth', swatch: '#ffffff',

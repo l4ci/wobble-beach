@@ -136,7 +136,7 @@
   .lc-form[hidden]{display:none}
   .lc-form small{display:block;margin:0 0 6px}
   .prow .lc-input{letter-spacing:.2em;font-variant-numeric:tabular-nums;max-width:11em}
-  /* Konto tab: one status line (tone dot, text, one action) */
+  /* Account tab: one status line (tone dot, text, one action) */
   .kstatus{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:10px 14px;margin:12px 0;font-weight:600}
   .kstatus .kdot{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid var(--ink);background:#c7cbd6}
   .kstatus .kdot.ok{background:#35c780}.kstatus .kdot.info{background:var(--o)}.kstatus .kdot.warn{background:var(--sun)}.kstatus .kdot.error{background:#e5483a}

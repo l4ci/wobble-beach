@@ -5,9 +5,9 @@ const FILL = '#f2b632', EDGE = '#8a5a12', HATCH = '#c47f1a', SEED = '#6b3f0a';
 const LEAF = '#4f9e3a', LEAF_LIGHT = '#7cc35a', LEAF_EDGE = '#24561a';
 
 /**
- * Ananashut in Dreiviertelansicht: halbe Ananas mit Rautenmuster und Kernpunkten, darauf ein Schopf spitzer Blätter, der
- * leicht zur Blickseite neigt (+x auf Seite 0, −x auf Seite 1 über `PartFrame.facing`). Die Frucht sitzt auf dem Kopf und
- * reicht hinten tiefer an der Kopfseite; die Augen bleiben frei.
+ * Pineapple hat in three-quarter view: half a pineapple with a diamond pattern and seed dots, topped by a crown of pointed leaves
+ * leaning slightly to the facing side (+x on side 0, −x on side 1 via `PartFrame.facing`). The fruit sits on the head and
+ * reaches lower down the head side at the back; the eyes stay clear.
  */
 export const pineapplehat: SkinPart = {
   id: 'pineapplehat',
@@ -15,7 +15,7 @@ export const pineapplehat: SkinPart = {
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
-    // Blattschopf hinter der Frucht
+    // Leaf crown behind the fruit
     const leaves: readonly (readonly [number, number, number])[] = [
       [-11, -26, 1], [16, -26, 1], [-6, -35, 0], [10, -35, 0], [3, -40, 1],
     ];
@@ -27,13 +27,13 @@ export const pineapplehat: SkinPart = {
       ctx.quadraticCurveTo(bx + (tx - bx) * 0.6 + 3, (ty - 10) / 2, bx + 4, -10); ctx.closePath();
       ctx.fill(); ctx.stroke();
     }
-    // Frucht
+    // Fruit
     const body = (): void => {
       ctx.beginPath(); ctx.moveTo(-21, 11); ctx.bezierCurveTo(-23, -6, -11, -15, 1, -15); ctx.bezierCurveTo(13, -15, 22, -6, 21, 7);
       ctx.quadraticCurveTo(0, 5, -21, 11); ctx.closePath();
     };
     body(); fillStroke(ctx, fill, edge);
-    // Rautenmuster
+    // Diamond pattern
     ctx.save(); body(); ctx.clip();
     ctx.strokeStyle = HATCH; ctx.lineWidth = 1.1;
     for (let k = -36; k <= 36; k += 7) {

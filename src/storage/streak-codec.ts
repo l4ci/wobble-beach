@@ -1,6 +1,6 @@
 import type { Streak } from '../config/types';
 
-/** Zwei nichtnegative ganze Zahlen; sonst null. Einzige Streak-Regel für lokale Loads und Sync-Dokumente. */
+/** Two non-negative integers; else null. The single streak rule for local loads and sync documents. */
 export function parseStreak(raw: unknown): Streak | null {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const { cur, best } = raw as Record<string, unknown>;
@@ -8,7 +8,7 @@ export function parseStreak(raw: unknown): Streak | null {
   return { cur: cur as number, best: best as number };
 }
 
-/** Ungültig oder fehlend ergibt `{ cur: 0, best: 0 }`. */
+/** Invalid or missing gives `{ cur: 0, best: 0 }`. */
 export function decodeStreak(raw: unknown): Streak {
   return parseStreak(raw) ?? { cur: 0, best: 0 };
 }

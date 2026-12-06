@@ -13,7 +13,7 @@ export function podiumFirst(tour: Tournament): number | null {
   return tour.stage === 'done' && podiumCounts(tour.rules) ? podium(tour).first : null;
 }
 
-/** Gutschrift je Turnierteilnehmer (Index = `tour.players`); nichts, solange das Turnier läuft oder sein Podium nicht zählt. */
+/** Credit per tournament player (index = `tour.players`); nothing while the tournament runs or its podium does not count. */
 export function tournamentAwards(tour: Tournament): Award[] {
   const first = podiumFirst(tour);
   return tour.players.map((_, i) => tournamentAward(first === i ? 1 : 0));

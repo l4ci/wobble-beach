@@ -29,7 +29,7 @@ function drawCruiseArtwork(ctx: CanvasRenderingContext2D, g: GimmickOf<'cruise'>
   ctx.fillStyle = '#333'; ctx.fillRect(-20, -46, 10, 12); ctx.fillRect(4, -46, 10, 12);
   ctx.fillStyle = '#8aa4c4';
   for (let r = 0; r < 3; r++) for (let i = 0; i < [18, 14, 9][r]; i++) ctx.fillRect(-74 + i * 9 + r * 8, -9 - r * 11, 4, 4);
-  // Rauch
+  // smoke
   ctx.fillStyle = 'rgba(200,200,200,.35)';
   for (let i = 0; i < 4; i++) { const p = ((g.t * 0.02) + i * 0.25) % 1; ctx.beginPath(); ctx.arc(-15 - p * 30 * g.dir * g.dir, -50 - p * 25, 3 + p * 6, 0, Math.PI * 2); ctx.fill(); }
 }
