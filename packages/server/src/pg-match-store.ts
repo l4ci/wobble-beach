@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction, withAccountsTransaction, withAccountRowsTransaction } from './pg-account-transaction';
+import { withTransaction } from './pg-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, epochOpenIn, isConnectionFault, isLockConflict, openedAtIn } from './pg-ledger';
 import { liveEconomy } from './economy-cutover';
@@ -388,12 +389,10 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked, economy: 
  * left alone until the deletion removes or anonymises its seat.
  */
 async function settleOne(pool: pg.Pool, after: AfterCommit, id: string, now: number, serverVersion: string, lim: EndingLimits, clock?: () => number): Promise<boolean> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
+  return withTransaction(pool, async client => {
     const seats = await client.query<{ account_id: string | null; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1', [id]);
     const row = seats.rows[0];
-    if (!row) { await client.query('ROLLBACK'); return false; }
+    if (!row) return false;
     const accounts = [...new Set([row.account_id, row.opponent_account_id].filter((a): a is string => a !== null))];
     // An account row another transaction holds (a deletion, a request) is skipped this round instead of waited for.
     const held = await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR SHARE SKIP LOCKED', [accounts]);
@@ -404,7 +403,6 @@ async function settleOne(pool: pg.Pool, after: AfterCommit, id: string, now: num
     const at = clock?.() ?? now;
     const due = t && t.dueAt !== null && t.dueAt <= at ? refreshStep(t, at, serverVersion, lim) : null;
     if (t && due) await writePatch(client, after, t, due, at, lim);
-    await client.query('COMMIT');
     return !!due?.status;
-  } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error; } finally { client.release(); }
+  });
 }

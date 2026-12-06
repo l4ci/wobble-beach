@@ -12,6 +12,7 @@ import { pgAchievementClaimStore } from './pg-achievement-claims';
 import { freezeBaseline } from './pg-achievement-progress';
 import { pgLedgerStore } from './pg-ledger';
 import { closeQuestsAtOpening } from './pg-quest-ledger';
+import { withTransaction } from './pg-transaction';
 import { snapshotClaims } from './quest-ledger';
 import { storedCollection } from './stored-save';
 
@@ -51,20 +52,11 @@ async function lateRows(client: pg.PoolClient, e: EpochRow & { closed_at: string
 
 /** One transaction under the cutover lock; `run` gets the latest epoch, open or closed. */
 async function underCutoverLock<T>(pool: pg.Pool, run: (client: pg.PoolClient, last: EpochRow | undefined) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
+  return withTransaction(pool, async client => {
     await client.query('SELECT pg_advisory_xact_lock($1)', [CUTOVER_LOCK]);
     const last = (await client.query<EpochRow>('SELECT * FROM economy_epochs ORDER BY epoch DESC LIMIT 1')).rows[0];
-    const out = await run(client, last);
-    await client.query('COMMIT');
-    return out;
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw e;
-  } finally {
-    client.release();
-  }
+    return run(client, last);
+  });
 }
 const putSave = (client: pg.PoolClient, save: SaveRow, body: unknown, bases: AccountBases) =>
   client.query('UPDATE account_collections SET body=$2, revision=revision+1, growth_base=$3 WHERE account_id=$1', [save.account_id, JSON.stringify(body), JSON.stringify(bases)]);
@@ -97,13 +89,9 @@ export function pgEconomyCutover(pool: pg.Pool): EconomyCutoverStore {
       return r.rows[0] ? openingRow(r.rows[0]) : null;
     },
     async open(at) {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        await client.query('SELECT pg_advisory_xact_lock($1)', [CUTOVER_LOCK]);
+      return underCutoverLock(pool, async (client, last) => {
         // One epoch only (Q7): an existing epoch, open or closed, is never followed by a second one here.
-        const last = (await client.query<EpochRow>('SELECT * FROM economy_epochs ORDER BY epoch DESC LIMIT 1')).rows[0];
-        if (last) { await client.query('COMMIT'); return { epoch: last.epoch, opened: 0 }; }
+        if (last) return { epoch: last.epoch, opened: 0 };
         await client.query('LOCK TABLE ledger_balances IN EXCLUSIVE MODE');
         const boundary = (await client.query<{ b: string }>('SELECT COALESCE(MAX(id), 0) AS b FROM ledger_entries')).rows[0]!.b;
         await client.query('INSERT INTO economy_epochs(epoch, opened_at, boundary_id) VALUES(1, $1, $2)', [at, boundary]);
@@ -127,14 +115,8 @@ export function pgEconomyCutover(pool: pg.Pool): EconomyCutoverStore {
             opened++;
           }
         }
-        await client.query('COMMIT');
         return { epoch: 1, opened };
-      } catch (e) {
-        await client.query('ROLLBACK').catch(() => undefined);
-        throw e;
-      } finally {
-        client.release();
-      }
+      });
     },
     // The rollback (#1532), one transaction: the balance lock keeps every booking out (as at the opening), so the highest entry
     // id is exact and the views, read through the pool while the epoch is still open, hold every row up to it and none after.

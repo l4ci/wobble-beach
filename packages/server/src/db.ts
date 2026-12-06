@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { DEFAULT_POOL_CONFIG, type PoolConfig } from './config';
 import { describeError } from './error-log';
+import { inTransaction } from './pg-transaction';
 
 const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations/', import.meta.url));
 // Arbitrary constant: serialises concurrent starts (several api containers) around the migration run.
@@ -57,13 +58,12 @@ export async function migrate(pool: pg.Pool, dir = MIGRATIONS_DIR): Promise<stri
     for (const file of files) {
       if (done.has(file)) continue;
       const sql = sqls.get(file)!;
-      await client.query('BEGIN');
       try {
-        await client.query(sql);
-        await client.query('INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)', [file, checksum(sql)]);
-        await client.query('COMMIT');
+        await inTransaction(client, async client => {
+          await client.query(sql);
+          await client.query('INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)', [file, checksum(sql)]);
+        });
       } catch (e) {
-        await client.query('ROLLBACK');
         throw new MigrationError(file, `failed, rolled back: ${describeError(e)}`, { cause: e });
       }
       applied.push(file);

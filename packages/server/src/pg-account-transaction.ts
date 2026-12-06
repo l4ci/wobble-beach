@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { AccountSaveError, type AccountProof } from './account-save-store';
+import { withTransaction } from './pg-transaction';
 import { CloudUnavailableError } from './store';
 
 interface DeviceState { readonly revision:number; readonly linked:boolean }
@@ -26,13 +27,7 @@ async function authorizeIn(client:pg.PoolClient,proof:AccountProof,device:string
 /** Shared account transaction lifecycle for internal operations without a session. The callback must lock the relevant
  * account rows before dependent rows, as `lockTicket` does for the ranked queue's void. */
 export async function withAccountRowsTransaction<T>(pool:pg.Pool,run:(client:pg.PoolClient)=>Promise<T>):Promise<T> {
- const client=await pool.connect();
- try {
-  await client.query('BEGIN');
-  const result=await run(client);
-  await client.query('COMMIT');
-  return result;
- }catch(error){await client.query('ROLLBACK').catch(()=>undefined);throw error;}finally{client.release();}
+ return withTransaction(pool,run);
 }
 
 /** Owns account → device → session locking and cleanup. Callbacks must not end the transaction or release/retain the client.
