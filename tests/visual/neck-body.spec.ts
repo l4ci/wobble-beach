@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 
@@ -5,14 +6,13 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
   test.describe(locale, () => {
     test.use({ locale });
     test('separate neck/body categories equip together and persist @desktop @mobile', async ({ page }) => {
-      await page.addInitScript(preset => {
-        for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+      await seedPage(page, { preset: PRESETS.playerGold }, () => {
         const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
         profiles[0].stats.gold = 500; profiles[0].stats.goldEarned = 500; // 110 + 130 + 260: exactly enough for the three gold chains.
         profiles[0].inventory = ['bumps', 'lei', 'leatherbelt', 'piratebelt'];
         profiles[0].skin = { id: 'bumps', parts: [] };
         localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-      }, PRESETS.playerGold);
+      });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/dist/index.html');
       await page.click('#m-inv1');

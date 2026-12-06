@@ -1,3 +1,4 @@
+import type { MemoryAccountGuard } from './memory-account-guard';
 import { RATING_PROVISIONAL_GAMES, type VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { StoredTicket, TicketPatch } from './match-store';
@@ -77,8 +78,8 @@ export interface RatingBooker { rate(t: StoredTicket, result: VerifiedResult, at
 /** The memory store's extras: every stored rating (the memory leaderboard, #1333) and a direct write, which tests use to seed ratings the Elo steps reach only slowly. */
 export interface MemoryRatings { all(): Iterable<[accountId: string, rating: Rating, lastRankedAt: number]>; /** The account has a ranked duel, rated or held (#1699). */ ranked(accountId: string): boolean; seed(accountId: string, rating: Rating, at: number): void }
 
-/** In-memory twin of `pgRatingStore`; `authorize` is the account-save store's session, device and fence check. */
-export function memoryRatingStore(authorize: (proof: AccountProof, device: string) => void, wait: () => Promise<void> | undefined = () => undefined): RatingStore & RatingBooker & MemoryRatings {
+/** In-memory twin of `pgRatingStore`; `guard` runs the account-save store's session, device and fence checks before the operation. */
+export function memoryRatingStore(guard: MemoryAccountGuard): RatingStore & RatingBooker & MemoryRatings {
   const rows = new Map<string, Rating & { updatedAt: number }>();
   /** Each seat's step per ticket (#1424), keyed by account id, then ticket id. */
   const changes = new Map<string, Map<string, RatingChange>>();
@@ -108,18 +109,16 @@ export function memoryRatingStore(authorize: (proof: AccountProof, device: strin
       }
     },
     async read(proof, device) {
-      const pending = wait();
-      if (pending) await pending;
-      authorize(proof, device);
-      const r = rows.get(proof.accountId);
-      return r ? { rating: r.rating, games: r.games } : null;
+      return guard(proof, device, () => {
+        const r = rows.get(proof.accountId);
+        return r ? { rating: r.rating, games: r.games } : null;
+      });
     },
     async change(proof, device, ticketId) {
-      const pending = wait();
-      if (pending) await pending;
-      authorize(proof, device);
-      const c = changes.get(proof.accountId)?.get(ticketId);
-      return c ? { ...c } : null;
+      return guard(proof, device, () => {
+        const c = changes.get(proof.accountId)?.get(ticketId);
+        return c ? { ...c } : null;
+      });
     },
     async deleteAllForAccount(accountId) { rows.delete(accountId); changes.delete(accountId); heldAt.delete(accountId); },
     *all() { for (const [id, r] of rows) yield [id, { rating: r.rating, games: r.games }, Math.max(r.updatedAt, heldAt.get(id) ?? r.updatedAt)]; },

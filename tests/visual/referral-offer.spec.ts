@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
@@ -8,10 +9,7 @@ const KEY = 'bv.referral.v1';
 
 async function boot(page: Page, o: { signedIn?: boolean } = {}) {
   const reads: string[] = [], puts: unknown[] = [];
-  await page.addInitScript(preset => {
-    if (localStorage.getItem('bv.settings')) return;   // a reload keeps what the app wrote
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, missing: 'bv.settings' });
   await page.route('**/api/**', route => {
     const { pathname } = new URL(route.request().url());
     if (pathname === '/api/account') return route.fulfill({ status: o.signedIn ? 200 : 401, json: o.signedIn ? { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } : {} });

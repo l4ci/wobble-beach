@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
 // #1801 (first rem slice of #1784, spike #1796): shared controls, the data-fit floor and fixed list row heights follow the root font
@@ -11,8 +12,7 @@ async function open(page: Page, id: string, viewport: string, root?: string): Pr
     sheet.replaceSync(`html{font-size:${size}}`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   }, root);
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&viewport=${viewport}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, id, { query: `&verify=off&viewport=${viewport}` });
   // A case with several states shows one preview per state; the first is the default state.
   const frame = page.locator('iframe[title="Production UI preview"]').first().contentFrame();
   await frame.locator('body').evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
@@ -56,12 +56,12 @@ const fittedSize = (frame: FrameLocator, fit: string, min: string, width: number
 test.describe('AC-2 data-fit floor', () => {
   for (const [root, scale] of [[undefined, 1], ['130%', SCALE]] as const) {
     test(`a label that never fits stops at ${12 * scale}px (data-fit-min 12) and ${9 * scale}px (default) at a ${root ?? '100%'} root`, async ({ page }) => {
-      const frame = await open(page, 'settings', '1280x800', root);
+      const frame = await open(page, 'settings-default', '1280x800', root);
       expect(await fittedSize(frame, '', '12', 40, 'Wwwwwwwwwwwwwwwwwwww')).toBeCloseTo(12 * scale, 1);
       expect(await fittedSize(frame, '', '', 40, 'Wwwwwwwwwwwwwwwwwwww')).toBeCloseTo(9 * scale, 1);
     });
     test(`a label fitted through --ctl-font shrinks in steps, not straight to the floor, at a ${root ?? '100%'} root`, async ({ page }) => {
-      const frame = await open(page, 'settings', '1280x800', root);
+      const frame = await open(page, 'settings-default', '1280x800', root);
       // About 10% too wide for its box: a few half-pixel steps fit it, far above the 9px floor.
       const fitted = await frame.locator('#menu').evaluate(async (menu, scale) => {
         const host = document.createElement('div');
@@ -114,7 +114,7 @@ const fitFacts = (frame: FrameLocator): Promise<Fit> => frame.locator('body').ev
 test.describe('AC-4 screens fit at a 130% root', () => {
   // A long quest name that stays too long at the data-fit floor ends in an ellipsis by design (#1377): it happens at a 100% root already.
   // So the 130% root may clip nothing beyond what the same case clips at 100%.
-  const CASES = ['quests-daily-claimable-mobile', 'quests-weekly-claimable-mobile', 'shop-featured-in-season', 'settings'];
+  const CASES = ['quests-daily-claimable-mobile', 'quests-weekly-claimable-mobile', 'shop-featured-in-season', 'settings-default'];
   for (const id of CASES) for (const viewport of ['320x568', '1280x800']) {
     test(`${id} at ${viewport}: the card fits and a 130% root clips no text beyond the 100% root`, async ({ browser }, info) => {
       const facts: Record<string, Fit> = {};
@@ -137,7 +137,7 @@ test.describe('#1803 settings tabs', () => {
   // The tab row clips its overflow, so a tab past the row's edge is cut even while it stays inside the viewport.
   for (const root of ['100%', '130%']) for (const viewport of ['320x568', '390x844', '1280x800']) {
     test(`every settings tab label shows in full at a ${root} root on ${viewport}`, async ({ page }) => {
-      const frame = await open(page, 'settings', viewport, root);
+      const frame = await open(page, 'settings-default', viewport, root);
       const tabs = await frame.locator('#settings-tabs').evaluate(row => {
         const r = row.getBoundingClientRect();
         return [...row.querySelectorAll<HTMLElement>('[role=tab]')].map(tab => {

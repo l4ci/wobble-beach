@@ -1,14 +1,12 @@
-import { join } from 'node:path';
 import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import type { Scenario } from './scenarios';
-import { waitForBuildBoot } from './wait-for-state';
+import { bootPage } from './boot-page';
 
 const BUILD = '/dist/index.html';
 /** Build with the account API origin (`pnpm build:cloud`), for scenarios that show account UI. */
 const CLOUD_BUILD = '/dist-cloud/index.html';
-const DETERMINISM = join(import.meta.dirname, 'determinism.js');
 /** Build page URL; `wbdebug=1` is always on so the harness can pin the daytime. */
 export const buildUrl = (s: Scenario) => `${s.cloud ? CLOUD_BUILD : BUILD}?wbdebug=1${(s.query ?? '').replace(/^\?/, '&')}`;
 
@@ -39,14 +37,13 @@ export async function openScenario(browser: Browser, info: TestInfo, s: Scenario
     await s.routes?.(context);
     const page = await context.newPage();
     const errors = collectErrors(page);
-    await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, override.preset ?? PRESETS[s.preset]);
-    await page.addInitScript({ path: DETERMINISM });
-    await page.goto(url);
-    // Async storage boot must finish before the frozen clock advances.
-    await waitForBuildBoot(page, info.timeout);
-    await page.evaluate((d) => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
-    await page.evaluate((season) => window.__wbDebug!.pinSeason(season), s.season ?? null);
-    await page.evaluate(() => window.__tick(5));
+    await bootPage(page, {
+      url,
+      preset: override.preset ?? PRESETS[s.preset],
+      clock: 'deterministic',
+      timeout: info.timeout,
+      pins: { daytime: s.daytime ?? 'noon', season: s.season ?? null, ticks: 5 },
+    });
     await s.run(page);
     return { context, page, errors };
   } catch (e) {

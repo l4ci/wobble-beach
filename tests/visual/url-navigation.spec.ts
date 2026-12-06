@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { openReplayFixture } from './replay-viewer-helpers';
@@ -7,18 +8,14 @@ import { pickLang } from './settings-lang';
 import { dismissFullscreenOffer, openPlay } from './menu-entry';
 
 async function boot(page: Page, hash = '', lang = 'de') {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.goto(`/dist/${lang}/index.html${hash}`);
   await finishAnimations(page);
 }
 
 test('URL navigation tracer: direct settings, language and browser Back @desktop', async ({ page }) => {
   // This unchanged existing entry is intentionally used to prove the non-root harness remains reloadable.
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html#/settings');
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   await expect(page).toHaveURL(/\/dist\/index.html#\/settings$/);
@@ -90,8 +87,7 @@ for (const initial of ['en', 'de']) {
   });
 
   test(`URL language selection ${initial} to ${selected} retains the paused match @desktop @mobile`, async ({ page }) => {
-    await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.player);
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
     await page.goto(`/dist/${initial}/?wbdebug=1`);
     await page.evaluate(() => window.__tick(5));
     await page.click('[data-quick="bot"]'); await page.click('#m-play');
@@ -210,8 +206,7 @@ test('URL navigation retains a setup destination through onboarding @desktop', a
 
 
 test('URL navigation settings Back restores the result without leaving or resetting it @desktop', async ({ page }) => {
-  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.twoPlayers);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.twoPlayers, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await SCENARIOS.find(s => s.name === 'game-over-mobile')!.run(page);
@@ -240,8 +235,7 @@ test('URL navigation Leave and Stay accept native touch @mobile', async ({ page 
 
 
 test('URL navigation replay viewer Back disposes playback and Forward falls back to the library @desktop', async ({ page }) => {
-  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
@@ -274,9 +268,7 @@ for (const initial of [true, false]) {
       if (path === `/api/replays/${token}`) { loads++; return route.fulfill({ status: 200, json: doc }); }
       return route.fulfill({ status: path === '/api/account' ? 401 : 503, json: {} });
     });
-    if (!initial) await page.addInitScript(preset => {
-      for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
-    }, PRESETS.player);
+    if (!initial) await seedPage(page, { preset: PRESETS.player });
     await page.goto(`/dist-cloud/en/${initial ? `#replay=${token}` : '#/credits'}`);
     if (!initial) {
       await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
@@ -305,7 +297,7 @@ test('URL navigation replay token over a live match uses the existing Leave/Stay
     status: new URL(route.request().url()).pathname === '/api/replays/route-live' ? 200 : 401,
     json: new URL(route.request().url()).pathname === '/api/replays/route-live' ? doc : {},
   }));
-  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist-cloud/en/');
   await page.click('[data-quick="bot"]'); await page.click('#m-play');
   await page.evaluate(() => { location.hash = 'replay=route-live'; });
@@ -323,7 +315,7 @@ test('URL navigation replay token over a live match uses the existing Leave/Stay
 
 test('URL navigation account token supersedes a pending Leave/Stay choice @desktop', async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ status: 401, json: {} }));
-  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist-cloud/en/');
   await page.click('[data-quick="bot"]'); await page.click('#m-play');
   await page.goBack();
@@ -336,7 +328,7 @@ test('URL navigation account token supersedes a pending Leave/Stay choice @deskt
 
 test('URL navigation opens the /account alias on the Konto tab and canonicalises the address @desktop', async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ status: 401, json: {} }));
-  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist-cloud/en/#/account');
   await expect(page.locator('#pf-account')).toBeVisible();
   await expect(page.locator('#pf-tab-account')).toHaveAttribute('aria-selected', 'true');

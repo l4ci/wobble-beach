@@ -1,12 +1,11 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test';
 
 // Scroll fade (#1113): the panel body, the wardrobe grid and the category row fade where content continues
 // (docs/design/2026-11-15-overlay-game-feel.html and overlay-screens.html). The fade is drawn with overlays, so it
 // must behave the same in WebKit: this spec runs in the chromium and webkit projects.
 async function open(page: Page, id: string, viewport: string, verify = true): Promise<FrameLocator> {
-  await page.goto(`/tools/ui-library/index.html?case=${id}${verify ? '' : '&verify=off'}&viewport=${viewport}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, id, { query: `${verify ? '' : '&verify=off'}&viewport=${viewport}` });
 }
 
 const BODY = '.cardwrap > .cv:not([hidden])';

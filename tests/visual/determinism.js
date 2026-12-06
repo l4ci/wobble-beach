@@ -1,16 +1,11 @@
 // Injected before any page script (plain JS, not compiled).
-// Fake clock + deterministic Math.random + localStorage preset.
+// Fake clock + deterministic Math.random.
 (() => {
   const STEP = 1000 / 60;
   const BASE = Date.UTC(2026, 0, 15, 12, 0, 0); // midday UTC: avoids the "owl" (night) achievement
   const clock = { t: 0, rafQueued: 0 };
   window.__clock = clock;
   window.__frozenClock = true;   // the app draws the newest tick (alpha 1), no blend between ticks
-
-  try {
-    const preset = window.__preset || {};
-    for (const k of Object.keys(preset)) localStorage.setItem(k, preset[k]);
-  } catch (e) { /* storage unavailable */ }
 
   Math.random = () => 0.5;
   performance.now = () => clock.t;

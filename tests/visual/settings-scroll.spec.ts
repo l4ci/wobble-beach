@@ -1,11 +1,10 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
 async function openSettings(page: Page) {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html');
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);

@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
@@ -7,8 +8,7 @@ import { BOOT_TIMEOUT_MS } from './wait-for-state';
 type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] }; __nodes: number };
 
 async function boot(page: Page): Promise<void> {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player }, () => {
     const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     Object.assign(window, { menuPad: pad, __nodes: 0 });
     Object.defineProperty(navigator, 'getGamepads', { value: () => pad.connected ? [pad] : [] });
@@ -17,7 +17,7 @@ async function boot(page: Page): Promise<void> {
       const orig = AudioContext.prototype[name] as () => AudioNode;
       (AudioContext.prototype as unknown as Record<string, () => AudioNode>)[name] = function (this: AudioContext) { (window as unknown as PadWindow).__nodes++; return orig.call(this); };
     }
-  }, PRESETS.player);
+  });
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-playbig')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
 }
@@ -138,11 +138,10 @@ for (const [preferences, expected] of [[['fr', 'de'], 'fr'], [['pl-PL', 'fr-FR',
       const code = /\/assets\/lang-([a-z]+)-/.exec(request.url())?.[1];
       if (code) tables.push(code);
     });
-    await page.addInitScript(({ preset, preferences }) => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    await seedPage(page, { preset: PRESETS.player }, ({ preferences }) => {
       Object.defineProperty(navigator, 'language', { value: preferences[0] });
       Object.defineProperty(navigator, 'languages', { value: preferences });
-    }, { preset: PRESETS.player, preferences });
+    }, { preferences });
     await page.goto('/dist/index.html');
     await expect(page.locator('#boot-loading')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('lang', expected);

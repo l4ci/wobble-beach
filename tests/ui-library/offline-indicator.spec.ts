@@ -1,10 +1,11 @@
+import { openCase as navigateCase } from './open-case';
 import type {} from '../../tools/ui-library/offline-fixture';
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
 for (const where of ['home', 'match', 'result']) {
   test(`offline indicator: ${where} updates in place and explains missing rewards`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/frame.html?case=offline-${where}&verify=off`);
+    await navigateCase(page, `offline-${where}`, { frame: true, query: '&verify=off' });
     await expect(page.locator('#settings-button')).toBeVisible();
     const badge = page.locator('#offline-indicator');
     await expect(badge).toBeVisible();

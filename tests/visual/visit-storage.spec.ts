@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { isVisitMessage, ROUTES } from '../../packages/shared/src/protocol';
@@ -9,12 +10,11 @@ const VISIT_PATH = `/api${ROUTES.visit.path}`;
 
 async function boot(page: Page, build: 'dist' | 'dist-cloud', visitReachable = true) {
   const bodies: string[] = [], other: string[] = [];
-  await page.addInitScript(preset => {
-    localStorage.clear(); for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, clear: true }, () => {
     // Record beacons instead of sending them: engines differ in whether page.route sees a beacon.
     (navigator as { sendBeacon: unknown }).sendBeacon = (_url: string, data: Blob) => { void data.text().then(t => { (window as unknown as { __beacons: string[] }).__beacons.push(t); }); return true; };
     (window as unknown as { __beacons: string[] }).__beacons = [];
-  }, PRESETS.player);
+  });
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
     if (url.pathname === VISIT_PATH) { bodies.push(route.request().postData() ?? ''); return visitReachable ? route.fulfill({ status: 204 }) : route.abort(); }

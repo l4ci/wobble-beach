@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, test } from '@playwright/test';
@@ -19,8 +20,7 @@ test('dismissible notices retain button targets, readable copy and stack gaps @d
     server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null }, define: { __WB_DEBUG_HOOK__: 'true' } });
   try {
     await server.listen();
-    await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, PRESETS.player);
-    await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+    await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
     await page.goto(`http://127.0.0.1:${port}/?wbdebug=1`);
     await waitForBuildBoot(page, info.timeout);
     // The harness freezes the 250ms boot fade timer too: advance it before waiting for removal.

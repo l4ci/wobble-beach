@@ -1,13 +1,12 @@
+import { seedPage } from './boot-page';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { SCENARIOS } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
 test('pause-over keeps a settled HUD frame when repainted @desktop', async ({ page }, info) => {
-  await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, PRESETS.twoPlayers);
-  await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+  await seedPage(page, { preset: PRESETS.twoPlayers, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, info.timeout);
   await page.evaluate(async () => {

@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
@@ -47,8 +48,7 @@ const boxes = (root: Locator) => root.evaluate(el => Object.fromEntries([el, ...
 })));
 
 const lobby = async (page: Page, locale: string, viewport: string) => {
-  await page.goto(`/tools/ui-library/index.html?case=online-lobby&verify=off&locale=${locale}&viewport=${viewport}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'online-lobby', { query: `&verify=off&locale=${locale}&viewport=${viewport}` });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   await frame.locator('#ol-rules button').last().click();
   await expect(frame.locator('#ol-custom')).toBeVisible();

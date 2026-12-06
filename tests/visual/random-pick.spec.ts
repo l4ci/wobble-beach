@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { GROUND } from '../../src/config/constants';
 import { HOME_BLOB_X } from '../../src/game/camera';
@@ -12,15 +13,13 @@ const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIt
 
 async function boot(page: Page, extra: Record<string, unknown> = {}) {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.addInitScript(({ preset, owned, extra }) => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.playerGold, clock: 'deterministic' }, ({ owned, extra }) => {
     const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
     profiles[0].stats = { gold: 1000, goldEarned: 1000 };
     profiles[0].inventory = [...(profiles[0].inventory ?? ['bumps']), ...owned];
     Object.assign(profiles[0], extra);
     localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-  }, { preset: PRESETS.playerGold, owned: OWNED, extra });
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  }, { owned: OWNED, extra });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, BOOT_TIMEOUT_MS);
   await page.evaluate(() => Promise.all([document.fonts.load('400 16px Fredoka'), document.fonts.load('700 16px Fredoka')]).then(() => document.fonts.ready));

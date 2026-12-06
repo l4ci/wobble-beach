@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { contrast, parseColor } from '../support/contrast';
@@ -10,11 +11,9 @@ async function openStats(page: Page, stats: Record<string, unknown>, locale: str
   const [profile] = JSON.parse(seed['bv.profiles']) as Record<string, unknown>[];
   seed['bv.profiles'] = JSON.stringify([{ ...profile, stats }]);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(([preset, lang]) => {
-    localStorage.clear();
-    for (const [k, v] of Object.entries(preset as Record<string, string>)) localStorage.setItem(k, v);
-    Object.defineProperty(navigator, 'language', { get: () => lang as string });
-  }, [seed, locale] as const);
+  await seedPage(page, { preset: seed, clear: true }, lang => {
+    Object.defineProperty(navigator, 'language', { get: () => lang });
+  }, locale);
   await page.goto(BUILD + '#/profile/stats');
   await expect(page.locator('#pf-stats .stat').first()).toBeVisible();
 }

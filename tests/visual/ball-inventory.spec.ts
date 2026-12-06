@@ -1,17 +1,17 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 
 for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mobile']) {
   test(`273 ball ownership and insufficient funds ${locale} @${viewport}`, async ({ page }) => {
-    await page.addInitScript(({ preset, locale }) => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    await seedPage(page, { preset: PRESETS.playerGold }, ({ locale }) => {
       const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
       profiles[0].ball = 'random'; profiles[0].stats = { gold: 30, goldEarned: 30 };
       localStorage.setItem('bv.profiles', JSON.stringify(profiles));
       const settings = JSON.parse(localStorage.getItem('bv.settings')!);
       settings.lang = locale === 'de-DE' ? 'de' : 'en';
       localStorage.setItem('bv.settings', JSON.stringify(settings));
-    }, { preset: PRESETS.playerGold, locale });
+    }, { locale });
     await page.goto('/dist/index.html');
     const act = async (selector: string) => {
       const button = page.locator(selector); await button.scrollIntoViewIfNeeded();

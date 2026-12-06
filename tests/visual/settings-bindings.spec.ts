@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { openPlay } from './menu-entry';
@@ -17,12 +18,7 @@ function wasdPreset(): Record<string, string> {
 
 async function boot(page: Page): Promise<void> {
   // Seed once per tab: sessionStorage survives reloads, so a reload keeps what the UI saved.
-  await page.addInitScript(preset => {
-    if (sessionStorage.getItem('seeded')) return;
-    sessionStorage.setItem('seeded', '1');
-    localStorage.clear();
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, wasdPreset());
+  await seedPage(page, { preset: wasdPreset(), clear: true, once: { storage: 'session', key: 'seeded', value: '1' } });
   await page.goto('/dist/index.html?wbdebug=1');
   await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
 }

@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 
@@ -27,7 +28,7 @@ async function followers(page: Page): Promise<{ kept: string[]; other: string[] 
 
 test('changing the profile colour only changes XP ring, XP bar and profile dot @desktop', async ({ page }) => {
   await page.goto('/dist/index.html');
-  await page.evaluate((preset) => { localStorage.clear(); for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
 
   const seen = new Set<string>();

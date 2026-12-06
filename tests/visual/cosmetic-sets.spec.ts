@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { cosmeticSetById } from '../../src/data/cosmetic-sets';
@@ -10,9 +11,7 @@ const SANTA = cosmeticSetById('santa')!;
 
 async function boot(page: Page, at: Date, opts: { gold: number; purist?: boolean }): Promise<void> {
   await page.clock.setFixedTime(at);
-  await page.addInitScript(({ preset, gold, purist }) => {
-    if (localStorage.getItem('bv.identities')) return;   // a reload keeps what the game saved
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.playerGold, missing: 'bv.identities' }, ({ gold, purist }) => {
     const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
     profiles[0].stats = { gold, goldEarned: gold };
     profiles[0].skin = { id: 'bumps', parts: ['sunglasses'] };
@@ -21,7 +20,7 @@ async function boot(page: Page, at: Date, opts: { gold: number; purist?: boolean
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     settings.lang = 'de'; settings.purist = purist;
     localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, { preset: PRESETS.playerGold, gold: opts.gold, purist: !!opts.purist });
+  }, { gold: opts.gold, purist: !!opts.purist });
   await page.goto('/dist/index.html');
 }
 

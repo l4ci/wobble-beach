@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -39,8 +40,7 @@ type Screen = (typeof SCREENS)[number];
 async function openScreen(page: Page, info: TestInfo, name: Screen): Promise<void> {
   const s = SCENARIOS.find(x => x.name === name);
   if (!s) throw new Error(`no scenario named ${name}`);
-  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS[s.preset], clock: 'deterministic' });
   await page.goto(`${BUILD}?wbdebug=1${(s.query ?? '').replace(/^\?/, '&')}`);
   await waitForBuildBoot(page, info.timeout);
   await page.evaluate(d => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');

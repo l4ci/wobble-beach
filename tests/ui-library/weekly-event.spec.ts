@@ -1,10 +1,9 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
 async function open(page: Page, state = 'supported', locale = 'en', size = '1280x800') {
-  await page.goto(`/tools/ui-library/index.html?case=weekly-event-${state}&locale=${locale}&viewport=${size}&verify=off`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, `weekly-event-${state}`, { query: `&locale=${locale}&viewport=${size}&verify=off` });
 }
 
 test('weekly event difficulty chips expose the chosen level and keep keyboard focus and selection on reopen', async ({ page }) => {
@@ -48,8 +47,7 @@ test('weekly event keeps a pressed chip label stable across a foreground refresh
 
 test('weekly event canonical cases render and verify all declared admission states', async ({ page }) => {
   for (const state of ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch']) {
-    await page.goto(`/tools/ui-library/index.html?case=weekly-event-${state}`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, `weekly-event-${state}`);
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(page.locator('#diagnostics')).toHaveText('');
   }
@@ -219,8 +217,7 @@ test('play screen: banner, tiles and Online card fit in portrait and landscape; 
   for (const [locale, size] of [['en', '390x844'], ['de', '390x844'], ['en', '844x390'], ['de', '844x390'], ['de', '320x568'], ['en', '320x568']] as const) {
     const [width, height] = size.split('x').map(Number);
     const mayScroll = height < 667 && width < 640;
-    await page.goto(`/tools/ui-library/index.html?case=mode-select&locale=${locale}&viewport=${size}&verify=off`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, 'mode-select', { query: `&locale=${locale}&viewport=${size}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await expect(frame.locator('#weekly-event-toggle')).toBeVisible();
     await expect(frame.locator('#weekly-event-details')).toBeHidden();
@@ -255,7 +252,6 @@ test('weekly event rejects a server descriptor with different rules instead of c
   await expect(page.locator('#events')).not.toContainText('event.quick');
 });
 
-
 test('online event names survive foreground, background and expiry, with current full rules before consent', async ({ page }) => {
   const cases: Record<string, string[]> = {
     'online-event-status': ['event-search', 'event-no-opponent', 'event-found'],
@@ -264,8 +260,7 @@ test('online event names survive foreground, background and expiry, with current
     'online-event-end-expired': ['event-new-week'],
   };
   for (const [id, states] of Object.entries(cases)) {
-    await page.goto(`/tools/ui-library/index.html?case=${id}&locale=en`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, id, { query: '&locale=en' });
     for (const state of states) await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(page.locator('#diagnostics')).toHaveText('');
   }
@@ -278,8 +273,7 @@ test('online event names survive foreground, background and expiry, with current
 });
 
 test('online event rematch held across midnight refreshes rules and requires a second explicit click', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=online-event-end&locale=en&verify=off');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'online-event-end', { query: '&locale=en&verify=off' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   const button = frame.locator('#oe-rematch');
   const bounds = await button.boundingBox();
@@ -297,8 +291,7 @@ test('online event rematch held across midnight refreshes rules and requires a s
 
 test('event end keeps full rules and actions reachable on short portrait and landscape screens', async ({ page }) => {
   for (const size of ['320x568', '812x375']) {
-    await page.goto(`/tools/ui-library/index.html?case=online-event-end-expired&locale=de&viewport=${size}&verify=off`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, 'online-event-end-expired', { query: `&locale=de&viewport=${size}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await frame.locator('#online-end .oe-event').scrollIntoViewIfNeeded();
     await expect(frame.locator('#online-end .oe-event .rule-pills .pill').last()).toBeVisible();
@@ -317,11 +310,9 @@ declare global {
   }
 }
 
-
 test('empty event queue offers Standard only after alternatives and starts it only on explicit click', async ({ page }) => {
   for (const locale of ['en', 'de']) for (const size of ['1280x800', '320x568', '812x375']) {
-    await page.goto(`/tools/ui-library/index.html?case=online-event-status&locale=${locale}&viewport=${size}&verify=off`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, 'online-event-status', { query: `&locale=${locale}&viewport=${size}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     const standard = frame.locator('#os-standard');
     await expect(standard).toBeHidden();

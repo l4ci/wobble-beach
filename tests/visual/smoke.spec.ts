@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { diffPng } from './compare';
 import { collectErrors } from './errors';
@@ -675,10 +676,7 @@ for (const available of [true, false]) {
 test('tilt sensitivity changed in pause affects the running match @mobile', async ({ page }) => {
   await tiltCapability(page);
   // A fixed RNG needs a pinned ball: choosing a different random style would otherwise loop.
-  await page.addInitScript(() => {
-    (window as unknown as { __preset: object }).__preset = { 'bv.settings': JSON.stringify({ ballChoice: 2 }) };
-  });
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: { 'bv.settings': JSON.stringify({ ballChoice: 2 }) }, clock: 'deterministic' });
   await page.goto(BUILD + '?wbdebug=1');
   await page.waitForFunction(() => !!window.__wbDebug);
   await page.evaluate(() => window.__tick(5));

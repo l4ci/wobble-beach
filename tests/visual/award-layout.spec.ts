@@ -1,5 +1,5 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
-import { join } from 'node:path';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
@@ -11,8 +11,7 @@ for (const [W, H] of [[390, 664], [844, 390]] as const) for (const profiles of [
     const scenario = SCENARIOS.find(s => s.name === (profiles === 2 ? 'game-over-mobile-2p' : 'game-over-mobile'))!;
     const preset = { ...PRESETS[scenario.preset] };
     preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang });
-    await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, preset);
-    await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+    await seedPage(page, { preset, clock: 'deterministic' });
     await page.goto('/dist/index.html?wbdebug=1');
     await waitForBuildBoot(page, info.timeout);
     await page.evaluate(() => { window.__wbDebug!.pinDaytime('noon'); window.__wbDebug!.pinSeason(null); window.__tick(5); });

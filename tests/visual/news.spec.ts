@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS, PRESET_NEWS_READ } from './presets';
 import { finishAnimations } from './scenarios';
@@ -25,10 +26,7 @@ async function brandClear(page: Page, selector: string): Promise<boolean> {
 
 async function boot(page: Page, hash = '') {
   await page.clock.setFixedTime(new Date(NEWS_CLOCK));
-  await page.addInitScript(preset => {
-    if (localStorage.getItem('bv.identities')) return;   // keep read state across reloads
-    for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, missing: 'bv.identities' });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${BUILD}${hash}`);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });   // boot is async: it routes to the start screen after the screens are mounted, which would close a news card opened before
@@ -164,7 +162,7 @@ test.describe('news icon on the home', () => {
   });
 
   test('purist mode keeps the news icon @desktop', async ({ page }) => {
-    await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.playerPurist);
+    await seedPage(page, { preset: PRESETS.playerPurist });
     await page.goto(BUILD);
     await expect(page.locator('#m-news-icon')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
   });
@@ -199,7 +197,7 @@ test.describe('phone icon and unread badge', () => {
 
   test('entries older than 7 days raise no badge @desktop @mobile', async ({ page }) => {
     await page.clock.setFixedTime(new Date(Date.parse(`${NEWEST_POST.date}T00:00:00Z`) + 7 * 86_400_000));
-    await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+    await seedPage(page, { preset: PRESETS.player });
     await page.goto(BUILD);
     await expect(page.locator('#m-news-icon')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
     await expect(page.locator('#m-news-badge')).toBeHidden();
@@ -357,7 +355,7 @@ test.describe('fixed board height', () => {
 
   test('a tap outside closes the overlay and focus returns to the news icon @desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+    await seedPage(page, { preset: PRESETS.player });
     await page.goto(BUILD);   // the real clock: focus moves run on timers that the pinned clock would freeze
     await page.locator('#boot-loading').waitFor({ state: 'detached' });   // the boot routes to the start screen and would close the overlay
     const icon = page.locator('#m-news-icon');

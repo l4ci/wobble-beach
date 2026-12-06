@@ -143,7 +143,10 @@ export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | '
  * One reason per ticket, the same for both seats: none of them names a seat (design note 9.4, rule 15).
  */
 export type MatchVoidReason = 'version' | 'unattested' | 'untouched' | 'undecided' | 'simultaneous' | 'diverged' | 'interrupted' | 'unconfirmed';
-/** Online checkpoints fall on multiples of this tick count (the client's `CHECKSUM_EVERY`): the state after 30, 60, … frames. */
+/**
+ * Online checkpoints fall on multiples of this tick count: the state after 30, 60, … frames. One link of the digest chain covers
+ * one stride (client `net/match-chain.ts`, server `matchChain`), and the client checks its peer's state checksum at the same ticks.
+ */
 export const MATCH_CHECKPOINT_STRIDE = 30;
 /** How an online ticket ended when not both seats sent the same finished log. Absent: both logs agreed on a game over. */
 export type MatchEnding = 'one-receipt' | 'afk' | 'departure';
@@ -259,8 +262,9 @@ function localSidesOk(v: Record<string, unknown>): boolean {
 export const isMatchJoinRequest = (v: unknown): v is MatchJoinRequest =>
   isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId)) && isMatchDeclared(v.declared);
 
-export const isMatchSubmission = (v: unknown): v is MatchSubmission =>
-  isObj(v) && isInt(v.length, 1, MATCH_LOG_TICKS) && typeof v.body === 'string' && isInt(v.checksum, 0, 2 ** 32 - 1);
+/** `maxTicks`: the server's result route passes `Infinity` and answers a longer log `413 log-too-long` itself. */
+export const isMatchSubmission = (v: unknown, maxTicks = MATCH_LOG_TICKS): v is MatchSubmission =>
+  isObj(v) && isInt(v.length, 1, maxTicks) && typeof v.body === 'string' && isInt(v.checksum, 0, 2 ** 32 - 1);
 
 const isStoredRules = (v: unknown): v is MatchStoredRules => isObj(v) && isMode(v.mode) && isRequestRules(v, v.mode) && isInt(v.level, 0, 1000) && (v.personality === undefined || isPersonalityPair(v.personality));
 
@@ -280,8 +284,16 @@ export const isMatchCheckpoint = (v: unknown): v is MatchCheckpoint =>
   isObj(v) && hasOnly(v, 'checksum' in v ? ['tick', 'digest', 'checksum'] : ['tick', 'digest']) && isInt(v.tick, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_TICKS) && v.tick % MATCH_CHECKPOINT_STRIDE === 0
   && typeof v.digest === 'string' && /^[0-9a-f]{32}$/.test(v.digest) && (v.checksum === undefined || isInt(v.checksum, 0, 2 ** 32 - 1));
 
-const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree', 'too-fast', 'contradicts'];
-const VOID_REASONS: readonly string[] = ['version', 'unattested', 'untouched', 'undecided', 'simultaneous', 'diverged', 'interrupted', 'unconfirmed'];
+/**
+ * Every reject and every void reason, each once. A `Record` over the union, so a reason added to either type without an entry
+ * here fails the type check; the server's stored-reason split and both status guards read these, never their own list.
+ */
+const REJECT_REASONS: Record<MatchRejectReason, true> = { 'no-finish': true, 'trailing-frames': true, checksum: true, disagree: true, 'too-fast': true, contradicts: true };
+const VOID_REASONS: Record<MatchVoidReason, true> = {
+  version: true, unattested: true, untouched: true, undecided: true, simultaneous: true, diverged: true, interrupted: true, unconfirmed: true,
+};
+export const isMatchRejectReason = (v: unknown): v is MatchRejectReason => typeof v === 'string' && Object.prototype.hasOwnProperty.call(REJECT_REASONS, v);
+export const isMatchVoidReason = (v: unknown): v is MatchVoidReason => typeof v === 'string' && Object.prototype.hasOwnProperty.call(VOID_REASONS, v);
 const ENDINGS: readonly unknown[] = ['one-receipt', 'afk', 'departure'];
 const BASES: readonly unknown[] = ['sets', 'points', 'tiebreak'];
 const isResult = (v: unknown): v is VerifiedResult =>
@@ -305,12 +317,12 @@ export const isMatchVerdict = (v: unknown): v is MatchVerdict =>
   isObj(v) && (
     (v.status === 'accepted' && isResult(v.result))
     || v.status === 'pending'
-    || (v.status === 'rejected' && typeof v.reason === 'string' && REJECT_REASONS.includes(v.reason))
+    || (v.status === 'rejected' && isMatchRejectReason(v.reason))
   );
 
 export const isMatchTicketStatus = (v: unknown): v is MatchTicketStatus =>
   isObj(v) && (
     ((v.status === 'open' || v.status === 'settled' || v.status === 'rejected') && isMatchVerdict(v.verdict))
-    || (v.status === 'void' && typeof v.reason === 'string' && VOID_REASONS.includes(v.reason))
+    || (v.status === 'void' && isMatchVoidReason(v.reason))
     || (v.status === 'expired' && Object.keys(v).length === 1)
   );

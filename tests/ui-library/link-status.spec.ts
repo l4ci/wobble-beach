@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import type {} from '../../tools/ui-library/link-status-fixture';
 import { expect, test, type Locator } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
@@ -12,7 +13,7 @@ test('online link: every declared state is executable', async ({ page }) => {
 });
 
 test('online link: steps are bars with a name, the notice comes and goes with the wait', async ({ page }) => {
-  await page.goto('/tools/ui-library/frame.html?case=online-link-status&verify=off');
+  await navigateCase(page, 'online-link-status', { frame: true, query: '&verify=off' });
   const mark = page.locator('#link-mark'), wait = page.locator('#link-wait');
   await expect(mark).toHaveAccessibleName('Verbindung: gut');
   expect(await filledBars(mark)).toBe(3);

@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
 // #1241: a replay list longer than the panel scrolls inside it, so the last entry and its actions are reachable.
@@ -6,9 +7,7 @@ import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 test.use({ viewport: { width: 1600, height: 1300 } });
 
 async function open(page: Page, viewport: string): Promise<FrameLocator> {
-  await page.goto(`/tools/ui-library/index.html?case=replays-long&viewport=${viewport}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, 'replays-long', { query: `&viewport=${viewport}` });
 }
 
 for (const viewport of ['1280x800', '390x844']) {

@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 
 // #1894: on a phone the three-column shop and wardrobe grids show every item name in full (a second line, never an
@@ -13,11 +14,7 @@ const THREE_LINES = ['Rettungs\u00adschwimmer\u00adanzug', 'Taucherbrille mit Sc
 async function open(page: Page, id: string, locale: string, viewport: string): Promise<void> {
   const [width, height] = viewport.split('x').map(Number) as [number, number];
   await page.setViewportSize({ width, height });
-  await page.addInitScript(() => window.addEventListener('message', event => {
-    if (event.source === window && event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') Reflect.set(window, '__rendered', true);
-  }));
-  await page.goto(`/tools/ui-library/frame.html?case=${id}&locale=${locale}&verify=off`);
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, '__rendered'))).toBe(true);
+  await navigateCase(page, id, { frame: true, query: `&locale=${locale}&verify=off` });
 }
 
 /** Every tile of `grid`: its name, whether the name is cut, and the row facts. */

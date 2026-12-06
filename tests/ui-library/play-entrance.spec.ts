@@ -1,10 +1,9 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 
 async function open(page: Page) {
   await page.setViewportSize({ width: 1600, height: 1600 });
-  await page.goto('/tools/ui-library/index.html?case=mode-select&viewport=1280x800&verify=off');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, 'mode-select', { query: '&viewport=1280x800&verify=off' });
 }
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) for (const returning of [false, true]) {

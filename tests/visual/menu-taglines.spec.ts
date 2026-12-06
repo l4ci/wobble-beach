@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -115,10 +116,9 @@ async function homeCopyClear(page: Page): Promise<void> {
 // #1070: the Play box must be read only after its entrance animation ended, even when that animation starts late.
 test('play box measurement waits for a late entrance animation @mobile', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.addInitScript(({ preset }) => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player }, () => {
     Math.random = () => 1 / 32;
-  }, { preset: PRESETS.player });
+  });
   await page.goto('/dist/index.html');
   await settle(page);
   const resting = await settledBox(page, '#m-playbig');
@@ -147,10 +147,9 @@ for (const [random, en, de] of [
 ] as const) {
   test(`selected menu copy stays stable and translates (${random}) @desktop @mobile`, async ({ page, isMobile }) => {
     if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
-    await page.addInitScript(({ preset, random }) => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    await seedPage(page, { preset: POLYGLOT_PLAYER }, ({ random }) => {
       Math.random = () => random;
-    }, { preset: POLYGLOT_PLAYER, random });
+    }, { random });
     await page.goto('/dist/index.html');
     await settle(page);
     const tagline = page.locator('#m-main-tagline');
@@ -216,10 +215,9 @@ for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () =
   test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
   test(`main menu clears tagline, top bar, quick row and bottom bar at 375×667 (${lang}) @mobile`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.addInitScript(({ preset }) => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    await seedPage(page, { preset: PRESETS.player }, () => {
       Math.random = () => 0.99;
-    }, { preset: PRESETS.player });
+    });
     await page.goto('/dist/index.html');
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     await settle(page);
@@ -263,10 +261,9 @@ async function forEachTagline(context: BrowserContext, indexes: readonly number[
         const page = await context.newPage();
         try {
           await page.setViewportSize(size);
-          await page.addInitScript(({ preset, random }) => {
-            for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+          await seedPage(page, { preset: PRESETS.player }, ({ random }) => {
             Math.random = () => random;
-          }, { preset: PRESETS.player, random: (i + 0.5) / 16 });
+          }, { random: (i + 0.5) / 16 });
           await page.goto('/dist/index.html');
           await settle(page);
           await check(page, i);

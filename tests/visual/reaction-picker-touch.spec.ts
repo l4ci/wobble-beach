@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { openPlay, pickSetupInput } from './menu-entry';
@@ -13,15 +14,11 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
   const size = o.size ?? page.viewportSize()!;
   const [short, long] = [Math.min(size.width, size.height), Math.max(size.width, size.height)];
   await page.setViewportSize(orientation === 'portrait' ? { width: short, height: long } : { width: long, height: short });
-  await page.addInitScript(({ preset, mode }) => {
-    if (sessionStorage.getItem('seeded')) return;
-    sessionStorage.setItem('seeded', '1');
-    localStorage.clear();
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'seeded' }, clear: true }, ({ mode }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     Object.assign(settings, { touchJump: mode, touchFixed: true, touchAutoHide: false });
     localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, { preset: PRESETS.player, mode: touchJump });
+  }, { mode: touchJump });
   await page.goto('/dist/index.html?wbdebug=1');
   if (o.mode === '2p') {   // phones lock 2 players without a second device (#79); play the split screen as a tablet would, like scenarios.ts
     await page.evaluate(() => {

@@ -1,3 +1,4 @@
+import type { MemoryAccountGuard } from './memory-account-guard';
 import { randomUUID } from 'node:crypto';
 import { ACCOUNT_REPLAY_MAX, REPLAY_BODY_BYTES, SHARE_TTL_MS, type ReplaySummary } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
@@ -31,24 +32,38 @@ export function replaySummary(body:unknown):Record<string,unknown> {
   for(const key of ['names','score','sets','length','tournament'])if(key in doc)summary[key]=doc[key];
   return summary;
 }
-export function memoryReplayStore(authorize:(proof:AccountProof,device:string)=>void, wait:()=>Promise<void>|undefined=()=>undefined):ReplayStore {
+export function memoryReplayStore(guard: MemoryAccountGuard):ReplayStore {
   const accounts=new Map<string,ReplaySummary[]>();
   const bodies=new Map<string,Map<string,unknown>>();
   const shares=new Map<string,{body:unknown;expiresAt:number;bytes:number}>();
   const clone=<T>(v:T):T=>structuredClone(v);
   return {
-    async listAccount(proof,device){const pending=wait();if(pending)await pending;authorize(proof,device);return clone(accounts.get(proof.accountId)??[]);},
-    async readAccount(proof,device,id){const pending=wait();if(pending)await pending;authorize(proof,device);const docs=bodies.get(proof.accountId);return docs?.has(id)?{body:clone(docs.get(id))}:null;},
-    async putAccount(proof,device,id,body){
-      const pending=wait();if(pending)await pending;authorize(proof,device);checkReplaySize(body);
-      const rows=accounts.get(proof.accountId)??[];const prior=rows.find(r=>r.id===id);
-      const next=[...rows.filter(r=>r.id!==id),{id,createdAt:prior?.createdAt??proof.now(),summary:replaySummary(body)}]
-        .sort((a,b)=>b.createdAt-a.createdAt||(a.id<b.id?1:a.id>b.id?-1:0)).slice(0,ACCOUNT_REPLAY_MAX);
-      const docs=bodies.get(proof.accountId)??new Map<string,unknown>();docs.set(id,clone(body));
-      for(const key of docs.keys())if(!next.some(r=>r.id===key))docs.delete(key);
-      bodies.set(proof.accountId,docs);accounts.set(proof.accountId,clone(next));
+    async listAccount(proof,device){
+      return guard(proof, device, () => {
+        return clone(accounts.get(proof.accountId)??[]);
+      });
     },
-    async deleteAccount(proof,device,id){const pending=wait();if(pending)await pending;authorize(proof,device);accounts.set(proof.accountId,(accounts.get(proof.accountId)??[]).filter(r=>r.id!==id));bodies.get(proof.accountId)?.delete(id);},
+    async readAccount(proof,device,id){
+      return guard(proof, device, () => {
+        const docs=bodies.get(proof.accountId);return docs?.has(id)?{body:clone(docs.get(id))}:null;
+      });
+    },
+    async putAccount(proof,device,id,body){
+      return guard(proof, device, () => {
+        checkReplaySize(body);
+        const rows=accounts.get(proof.accountId)??[];const prior=rows.find(r=>r.id===id);
+        const next=[...rows.filter(r=>r.id!==id),{id,createdAt:prior?.createdAt??proof.now(),summary:replaySummary(body)}]
+          .sort((a,b)=>b.createdAt-a.createdAt||(a.id<b.id?1:a.id>b.id?-1:0)).slice(0,ACCOUNT_REPLAY_MAX);
+        const docs=bodies.get(proof.accountId)??new Map<string,unknown>();docs.set(id,clone(body));
+        for(const key of docs.keys())if(!next.some(r=>r.id===key))docs.delete(key);
+        bodies.set(proof.accountId,docs);accounts.set(proof.accountId,clone(next));
+      });
+    },
+    async deleteAccount(proof,device,id){
+      return guard(proof, device, () => {
+        accounts.set(proof.accountId,(accounts.get(proof.accountId)??[]).filter(r=>r.id!==id));bodies.get(proof.accountId)?.delete(id);
+      });
+    },
     async deleteAllForAccount(id){accounts.delete(id);bodies.delete(id);},
     async share(body,now,maxTotalBytes){
       const bytes=checkReplaySize(body);

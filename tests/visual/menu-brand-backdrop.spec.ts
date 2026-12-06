@@ -1,9 +1,10 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
 async function boot(page: Page) {
-  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html');
   await page.locator('#boot-loading').waitFor({ state: 'detached' });   // boot is async (language table, settings): measure the brand only once it has mounted
   await page.evaluate(() => document.fonts.ready);

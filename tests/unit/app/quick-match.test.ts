@@ -6,11 +6,10 @@ import { ConnectError } from '../../../src/net/webrtc';
 
 function setup() {
   const attempts = createAttempts();
-  const st = { acceptLeft: null as number | null, alternatives: false, background: true, changed: 0 };
+  const st = { acceptLeft: null as number | null, alternatives: false, background: true };
   const fails: Array<[Attempt, unknown]> = [];
   const q = createQuickMatch({
     fail: (g, e) => { fails.push([g, e]); },
-    changed: () => { st.changed++; },
     view: {
       acceptLeft: () => st.acceptLeft, setAcceptLeft: n => { st.acceptLeft = n; },
       setAlternatives: on => { st.alternatives = on; }, setBackground: on => { st.background = on; },
@@ -36,7 +35,7 @@ describe('quick match state', () => {
     const { st, q } = setup();
     q.startSearch();
     vi.advanceTimersByTime(QUICK_ALTERNATIVES_MS);
-    expect(st.alternatives).toBe(true); expect(st.changed).toBe(1);
+    expect(st.alternatives).toBe(true);
     q.clearAlternatives();
     expect(st.alternatives).toBe(false); expect(st.background).toBe(false);
   });

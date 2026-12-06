@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -11,17 +12,15 @@ async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; 
   // has already passed NOW and pauseAt throws 'Cannot fast-forward to the past'. Pausing at NOW stays a forward jump.
   await page.clock.install({ time: new Date(NOW.getTime() - CLOCK_HEADROOM_MS) });
   await page.clock.pauseAt(NOW);
-  await page.addInitScript(({ preset, xp, games, purist, last }) => {
+  await seedPage(page, { preset: PRESETS.player, missing: 'bv.settings' }, ({ xp, games, purist, last }) => {
     // Reloads retain the timestamp written by the app.
-    if (localStorage.getItem('bv.settings')) return;
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
     profiles[0].stats = { xp, games };
     localStorage.setItem('bv.profiles', JSON.stringify(profiles));
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     Object.assign(settings, { purist, accountNudgeLastShown: last });
     localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, { preset: PRESETS.player, xp, games, purist, last });
+  }, { xp, games, purist, last });
   await page.route('**/api/**', route => {
     if (new URL(route.request().url()).pathname === '/api/account') return route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } : {} });
     return route.fulfill({ status: 503, json: {} });

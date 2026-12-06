@@ -18,6 +18,7 @@ import type pg from 'pg';
 import { pgAccountSaves, type AccountTransactionOptions } from './pg-account-saves';
 import { pgDeletions } from './pg-deletion-store';
 import { liveAccount, liveDevice } from './pg-read-fence';
+import { withTransaction } from './pg-transaction';
 import { AccountSaveError } from './account-save-store';
 import { QuotaError, CloudDeletedError, CloudUnavailableError, type DocKey, type DocStore, type GrowthBase, type GrowthGuard, type StoreResult, type SyncDoc } from './store';
 
@@ -65,22 +66,15 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
         return r.rows[0]!.id;
       }
       // Count and insert under one lock, so concurrent registrations cannot overshoot the bound together.
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
+      const { count, id } = await withTransaction(pool, async client => {
         await client.query("SELECT pg_advisory_xact_lock(hashtext('devices'))");
-        const n = await client.query<{ n: string }>('SELECT count(*) AS n FROM devices');
-        if (maxDevices !== undefined && Number(n.rows[0]!.n) >= maxDevices) throw new QuotaError('device capacity reached');
+        const count = Number((await client.query<{ n: string }>('SELECT count(*) AS n FROM devices')).rows[0]!.n);
+        if (maxDevices !== undefined && count >= maxDevices) throw new QuotaError('device capacity reached');
         const r = await client.query<{ id: string }>('INSERT INTO devices (secret_hash) VALUES ($1) RETURNING id', [secretHash]);
-        await client.query('COMMIT');
-        onCount?.(Number(n.rows[0]!.n) + 1);
-        return r.rows[0]!.id;
-      } catch (e) {
-        await client.query('ROLLBACK').catch(() => undefined);
-        throw e;
-      } finally {
-        client.release();
-      }
+        return { count, id: r.rows[0]!.id };
+      });
+      onCount?.(count + 1);
+      return id;
     },
 
     async expireUnusedDevices(inactiveBefore) {
@@ -109,9 +103,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
      * so it is pulled again.
      */
     async upsert(deviceId, docs, quota, guard?: GrowthGuard): Promise<StoreResult> {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
+      return withTransaction(pool, async client => {
         await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [deviceId]);
         const device=await client.query<{account_id:string|null}>('SELECT account_id FROM devices WHERE id=$1 FOR UPDATE',[deviceId]);
         if(!device.rowCount)throw new CloudDeletedError();
@@ -144,14 +136,8 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
         }
         if(plan.result.accepted.length)await client.query('UPDATE devices SET cloud_revision=cloud_revision+1 WHERE id=$1',[deviceId]);
         await opts.beforeCommit?.(deviceId);
-        await client.query('COMMIT');
         return plan.result;
-      } catch (e) {
-        await client.query('ROLLBACK').catch(() => undefined);
-        throw e;
-      } finally {
-        client.release();
-      }
+      });
     },
 
     async current(deviceId, keys) {

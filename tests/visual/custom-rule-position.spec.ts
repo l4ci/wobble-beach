@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { openPlay } from './menu-entry';
 import { PRESETS } from './presets';
@@ -10,9 +11,7 @@ for (const [screen, chip, dropdown, scroller] of [
   test(`${screen} custom rule picks keep position and focus in the app @desktop @mobile`, async ({ page }, info) => {
     await page.setViewportSize({ width: 320, height: 390 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(preset => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-    }, PRESETS.playerGold);
+    await seedPage(page, { preset: PRESETS.playerGold });
     await page.goto('/dist/index.html');
     await openPlay(page);
     if (screen === 'online') {
@@ -67,12 +66,11 @@ for (const [screen, chip, dropdown, scroller] of [
 for (const screen of ['solo', 'tournament', 'online'] as const) {
   test(`${screen} rule tabs and help use the gamepad without changing rules @desktop`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(preset => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    await seedPage(page, { preset: PRESETS.playerGold }, () => {
       const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
       Reflect.set(window, '__rulePad', pad);
       Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-    }, PRESETS.playerGold);
+    });
     const pad = async (button: number) => {
       for (const pressed of [true, false]) await page.evaluate(async ({ button, pressed }) => {
         const pad = Reflect.get(window, '__rulePad') as { buttons: { pressed: boolean; value: number }[] };

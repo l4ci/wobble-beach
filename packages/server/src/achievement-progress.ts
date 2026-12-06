@@ -1,4 +1,4 @@
-import type { AccountCollection, VerifiedResult } from '@wobble/shared';
+import { isMatchVoidReason, type AccountCollection, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
 import { ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
 import type { StoredTicket, TicketStatus } from './match-store';
 import type { HeldSeats } from './ending-counts';
@@ -62,8 +62,13 @@ export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, 
   return { counters: countersOf(st), through: p?.through && before(key, p.through) ? p.through : key };
 }
 
-/** Voids the server caused, not the player: a deploy changed the canonical version, or a ranked pairing broke at issue. */
-const SERVER_VOIDS: readonly string[] = ['version', 'interrupted'];
+/**
+ * Whether a void reason is the server's doing, not the player's: a deploy changed the canonical version, or a ranked pairing broke
+ * at issue. Every reason is classified, so a new one fails the type check until it is.
+ */
+const SERVER_VOID: Record<MatchVoidReason, boolean> = {
+  version: true, interrupted: true, unattested: false, untouched: false, undecided: false, simultaneous: false, diverged: false, unconfirmed: false,
+};
 
 /**
  * Whether ticket `t` starts the streak again: `t` comes before the last counted ticket in issue order (it settles out of
@@ -78,7 +83,7 @@ export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket
   const key = { at: t.issuedAt, id: t.id };
   if (before(key, from)) return true;
   return others.some(u => before(from, { at: u.issuedAt, id: u.id }) && before({ at: u.issuedAt, id: u.id }, key)
-    && (u.status === 'open' || u.status === 'rejected' || (u.status === 'void' && !SERVER_VOIDS.includes(u.reason ?? ''))));
+    && (u.status === 'open' || u.status === 'rejected' || (u.status === 'void' && !(isMatchVoidReason(u.reason) && SERVER_VOID[u.reason]))));
 }
 
 /**

@@ -1,6 +1,6 @@
 /**
  * The rules of one online attempt that differ between an ordinary match (a room, a quick match) and Ranked (#1330, #1437).
- * Chosen once when the attempt starts (`OnlineConnOps.reset` gives `UNRATED`, `api.ranked()` picks `RANKED`) and read at
+ * Chosen once when the attempt starts (`OnlineConnOps.apply(reset)` gives `UNRATED`, `api.ranked()` picks `RANKED`) and read at
  * the seams: the service (ticket, retry, failure, rematch, alternatives), the match (departure, reconnect window), the
  * screens (rated). A second queue mode is a new value here, not a new hunt for branches.
  */

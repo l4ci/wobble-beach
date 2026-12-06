@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -5,8 +6,7 @@ import { expectBooted } from './wait-for-state';
 import { openPlay } from './menu-entry';
 
 async function boot(page: Page, preset: keyof typeof PRESETS = 'player') {
-  await page.addInitScript(p => { (window as unknown as { __preset: unknown }).__preset = p; }, PRESETS[preset]);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS[preset], clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
@@ -70,8 +70,7 @@ test('settings return remains usable after a direct Account link @desktop', asyn
   await page.route('**/api/**', route => route.fulfill({
     status: new URL(route.request().url()).pathname === '/api/account' ? 401 : 200, json: {},
   }));
-  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.player);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist-cloud/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await expectBooted(page);
@@ -86,8 +85,7 @@ test('account link arriving while Settings is open from the main menu returns to
   await page.route('**/api/**', route => route.fulfill({
     status: new URL(route.request().url()).pathname === '/api/account' ? 401 : 200, json: {},
   }));
-  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.player);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist-cloud/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await page.locator('#settings-button').click();
@@ -109,7 +107,14 @@ test.describe('tournament setup ribbon returns', () => {
     await page.locator('#t-players > .slot').first().getByRole('button', { name: 'Volker', exact: true }).click();
     await expect(page.locator('#t-players > .slot').first().locator('.pfchip')).toContainText('Volker');
     const leaveEditor = async (id: string) => {
-      if (back === 'button') await page.click(id); else await page.keyboard.press('Escape');
+      if (back === 'button') await page.click(id);
+      else {
+        // The pointer still rests where the last click landed (the language option, the Edit button). After the
+        // list closes, a help "?" can slide under it, and Chromium delivers that hover late, after layout settles.
+        // An open help tip takes the Escape by design (help-tip.ts), so park the pointer on the backdrop first.
+        await page.mouse.move(0, 0);
+        await page.keyboard.press('Escape');
+      }
       await expect(page.locator('#m-tour')).toBeVisible();
     };
     await expect(page.locator('#m-title')).toHaveText('Lokales Turnier');

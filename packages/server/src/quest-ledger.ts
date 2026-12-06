@@ -1,3 +1,4 @@
+import type { MemoryAccountGuard } from './memory-account-guard';
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type VerifiedResult } from '@wobble/shared';
 import {
   activateQuests, calendarAt, claimQuest, decodeProfiles, decodeStats, parseQuestState, questClaimable, questEnded, questEventAt, questInventory, settleQuestMatch,
@@ -233,7 +234,7 @@ export interface QuestCreditor { credit(t: StoredTicket, result: VerifiedResult,
  */
 export function memoryQuestStore(
   ledger: { post: LedgerPost }, collectionOf: (accountId: string) => AccountCollection | undefined, economyVersion: number,
-  authorize: (proof: AccountProof, device: string) => void = () => {}, wait: () => Promise<void> | undefined = () => undefined,
+  guard: MemoryAccountGuard,
   onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`),
 ): QuestStore & QuestCreditor & {
   deleteAllForAccount(accountId: string): Promise<void>;
@@ -258,30 +259,28 @@ export function memoryQuestStore(
     },
     async state(accountId, profileId) { const s = states.get(key(accountId, profileId)); return s ? copy(s) : null; },
     async visit(proof, device, profileId, at) {
-      const pending = wait();
-      if (pending) await pending;
-      authorize(proof, device);
-      const collection = collectionOf(proof.accountId);
-      if (!holdsProfile(collection, profileId)) return 'unknown-profile';
-      apply(proof.accountId, profileId, questVisitOf(states.get(key(proof.accountId, profileId)) ?? null, profileId, questDocsOf(collection, profileId), at));
-      return 'ok';
+      return guard(proof, device, () => {
+        const collection = collectionOf(proof.accountId);
+        if (!holdsProfile(collection, profileId)) return 'unknown-profile';
+        apply(proof.accountId, profileId, questVisitOf(states.get(key(proof.accountId, profileId)) ?? null, profileId, questDocsOf(collection, profileId), at));
+        return 'ok';
+      });
     },
     async claim(proof, device, input) {
-      const pending = wait();
-      if (pending) await pending;
-      authorize(proof, device);
-      const me = proof.accountId, receipt = questReceipt(input.questId), k = key(me, input.profileId);
-      const holds = holdsProfile(collectionOf(me), input.profileId);
-      return ledger.post(me, input.profileId, (entries, balance) => {
-        const priorEntry = entries.find(e => e.requestId === input.requestId);
-        const { result, state } = decideQuestClaim(input, {
-          prior: priorEntry ? (priorEntry.source === 'quest' && questClaimOf(priorEntry)) || 'taken' : null,
-          holdsProfile: holds, state: states.get(k) ?? null,
-          booked: entries.some(e => e.source === 'quest' && e.profileId === input.profileId && e.ticketId === receipt),
+      return guard(proof, device, () => {
+        const me = proof.accountId, receipt = questReceipt(input.questId), k = key(me, input.profileId);
+        const holds = holdsProfile(collectionOf(me), input.profileId);
+        return ledger.post(me, input.profileId, (entries, balance) => {
+          const priorEntry = entries.find(e => e.requestId === input.requestId);
+          const { result, state } = decideQuestClaim(input, {
+            prior: priorEntry ? (priorEntry.source === 'quest' && questClaimOf(priorEntry)) || 'taken' : null,
+            holdsProfile: holds, state: states.get(k) ?? null,
+            booked: entries.some(e => e.source === 'quest' && e.profileId === input.profileId && e.ticketId === receipt),
+          });
+          if (result.kind !== 'ok' || priorEntry || !state) return { result };
+          states.set(k, copy(state));
+          return postEntries(result, entries, balance, [questClaimEntry(me, result.claim, economyVersion)]);
         });
-        if (result.kind !== 'ok' || priorEntry || !state) return { result };
-        states.set(k, copy(state));
-        return postEntries(result, entries, balance, [questClaimEntry(me, result.claim, economyVersion)]);
       });
     },
     closeAtOpening(accountId, profileId, claimed, at) {

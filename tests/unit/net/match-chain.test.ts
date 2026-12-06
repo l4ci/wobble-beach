@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { matchChain } from '../../../packages/server/src/match-digest';
-import { createMatchChain, CHAIN_STRIDE } from '../../../src/net/match-chain';
+import { MATCH_CHECKPOINT_STRIDE as CHAIN_STRIDE } from '@wobble/shared/protocol';
+import { createMatchChain } from '../../../src/net/match-chain';
 import type { InputFrame } from '../../../src/sim/types';
 
 const f = (o: Partial<InputFrame> = {}): InputFrame => ({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null, ...o });

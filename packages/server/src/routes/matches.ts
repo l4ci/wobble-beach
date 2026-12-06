@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, RATING_PROVISIONAL_GAMES, ROUTES,
-  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest, isQuestVisitRequest, pickCustomRules, sameEventPlaylist, weeklyEventAt,
+  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchSubmission, isMatchTicketRequest, isQuestVisitRequest, pickCustomRules, sameEventPlaylist, weeklyEventAt,
   type EventPlaylist, type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchVerdict, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, DIFF, careerOpponent, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
@@ -225,10 +225,9 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     // The log counts from here: a local log is bounded by the wall time to its arrival (`judge`), never by the verifier's queue.
     const arrivedAt = now();
     // 1. Shape, bytes, frames and a structural scan of the text against the live input ranges: nothing is expanded yet.
-    const b = req.body as Record<string, unknown> | null | undefined;
-    if (typeof b !== 'object' || b === null || typeof b.body !== 'string' || typeof b.length !== 'number' || !Number.isInteger(b.length) || b.length < 1
-      || typeof b.checksum !== 'number' || !Number.isInteger(b.checksum) || b.checksum < 0 || b.checksum > 0xffff_ffff) return reply.code(400).send({ error: 'invalid-log' });
-    const { body, length, checksum } = b as { body: string; length: number; checksum: number };
+    // Any length passes the shape check here: a log longer than the tick cap answers 413, after the byte limit.
+    if (!isMatchSubmission(req.body, Infinity)) return reply.code(400).send({ error: 'invalid-log' });
+    const { body, length, checksum } = req.body;
     if (Buffer.byteLength(body) > MATCH_LOG_BYTES) return reply.code(413).send({ error: 'log-too-large' });
     if (length > MATCH_LOG_TICKS) return reply.code(413).send({ error: 'log-too-long' });
     if (!scanInputBody(body, length, LIVE_INPUT_BOUNDS)) return reply.code(400).send({ error: 'invalid-log' });

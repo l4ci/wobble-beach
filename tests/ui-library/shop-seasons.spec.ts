@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test } from '@playwright/test';
 
 for (const [id, seasons] of [
@@ -5,8 +6,7 @@ for (const [id, seasons] of [
   ['shop-featured-in-season', ['winter']],
   ['shop-overlapping-seasons', ['christmas', 'winter']],
 ] as const) test(`shop season tabs: default and key cycling with ${seasons.length} active seasons (#1817)`, async ({ page }) => {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&viewport=390x844`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, id, { query: '&verify=off&viewport=390x844' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   // Every entry opens on New in production. The overlap case is displayed on Winter for visual inspection.
   await frame.locator('#shop-cats [data-chip="featured"]').click();
@@ -36,8 +36,7 @@ for (const [id, seasons] of [
 });
 
 test('shop-overlapping-seasons verifies its named tabs and single timer in the library (#1817)', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=shop-overlapping-seasons&viewport=390x844');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'shop-overlapping-seasons', { query: '&viewport=390x844' });
   await expect(page.locator('#expectations [data-status="pass"]')).toHaveCount(3);
   await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
 });

@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
@@ -11,7 +12,7 @@ test.use({ viewport: { width: 390, height: 500 } });
 
 async function load(page: Page): Promise<void> {
   await page.goto(BUILD);
-  await page.evaluate((preset) => { localStorage.clear(); for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
   await expectBooted(page);
 }

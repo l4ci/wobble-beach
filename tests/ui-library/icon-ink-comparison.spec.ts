@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test } from '@playwright/test';
 
 const surfaces = ['selected-chip', 'control-hint', 'night-panel'];
@@ -6,8 +7,7 @@ const ids = ['device:mouse', 'device:keyboard', 'rule:rocket', 'achievement:dead
 
 test('ink comparison verifies all four approved drawings across nine fixture-only treatments', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1400 });
-  await page.goto('/tools/ui-library/index.html?case=icon-ink-comparison&view=whole&verify=on');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'icon-ink-comparison', { query: '&view=whole&verify=on' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   await expect(frame.locator('[data-ink-state]')).toHaveCount(9);
   await expect(frame.locator('[data-icon] svg')).toHaveCount(36);

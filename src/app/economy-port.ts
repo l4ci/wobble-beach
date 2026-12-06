@@ -4,6 +4,7 @@ import { achTier, achTierGold, claimAchievement as payAchievement, claimGoldBetw
 import { buy, buySet as buySetParts, buyStatus, setBuyStatus, type BuyStatus } from '../profile/shop';
 import type { Profile, ProfileStats } from '../config/types';
 import type { QuestState } from '../config/quests';
+import { MILESTONE_ITEMS } from '../data/level-rewards';
 import { itemSeasons } from './seasons';
 import type { CommandResult, EconomyMode, EconomyService, EconomyView } from './economy-service';
 
@@ -48,6 +49,12 @@ export interface EconomyPort {
    */
   awardsLocally(profileId: string): boolean;
   /**
+   * The award guard (#1346, #1997): every settlement that pays gold, XP or items (game, tournament, AFK) runs through here.
+   * Unless the profile awards locally, `run` still counts games, wins, points and achievement progress, but gold, XP and the
+   * inventory stay as they were: the server's ledger is the only writer of those numbers.
+   */
+  settle<T>(p: Profile, st: ProfileStats, run: () => T): T;
+  /**
    * The server alone books the profiles' career first-win gold (#1725): an account is signed in, in any economy mode. Before the
    * economy is live the gold waits on the server, so this device never pays it (else the opening would take it and pay it twice).
    */
@@ -83,6 +90,7 @@ type Adapter = Pick<EconomyPort, 'buyItem' | 'buySet' | 'claimTier'> & {
   claimQuest(profileId: string, instanceId: string): Maybe<QuestOutcome>;
 };
 
+const MILESTONE_IDS: ReadonlySet<string> = new Set(Object.values(MILESTONE_ITEMS));
 const NONE = { kind: 'none' } as const, OFFLINE = { kind: 'offline' } as const;
 const refusedClaimed = (res: NotBooked): boolean => res.kind === 'refused' && res.error === 'claimed';
 
@@ -210,6 +218,15 @@ export function createEconomyPort(d: EconomyPortDeps): { port: EconomyPort; conn
   const port: EconomyPort = {
     mode,
     awardsLocally: profileId => mode(profileId) === 'local',
+    settle(p, st, run) {
+      if (port.awardsLocally(p.id)) return run();
+      const { gold, xp } = st, inventory = [...p.inventory];
+      const out = run();
+      // The milestone items it just granted stay (maintainer decision on #1529, option b): the server keeps a sent one up to its level.
+      const granted = p.inventory.filter(id => MILESTONE_IDS.has(id) && !inventory.includes(id));
+      st.gold = gold; st.xp = xp; p.inventory.splice(0, p.inventory.length, ...inventory, ...granted);
+      return out;
+    },
     careerGoldOnServer: () => server?.svc.signedIn() ?? false,
     view(profileId) {
       const v = server?.svc.view(profileId);

@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { kontoDocs, PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
@@ -6,12 +7,11 @@ test.use({ locale: 'en-US' });
 
 test('konto: own account tag copies the full name and stays hidden for an older server @desktop @mobile', async ({ page }, info) => {
   let tagged = true;
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.playerAccount }, () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
       writeText: async (text: string) => { document.body.dataset.copiedTag = text; },
     } });
-  }, PRESETS.playerAccount);
+  });
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/account') return route.fulfill({ json: {
