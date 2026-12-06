@@ -77,6 +77,7 @@
   .award .lvnum .old{opacity:0}
 
 #navigation-leave {
+  font-family: Fredoka,"Fredoka Fallback",system-ui,sans-serif;
   max-width: min(440px, calc(100vw - 32px));
   box-sizing: border-box;
   border: 1px solid #ffffff30;

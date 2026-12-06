@@ -19,6 +19,6 @@ export default defineConfig({
     { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--mute-audio'] } } },
     // Icon artwork and image decoding are checked in both engines; the sheet must stay portable.
     // The fade is drawn with overlays so it renders the same in WebKit (a mask clips the close X there).
-    { name: 'webkit', testMatch: ['achievement-lines.spec.ts', 'icon-cosmetics-popups.spec.ts', 'icon-ink-comparison.spec.ts', 'icon-adapters.spec.ts', 'icon-set.spec.ts', 'scroll-fade.spec.ts', 'dropdown.spec.ts', 'rating-row-narrow.spec.ts', 'save-conflict.spec.ts', 'font-fallback.spec.ts'], use: { browserName: 'webkit' } },
+    { name: 'webkit', testMatch: ['achievement-lines.spec.ts', 'icon-cosmetics-popups.spec.ts', 'icon-ink-comparison.spec.ts', 'icon-adapters.spec.ts', 'icon-set.spec.ts', 'scroll-fade.spec.ts', 'dropdown.spec.ts', 'rating-row-narrow.spec.ts', 'save-conflict.spec.ts', 'font-fallback.spec.ts', 'dialog-font.spec.ts'], use: { browserName: 'webkit' } },
   ],
 });
