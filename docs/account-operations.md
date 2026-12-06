@@ -1,105 +1,107 @@
-# Kontobetrieb und Wiederherstellung
+# Account operations and recovery
 
-[Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
+[Documentation](README.md) · [Project start and commands](../README.md)
 
-## Mailversand
+## Mail delivery
 
-Der SMTP-Adapter benötigt `PUBLIC_ORIGIN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` und `SMTP_FROM` (siehe `deploy/.env.example`). Port 587 verwendet verpflichtendes STARTTLS, Port 465 implizites TLS; Zertifikatsprüfung bleibt aktiv. Ohne Mailkonfiguration bleiben Gastspiel und der Geräte-Spiegel des Gaststands verfügbar, der Kontodienst meldet fehlende Verfügbarkeit. Geheimnisse gehören ausschließlich in die Deployment-Umgebung. Keine Token, Links oder Zugangsdaten in Betriebslogs kopieren.
+The SMTP adapter needs `PUBLIC_ORIGIN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM` (see `deploy/.env.example`). Port 587 uses mandatory STARTTLS, port 465 implicit TLS; certificate checks stay on. Without mail configuration, guest play and the device mirror of the guest state work; the account service reports itself unavailable. Secrets live only in the deployment environment; never copy tokens, links or credentials into operations logs.
 
-Beispiel für [Resend SMTP](https://resend.com/docs/send-with-smtp), nachdem die Domain verifiziert wurde: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_SECURE=0`, `SMTP_USER=resend`, `SMTP_FROM="Wobble Beach <login@wobble-beach.gg>"`. Port 587 verwendet verpflichtendes STARTTLS mit Zertifikatsprüfung. Diese Verbindung wurde von Eve aus geprüft; Port 465 war dort nicht erreichbar. Als `SMTP_PASS` dient ein eigener API-Key mit **Sending access**, auf die verifizierte Domain beschränkt. Den Schlüssel ausschließlich in die Server-Umgebung eintragen, niemals ins Repository.
+Example for [Resend SMTP](https://resend.com/docs/send-with-smtp) after the domain is verified: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_SECURE=0`, `SMTP_USER=resend`, `SMTP_FROM="Wobble Beach <login@wobble-beach.gg>"`. This was tested from Eve; port 465 was not reachable there. `SMTP_PASS` is a dedicated API key with **Sending access**, limited to the verified domain. Put the key only in the server environment, never in the repository.
 
-Auf Eve verwenden die laufenden Container `/srv/wobble-beach/repo/deploy/docker-compose.yml`; die ältere äußere `/srv/wobble-beach/compose.yaml` ist eine frühere reine Web-Konfiguration. Für Releases die Repository-Compose mit `/srv/wobble-beach/repo/deploy/.env` verwenden. Die Datei bleibt privat (Modus 600); keine expandierte Compose-Konfiguration mit Secrets ausgeben. Der API-Container erhält die SMTP-Variablen aus dieser Konfiguration. Eine erfolgreich angenommene Testmail bestätigt noch nicht den Eingang im Postfach; den vollständigen Anmeldeablauf nach dem Deployment separat prüfen.
+On Eve the API container gets the SMTP variables from `/srv/wobble-beach/repo/deploy/.env` through the repository compose; compose paths, mode 600 and the no-expanded-config rule are in the production section of `CLAUDE.md`. The outer `/srv/wobble-beach/compose.yaml` is a former web-only setup.
 
-Vor Aktivierung mit dem tatsächlichen Versanddienst Verbindung und Authentifizierung prüfen, danach eine kontrollierte Testmail an ein eigenes Postfach senden und den Link in einem zweiten Browser bestätigen. Eine erfolgreiche SMTP-Verbindungsprüfung allein beweist weder Absenderfreigabe noch Zustellung. Die Repository-Tests verwenden einen lokalen SMTP-Empfänger; produktiver Versand ist ohne reale Deployment-Konfiguration **nicht verifiziert**.
+Before going live with the real provider, check connection and authentication, send a test mail to your own mailbox and confirm the link in a second browser. A passing SMTP check proves neither sender approval nor delivery, and an accepted test mail does not prove inbox arrival: check the full sign-in flow after deployment. Repository tests use a local SMTP receiver; production delivery is **not verified** without the real configuration.
 
-## Unterbrochene Spielstandwahl
+## Interrupted save choice
 
-Bei einer fehlgeschlagenen Spielstandwahl den Browserspeicher des betroffenen Geräts erhalten. Vor der Serveranfrage speichert das Gerät beide Kandidaten als ausstehende Wahl im lokalen Kontospeicher. Eine teilweise entfernte Gastkopie oder ein fehlgeschlagener lokaler Abschluss löscht diese Kandidaten nicht; nach dem Neuladen und Anmelden erscheint der ursprüngliche Konflikt erneut. Neue lokale Spielergebnisse bleiben ebenfalls darin erhalten. Erst ein erfolgreicher Abschluss entfernt die ausstehende Wahl samt dem verworfenen Stand. Der Server hält dafür keine Sicherheitskopie vor.
+After a failed save choice, keep the affected device's browser storage. Before the server request the device stores both candidates as a pending choice in the local account store. A partly removed guest copy or failed local finish does not delete them; after reload and sign-in the conflict shows again. New local game results are kept there too. Only a successful finish removes the pending choice and the discarded state. The server keeps no backup.
 
-Nutzen mehrere Tabs dieselbe ausstehende Wahl, entfernt eine abgewiesene Serveranfrage deren Kandidaten nicht: Eine andere Anfrage könnte bereits erfolgreich gewesen sein. Ein Schreibversuch aus einem Tab mit veraltetem Stand wird während der Wiederherstellung abgewiesen. Den aktuellen Stand vor dem Weiterspielen neu laden. Eine Abmeldung wird vor der Serveranfrage abgelehnt, solange eine Wahl aussteht; zuerst die Wahl abschließen. Endet die Sitzung auf dem Server von selbst (401), bleibt die ausstehende Wahl auf dem Gerät erhalten und erscheint nach der nächsten Anmeldung erneut. Beim Sperren der Cloud (Kontolöschung oder Serverantwort 410) wird zuerst der aktuelle lokale Stand aus der ausstehenden Wahl wiederhergestellt; nur der andere Kandidat entfällt. Scheitert die Wiederherstellung, bleibt die ausstehende Wahl für einen erneuten Versuch erhalten.
+If several tabs share one pending choice, a rejected server request does not remove its candidates: another request may already have succeeded. A write from a tab with stale state is rejected during recovery; reload the current state before playing on. Sign-out is refused before the server request while a choice is pending; finish the choice first. If the server session ends by itself (401), the pending choice stays on the device and shows again after the next sign-in. When the cloud locks (account deletion or server response 410), the current local state is first restored from the pending choice; only the other candidate is lost. If the restore fails, the pending choice stays for another try.
 
-Die ausstehende Wahl ist ein optionales zusätzliches Feld im lokalen Kontospeicher der Version 1. Bestehende Daten benötigen deshalb keine Migration. Ältere Programmstände ignorieren dieses Feld und bieten die Wiederherstellung nicht; während einer ausstehenden Wahl nicht auf einen älteren Build zurückgehen.
+The pending choice is an optional extra field in version 1 of the local account store, so existing data needs no migration. Older builds ignore the field and offer no recovery; do not roll back to an older build while a choice is pending.
 
-## Anfragen je Sitzung zählen
+## Counting requests per session
 
-Das Anfrage-Log der API (Format in `docs/deploy.md`) trägt seit #1655 zwei Felder. `session` sind 10 Hexziffern eines HMAC-SHA256 der Sitzung. `build` ist die Build-ID des Clients. Anfragen ohne angemeldete Sitzung haben kein `session`; fehlt oder ist der Header ungültig, fehlt `build`. Der HMAC-Schlüssel entsteht bei jedem Start des API-Prozesses neu und wird nirgends gespeichert. Deshalb gilt: derselbe Wert bedeutet dieselbe Sitzung nur innerhalb eines Containerlaufs. Nach einem Neustart oder Neuerstellen der API hat dieselbe Sitzung einen anderen Wert. Zählungen nur innerhalb eines Laufs vergleichen. Aus dem Wert lassen sich weder Sitzung noch Konto bestimmen.
+Since #1655 the API request log (format in `docs/deploy.md`) has two fields: `session`, 10 hex digits of an HMAC-SHA256 of the session, and `build`, the client's build ID. Requests without a signed-in session have no `session`; a missing or invalid header means no `build`. The HMAC key is new on each API process start and never stored, so equal values mean the same session only within one container run; after a restart or re-creation the value changes. Compare counts only within one run. The value reveals neither session nor account.
 
 ```sh
-# Save-Polls (aktuelles und vorheriges Präfix, /v4 und /v3) je Sitzung und Build im gewählten Zeitfenster; nur Zählwerte, session und build.
+# Save polls (current and previous prefix, /v4 and /v3) per session and build in the chosen time window; counts, session and build only.
 docker compose -f /srv/wobble-beach/repo/deploy/docker-compose.yml logs --no-log-prefix --since 2026-12-01T20:00:00Z --until 2026-12-01T20:01:00Z api \
   | grep '"event":"request"' | grep -E '"route":"/v[34]/account/saves/poll"' \
   | jq -r '[.session // "-", .build // "-"] | join(" ")' | sort | uniq -c | sort -rn | head
 ```
 
-Die Zeile hat keinen Zeitstempel; das Zeitfenster bestimmen allein `--since` und `--until` (Beispiel: eine Minute). Ohne beide zählt der Befehl das ganze Log seit dem Containerstart. Abgewiesene Anfragen (429) einer angemeldeten Sitzung tragen deren `session`-Wert ebenfalls.
+The line has no timestamp; only `--since` and `--until` set the window (example: one minute). Without both, the command counts the whole log since container start. Rejected requests (429) of a signed-in session also carry its `session` value.
 
-## Separates Löschjournal und Wiederherstellung
+## Separate deletion journal and restore
 
-Der API-Container benötigt `DELETION_JOURNAL_PATH` auf einem eigenen dauerhaften Volume. Die Beispiel-Compose mountet `deletions` unter `/var/lib/wobble-deletions`, getrennt von `pgdata`. Das Journal enthält ausschließlich interne Konto-IDs und widerrufene Geräte-Tokenhashes, keine E-Mail-Adressen oder Spielstände. Ein Löschintent wird vor der Datenbanklöschung angehängt und per `fsync` gesichert. Beim Start wird das aktuelle Journal erneut auf die Datenbank angewandt, bevor Cloud/Auth erreichbar werden. Die Wiederholung entfernt dieselben Kontodaten wie die Kontolöschung, darunter das Schattenbuch für Gold und XP (`ledger_entries`, `ledger_balances`). Gemeinsame Match-Tickets bleiben mit anonymisiertem gelöschtem Sitz für das andere Konto erhalten; Tickets ohne anderes Konto werden samt Ergebnis gelöscht (siehe `docs/accounts.md`).
+The API container needs `DELETION_JOURNAL_PATH` on its own persistent volume; the example compose mounts `deletions` at `/var/lib/wobble-deletions`, apart from `pgdata`. The journal holds only internal account IDs and revoked device token hashes, no emails or saves. A deletion intent is appended and `fsync`ed before the database deletion. On start the current journal is re-applied before cloud/auth become reachable. The replay removes the same account data as account deletion, including the shadow ledger for gold and XP (`ledger_entries`, `ledger_balances`). Shared match tickets stay for the other account with the deleted seat anonymized; tickets with no other account are deleted with their result (see `docs/accounts.md`).
 
-Einmalig bei der ersten kontrollierten Einrichtung, bevor Cloud/Auth aktiviert werden:
+Once, at the first controlled setup, before cloud/auth are enabled:
 
 ```sh
 docker compose -f deploy/docker-compose.yml build api
 docker compose -f deploy/docker-compose.yml run --rm --no-deps api node dist/journal-init.mjs
-# Falls die API bereits mit gesperrter Cloud läuft: nach erfolgreicher Einrichtung neu starten.
+# If the API already runs with the cloud locked: restart it after a successful setup.
 docker compose -f deploy/docker-compose.yml restart api
 ```
 
-Der Initialisierungsbefehl überschreibt keine vorhandene Datei. Spätere Starts legen ein fehlendes Journal niemals automatisch neu an. Bei fehlendem, unlesbarem oder beschädigtem Journal bleiben Cloud/Auth gesperrt; lokales Spielen ist weiterhin möglich. Liveness allein bestätigt keine Cloud-Bereitschaft; `GET /api/healthz` meldet sie als `"cloud":false` (siehe `docs/deploy.md`). Den Grund der Sperre nennt das API-Log einmal pro Ereignis: `cloud and accounts locked at start: …` (Start) oder `account deletion failed after its fence commit; …` (Löschung), jeweils mit Fehlerklasse, Code und Meldung, ohne Konto-IDs, E-Mail-Adressen oder Token-Hashes; die Sperre selbst bleibt unverändert bis zum Neustart. Die tatsächliche produktive Compose-Datei muss denselben dauerhaften Mount und Pfad bereitstellen; die Repository-Vorlage ist kein Nachweis der laufenden Serverkonfiguration.
+The init command never overwrites a file, and later starts never create a missing journal. With a missing, unreadable or damaged journal, cloud/auth stay locked; local play works. Liveness alone does not confirm cloud readiness; `GET /api/healthz` reports it as `"cloud":false` (see `docs/deploy.md`). The API log names the lock reason once per event: `cloud and accounts locked at start: …` (start) or `account deletion failed after its fence commit; …` (deletion), each with error class, code and message, without account IDs, email addresses or token hashes; the lock itself stays until restart. The production compose file must provide the same persistent mount and path; the repository template proves nothing about the running server.
 
-Eine einzelne Anfrage ohne Cookie an `/api/account` prüft die Sperre ohne Mailversand: `401` bedeutet, dass die Authentifizierungsroute erreichbar ist, `503` bedeutet weiterhin nicht verfügbar. Das prüft weder SMTP-Zustellung noch Dateninhalte. Nicht als eng getakteten Monitor verwenden; die Route besitzt ein Anfragelimit.
+A single request without cookie to `/api/account` checks the lock without sending mail: `401` means the auth route is reachable, `503` means still unavailable. This checks neither SMTP delivery nor data. Do not use it as a tight monitor; the route has a request limit.
 
-Eine bereits autorisierte, unterbrochene Löschung sperrt das betroffene Konto dauerhaft gegen weitere Änderungen, bis die Wiederanlaufbereinigung abgeschlossen ist. Diese Sperre übersteht auch einen fehlgeschlagenen Datenbank-Commit und verhindert, dass ein zweiter API-Prozess den Kontostand wieder freigibt. Beim Wiederanlauf werden solche Löschungen mit dem vorhandenen Journal abgeschlossen. Eine Löschung wird erst nach dauerhaftem Journaleintrag und erfolgreicher Datenbankbereinigung als erfolgreich bestätigt.
+An authorized but interrupted deletion locks the account against changes until restart cleanup finishes. The lock survives a failed database commit and stops a second API process from releasing the account. On restart the existing journal finishes such deletions. A deletion is confirmed only after a durable journal entry and successful database cleanup.
 
-Anmeldelinks besitzen bereits bei Ausstellung eine interne, noch nicht aktivierte Konto-ID. Erst die ausdrückliche Bestätigung aktiviert das Konto. Dadurch kann das aktuelle Löschjournal auch einen Datenbankstand vor der ersten Bestätigung sicher bereinigen. Migration 005 entwertet ältere Links ohne solche Eigentümerbindung; betroffene Spieler fordern einen neuen Link an. Bei alten SQL-Sicherungen deshalb die Migrationen vor Journal-Wiederholung und Freigabe von Cloud/Auth ausführen, wie beim normalen Produktionsstart.
+Sign-in links get an internal, not yet activated account ID when issued; only explicit confirmation activates the account. So the current journal can also safely clean a database state from before the first confirmation. Migration 005 invalidates older links without this owner binding; affected players request a new link. With old SQL backups, run the migrations before journal replay and before releasing cloud/auth, as on a normal production start.
 
-Vor einem Datenbank-Restore Cloud/Auth vom Verkehr nehmen, die Anwendung stoppen und das **aktuelle** externe Journal erhalten. Nur die Datenbank zurückspielen, anschließend mit dem aktuellen Journal starten und erfolgreiche Bereinigung prüfen, bevor der Verkehr zurückkehrt. Das Journal nie zusammen mit einem älteren Datenbankstand zurückrollen. Fehlende oder beschädigte Journale verlangen kontrollierte Wiederherstellung aus dem neuesten dauerhaften Stand; keine leere Ersatzdatei anlegen und keine unvollständige Zeile still abschneiden. Gleichzeitiger Verlust oder Rückrollback von Datenbank und Journal ist nicht automatisch erkennbar und durch diese Wiederherstellung nicht abgesichert.
+Before a database restore: take cloud/auth out of traffic, stop the application, keep the **current** external journal. Restore only the database, start with the current journal and confirm cleanup before traffic returns. Never roll the journal back together with an older database state. A missing or damaged journal needs a controlled restore from the newest durable state; never create an empty replacement file and never silently cut an incomplete line. Losing or rolling back database and journal together cannot be detected automatically and is not covered by this restore.
 
-Das Journal wird **nie aus einem Datenbankbackup wiederhergestellt**. Die tägliche Sicherung hält eine verschlüsselte Journal-Kopie als separate Datei (siehe [Deploy: Tägliche Sicherung](deploy.md#tägliche-sicherung)); nach einem Datenbank-Restore muss das **aktuelle** Journal erneut abgespielt werden, damit inzwischen gelöschte Konten gelöscht bleiben. Die API erledigt das beim Start vor Cloud/Auth; erst nach erfolgreichem Replay und Bereitschaftsprüfung den Verkehr freigeben.
+The journal is **never restored from a database backup**. The daily backup keeps an encrypted journal copy as a separate file (see [Deploy: Daily backup](deploy.md#daily-backup)); after a database restore the **current** journal must be replayed so that accounts deleted since stay deleted. The API does this on start before cloud/auth; release traffic only after a successful replay and readiness check.
 
-Nach einem **Ganzplatten-Image-Restore** können Datenbank und Journal gemeinsam auf einen alten Stand zurückfallen. Deshalb den wiederhergestellten Host zunächst vom Cloud/Auth-Verkehr isoliert halten und die API nicht freigeben. Den neuesten dauerhaften Journalstand außerhalb dieses Images beschaffen, kontrolliert wiederherstellen und mit den Migrationen erneut anwenden lassen. Auch die letzte tägliche Kopie kann seitdem bestätigte Löschungen vermissen: Ihre Aktualität muss geklärt sein. Fehlt ein vollständiger aktueller Widerrufsstand, bleiben Cloud/Auth gesperrt, bis der Maintainer die Wiederherstellung geklärt hat. Ein altes Journal oder eine leere Neuanlage kann den Verlust nicht reparieren; der gemeinsame Rückrollback ist nicht automatisch erkennbar.
+After a **full-disk image restore**, database and journal can both fall back to an old state. Keep the host isolated from cloud/auth traffic and do not release the API. Get the newest durable journal state from outside the image, restore it under control and let the migrations re-apply it. The last daily copy can also miss deletions confirmed since: its freshness must be clear. Without a complete current revocation state, cloud/auth stay locked until the maintainer has settled the restore. An old journal or an empty new one cannot repair the loss; the joint rollback cannot be detected automatically.
 
-Nach Kontoschreibvorgängen ist ein altes Programm-Image allein kein sicherer Daten-Rollback. Konto-Routen sperren und die zusätzlichen Tabellen erhalten, statt sie zu löschen. Das Löschjournal wird als dauerhafte Widerrufsinformation aufbewahrt; es verspricht keine sofortige Entfernung unbekannter Infrastrukturbackups oder Providerlogs.
+After account writes, an old program image alone is no safe data rollback. Lock the account routes and keep the extra tables instead of deleting them. The deletion journal is kept as durable revocation data; it does not promise immediate removal from unknown infrastructure backups or provider logs.
 
-Betriebsprüfungen im konfigurierten API-Container (keine Zugangsdaten auf der Kommandozeile):
+Operations checks in the configured API container (no credentials on the command line):
 
 ```sh
 docker compose -f deploy/docker-compose.yml exec api node dist/smtp-check.mjs
-docker compose -f deploy/docker-compose.yml exec api node dist/smtp-check.mjs eigenes-postfach@example.org
-docker compose -f deploy/docker-compose.yml exec api node dist/account-role.mjs <Konto-UUID> admin
-# Rücknahme: derselbe Befehl mit player; Rollenänderungen widerrufen alle Sitzungen.
+docker compose -f deploy/docker-compose.yml exec api node dist/smtp-check.mjs own-mailbox@example.org
+docker compose -f deploy/docker-compose.yml exec api node dist/account-role.mjs <account-uuid> admin
+# Undo: same command with player; role changes revoke all sessions.
 ```
 
-## Abgleichbericht vor der Umstellung auf die Serverwirtschaft
+## Reconciliation report before the server economy cutover
 
-`economy-report` (#1513, Aufgabe T4 des Plans auf #1347) vergleicht je Profil die Änderung im Kontospielstand seit einer Grundlinie mit den Ledger-Zeilen, die der Server seitdem gebucht hat: Gold, XP, Gegenstände (`inventory`, Anzahl neuer Gegenstände gegen Käufe), `goldEarned` und `rewardLevel`. Das Vergleichsfenster beginnt mit dem ersten `--baseline`-Lauf auf Eve. Deshalb die Grundlinie gleich nach dem Deploy von Migration 035 speichern. Befehle in `/srv/wobble-beach/repo`:
+`economy-report` (#1513, task T4 of the plan on #1347) compares, per profile, the change in the account save since a baseline with the ledger rows the server has booked since: gold, XP, items (`inventory`, count of new items against purchases), `goldEarned` and `rewardLevel`. The comparison window starts with the first `--baseline` run on Eve, so store the baseline right after deploying migration 035 (step V2 below). Commands in `/srv/wobble-beach/repo`:
 
 ```sh
-# Einmal nach dem Deploy: Grundlinie speichern. Ein weiterer Lauf behält jede gespeicherte Zeile und ergänzt nur neue Profile.
+# Once after the deploy: store the baseline. Another run keeps every stored row and only adds new profiles.
 docker compose -f deploy/docker-compose.yml exec api node dist/economy-report.mjs --baseline
-# Bericht: eine Zeile je abweichendem Feld, dann eine Zusammenfassung. Nur lesend (Read-only-Transaktion).
+# Report: one line per differing field, then a summary. Read-only (read-only transaction).
 docker compose -f deploy/docker-compose.yml exec api node dist/economy-report.mjs
-# Dieselben Zeilen als JSON in eine Datei mit Modus 600 (sie enthält Konto-IDs); nach dem Lesen löschen.
+# The same lines as JSON in a file with mode 600 (it holds account IDs); delete after reading.
 (umask 077; docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --json > economy-report.json)
 ```
 
-Die Grundlinie liegt in `economy_report_baselines` und geht mit ihrem Konto (`ON DELETE CASCADE`); keine Datei außerhalb der Datenbank hält Konto-IDs. Der Bericht nennt Konten nur über ihre ID, nie über die E-Mail-Adresse, und lässt Konten mit laufender Löschung aus. Er migriert nicht und ändert nichts; nur `--baseline` schreibt. Exit-Code 0, bei einem Fehler 1.
+The baseline lives in `economy_report_baselines` and goes with its account (`ON DELETE CASCADE`); no file outside the database holds account IDs. The report names accounts only by ID, never by email, and skips accounts with a pending deletion. It neither migrates nor changes anything; only `--baseline` writes. Exit code 0, 1 on error.
 
-Je Zeile: `client` ist die Änderung im Spielstand, `server` die Summe der Ledger-Zeilen nach der Grundlinie, `diff` der Unterschied. Gleiche Zahlen ergeben keine Zeile. Die Markierungen:
+Per line: `client` is the change in the save, `server` the sum of ledger rows after the baseline, `diff` the difference. Equal numbers give no line. Labels:
 
-- `quest-gap`: Quests, die der Spielstand seit der Grundlinie eingelöst hat und die der Server abgeschlossen, aber nicht eingelöst hält, mit ihrem Gold.
-- `achievement-gap`: Erfolgsstufen in `achClaims` seit der Grundlinie ohne Serverbuchung, mit ihrem Gold.
-- `quest-settled`: Quest-Zeilen ohne `request_id`, vor #1501 bei der Abrechnung gebucht. Ihr Gold steckt in `server`.
-- `held`: gehaltenes Gold oder XP (#1445). Es steht nicht im Schattensaldo, zählt aber in `server`, weil der Client gehaltene Matches lokal auszahlt. Allein erzeugt es keine Zeile; auf einer abweichenden Zeile nennt die Markierung nur den Betrag.
-- `late`, `late-written`, `late-unopened`: Zeilen nach einer Rücknahme der Umstellung (T6, PR #1543). Sie erscheinen nur mit `--late`, nie im Bericht ohne Flag; vor einer Rücknahme gibt es sie nicht. `late`: noch nicht im Spielstand; `late-written`: von `--write-late` eingetragen; `late-unopened`: Profil ohne Eröffnung (erst während des Schalters synchronisiert); wird nie zurückgeschrieben, auch nicht von Hand (Entscheidung auf #1544). Preis: Bei einer Rücknahme verlieren diese Profile ihr spätes Gold und ihre späten XP. Ablauf im Runbook unten, Rücknahme R5.
-- `unexplained`: der Rest, den keine Markierung erklärt.
+- `quest-gap`: quests the save has claimed since the baseline that the server holds as completed but not claimed, with their gold.
+- `achievement-gap`: achievement tiers in `achClaims` since the baseline without a server booking, with their gold.
+- `quest-settled`: quest rows without `request_id`, booked at settlement before #1501. Their gold is in `server`.
+- `held`: held gold or XP (#1445). Not in the shadow balance but counted in `server`, since the client pays held matches locally. Alone it creates no line; on a differing line it only names the amount.
+- `late`, `late-written`, `late-unopened`: rows after a cutover rollback (T6, PR #1543). They appear only with `--late`, never in the report without the flag; before a rollback they do not exist. `late`: not yet in the save; `late-written`: entered by `--write-late`; `late-unopened`: profile without opening (first synced while the switch was on); never written back, not even by hand (decision on #1544). Cost: on a rollback these profiles lose their late gold and late XP. Procedure: rollback R5 below.
+- `unexplained`: the rest that no label explains.
 
-Vor der Umstellung schließen sich `quest-gap` und `achievement-gap` nie: Der Client sendet Einlösungen erst, wenn die Serverwirtschaft aktiv ist. Sie sind erwartet und kein Fehler. Zu beurteilen sind die `unexplained`-Zeilen. Levelgold rechnet der Bericht im Levelrahmen des Clients: von `rewardLevel` der Grundlinie bis zum Level aus Grundlinien-XP plus Server-XP. Die `level`-Zeilen des Schattenledgers zählen nicht, weil dessen Saldo bei null begann. Meilensteingegenstände dieser Level gewährt der Client selbst (#1529); sie zählen in `server` beim Inventar wie Käufe.
+Before the cutover `quest-gap` and `achievement-gap` never close: the client sends claims only once the server economy is live. They are expected. Judge the `unexplained` lines. The report computes level gold in the client's level frame: from the baseline `rewardLevel` up to the level from baseline XP plus server XP. The shadow ledger's `level` rows do not count, because its balance started at zero. The client grants milestone items of these levels itself (#1529); they count in `server` under inventory like purchases.
 
-Ein Befehl für die PostgreSQL-Integrationstests: `pnpm check:int` startet einen Wegwerf-`postgres:16-alpine`-Container auf einem freien Loopback-Port, setzt `DATABASE_URL` und `RESTORE_PG_CONTAINER`, führt `pnpm -F @wobble/server test:int` aus und entfernt den Container danach. Er ist Teil von `pnpm check` und damit des Gates. Ohne Docker bricht er mit einer klaren Meldung ab, er überspringt nichts. `WB_INT_REQUIRE_RESTORE=1` (vom Skript gesetzt) lässt die `pg_dump`-Restore-Tests fehlschlagen, wenn `RESTORE_PG_CONTAINER` fehlt.
+### Integration tests
 
-Manuell, mit eigenem Container (Port aus dem Workerblock verwenden):
+One command for the PostgreSQL integration tests: `pnpm check:int` starts a disposable `postgres:16-alpine` container on a free loopback port, sets `DATABASE_URL` and `RESTORE_PG_CONTAINER`, runs `pnpm -F @wobble/server test:int` and removes the container. It is part of `pnpm check` and so of the gate. Without Docker it stops with a clear message; it skips nothing. `WB_INT_REQUIRE_RESTORE=1` (set by the script) makes the `pg_dump` restore tests fail when `RESTORE_PG_CONTAINER` is missing.
+
+By hand, with your own container (use a port from your worker block):
 
 ```sh
 docker run --rm -d --name wobble-accounts-pg-w2 \
@@ -114,192 +116,190 @@ PORT=20400 pnpm test:accounts
 docker stop wobble-accounts-pg-w2
 ```
 
-`pnpm test:accounts` baut den eigenen Account-Harness und prüft die Browser-Flows ohne Postgres oder SMTP. Im Worker `PORT` auf einen Port aus dem zugeteilten `ROTA_PORT_BASE`-Block setzen. Für drei aufeinanderfolgende Durchläufe des Shared-Collection-Falls: `PORT=$ROTA_PORT_BASE pnpm test:accounts --grep "shared collection" --repeat-each=3`. Der Fall wartet nach einer Auswahl auf die neue Revision im anderen Browser, bevor dieser schreibt. Der anschließende automatische Empfang erhält 20 Sekunden: 15 Sekunden Idle-Poll plus Spielraum für HTTP und Menü-Aktualisierung.
+`pnpm test:accounts` builds its own account harness and tests the browser flows (`tests/accounts/accounts.spec.ts`) without Postgres or SMTP. In a worker, set `PORT` from the assigned `ROTA_PORT_BASE` block. Three runs of the shared collection case: `PORT=$ROTA_PORT_BASE pnpm test:accounts --grep "shared collection" --repeat-each=3`. After a choice, the case waits for the new revision in the other browser before that one writes; the next automatic receive gets 20 seconds (15 seconds idle poll plus slack for HTTP and menu refresh).
 
-Der Spec bedient das Konto-Tab über die Statuszeile statt über feste Knöpfe: „Confirm sign-in“, „Check again“ und „Reconnect cloud“ (der Spec läuft englisch) sind `[data-action="confirm"|"refresh"|"reactivate"]` in `#account-status`. Einen Spielstandkonflikt entscheidet der Spec im Popup mit zwei Ständen und einer zweiten Bestätigung; es gibt keine Backup-Ansicht mehr. Die Löschbox (`#account-del-text`) existiert nur geöffnet. Eine bestätigte Auswahl lädt die App neu; der Spec wartet darauf, bevor er das Profil wieder öffnet. Einen fehlgeschlagenen Lesezugriff zeigt ein angemeldetes Konto nicht als Text an; der Spec prüft ihn über die fehlgeschlagene Anfrage und den unveränderten Scope.
+This database is for tests only: the tests delete their application tables, and the credentials are disposable. Test only after a successful readiness check.
 
-Diese Datenbank ist ausschließlich für Tests: Integrationstests löschen ihre Anwendungstabellen. Die Zugangsdaten oben sind wegwerfbare Testwerte. Erst nach erfolgreicher Bereitschaftsprüfung testen.
+`RESTORE_PG_CONTAINER` also enables the real SQL backup/restore test with this container's `pg_dump` and `psql`. It restores a pre-deletion state into another isolated database, applies the current external journal through the production start check and re-checks revocation and removal of cloud data. It then removes the extra database and test journal; never use a production database.
 
-`RESTORE_PG_CONTAINER` aktiviert zusätzlich den echten SQL-Backup-/Restore-Test mit `pg_dump` und `psql` aus diesem Container. Er erstellt eine weitere isolierte Datenbank, spielt einen Stand vor der Kontolöschung zurück, wendet das aktuelle externe Journal über die produktive Startprüfung an und prüft erneut Widerruf und Entfernung der Cloud-Daten. Die zusätzliche Datenbank und das Testjournal werden anschließend entfernt; keine Produktionsdatenbank verwenden.
+The deletion guard (`packages/server/test/deletion-coverage.int.test.ts`, #1512) seeds a row in every table with a foreign key to `accounts` or a `uuid` column named `account`, deletes the account the production way and reports each table that keeps a row (`table <name> keeps <n> row of deleted account`) or has no test row. A new account table needs `ON DELETE CASCADE` on `accounts` or a line in `purge()` (`pg-deletion-store.ts`), plus a test row in `seedEconomyRows` (`test/deletion-coverage.ts`). The restore test checks the same tables after restore and journal replay. The guard runs in a disposable schema with its own test journal.
 
-Der Löschschutz für Kontotabellen (`packages/server/test/deletion-coverage.int.test.ts`, #1512) findet jede Spalte mit Fremdschlüssel auf `accounts` und jede `uuid`-Spalte mit `account` im Namen. Er legt in jeder dieser Tabellen eine Zeile des Kontos an, löscht das Konto über den produktiven Weg und meldet jede Tabelle, die danach noch eine Zeile hält (`table <name> keeps <n> row of deleted account`), sowie jede Tabelle ohne Testzeile. Eine neue Kontotabelle braucht deshalb `ON DELETE CASCADE` auf `accounts` oder eine Zeile in `purge()` (`pg-deletion-store.ts`) und eine Testzeile in `seedEconomyRows` (`test/deletion-coverage.ts`). Der Restore-Test oben prüft dieselben Tabellen nach Rückspielen und Journal-Replay. Der Test läuft in einem Wegwerf-Schema und liest nur sein eigenes Testjournal.
+## Cutover day: switching to the server economy (#1347)
 
-## Cutover day: Umstellung auf die Serverwirtschaft (#1347)
+Runbook for the day `ECONOMY_LIVE=1` is set on Eve; then the server owns gold, XP, items and reward counters of every signed-in profile. Plan: #1347 (`rota item note show 1347 --kind plan`). All commands run on Eve in `/srv/wobble-beach/repo`, except where "dev machine" is stated. No step prints `deploy/.env` or an expanded compose config.
 
-Runbook für den Tag, an dem `ECONOMY_LIVE=1` auf Eve gesetzt wird. Danach besitzt der Server Gold, XP, Gegenstände und Belohnungszähler jedes angemeldeten Profils. Grundlage ist der Plan in #1347 (`rota item note show 1347 --kind plan`). Alle Befehle laufen auf Eve in `/srv/wobble-beach/repo`, außer wo „Entwicklerrechner“ steht. Kein Schritt gibt `deploy/.env` oder eine expandierte Compose-Konfiguration aus.
+State at writing (2026-11-26, `main` at 2da18b1bf): merged are T1 (#1518, PR #1527), T2 (#1516, PR #1524), T4 (#1513, PR #1536), T6 (#1532, PR #1543), T7 (#1519, PR #1525), T9 (#1533, PR #1545), the client set purchase (#1523, PR #1537), the level reward fence (#1529, PR #1546) and waiting for the ticket at start (#1540, PR #1542). Their commands and log lines are checked against `main`, not run on Eve. Check the preconditions before the date.
 
-Stand beim Schreiben (2026-11-26, `main` bei 2da18b1bf): Auf `main` sind T1 (#1518, PR #1527), T2 (#1516, PR #1524), T4 (#1513, PR #1536), T6 (#1532, PR #1543), T7 (#1519, PR #1525), T9 (#1533, PR #1545), der Setkauf im Client (#1523, PR #1537), der Zaun der Levelbelohnungen (#1529, PR #1546) und das Warten auf das Ticket beim Start (#1540, PR #1542). Befehle und Logzeilen aus diesen Tasks sind gegen den Code auf `main` geprüft, aber nicht auf Eve ausgeführt. Vor dem Termin die Vorbedingungen unten prüfen.
+### Preconditions
 
-### Vorbedingungen
+- **T9 deployed** (#1533, PR #1545): the client takes the protected fields from every save response. T9 ships before the switch, with empty `ECONOMY_LIVE` (decision on #1547); operator check 4 proves it. Without T9 every sync writes two revisions (step 15).
+- **Accepted cost of T9** (decision on #1547): from the T9 deployment on, even with the switch off, a signed-in device whose first economy fetch fails earns no gold or XP; shop and claims show "needs connection" until a fetch succeeds. Not a cutover bug if reported: check the connection, reload the game.
 
-- **T9 deployt** (#1533, PR #1545): Der Client übernimmt die geschützten Felder aus jeder Antwort auf einen Spielstand. T9 wird vor dem Schalter deployt, mit leerem `ECONOMY_LIVE` (Entscheidung auf #1547). Betreiberprüfung 4 weist das nach. Ohne T9 schreibt jedes Synchronisieren zwei Revisionen (Schritt 15).
-- **Hingenommener Preis von T9** (Entscheidung auf #1547): Ab dem Deployment von T9, auch bei ausgeschaltetem Schalter, verdient ein angemeldetes Gerät, dessen erster Wirtschaftsabruf fehlschlägt, kein Gold und keine XP; Shop und Einlösungen zeigen „needs connection“, bis ein Abruf gelingt. Meldet ein Spieler das, ist es kein Fehler der Umstellung: Verbindung prüfen, das Spiel neu laden.
+### Maintainer decisions
 
-### Entscheidungen des Maintainers
+All decided on 2026-11-25 (decision comments on #1347 and #1521).
 
-Alle am 2026-11-25 entschieden (Entscheidungskommentare auf #1347 und #1521).
+- **Q6** Late rows after a rollback: after 24 h an operator command writes their gold and XP into the saves: `economy-report.mjs --write-late` (T6, PR #1543). A second run writes nothing (R5).
+- **Q7** Second cutover after a rollback: allowed, but only with a per-epoch achievement baseline, built only if a rollback really happens. Today there is only epoch 1 (R6).
+- **Q9** Report window: no fixed wait (replaces the earlier "1 day" on 2026-11-26; decision on #1347). The baseline follows the T4 deployment; the switch may follow once the other steps are done. The report still runs once on production, and the maintainer gives the go on its `unexplained` lines (step 9). Cost: with very few matches, a rare booking bug can go unnoticed.
+- **Q10** Rehearsal restore: on Eve in disposable containers with copies of dump and journal. Production data stays on Eve; the production volume and real journal are never mounted (step 8).
+- **Q11** Backup before the switch: one checked dump and one deletion journal copy, both also outside Eve, by hand (steps 3 to 5). Both are deleted by hand within 14 days, as #1378 requires for dumps with deleted accounts. After that only rollback by write-back (T6) remains, not by restore. The later decision on #771 of 2026-11-26 adds a daily backup; these one-off copies keep their deletion date. Delete commands: [Delete copies (Q11)](#delete-copies-q11).
+- **Q12** Profiles that exist on only one device at the switch (never synced) start fresh, as announced.
+- **#1529 (b)** Level rewards across the switch: the client grants the milestone item (level 5, 10, 15 and 20); the server fence keeps a sent milestone item only up to the level from server XP. No migration. Accepted: a modified client gets at most these four cosmetic parts for levels reached on the server, also outside the season. Fence: #1529; client side: T9 (#1533). Both deployed before the switch (check 4).
 
-- **Q6** Späte Zeilen nach einer Rücknahme: Nach 24 h schreibt ein Betreiberbefehl ihr Gold und ihre XP in die Spielstände: `economy-report.mjs --write-late` (T6, PR #1543). Ein zweiter Lauf schreibt nichts mehr (R5).
-- **Q7** Zweite Umstellung nach einer Rücknahme: erlaubt, aber erst mit einer Basislinie der Erfolge je Epoche. Die wird erst gebaut, wenn eine Rücknahme wirklich passiert. Jetzt gibt es nur Epoche 1 (R6).
-- **Q9** Berichtsfenster: keine feste Wartezeit (ersetzt am 2026-11-26 die frühere Entscheidung „1 Tag“; Entscheidung auf #1347). Die Basislinie entsteht nach dem Deployment von T4; der Schalter darf folgen, sobald die übrigen Schritte erledigt sind. Der Bericht läuft trotzdem einmal auf Produktion, und der Maintainer gibt auf seine `unexplained`-Zeilen das Go (Schritt 9). Preis dieser Wahl: Der Bericht enthält sehr wenige Matches, ein seltener Buchungsfehler kann unentdeckt bleiben.
-- **Q10** Probe-Wiederherstellung: auf Eve in Wegwerf-Containern, mit Kopien von Dump und Journal. Produktionsdaten verlassen Eve dafür nicht; das Produktionsvolume und das echte Journal werden nie eingehängt (Schritt 8).
-- **Q11** Sicherung vor dem Schalter: ein geprüfter Dump und eine Kopie des Löschjournals, beide auch außerhalb von Eve, von Hand nach diesem Runbook (Schritt 3 bis 5). Beide Kopien werden innerhalb von 14 Tagen von Hand gelöscht, wie #1378 es für Dumps mit gelöschten Konten verlangt. Danach ist keine Rücknahme per Restore mehr möglich, die Rücknahme per Zurückschreiben (T6) schon. Die spätere Entscheidung auf #771 vom 2026-11-26 ergänzt eine tägliche Sicherung; diese einmaligen Cutover-Kopien behalten ihren Löschtermin. Die Löschbefehle stehen im Abschnitt „Kopien löschen (Q11)“ unten.
-- **Q12** Profile, die beim Schalter nur auf einem Gerät liegen (nie synchronisiert), beginnen neu, wie angekündigt.
-- **#1529 (b)** Levelbelohnungen über den Schalter: Der Client gewährt den Meilensteingegenstand (Level 5, 10, 15 und 20). Der Zaun des Servers behält einen gesendeten Meilensteingegenstand nur bis zum Level aus den Server-XP. Keine Migration. Hingenommen: Ein veränderter Client bekommt höchstens diese vier Kosmetikteile für Level, die er auf dem Server erreicht hat, auch außerhalb der Saison. Den Zaun liefert #1529, die Clientseite T9 (#1533). Beide müssen vor dem Schalter deployt sein (Prüfung 4).
+### Lead-up: baseline before cutover day
 
-### Vorlauf: Basislinie vor dem Umstellungstag
+The T4 deployment is a separate, earlier deployment, not step 6 on cutover day.
 
-Das Deployment von T4 ist ein eigenes, früheres Deployment, nicht Schritt 6 am Umstellungstag.
+- **V1** Deploy T4: `deploy/deploy.sh`. Good: exit code 0, release check as in step 6. Stop: on any other exit code.
+- **V2** Write the baseline (T4, PR #1536): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --baseline`. Good: exit code 0 and `economy-report baseline: <n> profiles stored, <k> kept from an earlier run` with `n` above 0 on the first run. A later run keeps every stored row and only adds new profiles; the comparison window starts at the first run. Stop: on `economy-report failed: …`; without a baseline there is no report.
+- **V3** No minimum wait (Q9): cutover day may start right after V2. More play between V2 and step 9 means more matches in the report. Step 6 writes no new baseline.
 
-- **V1** T4 deployen: `deploy/deploy.sh`. Gut: Exit-Code 0, Release-Prüfung wie in Schritt 6. Stopp: bei jedem anderen Exit-Code.
-- **V2** Basislinie schreiben (T4, PR #1536): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --baseline`. Gut: Exit-Code 0 und `economy-report baseline: <n> profiles stored, <k> kept from an earlier run` mit `n` größer 0 beim ersten Lauf. Ein späterer Lauf behält jede gespeicherte Zeile und ergänzt nur neue Profile; das Vergleichsfenster beginnt beim ersten Lauf. Stopp: bei `economy-report failed: …`; ohne Basislinie gibt es keinen Bericht.
-- **V3** Keine Mindestwartezeit (Q9). Der Umstellungstag darf direkt nach V2 beginnen. Je länger zwischen V2 und Schritt 9 gespielt wird, desto mehr Matches enthält der Bericht. Schritt 6 schreibt keine neue Basislinie.
+### Operator checks
 
-### Betreiberprüfungen
+No PR proves these. Each check says when it runs; any wrong result stops the cutover.
 
-Kein PR beweist diese Punkte. Jede Prüfung nennt, wann sie läuft. Jede Prüfung mit falschem Ergebnis stoppt die Umstellung.
-
-1. Nach Schritt 6: die Umgebung des laufenden `api` prüfen.
+1. After step 6: check the environment of the running `api`.
    `docker compose -f deploy/docker-compose.yml exec -T api printenv MATCH_VERIFY`
-   Gut: `1`. Danach `docker compose -f deploy/docker-compose.yml exec -T api printenv ECONOMY_LIVE`. Gut: eine leere Zeile (Compose reicht die Variable leer durch).
-2. Nach Schritt 6: die Revision des laufenden `api`-Images lesen.
+   Good: `1`. Then `docker compose -f deploy/docker-compose.yml exec -T api printenv ECONOMY_LIVE`. Good: an empty line (compose passes the variable through empty).
+2. After step 6: read the revision of the running `api` image.
    `docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(docker compose -f deploy/docker-compose.yml ps -q api)"`
-   Gut: gleich `git rev-parse HEAD` im Checkout nach Schritt 6.
-3. Nach Schritt 6: die Migrationsstände lesen.
+   Good: equal to `git rev-parse HEAD` in the checkout after step 6.
+3. After step 6: read the migration states.
    `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc "SELECT name FROM schema_migrations WHERE name >= '029' ORDER BY name"`
-   Gut: jede Datei aus `ls packages/server/migrations` ab 029 steht in der Liste, mindestens bis 037 (037 aus T1, 035 aus T4). 036 gibt es nur, wenn #1511 eine Migration bringt; PR #1520 bringt keine.
-4. Nach Schritt 6, auf dem Entwicklerrechner im Checkout von `main`, mit `REV` = Revision aus Prüfung 2: für jeden PR prüfen, ob er im laufenden Image steckt.
+   Good: every file from `ls packages/server/migrations` from 029 on is in the list, at least up to 037 (037 from T1, 035 from T4). 036 exists only if #1511 brings a migration; PR #1520 brings none.
+4. After step 6, on the dev machine in a `main` checkout, with `REV` = revision from check 2: for each PR, check that it is in the running image.
    `git merge-base --is-ancestor "$(gh pr view <PR> --json mergeCommit -q .mergeCommit.oid)" "$REV" && echo deployed`
-   Gut: `deployed` für #1515 (#1346 Slice 4), #1502, #1520 (#1511), #1524 (T2, der Client wechselt auf `/v4`), #1525 (T7), #1527 (T1), #1536 (T4), #1537 (#1523, Setkauf im Client), #1543 (T6), #1546 (#1529, Zaun der Levelbelohnungen), #1542 (#1540, Warten auf das Ticket), #1545 (T9), der PR von T5 und die PRs von #1445, #1496 und #1339. Gemergt allein reicht nicht.
-   Danach: `gh issue view 1529 --json state -q .state` und dasselbe für #1530. Gut: `CLOSED` für beide (Nacharbeiten aus den Reviews von #1524 und #1527).
-5. Vor Schritt 9: die Basislinie des Berichts prüfen (Tabelle aus Migration 035, T4).
+   Good: `deployed` for #1515 (#1346 slice 4), #1502, #1520 (#1511), #1524 (T2, client moves to `/v4`), #1525 (T7), #1527 (T1), #1536 (T4), #1537 (#1523, client set purchase), #1543 (T6), #1546 (#1529, level reward fence), #1542 (#1540, waiting for the ticket), #1545 (T9), the PR of T5 and the PRs of #1445, #1496 and #1339. Merged alone is not enough.
+   Then: `gh issue view 1529 --json state -q .state` and the same for #1530. Good: `CLOSED` for both (follow-ups from the reviews of #1524 and #1527).
+5. Before step 9: check the report baseline (table from migration 035, T4).
    `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc "SELECT count(*), to_timestamp(min(taken_at) / 1000) FROM economy_report_baselines"`
-   Gut: Anzahl größer 0, der Zeitpunkt liegt vor Schritt 6 (V2). `taken_at` speichert Millisekunden, daher die Division.
-6. Vor Schritt 3: prüfen, dass das Löschjournal eine reguläre Datei ist.
+   Good: count above 0, the time is before step 6 (V2). `taken_at` stores milliseconds, hence the division.
+6. Before step 3: check that the deletion journal is a regular file.
    `docker compose -f deploy/docker-compose.yml exec -T api sh -c 'test -f /var/lib/wobble-deletions/journal.jsonl && echo regular'`
-   Gut: `regular`. Stopp bei jeder anderen Ausgabe. Das Journal nie neu initialisieren, keine leere Ersatzdatei anlegen.
-7. Vor Schritt 3 und nach Schritt 6: prüfen, dass der letzte Start das Journal ohne Fehler angewendet hat.
+   Good: `regular`. Stop on any other output. Never re-initialize the journal or create an empty replacement.
+7. Before step 3 and after step 6: check that the last start applied the journal without error.
    `curl -s https://wobble-beach.gg/api/healthz`
-   Gut: `"cloud":true`. Bei `"cloud":false` stoppen und den Abschnitt „Separates Löschjournal und Wiederherstellung“ oben befolgen.
-8. Vor Schritt 3 und noch einmal direkt vor Schritt 11: offene Löschungen zählen.
+   Good: `"cloud":true`. On `"cloud":false` stop and follow [Separate deletion journal and restore](#separate-deletion-journal-and-restore).
+8. Before step 3 and again right before step 11: count open deletions.
    `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc 'SELECT count(*) FROM pending_account_deletions'`
-   Gut: `0`. Sonst stoppen: Vor Schritt 3 würde die Probe in Schritt 8 offene Löschungen an ihre Journal-Kopie anhängen und so von Produktion abweichen. Vor Schritt 11 würde der Start mit Schalter ein Konto eröffnen, das gerade gelöscht wird; erst warten, bis die Löschung durch ist.
-9. Nach Schritt 6: die Rollback-Images auflisten.
+   Good: `0`. Else stop: before step 3, the rehearsal in step 8 would append open deletions to its journal copy and differ from production; before step 11, the switch start would open an account being deleted, so wait for the deletion.
+9. After step 6: list the rollback images.
    `docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^wobble-beach-(api|web):rollback-'`
-   Gut: je mindestens ein Tag für `api` und `web`.
-10. Nach Schritt 6: die Quick-Match-Liste prüfen.
+   Good: at least one tag each for `api` and `web`.
+10. After step 6: check the quick match list.
     `grep -E '^SIGNAL_BUILD_IDS=' deploy/.env`
-    Gut: genau eine ID, gleich `docker run --rm --entrypoint cat wobble-beach-web:latest /etc/wobble-build-id`.
-11. Vor Schritt 9: Die Kopien aus Schritt 3 bis 5 und die Probe aus Schritt 8 sind erledigt und gut. Freier Platz: `df -h /srv/wobble-beach/backups`. Gut: mehr frei als die doppelte Größe des Dumps aus Schritt 3.
+    Good: exactly one ID, equal to `docker run --rm --entrypoint cat wobble-beach-web:latest /etc/wobble-build-id`.
+11. Before step 9: the copies from steps 3 to 5 and the rehearsal from step 8 are done and good. Free space: `df -h /srv/wobble-beach/backups`. Good: more free than twice the size of the dump from step 3.
 
-### Ablauf am Umstellungstag
+### Cutover day steps
 
-Die Schritte der Reihe nach ausführen. Jeder Schritt nennt den Befehl, das gute Ergebnis und wann zu stoppen ist. Nach einem Stopp nicht weitermachen; den Maintainer fragen.
+Run the steps in order. Each gives the command, the good result and when to stop. After a stop, do not go on; ask the maintainer.
 
-1. **Termin und Ankündigung.** Der Maintainer nennt das Datum. Die Ankündigung „letzter Sync vor der Umstellung“ ist veröffentlicht. V2 ist erledigt. Betreiberprüfungen 6 bis 8 sind grün.
-   Stopp: ohne Datum, ohne Ankündigung oder ohne Basislinie aus V2.
+1. **Date and announcement.** The maintainer names the date. The announcement "last sync before the cutover" is published. V2 is done. Operator checks 6 to 8 are green.
+   Stop: without date, announcement or the baseline from V2.
 
-2. **Zeitstempel und Sicherungsordner festlegen** (in derselben Shell bis Schritt 10):
+2. **Set timestamp and backup folder** (in the same shell up to step 10):
    `B=/srv/wobble-beach/backups; TS=$(date -u +%Y%m%dT%H%M%SZ); umask 077`
 
-3. **Dump vor den Migrationen.**
+3. **Dump before the migrations.**
    `docker compose -f deploy/docker-compose.yml exec -T db pg_dump -U wobble --no-owner --no-privileges wobble | gzip > "$B/cutover-$TS.sql.gz"`
-   Dann prüfen: `gzip -t "$B/cutover-$TS.sql.gz" && gzip -dc "$B/cutover-$TS.sql.gz" | grep -Fx -- '-- PostgreSQL database dump complete'`
-   Gut: die Schlusszeile erscheint. Der Name beginnt mit `cutover-`, deshalb löscht `migrate.sh` diesen Dump nicht; er wird nach Q11 von Hand gelöscht.
-   Stopp: ohne Schlusszeile. Die Datei löschen und den Schritt wiederholen.
+   Then check: `gzip -t "$B/cutover-$TS.sql.gz" && gzip -dc "$B/cutover-$TS.sql.gz" | grep -Fx -- '-- PostgreSQL database dump complete'`
+   Good: the final line shows. The `cutover-` prefix keeps `migrate.sh` from deleting this dump; delete it by hand per Q11.
+   Stop: without the final line. Delete the file and repeat the step.
 
-4. **Kopie des Löschjournals.**
+4. **Copy of the deletion journal.**
    `docker compose -f deploy/docker-compose.yml exec -T api cat /var/lib/wobble-deletions/journal.jsonl > "$B/cutover-$TS-journal.jsonl"`
-   Dann vergleichen: `docker compose -f deploy/docker-compose.yml exec -T api wc -c /var/lib/wobble-deletions/journal.jsonl` und `wc -c "$B/cutover-$TS-journal.jsonl"`
-   Gut: dieselbe Byte-Zahl. Das Original im Volume bleibt unberührt.
-   Stopp: bei anderer Zahl.
+   Then compare: `docker compose -f deploy/docker-compose.yml exec -T api wc -c /var/lib/wobble-deletions/journal.jsonl` and `wc -c "$B/cutover-$TS-journal.jsonl"`
+   Good: the same byte count. The original in the volume stays untouched.
+   Stop: on a different count.
 
-5. **Kopien außerhalb von Eve, vor den Migrationen.** Auf dem Entwicklerrechner, `TS` aus Schritt 2 übernehmen, in einem eigenen Ordner:
+5. **Copies outside Eve, before the migrations.** On the dev machine, with `TS` from step 2, in a separate folder:
    `scp "eve:/srv/wobble-beach/backups/cutover-$TS.sql.gz" "eve:/srv/wobble-beach/backups/cutover-$TS-journal.jsonl" .`
-   Prüfsummen auf Eve: `( cd "$B" && sha256sum cutover-$TS.sql.gz cutover-$TS-journal.jsonl )`. Auf dem Mac im Ordner der Kopien: `shasum -a 256 cutover-$TS.sql.gz cutover-$TS-journal.jsonl`.
-   Gut: gleiche Prüfsummen. Die Dateien haben Modus 600. Den Löschtermin (Dump-Datum plus 14 Tage) notieren.
-   Stopp: bei abweichender Prüfsumme.
+   Checksums on Eve: `( cd "$B" && sha256sum cutover-$TS.sql.gz cutover-$TS-journal.jsonl )`. On the Mac in the copies folder: `shasum -a 256 cutover-$TS.sql.gz cutover-$TS-journal.jsonl`.
+   Good: equal checksums, files in mode 600. Note the deletion date (dump date plus 14 days).
+   Stop: on a checksum mismatch.
 
-6. **Dunkles Deployment.** `deploy/deploy.sh`
-   Es baut, schreibt seinen eigenen Dump `pre-deploy-*` (bleibt auf Eve), wendet die neuen Migrationen an und erstellt erst `api`, dann `web` neu. Diese Reihenfolge ist nötig: Der neue Client spricht `/v4` (T2), die API muss zuerst laufen. `ECONOMY_LIVE` bleibt leer.
-   Gut: Exit-Code 0, die Logzeile `migrate.sh: dump written to …`, danach die Release-Prüfung: `curl -s https://wobble-beach.gg/api/healthz` zeigt die neue `version` und `"cloud":true`, und `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://wobble-beach.gg/api/account/matches/tickets` antwortet `401`.
-   Stopp: bei jedem anderen Exit-Code. `deploy.sh` hat dann schon zurückgerollt (siehe `docs/deploy.md`, „Datenbank-Migrationen“).
+6. **Dark deployment.** `deploy/deploy.sh`
+   It builds, writes its own dump `pre-deploy-*` (stays on Eve), applies the new migrations and re-creates `api`, then `web`: the new client speaks `/v4` (T2), so the API must run first. `ECONOMY_LIVE` stays empty.
+   Good: exit code 0, the log line `migrate.sh: dump written to …`, then the release check: `curl -s https://wobble-beach.gg/api/healthz` shows the new `version` and `"cloud":true`, and `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://wobble-beach.gg/api/account/matches/tickets` answers `401`.
+   Stop: on any other exit code. `deploy.sh` has then already rolled back (see the database migrations section of `docs/deploy.md`).
 
-7. **Betreiberprüfungen 1 bis 4, 7, 9 und 10** ausführen. Stopp: bei einem falschen Ergebnis.
+7. **Operator checks 1 to 4, 7, 9 and 10.** Stop: on a wrong result.
 
-8. **Probe-Wiederherstellung auf Eve (Q10).** Mit dem Image aus Schritt 6, nie mit einem Image von Hand bauen (das verliert Rollback-Images, #1392). Die Probe verwendet eine **Kopie** des Journals, nie das Volume `wobble-beach_deletions`: Der Start hängt offene Löschungen an das Journal an. Das Kennwort `rehearsal` ist ein Wegwerfwert. Die Probe lief am 2026-11-26 auf Eve mit dem Image von 2da18b1bf (Entscheidungskommentar auf #1347): Jeder Unterschritt gab das gute Ergebnis, keiner musste geändert werden (`n` = 2 Profile, `m` = 1 Spielstand). Nicht geprobt sind ein gescheitertes Schließen, der Ausweg in R4 und `--write-late` mit echten späten Zeilen.
-   1. Internes Netz anlegen: `docker network create --internal wobble-rehearsal`
-   2. Wegwerf-Datenbank starten, mit demselben Image wie `db` in `deploy/docker-compose.yml`: `docker run -d --name wobble-rehearsal-db --network wobble-rehearsal -e POSTGRES_USER=wobble -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB=wobble postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139`. Ändert sich der Digest in der Compose-Datei, diesen übernehmen.
-   3. Warten, bis sie bereit ist: `docker exec wobble-rehearsal-db pg_isready -U wobble -d wobble`. Gut: `accepting connections`.
-   4. Dump aus Schritt 3 einspielen: `gzip -dc "$B/cutover-$TS.sql.gz" | docker exec -i wobble-rehearsal-db psql -q -v ON_ERROR_STOP=1 -U wobble -d wobble`. Gut: Exit-Code 0. Stopp: bei jedem Fehler.
-   5. Journal-Kopie in ein eigenes Volume legen, beschreibbar für den Benutzer `node`: `docker volume create wobble-rehearsal-journal`, dann `docker run --rm -i --user root --entrypoint sh -v wobble-rehearsal-journal:/j wobble-beach-api:latest -c 'cat > /j/journal.jsonl && chown -R node:node /j' < "$B/cutover-$TS-journal.jsonl"`
-   6. Migrationen anwenden: `docker run --rm --network wobble-rehearsal -e DATABASE_URL=postgres://wobble:rehearsal@wobble-rehearsal-db:5432/wobble wobble-beach-api:latest node dist/migrate.mjs`. Gut: Exit-Code 0; es wendet dieselben Migrationen an wie Schritt 6, auf demselben Datenstand. Stopp: bei einem Fehler.
-   7. Profile im Dump zählen: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -tAc "SELECT count(*) FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' LIKE 'profile:%' AND jsonb_typeof(d->'body') <> 'null'"`. Die Zahl als `n` notieren.
-   8. Eine API mit Schalter starten, ohne veröffentlichten Port: `docker run -d --name wobble-rehearsal-api --network wobble-rehearsal -e DATABASE_URL=postgres://wobble:rehearsal@wobble-rehearsal-db:5432/wobble -e DELETION_JOURNAL_PATH=/var/lib/wobble-deletions/journal.jsonl -e MATCH_VERIFY=1 -e ECONOMY_LIVE=1 -v wobble-rehearsal-journal:/var/lib/wobble-deletions wobble-beach-api:latest`
-   9. Das Log lesen: `docker logs wobble-rehearsal-api 2>&1 | grep -E 'economy|cloud and accounts locked'`. Gut: `economy opened: epoch 1, <n> profiles` mit `n` aus Unterschritt 7 (T1, PR #1527) und keine Zeile `cloud and accounts locked`. Stopp: bei einer anderen Zahl, bei `economy opening failed: …` oder bei einer Sperre.
-   10. Drei Profile stichprobenartig vergleichen: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -c "SELECT o.profile_id, o.gold, o.xp, d->'body'->>'gold' AS save_gold, d->'body'->>'xp' AS save_xp FROM economy_openings o JOIN account_collections c ON c.account_id = o.account_id CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' = 'stats:' || o.profile_id ORDER BY random() LIMIT 3"`. Gut: `gold` gleich `save_gold`, `xp` gleich `save_xp` (ein fehlender Wert im Spielstand zählt als 0). Tabelle aus Migration 037 (T1); Gold und XP liegen im Dokument `stats:<id>`, so auch in der Probe am 2026-11-26. Ein Profil ohne Dokument `stats:<id>` ergibt keine Zeile in diesem Vergleich; weniger als drei Zeilen sind dann kein Fehler. Stopp: bei einer Abweichung.
-   11. Die Probe-API ohne Schalter neu starten: `docker rm -f wobble-rehearsal-api`, dann derselbe Befehl wie in Unterschritt 8 ohne `-e ECONOMY_LIVE=1`.
-   12. Das Log lesen: `docker logs wobble-rehearsal-api 2>&1 | grep economy`. Gut: `economy closed: epoch 1, <m> saves written back`. `m` zählt Spielstände (Konten mit mindestens einem Profil), nicht Profile; `m` ist größer 0 und höchstens `n` aus Unterschritt 7. Stopp: bei `economy closing failed: …` oder ohne diese Zeile. Die Probe-API hat keine Neustart-Regel: Sie beendet sich dann mit Exit-Code 1 und bleibt aus (`docker inspect -f '{{.State.ExitCode}}' wobble-rehearsal-api` zeigt `1`). Aufräumen und den Fehler im Issue notieren.
-   13. Aufräumen: `docker rm -f -v wobble-rehearsal-api wobble-rehearsal-db && docker volume rm wobble-rehearsal-journal && docker network rm wobble-rehearsal`. Gut: `docker ps -a --filter name=wobble-rehearsal -q` gibt nichts aus.
-   Jeden Unterschritt, der vom Text abweicht, im Issue notieren und diesen Abschnitt korrigieren.
+8. **Rehearsal restore on Eve (Q10).** Use the image from step 6, never a hand-built one (that loses rollback images, #1392). Use a **copy** of the journal, never the volume `wobble-beach_deletions`: the start appends open deletions to the journal. The password `rehearsal` is a throwaway value. The rehearsal ran on 2026-11-26 on Eve with the image of 2da18b1bf (decision comment on #1347): every sub-step gave the good result, none needed changes (`n` = 2 profiles, `m` = 1 save). Not rehearsed: a failed close, the way out in R4, and `--write-late` with real late rows.
+   1. Create an internal network: `docker network create --internal wobble-rehearsal`
+   2. Start a throwaway database with the same image as `db` in `deploy/docker-compose.yml`: `docker run -d --name wobble-rehearsal-db --network wobble-rehearsal -e POSTGRES_USER=wobble -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB=wobble postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139`. If the digest in the compose file changes, use that one.
+   3. Wait until it is ready: `docker exec wobble-rehearsal-db pg_isready -U wobble -d wobble`. Good: `accepting connections`.
+   4. Load the dump from step 3: `gzip -dc "$B/cutover-$TS.sql.gz" | docker exec -i wobble-rehearsal-db psql -q -v ON_ERROR_STOP=1 -U wobble -d wobble`. Good: exit code 0. Stop: on any error.
+   5. Put the journal copy in its own volume, writable for user `node`: `docker volume create wobble-rehearsal-journal`, then `docker run --rm -i --user root --entrypoint sh -v wobble-rehearsal-journal:/j wobble-beach-api:latest -c 'cat > /j/journal.jsonl && chown -R node:node /j' < "$B/cutover-$TS-journal.jsonl"`
+   6. Apply migrations: `docker run --rm --network wobble-rehearsal -e DATABASE_URL=postgres://wobble:rehearsal@wobble-rehearsal-db:5432/wobble wobble-beach-api:latest node dist/migrate.mjs`. Good: exit code 0; it applies the same migrations as step 6 on the same data. Stop: on an error.
+   7. Count profiles in the dump: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -tAc "SELECT count(*) FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' LIKE 'profile:%' AND jsonb_typeof(d->'body') <> 'null'"`. Note the number as `n`.
+   8. Start an API with the switch, without a published port: `docker run -d --name wobble-rehearsal-api --network wobble-rehearsal -e DATABASE_URL=postgres://wobble:rehearsal@wobble-rehearsal-db:5432/wobble -e DELETION_JOURNAL_PATH=/var/lib/wobble-deletions/journal.jsonl -e MATCH_VERIFY=1 -e ECONOMY_LIVE=1 -v wobble-rehearsal-journal:/var/lib/wobble-deletions wobble-beach-api:latest`
+   9. Read the log: `docker logs wobble-rehearsal-api 2>&1 | grep -E 'economy|cloud and accounts locked'`. Good: `economy opened: epoch 1, <n> profiles` with `n` from sub-step 7 (T1, PR #1527) and no line `cloud and accounts locked`. Stop: on a different number, on `economy opening failed: …` or on a lock.
+   10. Spot-check three profiles: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -c "SELECT o.profile_id, o.gold, o.xp, d->'body'->>'gold' AS save_gold, d->'body'->>'xp' AS save_xp FROM economy_openings o JOIN account_collections c ON c.account_id = o.account_id CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' = 'stats:' || o.profile_id ORDER BY random() LIMIT 3"`. Good: `gold` equals `save_gold`, `xp` equals `save_xp` (a missing save value counts as 0). Table from migration 037 (T1); gold and XP live in the document `stats:<id>`, as in the 2026-11-26 rehearsal. A profile without a `stats:<id>` document gives no row here; fewer than three rows are then no error. Stop: on a mismatch.
+   11. Restart the rehearsal API without the switch: `docker rm -f wobble-rehearsal-api`, then the same command as sub-step 8 without `-e ECONOMY_LIVE=1`.
+   12. Read the log: `docker logs wobble-rehearsal-api 2>&1 | grep economy`. Good: `economy closed: epoch 1, <m> saves written back`. `m` counts saves (accounts with at least one profile), not profiles; `m` is above 0 and at most `n` from sub-step 7. Stop: on `economy closing failed: …` or without this line. The rehearsal API has no restart policy: it then exits with code 1 and stays down (`docker inspect -f '{{.State.ExitCode}}' wobble-rehearsal-api` shows `1`). Clean up and note the error in the issue.
+   13. Clean up: `docker rm -f -v wobble-rehearsal-api wobble-rehearsal-db && docker volume rm wobble-rehearsal-journal && docker network rm wobble-rehearsal`. Good: `docker ps -a --filter name=wobble-rehearsal -q` prints nothing.
+   Note every sub-step that differs from this text in the issue, and fix this section.
 
-9. **Abgleichsbericht auf Produktion** (T4, PR #1536). Erst Betreiberprüfungen 5 und 11.
+9. **Reconciliation report on production** (T4, PR #1536). Run operator checks 5 and 11 first.
    `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs`
-   Dann dieselben Zeilen als Datei: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --json > "$B/cutover-$TS-report.json"` (Modus 600 durch `umask 077` aus Schritt 2).
-   Gut: Exit-Code 0 und die Zusammenfassung `economy-report: <n> profiles compared since <Zeitpunkt>; <d> differ in <r> rows (labels: …).` Der Zeitpunkt ist der aus Prüfung 5. Die Markierungen erklärt der Abschnitt „Abgleichbericht vor der Umstellung auf die Serverwirtschaft“ oben. `quest-gap` und `achievement-gap` sind erwartet: Vor dem Schalter sendet der Client keine Einlösungen an den Server. `held` ist nur ein Hinweis: Das gehaltene Gold zählt in `server`, allein erzeugt es keine Zeile. Meilensteingegenstände der Level gewährt der Client selbst (#1529 (b)); sie zählen beim Inventar in `server` wie Käufe. Stopp: bei `economy-report: no baseline yet`; zurück zu V2, dann Schritt 9 wiederholen. Wenige Zeilen sind kein Grund zum Stopp: Der Bericht enthält sehr wenige Matches (Q9).
-   Der Maintainer liest die Zeilen mit `unexplained` und sagt Go oder No-Go. Stopp: ohne ausdrückliches Go.
+   Then the same lines as a file: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --json > "$B/cutover-$TS-report.json"` (mode 600 through `umask 077` from step 2).
+   Good: exit code 0 and the summary `economy-report: <n> profiles compared since <time>; <d> differ in <r> rows (labels: …).` The time is the one from check 5. Labels: see [the reconciliation report section](#reconciliation-report-before-the-server-economy-cutover); `quest-gap` and `achievement-gap` are expected, `held` is only a note, milestone items count like purchases (#1529 (b)). Few lines are no reason to stop: the report holds very few matches (Q9). Stop: on `economy-report: no baseline yet`; go back to V2, then repeat step 9.
+   The maintainer reads the `unexplained` lines and says go or no-go. Stop: without an explicit go.
 
-10. **Sicherung von `deploy/.env`.**
+10. **Back up `deploy/.env`.**
     `cp deploy/.env "$B/cutover-$TS-env"`
-    Gut: `ls -l "$B/cutover-$TS-env"` zeigt Modus `-rw-------`. Der Name beginnt mit `cutover-`: `deploy/deploy.sh` räumt nur `env-*` in diesem Ordner auf (behält 10), diese Sicherung bleibt also bis zum Löschen nach Q11. Stopp: wenn die Datei fehlt oder anderen Modus hat.
+    Good: `ls -l "$B/cutover-$TS-env"` shows mode `-rw-------`. `deploy/deploy.sh` cleans only `env-*` in this folder (keeps 10), so this `cutover-` backup stays until deleted per Q11. Stop: if the file is missing or has another mode.
 
-11. **Schalter setzen.** Nur mit dem ausdrücklichen Go des Maintainers aus Schritt 9 und nach Betreiberprüfung 8 (direkt davor). Stopp: ohne Go diesen Schritt nicht beginnen.
-    Prüfen, ob die Zeile schon existiert: `grep -c '^ECONOMY_LIVE=' deploy/.env`. Bei `0`: `echo 'ECONOMY_LIVE=1' >> deploy/.env`. Bei `1`: `sed -i 's/^ECONOMY_LIVE=.*/ECONOMY_LIVE=1/' deploy/.env`.
-    Gut: `grep -x 'ECONOMY_LIVE=1' deploy/.env` gibt genau diese Zeile aus. Stopp: bei keiner oder mehr als einer Zeile; die Sicherung aus Schritt 10 zurückkopieren.
+11. **Set the switch.** Only with the maintainer's explicit go from step 9 and after operator check 8 (right before). Stop: without a go, do not start this step.
+    Check whether the line exists: `grep -c '^ECONOMY_LIVE=' deploy/.env`. On `0`: `echo 'ECONOMY_LIVE=1' >> deploy/.env`. On `1`: `sed -i 's/^ECONOMY_LIVE=.*/ECONOMY_LIVE=1/' deploy/.env`.
+    Good: `grep -x 'ECONOMY_LIVE=1' deploy/.env` prints exactly this line. Stop: on no line or more than one; copy the backup from step 10 back.
 
-12. **Nur `api` neu erstellen.**
+12. **Re-create only `api`.**
     `docker compose -f deploy/docker-compose.yml up -d --no-deps api`
-    Gut: `curl -s https://wobble-beach.gg/api/healthz` antwortet `200` mit `"cloud":true` und `"economy":"live"`. Das Feld `economy` gibt es nur mit `ECONOMY_LIVE=1` (#1530, `packages/server/src/routes/health.ts`, `docs/deploy.md` „Health-Route“). Ein bloßer Neustart übernimmt die Variable nicht. Stopp: bei einem anderen Status, `"cloud":false`, `"economy":"closed"` oder ohne Feld `economy`; Rücknahme ab R1.
+    Good: `curl -s https://wobble-beach.gg/api/healthz` answers `200` with `"cloud":true` and `"economy":"live"`. The `economy` field exists only with `ECONOMY_LIVE=1` (#1530, `packages/server/src/routes/health.ts`, health route in `docs/deploy.md`). A plain restart does not pick up the variable. Stop: on another status, `"cloud":false`, `"economy":"closed"` or no `economy` field; roll back from R1.
 
-13. **Prüfen, dass live an ist.** Eine gescheiterte oder aufgeschobene Eröffnung zeigt `/api/healthz` als `"economy":"closed"`; die API läuft dann geschlossen weiter. Erst `curl -s https://wobble-beach.gg/api/healthz`, gut: `"economy":"live"`. Dann die Ursache im Log (Logzeilen aus T1, PR #1527, und `main.ts`):
+13. **Check that live is on.** A failed or deferred opening shows `"economy":"closed"` in `/api/healthz` and the API runs on closed. First `curl -s https://wobble-beach.gg/api/healthz`, good: `"economy":"live"`. Then the log (lines from T1, PR #1527, and `main.ts`):
     `docker compose -f deploy/docker-compose.yml logs --since 10m api | grep -E 'economy (opened|live|opening failed|opening deferred|stays closed)'`
-    Gut: `economy opened: epoch 1, <n> profiles`. `n` passt zur Zählung aus Schritt 8.7, plus Profile, die seit dem Dump dazukamen.
-    Danach im angemeldeten Testgerät in den Entwicklerwerkzeugen die Antwort von `GET /api/account/economy/<Testprofil-ID>` lesen. Gut: `"live":true`, Gold und XP wie vor dem Schalter.
-    Dann auf dem Testgerät ein Match gegen Bots starten. Ein Start mit Schalter wartet höchstens 1,5 s auf sein Ticket (#1540, PR #1542); nach kurzer Zeit erscheint dabei ein Spinner, Klicks und Tasten wirken nicht. Gut: das Match beginnt nach höchstens 1,5 s und zahlt am Ende Gold. Ein Match, das ohne Ticket beginnt, zahlt nichts. Stopp: wenn jeder Start ohne Gold endet; dann kommen keine Tickets an. Rücknahme ausführen.
-    Stopp: bei `"economy":"closed"`, `economy opening failed: …`, `economy opening deferred: …` (Löschjournal nicht abgeglichen), `economy stays closed` oder `"live":false`. Die API läuft dann geschlossen (kein Schutz, kein 426). Rücknahme R1 bis R3 und die Ursache suchen.
+    Good: `economy opened: epoch 1, <n> profiles`. `n` matches the count from step 8.7, plus profiles added since the dump.
+    Then, on the signed-in test device, read `GET /api/account/economy/<test-profile-id>` in the developer tools. Good: `"live":true`, gold and XP as before the switch.
+    Then start a bot match on the test device. With the switch, a start waits at most 1.5 s for its ticket (#1540, PR #1542); a spinner shows after a short time and clicks and keys do nothing. Good: the match starts within 1.5 s and pays gold at the end. A match started without a ticket pays nothing. Stop: if every start ends without gold (no tickets arrive). Roll back.
+    Stop: on `"economy":"closed"`, `economy opening failed: …`, `economy opening deferred: …` (deletion journal not reconciled), `economy stays closed` or `"live":false`. The API then runs closed (no protection, no 426). Roll back R1 to R3 and find the cause.
 
-14. **Alte Clients prüfen** (T2, PR #1524):
+14. **Check old clients** (T2, PR #1524):
     `curl -s -o /dev/null -w '%{http_code}\n' -X PUT https://wobble-beach.gg/api/v3/account/saves`
-    Gut: `426`. Stopp: bei jedem anderen Code, denn dann schreiben alte Tabs weiter Gold. Rücknahme ausführen.
+    Good: `426`. Stop: on any other code, because old tabs then keep writing gold. Roll back.
 
-15. **Eine Stunde beobachten.**
-    - Fehler im Log (nicht geprüft, ob das Muster alle Fehlerzeilen trifft): `docker compose -f deploy/docker-compose.yml logs --since 1h api | grep -E '"status":5[0-9][0-9]|error'`. Gut: keine neuen Fehler gegenüber der Stunde vor dem Schalter.
-    - Eröffnungen gleich Spielstand: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs` (T4). Gut: keine neuen `unexplained`-Zeilen.
-    - Release-Prüfung wie in Schritt 6.
-    - Testgerät: zweimal synchronisieren (T9, PR #1545). Gut: genau eine neue Revision. Zwei Revisionen heißen, dass T9 fehlt oder nicht wirkt.
-    Stopp: bei einem dieser Fehler die Rücknahme ausführen.
+15. **Watch for one hour.**
+    - Errors in the log (not checked whether the pattern hits every error line): `docker compose -f deploy/docker-compose.yml logs --since 1h api | grep -E '"status":5[0-9][0-9]|error'`. Good: no new errors against the hour before the switch.
+    - Openings equal saves: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs` (T4). Good: no new `unexplained` lines.
+    - Release check as in step 6.
+    - Test device: sync twice (T9, PR #1545). Good: exactly one new revision. Two revisions mean T9 is missing or not working.
+    Stop: on any of these errors, roll back.
 
-### Rücknahme
+### Rollback
 
-Nur auf Entscheidung des Maintainers. Spieler behalten, was sie während des Schalters verdient haben (T6, PR #1543): Ein Start ohne `ECONOMY_LIVE` schließt die offene Epoche und schreibt die Sicht des Servers in die Spielstände. Den Start nicht über `deploy/deploy.sh` auslösen, sondern wie in R3.
+Only on the maintainer's decision. Players keep what they earned with the switch on (T6, PR #1543): a start without `ECONOMY_LIVE` closes the open epoch and writes the server's view into the saves. Trigger the start as in R3, not through `deploy/deploy.sh`.
 
-- **R1** `deploy/.env` sichern: `( umask 077; cp deploy/.env /srv/wobble-beach/backups/rollback-$(date -u +%Y%m%dT%H%M%SZ)-env )`. Nicht `env-*`: Diese Namen räumt `deploy/deploy.sh` auf.
-- **R2** Den Schalter entfernen: `sed -i '/^ECONOMY_LIVE=/d' deploy/.env`. Gut: `grep -c '^ECONOMY_LIVE=' deploy/.env` gibt `0` aus.
-- **R3** Nur `api` neu erstellen: `docker compose -f deploy/docker-compose.yml up -d --no-deps api`
-- **R4** Das Log prüfen, mit Zeitstempel: `docker compose -f deploy/docker-compose.yml logs -t --since 10m api | grep economy`. Gut: `economy closed: epoch 1, <m> saves written back` und `curl -s https://wobble-beach.gg/api/healthz` antwortet `200`. Ein späterer Start schreibt nichts mehr und loggt keine solche Zeile.
-  - Bei `economy closing failed: <Ursache>; the epoch stays open and the API does not start until a boot closes it` beendet sich die API mit Exit-Code 1, und Docker startet sie immer wieder neu (`restart: unless-stopped`). Das sieht der Betreiber: `docker compose -f deploy/docker-compose.yml ps api` zeigt `Restarting`, `/api/healthz` antwortet nicht mit `200`. Das ist gewollt: Mit offener Epoche und ohne Schalter darf die API nicht laufen. Tun: die Ursache aus der Logzeile beheben (zum Beispiel eine nicht erreichbare Datenbank); der nächste Neustart schließt die Epoche dann selbst. Nicht neu deployen und das Journal nicht anfassen. Hält der Fehler an, entscheidet der Maintainer: entweder warten und beheben, oder die Sicherung aus R1 zurückkopieren und `api` wie in R3 neu erstellen. Dann läuft die API wieder mit Schalter, die Epoche bleibt offen; die Rücknahme wird später wiederholt. Dieser Ausweg ist vom Maintainer bestätigt (Entscheidung auf #1521), aber nicht geprobt.
-  - Bei `economy closing (if an epoch is open) deferred: the deletion journal is not reconciled; the economy is not live` ist das Löschjournal nicht abgeglichen. Erst den Abschnitt „Separates Löschjournal und Wiederherstellung“ oben befolgen; der nächste Start schließt die Epoche.
-- **R5** Frühestens 24 h nach der Zeile `economy closed: …` aus R4 (deren Zeitstempel im Log notieren) die späten Zeilen auflisten. Der Code prüft diese Frist nicht; der Betreiber wacht über sie. Späte Zeilen stammen von Tickets aus der Zeit mit Schalter, die der Client erst danach abschließt. Befehl: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --late`. Gut: je Profil eine Zeile mit `late`, `late-written` oder `late-unopened`, dann `economy-report --late: <p> profiles with late rows not yet written back (gold <g>, xp <x>); …`. Mit `--json` dieselben Zeilen als JSON.
-  Dann zurückschreiben (Q6): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --write-late`. Gut: `economy-report --write-late: <p> profiles written back (gold <g>, xp <x>), <s> skipped (no longer in the save)`. Ein zweiter Lauf schreibt nichts mehr. Solange eine Epoche offen ist, verweigert der Befehl: `economy-report failed: epoch <n> is open: late rows exist only after the rollback closed it`; dann ist R4 nicht durchgelaufen.
-  `late-unopened`-Zeilen (Profile, die erst während des Schalters synchronisiert wurden) listet `--late` auf, `--write-late` bezahlt sie nie (Entscheidung auf #1544, endgültig). Preis: Diese Profile verlieren bei einer Rücknahme ihr spätes Gold und ihre späten XP. Nicht von Hand nachbuchen.
-- **R6** Eine zweite Umstellung braucht zuerst die Basislinie der Erfolge je Epoche (Q7). Ohne sie bleibt die Wirtschaft beim nächsten Start geschlossen, das Log sagt `economy stays closed (live: false): …` (T1, PR #1527).
-- **R7** Nur bei beschädigten Daten und nur bis 14 Tage nach dem Dump (Q11): den Dump aus Schritt 3 nach dem Abschnitt „Separates Löschjournal und Wiederherstellung“ oben zurückspielen, mit dem **aktuellen** Journal, nie mit der Kopie aus Schritt 4. Danach die Migrationen anwenden wie beim normalen Start. Alle Schreibvorgänge seit dem Dump gehen verloren. Das Journal wird nie neu initialisiert. Nach 14 Tagen bleibt nur die Rücknahme per Zurückschreiben (R1 bis R5).
+- **R1** Back up `deploy/.env`: `( umask 077; cp deploy/.env /srv/wobble-beach/backups/rollback-$(date -u +%Y%m%dT%H%M%SZ)-env )`. Not `env-*`: `deploy/deploy.sh` cleans up those names.
+- **R2** Remove the switch: `sed -i '/^ECONOMY_LIVE=/d' deploy/.env`. Good: `grep -c '^ECONOMY_LIVE=' deploy/.env` prints `0`.
+- **R3** Re-create only `api`: `docker compose -f deploy/docker-compose.yml up -d --no-deps api`
+- **R4** Check the log, with timestamps: `docker compose -f deploy/docker-compose.yml logs -t --since 10m api | grep economy`. Good: `economy closed: epoch 1, <m> saves written back` and `curl -s https://wobble-beach.gg/api/healthz` answers `200`. A later start writes nothing and logs no such line.
+  - On `economy closing failed: <cause>; the epoch stays open and the API does not start until a boot closes it` the API exits with code 1 and Docker keeps restarting it (`restart: unless-stopped`): `docker compose -f deploy/docker-compose.yml ps api` shows `Restarting`, `/api/healthz` does not answer `200`. Intended: with an open epoch and no switch the API must not run. Fix the cause from the log line (for example an unreachable database); the next restart closes the epoch. Do not redeploy, do not touch the journal. If the error persists, the maintainer decides: wait and fix, or copy the R1 backup back and re-create `api` as in R3. The API then runs with the switch, the epoch stays open, and the rollback is repeated later. This way out is confirmed by the maintainer (decision on #1521) but not rehearsed.
+  - On `economy closing (if an epoch is open) deferred: the deletion journal is not reconciled; the economy is not live` the deletion journal is not reconciled. First follow [Separate deletion journal and restore](#separate-deletion-journal-and-restore); the next start closes the epoch.
+- **R5** No earlier than 24 h after the `economy closed: …` line from R4 (note its log timestamp), list the late rows. The operator, not the code, guards this deadline. Late rows come from switch-period tickets the client finishes only afterwards. Command: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --late`. Good: one line per profile with `late`, `late-written` or `late-unopened`, then `economy-report --late: <p> profiles with late rows not yet written back (gold <g>, xp <x>); …`. With `--json` the same lines as JSON.
+  Then write back (Q6): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --write-late`. Good: `economy-report --write-late: <p> profiles written back (gold <g>, xp <x>), <s> skipped (no longer in the save)`. A second run writes nothing. While an epoch is open, the command refuses: `economy-report failed: epoch <n> is open: late rows exist only after the rollback closed it`; then R4 did not complete.
+  `--late` lists `late-unopened` rows (profiles first synced while the switch was on); `--write-late` never pays them (decision on #1544, final). Cost: these profiles lose their late gold and late XP on a rollback. Do not book them by hand.
+- **R6** A second cutover first needs the per-epoch achievement baseline (Q7). Without it the economy stays closed on the next start; the log says `economy stays closed (live: false): …` (T1, PR #1527).
+- **R7** Only with damaged data and only up to 14 days after the dump (Q11): restore the dump from step 3 per [Separate deletion journal and restore](#separate-deletion-journal-and-restore), with the **current** journal, never the copy from step 4. Then apply the migrations as on a normal start. All writes since the dump are lost. The journal is never re-initialized. After 14 days only rollback by write-back remains (R1 to R5).
 
-### Kopien löschen (Q11)
+### Delete copies (Q11)
 
-Spätestens am Löschtermin aus Schritt 5 (Datum des Dumps aus Schritt 3 plus 14 Tage, #1378). Danach gibt es keine Rücknahme per Restore (R7) mehr, R1 bis R5 bleiben möglich. `TS` ist der Zeitstempel aus Schritt 2.
+At the latest on the deletion date from step 5 (date of the dump from step 3 plus 14 days, #1378). After that there is no rollback by restore (R7); R1 to R5 stay possible. `TS` is the timestamp from step 2.
 
-- **L1** Auf Eve: `cd /srv/wobble-beach/backups && ls -l cutover-$TS* rollback-*-env 2>/dev/null`. Gut: die Liste zeigt nur Dateien dieser Umstellung: `cutover-$TS.sql.gz` (Dump), `cutover-$TS-journal.jsonl` (Journal-Kopie), `cutover-$TS-report.json` (Bericht mit Konto-IDs), `cutover-$TS-env` (Sicherung von `deploy/.env`) und, nach einer Rücknahme, `rollback-<Zeit>-env` aus R1.
-- **L2** Auf Eve löschen: `rm -f cutover-$TS.sql.gz cutover-$TS-journal.jsonl cutover-$TS-report.json cutover-$TS-env rollback-*-env`. Gut: `ls cutover-$TS* rollback-*-env 2>/dev/null` gibt nichts aus. `pre-deploy-*`-Dumps aus Schritt 6 löscht `migrate.sh` nach 14 Tagen selbst.
-- **L3** Auf dem Entwicklerrechner im Ordner aus Schritt 5: `rm -f cutover-$TS.sql.gz cutover-$TS-journal.jsonl`. Gut: `ls cutover-$TS* 2>/dev/null` gibt nichts aus. Weitere Kopien (Time Machine, Cloud-Ablage) gibt es nicht; liegen doch welche vor, dort ebenfalls löschen.
-- **L4** Im Issue #1347 notieren: Datum der Löschung, auf Eve und außerhalb.
+- **L1** On Eve: `cd /srv/wobble-beach/backups && ls -l cutover-$TS* rollback-*-env 2>/dev/null`. Good: the list shows only files of this cutover: `cutover-$TS.sql.gz` (dump), `cutover-$TS-journal.jsonl` (journal copy), `cutover-$TS-report.json` (report with account IDs), `cutover-$TS-env` (backup of `deploy/.env`) and, after a rollback, `rollback-<time>-env` from R1.
+- **L2** Delete on Eve: `rm -f cutover-$TS.sql.gz cutover-$TS-journal.jsonl cutover-$TS-report.json cutover-$TS-env rollback-*-env`. Good: `ls cutover-$TS* rollback-*-env 2>/dev/null` prints nothing. `migrate.sh` deletes the `pre-deploy-*` dumps from step 6 itself after 14 days.
+- **L3** On the dev machine in the folder from step 5: `rm -f cutover-$TS.sql.gz cutover-$TS-journal.jsonl`. Good: `ls cutover-$TS* 2>/dev/null` prints nothing. There are no other copies (Time Machine, cloud storage); if some exist anyway, delete them there too.
+- **L4** In issue #1347 note: date of deletion, on Eve and outside.
