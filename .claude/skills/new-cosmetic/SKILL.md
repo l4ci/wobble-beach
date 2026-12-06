@@ -56,8 +56,10 @@ No test list, no line in `tools/ui-library/obligations.ts`: `tests/unit/data/cos
 ## 4. Check fit and generate the contact sheet
 
 ```
-pnpm asset:sheet <id> --out docs/asset-sheets/<id>.png
+pnpm asset:sheet <id>
 ```
+
+The sheet goes to `tmp/asset-sheets/<id>.png` (gitignored scratch path); never commit it.
 
 It renders a PR strip with the real drawing code: 7 deformation states facing right (rest, squashed, stretched, tilt ±, shrink, mix), the opposite direction at rest, and every other head shape and color variant once. Seven tiles per row; measurements below. `wob=+0.3` is wide/flat (squashed), `wob=−0.28` narrow/tall (stretched). Raster measurement covers all states, head shapes, variants and directions. Open the PNG: does the part sit on head (neck, body) in every deformation, cover eyes or mouth, tilt wrongly?
 
@@ -92,14 +94,10 @@ Check figure, color and crop. Commit all generated PNGs together with the genera
 
 ## 7. Contact sheet in the PR
 
-Commit `docs/asset-sheets/<id>.png` and embed it in the PR body by commit URL, not branch name (stays valid after merge):
-
-```
-![<id> contact sheet](https://github.com/l4ci/wobble-beach/blob/<commit-sha>/docs/asset-sheets/<id>.png?raw=true)
-```
+Do not commit the sheet: repo images are only refs in `tests/visual/__refs__` and catalog images in `docs/item-images` (`AGENTS.md`, Verification). Name its scratch path (`tmp/asset-sheets/<id>.png`) in the PR body.
 
 Every PR adding an item or variant includes the sheet.
 
 ## Head shapes
 
-Head shapes are not overlay parts: register in `HEAD_SHAPES` as `HeadShape.arc` and as a `COSMETICS` record with slot `headShape` (`src/data/cosmetic-records.ts`), no `PARTS` entry or part anchor. `pnpm asset:sheet <head-shape-id> --out docs/asset-sheets/<head-shape-id>.png` shows the bare contour and every current hat/hair base part in all seven states, both directions; Δ per tile counts visible contour pixels against `plain`. Check all images: visible contour under open bands/hairstyles is fine; poking through a closed hat needs an explicit decision. Compare existing head shapes pixel-exact on identical inputs. For the existing contours and `spiky`, `node scripts/check-head-shapes.mjs --sheet` checks real canvas pixels, radial spikes, fill and full combination coverage (run by `pnpm test:assets` via `tests/assets/head-shapes.test.mjs`; unit tests and the UI library cover purchase, name and equip). The script uses `ROTA_PORT_BASE`; renew its frozen pixel hashes only for an intended change to the old contours. The cap-sheet hash is open (`--cap-sheet`, TODO in the script). `scripts/check-body-parts.mjs` also runs in `pnpm test:assets`.
+Head shapes are not overlay parts: register in `HEAD_SHAPES` as `HeadShape.arc` and as a `COSMETICS` record with slot `headShape` (`src/data/cosmetic-records.ts`), no `PARTS` entry or part anchor. `pnpm asset:sheet <head-shape-id>` shows the bare contour and every current hat/hair base part in all seven states, both directions; Δ per tile counts visible contour pixels against `plain`. Check all images: visible contour under open bands/hairstyles is fine; poking through a closed hat needs an explicit decision. Compare existing head shapes pixel-exact on identical inputs. For the existing contours and `spiky`, `node scripts/check-head-shapes.mjs --sheet` checks real canvas pixels, radial spikes, fill and full combination coverage (run by `pnpm test:assets` via `tests/assets/head-shapes.test.mjs`; unit tests and the UI library cover purchase, name and equip). The script uses `ROTA_PORT_BASE`; renew its frozen pixel hashes only for an intended change to the old contours. The cap-sheet hash is open (`--cap-sheet`, TODO in the script). `scripts/check-body-parts.mjs` also runs in `pnpm test:assets`.
