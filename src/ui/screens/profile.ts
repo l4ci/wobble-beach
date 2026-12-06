@@ -19,7 +19,7 @@ import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confir
 import { flagOf, personOption } from '../components/slot';
 import { flagIcon, diceIcon } from '../components/participant-mark';
 import { levelRing } from '../components/level-ring';
-import { closeButton } from '../components/close-button';
+import { closeButton, closeLabel } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { mountAccountTab, type AccountPorts } from './account';
 import { mountReferralTab, referralDate } from './referral';
@@ -199,7 +199,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   /** Texts that depend on the language (title, Close button, delete sentence). */
   function renderTabTexts(): void {
     if (!el.hidden) $('m-title').textContent = playerTitle(ctx.query.features.progression);
-    $('pf-back').textContent = t('screens.common.close');
+    closeLabel($('pf-back')).textContent = t('screens.common.close');
     if (s.profile) $('pf-del-text').textContent = t('screens.profile.deleteText', { name: s.profile.name });
   }
   function renderHead(): void {

@@ -7,7 +7,7 @@ describe('board on the overlay host', () => {
     const html = boardHtml({ id: 'm-x', titleKey: 'menu.pause.title', close: { id: 'x-close', labelKey: 'menu.pause.resume' }, body: '<p id="b"></p>', foot: '<button id="f"></button>', size: 'narrow' });
     expect(html).toMatch(/^<div id="m-x" class="board-host" hidden>\s*<section class="board narrow" role="dialog" aria-labelledby="m-x-title">/);
     expect(html).toContain('<div class="ptitle"><h1 id="m-x-title" data-i18n="menu.pause.title"></h1></div>');
-    const order = ['<div class="board-body"><p id="b"></p></div>', '<button id="x-close" class="pclose" type="button" data-i18n="menu.pause.resume"></button>', '<div class="actions board-foot"><button id="f"></button></div>'].map(part => html.indexOf(part));
+    const order = ['<div class="board-body"><p id="b"></p></div>', '<button id="x-close" class="pclose" type="button"><span class="x-label" data-i18n="menu.pause.resume"></span></button>', '<div class="actions board-foot"><button id="f"></button></div>'].map(part => html.indexOf(part));
     expect(order.every(i => i > 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
