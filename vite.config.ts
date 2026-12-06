@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Plugin, Rollup } from 'vite';
 import { sharedAliases, vitestCachePath } from './build/checkout';
 import { languageEntry } from './build/language-entries';
-import { firstLoadFiles, startupLanguages, withImports } from './build/first-load';
+import { firstLoadFiles, lazyStages, startupLanguages, withImports, type LazyStage } from './build/first-load';
 import { defineConfig } from 'vitest/config';
 
 type OutputBundle = Rollup.OutputBundle;
@@ -66,6 +66,21 @@ const bootChunks = (bundle: OutputBundle, modules: RegExp[]): OutputChunk[] => m
   return found;
 });
 
+/** Dynamic entries of the game view (S2 in `build/first-load-budget.json`). None yet: match code loads with the menu until #2088. */
+const GAME_VIEW_MODULES: RegExp[] = [];
+
+/** Load stage of a lazy chunk by the modules it holds; `scripts/check-size-budget.mjs` fails on a chunk this does not place. */
+const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | undefined => {
+  for (const id of moduleIds) {
+    const lang = /\/src\/i18n\/lang\/(\w+)\/index\.ts$/.exec(id)?.[1];
+    if (lang) return { stage: 'language', name: lang };
+    if (GAME_VIEW_MODULES.some(m => m.test(id))) return { stage: 'game-view', name: id.slice(id.lastIndexOf('/src/') + 1) };
+    const screen = /\/src\/ui\/screens\/([\w-]+)\.ts$/.exec(id)?.[1];
+    if (screen) return { stage: 'screen', name: screen };
+  }
+  return undefined;
+};
+
 const preloadLinks = (files: string[]): string => files.map(f => `<link rel="modulepreload" crossorigin href="./${f}">`).join('\n');
 
 /** Emit real nested documents after Vite has resolved the root's relative asset URLs. */
@@ -82,7 +97,7 @@ function languageEntriesPlugin(): Plugin {
       const boot = withImports(bundle, bootChunks(bundle, [/\/src\/app\/bootstrap\.ts$/, /\/src\/app\/wiring\.ts$/]).map(c => c.fileName), entryChunks);
       const root = entry.source.replace('</head>', `${preloadLinks(boot)}\n</head>`);
       entry.source = root;
-      const firstLoads: { name: string; files: string[] }[] = [];
+      const firstLoads: { name: string; lang: string; files: string[] }[] = [];
       const tables = Object.fromEntries(LANGS.map(lang => {
         const files = withImports(bundle, chunkOf(bundle, f => f.endsWith(`/src/i18n/lang/${lang}/index.ts`)).map(c => c.fileName), new Set([...entryChunks, ...boot]));
         if (files.length === 0) throw new Error(`Missing first-load language chunk: ${lang}`);
@@ -97,14 +112,16 @@ function languageEntriesPlugin(): Plugin {
         const source = languageEntry(page, lang, true);
         this.emitFile({ type: 'asset', fileName, source });
         // A fresh root visit selects its browser language; a language URL can differ from it.
-        firstLoads.push({ name: `index.html (${lang})`, files: firstLoadFiles(bundle, 'index.html', root, startupChunks(lang)) });
+        firstLoads.push({ name: `index.html (${lang})`, lang, files: firstLoadFiles(bundle, 'index.html', root, startupChunks(lang)) });
         for (const browser of LANGS) {
           const name = browser === lang ? fileName : `${fileName} (browser ${browser})`;
-          firstLoads.push({ name, files: firstLoadFiles(bundle, fileName, source, startupChunks(browser, lang)) });
+          firstLoads.push({ name, lang, files: firstLoadFiles(bundle, fileName, source, startupChunks(browser, lang)) });
         }
       }
+      // `lang` is the language the page shows: its table decides which font subsets load.
+      const { stages, unstaged } = lazyStages(bundle, new Set([...entryChunks, ...boot]), stageOf);
       this.emitFile({ type: 'asset', fileName: '.vite/first-load.json', source: JSON.stringify({
-        version: 1, production: process.env.WB_DEBUG_HOOK !== '1', entries: firstLoads,
+        version: 2, production: process.env.WB_DEBUG_HOOK !== '1', entries: firstLoads, stages, unstaged,
       }, null, 2) });
     },
   };
