@@ -7,6 +7,7 @@ import { pgAuthStore } from '../src/pg-auth-store';
 import { economyAtBoot } from '../src/economy-cutover';
 import { economyReply } from '../src/routes/economy';
 import { accountHarness } from './account-saves-contract';
+import { input, limits, ok, ticket } from './ledger-contract';
 import { economyCutoverContract, FIXTURE, OPEN_AT, store, type ShadowRow } from './economy-cutover-contract';
 
 // The economy cutover contract (#1518) on PostgreSQL, in a throwaway schema: the opening reads every stored save, so no other
@@ -56,6 +57,31 @@ async function rig() {
 economyCutoverContract('postgres', rig);
 
 describe('1518 postgres economy cutover', () => {
+  it('1995 reads the opening after waiting for its balance-table lock', async () => {
+    const { f } = await rig(), me = f.proof.accountId;
+    await store(f, FIXTURE);
+    expect(await f.store.matches.issue(f.proof, f.device, { ...ticket('opening-wait', 'bot', 'pa'), issuedAt: OPEN_AT - 1, expiresAt: OPEN_AT + 1000 }, limits)).toMatchObject({ kind: 'ok' });
+    const opening = await pool.connect();
+    let pending: Promise<unknown> | undefined;
+    try {
+      await opening.query('BEGIN');
+      await opening.query('LOCK TABLE ledger_balances IN EXCLUSIVE MODE');
+      // The uncommitted epoch of an opening in flight is invisible until the settlement's balance-table lock can be taken.
+      await opening.query('INSERT INTO economy_epochs(epoch,opened_at,boundary_id) VALUES(1,$1,0)', [OPEN_AT]);
+      pending = f.store.matches.commit(f.proof, f.device, 'opening-wait', input(1, ok('opening-wait'), { now: OPEN_AT + 100 }));
+      await expect.poll(async () => (await pool.query("SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND relation='ledger_balances'::regclass")).rows[0].n, { timeout: 5000 }).toBe(1);
+      await opening.query('COMMIT');
+      expect(await pending).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+    } finally {
+      await opening.query('ROLLBACK');
+      opening.release();
+      await pending;
+    }
+    expect((await f.store.ledger.entries(me)).filter(e => e.ticketId === 'opening-wait').map(e => e.source)).toEqual(['preopen']);
+    expect(await f.store.ledger.balance(me, 'pa')).toBeNull();
+    expect((await f.store.achievements.progress(me, 'pa')).progress).toBeNull();
+  });
+
   it('an epoch that was closed is never followed by a second one (Q7): open opens nothing and the boot logs that it stays closed', async () => {
     const r = await rig(), log: string[] = [];
     await store(r.f, FIXTURE);

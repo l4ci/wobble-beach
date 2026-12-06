@@ -163,3 +163,42 @@ for (const state of ['shown', 'unsupported']) for (const [width, height] of [[32
     await page.screenshot({ path: test.info().outputPath(`fullscreen-offer-${state}-${width}x${height}-review.png`) });
   });
 }
+
+// #2018: keep the welcome notice until the fullscreen question has been answered.
+for (const [width, height] of [[390, 844], [844, 390]]) {
+  for (const dismiss of ['button', 'escape', 'dim', 'accept']) test(`fullscreen welcome waits for ${dismiss} at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.install();
+    await open(page, 'fullscreen-offer', 'welcome-held', 'en', false);
+    await expect(page.locator('#fullscreen-offer')).toBeVisible();
+    const simultaneous = await page.evaluate(() => ['#fullscreen-offer', '#toast'].filter(selector => {
+      const el = document.querySelector(selector)!;
+      return el.getBoundingClientRect().height > 0 && !el.hasAttribute('hidden');
+    }).length);
+    console.log(`WELCOME_METRIC ${width}x${height}: visible=${simultaneous}`);
+    expect(simultaneous).toBe(1);
+    await expect(page.locator('#toast')).toBeHidden();
+    // install() still advances with wall time; freeze before measuring the exact lifetime boundary.
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+    await page.clock.runFor(8000);
+    if (dismiss === 'escape') await page.keyboard.press('Escape');
+    else if (dismiss === 'dim') await page.mouse.click(8, 8);
+    else await page.locator(dismiss === 'accept' ? '#fullscreen-accept' : '#fullscreen-decline').click();
+    await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+    await expect(page.locator('#toast')).toBeVisible();
+    await expect(page.locator('#toast')).toContainText('Beach guest');
+    await page.clock.runFor(3999);
+    await expect(page.locator('#toast .toast-item')).toHaveCount(1);
+    await page.clock.runFor(1);
+    await expect(page.locator('#toast .toast-item')).toHaveCount(0);
+  });
+}
+
+test('fullscreen welcome-held verifies in the catalog', async ({ page }) => {
+  await page.clock.install();
+  await open(page, 'fullscreen-offer', 'welcome-held');
+  await expect(page.locator('#toast')).toBeHidden();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await page.locator('#fullscreen-decline').click();
+  await expect(page.locator('#toast .toast-item')).toHaveCount(1);
+});

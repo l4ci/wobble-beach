@@ -10,7 +10,7 @@ interface PriorRow { source: string; ticket_id: string | null; request_id: strin
 
 /**
  * Claims on PostgreSQL (#1409), one transaction per request. Lock order, numbered as in `lockTicket` of pg-match-store
- * (accounts, ticket, ending counts, ratings, balance step 6, quest state step 7): (1) the own account row,
+ * (accounts, ticket, ending counts, ratings, balance step 6, quest state step 8): (1) the own account row,
  * `FOR NO KEY UPDATE` (`withAccountTransaction`; it serialises every claim of the account, so the request-id and receipt reads
  * cannot race), no seats, no ticket, no ending counts, no ratings, (6) the profile's balance row, created if missing and locked
  * (`lockBalances`), which a concurrent ticket booking of the same profile also takes. No quest state. The progress row (#1481) is
