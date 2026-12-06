@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-// Visible text comes from src/i18n. Heuristic: no umlaut/ß and no typical German words in string literals.
+// Visible text comes from src/i18n. Heuristic: no umlaut or eszett and no typical German words in string literals.
 const SRC = join(process.cwd(), 'src');
 const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
   const p = join(dir, n);
