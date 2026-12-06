@@ -1,15 +1,15 @@
-# Edge-Modus: 80/443 gehören dem Edge-Caddy des Hosts (deploy/caddy/wobble-beach.fun.caddy).
-# Web-Container (Klartext-HTTP) und API sind nur über Loopback erreichbar, die Datenbank gar nicht.
+# Edge mode: ports 80/443 belong to the host's edge Caddy (deploy/caddy/wobble-beach.fun.caddy).
+# The web container (plain HTTP) and API are reachable only through loopback; the database is not exposed.
 name: wobble-beach
 
-# Log-Rotation für alle Dienste: der json-file-Treiber wächst sonst ohne Grenze.
+# Log rotation for all services: otherwise the json-file driver grows without a limit.
 x-logging: &logging
   driver: json-file
   options:
     max-size: 10m
     max-file: "3"
 
-# Release-Version und Commit als Image-Labels (docs/deploy.md, Abschnitt Image-Labels).
+# Release version and commit as image labels (docs/deploy.md, "Image labels").
 x-build-labels: &build-labels
   VERSION: ${APP_VERSION:-unknown}
   GIT_SHA: ${GIT_SHA:-unknown}
@@ -30,17 +30,17 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     cap_add: [NET_BIND_SERVICE]
-    # Der Container läuft als 65532 (USER in Dockerfile.web): die tmpfs gehören diesem Benutzer.
+    # The container runs as 65532 (USER in Dockerfile.web): this user owns the tmpfs mounts.
     tmpfs:
       - /data:uid=65532,gid=65532
       - /config:uid=65532,gid=65532
-    # Der Client startet erst, wenn die API (und damit die Datenbank) gesund meldet.
+    # The client starts only once the API (and thus the database) reports healthy.
     depends_on:
       api:
         condition: service_healthy
     environment:
-      # Catch-all Klartext-HTTP: der Edge-Proxy reicht den Host-Header unverändert durch.
-      # Port 8080 statt 80: ein Nicht-root-Benutzer darf Port 80 nicht binden. Nach außen bleibt WEB_PORT.
+      # Catch-all plain HTTP: the edge proxy passes the Host header unchanged.
+      # Port 8080 instead of 80: a non-root user cannot bind port 80. WEB_PORT stays the external port.
       SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
     ports:
       - "127.0.0.1:${WEB_PORT:-8092}:8080"
@@ -51,15 +51,15 @@ services:
       retries: 3
       start_period: 5s
 
-  # Fastify-API samt Signaling (packages/server), nur über Loopback: der Edge-Caddy leitet /api/* ohne Präfix hierher.
-  # Migrationen laufen beim Start.
+  # Fastify API with signaling (packages/server), loopback only: edge Caddy routes /api/* here without the prefix.
+  # Migrations run at startup.
   api:
     build:
       context: ..
       dockerfile: packages/server/Dockerfile
       args: *build-labels
     restart: unless-stopped
-    # SIGTERM: app.close() und Pool-Ende, erzwungener Exit nach 20 s (SHUTDOWN_DEADLINE_MS). Docker wartet länger, dann SIGKILL.
+    # SIGTERM: app.close() and pool shutdown, forced exit after 20 s (SHUTDOWN_DEADLINE_MS). Docker waits longer, then SIGKILL.
     stop_grace_period: 30s
     init: true
     mem_limit: 512m
@@ -97,24 +97,24 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       DELETION_JOURNAL_PATH: /var/lib/wobble-deletions/journal.jsonl
-      # Optional Postgres-Pool-Grenzen (leer = Standard, siehe docs/deploy.md).
+      # Optional Postgres pool limits (empty = default, see docs/deploy.md, "Postgres pool").
       PG_POOL_MAX: ${PG_POOL_MAX:-}
       PG_CONNECT_TIMEOUT_MS: ${PG_CONNECT_TIMEOUT_MS:-}
       PG_STATEMENT_TIMEOUT_MS: ${PG_STATEMENT_TIMEOUT_MS:-}
       PG_LOCK_TIMEOUT_MS: ${PG_LOCK_TIMEOUT_MS:-}
-      # Match-Tickets und Ergebnisprüfung (#1078, dunkel): nur "1" schaltet die Routen ein; leer = aus (404).
+      # Match tickets and result verification (#1078, dark): only "1" enables the routes; empty = off (404).
       MATCH_VERIFY: ${MATCH_VERIFY:-}
-      # Serverwirtschaft (#1346, dunkel): nur "1" liefert Gold und XP aus dem Schattenbuch; leer = { live: false }. Erst bei der Umstellung (#1347) setzen.
+      # Server economy (#1346, dark): only "1" serves gold and XP from the shadow ledger; empty = { live: false }. Set only at cutover (#1347).
       ECONOMY_LIVE: ${ECONOMY_LIVE:-}
-      # Rangliste (#1699): Tage seit dem letzten gewerteten Duell, bis zu denen ein Konto gelistet bleibt; leer = 30.
+      # Leaderboard (#1699): days since the last ranked duel for which an account stays listed; empty = 30.
       LEADERBOARD_ACTIVE_DAYS: ${LEADERBOARD_ACTIVE_DAYS:-}
       LEADERBOARD_COUNTRY_THRESHOLD: ${LEADERBOARD_COUNTRY_THRESHOLD:-}
       LEADERBOARD_CONTINENT_THRESHOLD: ${LEADERBOARD_CONTINENT_THRESHOLD:-}
       REFERRAL_GOLD: ${REFERRAL_GOLD:-}
       REFERRAL_GAMES: ${REFERRAL_GAMES:-}
       REFERRAL_TTL_DAYS: ${REFERRAL_TTL_DAYS:-}
-      # Optional Limits (leer = Standard, siehe docs/deploy.md und packages/server/src/config.ts).
-      # SIGNAL_BUILD_IDS setzt deploy/deploy.sh bei jedem Deployment auf die Build-ID des Clients.
+      # Optional limits (empty = default, see docs/deploy.md and packages/server/src/config.ts).
+      # deploy/deploy.sh sets SIGNAL_BUILD_IDS to the client build ID at each deployment.
       SIGNAL_BUILD_IDS: ${SIGNAL_BUILD_IDS:-}
       BODY_LIMIT_BYTES: ${BODY_LIMIT_BYTES:-}
       MAX_DOCS_PER_PUSH: ${MAX_DOCS_PER_PUSH:-}
@@ -138,10 +138,10 @@ services:
       SHARE_BYTES_PER_DAY_PER_IP: ${SHARE_BYTES_PER_DAY_PER_IP:-}
       SIGNAL_SOCKETS_PER_IP: ${SIGNAL_SOCKETS_PER_IP:-}
       SIGNAL_SOCKETS_TOTAL: ${SIGNAL_SOCKETS_TOTAL:-}
-      # Optionale Konto-Limits (leer = Standard, docs/accounts.md).
+      # Optional account limits (empty = default, docs/accounts.md).
       ACCOUNT_MAX_DOCS: ${ACCOUNT_MAX_DOCS:-}
       ACCOUNT_MAX_BYTES: ${ACCOUNT_MAX_BYTES:-}
-      # Optionale Anmelde-Limits (leer = Standard, docs/accounts.md).
+      # Optional sign-in limits (empty = default, docs/accounts.md).
       AUTH_LOGIN_TTL_MS: ${AUTH_LOGIN_TTL_MS:-}
       AUTH_IDLE_MS: ${AUTH_IDLE_MS:-}
       AUTH_ABSOLUTE_MS: ${AUTH_ABSOLUTE_MS:-}
@@ -167,7 +167,7 @@ services:
       # Never restore this volume from a database backup. Preserve the latest journal.
       - deletions:/var/lib/wobble-deletions
     healthcheck:
-      # /healthz antwortet nur mit 200, wenn die Datenbank antwortet (503 sonst).
+      # /healthz answers 200 only when the database responds (503 otherwise).
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 3s
@@ -208,7 +208,7 @@ services:
     # `ps` and `docker inspect` Config.Cmd). turnserver 4.18 reads it with `-c` (there is
     # no `--config-file`); never add `-n`, it makes turnserver ignore the file. The
     # environment variable stays in `docker inspect` Env, only argv is free of it. Check
-    # changes to this block with the sequence in docs/deploy.md ("coturn-Start lokal prüfen").
+    # changes to this block with the sequence in docs/deploy.md ("Check coturn start locally").
     tmpfs:
       - /run/coturn:mode=1777
     command:

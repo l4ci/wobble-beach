@@ -75,6 +75,6 @@ describe('relay limits (#708)', () => {
   it('states the credential lifetime the server uses', () => {
     expect(TURN_TTL_SECONDS).toBe(300);
     expect(read('deploy/.env.example')).toContain(`(${TURN_TTL_SECONDS} seconds)`);
-    expect(read('docs/deploy.md')).toContain(`**${TURN_TTL_SECONDS} Sekunden**`);
+    expect(read('docs/deploy.md')).toContain(`**${TURN_TTL_SECONDS} seconds**`);
   });
 });
