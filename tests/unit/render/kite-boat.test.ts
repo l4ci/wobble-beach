@@ -17,7 +17,7 @@ function recorder(): { ctx: CanvasRenderingContext2D; calls: Call[] } {
 const kite = (dir: 1 | -1): Gimmick => ({ type: 'kite', dir, t: 0, x: 400, y: 100, v: 0.6, done: false, col: ['#f00', '#ff0'] }) as Gimmick;
 const stringEnd = (calls: Call[]) => calls.find(c => c.fn === 'quadraticCurveTo')!.args.slice(2) as number[];
 
-describe('Drachen-Boot', () => {
+describe('kite boat', () => {
   it('with sea, the line ends at the boat on the horizon edge', () => {
     for (const dir of [1, -1] as const) {
       const g = kite(dir), { ctx, calls } = recorder();

@@ -4,7 +4,7 @@ import { createAppState } from '../../../src/game/state';
 import { applyColors } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 
-describe('Bot vs Bot Farben', () => {
+describe('bot vs bot colours', () => {
   it('rolls both bots at random without changing the saved color choices', () => {
     const rng = seededRng(7);
     const app = createAppState({ createFxState, rng });

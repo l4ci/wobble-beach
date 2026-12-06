@@ -140,7 +140,7 @@ describe('match setup: color pool of the local rows', () => {
     id: 'p1', name: 'Anna', color: 'Rot', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE',
     skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo', 'color:Gold'],
   });
-  it('listet Zufall plus besessene Farben in Katalogreihenfolge', () => {
+  it('lists random plus owned colours in catalogue order', () => {
     const dom = mount(owner(), '2p');
     for (const id of ['c-col1', 'c-col2']) expect(chipTitles(dom.get(id))).toEqual(['Zufall', 'Rot', 'Orange', 'Gold', 'Gelb', 'Grün', 'Blau']);
   });

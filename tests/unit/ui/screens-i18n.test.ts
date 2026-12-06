@@ -10,7 +10,7 @@ import { newProfileStats } from '../../../src/profile/model';
 
 afterEach(() => setLang('de'));
 
-describe('Touch-Steuerung: Einstellungstexte (#344)', () => {
+describe('touch controls: settings texts (#344)', () => {
   it.each([
     ['de', 'Feste Steuerung', 'Steuerung ausblenden', 'An'],
     ['en', 'Fixed controls', 'Auto-hide controls', 'On'],

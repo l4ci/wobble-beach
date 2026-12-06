@@ -54,7 +54,7 @@ describe('resolveSkin with item IDs', () => {
   });
 });
 
-describe('resolveSkin Zwischenspeicher', () => {
+describe('resolveSkin cache', () => {
   it('returns the same skin object for the same reference', () => {
     const ref = { id: 'bumps', parts: ['cap:rot'] };
     expect(resolveSkin(ref)).toBe(resolveSkin(ref));

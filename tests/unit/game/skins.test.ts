@@ -35,7 +35,7 @@ describe('skins', () => {
   });
 });
 
-describe('Puristen-Modus (#81)', () => {
+describe('purist mode (#81)', () => {
   const purist = () => { const app = mk(); app.session.purist = true; return app; };
   it('assignSkins forces the default skin on both sides', () => {
     const app = purist();

@@ -10,13 +10,13 @@ import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
 const noSmash: [number, number] = [0, 0];
 
 describe('awardFor', () => {
-  it('bot Mittel win 15:9 pays 30 gold and 110 xp', () => {
+  it('bot Medium win 15:9 pays 30 gold and 110 xp', () => {
     expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: noSmash, mode: 'bot', target: 15, pointsToWin: 15, botLevel: 1 })).toMatchObject({ gold: 30, xp: 110 });
   });
-  it('bot Leicht loss 9:15 with 2 smashes pays 5 gold and 31 xp', () => {
+  it('bot Easy loss 9:15 with 2 smashes pays 5 gold and 31 xp', () => {
     expect(awardFor({ winner: 1, side: 0, sets: [0, 1], setScores: [[9, 15]], smashes: [2, 0], mode: 'bot', target: 15, pointsToWin: 15, botLevel: 0 })).toMatchObject({ gold: 5, xp: 31 });
   });
-  it('bot Schwer scales by 1.5', () => {
+  it('bot Hard scales by 1.5', () => {
     expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 0]], smashes: noSmash, mode: 'bot', target: 15, pointsToWin: 15, botLevel: 2 })).toMatchObject({ gold: 45, xp: 165 });
   });
   it('2p pays factor 1 to both sides, gold to both sides', () => {
@@ -129,7 +129,7 @@ describe('levelSegments (#73 AC-4: one entry per level passed through)', () => {
 type G = Parameters<typeof awardFor>[0];
 const g = (o: Partial<G>): G => ({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: [0, 0], mode: 'bot', target: 15, pointsToWin: 15, botLevel: 1, ...o });
 
-describe('erstes Match eines frischen Profils (#107)', () => {
+describe('first match of a fresh profile (#107)', () => {
   const xp = (o: Partial<G>) => awardFor(g(o)).xp;
   const high = { setScores: [[30, 28]] as [number, number][], smashes: [15, 0] as [number, number] };
   // Turbo is a built-in rule set: sets to 10 points; without spikes it is the weakest win

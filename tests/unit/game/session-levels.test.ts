@@ -47,7 +47,7 @@ describe('newGame sets playerLevels from the profile of each side', () => {
   });
 });
 
-describe('newGame leert lastAwards (#73 AC-5)', () => {
+describe('newGame clears lastAwards (#73 AC-5)', () => {
   it('the award of the previous game is gone in the new game', () => {
     const app = createAppState({ createFxState, rng: seededRng(1) });
     expect(app.session.lastAwards).toEqual([null, null]);

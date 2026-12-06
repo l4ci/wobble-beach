@@ -32,7 +32,7 @@ describe('tiltAngle', () => {
     expect(tiltAngle(e, 'portrait-primary')).toBe(-20);
     expect(tiltAngle(e, 'portrait-secondary')).toBe(20);
   });
-  it('fehlende Werte ergeben null', () => {
+  it('missing values give null', () => {
     expect(tiltAngle({ beta: null, gamma: null }, 'landscape-primary')).toBeNull();
   });
 });
@@ -144,7 +144,7 @@ describe('createTilt', () => {
     expect(s.t.permission()).toBe('denied');
     expect(s.states).toEqual(['denied']);
   });
-  it('iOS: Zusage meldet granted', async () => {
+  it('iOS: consent reports granted', async () => {
     const s = setup({ permission: 'granted' });
     expect(await s.t.request()).toBe(true);
     expect(s.states).toEqual(['granted']);

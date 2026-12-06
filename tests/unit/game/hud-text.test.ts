@@ -16,7 +16,7 @@ describe('pointReasonText (D23: German text lives in the host layer)', () => {
     expect(pointReasonText('touches', 0, '2p', nameOf)).toBe('Anna hat den Ball zu oft berührt');
     expect(pointReasonText('touches', 1, '2p', nameOf)).toBe('Ben hat den Ball zu oft berührt');
   });
-  it('touches, bot: Du/Bot', () => {
+  it('touches, bot: "Du"/"Bot"', () => {
     expect(pointReasonText('touches', 0, 'bot', nameOf)).toBe('Du hast den Ball zu oft berührt');
     expect(pointReasonText('touches', 1, 'bot', nameOf)).toBe('Ben hat den Ball zu oft berührt');
   });

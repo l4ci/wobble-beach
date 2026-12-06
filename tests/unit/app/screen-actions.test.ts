@@ -99,7 +99,7 @@ describe('createInputActions', () => {
   });
 });
 
-describe('Verdrahtungs-Helfer', () => {
+describe('wiring helpers', () => {
   it('showTournamentUi: menu closed, button gone, pointer released, overlay', () => {
     const log: string[] = [];
     createShowTournamentUi({ closeMenu: () => log.push('close'), hideMenuButton: () => log.push('hide'), releasePointerLock: () => log.push('release'), showOverlay: () => log.push('show') })();
