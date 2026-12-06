@@ -1,4 +1,5 @@
 import { eventRuleInputs } from '../../config/weekly-event';
+import { formatRating, formatSeconds } from '../../config/display-format';
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { CardOrigin, HomeReturn, ScreenDef, ScreenRouter } from '../router';
@@ -90,14 +91,13 @@ export interface StatusModel {
 
 /** From this long unpaired the Ranked search offers Quick match (a choice of the player, never automatic). */
 export const RANKED_QUICK_OFFER_MS = 30_000;
-const clock = (ms: number): string => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /** `now` is the monotonic clock of `OnlineDeps.now` (the model stays pure); without it a Ranked search shows 0:00. */
 export function statusModel(v: OnlineView, showLevel: boolean, now?: number): StatusModel {
   const model = ordinaryStatusModel(v, showLevel);
   if (v.conn.policy.rated && v.conn.phase === 'waiting') {
     const elapsed = Math.max(0, (now ?? v.conn.searchSince) - v.conn.searchSince);
-    model.title = t('online.status.rankedSearching'); model.detail = clock(elapsed);
+    model.title = t('online.status.rankedSearching'); model.detail = formatSeconds(elapsed / 1000);
     model.canQuickInstead = elapsed >= RANKED_QUICK_OFFER_MS;
   }
   model.canStandard = !!v.playlist && !!model.canBot;
@@ -187,7 +187,7 @@ export interface OnlineStatusPorts {
 export function ratingLine(r: RatingRead): string | null {
   if (r.state === 'unrated') return t('online.rating.unrated');
   if (r.state === 'error') return null;
-  return t(r.provisional ? 'online.rating.provisional' : 'online.rating.rated', { rating: Math.round(r.rating).toLocaleString(getLang()) });
+  return t(r.provisional ? 'online.rating.provisional' : 'online.rating.rated', { rating: formatRating(r.rating) });
 }
 
 /** The Ranked search a rating belongs to (its start time); null while no Ranked search waits. */

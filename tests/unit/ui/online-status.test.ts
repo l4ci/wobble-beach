@@ -383,7 +383,6 @@ describe('the own rating on the Ranked search (#1426)', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   const flush = () => new Promise(r => setTimeout(r, 0));
   const rankedWaiting = (since: number) => view({ phase: 'waiting', quick: true, policy: RANKED, searchSince: since });
-  const de = (n: number) => n.toLocaleString('de');
 
   /** The status screen in the tree DOM; every rating read waits until the test answers it. */
   function screen(withRating = true) {
@@ -423,7 +422,7 @@ describe('the own rating on the Ranked search (#1426)', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('rated: "Deine Wertung" with the number in the language format, one read per search', async () => {
+  it('rated: "Deine Wertung" with plain digits, one read per search', async () => {
     const s = screen();
     s.show(rankedWaiting(1000));
     s.show(rankedWaiting(1000));   // the timer ticks: the same search, no second read
@@ -431,14 +430,14 @@ describe('the own rating on the Ranked search (#1426)', () => {
     expect(s.line().hidden).toBe(true);
     s.reads[0].answer({ state: 'rated', rating: 1012, provisional: false });
     await flush();
-    expect(s.line()).toMatchObject({ hidden: false, textContent: `Deine Wertung: ${de(1012)}` });
+    expect(s.line()).toMatchObject({ hidden: false, textContent: 'Deine Wertung: 1012' });
   });
   it('a provisional rating says so', async () => {
     const s = screen();
     s.show(rankedWaiting(1000));
     s.reads[0].answer({ state: 'rated', rating: 1499.6, provisional: true });
     await flush();
-    expect(s.line().textContent).toBe(`Deine vorläufige Wertung: ${de(1500)}`);
+    expect(s.line().textContent).toBe('Deine vorläufige Wertung: 1500');
   });
   it('unrated: "Noch keine Wertung"', async () => {
     const s = screen();

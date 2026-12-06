@@ -1,4 +1,5 @@
 import type { LeaderboardFrom } from '../context';
+import { formatRating } from '../../config/display-format';
 import type { BoardUi } from '../contracts/board';
 import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
@@ -26,7 +27,6 @@ const HTML = `<div id="m-leaderboard" class="cv" hidden>
 </div>`;
 export { LEADERBOARD_DEF } from './defs';
 
-const rating = (n: number): string => String(Math.round(n));
 const provMark = (): string => `<abbr class="lb-prov" title="${esc(t('screens.leaderboard.provisional'))}">?</abbr>`;
 
 /** One list row: rank, flag, name (two lines, then ellipsis) and rating; the own row is highlighted. */
@@ -34,7 +34,7 @@ export function leaderboardRow(row: LeaderboardRow): string {
   const prov = row.provisional ? provMark() : '';
   return `<li class="lb-row${row.you ? ' you' : ''}"${row.you ? ' aria-current="true"' : ''}>`
     + `<span class="lb-rank">${row.rank}</span><span class="lb-flag">${flagOf(row.country)}</span>`
-    + `<span class="lb-name">${esc(row.name)}</span><span class="lb-rating">${rating(row.rating)}${prov}</span></li>`;
+    + `<span class="lb-name">${esc(row.name)}</span><span class="lb-rating">${formatRating(row.rating)}${prov}</span></li>`;
 }
 
 /** The own line under the list for an account that is not listed; empty when the own row is part of the list. */
@@ -42,8 +42,8 @@ export function leaderboardMe(me: LeaderboardMe, activeDays: number): string {
   const line = (text: string, provisional = false) => `<p class="lb-me">${esc(text)}${provisional ? provMark() : ''}</p>`;
   switch (me.state) {
     case 'listed': return '';
-    case 'hidden': return line(t('screens.leaderboard.meHidden', { rating: rating(me.rating) }), me.provisional);
-    case 'no-entry': return line(t('screens.leaderboard.meNoEntry', { rating: rating(me.rating) }), me.provisional);
+    case 'hidden': return line(t('screens.leaderboard.meHidden', { rating: formatRating(me.rating) }), me.provisional);
+    case 'no-entry': return line(t('screens.leaderboard.meNoEntry', { rating: formatRating(me.rating) }), me.provisional);
     case 'unrated': return line(t('screens.leaderboard.meUnrated'));
     case 'inactive': return line(t('screens.leaderboard.meInactive', { days: activeDays }));
   }
