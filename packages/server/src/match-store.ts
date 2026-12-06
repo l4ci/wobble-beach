@@ -1,5 +1,5 @@
 import type { MemoryAccountGuard } from './memory-account-guard';
-import { weekendBonusAt } from '@wobble/shared';
+import { isMatchRejectReason, isMatchVoidReason, weekendBonusAt } from '@wobble/shared';
 import type { AccountCollection, EventPlaylist, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
@@ -291,13 +291,11 @@ export type CommitStep = { act: 'reply'; result: CommitResult } | { act: 'write'
 /** The verdict a closed (or pending) ticket replays to a seat that submitted the same log. */
 export function storedVerdict(t: StoredTicket): MatchVerdict {
   if (t.status === 'settled' && t.result) return { status: 'accepted', result: t.result };
-  if (t.status === 'rejected' && t.reason && isRejectReason(t.reason)) return { status: 'rejected', reason: t.reason };
+  if (t.status === 'rejected' && isMatchRejectReason(t.reason)) return { status: 'rejected', reason: t.reason };
   return { status: 'pending' };
 }
-const VOID_REASONS: readonly string[] = ['version', 'unattested', 'untouched', 'undecided', 'simultaneous', 'diverged', 'interrupted', 'unconfirmed'] satisfies MatchVoidReason[];
-const isRejectReason = (r: MatchRejectReason | MatchVoidReason): r is MatchRejectReason => !VOID_REASONS.includes(r);
 /** The reason a void ticket shows; `version` for a row written before slice 3 named others. */
-export const voidReasonOf = (t: StoredTicket): MatchVoidReason => (t.reason && !isRejectReason(t.reason) ? t.reason : 'version');
+export const voidReasonOf = (t: StoredTicket): MatchVoidReason => (isMatchVoidReason(t.reason) ? t.reason : 'version');
 const verdict = (v: MatchVerdict): CommitResult => ({ kind: 'verdict', verdict: v });
 const withSeat = <T>(pair: readonly [T, T], seat: 0 | 1, value: T): [T, T] => (seat === 0 ? [value, pair[1]] : [pair[0], value]);
 /** Presence of `seat` at `at`; it only rises: an older request handled after a newer one keeps the newer time. */

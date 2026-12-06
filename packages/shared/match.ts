@@ -18,9 +18,8 @@ export { isBotPersonality } from '../../src/config/bot-personality';
 export { CAREER_LENGTH, careerIndex, careerOpponent } from '../../src/data/career';
 export type { CareerOpponent } from '../../src/data/career';
 export { careerAdvance, clampCareerStep } from '../../src/profile/career';
-// The grid helpers the server digest of an input log reads, so two encodings of the same frames digest alike.
-export { flagsOf } from '../../src/sim/input-frame';
-export { axisUnits, dragUnits } from '../../src/sim/input-grid';
+// The frame record the server digest and chain of an input log hash, the client's chain too, so two encodings of the same frames digest alike.
+export { FRAME_RECORD_BYTES, writeFrameRecord } from '../../src/sim/input-record';
 // Server quests (#1345): the client's quest assignment and credit reducers, the inventory they draw from and the codecs that
 // read a profile's stored documents, so the server assigns and credits exactly as the client does.
 export { activateQuests, claimQuest, settleQuestMatch } from '../../src/profile/quest-model';
