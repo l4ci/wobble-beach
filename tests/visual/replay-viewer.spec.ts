@@ -3,8 +3,20 @@ import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { waitForBuildBoot } from './wait-for-state';
 import { openReplayFixture } from './replay-viewer-helpers';
+import { checkReplayControlCenter } from '../support/replay-control-centers';
 
 test.use({ locale: 'de-DE' });
+
+test('visibility icons stay centered in the game when shown and hidden @desktop @mobile', async ({ page }, info) => {
+  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
+  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+  await openReplayFixture(page);
+  await checkReplayControlCenter(page.locator('#replay-hide'), info, 'shown');
+  await page.locator('#replay-hide').click();
+  await checkReplayControlCenter(page.locator('#replay-show'), info, 'hidden');
+});
 
 test('viewer plays through real court, transports, timeline and keyboard persists only the replay counter @desktop @mobile', async ({ page }, info) => {
   const errors = collectErrors(page);

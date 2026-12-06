@@ -1,8 +1,17 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
+import { checkReplayControlCenter } from '../support/replay-control-centers';
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test(`replay visibility icons are centered at ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
+    await page.setViewportSize(viewport);
+    await openVerifiedFrame(page, 'replay-viewer', 'controls-shown');
+    await checkReplayControlCenter(page.locator('#replay-hide'), info, 'shown');
+    await page.locator('#replay-hide').click();
+    await checkReplayControlCenter(page.locator('#replay-show'), info, 'hidden');
+  });
+
   test(`hidden replay overlay area at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openVerifiedFrame(page, 'replay-viewer', 'paused');
