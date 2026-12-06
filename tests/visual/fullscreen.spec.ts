@@ -307,3 +307,30 @@ test('native page fullscreen exposes only working settings controls @desktop @mo
   await page.locator('#c-fullscreen [role=switch]').click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
 });
+
+// #2018: exercise the real onboarding order, including browsers with only the home-screen hint.
+for (const [width, height] of [[390, 844], [844, 390]]) for (const supported of [true, false]) {
+  test(`onboarding welcome follows fullscreen supported=${supported} at ${width}x${height} @desktop @mobile`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await emulateFullscreen(page, supported);
+    await page.clock.install();
+    await page.goto('/dist/index.html');
+    await page.locator('#boot-loading').waitFor({ state: 'detached' });
+    await page.locator('#ob-new').click();
+    await page.locator('#ob-name').fill('Beach guest');
+    await page.locator('#ob-go').click();
+    await expect(page.locator('#fullscreen-offer')).toBeVisible();
+    await expect(page.locator('#toast')).toBeHidden();
+    await page.clock.runFor(8000);
+    await expect(page.locator('#fullscreen-offer')).toBeVisible();
+    await expect(page.locator('#toast')).toBeHidden();
+    await page.locator('#fullscreen-decline').click();
+    await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+    const welcome = page.locator('#toast .toast-item').filter({ hasText: 'Beach guest' });
+    await expect(welcome).toBeVisible();
+    await expect(page.locator('#fullscreen-decline')).not.toBeFocused();
+    await welcome.click();
+    await expect(welcome).toHaveCount(0);
+    await expect(page.locator('#m-playbig')).toBeVisible();
+  });
+}
