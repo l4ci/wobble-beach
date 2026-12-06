@@ -458,19 +458,14 @@ describe('preview Buy on a profile the server owns', () => {
     expect(buy.disabled).toBe(true);
     expect(buy.label).toBe(t('screens.shop.buying'));
   });
-  it('a pending purchase renders "Buying…" at once and the answer renders again', async () => {
+  // The sync/async answer itself is covered once in purchase-flow.test.ts (#2099); this checks the wiring.
+  it('a pending purchase renders "Buying…" at once', () => {
     const live = { mode: 'live' as const, busy: false };
     const m = mount(state, 'head-top', live);
-    let answer!: (v: boolean) => void;
-    m.buyItem.mockImplementation(() => new Promise<boolean>(r => { answer = r; }));
+    m.buyItem.mockImplementation(() => new Promise<boolean>(() => {}));
     m.tap('cap');
     live.busy = true;
     m.buy();
-    expect(m.buyItem).toHaveBeenCalledOnce();
     expect(m.bar().label).toBe(t('screens.shop.buying'));
-    live.busy = false;
-    answer(false);
-    await Promise.resolve();
-    expect(m.bar().label).not.toBe(t('screens.shop.buying'));
   });
 });
