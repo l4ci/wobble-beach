@@ -8,9 +8,10 @@ import { openCase } from './open-case';
  * hit tests just inside each edge, so an ancestor clip that eats the extender fails too.
  */
 const LISTED = '.pclose,.event-close,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step';
-// A case with a click opens that view first (onboarding: the profile and login views end the card with the legal links).
-const CASES: Array<string | { id: string; click: string }> = ['settings-default', 'profile-tabs', 'profile-settings', 'weekly-event-supported', 'home-news', 'news-steps', 'legal-links',
-  'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }];
+// A case with a click opens that view first (onboarding: the profile and login views end the card with the legal links);
+// `wait` lets the screen's own refresh run first (the weekend popup rewrites its texts every second).
+const CASES: Array<string | { id: string; click?: string; wait?: number }> = ['settings-default', 'profile-tabs', 'profile-settings', 'weekly-event-supported', 'home-news', 'news-steps', 'legal-links',
+  'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 }];
 const VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }];
 
 interface Box { left: number; top: number; right: number; bottom: number }
@@ -19,10 +20,14 @@ interface Measured { name: string; listed: boolean; half: { x: number; y: number
 
 for (const viewport of VIEWPORTS) test.describe(`touch hit areas ${viewport.width}x${viewport.height}`, () => {
   test.use({ hasTouch: true, viewport });
-  for (const entry of CASES) test(typeof entry === 'string' ? entry : `${entry.id} ${entry.click}`, async ({ page }) => {
-    const { id, click } = typeof entry === 'string' ? { id: entry, click: undefined } : entry;
+  for (const entry of CASES) test(typeof entry === 'string' ? entry : `${entry.id} ${entry.click ?? `after ${entry.wait} ms`}`, async ({ page }) => {
+    const { id, click, wait } = typeof entry === 'string' ? { id: entry, click: undefined, wait: undefined } : entry;
     await openCase(page, id, { frame: true, query: '&verify=off' });
     if (click) await page.locator(click).click();
+    if (wait) await page.waitForTimeout(wait);
+    // A label write on the button itself (textContent) drops the span that carries the close X's extender.
+    expect(await page.evaluate(() => [...document.querySelectorAll('.pclose,.event-close')].filter(x => !x.closest('[hidden]') && !x.querySelector(':scope > .x-label')).map(x => x.outerHTML.slice(0, 120))),
+      'close X without its .x-label span').toEqual([]);
     expect(await page.evaluate(() => matchMedia('(pointer:coarse)').matches), 'coarse pointer').toBe(true);
     // Entry animations (the home rail flies in, scaled) move and shrink the boxes: measure the settled layout.
     await page.evaluate(() => Promise.all(document.getAnimations()
