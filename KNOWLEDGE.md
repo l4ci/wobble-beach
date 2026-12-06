@@ -25,11 +25,11 @@ UI: screens fully re-render, as in the original (D03).
 One line per decision. Rationale and checks are in the log.
 
 - D01 Original lives in `legacy/Wobble Beach.html`, frozen.
-- D02 Vite + Vitest + Playwright, no ESLint; import rule as a Vitest test.
+- D02 Vite + Vitest + Playwright; import rule as a Vitest test. ESLint added later (`eslint.config.mjs`, `pnpm lint`).
 - D03 No UI framework.
 - D04 Design document taken as the base without sign-off.
 - D05 pnpm 11.
-- D06 Chromium only for Playwright; WebKit open.
+- D06 Playwright runs Chromium and WebKit: the visual suite has `webkit` and `webkit-mobile` projects; `test:engines` compares Chromium, WebKit and Node.
 - D07 `strict`, but `noUncheckedIndexedAccess: false`.
 - D08 Random draw order versus legacy not preserved; visual tests use constant randomness.
 - D09 `stepMatch` contains the frame counter, input consumption and the menu early return.
@@ -41,7 +41,7 @@ One line per decision. Rationale and checks are in the log.
 - D15 Work on branch `refactor/modular`; merging is the user's call.
 - D16 Legacy IIFE ends at line 3166; note only.
 - D17 `coopUseProfile: false` has no effect, as in the original.
-- D18 `SaveRepository` has 7 methods (`loadTourPlayers`, `loadSettings(defaults?)`).
+- D18 Tournament players stay local (#10): `SaveRepository` loads them with `loadTourPlayers`, and `loadSettings(defaults?)` takes defaults; the method list is in `storage/repository.ts`.
 - D19 Streak cache in memory; a second tab does not see changes live.
 - D20 Auto-restart stays in the sim (`matchRestarted`, `tournamentDue`).
 - D21 `BlobState.cos: BlobCosmetic` is render-only cosmetics and not part of the net state; the sim `face` is removed (#2).
@@ -110,7 +110,7 @@ Original behaviour, not refactor bugs. Change only on explicit request.
 
 ## Visual test (`tests/visual`)
 
-- Compares `dist/index.html` on one origin (port 4173) against stored images in `tests/visual/__refs__` (`compare: 'ref'`, every scenario, D29); the legacy comparison is removed (#365). Inventory (75 scenarios, desktop and mobile) is in `tests/visual/README.md`. Updating refs (`UPDATE_REFS=1`, D30): `tests/visual/README.md#updating-refs`.
+- Compares `dist/index.html` on one origin (port 4173) against stored images in `tests/visual/__refs__` (`compare: 'ref'`, every scenario); the legacy comparison is removed (#365). Inventory (scenario count per project) is in `tests/visual/README.md`. Updating refs (`UPDATE_REFS=1`): `tests/visual/README.md#updating-refs`.
 - Same stubs on both sides: constant `Math.random` (0.5), fake clock, preset localStorage, `timezoneId: UTC`.
 - CSS animations and transitions are frozen (D26). The test checks end states, not keyframes.
 - Fonts must be loaded (`document.fonts.check`), otherwise the scenario aborts.

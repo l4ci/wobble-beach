@@ -13,7 +13,7 @@ The version source is `VERSION` in the repo root (`release.versionFile`). `rota 
 - [ ] The last PR's merge gate was green (`pnpm check && pnpm test:visual` ran on the release commit; do not rerun)
 - [ ] Git tag `vX.Y.Z` on the release commit (`rota release push` pushes tag and branch)
 - [ ] GitHub release created (`rota release publish`)
-- [ ] Deploy on eve: rebuild `docker compose` in `/srv/wobble-beach` so `wobble-beach.gg` shows the new version (manual)
+- [ ] Deploy on eve: in `/srv/wobble-beach/repo`, rebuild with `docker compose -f deploy/docker-compose.yml up -d --build` (the outer `/srv/wobble-beach/compose.yaml` is obsolete) so `wobble-beach.gg` shows the new version (manual)
 - [ ] Coturn relay checked if the deploy changes `deploy/docker-compose.yml` or the TURN variables in `deploy/.env`: start `--profile turn` and run the reachability test from a machine outside eve (`docs/deploy.md`, TURN section, steps 3 and 5) (manual)
 
 ## Milestone
