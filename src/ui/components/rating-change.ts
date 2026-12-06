@@ -1,4 +1,5 @@
 import type { OnlineRating } from '../../config/online-view';
+import { formatRating } from '../../config/display-format';
 import { t } from '../../i18n';
 import { esc } from '../dom';
 
@@ -14,8 +15,8 @@ export type RatingRowModel =
 
 /** Plain digits, no grouping (as the leaderboard prints them); U+2212 for a loss, ±0 for none. */
 const deltaOf = (before: number, after: number): RatingDelta => {
-  const d = after - before;
-  return d > 0 ? { text: `+${d}`, tone: 'gain' } : d < 0 ? { text: `−${-d}`, tone: 'loss' } : { text: '±0', tone: 'even' };
+  const d = Math.round(after) - Math.round(before);
+  return d > 0 ? { text: `+${formatRating(d)}`, tone: 'gain' } : d < 0 ? { text: `−${formatRating(-d)}`, tone: 'loss' } : { text: '±0', tone: 'even' };
 };
 
 /** `none` in an unrated match (`MatchPolicy.rated`); `pending` until the seat reports; the digits only appear in `rated` and `first`. */
@@ -28,7 +29,7 @@ export function ratingRowModel(rated: boolean, rating: OnlineRating | null | und
     case 'rated': {
       const first = rating.before === null;
       const label = t(first ? 'online.rating.first' : 'online.rating.label');
-      const before = first ? null : String(rating.before), after = String(rating.after);
+      const before = first ? null : formatRating(rating.before!), after = formatRating(rating.after);
       const delta = first ? null : deltaOf(rating.before!, rating.after);
       const text = [label, ...(before === null ? [after] : [before, '→', after]), ...(rating.provisional ? ['?'] : [])].join(' ') + (delta ? ` ${delta.text}` : '');
       return { kind: first ? 'first' : 'rated', text, label, before, after, delta, provisional: rating.provisional };
