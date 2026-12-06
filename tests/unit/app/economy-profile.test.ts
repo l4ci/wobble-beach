@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // #1346 slice 4: the profile service spends and claims through the server while a profile is live. Real server on the memory
 // store, real economy service; only the DOM-bound leaves are mocked (as in profile-service.test.ts).
@@ -47,6 +47,15 @@ const serviceWith = (server?: ServerEconomy) => createProfileService({
 const draft = { name: 'Shopper', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<ReturnType<typeof serviceWith>['createProfile']>[0];
 const titles = () => vi.mocked(toast).mock.calls.map(([c]) => (typeof c === 'string' ? c : c.title));
 
+/**
+ * An unlock toast fires 600 ms after its purchase or claim (`announceUnlocks`). On a real clock a set bought in one test toasts into
+ * a later one on a slow run (#2080), so every test fakes the timeout and the real clock in `afterEach` drops what is still pending.
+ */
+const TIMERS = ['setTimeout', 'clearTimeout'] as const;
+/** The fake clock of a test that also fixes the date. */
+const fakeDate = (at: Date) => { vi.useFakeTimers({ toFake: [...TIMERS, 'Date'] }); vi.setSystemTime(at); };
+
+beforeEach(() => { vi.useFakeTimers({ toFake: [...TIMERS] }); });
 afterEach(() => { vi.useRealTimers(); vi.mocked(toast).mockClear(); });
 
 /** A client profile with 500 local gold and a server that holds 100 of it for the same profile id. */
@@ -125,8 +134,7 @@ describe('buyItem on a live profile', () => {
   });
 
   it('out of season on the server (the client clock is in season) says so', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 26, 12));
+    fakeDate(new Date(2026, 9, 26, 12));
     const x = await live({ serverGold: 500 });
     expect(await x.service.buyItem(WITCH)).toBe(false);
     expect(titles()).toEqual([t('screens.shop.outOfSeason')]);
@@ -159,7 +167,7 @@ describe('buyItem on a live profile', () => {
 describe('buySet on a live profile (#1523)', () => {
   const ELF = 'elf', ELF_PARTS = cosmeticSetById(ELF)!.items;
   /** Elf parts are winter items: the client and the server clock are in season. */
-  const winter = () => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 10, 12)); };
+  const winter = () => { fakeDate(new Date(2026, 11, 10, 12)); };
 
   it('sends one set command, adds the parts after the reply and the refresh, and leaves the stored gold alone', async () => {
     winter();
