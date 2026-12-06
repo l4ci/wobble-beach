@@ -1,4 +1,4 @@
-/** Online-Match: Lobby, Warte-/Statusansicht, Pause-Hinweis, Spielende und die Fehlertexte. */
+/** Online match: lobby, waiting/status view, pause hint, game end and the error texts. */
 export const deOnline = {
   // ----- Lobby -----
   'online.title': 'Online',
@@ -35,13 +35,13 @@ export const deOnline = {
   'online.status.copy': 'In Zwischenablage kopieren',
   'online.status.copied': 'Link kopiert',
   'online.status.shareTitle': 'Wobble Beach: spiel mit mir',
-  // ----- Leiste der Hintergrundsuche -----
+  // ----- Background search bar -----
   'online.bar.searching': 'Suche Gegner …',
   'online.bar.found': '{name} · {n} s',
   'online.bar.play': 'SPIELEN',
   'online.bar.cancel': 'Abbrechen',
   'online.bg.unanswered': 'Suche beendet: kein Match angenommen',
-  // ----- Fehler -----
+  // ----- Errors -----
   'online.err.not-found': 'Raum nicht gefunden',
   'online.err.full': 'Raum ist voll',
   'online.err.no-direct': 'Keine direkte Verbindung möglich',
@@ -56,7 +56,7 @@ export const deOnline = {
   'online.err.event-expired': 'Das Wochen-Event ist abgelaufen. Wähle das neue Event.',
   'online.err.event-unavailable': 'Wochen-Event online nicht verfügbar. Bitte aktualisieren.',
   'online.err.unreachable': 'Server nicht erreichbar',
-  // ----- Regeln des Hosts (Gast sieht sie nur) -----
+  // ----- Host's rules (the guest only sees them) -----
   'online.rule.turbo': 'Turbo',
   'online.rule.normal': 'Normal',
   'online.rule.bestOf': 'Best of {n}',
@@ -68,7 +68,7 @@ export const deOnline = {
   'online.rule.ball': 'Ball ×{n}',
   'online.rule.touches': 'Berührungen {n}',
   'online.rule.net': "Netzhöhe ×{n}", 'online.rule.bounce': "Abprall ×{n}", 'online.rule.wobble': "Wobblegröße ×{n}",
-  // ----- Pause und Verbindungsabbruch -----
+  // ----- Pause and lost connection -----
   'online.pause.reconnecting': 'Verbindung unterbrochen – noch {n} s',
   'online.pause.remote': 'Gegner pausiert ({why})',
   'online.pause.local': 'Du pausierst',
@@ -88,7 +88,7 @@ export const deOnline = {
   'online.pause.end': 'Match beenden und gewinnen',
   'online.pause.focus': 'Fenster verlassen',
   'online.pause.menu': 'Menü',
-  // ----- Spielende -----
+  // ----- Game end -----
   'online.end.rematch': 'Rematch',
   'online.end.waiting': 'Warte auf Gegner …',
   'online.end.newRoom': 'Neuen Raum erstellen',

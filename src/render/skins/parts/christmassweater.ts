@@ -4,9 +4,9 @@ import type { SkinPart } from '../types';
 const FILL = '#c8263a', EDGE = '#7c1322', GREEN = '#1f7a3e', WHITE = '#fbf7ee', RIB = '#a51d2f';
 
 /**
- * Weihnachtspullover: roter Strickpullover mit geripptem Kragen und Bund, grünes Band mit weißen Schneeflocken und
- * Zickzackreihen darüber und darunter, vorne ein kleiner Tannenbaum. Das Muster folgt der Blickrichtung (`facing`),
- * damit beide Seiten Spiegelbilder sind; der Ausschnitt bleibt unter dem Gesicht.
+ * Christmas sweater: red knit sweater with ribbed collar and hem, a green band with white snowflakes and
+ * zigzag rows above and below it, a small fir tree at the front. The pattern follows the view direction (`facing`)
+ * so both sides are mirror images; the neckline stays below the face.
  */
 export const christmassweater: SkinPart = {
   id: 'christmassweater', anchor: 'body', swatch: FILL, clipToBody: true,
@@ -15,7 +15,7 @@ export const christmassweater: SkinPart = {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.fillStyle = fill; ctx.fillRect(-42, -2, 84, 46);
-    // Grünes Band mit Schneeflocken
+    // green band with snowflakes
     ctx.fillStyle = GREEN; ctx.fillRect(-42, 12, 84, 13);
     ctx.strokeStyle = WHITE; ctx.lineWidth = 1.1;
     ctx.beginPath();
@@ -26,18 +26,18 @@ export const christmassweater: SkinPart = {
       }
     }
     ctx.stroke();
-    // Tannenbaum vorne im Band
+    // fir tree at the front of the band
     ctx.fillStyle = WHITE;
     ctx.beginPath(); ctx.moveTo(3, 23); ctx.lineTo(8, 13.5); ctx.lineTo(13, 23); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#ffd23b'; ctx.beginPath(); ctx.arc(8, 13.5, 1.5, 0, Math.PI * 2); ctx.fill();
-    // Zickzackreihen über und unter dem Band
+    // zigzag rows above and below the band
     ctx.strokeStyle = WHITE; ctx.lineWidth = 1.4;
     for (const y of [8, 29]) {
       ctx.beginPath(); ctx.moveTo(-42, y);
       for (let x = -42; x < 42; x += 6) { ctx.lineTo(x + 3, y - 2.5); ctx.lineTo(x + 6, y); }
       ctx.stroke();
     }
-    // Rippenbund unten und Kragen
+    // ribbed hem at the bottom and collar
     ctx.fillStyle = RIB; ctx.fillRect(-42, 36, 84, 8);
     ctx.strokeStyle = edge; ctx.lineWidth = 1;
     ctx.beginPath();

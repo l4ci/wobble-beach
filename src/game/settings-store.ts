@@ -26,7 +26,7 @@ export function applySettings(app: AppState, st: Settings, audio: MuteFlag): voi
     else if (k === 'muted') audio.muted = st.muted;
     else if (k === 'volume') audio.volume = st.volume;
     else if (k === 'tourFormat') app.session.tour.format = st.tourFormat;
-    else if (Array.isArray(v)) (s[k] as unknown[]).splice(0, v.length, ...v);   // devs, playerNames, coopProf: Objekte bleiben erhalten
+    else if (Array.isArray(v)) (s[k] as unknown[]).splice(0, v.length, ...v);   // devs, playerNames, coopProf: the objects are kept
     else if (typeof v === 'object' && v !== null) Object.assign(s[k] as object, v);   // fx, custom
     else s[k] = v;
   }

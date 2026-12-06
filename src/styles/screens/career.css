@@ -21,7 +21,7 @@
   .career-done{padding:var(--space-2) var(--space-3);border-radius:12px;background:var(--sun);border:2px solid var(--ink);color:var(--ink);font-weight:700;text-align:center}
   .career-note{margin:0;color:var(--ink);font-size:15px}
 
-  /* The career card on the play screen (mode-select.ts, #1725, #1818): the third tile of the Allein row, the board look and
+  /* The career card on the play screen (mode-select.ts, #1725, #1818): the third tile of the Solo row, the board look and
      size of the mode tiles (mode-select.css). The next opponent's look, "Karriere", then that opponent's name (ellipsis when
      long). Three lines in the tile height: a smaller look, tighter gaps and a 12 px name line than a mode tile's icon and name. */
   .mode-career{gap:2px}

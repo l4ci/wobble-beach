@@ -1,6 +1,6 @@
 import type { Cloud } from '../fx/clouds';
 
-// Getönte Kopien der Wolken-Sprites (Nacht, Dämmerung), je Sprite und Tönung einmal; fällt mit dem Sprite aus dem Speicher
+// Tinted copies of the cloud sprites (night, twilight), once per sprite and tint; freed together with the sprite
 const tinted = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>();
 function tintedSprite(img: HTMLCanvasElement, tint: string): HTMLCanvasElement {
   let byTint = tinted.get(img);
@@ -21,7 +21,7 @@ export function drawClouds(ctx: CanvasRenderingContext2D, clouds: Cloud[], cloud
   for (const c of clouds) {
     const img = tint ? tintedSprite(c.img, tint) : c.img;
     ctx.globalAlpha = c.a;
-    if (c.wob! > 0) {   // Wabbeln um die Wolkenmitte
+    if (c.wob! > 0) {   // Wobble around the cloud centre
       const p = 40 - c.wob!, w = Math.exp(-p * 0.09) * Math.sin(p * 0.55);
       const cx = c.x, cy = c.y + cloudLift - 35 * c.s;
       ctx.save(); ctx.translate(cx, cy); ctx.scale(1 + w * 0.16, 1 - w * 0.14); ctx.translate(-cx, -cy);

@@ -1,7 +1,7 @@
 import type { GimmickOf } from '../../fx/gimmicks/types';
 
 export function drawGulls(ctx: CanvasRenderingContext2D, g: GimmickOf<'gulls'>): void {
-  // Möwen: groß, weiß, gleiten mit langsamem Flügelschlag
+  // Gulls: large, white, gliding with slow wing beats
   ctx.lineWidth = 2.5; ctx.lineCap = 'round';
   for (let i = 0; i < g.n; i++) {
     const bx = g.x - i * 40 * g.dir, by = g.y + (i % 2) * 18 + Math.sin(g.t * 0.05 + i) * 4;

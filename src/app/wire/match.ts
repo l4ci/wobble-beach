@@ -86,7 +86,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const seasons = seasonCalendar.current;
   const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion: MatchGroup['reducedMotion'] = () => reducedMotionQuery.matches;
-  // Session-Wechsel laufen über die Fassade: sie meldet jede Änderung genau einmal an die URL-Navigation (Deps unten, lazy)
+  // Session changes go through the facade: it reports each change exactly once to URL navigation (deps below, lazy)
   const navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
   const navigation = navigationSlot.ref;
   const matchAdmissionSlot = late<() => boolean>('match admission');
@@ -160,7 +160,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
   };
 }
 
-/** Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest */
+/** Side effects of a sim tick (logic: game/effects-bridge.ts); `hud` is the same object the renderer reads */
 function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'session'>): EffectSinks {
   const { app, S, fx, fxState, hud, blobs, buzz, nameOf } = h.core.host;
   const { savePlayHistory } = h.core.persistence;
@@ -172,7 +172,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
   return {
     hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), blobColor: i => blobs[i].color, nameOf,
     ...gameSounds, buzz,
-    pointSound: () => gameSounds.pointSound(S.pointSound), matchEndSound: () => gameSounds.matchEndSound(S.pointSound),   // Stil gerätweit aus den Einstellungen
+    pointSound: () => gameSounds.pointSound(S.pointSound), matchEndSound: () => gameSounds.matchEndSound(S.pointSound),   // style device-wide from the settings
     spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, fxRng, fx.particles, x, y, color, n),
     sandSpray: (x, n, big) => fxSandSpray(fxState, fxRng, fx.particles, x, n, big),
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
@@ -188,7 +188,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
   };
 }
 
-/** Test-Hook für visuelle Szenarien (nur in Test-Builds, `pnpm build:test`, und mit ?wbdebug=1) */
+/** Test hook for visual scenarios (only in test builds, `pnpm build:test`, and with ?wbdebug=1) */
 function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'reducedMotion' | 'seasonCalendar'>): void {
   const { S, fx, fxState } = h.core.host;
   const { debug } = h;

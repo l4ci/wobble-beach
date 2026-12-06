@@ -1,8 +1,8 @@
 import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
 
-// Koordinaten am Mund-Anker (+x = Blickseite, gerichtet über `facing`): Die Scheibe (Mitte x 5, y 4,5, Radius 4,5) sitzt auf der
-// dunklen Mundöffnung (x 2,5), der Stiel ragt von der Scheibenmitte nach außen unten. Der Stiel läuft hinter der Scheibe.
+// Coordinates at the mouth anchor (+x = facing side, oriented via `facing`): the disc (centre x 5, y 4.5, radius 4.5) sits on the
+// dark mouth opening (x 2.5), the stick points down and outward from the disc centre. The stick runs behind the disc.
 export const lollipop: SkinPart = {
   id: 'lollipop',
   anchor: 'mouth', swatch: '#ff7ab8',

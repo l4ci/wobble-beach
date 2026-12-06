@@ -33,7 +33,7 @@ import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
 import { escapeHtml as esc } from '@wobble/shared/text';
 
-/** Zustand der Inventar-Kachel: ohne aktives Profil gesperrt, mit Hinweis im Tooltip (#21 AC-2). */
+/** State of the inventory tile: locked without an active profile, with a hint in the tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
   const locked = !profile;
   return { locked, title: locked ? t('menu.main.inventoryLockedTitle') : t('menu.main.inventory') };
@@ -134,7 +134,7 @@ export interface MainMenuPorts {
   deviceEnv: UiContext['deviceEnv'];
 }
 
-/** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
+/** Main menu (free over the scene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
@@ -213,9 +213,9 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       text: () => inventoryTile(ctx.session.profile).title,
     }),
   ];
-  // Ton wie die Ballberührung im Match (Stumm gilt). Touch aktiviert die Seite erst beim Loslassen:
-  // der Thump liegt dann auf einem noch ruhenden Kontext, audioCtx() beim Loslassen setzt ihn fort.
-  // Versteckter Erfolg: 12 Klicks auf den Ball in einem Besuch des Menüs (Verlassen setzt den Zähler zurück).
+  // Sound like the ball touch in a match (mute applies). Touch activates the page only on release:
+  // the thump then lands on a still suspended context; audioCtx() on release resumes it.
+  // Hidden achievement: 12 clicks on the ball in one menu visit (leaving resets the counter).
   const logoClicks = createClickCounter(LOGO_CLICK_GOAL, () => ctx.actions.secret('logoball'));
   bindLogoSpin($('m-brand'), () => { gameSounds.hitSound(0, false); logoClicks.hit(); }, () => { audioCtx(); });
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (el.hidden) logoClicks.reset(); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
@@ -318,7 +318,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     $('m-event-time').textContent = `${t('event.title')} · ${remaining}`;
     chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${remaining}`);
   }
-  /** Ohne aktives Profil ist die Kachel gesperrt (Klick zeigt nur den Hinweis). */
+  /** Without an active profile the tile is locked (a click only shows the hint). */
   function render(): void {
     renderNews();
     renderQuickPlay();
@@ -329,7 +329,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     wardrobe.classList.toggle('locked', locked); wardrobe.setAttribute('aria-disabled', String(locked));
     wardrobe.title = locked ? title : '';   // the entry has a visible label; only the lock reason needs a hint
     describeLock(wardrobe, $('m-inv1-reason'), locked ? title : null);
-    const f = ctx.query.features;   // Puristen-Modus: Leiste ohne Umkleide, Replays und Erfolge
+    const f = ctx.query.features;   // purist mode: bar without wardrobe, replays and achievements
     const enabled = !!ctx.account?.view.enabled, signedIn = !!ctx.account?.view.session;
     pill.classList.toggle('account-signed-in', enabled && signedIn);
     pill.classList.toggle('account-signed-out', enabled && !signedIn && f.accountNudges);

@@ -10,7 +10,7 @@ export { awardCards, barKeyframes, cardHtml, jumpOffset } from '../components/aw
 
 export interface GameOverButton { id: string; label: string; primary: boolean }
 
-/** Buttons am Spielende: Turnier führt nur zurück zum Spielplan, sonst neue Runde oder Hauptmenü. */
+/** Buttons at game over: a tournament only leads back to the bracket, else new round or main menu. */
 export function gameOverButtons(mode: GameMode): GameOverButton[] {
   if (mode === 'tournament') return [{ id: 'go-plan', label: t('screens.go.plan'), primary: true }];
   return [
@@ -19,7 +19,7 @@ export function gameOverButtons(mode: GameMode): GameOverButton[] {
   ];
 }
 
-/** Bot gegen Bot startet selbst neu, dort gibt es nichts zu bestätigen; online hat das Overlay `online-end`. */
+/** Bot vs bot restarts by itself, so there is nothing to confirm; online has the `online-end` overlay. */
 export function gameOverVisible(phase: string, mode: GameMode): boolean {
   return phase === 'over' && mode !== 'bots' && mode !== 'online';
 }
@@ -66,7 +66,7 @@ export interface GameOverPorts {
   session: Pick<SessionView, 'mode' | 'lastAwards'>;
 }
 
-/** Overlay über dem Canvas; kein Router-Screen (das Menü bleibt zu, die Eingabe läuft weiter). */
+/** Overlay above the canvas; not a router screen (the menu stays closed, input keeps running). */
 export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const el = insertBefore('help', 'gameover', HTML);
   const foot = el.querySelector<HTMLElement>('.board-foot')!, score = el.querySelector<HTMLElement>('.go-score')!;
@@ -81,7 +81,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const def = { id: 'gameover' as const, group: 'overlay' as const };
   return {
     el, def,
-    /** Pro Frame aufgerufen: Sichtbarkeit aus Phase/Modus ableiten; Band, Satzstand und Buttons nur bei Änderung neu bauen. */
+    /** Called per frame: derive visibility from phase/mode; rebuild ribbon, set score and buttons only on change. */
     render() {
       const { mode } = ctx.session, { phase } = ctx.query;
       const show = gameOverVisible(phase, mode);

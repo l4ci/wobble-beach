@@ -1,11 +1,11 @@
 import { audioCtx, audioOut, noiseBurst, tone } from './context';
 
-// Klick in den Sand: kurzes, dumpfes Knirschen
+// Click in the sand: short, dull crunch
 export function sandCrunch(): void {
   const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
   noiseBurst(ac, t0, 0.09, 900, 0.8, 0.12); noiseBurst(ac, t0 + 0.03, 0.12, 500, 1.2, 0.08);
 }
-// Klick ins Wasser: Plätschern – heller Spritzer + zwei kleine "Blubs"
+// Click in the water: splash, a bright spray + two small "blubs"
 export function splash(): void {
   const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
   for (const [dt, f] of [[0.0, 480], [0.09, 700], [0.17, 620]]) {
@@ -15,7 +15,7 @@ export function splash(): void {
     o.connect(g).connect(audioOut(ac)); o.start(t0 + dt); o.stop(t0 + dt + 0.1);
   }
 }
-// Ballkontakt: dumpfer "Plopp" (Sinus mit Tonhöhenabfall) + kurzer Lederschlag (gefiltertes Rauschen)
+// Ball contact: dull "plop" (sine with falling pitch) + short leather slap (filtered noise)
 export function thump(pitch: number): void {
   const ac = audioCtx(); if (!ac) return;
   const t0 = ac.currentTime;
@@ -26,7 +26,7 @@ export function thump(pitch: number): void {
   o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + 0.17);
   noiseBurst(ac, t0, 0.05, 1800, 0.8, 0.12);
 }
-// Sonne: kurzes, helles Glöckchen · Pfosten: hohles Metall-Klopfen
+// Sun: short, bright bell · post: hollow metal knock
 export function sunDing(): void {
   const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
   for (const [f, d] of [[1760, 0], [2217, 0.02]]) {
@@ -53,13 +53,13 @@ export function postKnock(): void {
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
   o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + 0.15);
   noiseBurst(ac, t0, 0.04, 2500, 1.2, 0.1);
-  // kurzes metallisches Nachklingen
+  // short metallic ring-out
   const o2 = ac.createOscillator(), g2 = ac.createGain(); o2.type = 'sine'; o2.frequency.value = 1320;
   g2.gain.setValueAtTime(0.0001, t0); g2.gain.exponentialRampToValueAtTime(0.05, t0 + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
   o2.connect(g2).connect(audioOut(ac)); o2.start(t0); o2.stop(t0 + 0.36);
 }
-// Punkt: kleine Melodie (aufwärts für dich, abwärts für den Bot)
-// Schiedsrichter-Pfiff (Erbsentrillerpfeife): zwei nahe Töne + schnelle Trillermodulation + Luftrauschen
+// Point: short tune (rising for you, falling for the bot)
+// Referee whistle (pea whistle): two close tones + fast trill modulation + air noise
 export function refWhistle(ac: AudioContext, t0: number, dur: number, vol: number): void {
   const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02); g.gain.setValueAtTime(vol, t0 + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   const trill = ac.createGain(); trill.gain.value = 0.55;
@@ -69,12 +69,12 @@ export function refWhistle(ac: AudioContext, t0: number, dur: number, vol: numbe
   trill.connect(g).connect(audioOut(ac));
   noiseBurst(ac, t0, dur, 2600, 2.5, vol * 0.35);
 }
-// Spielende: Abpfiff – zweimal kurz, einmal lang (gleich für alle Modi)
+// Match end: final whistle, two short and one long (same for all modes)
 export function jingle(): void {
   const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
   refWhistle(ac, t0, 0.12, 0.11); refWhistle(ac, t0 + 0.18, 0.12, 0.11); refWhistle(ac, t0 + 0.38, 0.47, 0.12);
 }
-// Wolke angetippt: weiches "Fwump"
+// Cloud tapped: soft "fwump"
 export function cloudFwump(): void {
   const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
   noiseBurst(ac, t0, 0.25, 260, 0.7, 0.07);

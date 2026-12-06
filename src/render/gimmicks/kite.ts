@@ -3,7 +3,7 @@ import type { Gimmick, GimmickOf } from '../../fx/gimmicks/types';
 import type { SkyEnv } from './types';
 
 export function drawKite(ctx: CanvasRenderingContext2D, g: GimmickOf<'kite'>, { sea }: SkyEnv): void {
-  // Lenkdrachen: schlingert im Wind; die Schnur führt mit Meer zum fernen Boot (drawKiteBoats), sonst schräg nach unten aus dem Bild
+  // Stunt kite: sways in the wind; with sea the string runs to the distant boat (drawKiteBoats), else diagonally down out of the frame
   const geometry = kiteGeometry(g, sea), cut = g.cut;
   const elapsed = cut?.elapsed ?? 0, dx = cut ? (g.v + .9) * g.dir * elapsed : 0, dy = cut ? -1.7 * elapsed : 0;
   const body = cut?.body ?? geometry.body;
@@ -28,7 +28,7 @@ export function drawKite(ctx: CanvasRenderingContext2D, g: GimmickOf<'kite'>, { 
     }
   }
   ctx.translate(kx, ky); ctx.rotate((cut?.angle ?? geometry.angle) + (cut ? g.dir * elapsed * .006 : 0));
-  // Schwanz mit Schleifen
+  // tail with bows
   ctx.strokeStyle = g.col[1]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 18);
   for (let i = 1; i <= 6; i++) ctx.lineTo(Math.sin(g.t * 0.2 + i) * 6, 18 + i * 9); ctx.stroke();
   ctx.fillStyle = g.col[1]; for (let i = 1; i <= 6; i += 2) { const bx = Math.sin(g.t * 0.2 + i) * 6, by = 18 + i * 9; ctx.beginPath(); ctx.moveTo(bx - 5, by - 3); ctx.lineTo(bx + 5, by + 3); ctx.lineTo(bx + 5, by - 3); ctx.lineTo(bx - 5, by + 3); ctx.closePath(); ctx.fill(); }
@@ -45,9 +45,9 @@ export function drawKiteBoats(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[]
     if (g.type !== 'kite') continue;
     ctx.save();
     ctx.translate(g.cut ? g.cut.boat.x + g.v * g.dir * g.cut.elapsed : kiteBoatX(g), (g.cut?.boat.y ?? KITE_BOAT_Y) + Math.sin(g.t * 0.05) * 0.6); ctx.scale(g.dir, 1);
-    ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.moveTo(-9, -1); ctx.lineTo(9, -1); ctx.lineTo(6, 3); ctx.lineTo(-7, 3); ctx.closePath(); ctx.fill();   // Rumpf
-    ctx.fillStyle = g.col[0]; ctx.fillRect(-9, -1, 18, 1);                                                                                              // Streifen
-    ctx.fillStyle = '#4a2a12'; ctx.fillRect(-0.5, -8, 1, 7);                                                                                           // Mast (Schnurhalter)
+    ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.moveTo(-9, -1); ctx.lineTo(9, -1); ctx.lineTo(6, 3); ctx.lineTo(-7, 3); ctx.closePath(); ctx.fill();   // hull
+    ctx.fillStyle = g.col[0]; ctx.fillRect(-9, -1, 18, 1);                                                                                              // stripe
+    ctx.fillStyle = '#4a2a12'; ctx.fillRect(-0.5, -8, 1, 7);                                                                                           // mast (holds the string)
     ctx.restore();
   }
 }

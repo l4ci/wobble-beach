@@ -4,7 +4,7 @@ import { beginHat, fillStroke } from './hat';
 
 const FILL = '#ff8fc2', EDGE = '#b0457a', VINE = '#4f9a3a', VINE_EDGE = '#2a5a1e', CORE = '#ffd23f', CORE_EDGE = '#a8741a';
 
-/** Ranke als Bogen über die Stirn: hinten tief an der Kopfseite, vorne (+x) über den Augen. */
+/** Vine as an arc over the forehead: low on the side of the head at the back, above the eyes at the front (+x). */
 const VINE_PATH = [[-23, 11], [-2, -1], [25, 8]] as const;
 const onVine = (t: number): readonly [number, number] => {
   const [[x0, y0], [x1, y1], [x2, y2]] = VINE_PATH, u = 1 - t;
@@ -12,8 +12,8 @@ const onVine = (t: number): readonly [number, number] => {
 };
 
 /**
- * Blumenkranz in Dreiviertelansicht: Ranke um den Kopf, hinten tief an der Kopfseite, mit fünf Blüten, die nach vorne
- * (+x auf Seite 0, −x auf Seite 1 über `PartFrame.facing`) größer werden, und Blättern dazwischen. Die Augen bleiben frei.
+ * Flower crown in three-quarter view: vine around the head, low on the side of the head at the back, with five flowers
+ * that grow larger toward the front (+x on side 0, −x on side 1 via `PartFrame.facing`), and leaves between them. The eyes stay clear.
  */
 export const flowercrown: SkinPart = {
   id: 'flowercrown',
@@ -22,12 +22,12 @@ export const flowercrown: SkinPart = {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.2);
     const fill = tintFill(ctx, f.tint, FILL, [-27, -8, 31, 15]);
-    // Ranke
+    // vine
     const [[x0, y0], [x1, y1], [x2, y2]] = VINE_PATH;
     ctx.strokeStyle = VINE_EDGE; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.stroke();
     ctx.strokeStyle = VINE; ctx.lineWidth = 2.2; ctx.stroke();
-    // Blätter zwischen den Blüten: [Kurvenstelle, Winkel]
+    // leaves between the flowers: [curve position, angle]
     ctx.lineWidth = 1;
     for (const [t, a] of [[0.17, -2.4], [0.39, -1.9], [0.61, -1.24], [0.83, -0.74]] as const) {
       const [x, y] = onVine(t);
@@ -36,7 +36,7 @@ export const flowercrown: SkinPart = {
       fillStroke(ctx, VINE, VINE_EDGE);
       ctx.restore();
     }
-    // Blüten auf der Ranke: [Kurvenstelle, Radius], von hinten nach vorne größer
+    // flowers on the vine: [curve position, radius], larger from back to front
     for (const [t, r] of [[0.04, 4.4], [0.27, 5], [0.5, 5.6], [0.72, 6.3], [0.94, 5.6]] as const) {
       const [x, y] = onVine(t);
       ctx.lineWidth = 1.1;

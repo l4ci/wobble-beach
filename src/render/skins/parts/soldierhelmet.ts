@@ -3,22 +3,22 @@ import { beginHat, fillStroke } from './hat';
 
 const FILL = '#6b7a2a', EDGE = '#333b10';
 
-/** Stahlhelm mit umlaufender Krempe; der Nackenschutz hängt hinten (−x auf Seite 0, +x auf Seite 1 über `PartFrame.facing`). */
+/** Steel helmet with an all-round brim; the neck guard hangs at the back (−x on side 0, +x on side 1 via `PartFrame.facing`). */
 export const soldierhelmet: SkinPart = {
   id: 'soldierhelmet',
   anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);
-    // Krempe mit Nackenschutz hinten
+    // Brim with neck guard at the back
     ctx.beginPath(); ctx.moveTo(-36, 15); ctx.quadraticCurveTo(-30, 4, -20, 2); ctx.lineTo(20, 2);
     ctx.quadraticCurveTo(30, 3, 34, 9); ctx.quadraticCurveTo(0, 6, -36, 15); ctx.closePath();
     fillStroke(ctx, fill, edge);
-    // Kuppel
+    // Dome
     ctx.beginPath(); ctx.moveTo(-23, 4); ctx.bezierCurveTo(-24, -15, -9, -21, 0, -21); ctx.bezierCurveTo(10, -21, 24, -15, 23, 4);
     ctx.quadraticCurveTo(0, 8, -23, 4); ctx.closePath();
     fillStroke(ctx, fill, edge);
-    // Glanzstreifen und Stern
+    // Shine stripe and star
     ctx.strokeStyle = edge; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-18, 0); ctx.quadraticCurveTo(0, 4, 18, 0); ctx.stroke();
     ctx.fillStyle = '#f4d03f'; ctx.beginPath();
     for (let i = 0; i < 10; i++) {

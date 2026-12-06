@@ -1,17 +1,17 @@
 /**
- * Übersetzungskontext (nur Werkzeug- und Testcode, nie im Spiel-Bundle): je Namensraum eine Datei, die dieselben
- * Schlüssel wie `lang/de/<name>.ts` trägt. Der Wert sagt einem Übersetzer in einem Satz: wo der Text erscheint,
- * welches Steuerelement es ist, was es tut und wie lang er höchstens sein darf.
- * `satisfies Record<keyof typeof deX, string>` lässt das Typecheck fehlende und überzählige Schlüssel melden;
- * Familien mit gleicher Rolle (Länder, Farben, Erfolgsstufen) nutzen `family` und werden vom Unit-Test geprüft.
+ * Translation context (tool and test code only, never in the game bundle): one file per namespace, carrying the same
+ * keys as `lang/de/<name>.ts`. The value tells a translator in one sentence: where the text appears,
+ * which control it is, what it does and how long it may be at most.
+ * `satisfies Record<keyof typeof deX, string>` makes the typecheck report missing and extra keys;
+ * families with the same role (countries, colours, achievement tiers) use `family` and are checked by the unit test.
  */
 
-/** Wie `family` für alle Schlüssel mit einem Präfix, aber typisiert: `satisfies Record<keyof typeof deX, string>` sieht die Schlüssel. */
+/** Like `family` for all keys with a prefix, but typed: `satisfies Record<keyof typeof deX, string>` sees the keys. */
 export function prefixed<T extends object, P extends string>(src: T, prefix: P, text: string): Record<Extract<keyof T, `${P}${string}`>, string> {
   return family(src, k => k.startsWith(prefix), text) as Record<Extract<keyof T, `${P}${string}`>, string>;
 }
 
-/** Ein Kontexttext für alle Schlüssel einer Familie (Länder, Farben, Erfolgsstufen), deren Rolle gleich ist. */
+/** One context text for all keys of a family (countries, colours, achievement tiers) that share a role. */
 export function family(src: object, match: (key: string) => boolean, text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const k of Object.keys(src)) if (match(k)) out[k] = text;

@@ -12,7 +12,7 @@ import { kiteGeometry, nearestCurvePoint, octopusGeometry } from './gimmick-geom
 import { hitTestBlob, hitTestScene, type SceneEnv } from './scene';
 import { rnd, type FxState } from './state';
 
-const SEA_TOP = 440, SEA_BOTTOM = 472;   // Meeresstreifen zwischen Horizont und Strand
+const SEA_TOP = 440, SEA_BOTTOM = 472;   // Sea strip between horizon and beach
 
 export interface SceneFxEnv {
   fx: FxFlags;
@@ -21,7 +21,7 @@ export interface SceneFxEnv {
   viewScale?: number;
   pointerType?: string;
   visibleBounds?: { x0: number; x1: number; y0: number; y1: number };
-  /** Sonnenmitte der Tageszeit (Welt); fehlt = Legacy-Sonne. Nachts liefert der Host `fx.sun` aus. */
+  /** Sun centre for the time of day (world); omitted = legacy sun. At night the host turns `fx.sun` off. */
   sunPos?: { x: number; y: number };
   postVisible?: boolean;
   netTop?: number;
@@ -33,23 +33,23 @@ export interface SceneFxEnv {
   clouds: readonly Cloud[];
 }
 
-// Klick-Effekte in der Szene: Sand staubt, Wasser spritzt – rein kosmetisch
+// Click effects in the scene: sand puffs, water splashes; purely cosmetic
 export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: number, ground: boolean): void {
   const { fx } = env;
   const scale = env.viewScale && Number.isFinite(env.viewScale) && env.viewScale > 0 ? env.viewScale : 1;
   const gimmickPadding = (env.pointerType === 'touch' ? 6 : 3) / scale;
   const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
-  // Sonne, sichtbarer Netzmast (Erfolg zählt sceneClick), toter Ball / Schildkröte / Fisch: eigene Klickziele – kein Sand-/Wassereffekt darüber
+  // Sun, visible net post (sceneClick counts the achievement), dead ball / turtle / fish: own click targets, no sand/water effect over them
   const hit = hitTestScene(wx, wy, { sunOn: fx.sun, sunPos: env.sunPos, postVisible: env.postVisible, netTop: env.netTop, menuBall: env.menuBall, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
   if (hit) {
     if (hit.target === 'sun') { st.sunFlash = 30; sunDing(); }
     else if (hit.target === 'post') postKnock();
     return;
   }
-  // Blobs und Außenpfosten: kein Durchklicken auf Sand/Wasser
+  // Blobs and outer posts: no click-through to sand/water
   if (env.blobs.some(b => hitTestBlob(wx, wy, b))) return;
   if ((Math.abs(wx) < 8 || Math.abs(wx - W) < 8) && wy > GROUND - 236 && wy < GROUND + 4) return;
-  // Wimpel an den Außenpfosten
+  // Pennants on the outer posts
   for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
   // Gimmicks
   for (const g of fx.gimmicks ? st.gimmicks : []) {

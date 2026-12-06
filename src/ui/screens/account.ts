@@ -13,7 +13,7 @@ import { legalLinksHost, renderLegalLinks } from '../legal/links';
 
 export { collectionSummary } from '../components/collection-summary';
 
-/** Content of the profile's Konto tab; the profile owns the pane and its Close button. */
+/** Content of the profile's Account tab; the profile owns the pane and its Close button. */
 const HTML = `
     <div class="prow"><p id="account-identity"></p><button id="account-logout" class="btn" data-i18n="account.logout" hidden></button></div>
     <div id="account-tag" class="account-tag" role="group" aria-labelledby="account-tag-label" hidden><span id="account-tag-label" data-i18n="account.tag.label"></span><span id="account-tag-value"></span><button id="account-tag-copy" type="button" class="btn" data-i18n="account.tag.copy"></button></div>
@@ -137,7 +137,7 @@ export interface AccountDeleteModel {
   stage: 'request' | 'sent' | 'final' | 'deleted' | 'error';
   text: string; goLabel: string | null;
 }
-/** What the Konto tab's deletion box shows: the link needs a session or a deletion in flight, the box opens on its own once a deletion is under way. */
+/** What the Account tab's deletion box shows: the link needs a session or a deletion in flight, the box opens on its own once a deletion is under way. */
 export function accountDeleteModel(view: AccountView, opened: boolean): AccountDeleteModel {
   const status = view.deletionStatus ?? 'idle';
   const failed = status === 'error' || status === 'unavailable' || status === 'rate-limited';

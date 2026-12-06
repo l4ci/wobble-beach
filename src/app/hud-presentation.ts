@@ -4,7 +4,7 @@ import { readSafeAreaInsets } from '../ui/dom';
 
 const QUERIES = ['(pointer:fine)', '(hover:hover)', '(any-pointer:coarse)'] as const;
 
-/** Live-Abfrage der HUD-Größenklasse (#280 Desktop, #579 Handy). Liest Gerätefakten nur hier, nie in render. */
+/** Live query of the HUD size class (#280 desktop, #579 phone). Reads device facts only here, never in render. */
 export function readHudSize(): HudSize {
   const vp = readViewportMetrics();
   const [finePointer, hover, anyCoarsePointer] = QUERIES.map(q => matchMedia(q).matches);
@@ -13,8 +13,8 @@ export function readHudSize(): HudSize {
 
 export interface HudPresentation { size(): HudSize; safeTop(): number }
 
-/** HUD-Größe und oberer Safe-Area-Rand, einmal gelesen und erst nach einem Ereignis neu (#1873): der Frame fragt den Browser sonst
- *  jedes Mal. Safe-Area-Änderungen kommen mit Resize oder Drehung; Zoom meldet `visualViewport` per Resize. */
+/** HUD size and top safe-area inset, read once and again only after an event (#1873): otherwise the frame asks the browser
+ *  every time. Safe-area changes come with resize or rotation; zoom is reported by `visualViewport` via resize. */
 export function createHudPresentation(): HudPresentation {
   let cached: { size: HudSize; safeTop: number } | null = null;
   const invalidate = (): void => { cached = null; };

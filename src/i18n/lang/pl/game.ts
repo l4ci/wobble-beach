@@ -38,7 +38,7 @@ export const plGame = {
   'toast.cloudFailing': "Chmura niedostępna, zapisano lokalnie",
   'toast.saveFailed': "Błąd zapisu",
   'boot.error': "Nie udało się uruchomić Wobble Beach. Odśwież stronę. ({detail})",
-  /** Rotierende Ladesprüche des Spinners; der Boot-Bildschirm in index.html trägt dieselbe Liste (Test hält beide gleich). */
+  /** Rotating loading lines of the spinner; the boot screen in index.html carries the same list (a test keeps both equal). */
   'loading.messages': ["Pompujemy piłkę…", "Grabimy piasek…", "Naciągamy siatkę…", "Smarujemy się kremem…", "Przeganiamy mewy…", "Rozkładamy ręczniki…", "Ćwiczymy zagrywkę…", "Liczymy fale…", "Stawiamy parasol…", "Szukamy lodziarni…", "Zakopujemy stopy…", "Zajmujemy najlepsze miejsce…"],
   'tour.round.final': "Finał",
   'tour.round.semi': "Półfinał",

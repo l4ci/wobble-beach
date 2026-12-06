@@ -84,7 +84,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
   });
   const showMenuHome = (): void => { d.menu.showContainer(); d.router.show('m-step1'); d.mainMenu.render(); title(); };
   const showSettingsEditor = (): void => { d.router.show('m-settings'); d.settings.render(); d.settings.el.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus(); };
-  /** Email links can enter the Konto tab without a Settings origin; seed its existing Back chain safely. */
+  /** Email links can enter the Account tab without a Settings origin; seed its existing Back chain safely. */
   function backToSettings(): void {
     if (d.settings.target()) showSettingsEditor();
     else {

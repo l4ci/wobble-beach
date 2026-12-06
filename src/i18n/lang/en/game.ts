@@ -38,7 +38,7 @@ export const enGame = {
   'toast.cloudFailing': 'Cloud backup unavailable, saved locally',
   'toast.saveFailed': 'Saving failed',
   'boot.error': 'Wobble Beach could not start. Please reload the page. ({detail})',
-  /** Rotierende Ladesprüche des Spinners; der Boot-Bildschirm in index.html trägt dieselbe Liste (Test hält beide gleich). */
+  /** Rotating loading lines of the spinner; the boot screen in index.html carries the same list (a test keeps both equal). */
   'loading.messages': ['Refilling the ball…', 'Raking the sand…', 'Stretching the net…', 'Applying sunscreen…', 'Shooing the seagulls…', 'Rolling out the towels…', 'Practising the serve…', 'Counting the waves…', 'Putting up the umbrella…', 'Chasing the ice cream truck…', 'Burying our toes…', 'Saving the best spot…'],
   'tour.round.final': 'Final',
   'tour.round.semi': 'Semifinal',

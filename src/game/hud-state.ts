@@ -1,20 +1,20 @@
 import { SET_BREAK_ENTRANCE_TICKS } from '../config/rules';
 
-/** Eine Stelle für den HUD-Zustand: Typen, Timer-Schwellen und die Operationen darauf. Der Renderer liest nur. */
+/** One place for HUD state: types, timer thresholds and the operations on them. The renderer only reads. */
 export interface ScoreFx { idx: number; t: number }
-export interface ZoomFx { text: string; color: string; t: number; hold?: boolean; /** Spielername im Text: nur diese Zeile bekommt `color`, der Rest ist weiß. */ name?: string; setAnnouncement?: { name: string; setNumber: number } }
+export interface ZoomFx { text: string; color: string; t: number; hold?: boolean; /** Player name in the text: only this line gets `color`, the rest is white. */ name?: string; setAnnouncement?: { name: string; setNumber: number } }
 export interface HudState {
   message: string; msgTimer: number; reason: string; reasonTimer: number;
   scoreFx: ScoreFx | null; zoomFx: ZoomFx | null;
 }
 
-/** Frames, die die Punkt-Zahl pulsiert. */
+/** Frames the point number pulses. */
 export const SCORE_FX_FRAMES = 22;
-/** Frames, die der Punktgrund sichtbar bleibt. */
+/** Frames the point reason stays visible. */
 export const REASON_FRAMES = 110;
-/** Haltender Zoom-Text (Satz-/Spielende) friert hier ein. */
+/** Holding zoom text (set/game end) freezes here. */
 export const ZOOM_HOLD_T = 51;
-/** Flüchtiger Zoom-Text verschwindet nach diesem Frame. */
+/** Passing zoom text disappears after this frame. */
 export const ZOOM_END_T = 102;
 
 export function createHud(): HudState {
@@ -30,7 +30,7 @@ export function showReason(hud: HudState, text: string): void { hud.reason = tex
 export function clearReason(hud: HudState): void { hud.reason = ''; hud.reasonTimer = 0; }
 export function clearMessage(hud: HudState): void { hud.message = ''; hud.msgTimer = 0; }
 
-/** Ein Spiel-Tick: Timer runterzählen, Zoom-Text vorrücken (halten bei ZOOM_HOLD_T, sonst enden nach ZOOM_END_T). */
+/** One game tick: count timers down, advance the zoom text (hold at ZOOM_HOLD_T, else end after ZOOM_END_T). */
 export function tickHud(hud: HudState): void {
   if (hud.scoreFx && --hud.scoreFx.t <= 0) hud.scoreFx = null;
   if (hud.msgTimer > 0) hud.msgTimer--;

@@ -24,8 +24,8 @@ export function inLayer<L extends GimmickLayer>(g: Gimmick, layer: L): g is Extr
 
 /** Puts one gimmick on screen unless a local rule refuses it: no twin of a kind already out, no sea gimmick without the sea effect. */
 function place(st: FxState, t: GimmickType, dir: number, rng: Rng, env: GimmickEnv): void {
-  if (st.gimmicks.some(g => g.type === t)) return;    // nicht zweimal dasselbe
-  if (!env.fx.sea && needsSea(t)) return;   // ohne Meer keine Wasser-Gimmicks
+  if (st.gimmicks.some(g => g.type === t)) return;    // never two of the same kind
+  if (!env.fx.sea && needsSea(t)) return;   // no water gimmicks without the sea
   const base: SpawnBase<GimmickType> = { type: t, dir, t: 0, x: dir > 0 ? env.view.x0 - 120 : env.view.x1 + 120, done: false };
   st.gimmicks.push((GIMMICKS[t] as GimmickDef<GimmickType>).spawn(base, rng, env));
 }

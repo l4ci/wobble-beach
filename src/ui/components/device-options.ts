@@ -6,7 +6,7 @@ import type { ChipOption } from './chips';
 import { t } from '../../i18n';
 import { canAssignInput } from '../../profile/player-slots';
 
-/** Die Zeiger-Chips „Touch“ und (wo der Sensor existiert) „Neigung“. */
+/** The pointer chips "Touch" and (where the sensor exists) "Tilt". */
 function touchOptions(ctx: Pick<UiContext, 'hasCoarse' | 'hasTilt'>, withTilt = true): ChipOption<Device>[] {
   const o: ChipOption<Device>[] = [];
   if (ctx.hasCoarse) o.push({ value: 'touch', icon: deviceIcon('touch'), label: t('screens.device.touch') });
@@ -14,7 +14,7 @@ function touchOptions(ctx: Pick<UiContext, 'hasCoarse' | 'hasTilt'>, withTilt = 
   return o;
 }
 
-/** Profil-Geräteauswahl: Desktop-Geräte nur mit Maus/Tastatur, Touch/Neigung nur wo vorhanden (Handys haben keinen feinen Zeiger). */
+/** Profile device choice: desktop devices only with mouse/keyboard, touch/tilt only where present (phones have no fine pointer). */
 export function profileDeviceOptions(ctx: Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt'> & Partial<Pick<UiContext, 'hasGamepadApi' | 'deviceEnv'>>, selected: Device | null = null): ChipOption<Device>[] {
   const o: ChipOption<Device>[] = [];
   if (ctx.hasFine) o.push({ value: 'mouse', icon: deviceIcon('mouse'), label: t('screens.device.mouse') }, { value: 'wasd', icon: deviceIcon('wasd'), label: DEV_LABEL.wasd }, { value: 'arrows', icon: deviceIcon('arrows'), label: DEV_LABEL.arrows });

@@ -29,7 +29,7 @@ export function disableChip(b: HTMLButtonElement, o: ChipOption<unknown>): void 
   else b.disabled = true;
 }
 
-// Wird einmal von app.js gesetzt: läuft nach jedem Klick NACH onPick (saveSettings + passende Ansicht neu zeichnen)
+// Set once by app.js: runs after every click AFTER onPick (saveSettings + redraw the matching view)
 let afterPick: (el: HTMLElement) => void = () => {};
 export function configureChips(cfg: { afterPick: (el: HTMLElement) => void }): void { afterPick = cfg.afterPick; }
 /** The after-pick hook for controls that are not chips (the toggle switch). */

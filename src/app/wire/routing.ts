@@ -61,7 +61,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const { app, S, canvas, devs, fx, fxState, match, blobs, gimmicks, CLOUDS } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const { profileAt, secret, refreshProfileButton, rerollRandomPicks } = h.core.profiles;
-  // Von onShow gelesen, aber erst später gebaut: ein zu früher Zugriff wirft, statt still nichts zu tun.
+  // Read by onShow but built later: an early access throws instead of silently doing nothing.
   const updateSettingsUiSlot = late<() => void>('settings UI');
   const menuBrandSlot = late<ReturnType<typeof createMenuBrand>>('menu brand');
   const replayLinksSlot = late<ReturnType<typeof bindReplayLinks>>('replay links');
@@ -94,7 +94,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
     refreshProfileButton, renderMainMenu: () => h.menuScreens.mainMenu.render(),
   });
-  /** Alle Ansichten nach ihrer Registrierung (siehe `register` in `buildMenu`); die Re-Render-Listen filtern die Registry und lesen hier. */
+  /** All views after their registration (see `register` in `buildMenu`); the re-render lists filter the registry and read here. */
   const screenHandles = new Map<ScreenId, { render(): void }>();
   const rerenderDevicePanels = createRerenderVisible({ flag: 'deviceBound', router, handles: screenHandles });
   addEventListener('gamepadconnected', rerenderDevicePanels);
@@ -102,7 +102,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)']) {
     matchMedia(query).addEventListener('change', () => { if (S.mode === '2p') rerenderDevicePanels(); });
   }
-  // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
+  // Language change: every visible screen redraws its data-built texts (`applyI18n` sets the fixed texts)
   const rerenderAllVisible = createRerenderVisible({ flag: 'rerender', router, handles: screenHandles });
   const tiltDenied = createTiltDenied({
     uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => null, setProfileDevice: () => {},
@@ -130,5 +130,5 @@ function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | '
   h.menu.menu.syncButton();   // the X names what it does on the screen now visible
   h.menu.menu.kbRefocus(id);   // Tab/Enter, switch or screen reader: land on the new screen (no-op after pointer input); focus already on it stays
   h.match.navigation.schedule();
-  clearQuickReturn(id);   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
+  clearQuickReturn(id);   // only replay(el, true) right after show sets the quick return
 }

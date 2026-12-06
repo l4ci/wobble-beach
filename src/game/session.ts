@@ -59,11 +59,11 @@ export interface SessionDeps {
   saveStreak(level: number, st: { cur: number; best: number }): void;
   openMenu(kind: 'start' | 'pause'): void;
   closeMenu(): void;
-  /** Host-Teil von showTournament: Menü schließen, Menü-Button verstecken, Pointer-Lock lösen, Spielplan zeigen. */
+  /** Host part of showTournament: close the menu, hide the menu button, release pointer lock, show the bracket. */
   showTournamentUi(): void;
-  /** Steuerungs-Einblendung kurz zeigen (nur wenn Menschen spielen). */
+  /** Briefly show the controls hint (only when people play). */
   flashControlHint(humans: boolean): void;
-  /** Profil, das auf dieser Seite spielt (null = keins). */
+  /** Profile that plays on this side (null = none). */
   profileOf(side: Side): Profile | null;
   /** The server's booked gold and XP of a profile while its economy is live (#1983); null or absent: the profile's own stats. */
   serverEconomy?(profileId: string): { gold: number; xp: number } | null;
@@ -105,7 +105,7 @@ export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity
 
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
 
-// Aufgelöste Farben (bei "Zufall" wird nur bei Spielstart neu gewürfelt, nie dieselbe Farbe für beide)
+// resolved colours ("random" rolls again only at game start, never the same colour for both)
 export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
   const s = app.session, resolvedColor = s.resolvedColor, blobs = s.match.blobs;
   // Bot vs Bot: both bots roll at match start; the saved picks stay untouched (their pickers are hidden)
@@ -130,13 +130,13 @@ export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
       resolvedColor[i] = pool[Math.floor(rng.next() * pool.length)];
     }
   }
-  if (resolvedColor[0] === resolvedColor[1]) {   // kann nur passieren, wenn beide Zufall sind
+  if (resolvedColor[0] === resolvedColor[1]) {   // can only happen when both are random
     const pool = keys.filter(k => k !== resolvedColor[0]); resolvedColor[1] = pool[Math.floor(rng.next() * pool.length)];
   }
   for (let i = 0; i < 2; i++) { const c = COLORS[resolvedColor[i] as ColorName]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
 }
 
-/** Satzstart: neue Tageszeit (oder der Test-Pin); bleibt bis zum Satzende fest. */
+/** Set start: new time of day (or the test pin); stays fixed until the set ends. */
 export function pickSetDaytime(app: AppState, rng: Rng): void {
   const s = app.session; s.daytime = s.daytimePin ?? onlineSky(s)?.daytime ?? pickDaytime(rng);
 }
@@ -169,7 +169,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     devs[0] = p.devices[0]; devs[1] = p.devices[1];
   } else applyColors(app, true, deps.rng);
   resetFaces(s.faces);
-  resetCamera(s.camera);   // kein Umkleide-Zoom (auch kein Rück-Tween) im Match
+  resetCamera(s.camera);   // no wardrobe zoom (and no tween back) in a match
   // Reset sim leftovers in place; retain the scene clock and record its starting frame.
   const ticket = isTicketMode(s.mode) && !s.attract ? deps.ticket ?? null : null;   // only a local bot, 2p or tournament match plays on a server ticket (#1346)
   if (s.mode === 'tournament' && tour.cur) { if (ticket) tour.cur.m.ticketId = ticket.id; else delete tour.cur.m.ticketId; }   // the podium registration lists it
@@ -214,7 +214,7 @@ export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng'
   newGame(app, deps);
 }
 
-// Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Match-Statistik (nach dem Spielende-Tick unverändert, #14).
+// Game end: host part of gameOver (sim/rules.ts gameOverSim sets the state). `ms` = match stats (unchanged after the game-end tick, #14).
 export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOverDeps): void {
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
   if (s.mode === 'online') s.replayRecorder = null;
@@ -249,7 +249,7 @@ function replayFailed(session: Session, error: unknown): void {
 export interface TickDeps {
   rng: Rng;
   controls(): readonly [InputFrame, InputFrame];
-  /** Deko-Updates (Wolken, Gimmicks, Partikel, Konfetti); bekommen schon die neue Framenummer. */
+  /** Decor updates (clouds, gimmicks, particles, confetti); they already get the new frame number. */
   updateDecor(tickFrame: number): void;
   /** Events of a local (non-online) tick, before the effects run; cosmetic observers only, they must not touch the sim. */
   onEvents?(events: readonly SimEvent[]): void;
@@ -257,10 +257,10 @@ export interface TickDeps {
 }
 export function tickGame(app: AppState, deps: TickDeps): void {
   const { match, hud } = app.session;
-  // Legacy-Reihenfolge: frame++ und Eingaben lesen, dann Deko, dann Physik. stepMatch macht frame++ selbst,
-  // die Deko läuft vorher und bekommt deshalb schon die neue Framenummer.
+  // Legacy order: frame++ and read inputs, then decor, then physics. stepMatch does frame++ itself;
+  // decor runs before it and so already gets the new frame number.
   deps.updateDecor(match.frame + 1);
-  // HUD-Texte (Zoom-Wabbeln, Meldungen) und Gesichter stehen in der Pause still
+  // HUD texts (zoom wobble, messages) and faces stand still during pause
   if (match.phase !== 'paused') { tickHud(hud); tickFaces(app.session.faces); }
   if (app.session.mode === 'online') {
     deps.sinks.trackOnlineStreak?.();
@@ -314,18 +314,18 @@ export function startMatch(app: AppState, deps: StartMatchDeps): void {
   deps.closeMenu();
   deps.flashControlHint(s.mode !== 'bots');
 }
-/** Menü-Figur zurücksetzen: neutrales Gesicht, Skin des aktiven Profils auf Seite 0, Standard auf Seite 1. */
+/** Reset the menu figure: neutral face, active profile's skin on side 0, default on side 1. */
 function enterMenu(app: AppState): void {
   resetFaces(app.session.faces);
   assignMenuSkins(app, app.session.profile);
 }
-/** Der eine Reset nach idle: Phase setzen, Positionen/Stände/Effekte zurück. */
+/** The one reset to idle: set the phase, reset positions/scores/effects. */
 function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   const s = app.session;
   s.replayRecorder = null; s.localRng = null; s.ticketLog = null;   // an abandoned ticket just expires: nothing is uploaded, nothing booked
   s.match.phase = phase; s.daytime = 'noon'; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
   clearZoom(s.hud); s.fxState.confetti.length = 0;
-  // stepMatch kehrt in menu/tourney früh zurück: Kosmetik klingt dort nie ab, also hier auf Null.
+  // stepMatch returns early in menu/tourney: cosmetics never decay there, so zero them here.
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
 }
 export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
@@ -362,7 +362,7 @@ function endAttract(s: Session): boolean {
   s.mode = s.attract.prevMode; s.attract = null;
   return true;
 }
-/** Spielplan zeigen (nach Turnier-Match oder Spielende im Turnier). */
+/** Show the bracket (after a tournament match or game end in a tournament). */
 export function showTournament(app: AppState, deps: Pick<SessionDeps, 'rng' | 'showTournamentUi'>): void {
   resetToIdle(app, 'tourney', deps.rng);
   deps.showTournamentUi();

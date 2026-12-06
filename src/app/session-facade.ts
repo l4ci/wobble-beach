@@ -19,9 +19,9 @@ export type SessionOps = Pick<typeof Game, 'newGame' | 'pauseGame' | 'resumeGame
  * is not announced here: it goes through the router, whose `onShow` schedules the URL write.
  */
 export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; navigation(): NavigationSink; game: SessionOps;
-  /** Main-Branch-Verhalten (#577): vor dem Verlassen eines laufenden Matches die nächste Random-Wahl ziehen. */
+  /** Main-branch behaviour (#577): draw the next Random pick before leaving a running match. */
   rerollAfterQuit(): void;
-  /** Nach dem Hauptmenü: Menü-Blob in der Farbe der nächsten Wahl zeigen. */
+  /** After the main menu: show the menu blob in the colour of the next pick. */
   afterMainMenu(): void;
   /** Funnel signal, once per match that really started (also a rematch). A resume or a refused start reports nothing. */
   matchStarted?(mode: GameMode): void;

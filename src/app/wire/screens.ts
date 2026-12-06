@@ -141,7 +141,7 @@ interface MatchScreensInputs {
 export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   const { app, canvas } = h.core.host;
   const matchStatus = mountMatchStatus(canvas(), () => matchStatusView(app));
-  // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
+  // Mount the touch sticks before attachInput (the input gets #stick/#stick2 by id)
   mountTouchSticks();
   const mainMenu = mountMainMenu(menuEl, h.context.uiCtx);
   h.match.debug.attach({ addNews: entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); } });
@@ -158,7 +158,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
 /** Profile area: the card screens in `#cardwrap` (profile, stats, shop, inventory, replays, settings, admin, news, credits). */
 export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const { onAccountCloudChange, accountCloud, replayService } = h.core.host;
-  // Karten-Screens in #cardwrap (bleibt samt .ptitle in index.html), dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
+  // Card screens in #cardwrap (stays in index.html with .ptitle), then the body siblings after #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
   const cardwrap = $('cardwrap');
   const { uiCtx } = h.context;
   const onboarding = mountOnboarding(cardwrap, uiCtx);

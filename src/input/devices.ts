@@ -1,6 +1,6 @@
 import type { Device } from '../config/types';
 
-// Eingabegerät-Auflösung: rein, alle Laufzeitwerte kommen über DeviceEnv
+// Input device resolution: pure, all runtime values come through DeviceEnv
 export interface DeviceEnv {
   devs: readonly [Device, Device];
   /** Solo preference, read live; two humans retain concrete assignments from devs. */
@@ -19,7 +19,7 @@ export function devOf(env: DeviceEnv, i: number): Device {
   if (!env.isBot(i) && env.pad?.(i)) return 'gamepad';
   const d = env.devs[i];
   if (d !== 'tilt') return d;
-  // Touch statt Neigung: lokaler 2-Spieler-Modus (ein Sensor), verweigerte Berechtigung, oder Seite 2 neben einer Neigungs-Seite 1 (Turnier)
+  // Touch instead of tilt: local 2-player mode (one sensor), denied permission, or side 2 beside a tilt side 1 (tournament)
   if (env.tiltDenied?.()) return 'touch';
   if (env.selection) return d;
   return env.localCoop?.() || (i === 1 && env.devs[0] === 'tilt' && !env.isBot(0)) ? 'touch' : d;
@@ -42,7 +42,7 @@ export function usesKeys(env: DeviceEnv, i: number, set: KeySet): boolean {
   return usesSource(env, i, set);
 }
 export function usesTouch(env: DeviceEnv, i: number): boolean { return usesSource(env, i, 'touch'); }
-/** Seite wird per Gerätekipp gesteuert; kein Stick (`usesTouch` bleibt falsch), Tippen aufs Feld springt. */
+/** The side is steered by tilting the device; no stick (`usesTouch` stays false), a tap on the court jumps. */
 export function usesTilt(env: DeviceEnv, i: number): boolean { return usesSource(env, i, 'tilt'); }
 export function mousePlayer(env: DeviceEnv): number {
   for (let i = 0; i < 2; i++) {
@@ -50,10 +50,10 @@ export function mousePlayer(env: DeviceEnv): number {
   }
   return -1;
 }
-/** Ein menschlicher Spieler steuert per Zeiger (Maus, Touch, Alle Geräte): der Klick ist Steuereingabe */
+/** A human player steers by pointer (mouse, touch, all devices): the click is control input */
 export function pointerControlled(env: DeviceEnv): boolean { return mousePlayer(env) >= 0 || usesTouch(env, 0) || usesTouch(env, 1) || usesTilt(env, 0) || usesTilt(env, 1); }
 export function withPads(env: DeviceEnv, pad: (i: number) => boolean): DeviceEnv { return { ...env, pad }; }
-/** Seite, deren Tilt-Steuerung ein Tipp auf die Feldhälfte auslöst, sonst -1 (Einzelspieler: ganze Fläche = Seite 0). */
+/** The side whose tilt control a tap on its court half triggers, else -1 (single player: whole area = side 0). */
 export function tiltTapSide(env: DeviceEnv, leftHalf: boolean): number {
   const side = env.twoHumans() ? (leftHalf ? 0 : 1) : 0;
   return usesTilt(env, side) ? side : -1;

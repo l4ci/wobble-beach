@@ -8,7 +8,7 @@ function frameOf(inp: PlayerInput): InputFrame {
   return frame;
 }
 
-/** Friert den Stand beider Seiten ein. `jumpPressed` gilt für genau einen Tick, also genau ein `sample()` pro Tick. */
+/** Freezes the state of both sides. `jumpPressed` holds for exactly one tick, so exactly one `sample()` per tick. */
 export function sample(inputs: readonly [PlayerInput, PlayerInput]): readonly [InputFrame, InputFrame] {
   return [frameOf(inputs[0]), frameOf(inputs[1])];
 }

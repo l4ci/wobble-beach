@@ -2,9 +2,9 @@ import { usesKeys } from './devices';
 import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputCore } from './types';
 import type { KeyBindings } from '../config/bindings';
 
-// Solo: nur der gewählte Tastensatz (WASD oder Pfeile) steuert dich. 2 Spieler: P1 = WASD-Satz, P2 = Pfeil-Satz.
-// Die Tasten kommen live aus `host.bindings()` (#838): play = left/right/jump/jump2, das Reaktionsmenü = trigger +
-// die vier Zielrichtungen, die nur gelten, solange das Menü offen ist.
+// Solo: only the chosen key set (WASD or arrows) steers you. 2 players: P1 = WASD set, P2 = arrow set.
+// Keys come live from `host.bindings()` (#838): play = left/right/jump/jump2, the reaction menu = trigger +
+// the four aim directions, which apply only while the menu is open.
 type KeySet = 'wasd' | 'arrows';
 const SETS: readonly KeySet[] = ['wasd', 'arrows'];
 type Move = 'left' | 'right' | 'jump';
@@ -60,7 +60,7 @@ export function attachKeyboard(core: InputCore): void {
     if (host.menuOpen()) { host.menuKey(e); return; }
     // Native toolbar and search-indicator buttons own their keys even when no menu panel is open.
     if (tg?.closest?.('#app-controls, #online-quick-bar')) return;
-    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') host.startOrRestart();   // Leertaste/Enter: nach Spielende neue Runde
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') host.startOrRestart();   // Space/Enter: new round after game over
     for (const set of SETS) {
       if (e.code === keys(set).trigger && reactionsOn() && owner(set) >= 0) {
         e.preventDefault();
@@ -82,6 +82,6 @@ export function attachKeyboard(core: InputCore): void {
       if (e.code === keys(set).trigger) release(set); else if (open[set] >= 0 || SETS.some(s => moveOf(keys(s), e.code) !== null)) sync(set);
     }
   });
-  // Escape in Eingabefeldern: Feld verlassen statt Menü zu schließen
+  // Escape in input fields: leave the field instead of closing the menu
   addEventListener('keydown', e => { const tg = e.target as HTMLElement | null; if (e.code === 'Escape' && tg && tg.tagName === 'INPUT') { e.preventDefault(); tg.blur(); } });
 }
