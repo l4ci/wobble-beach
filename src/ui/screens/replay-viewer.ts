@@ -1,4 +1,5 @@
 import type { UiActions } from '../context';
+import { formatTicks as replayTime } from '../../config/display-format';
 import type { ReplayViewerUi } from '../contracts/replay';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -24,10 +25,7 @@ const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden a
   })}
   <button id="replay-show" class="btn" hidden aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.showControls">${icon('achievement:film', achievementIcons)}</button>
 </section>`;
-export function replayTime(tick: number): string {
-  const seconds = Math.floor(tick / 60);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
+export { replayTime };
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ReplayViewerPorts {
   actions: Pick<UiActions, 'openReplays'>;

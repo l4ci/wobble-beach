@@ -145,7 +145,7 @@ const rankedCase = status('online-status-ranked', 'Online status · Ranked searc
   { state: 'ranked-waiting', selector: '#os-bot[hidden]' },
   { state: 'ranked-waiting-30', selector: '#os-quick-instead:not([hidden])', text: key('online.status.quickInstead'), act: ranked(65_000) },
   { state: 'ranked-waiting-30', selector: '#os-detail', text: '1:0' },
-  { state: 'ranked-rated', selector: '#os-rating:not([hidden])', text: () => t('online.rating.rated', { rating: (1012).toLocaleString(getLang()) }), act: rankedRating({ state: 'rated', rating: 1012, provisional: false }) },
+  { state: 'ranked-rated', selector: '#os-rating:not([hidden])', text: () => t('online.rating.rated', { rating: '1500' }), act: rankedRating({ state: 'rated', rating: 1499.6, provisional: false }) },
   { state: 'ranked-unrated', selector: '#os-rating:not([hidden])', text: key('online.rating.unrated'), act: rankedRating({ state: 'unrated' }) },
   { state: 'ranked-rating-error', selector: '#os-rating[hidden]', act: rankedRating({ state: 'error' }) },
   { state: 'ranked-rating-error', selector: '#os-title', text: key('online.status.rankedSearching') },

@@ -1,37 +1,40 @@
-# Dokumentation
+<a id="dokumentation"></a>
+# Documentation
 
-[Projektstart und Befehle](../README.md)
+[Setup and commands](../README.md)
 
-## Themen
+<a id="themen"></a>
+## Topics
 
-- [Menüs und Navigation](menus.md)
-- [Sprach-URLs, Screen-Routen und geteilte Links](navigation.md)
-- [Lokale Replays](replays.md)
-- [Steuerung und Neigung](controls.md)
-- [Match und Regeln](match.md)
-- [Online-Spielfluss und Pausen](online.md)
-- [Kosmetik und Stranddekoration](cosmetics.md)
-- [Optionale Spielerkonten](accounts.md)
-- [Tägliche und wöchentliche Quests](quests.md)
-- [Deploy](deploy.md)
-- [Release-Checkliste inkl. News-Entwurf](release.md)
-- [Kontobetrieb, Mailversand und Wiederherstellung](account-operations.md)
-- [Admin-Kennzahlen](admin.md)
-- [Härtungshinweise aus dem Security-Audit: Triage](security-hardening-triage.md)
-- [Entwicklung und Ordnerstruktur](development.md)
+- [Menus](menus.md)
+- [Language URLs, routes and shared links](navigation.md)
+- [Replays](replays.md)
+- [Controls and tilt](controls.md)
+- [Matches](match.md)
+- [Online play](online.md)
+- [Cosmetics](cosmetics.md)
+- [Optional accounts](accounts.md)
+- [Daily and weekly quests](quests.md)
+- [Deployment](deploy.md)
+- [Releases and news drafts](release.md)
+- [Account operations, mail and recovery](account-operations.md)
+- [Admin metrics](admin.md)
+- [Security audit triage](security-hardening-triage.md)
+- [Development](development.md)
 
-## Referenzen
+<a id="referenzen"></a>
+## References
 
-- Entwicklung und Ordnerstruktur: [development.md](development.md)
-- Verbindliche Modulregeln: [AGENTS.md](../AGENTS.md), geprüft durch den [Architektur-Test](../tests/unit/architecture/import-direction.test.ts)
-- Spielmechanik (generiert, `pnpm gen:docs`): [docs/mechanics/](mechanics/)
-- Architektur und Eigenheiten: [KNOWLEDGE.md](../KNOWLEDGE.md)
-- Offene Punkte: [GitHub-Issues](https://github.com/l4ci/wobble-beach/issues)
+- Binding module rules: [AGENTS.md](../AGENTS.md), enforced by the [architecture test](../tests/unit/architecture/import-direction.test.ts)
+- Generated mechanics (`pnpm gen:docs`): [mechanics/](mechanics/)
+- Architecture and exceptions: [KNOWLEDGE.md](../KNOWLEDGE.md)
+- Open work: [GitHub issues](https://github.com/l4ci/wobble-beach/issues)
 
-## Neue Verhaltensnotizen beitragen
+<a id="neue-verhaltensnotizen-beitragen"></a>
+## Contributing behavior notes
 
-Neue oder geänderte Verhaltensnotizen ergänzen die passende Themenseite oben, nicht die Projekt-README. Zusammengehörige Regeln stehen gemeinsam im jeweiligen Abschnitt; nicht nach Issue oder PR gruppieren. Hinweise zur Ablage von Code gehören nach [Entwicklung](development.md), Betriebsanleitungen nach [Deploy](deploy.md) oder [Kontobetrieb](account-operations.md).
+Update the relevant topic, rather than the project README. Group related rules by subject, never issue or PR. Put code organization in [development](development.md), runbooks in [deployment](deploy.md) or [account operations](account-operations.md).
 
-Falls ein neues Thema eine eigene Seite benötigt, diese hier und im Inhaltsverzeichnis der [Projekt-README](../README.md) verlinken. Relative Links vom neuen Dateipfad aus prüfen.
+Link new topics here and in the [project README](../README.md); check relative links from the new path.
 
-`docs/mechanics/` bleibt ausschließlich generiert: Werte und Regeln in den Quellen ändern und mit `pnpm gen:docs` erzeugen. Handgeschriebene Erläuterungen stehen in den Themenseiten neben diesem Index; der Generator verwaltet alle Markdown-Dateien in `docs/mechanics/`.
+`docs/mechanics/` is generator-owned: change source values/rules, then run `pnpm gen:docs`. The generator owns every Markdown file there. Put handwritten explanations on topic pages.

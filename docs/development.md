@@ -1,74 +1,80 @@
-# Entwicklung und Ordnerstruktur
+<a id="entwicklung-und-ordnerstruktur"></a>
+# Development and structure
 
-[Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
+[Documentation](README.md) · [Setup and commands](../README.md)
 
-## Ordnerstruktur
+<a id="ordnerstruktur"></a>
+## Structure
 
 ```
-index.html                 <head>, <canvas>, Mount-Punkte, <script type="module">
-src/main.ts                Einstiegspunkt, ruft app/ auf
-src/config/                Konstanten, Schwierigkeit, Regeln
-src/data/                  Farben, Namen, Sprüche, Länder, Erfolge
-src/sim/                   deterministische Simulation (Blob, Ball, Kollision, Regeln, Match, Bot)
-src/storage/               SaveRepository, localStorage, Memory, Codecs und reine Upgrade-Funktionen
-src/tournament/            Turniermodell, Bracket, Records
-src/profile/               Profilmodell, Erfolge, Statistik
+index.html                 <head>, <canvas>, mounts, <script type="module">
+src/main.ts                entry, calls app/
+src/config/                constants, difficulty, rules
+src/data/                  colors, names, quips, countries, achievements
+src/sim/                   deterministic simulation: blob, ball, collision, rules, match, bot
+src/storage/               SaveRepository, localStorage, Memory, codecs, pure upgrades
+src/tournament/            model, bracket, records
+src/profile/               model, achievements, stats
 src/audio/                 AudioContext, SFX
-src/fx/                    Partikel, Konfetti, Wolken, Gimmicks
-src/render/                Canvas-Rendering (View, Hintergrund, Netz, Blob, Ball, HUD, Text)
-src/input/                 Tastatur, Zeiger, Touch-Sticks, Geräte
-src/ui/                    Router, Tastaturnavigation, Komponenten, Screens
-src/game/                  App-Zustand, Session, Loop, Effekt-Brücke
-src/app/                   Verdrahtung und Bootstrap
-src/styles/                CSS, aus dem Original geschnitten
-tests/unit/                Vitest: Sim, Regeln, Bot, Storage, UI, Architektur
-tests/visual/              Playwright: Pixel-Vergleich legacy vs. build, Smoke-Spec
-tests/fixtures/            Golden-Fixtures und Skripte zu ihrer Erzeugung
-legacy/                    Originaldatei (eingefroren, Referenz)
+src/fx/                    particles, confetti, clouds, gimmicks
+src/render/                Canvas: view, background, net, blob, ball, HUD, text
+src/input/                 keyboard, pointer, touch sticks, devices
+src/ui/                    router, keyboard navigation, components, screens
+src/game/                  app state, session, loop, effect bridge
+src/app/                   wiring and bootstrap
+src/styles/                CSS extracted from the original
+tests/unit/                Vitest: sim, rules, bot, storage, UI, architecture
+tests/visual/              Playwright: pixel comparisons and smoke specs
+tests/fixtures/            golden fixtures and generation scripts
+legacy/                    frozen original, reference source
 ```
 
-`storage/profile-codec.ts` delegiert die Equipment-Normalisierung und die Auswahl alter Profil-Upgrades an `storage/profile-upgrades.ts`: Besitz aus alten Skins, historische Ballauswahl und Farbfreigaben werden dort ohne Schreibzugriffe verarbeitet. Die Repositories behalten ihre Schreib- und Wiederholungslogik; der Sync schreibt Upgrades weiterhin über seinen abgesicherten Outbox-Pfad. Die Gerätezuordnung bleibt separat in `storage/input-migration.ts`.
+`storage/profile-codec.ts` delegates equipment normalization and old-profile upgrade selection to `storage/profile-upgrades.ts`. It resolves old-skin ownership, historical balls and color unlocks without writes. Repositories retain write/retry logic; sync persists upgrades through its guarded outbox. Device mapping remains in `storage/input-migration.ts`.
 
-Die [Stats-Sync-Architektur](stats-sync.md) beschreibt die deklarativen Feldregeln und die getrennte Gold-Abrechnung für zusammengeführte Gast-Erfolgsansprüche. Konten bleiben beim Server-Ledger.
+[Stats sync](stats-sync.md) defines declarative field rules and separate gold settlement for merged guest achievement claims. Accounts use the server ledger.
 
-`createAppState` erhält `rng` und `createFxState` als Abhängigkeiten. `src/app/host.ts` übergibt die Factory aus `src/fx/state.ts`; `game/` importiert keine Effektlogik. Die gemeinsamen Zustandsverträge liegen in `src/config/fx-state.ts` und `src/config/gimmick-state.ts`. Bestehende Typimporte aus `fx/` bleiben über Re-Exports gültig.
+`createAppState` receives `rng` and `createFxState`. `src/app/host.ts` supplies the factory from `src/fx/state.ts`; `game/` imports no effect logic. Shared contracts live in `src/config/fx-state.ts` and `src/config/gimmick-state.ts`; re-exports preserve existing type imports from `fx/`.
 
-`src/config/online-result.ts` klassifiziert beendete Online-Matches für Ergebnis-Board und Belohnungsserie gemeinsam. Vorrang haben Abgang, AFK-Ergebnis und Pausenaufgabe; der Sieger auf dem Feld zählt nur mit dem Endgrund `over`. Nur dieses ausgespielte Ergebnis wiederholt Satzstand und Statistik im Board. Ein neuer `OnlineEndReason` muss in der vollständigen Fallunterscheidung eingeordnet werden, sonst schlägt die Typprüfung fehl.
+`src/config/online-result.ts` classifies online endings for both results and reward streaks. Departure, AFK and pause forfeits take precedence. The court winner counts only for end reason `over`; only this played-out result repeats sets and stats on the board. Every new `OnlineEndReason` needs an exhaustive classification or typecheck fails.
 
-## Größenbudget des ersten Ladens
+<a id="größenbudget-des-ersten-ladens"></a>
+## First-load budget
 
-`node scripts/check-size-budget.mjs` prüft einen vorhandenen Produktionsbuild in `dist/`; `--dist <Ordner>` wählt einen anderen Build. Das Gate führt den Check direkt nach seinem isolierten Produktionsbuild aus und baut dafür kein zweites Mal. Testbuilds mit `WB_DEBUG_HOOK=1` werden abgelehnt.
+`node scripts/check-size-budget.mjs` checks an existing production `dist/`; `--dist <Ordner>` selects another build. The gate checks immediately after its isolated production build, without rebuilding. It rejects test builds with `WB_DEBUG_HOOK=1`.
 
-Der Build schreibt `.vite/first-load.json` aus demselben Importgraphen wie die HTML-Preloads. Geprüft wird ein erster Besuch ohne gespeicherte Einstellungen: jede Browser-Sprache am Root sowie jede Kombination aus Browser-Sprache und Sprach-URL. Die Liste enthält HTML, Einstieg, Bootstrap und Wiring mit statischen Importen, die beim Start geladenen Sprachtabellen einschließlich Fallbacks, CSS dieser Chunks und explizite HTML-Preloads. Der Check zählt außerdem alle lokalen CSS-Ressourcen als Obergrenze, einschließlich der Font-Subsets, die je nach angezeigten Zeichen geladen werden. Jede Datei zählt einmal, jede Sprachvariante einzeln; später dynamisch geladene Chunks zählen nicht. Er komprimiert jede Datei separat mit gzip Stufe 9 und vergleicht die Summe mit `gzipBytes` in `build/first-load-budget.json` (Byte, kein KiB).
+The build writes `.vite/first-load.json` from the HTML preload import graph. Coverage is a first visit without saved settings: every browser language at root and every browser-language/language-URL combination. It includes HTML, entry, bootstrap, wiring and their static imports, startup language tables/fallbacks, chunk CSS and explicit HTML preloads. All local CSS resources, including character-dependent font subsets, count as an upper bound. Each file counts once per language variant; later dynamic chunks are excluded. Each file is gzipped separately at level 9; the sum is compared with `gzipBytes` in `build/first-load-budget.json` (bytes, not KiB).
 
-Bei einer Überschreitung nennt der Check die betroffene Seite und alle Dateien mit ihren gzip-Größen. Ein bewusst höheres Budget braucht eine geprüfte Änderung von `gzipBytes` in derselben Budgetdatei und einen Commit; Referenzbilder werden dafür nicht erneuert.
+On overflow, the check lists the page and each file's gzip size. Raising the budget requires a reviewed `gzipBytes` change in that file and a commit, without renewing image references.
 
-## Zeichenrate und feste Ticks
+<a id="zeichenrate-und-feste-ticks"></a>
+## Drawing and fixed ticks
 
-Die Schleife in `src/game/loop.ts` trennt Canvas-Paints vom festen Tick-Takt. Die Auswahl im Bootstrap liest den aktuellen Zustand nach den Ticks. Entscheidung zu [#1879](https://github.com/l4ci/wobble-beach/issues/1879):
+`src/game/loop.ts` separates Canvas paints from fixed ticks. Bootstrap chooses using post-tick state. Decision: [#1879](https://github.com/l4ci/wobble-beach/issues/1879).
 
-| Zustand | Zeichenrate | Grund |
+| State | Draw rate | Reason |
 | --- | --- | --- |
-| Pausiertes Match, auch lokale und entfernte Online-Pause | 30 Hz | Wolken und Stranddekoration bewegen sich weiter; die volle Displayrate ist dafür unnötig. |
-| Spielende, auch beendete Online-Sitzung | 30 Hz | Konfetti und Dekoration bleiben animiert. |
-| Vollständig von einem undurchsichtigen Screen verdeckte Canvas | Szenen-Takt beibehalten, keine zusätzliche Verdeckungs-Erkennung | Aktuell gibt es diesen Zustand nicht: Menü-Karten und Spiel-Boards haben durchscheinende Scrims, auch das Turnier-Board. Sie dürfen nicht als vollständig verdeckt gelten. |
-| Ruhendes Menü | Bestehende Kappung aus #827 beibehalten | Die sichtbare Strandfigur und Dekoration bleiben flüssig: 12 ms Mindestabstand, etwa 60 Hz bei 60/120-Hz-Displays und 72 Hz bei 144 Hz. |
-| Laufendes Spiel, Wiederverbinden und Replay | Bestehenden Takt beibehalten | Diese Änderung senkt nur die Zeichenrate ruhender Match-Zustände. |
+| Paused match, including local/remote online pauses | 30 Hz | Clouds and beach decorations keep moving without full display rate. |
+| Game over, including ended online sessions | 30 Hz | Confetti and decorations remain animated. |
+| Canvas fully hidden by an opaque screen | Keep scene rate; no extra occlusion detection | No current screen qualifies: menu cards and game/tournament boards have translucent scrims. |
+| Idle menu | Keep #827 cap | Character/decorations remain smooth: minimum 12 ms gap, about 60 Hz on 60/120-Hz displays, 72 Hz at 144 Hz. |
+| Playing, reconnecting, replay | Keep existing rate | Only idle match states draw less often. |
 
-Die 30-Hz-Planung behält den Zeitrest zwischen Paints, damit sie auch auf 144-Hz-Displays im Mittel 30 Hz erreicht. Bei einem Taktwechsel wird sofort gezeichnet; Tick-Akkumulator und Interpolation werden nicht zurückgesetzt. Ticks (60 Hz mal Geschwindigkeitsfaktor), übrige Frame-Arbeit und `afterFrame` laufen weiter. Die eingefrorene Testuhr umgeht jede Paint-Kappung und zeichnet weiterhin jeden ihrer Ticks mit Alpha 1. Die Pixel-Referenzen bleiben unverändert. Eine Akkulaufzeit auf echten Geräten ist damit nicht gemessen.
+The 30-Hz scheduler carries paint remainders to average 30 Hz even at 144 Hz. Rate changes paint immediately without resetting tick accumulation/interpolation. Ticks (60 Hz times speed), other frame work and `afterFrame` continue. The frozen test clock bypasses paint caps, drawing every tick with alpha 1. Pixel references stay unchanged. Real-device battery life has not been measured.
 
-## Soak-Test für Räume und Signalling
+<a id="soak-test-für-räume-und-signalling"></a>
+## Room and signalling soak test
 
-`pnpm -F @wobble/server soak` startet einen lokalen Server auf einem freien Loopback-Port (nie einen bereitgestellten) und treibt ihn mit echten WebSocket-Clients: saubere und abrupte Trennungen, Wiederverbinden mit Sitz-Token, Quick Match, verlassene Räume und ein Peer, der keine Pings beantwortet. Die Uhr des Servers ist eine Fake-Uhr (`signal: { now, idleMs, pingMs }`), damit Ablauf und Sitzreservierung (60 s) in Sekunden laufen. Er gehört nicht zu `pnpm check` und nicht zum Standard-Gate. Umgebung: `SOAK_SECONDS` (120), `SOAK_SLOTS` (100 parallele Slots; deutlich mehr erschöpft lokale Ports), `SOAK_HEAP_MB` (64).
+`pnpm -F @wobble/server soak` starts a local server on a free loopback port, never a deployed server. Real WebSocket clients exercise clean/abrupt disconnects, seat-token reconnects, Quick Match, abandoned rooms and an unresponsive ping peer. A fake server clock (`signal: { now, idleMs, pingMs }`) compresses expiry and 60 s seat reservations into seconds. It runs outside `pnpm check` and the default gate. Environment: `SOAK_SECONDS` (120), `SOAK_SLOTS` (100 concurrent slots; far more exhaust local ports), `SOAK_HEAP_MB` (64).
 
-Bestanden, wenn nach dem Ende der Last gilt: kein in der Last vergebener Code ist noch beitretbar (keine Raum- und keine Sitzreservierungs-Lecks); der Server zählt 0 Verbindungen; alle von der App gestarteten Intervalle sind nach `app.close()` gelöscht; der Heap wächst seit Ende der ersten Runde um höchstens `SOAK_HEAP_MB` (nur mit `--expose-gc`, das Skript setzt es); es gab keine unbehandelten Fehler und kein Szenario scheiterte. Sonst Exit-Code 1.
+After load ends, passing requires: no issued code remains joinable (no room/seat-reservation leaks); 0 connections; all app intervals cleared after `app.close()`; heap growth since the first round ends at most `SOAK_HEAP_MB` (requires `--expose-gc`, set by the script); no unhandled errors or failed scenarios. Otherwise exit 1.
 
-Die kurze, deterministische Variante `packages/server/test/signal-soak.test.ts` (wenige Sekunden, ohne Heap-Prüfung) läuft in der normalen Server-Testsuite.
+The normal server suite runs `packages/server/test/signal-soak.test.ts`, a short deterministic variant without heap checks.
 
-## WebRTC-Engine-Test
+<a id="webrtc-engine-test"></a>
+## WebRTC engine test
 
-`pnpm test:engines` prüft unter anderem zwei Browser-Kontexte über WebRTC gegen ein Node-Replay. Beide Peers müssen alle Ticks ohne Desync beenden und exakt die Node-Checksumme erreichen. Als ICE-Pair-Typen sind `host` und `srflx` erlaubt; andere Typen, einschließlich TURN (`relay`), schlagen mit dem erkannten Typ in der Fehlermeldung fehl.
+`pnpm test:engines` compares two browser contexts over WebRTC with a Node replay. Both peers must complete every tick without desync and exactly match Node's checksum. Only ICE pair types `host` and `srflx` pass; failures name the detected type, including TURN (`relay`).
 
-Der Engine-Harness übergibt weiterhin eine eigene STUN-only-Liste an `connectPeer`; seine `host`-/`srflx`-Assertions bleiben unverändert. Die App verwendet ihre statische STUN-Liste. Das Pairing bleibt credential-frei; der Client sendet erst ein `ready`-Signal ohne RTC-Instanz und danach `turn`. Der Server muss dieses Signal an den belegten Gegensitz weitergeleitet haben, bevor er die frühe TURN-Ausgabe autorisiert. Ohne diesen Handshake-Start muss die Paarung mindestens zehn Sekunden bestehen. `/api/ice` liefert ausschließlich STUN. Initiale Verbindungen und Reconnects mit weniger als 150 Sekunden Restlaufzeit warten innerhalb ihrer Verbindungsfrist höchstens 2000 ms auf die korrelierte `turn`-Antwort; Signale bleiben währenddessen gepuffert. Bei leerem Credential-Pool, erreichtem Adressbudget oder einem vom Browser gemeldeten TURN-Quotenfehler 486 erscheint ein Hinweis und der Client verbindet weiter über STUN. TURN-Credentials werden nur vom Server erzeugt, nie als Client-Konstanten. Lokale Konfiguration und externe Reichweitentests stehen unter [TURN relay](deploy.md#turn-relay).
+The harness passes its own STUN-only list to `connectPeer`; `host`/`srflx` assertions stay unchanged. The app uses its static STUN list. Pairing remains credential-free: the client sends `ready` without an RTC instance, then `turn`. Early TURN issuance requires the server to have forwarded `ready` to the occupied opposite seat. Without that handshake start, pairing must exist for at least ten seconds. `/api/ice` returns only STUN. Initial connections and reconnects with under 150 seconds remaining wait at most 2000 ms within their connection deadline for the correlated `turn` response, buffering signals meanwhile. An empty credential pool, exhausted address budget or browser TURN quota error 486 shows a notice and continues over STUN. Only the server creates TURN credentials; never use client constants. See [TURN relay](deploy.md#turn-relay) for local setup/external reachability tests.
 
-Der zusätzliche [lokale TURN-Browsernachweis](../tests/turn-local/README.md) verwendet einen isolierten Docker-coturn und die echten Signaling-/WebRTC-Module. Er erzwingt Relay-ICE, prüft Credentials erst nach dem Pairing und überträgt Ping/Pong über den DataChannel. Er gehört nicht zum normalen Cross-Engine-Lauf.
+The [local TURN browser proof](../tests/turn-local/README.md) uses isolated Docker coturn with the real signalling/WebRTC modules. It forces relay ICE, checks credentials only after pairing, and exchanges DataChannel ping/pong. It is separate from the normal cross-engine run.
