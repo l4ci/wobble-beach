@@ -7,15 +7,33 @@ import type { InputCapabilities, InputSelection } from '../profile/input-selecti
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';
 import { KEYS } from './keys';
+import { parseDocKey } from './doc-keys';
+import { FREE_ITEMS } from '../data/items';
 import { stageSelection, commitSelectionWrite, reserveGuestGeneration, commitAccountWrite, advanceSelection, cancelSelection, activateAccount, signOutAccount, captureGuestSave, guestHash, freshPreferences, type AccountActivation, acknowledgePush, adoptIncoming, clone, resolveTabConflict, collectionsEqual, holdGuestCloud, markCloudDisabled, disableCloudAt, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 export type SaveResolution = 'equal' | 'adopt-local' | 'adopt-account' | 'conflict';
 const hasData = (c: AccountCollection): boolean => c.some(doc => doc.body !== null);
+/** A value a fresh profile holds too: 0, false, absent, or a list or record of such values. */
+const blank = (v: unknown): boolean => v === undefined || v === null || v === 0 || v === false || (typeof v === 'object' && Object.values(v).every(blank));
+/** Stats fields onboarding already writes without play: the invite token and the activated quest state. */
+const SETUP_STATS: ReadonlySet<string> = new Set(['inviteToken', 'quests']);
+/** Progress (#2030): games, economy, claims, streaks or an item beyond the free ones. Name, colour and look are not progress; an unknown document is. */
+function hasProgress(c: AccountCollection): boolean {
+  return c.some(({ key, body }) => {
+    if (body === null) return false;
+    const kind = parseDocKey(key)?.kind;
+    if (kind === 'profile') { const inv: unknown = (body as { inventory?: unknown }).inventory; return !Array.isArray(inv) || inv.some(id => !FREE_ITEMS.includes(id as string)); }
+    if (kind === 'stats') return typeof body !== 'object' || Object.entries(body).some(([k, v]) => !SETUP_STATS.has(k) && !blank(v) && !(k === 'rewardLevel' && v === 1));
+    if (kind === 'streak') return !blank(body);
+    return true;
+  });
+}
 /**
  * How a device save and the account save meet. `dirty`: the device save holds changes the account never saw
  * (always true for a save that is not yet linked to this account). Equal saves acknowledge, an empty side takes
- * the other, a device without changes takes the account; only two saves with data and changes need the player.
+ * the other, a device without changes takes the account, a side without progress (#2030) yields to the other (the
+ * device wins when neither has any); only two saves with progress and changes need the player.
  */
 export function resolveSaves(local: AccountCollection, account: AccountCollection | null, dirty: boolean): SaveResolution {
   if (account === null) return 'adopt-local';
@@ -23,6 +41,8 @@ export function resolveSaves(local: AccountCollection, account: AccountCollectio
   if (!hasData(account)) return 'adopt-local';
   if (!hasData(local)) return 'adopt-account';
   if (!dirty) return 'adopt-account';
+  if (!hasProgress(account)) return 'adopt-local';
+  if (!hasProgress(local)) return 'adopt-account';
   return 'conflict';
 }
 const bad: SaveResult = { ok: false, reason: 'local' };

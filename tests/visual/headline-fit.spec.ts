@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -19,8 +20,7 @@ const screens: { mode: string; root: string; title: string; content: string; pho
 for (const s of screens) test.describe(() => {
   if (s.locale) test.use({ locale: s.locale });
   test(`headline fit: ${s.mode || 'play screen'}${s.locale ? ' ' + s.locale : ''} at 360px and 568px height @desktop`, async ({ page }) => {
-    await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, PRESETS.player);
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
     for (const [width, height] of [[740, 360], [640, 360], [320, 568]]) {
       await page.setViewportSize({ width, height });
       await page.goto('/dist/index.html?wbdebug=1');
@@ -64,8 +64,7 @@ for (const s of screens) test.describe(() => {
 });
 
 async function boot(page: Page, preset: keyof typeof PRESETS, width: number, height: number) {
-  await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, PRESETS[preset]);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS[preset], clock: 'deterministic' });
   await page.setViewportSize({ width, height });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, test.info().timeout);

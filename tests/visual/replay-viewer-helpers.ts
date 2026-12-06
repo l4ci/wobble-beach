@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { seedPage } from './boot-page';
 import { replayFixture } from '../support/replay-fixture';
 import { ReplayStore } from '../../src/storage/replay-store';
 
@@ -7,7 +8,7 @@ export async function openReplayListFixture(page: Page): Promise<void> {
   const values = new Map<string, string>();
   const store = new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } });
   if (!store.save(doc)) throw new Error('fixture refused');
-  await page.evaluate(entries => { for (const [key, value] of entries) localStorage.setItem(key, value); }, [...values]);
+  await seedPage(page, { preset: Object.fromEntries(values), now: true });
   await page.locator('#m-replays1').click();
 }
 

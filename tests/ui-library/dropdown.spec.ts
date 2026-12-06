@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 // The setup fixture declares the Window test port used below.
 import type {} from '../../tools/ui-library/cases/screens';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
@@ -6,9 +7,7 @@ import { openVerifiedFrame } from './verified-frame';
 // Dropdown (#1092): select-only combobox with a listbox popup. Keyboard, focus return, picks and the open list
 // staying inside a phone in landscape (about 360px high).
 async function open(page: Page, viewport = '1280x800', verify = false): Promise<FrameLocator> {
-  await page.goto(`/tools/ui-library/index.html?case=dropdown${verify ? '' : '&verify=off'}&viewport=${viewport}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, 'dropdown', { query: `${verify ? '' : '&verify=off'}&viewport=${viewport}` });
 }
 const btn = (frame: FrameLocator, state: string) => frame.locator(`[data-state="${state}"] .dd-btn`);
 
@@ -136,8 +135,7 @@ test('with icons the closed control stays 32px with icon, name and chevron; the 
 
 for (const viewport of ['1280x800', '390x844']) {
   test(`settings language fixture holds eight entries at ${viewport}`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/index.html?case=settings-eight-languages&viewport=${viewport}`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, 'settings-eight-languages', { query: `&viewport=${viewport}` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await expect(page.locator('#expectations [data-status=fail]')).toHaveCount(0);
     await expect(page.locator('#expectations [data-state=eight-languages][data-status=pass]')).toHaveCount(1);
@@ -172,11 +170,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) {
     test(`setup-custom dropdowns fit at ${viewport} ${theme}`, async ({ page }, testInfo) => {
       const [width, height] = viewport.split('x').map(Number);
       await page.setViewportSize({ width, height });
-      await page.addInitScript(() => window.addEventListener('message', e => {
-        if (e.source === window && e.data?.channel === 'wb-ui-library' && e.data.type === 'rendered') Reflect.set(window, '__setupRendered', true);
-      }));
-      await page.goto(`/tools/ui-library/frame.html?case=setup-custom-rules&verify=off&daytime=${theme === 'night' ? 'night' : 'noon'}`);
-      await expect.poll(() => page.evaluate(() => Reflect.get(window, '__setupRendered'))).toBe(true);
+      await navigateCase(page, 'setup-custom-rules', { frame: true, query: `&verify=off&daytime=${theme === 'night' ? 'night' : 'noon'}` });
       const frame = page;
       const dimensions = await frame.locator('html').evaluate(el => [innerWidth, innerHeight, el.scrollWidth - el.clientWidth]);
       expect(dimensions).toEqual([...viewport.split('x').map(Number), 0]);
@@ -202,8 +196,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) {
 }
 
 test('setup-custom keyboard picks values and Escape closes the list before the setup screen', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=setup-custom-rules&verify=off');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'setup-custom-rules', { query: '&verify=off' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   // Use the production menu keyboard/back handler around the real setup factory.
   await frame.locator('#m-step2').evaluate(async () => {
@@ -232,8 +225,7 @@ test('setup-custom keyboard picks values and Escape closes the list before the s
 });
 
 test('setup input-dropdown rejects the other player’s keyboard and accepts an available device', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=setup-local-two&verify=off');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'setup-local-two', { query: '&verify=off' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   let second = frame.locator('#m-slots > .slot').nth(1);
   await second.getByRole('combobox').click();
@@ -283,8 +275,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
 }
 
 test('tournament-setup sets and device dropdowns pick with keys; add and remove retain the minimum', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=tournament-setup&verify=off&viewport=390x844');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'tournament-setup', { query: '&verify=off&viewport=390x844' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   const sets = frame.locator('#t-sets [role=combobox]');
   await sets.press('Enter'); await sets.press('End'); await sets.press('Enter');

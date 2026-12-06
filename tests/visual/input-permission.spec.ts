@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
 import { dismissFullscreenOffer, openPlay, readSetupInputChoice, pickSetupInput } from './menu-entry';
@@ -121,7 +122,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
   });
 
   test('without tilt, onboarding defaults independently of the guest and saves the one chosen Gamepad @mobile', async ({ page }) => {
-    await page.addInitScript(() => { if (!localStorage.getItem('bv.settings')) localStorage.setItem('bv.settings', JSON.stringify({ inputPreferences: { version: 2, choices: { guest: ['gamepad'] }, recovery: {}, deleted: [] } })); });
+    await seedPage(page, { preset: { 'bv.settings': JSON.stringify({ inputPreferences: { version: 2, choices: { guest: ['gamepad'] }, recovery: {}, deleted: [] } }) }, missing: 'bv.settings' });
     await connectPad(page);
     await boot(page, 'absent', lang);
     await expect(tilt(page)).toHaveCount(0);

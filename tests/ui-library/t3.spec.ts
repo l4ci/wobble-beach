@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { NEWS, neighbours } from '../../src/data/news';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
@@ -5,11 +6,9 @@ import { REGISTRY_CASES, REQUIRED_CASES } from './t3-contract';
 import { openVerifiedFrame } from './verified-frame';
 import { LANGS, loadLangWithFallback, setLang, t } from '../../src/i18n';
 
-const route = '/tools/ui-library/index.html';
-
 test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto('/tools/ui-library/frame.html?case=wardrobe-owned&verify=off');
+  await navigateCase(page, 'wardrobe-owned', { frame: true, query: '&verify=off' });
   const thumbnail = page.locator('.inv-main[data-part="cap"] canvas');
   await expect(thumbnail).toBeVisible();
   // The browser intersects touch-action from the hit target to its scroll owner.
@@ -25,12 +24,8 @@ test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page 
   await expect(page.locator('#c')).toHaveCSS('touch-action', 'none');
 });
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
-/** The catalog silently falls back to the first case for an unknown id, so assert the id actually stuck. */
 async function openCase(page: Page, id: string, extra = '') {
-  await page.goto(`${route}?case=${id}${extra}`);
-  expect(new URL(page.url()).searchParams.get('case'), `case ${id} exists`).toBe(id);
-  await expect(page.locator('#preview-state'), `case ${id} rendered`).toHaveText('Rendered');
-  return preview(page);
+  return navigateCase(page, id, { query: extra });
 }
 
 const hideHelpSurfaces = [
@@ -78,7 +73,7 @@ for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
 test.describe('leaderboard hide help on touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   for (const surface of hideHelpSurfaces) test(`leaderboard hide help: ${surface.id} opens and closes by tap`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/frame.html?case=${surface.id}&verify=off`);
+    await navigateCase(page, surface.id, { frame: true, query: '&verify=off' });
     const row = page.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await help.tap();
     await expect(panel).toBeVisible();
@@ -737,7 +732,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
   test(`onboarding inner views use their own h1 and a 16px body at ${viewport.width}px (#933)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // Open the canonical composition directly so the viewport belongs to the screen, not catalog chrome.
-    await page.goto('/tools/ui-library/frame.html?case=onboarding&verify=off');
+    await navigateCase(page, 'onboarding', { frame: true, query: '&verify=off' });
     await expect(page.locator('#ob-new')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
@@ -811,7 +806,7 @@ for (const id of ['setup-vs-bot-names', 'setup-vs-two-names']) {
     test(`${id} keeps one name line per plate at 320, 375 and 390 wide (${locale})`, async ({ page }) => {
       for (const width of [320, 375, 390]) {
         await page.setViewportSize({ width, height: 800 });
-        await page.goto(`/tools/ui-library/frame.html?case=${id}&verify=off&locale=${locale}`);
+        await navigateCase(page, id, { frame: true, query: `&verify=off&locale=${locale}` });
         await expect(page.locator('#m-vs .pl')).toHaveCount(2);
         const plates = await page.locator('#m-vs .pl').evaluateAll(els => els.map(pl => {
           const name = pl.querySelector('.pname b')!, range = document.createRange(); range.selectNodeContents(name);
@@ -859,7 +854,7 @@ for (const offline of [false, true]) {
 
 for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
   test(`achievement no gold preserves reached tiers and offers only server gold (${locale}, ${width})`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/frame.html?case=stats-achievement-no-gold&state=mixed-gold&locale=${locale}`);
+    await navigateCase(page, 'stats-achievement-no-gold', { frame: true, query: `&state=mixed-gold&locale=${locale}` });
     await page.setViewportSize({ width, height: 844 });
     const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
     await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(locale === 'de' ? /20 Gold/ : /20 gold/);
@@ -876,7 +871,6 @@ for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
     expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.width);
   });
 }
-
 
 test('settings: Display groups graphics and names both switches, with keyboard order', async ({ page }, info) => {
   await openVerifiedFrame(page, 'settings-default', 'tab-display');
@@ -901,7 +895,6 @@ test('settings: Display groups graphics and names both switches, with keyboard o
     await page.keyboard.press('Tab');
   }
 });
-
 
 test('settings: Purist Display state verifies directly for review', async ({ page }, info) => {
   await openVerifiedFrame(page, 'settings-purist', 'purist');

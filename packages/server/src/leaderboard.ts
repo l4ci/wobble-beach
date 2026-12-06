@@ -1,3 +1,4 @@
+import type { MemoryAccountGuard } from './memory-account-guard';
 import { BOARD_CONTINENT, LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, type BoardEntry, type LeaderboardMe, type LeaderboardRegion, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { DEFAULT_LEADERBOARD_CONFIG, type LeaderboardConfig } from './config';
@@ -141,8 +142,8 @@ export interface MemoryBoardSource {
 
 type Rated = Rating & { lastRankedAt: number };
 
-/** In-memory twin of `pgLeaderboardStore`; `authorize` is the account-save store's session, device and fence check. */
-export function memoryLeaderboardStore(authorize: (proof: AccountProof, device: string) => void, wait: () => Promise<void> | undefined, source: MemoryBoardSource): LeaderboardStore {
+/** In-memory twin of `pgLeaderboardStore`; `guard` runs the account-save store's session, device and fence checks before the operation. */
+export function memoryLeaderboardStore(guard: MemoryAccountGuard, source: MemoryBoardSource): LeaderboardStore {
   const listing = (id: string, rating: Rated | undefined, entry: { entry: BoardEntry; at: number } | undefined): Listed | null =>
     rating && entry && entry.entry.name !== null && entry.entry.country !== null && !entry.entry.hidden && !source.fenced(id)
       ? { id, rating: rating.rating, games: rating.games, at: entry.at, name: entry.entry.name, country: entry.entry.country, lastRankedAt: rating.lastRankedAt } : null;
@@ -154,11 +155,10 @@ export function memoryLeaderboardStore(authorize: (proof: AccountProof, device: 
       return [...rated()].flatMap(([id, r]) => listing(id, r, byId.get(id)) ?? []);
     },
     async own(proof, device) {
-      const pending = wait();
-      if (pending) await pending;
-      authorize(proof, device);
-      const id = proof.accountId, r = rated().get(id), entry = entries().get(id);
-      return { rating: r ? { rating: r.rating, games: r.games } : null, hidden: entry?.entry.hidden ?? false, listed: listing(id, r, entry), lastRankedAt: r?.lastRankedAt ?? null, country: entry?.entry.country ?? null };
+      return guard(proof, device, () => {
+        const id = proof.accountId, r = rated().get(id), entry = entries().get(id);
+        return { rating: r ? { rating: r.rating, games: r.games } : null, hidden: entry?.entry.hidden ?? false, listed: listing(id, r, entry), lastRankedAt: r?.lastRankedAt ?? null, country: entry?.entry.country ?? null };
+      });
     },
   };
 }

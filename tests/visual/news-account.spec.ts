@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { NEWS_UNREAD, PRESETS, PRESET_NEWS_READ, presetNewsRead } from './presets';
 import { NEWS, newestFirst, unreadCount, type NewsEntry } from '../../src/data/news';
@@ -9,10 +10,7 @@ const badges = ['#m-news-badge'];   // the desktop heading badge went with the p
 
 async function boot(page: Page, session: () => Promise<Visit>) {
   await page.clock.setFixedTime(new Date(NEWS_CLOCK));
-  await page.addInitScript(preset => {
-    if (localStorage.getItem('bv.identities')) return;
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, missing: 'bv.identities' });
   await page.route('**/api/**', async route => {
     if (new URL(route.request().url()).pathname === '/api/account') {
       const visit = await session();

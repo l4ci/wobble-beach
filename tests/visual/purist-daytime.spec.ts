@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
@@ -17,8 +18,7 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   const errors = collectErrors(page);
   const preset = { ...PRESETS.twoPlayersScenery };
   preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']!), mode: 'bot', devs: ['auto', 'arrows'] });
-  await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, preset);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, test.info().timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });

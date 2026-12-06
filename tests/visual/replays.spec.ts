@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { encodeReplay, type ReplayDoc } from '../../src/storage/replay-codec';
@@ -9,8 +10,7 @@ import { openReplayListFixture } from './replay-viewer-helpers';
 
 test('replay row confirmation hides browsing actions and restores them on cancel and reset @desktop @mobile', async ({ page }, info) => {
   const errors = collectErrors(page);
-  await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.player);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, info.timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
@@ -99,13 +99,7 @@ test('persisted replays open through the dock and survive reload with Back and E
   // Deliberately write the oldest last: storage index order cannot stand in for date order.
   expect(store.save(newest)).toBe(true);
   expect(store.save(oldest)).toBe(true);
-  await page.addInitScript(preset => {
-    // Reload must read the persisted entries, without this fixture repairing or reseeding them.
-    if (sessionStorage.getItem('replays-fixture-seeded')) return;
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-    sessionStorage.setItem('replays-fixture-seeded', 'yes');
-  }, { ...PRESETS.player, ...Object.fromEntries(values) });
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: { ...PRESETS.player, ...Object.fromEntries(values) }, once: { storage: 'session', key: 'replays-fixture-seeded', value: 'yes' }, clock: 'deterministic' });
   const boot = async () => {
     await waitForBuildBoot(page, info.timeout);
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });

@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { deAccount } from '../../src/i18n/lang/de/account';
@@ -10,14 +11,9 @@ import { trAccount } from '../../src/i18n/lang/tr/account';
 import { daAccount } from '../../src/i18n/lang/da/account';
 import { REQUIRED_ACCOUNT_CASES } from './t4-contract';
 
-const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
-/** The catalog falls back silently to the first case for an unknown id, so assert the id stuck. */
 async function openCase(page: Page, id: string, extra = '') {
-  await page.goto(`${route}?case=${id}${extra}`);
-  expect(new URL(page.url()).searchParams.get('case'), `case ${id} exists`).toBe(id);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return preview(page);
+  return navigateCase(page, id, { query: extra });
 }
 const pristine = '&verify=off';
 const event = (page: Page, text: string | RegExp) => expect(page.locator('#events li', { hasText: text }).first()).toBeVisible();
@@ -315,7 +311,6 @@ test('frame sandbox allows form handlers but the CSP still blocks real form navi
   expect(requests).toEqual([]);
 });
 
-
 test('995 admin account paging uses the production action and UUIDs fit a narrow screen', async ({ page }) => {
   const frame = await openCase(page, 'admin-accounts', `${pristine}&width=390`);
   await expect(frame.locator('[data-account-row]')).toHaveCount(2);
@@ -528,7 +523,6 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
 declare global {
   interface Window { __onlineOverlayFixture?: { phase(name: string): void; menu(open: boolean): void } }
 }
-
 
 test('account-session verifies every identity state, including old servers and the chosen board profile', async ({ page }) => {
   await openCase(page, 'account-session');

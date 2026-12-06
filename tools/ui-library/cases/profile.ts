@@ -488,12 +488,10 @@ interface ShopCaseOptions { /** The server owns the profile's economy (#1346): `
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
 const setOffers = new Map<string, { price: number; fullPrice: number }>();
 async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, options: ShopCaseOptions = {}): Promise<void> {
-  const [{ mountShop }, { activeSeasons }, { buySet, saleCatalogue, setBuyStatus }, { COSMETIC_SETS, cosmeticSetById }, { setOffer }, { ITEMS }, { compareRelease, releaseOf }] = await Promise.all([
+  const [{ mountShop }, { activeSeasons }, { buySet, saleCatalogue, setBuyStatus }, { COSMETIC_SETS, cosmeticSetById }, { setOffer }] = await Promise.all([
     import('../../../src/ui/screens/shop'), import('../../../src/data/seasons'), import('../../../src/profile/shop'),
-    import('../../../src/data/cosmetic-sets'), import('../../../src/profile/cosmetic-sets'), import('../../../src/data/items'), import('../../../src/data/releases'),
+    import('../../../src/data/cosmetic-sets'), import('../../../src/profile/cosmetic-sets'),
   ]);
-  const upTo = options.featuredUpTo;
-  const catalog = upTo === undefined ? undefined : ITEMS.filter(i => { const r = releaseOf(i); return r === undefined || compareRelease(r, upTo) <= 0; });
   const seasons = activeSeasons(2026, shopMonth[season], options.day ?? 1);
   const ownSets = options.sets?.ownAll ? COSMETIC_SETS.flatMap(s => s.items)
     : options.sets?.ownCategory ? COSMETIC_SETS.filter(s => s.category === options.sets!.ownCategory).flatMap(s => s.items) : options.sets?.own ?? [];
@@ -508,7 +506,7 @@ async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopM
     ...live ? { economy: { shown: () => ({ gold, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } } : {},
     // A fixed remaining time keeps the countdown the same on every run: 3d 04:12:09.
     query: { itemSeasons: () => seasons, itemSeasonRemaining: () => SHOP_REMAINING_MS, blobColor: i => model.ctx.query.blobColor(i) },
-    ...catalog ? { catalog } : {},
+    ...options.featuredUpTo ? { newUpTo: options.featuredUpTo } : {},
     // The sets port calls the real buySet on the fixture profile (#1282); the game passes app/profile-service.ts `buySet` through UiContext.sets.
     ...options.sets ? { sets: { list: options.sets.only ? COSMETIC_SETS.filter(s => options.sets!.only!.includes(s.id)) : COSMETIC_SETS, buySet(id: string) {
       const set = cosmeticSetById(id), stats = model.ctx.session.stats[p.id];
@@ -960,24 +958,24 @@ type BarContent = typeof ITEM_BAR_CONTENTS[number];
 type BarState = typeof ITEM_BAR_WARDROBE_STATES[number] | typeof ITEM_BAR_SHOP_STATES[number];
 /**
  * The item each state shows. Seasonal exists only in the shop: the wardrobe lists a seasonal item only once it is owned (#1236,
- * #1764). The shop shows winter samples on the pirate hat and laurel wreath and the real winter colour (Raureif) and ball
- * (present). Worn and owned exist only in the wardrobe: an owned item leaves the shop.
+ * #1764). The shop shows the real Halloween fangs, witch hat, colour (Skelett) and ball (pumpkin) on 20 October. Worn and owned
+ * exist only in the wardrobe: an owned item leaves the shop.
  */
 const BAR_ITEMS: Record<BarContent, { buy: string; shopBuy: string; seasonal: string; owned: string; worn: string }> = {
-  'part-colours': { buy: 'surferhair', shopBuy: 'surferhair', seasonal: 'pirate', owned: 'napoleon', worn: 'headband:rot' },
-  'part-plain': { buy: 'headmirror', shopBuy: 'shellnecklace', seasonal: 'laurelwreath', owned: 'whitescarf', worn: 'goldmedal' },
-  colour: { buy: 'color:Schwarz', shopBuy: 'color:Raureif', seasonal: 'color:Raureif', owned: 'color:Sand', worn: 'color:Pfirsich' },
-  ball: { buy: 'ball:pizza', shopBuy: 'ball:present', seasonal: 'ball:present', owned: 'ball:beach', worn: 'ball:panels' },
+  'part-colours': { buy: 'surferhair', shopBuy: 'surferhair', seasonal: 'fangs', owned: 'napoleon', worn: 'headband:rot' },
+  'part-plain': { buy: 'headmirror', shopBuy: 'shellnecklace', seasonal: 'witchhat', owned: 'whitescarf', worn: 'goldmedal' },
+  colour: { buy: 'color:Schwarz', shopBuy: 'color:Skelett', seasonal: 'color:Skelett', owned: 'color:Sand', worn: 'color:Pfirsich' },
+  ball: { buy: 'ball:pizza', shopBuy: 'ball:pumpkin', seasonal: 'ball:pumpkin', owned: 'ball:beach', worn: 'ball:panels' },
 };
 /**
  * The shop sells only the newest release and the seasonal offer (#1684): its buy samples are parts of the New tab, cut at this
- * release so a later release does not move them, and the winter colour and ball, which only the Seasonal tab sells.
+ * release so a later release does not move them (#2001), and the Halloween colour and ball, which only the Seasonal tab sells.
  */
 const BAR_NEW_RELEASE = '0.23.0';
 const BAR_OWNED = ['bumps', 'napoleon', 'headband', 'headband:rot', 'whitescarf', 'goldmedal', 'color:Sand', 'color:Pfirsich', 'ball:beach', 'ball:panels'];
 const BAR_GOLD = 9999;
 /** The mounted frame's handles and its two mutable inputs (gold, connection); each state's act sets them, then opens its screen and picks. */
-let itemBar: { shop: ShopHandle; inventory: InventoryHandle; stats: { gold: number }; mode: 'local' | 'offline'; price(id: string): number; chip(id: string): string; shopTab(id: string): 'featured' | 'seasonal:winter' } | null = null;
+let itemBar: { shop: ShopHandle; inventory: InventoryHandle; stats: { gold: number }; mode: 'local' | 'offline'; price(id: string): number; chip(id: string): string; shopTab(id: string): 'featured' | 'seasonal:halloween' } | null = null;
 const barItem = (screen: BarScreen, content: BarContent, state: BarState): string => {
   const items = BAR_ITEMS[content];
   return state === 'seasonal' ? items.seasonal : state === 'owned' || state === 'worn' ? items[state] : screen === 'shop' ? items.shopBuy : items.buy;
@@ -1028,13 +1026,13 @@ const itemBarCase: LibraryCase = {
   sources: [{ file: 'src/ui/item-foot.ts', symbol: 'itemBarHtml / renderItemBar', selector: '.item-bar' }, src('shop.ts', 'footView', '#shop-foot'), src('inventory.ts', 'render', '#inv-foot'),
     { file: 'src/styles/screens/profile-credits.css', symbol: '.item-bar' }],
   title: 'Item bar · shop and wardrobe',
-  description: `One selected-item bar for shop and wardrobe (#1683), from one markup and one stylesheet: for a part with colours, a part without colours, a colour and a ball, the shop states buyable, too dear, seasonal and offline and the wardrobe states buyable, too dear, owned, worn and offline. The name and its rarity show in every state, also with the colour strip open. One height in both screens and for every content type: 82 px, with name, rarity and price as a caption above the strip (when there are colours) and the buttons; a name too long for one line wraps to a second caption line (98 px) instead of being cut. Seasonal is a winter item in December. ${NOTE}`,
+  description: `One selected-item bar for shop and wardrobe (#1683), from one markup and one stylesheet: for a part with colours, a part without colours, a colour and a ball, the shop states buyable, too dear, seasonal and offline and the wardrobe states buyable, too dear, owned, worn and offline. The name and its rarity show in every state, also with the colour strip open. One height in both screens and for every content type: 82 px, with name, rarity and price as a caption above the strip (when there are colours) and the buttons; a name too long for one line wraps to a second caption line (98 px) instead of being cut. Seasonal is a Halloween item on 20 October. ${NOTE}`,
   capabilities: 'Production shop and wardrobe factories in one frame on one fixture profile; each state sets the gold (none when too dear) and the connection of a server-owned economy (offline), then opens its screen and picks its item.',
   obligations: [
     'An owned item leaves the shop, so owned and worn exist only in the wardrobe.',
     'A worn item without colours has no bar in the wardrobe: a tap takes the part off or wears the colour or ball again, so those worn states show the worn tile and no bar. Equipped shows only with the colour strip open.',
-    'The wardrobe lists seasonal items only once owned (#1236), so seasonal exists only in the shop (#1764): winter samples on the pirate hat and laurel wreath, and the real winter colour (Raureif) and ball (present).',
-    'The shop sells only its New and Seasonal tabs (#1684): its buy states use parts of the New tab (surfer hair, shell necklace) and the winter colour and ball, its only colour and ball on sale. The wardrobe buy samples share the rarity of each shop sample, so the pills compare.',
+    'The wardrobe lists seasonal items only once owned (#1236), so seasonal exists only in the shop (#1764): the real Halloween fangs and witch hat, colour (Skelett) and ball (pumpkin).',
+    'The shop sells only its New and Seasonal tabs (#1684): its buy states use parts of the New tab (surfer hair, shell necklace) and the Halloween colour and ball, its only colour and ball on sale. The wardrobe buy samples share the rarity of each shop sample, so the pills compare.',
     'Shop and wardrobe heights, element order and type are compared in tests/ui-library/item-bar.spec.ts. Inspect at the phone (390×844) and desktop (1280×800) viewport presets.',
   ],
   expectations: ITEM_BAR_CONTENTS.flatMap(content => [
@@ -1042,23 +1040,21 @@ const itemBarCase: LibraryCase = {
     ...ITEM_BAR_WARDROBE_STATES.flatMap(state => itemBarExpectations('wardrobe', content, state)),
   ]),
   async mount(fixture) {
-    const [{ mountShop }, { mountInventory }, { ITEMS, itemById, cosmeticById }, { activeSeasons }, { compareRelease, releaseOf }, { featuredShop }, model] = await Promise.all([
+    const [{ mountShop }, { mountInventory }, { itemById, cosmeticById }, { activeSeasons }, { featuredShop }, model] = await Promise.all([
       import('../../../src/ui/screens/shop'), import('../../../src/ui/screens/inventory'), import('../../../src/data/items'),
-      import('../../../src/data/seasons'), import('../../../src/data/releases'), import('../../../src/profile/shop'), screenModel(fixture, { profile: true, gold: BAR_GOLD, inventory: BAR_OWNED, skinParts: ['headband:rot', 'goldmedal'] }),
+      import('../../../src/data/seasons'), import('../../../src/profile/shop'), screenModel(fixture, { profile: true, gold: BAR_GOLD, inventory: BAR_OWNED, skinParts: ['headband:rot', 'goldmedal'] }),
     ]);
     const p = model.ctx.session.profile!;
     p.color = 'Pfirsich'; p.ball = 'ball:panels';
-    const seasons = activeSeasons(2026, 12, 1);
-    const parts = ITEMS.map(item => (item.part === 'pirate' || item.id === 'laurelwreath' ? { ...item, season: 'winter' as const } : item));
+    const seasons = activeSeasons(2026, 10, 20);
     const economy = { shown: () => null, mode: () => itemBar?.mode ?? 'local' };
     const query = { ...model.ctx.query, itemSeasons: () => seasons, itemSeasonRemaining: () => SHOP_REMAINING_MS };
-    const shopCatalog = parts.filter(i => { const r = releaseOf(i); return r === undefined || compareRelease(r, BAR_NEW_RELEASE) <= 0; });
-    const newest = new Set(featuredShop(seasons, shopCatalog).newest?.items.map(i => i.id));
-    const shop = mountShop(cardRoot(), { ...model.ctx, query, economy, catalog: shopCatalog });
+    const newest = new Set(featuredShop(seasons, BAR_NEW_RELEASE).newest?.items.map(i => i.id));
+    const shop = mountShop(cardRoot(), { ...model.ctx, query, economy, newUpTo: BAR_NEW_RELEASE });
     const inventory = mountInventory(cardRoot(), { ...model.ctx, query, economy });
     model.ctx.router.register(shop.def, shop.el); model.ctx.router.register(inventory.def, inventory.el);
     itemBar = { shop, inventory, stats: model.ctx.session.stats[p.id], mode: 'local', price: id => cosmeticById(id)!.price,
-      chip: id => itemById(id)?.slot ?? (id.startsWith('ball:') ? 'ball' : 'color'), shopTab: id => newest.has(id) ? 'featured' : 'seasonal:winter' };
+      chip: id => itemById(id)?.slot ?? (id.startsWith('ball:') ? 'ball' : 'color'), shopTab: id => newest.has(id) ? 'featured' : 'seasonal:halloween' };
     inventory.show();
   },
 };

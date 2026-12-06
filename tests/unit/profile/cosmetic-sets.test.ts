@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cosmeticById, itemById, type Item } from '../../../src/data/items';
+import { ITEMS, cosmeticById, itemById } from '../../../src/data/items';
 import { SEASON_IDS, activeSeasons } from '../../../src/data/seasons';
 import { COSMETIC_SETS, cosmeticSetById, completeSets } from '../../../src/data/cosmetic-sets';
 import { setOffer, setPrice, setSeason, setSections } from '../../../src/profile/cosmetic-sets';
@@ -47,8 +47,9 @@ describe('setOffer', () => {
   });
 
   it('a level reward in a set is never offered', () => {
-    const catalog: Item[] = [{ id: 'a', slot: 'head-top', part: 'a', price: 0, level: 5 }, { id: 'b', slot: 'body', part: 'b', price: 100 }];
-    expect(setOffer([], { id: 't', category: 'style', items: ['a', 'b'] }, [], catalog).offered).toBe(false);
+    const reward = ITEMS.find(i => i.level !== undefined)!, paid = ITEMS.find(i => i.level === undefined && i.price > 0 && !i.season)!;
+    expect(setOffer([], { id: 't', category: 'style', items: [paid.id] }).offered).toBe(true);
+    expect(setOffer([], { id: 't', category: 'style', items: [reward.id, paid.id] }).offered).toBe(false);
   });
 });
 

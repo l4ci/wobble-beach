@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { clickHomeEntry, dismissFullscreenOffer, openPlay } from './menu-entry';
@@ -6,9 +7,7 @@ import { expectBooted } from './wait-for-state';
 type Probe = { flyDoneAtPress?: boolean };
 
 test('openPlay presses the play entry only after its home nav entrance has finished (#1313) @desktop', async ({ page }) => {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.addInitScript(() => {
     // A long entrance delay stands in for a loaded machine: a press before the entrance ends becomes certain, not a race.
     addEventListener('DOMContentLoaded', () => {

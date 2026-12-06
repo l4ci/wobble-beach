@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { join } from 'node:path';
@@ -15,8 +16,7 @@ test.beforeAll(async ({}, info) => {
 });
 test.afterAll(async () => { await server?.close(); });
 async function boot(page: Page, preset = PRESETS.twoPlayers) {
-  await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, preset);
-  await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+  await seedPage(page, { preset, clock: 'deterministic' });
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
   await expectBooted(page);
   await page.evaluate(() => window.__tick(5));

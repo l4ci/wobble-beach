@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { screenMeta } from '../../src/config/screens';
@@ -7,9 +8,7 @@ import { screenMeta } from '../../src/config/screens';
 // Runs in the ui-library config's chromium project only: it reads computed styles and layout from the library frame, which the
 // other engines do not add information to (pixel parity across engines is the compare scenarios' job).
 async function open(page: Page, id: string, viewport: string): Promise<FrameLocator> {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&viewport=${viewport}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, id, { query: `&verify=off&viewport=${viewport}` });
 }
 
 const luminance = (rgb: string): number => {
@@ -170,8 +169,7 @@ for (const [name, id] of CARD_CASES.filter(([n]) => ['credits', 'settings', 'new
 
 test('no card state in the library fails its runtime expectations', async ({ page }) => {
   for (const id of [...CARD_CASES.map(([, c]) => c), 'quests-pause', 'panel-short', 'panel-long', 'panel-no-title', 'panel-outside-tap', 'panel-transition', 'stats-origin', 'settings-paused-participants', 'leaderboard-hidden', 'profile-rank', 'online-lobby']) {
-    await page.goto(`/tools/ui-library/index.html?case=${id}`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, id);
     await expect(page.locator('#expectations li[data-status="fail"]'), `${id} has a failing expectation`).toHaveCount(0);
     await expect(page.locator('#expectations li[data-status="pass"]').first(), `${id} verified something`).toBeVisible();
   }
@@ -218,7 +216,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
           if (event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') document.body.dataset.safeReady = '1';
         });
       });
-      await page.goto(`/tools/ui-library/frame.html?case=${id}&verify=off`);
+      await navigateCase(page, id, { frame: true, query: '&verify=off' });
       await expect(page.locator('body')).toHaveAttribute('data-safe-ready', '1');
       await page.evaluate(() => document.fonts.ready);
       await page.evaluate(() => {
@@ -354,7 +352,7 @@ test.describe('home bottom bar touch geometry', () => {
 
   for (const [viewport, state] of [['871x553', 'duo-browser-landscape'], ['867x669', 'duo-home-landscape']]) {
     test(`home #1611: the measured ${viewport} viewport is selectable in the catalog`, async ({ page }) => {
-      await page.goto(`/tools/ui-library/index.html?case=home-profile&viewport=${viewport}`);
+      await navigateCase(page, 'home-profile', { query: `&viewport=${viewport}` });
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       await expect(page.locator('#preview-state')).toHaveText('Rendered');
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
@@ -395,7 +393,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
   test(`online-lobby board geometry ${viewport} ${daytime}`, async ({ page }) => {
     const [width, height] = viewport.split('x').map(Number);
     await page.setViewportSize({ width, height });
-    await page.goto(`/tools/ui-library/frame.html?case=online-lobby&verify=off&daytime=${daytime}`);
+    await navigateCase(page, 'online-lobby', { frame: true, query: `&verify=off&daytime=${daytime}` });
     await expect(page.locator('#ol-code')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.locator('#m-online').evaluate(async root => {

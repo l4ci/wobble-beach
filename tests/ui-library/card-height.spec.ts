@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
 // #1626: on a tall desktop window a menu card stops at an upper bound; its body scrolls past it.
@@ -7,9 +8,7 @@ const LIMIT = 760;
 test.use({ viewport: { width: 2600, height: 1500 } });
 
 async function open(page: Page, id: string, viewport: string): Promise<FrameLocator> {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&locale=en&viewport=${viewport}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, id, { query: `&locale=en&viewport=${viewport}` });
 }
 const height = (frame: FrameLocator) => frame.locator('#cardwrap').evaluate(el => el.getBoundingClientRect().height);
 const maxHeight = (frame: FrameLocator) => frame.locator('#cardwrap').evaluate(el => parseFloat(getComputedStyle(el).maxHeight));

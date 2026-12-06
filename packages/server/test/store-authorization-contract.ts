@@ -30,9 +30,11 @@ const callers = {
   read: (f: Harness, proof: AccountProof, device: string) => f.store.accounts.read(proof, device),
   poll: (f: Harness, proof: AccountProof, device: string) => f.store.accounts.poll(proof, device, { account: null, device: 0, linked: false }),
   replay: (f: Harness, proof: AccountProof, device: string) => f.store.replays.putAccount(proof, device, 'r', { names: ['A', 'B'] }),
+  tournamentOpen: (f: Harness, proof: AccountProof, device: string) => f.store.tournaments.openBracket(proof, device, { id: '00000000-0000-4000-8000-000000002002', format: 'single', players: 4, at: proof.now() }),
+  tournamentRegister: (f: Harness, proof: AccountProof, device: string) => f.store.tournaments.register(proof, device, { profileId: 'p', bracketId: '00000000-0000-4000-8000-000000002002', matches: [], at: proof.now() }),
   write: (f: Harness, proof: AccountProof, device: string) => f.store.accounts.write(proof, device, collection(9), 1, limits),
 };
-const unlinkedOk = ['authorize', 'read', 'poll', 'replay'] as const;
+const unlinkedOk = ['authorize', 'read', 'poll', 'replay', 'tournamentOpen', 'tournamentRegister'] as const;
 const all = [...unlinkedOk, 'write'] as const;
 
 const journal = (): DeletionJournal => { const intents: DeletionIntent[] = []; return { read: async () => [...intents], append: async i => { intents.push(i); } }; };

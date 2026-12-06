@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { homeLayout } from './home-scene';
 import { PRESETS } from './presets';
@@ -5,8 +6,7 @@ import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 
 async function boot(page: Page, groundEffects = false) {
-  await page.addInitScript(({ preset, groundEffects }) => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.playerGold, clock: 'deterministic' }, ({ groundEffects }) => {
     if (groundEffects) {
       const settings = JSON.parse(localStorage.getItem('bv.settings')!);
       settings.muted = false;
@@ -17,8 +17,7 @@ async function boot(page: Page, groundEffects = false) {
     profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
     profiles[0].ball = 11; // earth, deliberately different from the last server's default
     localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-  }, { preset: PRESETS.playerGold, groundEffects });
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  }, { groundEffects });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, BOOT_TIMEOUT_MS);
   // The ball placement follows the home chrome's text widths, so measure only once Fredoka has replaced the fallback font.

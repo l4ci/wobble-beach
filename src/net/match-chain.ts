@@ -1,12 +1,8 @@
-import { flagsOf } from '../sim/input-frame';
-import { axisUnits, dragUnits } from '../sim/input-grid';
+import { MATCH_CHECKPOINT_STRIDE } from '@wobble/shared/protocol';
+import { FRAME_RECORD_BYTES as RECORD, writeFrameRecord } from '../sim/input-record';
 import type { InputFrame } from '../sim/types';
 
-/** Frames per chain link: the server's `MATCH_CHECKPOINT_STRIDE` and the client's `CHECKSUM_EVERY`. */
-export const CHAIN_STRIDE = 30;
 const TAG = 'wobble-match-chain/1';
-/** Per seat and frame: flags u8, axis in 1/1024 i16, drag present u8, drag in whole px i32 (little endian). */
-const RECORD = 8;
 /** Bytes of a link on the wire (128 bits). */
 const LINK_BYTES = 16;
 
@@ -20,7 +16,7 @@ export interface MatchChain {
   push(pair: readonly [InputFrame, InputFrame]): void;
   /** Whole strides pushed so far: link k exists for 1 ≤ k ≤ strides. */
   readonly strides: number;
-  /** Link k (the checkpoint at tick `k·CHAIN_STRIDE`), the first 16 bytes of `Dk` as 32 lowercase hex characters. */
+  /** Link k (the checkpoint at tick `k·MATCH_CHECKPOINT_STRIDE`), the first 16 bytes of `Dk` as 32 lowercase hex characters. */
   link(k: number): Promise<string>;
 }
 
@@ -33,16 +29,10 @@ export function createMatchChain(ticketId: string, subtle: SubtleCrypto = global
   // Each digest waits for the one before it; WebCrypto is async, the order is the chain's.
   let prev: Promise<ArrayBuffer> = subtle.digest('SHA-256', head);
   const links: Promise<string>[] = [];
-  let block = new DataView(new ArrayBuffer(CHAIN_STRIDE * 2 * RECORD)), at = 0;
+  let block = new DataView(new ArrayBuffer(MATCH_CHECKPOINT_STRIDE * 2 * RECORD)), at = 0;
   return {
     push(pair) {
-      for (const f of pair) {
-        block.setUint8(at, flagsOf(f));
-        block.setInt16(at + 1, axisUnits(f.axis), true);
-        block.setUint8(at + 3, f.dragX === null ? 0 : 1);
-        block.setInt32(at + 4, f.dragX === null ? 0 : dragUnits(f.dragX), true);
-        at += RECORD;
-      }
+      for (const f of pair) { writeFrameRecord(block, at, f); at += RECORD; }
       if (at < block.byteLength) return;
       const done = block;
       block = new DataView(new ArrayBuffer(done.byteLength)); at = 0;

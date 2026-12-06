@@ -35,10 +35,10 @@ export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomySer
   const inner = createResultQueue({
     kv: d.kv, client: d.client, account: () => d.session()?.accountId ?? null, now: d.now, schedule: d.schedule,
     onBooked: profileId => { void economy.refresh(profileId); },
-    onNotBooked: e => { if (d.session()?.accountId === e.accountId && economy.live(e.profileId)) d.notBooked(); },
+    onNotBooked: e => { if (d.session()?.accountId === e.accountId && e.participants.some(p => economy.live(p.profileId))) d.notBooked(); },
   });
   // Switch off for this profile: a failed upload is handled as before the queue, kept nowhere and never sent later, so a late
   // log cannot settle (and rate) a ticket that would otherwise expire unrated (#1478 review).
-  queue = { ...inner, enqueue: e => { if (economy.live(e.profileId)) inner.enqueue(e); } };
+  queue = { ...inner, enqueue: e => { const participants = e.participants.filter(p => economy.live(p.profileId)); if (participants.length) inner.enqueue({ ...e, participants }); } };
   return { economy, queue };
 }

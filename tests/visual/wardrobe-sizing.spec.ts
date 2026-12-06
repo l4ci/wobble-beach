@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { PRESETS } from './presets';
@@ -8,10 +9,7 @@ test.use({ hasTouch: true });
 
 for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366], [1280, 800], [1920, 1080]]) {
   test(`wardrobe variant targets activate across their whole box at ${width}x${height} @desktop @mobile`, async ({ page }) => {
-    await page.addInitScript(preset => {
-      localStorage.clear();
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-    }, PRESETS.playerInventory);
+    await seedPage(page, { preset: PRESETS.playerInventory, clear: true });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height });
     for (const [horizontal, vertical] of [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]) {
@@ -44,9 +42,7 @@ for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366]
 }
 
 test('wardrobe sizing follows free area, preserves phone sizes and touch targets @desktop', async ({ page }, info) => {
-  await page.addInitScript(preset => {
-    for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
-  }, PRESETS.playerHats);
+  await seedPage(page, { preset: PRESETS.playerHats });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const samples = [];
   for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366], [1280, 800], [1920, 1080]]) {

@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations } from './scenarios';
@@ -9,11 +10,10 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   const first = 'Alexandria'.repeat(2).slice(0,18), second = 'Maximilian'.repeat(2).slice(0,18);
   const settings = { ...JSON.parse(PRESETS.twoPlayers['bv.settings']), lang, playerNames: [first, second], coopProf: [null, null],
     custom: { on: true, speed: 1.25, sets: 5, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99 } };
-  await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset;
+  await seedPage(page, { preset: { ...PRESETS.twoPlayers, 'bv.profiles': JSON.stringify(JSON.parse(PRESETS.twoPlayers['bv.profiles']).map((p: object) => ({ ...p, name: first }))), 'bv.settings': JSON.stringify(settings) }, clock: 'deterministic' }, () => {
     const native = window.matchMedia.bind(window);
     window.matchMedia = query => { const result = native(query); if (query === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true }); return result; };
-  }, { ...PRESETS.twoPlayers, 'bv.profiles': JSON.stringify(JSON.parse(PRESETS.twoPlayers['bv.profiles']).map((p: object) => ({ ...p, name: first }))), 'bv.settings': JSON.stringify(settings) });
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  });
   await page.goto('/dist/index.html?wbdebug=1');
   await openPlay(page); await page.click('[data-mode="2p"]');
   const fine = await page.evaluate(() => matchMedia('(any-pointer:fine)').matches);

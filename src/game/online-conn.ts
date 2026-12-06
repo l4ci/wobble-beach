@@ -1,71 +1,87 @@
-import type { OnlineFailure } from '../config/online-view';
+import type { OnlineConnPhase, OnlineFailure } from '../config/online-view';
 import { UNRATED, type MatchPolicy } from '../config/match-policy';
-import type { AppState } from './state';
+import type { AppState, OnlineConn } from './state';
 
-/**
- * The way to the other side, before and after a match (`S.online.conn`). `OnlineMatch.conn` is the only writer; the
- * service calls these named steps and reads the fields through `OnlineMatch.view()`.
- */
+export type OnlineConnEvent =
+  | { type: 'reset' | 'hosting' | 'searching' | 'connecting' | 'found' | 'turnUnavailable' }
+  | { type: 'joining' | 'roomCode'; code: string }
+  | { type: 'quick'; policy?: MatchPolicy; since?: number }
+  | { type: 'seated'; role: 'host' | 'guest'; code: string }
+  | { type: 'pairType'; value: string | null }
+  | { type: 'failed' | 'rematchFailed'; error: OnlineFailure }
+  | { type: 'rematchAsked'; asked: boolean }
+  | { type: 'alternatives' | 'background'; on: boolean }
+  | { type: 'acceptLeft'; seconds: number | null };
+
+/** The one writer of the connection view. Rejected events leave it untouched and do not notify. */
 export interface OnlineConnOps {
-  /** Back to the start: nothing is searched, hosted or joined, the quick, background and accept state is cleared and the policy is `UNRATED`. One reset for every way out. */
-  reset(): void;
-  /** Hosting a room: the room code is not known yet. */
-  hosting(): void;
-  /** Joining the room `code` as guest. */
-  joining(code: string): void;
-  /** A quick-match try starts on a new socket: nothing of an earlier try stays. */
-  searching(): void;
-  /** A quick-style search starts (before its first try, a ranked one before its pass) under `policy`; `since` is the monotonic time a rated search shows as elapsed. */
-  quick(policy?: MatchPolicy, since?: number): void;
-  /** The server seated this side in a quick match. */
-  seated(role: 'host' | 'guest', code: string): void;
-  /** The server made the room. */
-  roomCode(code: string): void;
-  /** The link is open and the handshake runs. */
-  connecting(): void;
-  /** The handshake delivered the opponent. */
-  found(): void;
-  /** The type of the local ICE candidate in use. */
-  turnUnavailable(): void;
-  pairType(type: string | null): void;
-  /** The attempt ended; the screens show why. */
-  failed(error: OnlineFailure): void;
-  /** A rematch handshake failed; the end screen shows why. */
-  rematchFailed(error: OnlineFailure): void;
-  /** This side asked for a rematch (or the ask is cleared). */
-  rematchAsked(asked: boolean): void;
-  /** Quick match, 20 s in: the search offers a shared link and a bot match. */
-  alternatives(on: boolean): void;
-  /** Quick match: the player plays the bot while the search goes on. */
-  background(on: boolean): void;
-  /** Background search, match found: whole seconds left to accept it, null otherwise. */
-  acceptLeft(seconds: number | null): void;
+  apply(event: OnlineConnEvent): boolean;
+  /** One notification per state change, after all fields have been written; no notification for a no-op. */
+  subscribe(changed: () => void): () => void;
 }
 
+type Transition = { from: readonly OnlineConnPhase[]; accepts?: (c: OnlineConn, e: OnlineConnEvent) => boolean };
+const ALL: readonly OnlineConnPhase[] = ['idle', 'waiting', 'connecting', 'found', 'failed'];
+/** Phase edges plus the guards that distinguish a room from a quick-search attempt. */
+const transitions: Record<OnlineConnEvent['type'], Transition> = {
+  reset: { from: ALL },
+  hosting: { from: ['idle'], accepts: c => !c.quick },
+  joining: { from: ['idle'], accepts: c => !c.quick },
+  quick: { from: ['idle'] },
+  searching: { from: ['idle', 'waiting', 'connecting', 'found'], accepts: c => c.quick },
+  seated: { from: ['waiting'], accepts: c => c.quick && c.role === null },
+  roomCode: { from: ['waiting'], accepts: c => c.role === 'host' && !c.quick },
+  connecting: { from: ['waiting'], accepts: c => c.role === 'host' },
+  found: { from: ['connecting'] },
+  turnUnavailable: { from: ['waiting', 'connecting', 'found'] },
+  pairType: { from: ['connecting', 'found'] },
+  failed: { from: ['idle', 'waiting', 'connecting', 'found'] }, // includes admission failures before a search opens a socket
+  rematchAsked: { from: ALL, accepts: (c, e) => e.type === 'rematchAsked' && (!e.asked || (c.phase === 'found' && c.policy.rematch)) },
+  rematchFailed: { from: ['found'], accepts: c => c.rematch.mine },
+  alternatives: { from: ALL, accepts: (c, e) => e.type === 'alternatives' && (!e.on || (c.quick && c.policy.alternatives && c.phase !== 'idle' && c.phase !== 'failed')) },
+  background: { from: ALL, accepts: (c, e) => e.type === 'background' && (!e.on || (c.quick && c.policy.alternatives && c.phase === 'waiting')) },
+  acceptLeft: { from: ALL, accepts: (c, e) => e.type === 'acceptLeft' && (e.seconds === null || (c.quick && c.background && c.phase === 'found' && Number.isInteger(e.seconds) && e.seconds >= 0)) },
+};
+
 export function onlineConn(app: AppState): OnlineConnOps {
-  const c = app.session.online.conn;
+  const o = app.session.online, c = o.conn;
+  const listeners = new Set<() => void>();
+  const snapshot = () => ({ ...c, rematch: c.rematch.mine, playlist: o.playlist });
   return {
-    reset() {
-      app.session.online.playlist = null;
-      c.turnUnavailable = false;
-      c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
-      c.rematch.mine = false; c.quick = false; c.alternatives = false; c.background = false; c.acceptLeft = null; c.policy = UNRATED; c.searchSince = 0;
+    subscribe(changed) { listeners.add(changed); return () => { listeners.delete(changed); }; },
+    apply(e) {
+      const edge = transitions[e.type];
+      if (!edge.from.includes(c.phase) || (edge.accepts && !edge.accepts(c, e))) return false;
+      const before = snapshot();
+      switch (e.type) {
+        case 'reset':
+          o.playlist = null;
+          c.turnUnavailable = false;
+          c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
+          c.rematch.mine = false; c.quick = false; c.alternatives = false; c.background = false; c.acceptLeft = null; c.policy = UNRATED; c.searchSince = 0;
+          break;
+        case 'hosting': c.role = 'host'; c.phase = 'waiting'; break;
+        case 'joining': c.role = 'guest'; c.phase = 'connecting'; c.code = e.code; break;
+        case 'searching': c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null; break;
+        case 'quick': c.quick = true; c.policy = e.policy ?? UNRATED; c.searchSince = e.since ?? 0; break;
+        case 'seated': c.role = e.role; c.code = e.code; if (e.role === 'guest') c.phase = 'connecting'; break;
+        case 'roomCode': c.code = e.code; break;
+        case 'connecting': c.phase = 'connecting'; break;
+        case 'found': c.phase = 'found'; break;
+        case 'turnUnavailable': c.turnUnavailable = true; break;
+        case 'pairType': c.pairType = e.value; break;
+        case 'failed': c.phase = 'failed'; c.error = e.error; break;
+        case 'rematchFailed': c.error = e.error; break;
+        case 'rematchAsked': c.rematch.mine = e.asked; if (!e.asked) c.error = null; break;
+        case 'alternatives': c.alternatives = e.on; break;
+        case 'background': c.background = e.on; break;
+        case 'acceptLeft': c.acceptLeft = e.seconds; break;
+      }
+      const after = snapshot();
+      if (Object.keys(before).some(key => before[key as keyof typeof before] !== after[key as keyof typeof after])) {
+        for (const changed of listeners) changed();
+      }
+      return true;
     },
-    hosting() { c.role = 'host'; c.phase = 'waiting'; },
-    joining(code) { c.role = 'guest'; c.phase = 'connecting'; c.code = code; },
-    searching() { c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null; },
-    quick(policy = UNRATED, since = 0) { c.quick = true; c.policy = policy; c.searchSince = since; },
-    seated(role, code) { c.role = role; c.code = code; if (role === 'guest') c.phase = 'connecting'; },
-    roomCode(code) { c.code = code; },
-    connecting() { c.phase = 'connecting'; },
-    found() { c.phase = 'found'; },
-    turnUnavailable() { c.turnUnavailable = true; },
-    pairType(type) { c.pairType = type; },
-    failed(error) { c.phase = 'failed'; c.error = error; },
-    rematchFailed(error) { c.error = error; },
-    rematchAsked(asked) { c.rematch.mine = asked; if (!asked) c.error = null; },
-    alternatives(on) { c.alternatives = on; },
-    background(on) { c.background = on; },
-    acceptLeft(seconds) { c.acceptLeft = seconds; },
   };
 }

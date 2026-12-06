@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // #1720: the save choice on the beach board. The ribbon cut "Anderen Spielstand löschen?" on a phone; the ribbon now says
@@ -34,7 +35,7 @@ for (const [width, height] of VIEWPORTS) {
   test(`save conflict: ribbon and step title fit and the step buttons show in every language at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const [kase, locale] of [...LOCALES.map(l => ['save-conflict', l] as const), ['save-conflict-economy-live', 'de'] as const]) {
-      await page.goto(`/tools/ui-library/frame.html?case=${kase}&state=selection&locale=${locale}&verify=off`);
+      await navigateCase(page, kase, { frame: true, query: `&state=selection&locale=${locale}&verify=off` });
       await expect(page.locator('#save-conflict[open] [data-keep="other"]')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await expectStep(page, `${kase} ${locale} ${width}x${height} selection`, ['[data-keep="local"]', '[data-keep="other"]', '[data-act="later"]'], width === 320 || (kase === 'save-conflict-economy-live' && height < 500));

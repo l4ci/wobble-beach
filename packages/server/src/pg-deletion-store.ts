@@ -9,6 +9,7 @@ import type { DeletionIntent } from './deletion-journal';
 import { DELETION_JOURNAL_LOCK, DeletionPendingError, type AccountDeletionStore } from './deletion-store';
 import { AccountSaveError } from './account-save-store';
 import { assertAccountNotFenced } from './pg-account-transaction';
+import { inTransaction } from './pg-transaction';
 
 async function purge(client:pg.PoolClient,intent:DeletionIntent):Promise<void> {
  const account=await client.query<{email:string}>('SELECT email FROM accounts WHERE id=$1 FOR UPDATE',[intent.accountId]);
@@ -36,33 +37,33 @@ export function pgDeletions(pool:pg.Pool):AccountDeletionStore {
   delete(proof,grantHash,journal,hooks={}){return locked(async client=>{
    let fenced=false;
    try{
-    await client.query('BEGIN');
-    const a=await client.query<{email:string;auth_epoch:string}>('SELECT email,auth_epoch FROM accounts WHERE id=$1 FOR UPDATE',[proof.accountId]);
-    const account_=a.rows[0];if(!account_)throw new AccountSaveError('unauthorized');await assertAccountNotFenced(client,proof.accountId);
-    const devices=await client.query<{secret_hash:string}>('SELECT secret_hash FROM devices WHERE account_id=$1 ORDER BY id FOR UPDATE',[proof.accountId]);
-    const at=proof.now();
-    const s=await client.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR UPDATE',[proof.sessionHash,proof.accountId,at]);
-    if(!s.rowCount)throw new AccountSaveError('unauthorized');
-    const grant=await client.query('SELECT token_hash FROM account_deletion_grants WHERE token_hash=$1 AND account_id=$2 AND session_hash=$3 AND auth_epoch=$4 AND expires_at>$5 FOR UPDATE',[grantHash,proof.accountId,proof.sessionHash,account_.auth_epoch,at]);
-    if(!grant.rowCount)throw new AccountSaveError('invalid-choice');
-    const intent:DeletionIntent={accountId:proof.accountId,deviceHashes:devices.rows.map(d=>d.secret_hash).sort()};
-    await client.query('INSERT INTO pending_account_deletions(account_id,device_hashes) VALUES($1,$2)',[intent.accountId,intent.deviceHashes]);
-    await client.query('DELETE FROM account_deletion_grants WHERE token_hash=$1',[grantHash]);
-    // Mark uncertain before COMMIT: a disconnected commit may already be durable.
-    fenced=true;await client.query('COMMIT');
+    const intent=await inTransaction(client,async client=>{
+     const a=await client.query<{email:string;auth_epoch:string}>('SELECT email,auth_epoch FROM accounts WHERE id=$1 FOR UPDATE',[proof.accountId]);
+     const account_=a.rows[0];if(!account_)throw new AccountSaveError('unauthorized');await assertAccountNotFenced(client,proof.accountId);
+     const devices=await client.query<{secret_hash:string}>('SELECT secret_hash FROM devices WHERE account_id=$1 ORDER BY id FOR UPDATE',[proof.accountId]);
+     const at=proof.now();
+     const s=await client.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR UPDATE',[proof.sessionHash,proof.accountId,at]);
+     if(!s.rowCount)throw new AccountSaveError('unauthorized');
+     const grant=await client.query('SELECT token_hash FROM account_deletion_grants WHERE token_hash=$1 AND account_id=$2 AND session_hash=$3 AND auth_epoch=$4 AND expires_at>$5 FOR UPDATE',[grantHash,proof.accountId,proof.sessionHash,account_.auth_epoch,at]);
+     if(!grant.rowCount)throw new AccountSaveError('invalid-choice');
+     const intent:DeletionIntent={accountId:proof.accountId,deviceHashes:devices.rows.map(d=>d.secret_hash).sort()};
+     await client.query('INSERT INTO pending_account_deletions(account_id,device_hashes) VALUES($1,$2)',[intent.accountId,intent.deviceHashes]);
+     await client.query('DELETE FROM account_deletion_grants WHERE token_hash=$1',[grantHash]);
+     // Mark uncertain before the COMMIT that follows this return: a disconnected commit may already be durable.
+     fenced=true;return intent;
+    });
     await journal.append(intent); // append+fsync before any data purge
     await hooks.beforePurge?.();
-    await client.query('BEGIN');await purge(client,intent);await hooks.beforePurgeCommit?.();await client.query('COMMIT');
+    await inTransaction(client,async client=>{await purge(client,intent);await hooks.beforePurgeCommit?.();});
     await hooks.afterCommit?.();
-   }catch(error){await client.query('ROLLBACK').catch(()=>undefined);if(fenced)throw new DeletionPendingError(error);throw error;}
+   }catch(error){if(fenced)throw new DeletionPendingError(error);throw error;}
   });},
   reconcile(journal){return locked(async client=>{
    const durable=await journal.read(); // Never creates or replaces a missing/corrupt journal.
    const pending=await client.query<{account_id:string;device_hashes:string[]}>('SELECT account_id,device_hashes FROM pending_account_deletions ORDER BY account_id');
    for(const row of pending.rows){const intent={accountId:row.account_id,deviceHashes:row.device_hashes};await journal.append(intent);durable.push(intent);}
    const grouped=new Map<string,Set<string>>();for(const intent of durable){const hashes=grouped.get(intent.accountId)??new Set<string>();for(const hash of intent.deviceHashes)hashes.add(hash);grouped.set(intent.accountId,hashes);}
-   try{await client.query('BEGIN');for(const [accountId,hashes]of grouped)await purge(client,{accountId,deviceHashes:[...hashes].sort()});await client.query('COMMIT');}
-   catch(error){await client.query('ROLLBACK').catch(()=>undefined);throw error;}
+   await inTransaction(client,async client=>{for(const [accountId,hashes]of grouped)await purge(client,{accountId,deviceHashes:[...hashes].sort()});});
   });},
  };
 }

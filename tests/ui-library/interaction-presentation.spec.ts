@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test } from '@playwright/test';
 import { INTERACTION_CONTROLS } from '../../tools/ui-library/cases/interaction.decl';
 
@@ -5,8 +6,7 @@ const atoms = INTERACTION_CONTROLS.filter(([name]) => ['button', 'chip', 'tab', 
 
 for (const [name, , selector] of atoms) {
   test(`#1942 ${name}: interaction states render alone on white sheets side by side`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/index.html?case=interaction-${name}`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, `interaction-${name}`);
     await expect(page.locator('#expectations li[data-status="pass"]')).toHaveCount(3);
     await expect(page.locator('#preview iframe')).toHaveCount(3);
     const tops: number[] = [];

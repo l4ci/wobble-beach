@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 
@@ -8,12 +9,11 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`wardrobe controls ${width}x${height} @desktop`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await page.addInitScript(preset => {
-          for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+        await seedPage(page, { preset: PRESETS.playerGold }, () => {
           const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
           profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
           localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-        }, PRESETS.playerGold);
+        });
         await page.goto('/dist/index.html');
         await page.click('#m-inv1');
         const back = page.locator('#inv-back');
@@ -77,9 +77,7 @@ for (const [width, height] of [[393, 851], [844, 390]]) {
   test(`touch wardrobe controls ${width}x${height} @mobile`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(preset => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-    }, PRESETS.playerGold);
+    await seedPage(page, { preset: PRESETS.playerGold });
     await page.goto('/dist/index.html');
     await page.locator('#m-inv1').tap();
     const category = page.locator('[data-chip="ball"]');
@@ -105,9 +103,7 @@ for (const [width, height] of [[393, 851], [844, 390]]) {
 
 test('arrow navigation keeps tile focus after Enter and No @desktop', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.playerGold);
+  await seedPage(page, { preset: PRESETS.playerGold });
   await page.goto('/dist/index.html');
   await page.locator('#m-inv1').click();
   await page.locator('[data-chip="ball"]').click();
@@ -135,9 +131,7 @@ test('arrow navigation keeps tile focus after Enter and No @desktop', async ({ p
 test('a tapped wardrobe category chip keeps its node and its selected look @mobile', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // This test must tap Sets too: use the complete-set fixture without changing shared wardrobe presets (#1976).
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.playerWardrobeSets);
+  await seedPage(page, { preset: PRESETS.playerWardrobeSets });
   await page.goto('/dist/index.html');
   await page.locator('#m-inv1').tap();
   const chips = page.locator('#inv-cats [data-chip]');

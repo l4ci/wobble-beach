@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import type { StateVerification } from '../../tools/ui-library/types';
 
@@ -16,8 +17,7 @@ async function open(page: Page, state: string, locale: string, [, width, height]
   await page.addInitScript(() => window.addEventListener('message', event => {
     if (event.source === window && event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') Reflect.set(window, '__rendered', event.data);
   }));
-  await page.goto(`/tools/ui-library/frame.html?case=settings-input-bindings&state=${state}&locale=${locale}&sheet=white&verify=${verify ? 'on' : 'off'}`);
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, '__rendered')?.type)).toBe('rendered');
+  await navigateCase(page, 'settings-input-bindings', { frame: true, query: `&state=${state}&locale=${locale}&sheet=white&verify=${verify ? 'on' : 'off'}` });
   if (verify) {
     const results = await page.evaluate(() => Reflect.get(window, '__rendered').verification as StateVerification[]);
     expect(results).toEqual([{ state, status: 'pass', failures: [] }]);
@@ -105,8 +105,7 @@ test('Settings → Input holds the real editor: a key binds, Escape cancels and 
   await page.addInitScript(() => window.addEventListener('message', event => {
     if (event.source === window && event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') Reflect.set(window, '__rendered', event.data);
   }));
-  await page.goto('/tools/ui-library/frame.html?case=settings-default&state=tab-input-bindings&locale=en&sheet=white&verify=on');
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, '__rendered')?.type)).toBe('rendered');
+  await navigateCase(page, 'settings-default', { frame: true, query: '&state=tab-input-bindings&locale=en&sheet=white&verify=on' });
   const results = await page.evaluate(() => Reflect.get(window, '__rendered').verification as StateVerification[]);
   expect(results).toEqual([{ state: 'tab-input-bindings', status: 'pass', failures: [] }]);
   const editor = page.locator('#s-input #settings-bindings');

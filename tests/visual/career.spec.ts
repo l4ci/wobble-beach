@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
@@ -9,13 +10,9 @@ const entry = (page: Page) => page.locator('#m-sub #mode-career[data-mode="caree
 const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.core!.host.S.match.phase);
 
 async function boot(page: Page, purist = false, hash = '#/play'): Promise<void> {
-  await page.addInitScript(({ preset, purist }) => {
-    // Once per test: a reload keeps what the match wrote.
-    if (sessionStorage.getItem('career-seeded')) return;
-    sessionStorage.setItem('career-seeded', '1');
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'career-seeded' } }, ({ purist }) => {
     if (purist) localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), purist: true }));
-  }, { preset: PRESETS.player, purist });
+  }, { purist });
   await page.goto(`/dist/en/index.html?wbdebug=1${hash}`);
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug?.core), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
 }
@@ -84,12 +81,10 @@ test('after a career match the home quick-play row offers Career and starts the 
 });
 
 for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at stored zoom ${zoom} from its first frame and after resize (#1887) @desktop @mobile`, async ({ page }) => {
-  await page.addInitScript(({ preset, zoom }) => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' }, ({ preset, zoom }) => {
     localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(preset['bv.settings']), viewZoom: zoom, lastPlayedMode: 'career', playCounts: { career: 1 } }));
     sessionStorage.setItem('career-seeded', '1');
   }, { preset: PRESETS.player, zoom });
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await boot(page, false, '#/career');
   const camera = () => page.evaluate(() => {
     const debug = window.__wbDebug!;
@@ -120,8 +115,7 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
 
 for (const [history, mode] of [[false, 'bot'], [false, 'online'], [true, 'bots'], [true, 'bot']] as const) {
   test(`home ${history ? 'last/most played' : 'default'} ${mode} quick play keeps the normal camera (#1887) @desktop @mobile`, async ({ page }) => {
-    await page.addInitScript(({ preset, history }) => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    await seedPage(page, { preset: PRESETS.player }, ({ preset, history }) => {
       if (history) localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(preset['bv.settings']), lastPlayedMode: 'bots', playCounts: { bots: 1, bot: 3 } }));
       sessionStorage.setItem('career-seeded', '1');
     }, { preset: PRESETS.player, history });
@@ -149,7 +143,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) fo
       sheet.replaceSync(`html{font-size:${size}}`);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     }, root);
-    await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.player);
+    await seedPage(page, { preset: PRESETS.player });
     await page.goto(`/dist/${lang}/index.html?wbdebug=1#/play`);
     await expect(entry(page)).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
     await page.evaluate(async () => {

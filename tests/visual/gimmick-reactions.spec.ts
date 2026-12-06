@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { Gimmick } from '../../src/fx/gimmicks';
 import { PRESETS } from './presets';
@@ -117,7 +118,7 @@ for (const touch of [false, true]) test(`native ${touch ? 'touch' : 'mouse'} rea
   settings.fx = { ...settings.fx, clouds: false, sun: false, particles: false };
   settings.devs = touch ? ['touch', 'touch'] : ['wasd', 'arrows'];
   preset['bv.settings'] = JSON.stringify(settings);
-  await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, preset);
+  await seedPage(page, { preset });
   if (touch) await page.addInitScript(() => {
     // As in input-flows: keep native touch while making local multiplayer available.
     const nativeMatchMedia = window.matchMedia.bind(window);

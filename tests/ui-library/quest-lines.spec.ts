@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { BALL_ITEMS } from '../../src/data/balls';
 import { COLOR_NAMES, colorLabel } from '../../src/data/colors';
@@ -11,8 +12,7 @@ import { questGoalKey } from '../../src/ui/text-keys';
 // Kept apart from quests.spec.ts: this file measures the layout of the library cases at phone and desktop width, quests.spec.ts drives the quest behaviour.
 // #1128: desktop shows each quest on one 36px line; at 700px and below the progress moves under the name.
 async function open(page: Page, id: string, viewport: string, locale?: Lang) {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=on&viewport=${viewport}${locale ? `&locale=${locale}` : ''}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, id, { query: `&verify=on&viewport=${viewport}${locale ? `&locale=${locale}` : ''}` });
   await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
   return page.frameLocator('iframe[title="Production UI preview"]');
 }

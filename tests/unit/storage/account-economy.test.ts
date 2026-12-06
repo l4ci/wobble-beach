@@ -10,8 +10,8 @@ const memory = (): KeyValueStore & { map: Map<string, string> } => {
   return { map, get: k => map.get(k) ?? null, set: (k, v) => { map.set(k, v); }, remove: k => { map.delete(k); } };
 };
 const entry = (over: Partial<QueuedResult> = {}): QueuedResult => ({
-  accountId: 'a1', profileId: 'p1', ticketId: 't1', submission: { length: 3, body: 'AAAA', checksum: 7 }, expiresAt: 1000,
-  estimate: { gold: 12, xp: 5 }, state: 'queued', ...over,
+  accountId: 'a1', ticketId: 't1', submission: { length: 3, body: 'AAAA', checksum: 7 }, expiresAt: 1000,
+  participants: [{ profileId: 'p1', estimate: { gold: 12, xp: 5 } }], state: 'queued', ...over,
 });
 
 describe('device-local economy keys', () => {
@@ -65,6 +65,53 @@ describe('result queue', () => {
     const bad = [{ ...entry(), ticketId: 3 }, { ...entry({ ticketId: 't9' }), submission: { length: 0, body: 'x', checksum: 1 } }, { ...entry({ ticketId: 't8' }), state: 'done' }, null, entry({ ticketId: 't3' })];
     kv.set(KEYS.results, JSON.stringify({ version: 1, entries: bad }));
     expect(readResultQueue(kv).entries.map(e => e.ticketId)).toEqual(['t3']);
+  });
+
+  it.each(['queued', 'pending'] as const)('reads old single-profile version-1 %s entries and persists the normalized ticket', state => {
+    const kv = memory();
+    kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [{
+      accountId: 'a1', profileId: 'p1', ticketId: 't1', submission: { length: 3, body: 'AAAA', checksum: 7 },
+      expiresAt: 1000, estimate: { gold: 12, xp: 5 }, state,
+    }] }));
+    const q = readResultQueue(kv);
+    expect(q.entries).toEqual([entry({ state })]);
+    expect(writeResultQueue(kv, q)).toBe(true);
+    expect(readResultQueue(kv)).toEqual(q);
+  });
+
+  it.each(['queued', 'pending'] as const)('writes a %s ticket that the old reader retains on rollback', state => {
+    // Frozen shape check from 3e604d13b: an old build ignores participants and needs these top-level fields.
+    type OldQueuedResult = Omit<QueuedResult, 'participants'> & QueuedResult['participants'][number];
+    const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+    const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
+    const isNonNegInt = (v: unknown): v is number => isInt(v) && v >= 0;
+    const isSubmission = (v: unknown): v is QueuedResult['submission'] => isObj(v) && isInt(v.length) && v.length >= 1 && typeof v.body === 'string' && isNonNegInt(v.checksum) && v.checksum <= 2 ** 32 - 1;
+    const isQueued = (v: unknown): v is OldQueuedResult =>
+      isObj(v) && typeof v.accountId === 'string' && v.accountId !== '' && typeof v.profileId === 'string' && v.profileId !== '' && typeof v.ticketId === 'string' && v.ticketId !== ''
+      && isSubmission(v.submission) && isInt(v.expiresAt) && isObj(v.estimate) && isInt(v.estimate.gold) && isInt(v.estimate.xp) && (v.state === 'queued' || v.state === 'pending');
+    const kv = memory(), ticket = entry({ state, participants: [
+      { profileId: 'p1', estimate: { gold: 12, xp: 5 } }, { profileId: 'p2', estimate: { gold: 9, xp: 3 } },
+    ] });
+    expect(writeResultQueue(kv, { version: 1, entries: [ticket] })).toBe(true);
+    const raw = JSON.parse(kv.get(KEYS.results)!) as { entries: unknown[] };
+    expect(raw.entries.filter(isQueued)).toHaveLength(1);
+    expect(raw.entries[0]).toMatchObject({ profileId: 'p1', estimate: { gold: 12, xp: 5 } });
+    expect(readResultQueue(kv).entries).toEqual([ticket]);
+    // Removing the first participant must also move the compatibility fields to the remaining profile.
+    ticket.participants.shift();
+    expect(writeResultQueue(kv, { version: 1, entries: [ticket] })).toBe(true);
+    const changed = JSON.parse(kv.get(KEYS.results)!) as { entries: unknown[] };
+    expect(changed.entries.filter(isQueued)).toHaveLength(1);
+    expect(changed.entries[0]).toMatchObject({ profileId: 'p2', estimate: { gold: 9, xp: 3 } });
+    expect(readResultQueue(kv).entries).toEqual([ticket]);
+  });
+
+  it('drops empty, duplicate or invalid participants without accepting a partial ticket', () => {
+    const kv = memory();
+    const invalid = [[], null, [{ profileId: '', estimate: { gold: 1, xp: 0 } }],
+      [...entry().participants, ...entry().participants], [...entry().participants, { profileId: 'p2', estimate: { gold: '10', xp: 0 } }]];
+    kv.set(KEYS.results, JSON.stringify({ version: 1, entries: invalid.map(participants => ({ ...entry(), participants })) }));
+    expect(readResultQueue(kv).entries).toEqual([]);
   });
 });
 

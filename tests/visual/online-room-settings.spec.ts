@@ -1,14 +1,14 @@
+import { seedPage } from './boot-page';
 import { pickSetupInput } from './menu-entry';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 
 for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) {
   test(`room mode stays above fields and preserves focus and Bo${format} drafts (${lang}) @desktop @mobile`, async ({ page }, info) => {
-    await page.addInitScript(({ preset, lang }) => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    await seedPage(page, { preset: PRESETS.playerGold }, ({ lang }) => {
       const settings = JSON.parse(localStorage.getItem('bv.settings') ?? '{}');
       localStorage.setItem('bv.settings', JSON.stringify({ ...settings, lang }));
-    }, { preset: PRESETS.playerGold, lang });
+    }, { lang });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     if (info.project.use.hasTouch) await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/dist/index.html');

@@ -1,11 +1,9 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 
 // Shop in the new look (#1121): the chip row, select-then-buy footer and the grid at phone widths.
 async function open(page: Page, id: string, viewport = '1280x800') {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&viewport=${viewport}`);
-  expect(new URL(page.url()).searchParams.get('case'), `case ${id} exists`).toBe(id);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, id, { query: `&verify=off&viewport=${viewport}` });
 }
 
 test('the New and Seasonal chips are one row that the arrow keys, Home and End operate, with no category chip (#1684)', async ({ page }) => {
@@ -116,8 +114,7 @@ test('colour choices change the displayed tier in the owned wardrobe', async ({ 
 });
 
 test('all four tier icons are executable catalogue states', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=shop-rarity-help&viewport=390x844');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'shop-rarity-help', { query: '&viewport=390x844' });
   await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   await expect(page.locator('#expectations [data-status="pass"]')).toHaveCount(7);
@@ -141,8 +138,7 @@ test('free items, level rewards and Gold have no tier, and the tier labels trans
   await frame.locator('#inv-grid [data-part="cap"]').click();
   await frame.locator('#inv-vbar [data-id="cap:gold"]').click();
   await noTier('cap', 'Kappe');
-  await page.goto('/tools/ui-library/index.html?case=shop-featured-in-season&verify=off&locale=en');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'shop-featured-in-season', { query: '&verify=off&locale=en' });
   frame = page.frameLocator('iframe[title="Production UI preview"]');
   await expect(frame.locator('#shop-grid [data-part="beret"]')).toHaveAccessibleName(/, Pebble\b/);
   await expect(frame.getByRole('button', { name: 'Rarity, Explain rarities' })).toBeVisible();
@@ -150,8 +146,7 @@ test('free items, level rewards and Gold have no tier, and the tier labels trans
 
 test.describe('shop-sets (#1282)', () => {
   test('the Sets chip follows Seasonal, and buying a set takes the set price once and removes its card (#1967)', async ({ page }) => {
-    await page.goto('/tools/ui-library/index.html?case=shop-sets&viewport=390x844');
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, 'shop-sets', { query: '&viewport=390x844' });
     await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
     // The verified run walks every state (set-bought buys Elf), so buy again on a fresh, unverified mount. The 844 px frame
     // starts about 360 px down the catalog page; with every December set (#1686) the card fills it, so its footer needs a taller page.
@@ -217,8 +212,7 @@ test.describe('shop-sets (#1282)', () => {
 
   for (const id of ['shop-sets', 'shop-sets-complete', 'shop-sets-owned-hidden', 'shop-owned-hidden', 'shop-all-owned-hidden', 'shop-sets-too-expensive', 'shop-sets-out-of-season', 'shop-sets-all-complete', 'shop-set-bar-some-owned', 'shop-set-bar-none-owned']) {
     test(`${id} passes its expectations`, async ({ page }) => {
-      await page.goto(`/tools/ui-library/index.html?case=${id}&viewport=390x844`);
-      await expect(page.locator('#preview-state')).toHaveText('Rendered');
+      await navigateCase(page, id, { query: '&viewport=390x844' });
       await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
       await expect(page.locator('#expectations [data-status="pass"]').first()).toBeVisible();
     });
@@ -241,8 +235,7 @@ test.describe('wardrobe-sets (#1282)', () => {
 
   test('Wear set dresses a complete set and resets the other slots (#1974)', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1600 });
-    await page.goto('/tools/ui-library/index.html?case=wardrobe-sets&viewport=390x844');
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, 'wardrobe-sets', { query: '&viewport=390x844' });
     await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
     // The verified run walks every state (set-worn wears Santa), so wear again on a fresh, unverified mount.
     const frame = await open(page, 'wardrobe-sets', '390x844');
@@ -288,8 +281,7 @@ test.describe('wardrobe-sets (#1282)', () => {
   });
 
   test('wardrobe-sets-none passes its expectations', async ({ page }) => {
-    await page.goto('/tools/ui-library/index.html?case=wardrobe-sets-none&viewport=390x844');
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, 'wardrobe-sets-none', { query: '&viewport=390x844' });
     await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
     await expect(page.locator('#expectations [data-status="pass"]').first()).toBeVisible();
   });

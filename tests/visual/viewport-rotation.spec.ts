@@ -1,12 +1,12 @@
+import { seedPage } from './boot-page';
 import { dismissFullscreenOffer } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 
 // A controlled VisualViewport event stream isolates toolbar/keyboard/rotation ordering.
 // This is not a claim to emulate physical iOS Chrome browser chrome.
 async function boot(page: Page, controlled = true) {
-  await page.addInitScript(() => {
-    // The frozen clock uses a constant RNG; pin the ball to avoid the random re-pick loop.
-    localStorage.setItem('bv.settings', JSON.stringify({ ballChoice: 2 }));
+  // The frozen clock uses a constant RNG; pin the ball to avoid the random re-pick loop.
+  await seedPage(page, { preset: { 'bv.settings': JSON.stringify({ ballChoice: 2 }) } }, () => {
     class Orientation extends Event { static requestPermission() { return Promise.resolve('granted'); } }
     Object.defineProperty(window, 'DeviceOrientationEvent', { value: Orientation, configurable: true });
   });

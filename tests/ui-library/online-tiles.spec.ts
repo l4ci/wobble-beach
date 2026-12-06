@@ -1,11 +1,11 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test } from '@playwright/test';
 import { LANGS } from '../../src/i18n';
 
 // Exercise the real screen factory, its live account label and production CSS.
 for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800']) for (const locale of LANGS) {
   test(`Online tiles #1888: same size and whole labels at ${viewport} (${locale})`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/index.html?case=online-card-signed-out&locale=${locale}&viewport=${viewport}&verify=off`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, 'online-card-signed-out', { query: `&locale=${locale}&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await frame.locator('#oc-ranked').evaluate(async el => {
       await el.ownerDocument.fonts.ready;
@@ -40,8 +40,7 @@ for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800'])
 
 for (const id of ['online-card', 'online-card-lookup', 'online-card-signed-out', 'online-card-accounts-off', 'online-card-unreachable', 'online-card-offline', 'online-card-search-running']) {
   test(`Online tiles #1888: pictures survive ${id}`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/index.html?case=${id}`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, id);
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await expect(frame.locator('#oc-quick.modebtn > .mode-art > svg')).toHaveCount(1);
@@ -52,8 +51,7 @@ for (const id of ['online-card', 'online-card-lookup', 'online-card-signed-out',
 
 for (const id of ['mode-select-purist', 'mode-select-career-complete']) for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800']) {
   test(`Online tiles #1888: profile groups and equal sizes in ${id} at ${viewport}`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/index.html?case=${id}&viewport=${viewport}&verify=off`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, id, { query: `&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     if (id === 'mode-select-purist') await expect(frame.locator('#mode-career')).toBeHidden();
     else await expect(frame.locator('#mode-career')).toBeVisible();

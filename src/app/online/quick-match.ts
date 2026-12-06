@@ -22,7 +22,6 @@ export const QUICK_WAIT_PEER_MS = QUICK_ACCEPT_MS + QUICK_HANDSHAKE_MS;
 export interface QuickPorts<A extends Attempt = Attempt> {
   /** The attempt `a` failed for good (watchdog or unanswered window). */
   fail(a: A, e: unknown): void;
-  changed(): void;
   /** The screens' view of the search (`OnlineMatch.conn`). */
   view: {
     acceptLeft(): number | null;
@@ -78,7 +77,7 @@ export function createQuickMatch<A extends Attempt = Attempt>(p: QuickPorts<A>):
     get peerAccepted() { return peerAccepted; },
     startSearch(alternatives = true) {
       searching = true; tries = 0;
-      if (alternatives) altTimer = setTimeout(() => { altTimer = undefined; p.view.setAlternatives(true); p.changed(); }, QUICK_ALTERNATIVES_MS);   // survives a failed try; `clearAlternatives` ends it
+      if (alternatives) altTimer = setTimeout(() => { altTimer = undefined; p.view.setAlternatives(true); }, QUICK_ALTERNATIVES_MS);   // survives a failed try; `clearAlternatives` ends it
     },
     stopSearch() { searching = false; },
     countTry() { tries++; },
@@ -97,7 +96,7 @@ export function createQuickMatch<A extends Attempt = Attempt>(p: QuickPorts<A>):
       acceptTimer = setInterval(() => {
         if (!a.isCurrent()) return;
         p.view.setAcceptLeft(Math.max(0, (p.view.acceptLeft() ?? 0) - 1));
-        if (p.view.acceptLeft() === 0) p.fail(a, new QuickUnanswered()); else p.changed();
+        if (p.view.acceptLeft() === 0) p.fail(a, new QuickUnanswered());
       }, 1000);
     },
     armWatchdog(a, ms = QUICK_HANDSHAKE_MS) {

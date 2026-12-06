@@ -1,11 +1,11 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
 import { openPlay } from './menu-entry';
 
 for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'touch' : 'mouse'} reaction and Settings switch @${touch ? 'mobile' : 'desktop'}`, async ({ page }) => {
-  await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, PRESETS.twoPlayersGimmicks);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.twoPlayersGimmicks, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.evaluate(() => window.__tick(5));
@@ -54,8 +54,7 @@ test('small creature touch halos stay in CSS pixels on a phone @mobile', async (
   settings.fx = { ...settings.fx, clouds: false, sun: false, particles: false };
   settings.devs = ['wasd', 'arrows'];
   preset['bv.settings'] = JSON.stringify(settings);
-  await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, preset);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.evaluate(() => window.__tick(5));
@@ -90,8 +89,7 @@ test('small creature touch halos stay in CSS pixels on a phone @mobile', async (
 });
 
 for (const touch of [false, true]) test(`hermit crab hides from native ${touch ? 'padded touch' : 'mouse'} and resumes without progress @${touch ? 'mobile' : 'desktop'}`, async ({ page }) => {
-  await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, PRESETS.twoPlayersGimmicks);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.twoPlayersGimmicks, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
   await page.evaluate(() => window.__tick(5));
   await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');

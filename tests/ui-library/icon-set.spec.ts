@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { readFile, writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
@@ -10,8 +11,7 @@ const LEDGER = new URL('./catalog-classification.txt', import.meta.url);
 test('icon-set contact sheet covers the inventory at all sizes and surfaces', async ({ page }) => {
   // Keep the complete iframe painted: WebKit throttles stability frames for offscreen SVG sheets.
   await page.setViewportSize({ width: 1600, height: 9000 });
-  await page.goto('/tools/ui-library/index.html?case=icon-set&verify=on');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'icon-set', { query: '&verify=on' });
   // Each case holds one line `<id> <class>` in the ledger, so two PRs that add cases edit different lines (and `merge=union` keeps both).
   // A case added, removed or reclassified without a matching ledger edit fails here, naming the case.
   const derived = await page.evaluate(async path => {

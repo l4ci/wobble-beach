@@ -1,11 +1,10 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { openPlay } from './menu-entry';
 
 async function boot(page: Page) {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   // Real clock on purpose: the focus move runs on a 30 ms timer that the determinism harness would freeze.
   await page.goto('/dist/index.html');
   await page.locator('#m-playbig').waitFor();

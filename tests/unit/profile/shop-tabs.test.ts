@@ -9,16 +9,16 @@ const everything = [...new Set([...saleCatalogue().map(i => i.id), ...COSMETIC_S
 
 describe('shopTabs (#1684: New, Seasonal and Sets only)', () => {
   it('lists New and Sets outside a season, New, Seasonal and Sets in winter', () => {
-    expect(shopTabs([], summer, undefined, COSMETIC_SETS)).toEqual(['featured', 'sets']);
-    expect(shopTabs([], winter, undefined, COSMETIC_SETS)).toEqual(['featured', 'seasonal:winter', 'sets']);
+    expect(shopTabs([], summer, COSMETIC_SETS)).toEqual(['featured', 'sets']);
+    expect(shopTabs([], winter, COSMETIC_SETS)).toEqual(['featured', 'seasonal:winter', 'sets']);
   });
   it('has no category tab, whatever is owned', () => {
     for (const owned of [[], ['cap:rot'], everything]) for (const seasons of [summer, winter]) {
-      for (const tab of shopTabs(owned, seasons, undefined, COSMETIC_SETS)) expect(['featured', 'seasonal:winter', 'sets']).toContain(tab);
+      for (const tab of shopTabs(owned, seasons, COSMETIC_SETS)) expect(['featured', 'seasonal:winter', 'sets']).toContain(tab);
     }
   });
   it('keeps the New tab when everything is owned, so the shop never opens empty (AC-4)', () => {
-    expect(shopTabs(everything, winter, undefined, COSMETIC_SETS)).toEqual(['featured', 'seasonal:winter']);
+    expect(shopTabs(everything, winter, COSMETIC_SETS)).toEqual(['featured', 'seasonal:winter']);
     expect(shopTabs(everything, summer)).toEqual(['featured']);
   });
 });
@@ -40,5 +40,5 @@ describe('nextShopTab', () => {
 });
 
 it('has one tab per active season in its given order, even when every item is owned', () => {
-  expect(shopTabs(everything, ['christmas', 'winter'], undefined, COSMETIC_SETS)).toEqual(['featured', 'seasonal:christmas', 'seasonal:winter']);
+  expect(shopTabs(everything, ['christmas', 'winter'], COSMETIC_SETS)).toEqual(['featured', 'seasonal:christmas', 'seasonal:winter']);
 });
