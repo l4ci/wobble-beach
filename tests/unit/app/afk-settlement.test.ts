@@ -14,10 +14,12 @@ import { endModel } from '../../../src/ui/screens/online-end';
 import { countedOnlineResult } from '../../../src/config/online-result';
 import { settleVerified } from '../../../src/profile/canonical-match';
 import type { Phase } from '../../../src/sim/types';
+import type { ServerEconomy } from '../../../src/app/economy-port';
+import { economyPortOf } from './support/economy-port';
 
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 
-function fixture() {
+function fixture(server?: ServerEconomy) {
   const S = createAppState({ createFxState, rng: seededRng(1) }).session;
   const repo = new MemoryRepository(() => 'profile');
   const mine = normProfile({ name: 'AFK', color: 'Blau', country: 'DE' }, () => 'mine')!;
@@ -28,8 +30,9 @@ function fixture() {
   S.match.playSeconds = 61;
   const announceUnlocks = vi.fn(), refreshProfileButton = vi.fn(), saveProfile = vi.fn();
   const hour = vi.fn(() => 12), reportSave = vi.fn();
+  const economy = economyPortOf({ S, persistence: { saveProfile, saveStatsOf: vi.fn() }, server });
   const settlement = createAfkSettlement({
-    session: S, repo, hour, reportSave, saveProfile, announceUnlocks, refreshProfileButton,
+    session: S, repo, hour, reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy,
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
   });
   return { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, saveProfile, hour, reportSave };
@@ -107,6 +110,16 @@ describe('AFK settlement through injected dependencies', () => {
     const base = ordinary.S.lastAwards[0]!;
     expect(weekend.S.lastAwards[0]).toMatchObject({ xp: base.xp * 2, gold: base.gold * 2, weekendExtraXp: base.xp, weekendExtraGold: base.gold });
     expect(await weekend.settlement.record(outcome)).toBe(false);
+  });
+
+  it('1997 a live profile keeps the server gold, XP and items; games and wins still count', async () => {
+    const live: ServerEconomy = { mode: () => 'live', view: () => null, command: async () => ({ kind: 'failed' }), visit: async () => undefined, quests: () => undefined, signedIn: () => true };
+    const { S, mine, settlement } = fixture(live);
+    Object.assign(S.stats[mine.id], { gold: 100, xp: 40 });
+    const inventory = [...mine.inventory];
+    expect(await settlement.record({ kind: 'scored', id: '77:live', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } })).toBe(true);
+    expect(S.stats[mine.id]).toMatchObject({ gold: 100, xp: 40, games: 1, wins: 1, afkReceipts: ['77:live'] });
+    expect(mine.inventory).toEqual(inventory);
   });
 
   it('credits the device profile and publishes only after the stats write succeeds', async () => {

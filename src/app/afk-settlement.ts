@@ -7,9 +7,9 @@ import { settleEarlyEnd } from '../profile/settle';
 import { countedOnlineResult } from '../config/online-result';
 
 import type { Session } from '../game/state';
-import type { Profile, ProfileStats } from '../config/types';
 import type { ScoredAfk, ScoredDeparture } from '../game/online-terminal';
 import type { AchievementUnlock } from '../profile/achievements';
+import type { EconomyPort } from './economy-port';
 import type { SaveRepository, SaveResult } from '../storage/repository';
 
 export interface AfkSettlementDeps {
@@ -21,8 +21,8 @@ export interface AfkSettlementDeps {
   saveProfile: () => void;
   announceUnlocks: (profileId: string, unlocks: readonly AchievementUnlock[]) => void;
   refreshProfileButton: () => void;
-  /** The award guard of #1346: runs the settlement so that a live profile keeps its server gold, XP and items. Absent: runs it plain. */
-  keepServerEconomy?: <T>(p: Profile, st: ProfileStats, run: () => T) => T;
+  /** The award guard (#1346): settles so that a live profile keeps its server gold, XP and items. */
+  economy: Pick<EconomyPort, 'settle'>;
 }
 
 /** Owns the AFK write/retry and the match claim shared with the other result paths. */
@@ -114,7 +114,7 @@ export function createAfkSettlement(deps: AfkSettlementDeps) {
     if (hasAfkReceipt(st, outcome.id) || !claim()) return false;
     const end = { ...outcome.evidence, smashes: match.stats.smashes }, kind = outcome.kind === 'departure' ? 'departure' : 'afk';
     const settle = () => settleEarlyEnd(st, { kind, name: p.name, side, winner: outcome.winner, end, rules: ruleInputs(S), stats: match.stats, playSeconds: match.playSeconds, receiptId: outcome.id }, { weekendFactor: S.weekendFactor, hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
-    const { view, unlocks } = deps.keepServerEconomy ? deps.keepServerEconomy(p, st, settle) : settle();
+    const { view, unlocks } = deps.economy.settle(p, st, settle);
     const publish = (): void => {
       S.lastAwards = side === 0 ? [view, null] : [null, view];
       deps.announceUnlocks(p.id, unlocks);
