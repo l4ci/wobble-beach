@@ -9,19 +9,19 @@ import { setOffer, type SetOffer } from './cosmetic-sets';
 export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
 
 /** Alles, was der Shop anbietet: der Katalog ohne die freien Items, nach Slot in `ITEM_SLOT_ORDER` gruppiert (Katalogreihenfolge innerhalb des Slots). */
-export function shopItems(seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): CosmeticItem[] {
-  return [...ITEM_SLOT_ORDER.flatMap((slot) => catalog.filter((i) => i.slot === slot && !FREE_ITEMS.includes(i.id) && i.level === undefined && itemInSeason(i, seasons))), ...BALL_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && itemInSeason(i, seasons))];
+export function shopItems(seasons: readonly SeasonId[] = []): CosmeticItem[] {
+  return [...ITEM_SLOT_ORDER.flatMap((slot) => ITEMS.filter((i) => i.slot === slot && !FREE_ITEMS.includes(i.id) && i.level === undefined && itemInSeason(i, seasons))), ...BALL_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && itemInSeason(i, seasons))];
 }
 
-function itemOrThrow(id: string, catalog?: readonly Item[]): CosmeticItem {
-  const item = catalog?.find(item => item.id === id) ?? cosmeticById(id);
+function itemOrThrow(id: string): CosmeticItem {
+  const item = cosmeticById(id);
   if (!item) throw new Error(`Unbekanntes Item: ${id}`);
   return item;
 }
 
 /** Kaufstatus eines Items für dieses Profil; Besitz geht vor Gold. */
-export function buyStatus(p: Profile, st: ProfileStats, id: string, seasons: readonly SeasonId[] = [], catalog?: readonly Item[]): BuyStatus {
-  const item = itemOrThrow(id, catalog), { price } = item;
+export function buyStatus(p: Profile, st: ProfileStats, id: string, seasons: readonly SeasonId[] = []): BuyStatus {
+  const item = itemOrThrow(id), { price } = item;
   if (p.inventory.includes(id)) return { kind: 'owned' };
   if (!itemInSeason(item, seasons) && 'season' in item && item.season) return { kind: 'season', season: item.season };
   const level = 'level' in item ? item.level : undefined;
@@ -41,12 +41,12 @@ export function buy(p: Profile, st: ProfileStats, id: string, seasons: readonly 
 }
 
 /** Buy status of a set (#1282): `owned` when complete, `season` while a part is not on sale, else gold against the set price. */
-export function setBuyStatus(p: Profile, st: ProfileStats, set: CosmeticSet, seasons: readonly SeasonId[] = [], catalog?: readonly Item[]): BuyStatus {
-  const o = setOffer(p.inventory, set, seasons, catalog);
+export function setBuyStatus(p: Profile, st: ProfileStats, set: CosmeticSet, seasons: readonly SeasonId[] = []): BuyStatus {
+  const o = setOffer(p.inventory, set, seasons);
   if (o.complete) return { kind: 'owned' };
   if (!o.offered) {
     // Not on sale: a part out of its season, else a level reward (never sold).
-    const parts = set.items.map(id => itemOrThrow(id, catalog));
+    const parts = set.items.map(itemOrThrow);
     const season = parts.find(i => !itemInSeason(i, seasons) && 'season' in i && i.season);
     if (season && 'season' in season && season.season) return { kind: 'season', season: season.season };
     const level = parts.find((i): i is Item => 'level' in i && i.level !== undefined);
@@ -67,20 +67,21 @@ export function buySet(p: Profile, st: ProfileStats, setId: string, seasons: rea
 }
 
 /** The sets on sale now, in list order; complete sets stay as cards without a purchase. */
-export function setsShop(owned: readonly string[], seasons: readonly SeasonId[] = [], sets: readonly CosmeticSet[] = [], catalog?: readonly Item[]): SetOffer[] {
-  return sets.map(set => setOffer(owned, set, seasons, catalog)).filter(o => o.offered);
+export function setsShop(owned: readonly string[], seasons: readonly SeasonId[] = [], sets: readonly CosmeticSet[] = []): SetOffer[] {
+  return sets.map(set => setOffer(owned, set, seasons)).filter(o => o.offered);
 }
 
 const seasonal = (item: CosmeticItem): boolean => 'season' in item && item.season !== undefined;
+const afterRelease = (item: CosmeticItem, upTo: string): boolean => { const r = releaseOf(item); return r !== undefined && compareRelease(r, upTo) > 0; };
 
 /** Everything the shop sells today: paid colours, then `shopItems`. */
-function offer(seasons: readonly SeasonId[], catalog: readonly Item[]): CosmeticItem[] {
-  return [...COLOR_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && itemInSeason(i, seasons)), ...shopItems(seasons, catalog)];
+function offer(seasons: readonly SeasonId[]): CosmeticItem[] {
+  return [...COLOR_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && itemInSeason(i, seasons)), ...shopItems(seasons)];
 }
 
 /** Every item the shop sells in some season, in shop order: the sale catalogue the server prices purchases from (#1344). */
-export function saleCatalogue(catalog: readonly Item[] = ITEMS): CosmeticItem[] {
-  return offer(SEASON_IDS, catalog);
+export function saleCatalogue(): CosmeticItem[] {
+  return offer(SEASON_IDS);
 }
 
 /** What a catalogue version names: the sold items with their prices and seasons, the sets and the set discount. */
@@ -124,10 +125,11 @@ export interface FeaturedShop { newest: { release: string; items: CosmeticItem[]
 
 /**
  * Featured view (#1061). `newest`: the permanent items (variants included) of the highest release among the permanent items
- * on sale now. Seasonal items stay out of it: they have their own tab (`seasonalShop`, #1236).
+ * on sale now. Seasonal items stay out of it: they have their own tab (`seasonalShop`, #1236). `upTo` caps the releases
+ * considered (items, colours and balls alike), so the UI library's New samples do not move when a later release ships (#2001).
  */
-export function featuredShop(seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): FeaturedShop {
-  const permanent = offer(seasons, catalog).filter(i => !seasonal(i));
+export function featuredShop(seasons: readonly SeasonId[] = [], upTo?: string): FeaturedShop {
+  const permanent = offer(seasons).filter(i => !seasonal(i) && (upTo === undefined || !afterRelease(i, upTo)));
   const release = permanent.map(releaseOf).filter((v): v is string => v !== undefined).reduce<string | null>((a, b) => a === null || compareRelease(b, a) > 0 ? b : a, null);
   return { newest: release === null ? null : { release, items: permanent.filter(i => releaseOf(i) === release) } };
 }
@@ -148,16 +150,16 @@ export const shopTabSeason = (id: string): SeasonId | undefined => SEASON_IDS.fi
 export const isShopTab = (v: string | undefined): v is ShopTabId => SHOP_TAB_ORDER.some(tab => tab === v);
 
 /** Seasonal tab (#1236): the seasonal items on sale now, in shop order. */
-export function seasonalShop(seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): CosmeticItem[] {
-  return offer(seasons, catalog).filter(seasonal);
+export function seasonalShop(seasons: readonly SeasonId[] = []): CosmeticItem[] {
+  return offer(seasons).filter(seasonal);
 }
 
 /** New, one tab per active season (also when fully owned), then Sets while something remains to buy. */
-export function shopTabs(owned: readonly string[], seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS, sets: readonly CosmeticSet[] = []): ShopTabId[] {
+export function shopTabs(owned: readonly string[], seasons: readonly SeasonId[] = [], sets: readonly CosmeticSet[] = [], upTo?: string): ShopTabId[] {
   return [
-    ...(featuredShop(seasons, catalog).newest?.items.length ? [FEATURED_TAB] as const : []),
+    ...(featuredShop(seasons, upTo).newest?.items.length ? [FEATURED_TAB] as const : []),
     ...[...new Set(seasons)].map(seasonTab),
-    ...(setsShop(owned, seasons, sets, catalog).some(o => !o.complete) ? [SETS_TAB] as const : []),
+    ...(setsShop(owned, seasons, sets).some(o => !o.complete) ? [SETS_TAB] as const : []),
   ];
 }
 

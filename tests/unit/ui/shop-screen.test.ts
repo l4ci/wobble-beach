@@ -6,14 +6,13 @@ import { activeSeasons, type SeasonId } from '../../../src/data/seasons';
 import { COSMETIC_SETS, cosmeticSetById, type CosmeticSet } from '../../../src/data/cosmetic-sets';
 import { setOffer, setSections } from '../../../src/profile/cosmetic-sets';
 import { ITEMS } from '../../../src/data/items';
-import { compareRelease, releaseOf } from '../../../src/data/releases';
 
 vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await importOriginal<object>()), ballThumb: () => 'thumb' }));
 afterEach(() => vi.unstubAllGlobals());
 type Profile = NonNullable<ShopPorts['session']['profile']>;
 const december = activeSeasons(2026, 12, 1);
-/** The catalogue up to 0.17.0, like the library's New cases (#1729): a long newest release with colours, so the tests do not move with each release. */
-const sample = ITEMS.filter(i => { const r = releaseOf(i); return r === undefined || compareRelease(r, '0.17.0') <= 0; });
+/** The New tab capped at 0.17.0, like the library's New cases (#1729, #2001): a long newest release with colours, so the tests do not move with each release. */
+const NEW_UP_TO = '0.17.0';
 function mount(profile: Profile | null, gold = 1000, seasons: readonly SeasonId[] = [], showOwnedInShop = false) {
   const d = stubDom(), show = vi.fn(), to = vi.fn();
   const stats = { gold } as never;
@@ -21,7 +20,7 @@ function mount(profile: Profile | null, gold = 1000, seasons: readonly SeasonId[
   const buyItem = vi.fn((id: string) => { profile?.inventory.push(id); return true; });
   // Live like the game's session: the settings screen writes `showOwnedInShop` in place (#1967).
   const session = { profile, stats: { p1: stats }, showOwnedInShop };
-  const ctx: ShopPorts = { router: { show }, home: { to }, actions: { buyItem }, session, query: { itemSeasons: () => seasons }, catalog: sample };
+  const ctx: ShopPorts = { router: { show }, home: { to }, actions: { buyItem }, session, query: { itemSeasons: () => seasons }, newUpTo: NEW_UP_TO };
   return { d, show, to, buyItem, session, screen: mountShop(d.root, ctx) };
 }
 type M = ReturnType<typeof mount>;
@@ -36,7 +35,7 @@ const tiles = (m: M) => grid(m).match(/class="shopitem/g)?.length ?? 0;
 const chips = (m: M) => [...m.d.get('shop-cats').innerHTML.matchAll(/data-chip="([^"]+)"/g)].map(x => x[1]);
 const activeChip = (m: M) => m.d.get('shop-cats').innerHTML.match(/class="chip on"[^>]*data-chip="([^"]+)"/)?.[1];
 /** The New tab's items (#1684: the shop has no category tabs) and its parts while nothing is owned. */
-const newest = () => featuredShop([], sample).newest!.items;
+const newest = () => featuredShop([], NEW_UP_TO).newest!.items;
 const newParts = () => shopGroups(newest(), []);
 const ownedCard = (part: string) => `<div class="shopitem owned" data-part="${part}"`;
 const buttonTile = (part: string) => new RegExp(`<button[^>]*data-part="${part}"`);
