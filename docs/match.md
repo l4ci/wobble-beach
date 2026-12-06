@@ -1,9 +1,11 @@
-# Match und Regeln
+<a id="match-und-regeln"></a>
+# Matches and rules
 
-[Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
+[Documentation](README.md) · [Setup and commands](../README.md)
 
-## Satzanzeige
+<a id="satzanzeige"></a>
+## Set indicators
 
-Bei Matches über mehrere Sätze steht über den Punkten eine Raute für jeden möglichen Satz. Ein beendeter Satz füllt die nächste Raute in der Farbe des Gewinners. Die Zahl 1 oder 2 in der Raute gehört zur gleichen Zahl neben dem Spielernamen; dadurch bleibt die Zuordnung auch bei ähnlichen Farben eindeutig. Bei einem vorzeitigen Matchsieg bleiben ungespielte Rauten leer. Einzelne Sätze zeigen keine Rauten.
+Multi-set matches show one diamond per possible set above the scores. Each finished set fills the next diamond in its winner's color. Its 1 or 2 matches the number beside that player's name, distinguishing similar colors. Unplayed diamonds stay empty after an early win; single-set matches have none.
 
-Screenreader erhalten den aktuellen Punktestand, die Satzbilanz und die Ergebnisse aller beendeten Sätze mit vollständigen Namen. Neue Satzsiege werden einmal angekündigt. Online zählt dafür ausschließlich der bestätigte Verlauf. Ein Rematch beginnt mit leeren Rauten.
+Screen readers receive scores, set totals and all finished-set results with full names. Each new set win is announced once; online, only confirmed history counts. Rematches clear the diamonds.

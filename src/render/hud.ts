@@ -1,6 +1,7 @@
 import { setHistory } from '../sim/set-history';
 import { drawSetDiamonds, drawParticipantBadge, setDiamondLayout } from './set-diamonds';
 import { GROUND, TICK_HZ, W } from '../config/constants';
+import { formatSeconds } from '../config/display-format';
 import { catchUpFactor, rallyFactor } from '../sim/side';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
@@ -177,7 +178,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
 /** `m:ss` left of the running set; null once the time is over. */
 export function timeLeftText(limit: number, clock: number): string | null {
   const s = Math.ceil((limit - clock) / TICK_HZ);
-  return s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : null;
+  return s > 0 ? formatSeconds(s) : null;
 }
 /** The time stands in the middle, the handicap under the leader's name; a level score after the time says the next point wins. */
 function drawRuleLine(ctx: CanvasRenderingContext2D, rules: HudRules, match: MatchState, y: number, cols: readonly number[]): void {
@@ -185,7 +186,7 @@ function drawRuleLine(ctx: CanvasRenderingContext2D, rules: HudRules, match: Mat
   // Speed-up rally (#1697): how much faster than normal the ball flies in the running rally, from the second touch on; it joins the clock on the middle line.
   const boost = rules.speedUp && match.phase === 'play' ? Math.round((rallyFactor(match.stats.rally) - 1) * 100) : 0;
   const middle: string[] = [];
-  if (rules.timeLimit) middle.push(timeLeftText(rules.timeLimit, match.clock) ?? (match.score[0] === match.score[1] ? t('hud.time.nextPoint') : '0:00'));
+  if (rules.timeLimit) middle.push(timeLeftText(rules.timeLimit, match.clock) ?? (match.score[0] === match.score[1] ? t('hud.time.nextPoint') : formatSeconds(0)));
   if (boost) middle.push(t('hud.speedup', { n: boost }));
   if (middle.length) inkText(ctx, middle.join(' · '), 0, y, '#fff');
   if (!rules.catchUp) return;
