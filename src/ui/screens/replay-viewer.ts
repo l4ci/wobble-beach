@@ -3,7 +3,8 @@ import type { ReplayViewerUi } from '../contracts/replay';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
-import { achievementGlyph } from '../components/achievement-icons';
+import { icon } from '../components/icon';
+import { registry as achievementIcons } from '../../render/icons/achievement-registry';
 import { insertScreen, type ScreenHandle } from './types';
 import { CONTROL_BAR_HOST, controlBarHtml } from '../components/control-bar';
 import { REPLAY_VIEWER_DEF } from './defs';
@@ -21,7 +22,7 @@ const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden a
       <button id="replay-close" class="btn" data-i18n="screens.common.back"></button>`,
     footer: '<p id="replay-loading" role="status" hidden data-i18n="screens.replayViewer.loading"></p>',
   })}
-  <button id="replay-show" class="btn" hidden aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.showControls">${achievementGlyph('replays')}</button>
+  <button id="replay-show" class="btn" hidden aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.showControls">${icon('achievement:film', achievementIcons)}</button>
 </section>`;
 export function replayTime(tick: number): string {
   const seconds = Math.floor(tick / 60);

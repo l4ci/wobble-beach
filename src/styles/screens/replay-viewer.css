@@ -10,7 +10,7 @@
 /* Replay-only visibility controls leave the shared transport and zoom bar unchanged. */
 #m-replay-viewer .control-bar[hidden], #replay-show[hidden] { display:none }
 #m-replay-viewer .control-bar-heading output { margin-left:auto }
-#replay-hide, #replay-show { flex:none;width:44px;height:44px;min-height:44px;padding:0;touch-action:manipulation }
+#replay-hide, #replay-show { flex:none;width:var(--ctl-h);height:var(--ctl-h);min-height:var(--ctl-h);padding:0;touch-action:manipulation }
 #replay-hide { font-size:1.5rem;line-height:1 }
 #replay-show { position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));pointer-events:auto }
 #replay-show svg { width:24px;height:24px }
