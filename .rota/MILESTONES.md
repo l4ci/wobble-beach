@@ -1,6 +1,6 @@
 # Milestones
 
-Wobble Beach soll vom lokalen Browser-Volleyball zum Spiel gegen Menschen im Netz werden. Der Modular-Refactor hat die Sim dafür deterministisch und browserfrei gemacht; der Server aus #10 trägt Identität, Sync und künftig Signaling. Erst das Online-Duell selbst (LAN direkt Peer-zu-Peer, WAN wo STUN reicht), dann eine Rangliste, die Ergebnisse per Replay statt per Vertrauen verifiziert.
+Wobble Beach grows from local browser volleyball into a game against people online. The modular refactor made the sim deterministic and browser-free; the server from #10 carries identity, sync and, later, signaling. First the online duel (LAN peer-to-peer, WAN where STUN suffices), then a leaderboard that verifies results by replay instead of trust.
 
 ## Active milestones
 

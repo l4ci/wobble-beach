@@ -2,8 +2,8 @@ import type { deData } from '../de/data';
 import type { Msg } from '../../types';
 import { enCountries } from './countries';
 
-// Englisch ist eigenständig geschrieben, nicht Wort für Wort übersetzt. Listen haben dieselbe Länge wie die deutschen
-// (die Sim wählt `floor(rand * length)`), Quips dieselbe Bedeutung je Auslöser.
+// English is written on its own, not translated word for word. Lists have the same length as the German ones
+// (the sim picks `floor(rand * length)`), quips the same meaning per trigger.
 export const enData = {
   ...enCountries,
   'quip.player': ['BOOM!', 'WHAM!', 'NICE!', 'THUMP!', 'SMACK!', 'TOO EASY!', 'STRONG!', 'BANG!', 'YES!', 'ROLLING!', 'HIT!', 'THAT\'S HOW!'],

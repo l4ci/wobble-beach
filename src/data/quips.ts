@@ -1,6 +1,6 @@
 import { tList } from '../i18n';
 
-/** Sprüche je Auslöser in der aktiven Sprache. Getter, damit ein Sprachwechsel sofort greift (nie in Konstanten zwischenspeichern). */
+/** Quips per trigger in the active language. A getter so a language change takes effect at once (never cache in constants). */
 export const QUIPS = {
   get player(): readonly string[] { return tList('quip.player'); },
   get playerGift(): readonly string[] { return tList('quip.playerGift'); },

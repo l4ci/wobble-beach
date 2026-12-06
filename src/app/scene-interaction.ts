@@ -12,7 +12,7 @@ import type { Rng } from '../sim/rng';
 import { naturalAnchor } from '../render/view';
 import { isIdentity, setCameraTarget, retargetWardrobe, wardrobeTarget, homeTarget, HOME_BLOB_X, HOME_TWEEN_MS, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type HomeViewport, type WardrobeFocus, type WardrobeViewport } from '../game/camera';
 
-/** Was Klicks in die Szene brauchen. Alles Lesende ist ein Live-Objekt oder Thunk; die Sim bleibt unberührt. */
+/** What clicks into the scene need. Every read is a live object or thunk; the sim stays untouched. */
 export interface SceneInteractionDeps {
   view: { ox: number; oy: number; s: number; y0: number; x0?: number; x1?: number; y1?: number };
   fx: FxFlags;
@@ -32,31 +32,31 @@ export interface SceneInteractionDeps {
   menuBallAt?(): { ball: { x: number; y: number }; transform?: { s: number; ox: number; oy: number } } | undefined;
   /** Rerolls the flagged Random picks among `kinds`; true when a pick changed. */
   rerollPicks?(kinds: readonly ('ball' | 'color')[]): boolean;
-  /** Geheimnis-Zähler des Profils (Erfolge). */
+  /** The profile's secret counter (achievements). */
   secret(key: string): void;
 }
 
 export interface SceneInteraction {
-  /** Klick-Ziele in der Szene (Weltkoordinaten): zählt Geheimnisse, solange das Menü zu ist. */
+  /** Click targets in the scene (world coordinates): counts secrets while the menu is closed. */
   sceneClick(canvasX: number, canvasY: number): void;
-  /** Klick-Effekte (Sand staubt, Wasser spritzt). */
+  /** Click effects (sand puffs, water splashes). */
   sceneFxAt(canvasX: number, canvasY: number, ground: boolean, pointerType?: string): void;
   /** Free main menu (#577): a click on the menu ball rerolls the Random ball, a click on blob 0 the Random colour. */
   menuSceneClick(canvasX: number, canvasY: number): void;
 }
 
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
-  /** Sonne der aktuellen Tageszeit als Klickziel (undefined bei Nacht). */
+  /** Sun of the current time of day as a click target (undefined at night). */
   const sunHit = () => sunPosition(daytimeLook(shownDaytime(d.session.daytime, visibleFeatures(d.session))), d.view.y0) ?? undefined;
   const world = (cx: number, cy: number) => [(cx - d.view.ox) / d.view.s, (cy - d.view.oy) / d.view.s] as const;
   return {
     sceneClick(canvasX, canvasY) {
       if (!d.session.profile || d.menuOpen()) return;
       const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
-      // legacy: der alte Test `sunHit() !== null` war immer wahr (undefined, nie null); Verhalten bleibt, daher kein Nacht-Check
+      // legacy: the old test `sunHit() !== null` was always true (undefined, never null); behaviour stays, hence no night check
       const hit = hitTestScene(wx, wy, { sunOn: d.fx.sun, sunPos: sun, postVisible: d.postVisible?.(), netTop: d.netTop?.(), viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, gimmicks: d.gimmicks });
       if (!hit) return;
-      d.secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
+      d.secret(hit.target === 'ball' ? 'deadball' : hit.target);   // the net post's knock sound comes from sceneFx
     },
     menuSceneClick(canvasX, canvasY) {
       const placement = d.menuBallAt?.(); if (!placement || !d.rerollPicks) return;
@@ -86,7 +86,7 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
 
 export interface WardrobeCameraDeps {
   camera: CameraState;
-  /** x von Blob 0 (Umkleide-Fokus). */
+  /** x of blob 0 (wardrobe focus). */
   blobX(): number;
   isPortrait(): boolean;
   isCompact(): boolean;
@@ -97,9 +97,9 @@ export interface WardrobeCameraDeps {
 }
 
 export interface WardrobeCamera {
-  /** Umkleide-Kamera ein/aus: vollständige Figur und Ball. Aus = zurück zum natürlichen Bild (Tween). */
+  /** Wardrobe camera on/off: full figure and ball. Off = back to the natural view (tween). */
   focus(on: boolean, focus?: WardrobeFocus): void;
-  /** Rotation bei offener Umkleide: Ziel aus der neuen Ausrichtung ableiten statt das alte zu behalten. */
+  /** Rotation with the wardrobe open: derive the target from the new orientation instead of keeping the old one. */
   reorient(): void;
 }
 

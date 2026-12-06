@@ -2,7 +2,7 @@ import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
 
-/** Fliege am Hals: zwei Flügel um einen Knoten, um 4 Einheiten zur Blickseite versetzt, x ±12, y −2…8. */
+/** Bow tie at the neck: two wings around a knot, offset 4 units toward the facing side, x ±12, y −2…8. */
 export const bowtie: SkinPart = {
   id: 'bowtie',
   anchor: 'neck', swatch: '#d9475f',

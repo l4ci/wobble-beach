@@ -1,45 +1,51 @@
-# Vorhersage bei hoher Latenz
+<a id="vorhersage-bei-hoher-latenz"></a>
+# Prediction at high latency
 
 [Online](online.md) · [Issue #1880](https://github.com/l4ci/wobble-beach/issues/1880)
 
-## Wiederholen
+<a id="wiederholen"></a>
+## Reproduce
 
 ```sh
 pnpm exec vitest run tests/unit/net/latency.test.ts --reporter=verbose --silent=false
 ```
 
-Jeder der fünf Läufe simuliert 60 Sekunden Netzwerkzeit mit zwei Produktions-Runnern bei 60 Hz. Der geordnete, zuverlässige Kanal aus `tests/unit/net/lossy-link.ts` liefert Nachrichten nach einer halben RTT aus; seine Uhr läuft in 1-ms-Schritten. Es gibt keinen Paketverlust und keine zusätzliche Zufallsschwankung. Beide Richtungen haben denselben Latenzverlauf. Der steigende Lauf beginnt bei 60 ms RTT, steigt zwischen Sekunde 20 und 40 linear auf 300 ms und bleibt dort bis zum Ende.
+Five runs use two production runners at 60 Hz for 60 network seconds. The ordered, reliable `tests/unit/net/lossy-link.ts` channel delivers after half an RTT, advances in 1-ms steps, and adds neither loss nor jitter. Both directions share a latency profile. Rising RTT starts at 60 ms, rises linearly during seconds 20-40 to 300 ms, then stays there.
 
-Der Eingabepuffer folgt unverändert `delayFor` für die anfängliche RTT: drei Ticks bei 60 ms, vier bei den übrigen konstanten Profilen. Der steigende Lauf behält seine drei Ticks. Fünf gleiche Handshake-Pings ergäben dieselbe Auswahl; der Handshake selbst ist nicht Teil der Messung. Die Vorhersagegrenze bleibt acht Ticks.
+Unchanged `delayFor` selects three buffer ticks for initial 60 ms RTT, four for other constant profiles; rising RTT retains three. Five identical handshake pings would select identically; handshake itself is unmeasured. Prediction remains capped at eight ticks.
 
-Die Figuren wechseln alle 45 Ticks die Richtung und springen alle 70 Ticks; die zweite Figur ist um 37 Ticks versetzt. Das ist dasselbe Steuerungsmuster wie in den Messungen zu #829 und #909. Normales Tempo, Online-Regeln, fünf Sätze und Sim-Seed 1 gelten für alle Läufe. Kein Lauf darf vorzeitig im Endzustand landen. Nach der Messung werden die letzten Eingaben bestätigt; beide Peers müssen am selben bestätigten Prüfpunkt dieselbe Prüfsumme haben. Der Nachlauf zählt nicht zu den Messwerten.
+Players reverse every 45 ticks and jump every 70; player two is offset 37 ticks, matching #829/#909 inputs. All runs use normal speed, online rules, five sets and sim seed 1; none may end early. After measurement, remaining input drains until both peers confirm matching checksums at one checkpoint. Drain time is excluded.
 
-## Messgrößen
+<a id="messgrößen"></a>
+## Metrics
 
-- **Korrekturen je Peer-Minute:** Mittelwert der beiden `netStats().corrections`-Zähler pro Minute Netzwerkzeit. Ein Runner-Aufruf zählt einmal, wenn sich zuvor vorhergesagte Eingaben ändern. Mehrere korrigierte Eingaben im selben Aufruf zählen gemeinsam; auch Änderungen ohne sichtbare Wirkung zählen.
-- **Größte Korrektur:** Vor jeder Paketzustellung wird die zuletzt tatsächlich dargestellte Vorschau gespeichert. Nach dem Runner-Aufruf wird ihr Zustand am **gleichen Tick** mit den inzwischen bekannten Eingaben neu berechnet: entweder aus dem gerade bestätigten Zustand oder durch Nachspielen mit eigenem RNG. Gemessen wird der größte euklidische Abstand eines Ball- oder Figurenmittelpunkts in Spielkoordinaten (800 Pixel Spielfeldbreite). Normale Bewegung zwischen zwei Frames zählt nicht. War zuletzt keine Vorhersage dargestellt, zählt auch keine Korrekturdistanz. Kontrollen mit ruhenden Eingaben bei 300 ms und vollständig gepufferten Eingaben bei 120 ms müssen trotz laufender Physik null Korrekturdistanz liefern.
-- **Stalls:** Summe beider Peers; eine Episode beginnt beim ersten erfolglosen Runner-Aufruf und endet beim nächsten erfolgreichen. Die längste Episode ist ihre Framezahl mal 1000/60 ms. Es gibt keine Pausen oder absichtlich angehaltenen Runner.
+- Corrections/peer-minute: mean of both `netStats().corrections` counters per network minute. A runner call counts once when predicted inputs change, including invisible changes and multiple corrected inputs.
+- Largest correction: save the last displayed preview before delivery; after running, recompute that **same tick** from the confirmed state or by replaying with independent RNG. Measure maximum Euclidean ball/player-centre displacement in game coordinates (800-pixel field width). Exclude ordinary frame movement and frames without displayed prediction. Idle-input controls at 300 ms and fully buffered changing-input controls at 120 ms must report zero despite ongoing physics.
+- Stalls: sum across peers. Episodes run from the first unsuccessful runner call to the next successful one; maximum duration is frame count times 1000/60 ms. No pauses or deliberately stopped runners.
 
-Die JSON-Zeilen mit Präfix `[#1880]` enthalten zusätzlich die einzelnen Peer-Zähler, RTT-Beobachtungen, Wartezeiten, die Vorhersagetiefe und den gemeinsamen Prüfpunkt.
+`[#1880]` JSON lines also contain per-peer counters, observed RTT, waits, prediction depth and common checkpoint.
 
-## Ergebnisse vom 3. Dezember 2026
+<a id="ergebnisse-vom-3-dezember-2026"></a>
+## Results: 3 December 2026
 
-| RTT-Profil | Puffer in Ticks | Korrekturen je Peer-Minute | Größte Korrektur | Stalls beider Peers | Längster Stall |
+| RTT profile | Buffer ticks | Corrections/peer-minute | Largest correction | Stalls, both peers | Longest stall |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 60 ms | 3 | 0 | 0 px | 0 | 0 ms |
 | 120 ms | 4 | 0 | 0 px | 0 | 0 ms |
-| 200 ms | 4 | 180 | 39,48 px | 0 | 0 ms |
-| 300 ms | 4 | 180 | 84,66 px | 0 | 0 ms |
-| 60 → 300 ms | 3 | 111 | 83,11 px | 0 | 0 ms |
+| 200 ms | 4 | 180 | 39.48 px | 0 | 0 ms |
+| 300 ms | 4 | 180 | 84.66 px | 0 | 0 ms |
+| 60 → 300 ms | 3 | 111 | 83.11 px | 0 | 0 ms |
 
-Dieselben Messdateien wurden zusätzlich in einem separaten Checkout der Basis `1c6e671ca` ausgeführt. Die JSON-Messwerte der Basis und des Messbranches sind identisch; Produktionscode wurde nicht geändert. Alle Läufe bestätigen mindestens 3600 Ticks mit gleichen Prüfsummen. Der steigende Lauf enthält anfangs korrekturfreie Zeit; seine Rate ist deshalb nicht direkt mit einer ganzen Minute bei 300 ms vergleichbar.
+Identical measurement files run separately against baseline `1c6e671ca` produced identical JSON; production code was unchanged. All runs confirm at least 3600 checksum-matching ticks. The rising run includes correction-free time, so its rate cannot directly compare with a full minute at 300 ms.
 
-## Entscheidung für #1880
+<a id="entscheidung-für-1880"></a>
+## Decision for #1880
 
-Empfehlung des Workers: den festen Bereich von 2–4 Ticks vorerst behalten. Oberhalb von 120 ms reicht der Puffer in diesen Läufen nicht mehr aus, um jede Vorhersage zu vermeiden; bei 200 und 300 ms treten deutliche Korrekturen auf. Die acht Ticks Vorhersage verhindern aber in allen gemessenen Profilen Wartephasen. Die Aussage „zu wenig Puffer“ bezeichnet hier Korrekturen, keine gemessenen Freezes.
+Worker recommendation: retain the fixed 2-4-tick buffer. Above 120 ms it cannot prevent all prediction; 200/300 ms produce substantial corrections. Eight prediction ticks prevent stalls in every measured profile. "Insufficient buffer" here means corrections, without measured freezes.
 
-Die Zahlen allein belegen keinen Vorteil eines größeren oder während des Matches veränderten Puffers: dessen zusätzliche Eingabeverzögerung und Nutzen wurden nicht verglichen. Damit ist die in #829 verlangte Grundlage für eine inkompatible Änderung noch nicht erreicht. Ein späterer Änderungsvorschlag braucht ein eigenes Issue mit diesen Ausgangswerten sowie einem Vergleich von Korrekturdistanz, Wartephasen und Eingabeverzögerung. Ein adaptiver Puffer müsste zusätzlich einen von beiden Peers vereinbarten Wirksamkeitstick und die Log-Verifikation berücksichtigen. Diese Messung ändert weder Puffer noch Wire-Format oder DataChannel.
+Larger/adaptive buffers' added input delay and benefits were not compared, leaving #829's evidence requirement for incompatible changes unmet. Any proposal needs a separate issue with these baselines and comparisons of correction distance, stalls and input delay. Adaptive buffering also needs a peer-agreed effective tick and log verification. These measurements change neither buffer, wire format nor DataChannel.
 
-## Grenzen
+<a id="grenzen"></a>
+## Limits
 
-Dies sind deterministische Modellmessungen, keine Browser- oder SCTP-Messungen. Sie isolieren Latenz und Eingabepuffer von lokalen Frame-Aussetzern, Paketverlust und Wiederholungsübertragungen. Sie messen keine Eingabe-bis-Bild-Latenz und bilden weder asymmetrische Wege noch mobile Burst-Schwankungen oder andere Spieltempi ab. Die größte Korrektur gilt für dieses Steuerungsmuster; sie ist keine allgemeine Obergrenze. Reale DataChannel-Messungen mit Paketverlust stehen auf [#909](https://github.com/l4ci/wobble-beach/issues/909).
+Deterministic model measurements isolate latency/buffering from local frame stalls, loss and retransmission; they measure neither browser/SCTP behavior nor input-to-display latency. Asymmetric paths, mobile burst jitter and other speeds are unrepresented. Maximum correction applies only to these inputs, with no general upper bound. Real DataChannel measurements with loss remain [#909](https://github.com/l4ci/wobble-beach/issues/909).

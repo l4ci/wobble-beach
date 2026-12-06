@@ -19,7 +19,7 @@ export interface ModeDefaultsEnv {
   refreshHelp(): void;
 }
 
-/** Nach einem Moduswechsel: Profile den Spielern zuordnen, Geräte konkretisieren und trennen, Hinweis erneuern. */
+/** After a mode change: assign profiles to players, make devices concrete and separate them, renew the hint. */
 export function applyModeDefaults(e: ModeDefaultsEnv): void {
   const S = e.session, devs = S.devs;
   const two = e.twoHumans();
@@ -53,7 +53,7 @@ function keyboardHelp(e: HelpEnv): string {
   return t(e.two ? 'menu.help.kb.two.custom' : 'menu.help.kb.solo.custom', keys);
 }
 
-/** Steuerungshinweise nach Modus und tatsächlich gewähltem Gerät (nach verweigerter Neigung steht dort wieder Touch). */
+/** Controls hints by mode and the device actually chosen (after denied tilt it shows touch again). */
 export function controlHelpText(e: HelpEnv): { kb: string; touch: string } {
   const bots2 = e.mode === 'bots';
   const kb = keyboardHelp(e);
@@ -65,7 +65,7 @@ export function controlHelpText(e: HelpEnv): { kb: string; touch: string } {
   return { kb, touch };
 }
 
-/** Schreibt die Hinweise in den DOM. */
+/** Writes the hints into the DOM. */
 export function renderControlHelp(e: HelpEnv): void {
   const { kb, touch } = controlHelpText(e);
   document.getElementById('helpkb')!.textContent = kb;

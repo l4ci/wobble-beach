@@ -1,10 +1,10 @@
 import type { FaceKind } from '../../game/faces';
 import type { EyeStyle, PartFrame } from './types';
 
-/** Der bestehende Adapter hält den Ausdruckstyp für die Augenrenderer bereit. */
+/** The existing adapter provides the expression type for the eye renderers. */
 export type { FaceKind };
 
-// Geometrie aus docs/design/2026-11-01-wobble-style-round2.html, Ursprung = Augenlinien-Anker (Mitte zwischen den Augen).
+// Geometry from docs/design/2026-11-01-wobble-style-round2.html, origin = eye-line anchor (midway between the eyes).
 const EYE_X = 8, GAZE = 1.5;
 /** Centre of the front eye before facing/rotation, including single and lowered eyes. */
 export function frontEyeCenter(eyes?: EyeStyle): { x: number; y: number } {
@@ -14,12 +14,12 @@ const ALMOND = '#241a14', MOUTH = '#5a2a0a', TEETH = '#fff8ee', TONGUE = '#ff8aa
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Mund-Anker (Teile-Koordinaten) liegt im Gesichtskontext bei y = MOUTH_ANCHOR_Y. */
+/** Mouth anchor (part coordinates) sits at y = MOUTH_ANCHOR_Y in the face context. */
 export const MOUTH_ANCHOR_Y = 12;
 
 /**
- * Obere Mundkante des Ausdrucks in Teile-Koordinaten (Ursprung Mund-Anker) bei Abstand x von der Mundmitte.
- * Hauer hängen genau an dieser Linie; die Formen müssen zu mouth() unten passen.
+ * Upper mouth edge of the expression in part coordinates (origin mouth anchor) at distance x from the mouth centre.
+ * Tusks hang exactly on this line; the shapes must match mouth() below.
  */
 export function mouthTopY(kind: FaceKind, x: number, fangs = false): number {
   const bow = (end: number, mid: number, hw: number) => { const t = (x + hw) / (2 * hw), u = t * (1 - t); return end + 2 * u * (mid - end); };
@@ -36,7 +36,7 @@ function line(ctx: Ctx, color: string, w: number): void {
   ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
 }
 
-/** Zeichnet ein Auge; s = −1 links, +1 rechts; (gx, gy) = Blickversatz der Mandel. */
+/** Draws one eye; s = −1 left, +1 right; (gx, gy) = gaze offset of the almond. */
 function eye(ctx: Ctx, kind: FaceKind, s: number, gx: number, gy: number, f: PartFrame): void {
   const { patch, line: ink } = f.palette;
   ctx.save(); ctx.translate(s * EYE_X, 0);
@@ -55,11 +55,11 @@ function eye(ctx: Ctx, kind: FaceKind, s: number, gx: number, gy: number, f: Par
       break;
     case 'smash':
       ctx.beginPath(); ctx.moveTo(-5 + gx, gy); ctx.lineTo(5 + gx, gy); ctx.lineTo(5 + gx, 3 + gy); ctx.quadraticCurveTo(gx, 6 + gy, -5 + gx, 3 + gy); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(s * 6, -5); ctx.lineTo(-s * 6, -2); line(ctx, ink, 2);   // Braue: außen hoch, innen tief
+      ctx.beginPath(); ctx.moveTo(s * 6, -5); ctx.lineTo(-s * 6, -2); line(ctx, ink, 2);   // brow: high outside, low inside
       break;
     case 'lost':
       ctx.beginPath(); ctx.moveTo(-4 + gx, 2 + gy); ctx.quadraticCurveTo(gx, -3 + gy, 4 + gx, 2 + gy); ctx.quadraticCurveTo(gx, 5 + gy, -4 + gx, 2 + gy); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(s * 6, -4); ctx.quadraticCurveTo(0, -10, -s * 6, -7); line(ctx, ink, 1.6);   // innen hoch
+      ctx.beginPath(); ctx.moveTo(s * 6, -4); ctx.quadraticCurveTo(0, -10, -s * 6, -7); line(ctx, ink, 1.6);   // high inside
       break;
     case 'cheer':
       ctx.beginPath(); ctx.moveTo(-5, 2); ctx.quadraticCurveTo(0, -5, 5, 2); line(ctx, ALMOND, 2.6);   // ^
@@ -69,10 +69,10 @@ function eye(ctx: Ctx, kind: FaceKind, s: number, gx: number, gy: number, f: Par
 }
 
 /**
- * Mund-Teile (Anker mouth) ersetzen den passenden Teil des Ausdrucks-Munds, damit nichts doppelt
- * oder übereinander liegt: Zunge ersetzt die Zunge von cheer, Hauer ersetzen die Zähne von smash,
- * Teile aus CLOSED_MOUTH (Lutscher u. a.) halten den Mund geschlossen. Ohne Teil bleibt jeder
- * Ausdruck unverändert.
+ * Mouth parts (anchor mouth) replace the matching piece of the expression mouth, so nothing is doubled
+ * or stacked: tongue replaces the cheer tongue, tusks replace the smash teeth,
+ * parts in CLOSED_MOUTH (lollipop etc.) keep the mouth closed. Without a part every
+ * expression stays unchanged.
  */
 const CLOSED_MOUTH: ReadonlySet<string> = new Set([
   'lollipop',
@@ -108,9 +108,9 @@ function mouth(ctx: Ctx, kind: FaceKind, ink: string, worn?: string): void {
 }
 
 /**
- * Gesicht im unverformten Kontext am Augenlinien-Anker. Die Augen schauen in Bildschirmrichtung
- * f.gaze; die Kopfneigung f.rot wird dafür herausgerechnet. idx wird nicht gebraucht, weil das Set
- * symmetrisch ist und der Anker die Blickseite schon enthält. mouthPart ist die Teil-ID im Slot mouth.
+ * Face in the undeformed context at the eye-line anchor. The eyes look in screen direction
+ * f.gaze; the head tilt f.rot is cancelled out for that. idx is not needed because the set
+ * is symmetric and the anchor already holds the facing side. mouthPart is the part id in slot mouth.
  */
 export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, eyes?: EyeStyle, mouthPart?: string): void {
   const a = f.gaze - f.rot, gx = Math.cos(a) * GAZE, gy = Math.sin(a) * GAZE;

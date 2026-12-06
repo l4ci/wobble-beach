@@ -3,16 +3,16 @@ import type { SkinPart } from '../types';
 const FILL = '#f7739f', EDGE = '#8f2f57', WHISKER = '#2e2428';
 
 /**
- * Hasennase zu Ostern: große rosa Herznase zwischen Augen und Mund, daneben je drei kräftige, gefächerte Schnurrhaare
- * unter den Augen, damit sie auch auf kleinen Kacheln lesbar ist.
- * Sitzt wie die Karottennase im Brillen-Rahmen und folgt der Blickrichtung (`facing`); die Augen bleiben frei.
+ * Easter bunny nose: large pink heart nose between eyes and mouth, with three bold, fanned whiskers on each side
+ * below the eyes so it stays readable on small tiles.
+ * Sits in the glasses frame like the carrot nose and follows the view direction (`facing`); the eyes stay clear.
  */
 export const bunnynose: SkinPart = {
   id: 'bunnynose', anchor: 'eye-line', swatch: FILL,
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // Schnurrhaare: dunkel und kräftig, von der Nase gefächert weit nach außen, unter den Augen
+    // whiskers: dark and bold, fanned far out from the nose, below the eyes
     ctx.strokeStyle = WHISKER; ctx.lineWidth = 1.4;
     ctx.beginPath();
     for (const s of [-1, 1]) {
@@ -21,13 +21,13 @@ export const bunnynose: SkinPart = {
       }
     }
     ctx.stroke();
-    // Nase: große, abgerundete, nach unten zeigende Herzform
+    // nose: large, rounded heart shape pointing down
     ctx.fillStyle = f.tint?.fill ?? FILL; ctx.strokeStyle = f.tint?.edge ?? EDGE; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(0.5, 3.4);
     ctx.bezierCurveTo(-1.5, 1.2, -5.2, 2, -4.6, 4.4); ctx.quadraticCurveTo(-3.6, 6.6, 0.5, 8.2);
     ctx.quadraticCurveTo(4.6, 6.6, 5.6, 4.4); ctx.bezierCurveTo(6.2, 2, 2.5, 1.2, 0.5, 3.4); ctx.closePath();
     ctx.fill(); ctx.stroke();
-    // Glanzpunkt
+    // highlight
     ctx.fillStyle = '#fde1ec'; ctx.beginPath(); ctx.arc(-1.6, 4, 1.1, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   },

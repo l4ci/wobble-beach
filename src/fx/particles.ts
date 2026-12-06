@@ -36,7 +36,7 @@ export function updateParticles(st: FxState): void {
   for (const p of st.particles) {
     p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.life--;
     const fl = p.floor ?? GROUND + 2;
-    if (p.size && p.y > fl) { p.y = fl; p.vy = 0; p.vx *= 0.6; if (p.drop) p.life = Math.min(p.life, 4); }   // Wassertropfen verschwinden beim Auftreffen
+    if (p.size && p.y > fl) { p.y = fl; p.vy = 0; p.vx *= 0.6; if (p.drop) p.life = Math.min(p.life, 4); }   // water drops vanish on impact
   }
   retain(st.particles, p => p.life > 0);
   for (const r of st.ripples) r.t++;

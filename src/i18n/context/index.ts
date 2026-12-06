@@ -1,4 +1,4 @@
-// Übersetzungskontext je Schlüssel (siehe util.ts). Nur für Übersetzungs-Werkzeuge und Tests; das Spiel importiert das nicht.
+// Translation context per key (see util.ts). Only for translation tools and tests; the game does not import it.
 import { ctxAccount } from './account';
 import { ctxCareer } from './career';
 import { ctxAdmin } from './admin';

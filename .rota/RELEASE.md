@@ -1,21 +1,21 @@
 # Release Checklist
 
-Jede `- [ ]`-Zeile ist ein Gate, das `/rota-release` vor dem Versionsschritt abfragt. `- [x]`-Zeilen werden übersprungen. `(manual)` am Ende heißt: auch unter `autonomy.level: auto` wird nachgefragt.
+`/rota-release` asks every `- [ ]` line as a gate before the version step and skips `- [x]` lines. A trailing `(manual)` means it asks even under `autonomy.level: auto`.
 
-Quelle der Version ist `VERSION` im Repo-Root (`release.versionFile`). `rota release bump` schreibt nur diese Datei; alles andere steht hier.
+The version source is `VERSION` in the repo root (`release.versionFile`). `rota release bump` writes only this file; everything else is listed here.
 
-## Bei jeder neuen Version aktualisieren
+## Update for every new version
 
-- [ ] `VERSION` trägt die neue Nummer (schreibt `rota release bump`; von Hand nur ohne rota)
-- [ ] `package.json`, `packages/shared/package.json`, `packages/server/package.json`: `version` gleich `VERSION` (manual)
-- [ ] `CHANGELOG.md` hat einen Abschnitt für die Version (schreibt `rota release changelog`)
-- [ ] `src/data/news.ts` trägt den News-Post der Version: `pnpm news:draft --write`, `<Zusammenfassung>`/`<summary>` in beiden Überschriften ersetzen, `de`-Block übersetzen, Extract als ein Satz zur Version; beim ersten Release nach dem News-Panel auch das `date` von `hello-world` setzen; `tests/visual/news.spec.ts` und die Home-Refs folgen (`docs/release.md`). Gehört in den Release-Commit vor dem Tag. Formatregel (beide Sprachen, `tests/unit/data/news-format.test.ts` prüft sie): Überschrift `Version X.Y.Z: <kurze Zusammenfassung>` ohne Datum (das Datum ist das Feld `date`); Extract ein Satz; Abschnitte `## Neu`/`## Verbessert`/`## Behoben` (EN `## New`/`## Improved`/`## Fixed`) in dieser Reihenfolge, leere weglassen; letzter Behoben-Punkt ist die generische Sicherheits-/Server-Zeile; `de` vor `en`, `body` als Zeilenliste (manual)
-- [ ] Merge-Gate der letzten PR war grün (`pnpm check && pnpm test:visual` liefen auf dem Release-Commit; nicht erneut laufen lassen)
-- [ ] Git-Tag `vX.Y.Z` auf dem Release-Commit (`rota release push` schiebt Tag und Branch)
-- [ ] GitHub-Release angelegt (`rota release publish`)
-- [ ] Deploy auf eve: `docker compose` in `/srv/wobble-beach` neu bauen, damit `wobble-beach.gg` die neue Version zeigt (manual)
-- [ ] Coturn-Relay geprüft, wenn der Deploy `deploy/docker-compose.yml` oder die TURN-Variablen in `deploy/.env` ändert: `--profile turn` starten und den Reichweitentest von einem Rechner außerhalb Eves ausführen (`docs/deploy.md`, TURN-Abschnitt, Schritte 3 und 5) (manual)
+- [ ] `VERSION` holds the new number (written by `rota release bump`; by hand only without rota)
+- [ ] `package.json`, `packages/shared/package.json`, `packages/server/package.json`: `version` equals `VERSION` (manual)
+- [ ] `CHANGELOG.md` has a section for the version (written by `rota release changelog`)
+- [ ] `src/data/news.ts` holds the version's news post: `pnpm news:draft --write`, replace `<Zusammenfassung>`/`<summary>` in both headings, translate the `de` block, one-sentence extract about the version; on the first release after the news panel also set the `date` of `hello-world`; `tests/visual/news.spec.ts` and the home refs follow (`docs/release.md`). Belongs in the release commit before the tag. Format: `docs/release.md` "News post format" (both languages, checked by `tests/unit/data/news-format.test.ts`) (manual)
+- [ ] The last PR's merge gate was green (`pnpm check && pnpm test:visual` ran on the release commit; do not rerun)
+- [ ] Git tag `vX.Y.Z` on the release commit (`rota release push` pushes tag and branch)
+- [ ] GitHub release created (`rota release publish`)
+- [ ] Deploy on eve: rebuild `docker compose` in `/srv/wobble-beach` so `wobble-beach.gg` shows the new version (manual)
+- [ ] Coturn relay checked if the deploy changes `deploy/docker-compose.yml` or the TURN variables in `deploy/.env`: start `--profile turn` and run the reachability test from a machine outside eve (`docs/deploy.md`, TURN section, steps 3 and 5) (manual)
 
 ## Milestone
 
-- [ ] Der vom Release-Schritt 3 gewählte Milestone ist wirklich fertig. M01 gilt erst als fertig, wenn alle drei Scheiben (Lockstep lokal, WebRTC/Signaling, Quick-Match/Export) gelandet sind; sonst `--milestone` nicht auf M01 zeigen lassen (manual)
+- [ ] The milestone chosen in release step 3 is really done. M01 counts as done only when all three slices (local lockstep, WebRTC/signaling, quick match/export) have landed; otherwise do not point `--milestone` at M01 (manual)

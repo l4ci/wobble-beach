@@ -14,7 +14,7 @@ import type { FaceKind } from '../game/faces';
 import type { Skin } from './skins/types';
 
 export interface BlobEnv {
-  /** Schattenvektor der Tageszeit; null = kein Schatten (Effekt aus oder Nacht). */
+  /** Shadow vector for the time of day; null = no shadow (effect off or night). */
   shadow: Shadow | null; frame: number; phase: Phase; ball: BallState; look: { x: number; y: number };
   /** False in Purist mode: ordinary flat colour paint, without material effects or gloss. */
   colorEffects?: boolean;
@@ -25,7 +25,7 @@ export interface BlobEnv {
 
 export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: number, env: BlobEnv): void {
   const { shadow, frame, phase, ball, look, palette, skin } = env, k = env.size ?? 1;
-  // Schatten
+  // Shadow
   if (shadow) { const span = shadowSpan(shadow); ctx.fillStyle = 'rgba(0,0,0,.18)';
   ctx.beginPath(); ctx.ellipse(b.x + span.off, GROUND + 4, 26 * k * span.scale * (1 - (GROUND - b.y) / 600), 5.5 * k, 0, 0, Math.PI * 2); ctx.fill(); }
 
@@ -46,8 +46,8 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   // Patterned skins (#1273); Purist mode paints the plain base like gold and snow
   const pattern = env.colorEffects !== false ? patternOf(palette) : undefined;
   ctx.fillStyle = metal ? goldBodyGradient(ctx, g.uy - 28) : pattern?.gradient ? patternGradient(ctx, g, pattern.gradient.fill) : palette.base; ctx.fill();
-  // Schattenbahn und Glanz, auf den Körper geclippt
-  // Ellipsen als Path2D, damit der aktuelle Pfad der Körper bleibt
+  // Shadow band and gloss, clipped to the body
+  // Ellipses as Path2D so the current path stays the body
   ctx.save(); ctx.clip();
   if (metal) {
     // Clipped inner rim follows the actual deformed silhouette. Reuse the body
@@ -64,13 +64,13 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   }
   if (env.colorEffects !== false && palette.material === 'snow') drawSnowTexture(ctx);
   ctx.restore();
-  // Transformation zurück, dann Kontur: der Pfad liegt schon in Canvas-Koordinaten, die Linie bleibt 2,6 px breit, egal wie stark gequetscht
+  // Reset the transform, then stroke: the path is already in canvas coordinates, so the line stays 2.6 px wide however hard it is squashed
   ctx.restore();
   ctx.save();
   ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
 
-  // Augen schauen zum Ball (im Menü zum Zeiger)
+  // Eyes look at the ball (in the menu at the pointer)
   drawFace(ctx, frames['eye-line'], env.face, idx, skin.eyes, skin.parts.find(p => p.anchor === 'mouth')?.id);
   for (const anchor of PART_ORDER) for (const part of skin.parts) if (part.anchor === anchor) drawPartPass(ctx, part, frames[anchor], 'front', body);
   if (k !== 1) ctx.restore();

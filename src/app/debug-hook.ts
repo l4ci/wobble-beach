@@ -67,17 +67,17 @@ export interface DebugApi {
 
   setFaces(k: [FaceKind, FaceKind]): void;
   setSkins(r: [SkinRef, SkinRef]): void;
-  /** Spielt das laufende Turnier mit festen Ergebnissen und großen Zahlen bis `stage = 'done'` durch; der Overlay rendert beim nächsten Einblenden. */
+  /** Plays the running tournament through to `stage = 'done'` with fixed results and large numbers; the overlay renders when next shown. */
   finishTournament(): void;
-  /** Punktestand setzen, um ein Spielende ohne langes Match zu erreichen. */
+  /** Sets the score to reach game over without a long match. */
   setScore(s: [number, number]): void;
-  /** Punkt-Hinweis im HUD einblenden (z. B. „Ball auf der Seite von …“). */
+  /** Shows the point notice in the HUD (e.g. "Ball on the side of …"). */
   showReason(text: string): void;
-  /** Tageszeit festnageln (statt Zufall pro Satz) und sofort setzen; `null` hebt den Pin auf. */
+  /** Pins the time of day (instead of a random one per set) and applies it at once; `null` removes the pin. */
   pinDaytime(d: Daytime | null): void;
   /** Pin one season; null explicitly disables the calendar for stable previews. */
   pinSeason(id: SeasonId | null): void;
-  /** Gimmick erzwingen (Typ, optional feste x-Position), z. B. Fledermaus oder Igel bei Nacht. */
+  /** Forces a gimmick (type, optional fixed x position), e.g. bat or hedgehog at night. */
   spawnGimmick(type: GimmickType, x?: number): void;
   /** News posts for the home panel specs; attached by wiring once the main menu exists (`debug.attach`). */
   addNews?(entry: NewsEntry): void;

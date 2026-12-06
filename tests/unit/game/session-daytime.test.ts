@@ -15,28 +15,28 @@ function setup() {
 }
 const fixed = (v: number) => ({ next: () => v });
 
-describe('Tageszeit im Session-Zustand', () => {
-  it('startet als Mittag (Menü, Setup)', () => {
+describe('daytime in the session state', () => {
+  it('starts as noon (menu, setup)', () => {
     expect(setup().app.session.daytime).toBe('noon');
   });
-  it('newGame würfelt über den injizierten Rng', () => {
+  it('newGame rolls via the injected Rng', () => {
     const { app, deps } = setup();
     newGame(app, { ...deps, rng: fixed(0.99) });
     expect(app.session.daytime).toBe('deepnight');
     newGame(app, { ...deps, rng: fixed(0.01) });
     expect(app.session.daytime).toBe('dawn');
   });
-  it('onMatchRestarted (Bot vs. Bot) würfelt neu', () => {
+  it('onMatchRestarted (bot vs bot) rolls again', () => {
     const { app, deps } = setup();
     onMatchRestarted(app, { ...deps, rng: fixed(0.8) });
     expect(app.session.daytime).toBe('night');
   });
-  it('pickSetDaytime (Satzwechsel) würfelt neu', () => {
+  it('pickSetDaytime (set change) rolls again', () => {
     const { app } = setup();
     pickSetDaytime(app, fixed(0.8));
     expect(app.session.daytime).toBe('night');
   });
-  it('ein Pin (Test-Hook) hat Vorrang vor dem Rng', () => {
+  it('a pin (test hook) takes precedence over the Rng', () => {
     const { app, deps } = setup();
     app.session.daytimePin = 'noon';
     newGame(app, { ...deps, rng: fixed(0.99) });
@@ -61,7 +61,7 @@ describe('Tageszeit im Session-Zustand', () => {
       expect(purist.deps.rng.state()).toBe(regular.deps.rng.state());
     }
   });
-  it('Menü und Spielplan zeigen immer Mittag', () => {
+  it('menu and bracket always show noon', () => {
     const { app, deps } = setup();
     for (const leave of [toMainMenu, showTournament]) {
       app.session.daytime = 'night';

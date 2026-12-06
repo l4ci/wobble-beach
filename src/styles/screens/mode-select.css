@@ -1,11 +1,11 @@
   .screentitle{position:absolute;left:5vw;top:9vh;transform:rotate(-4deg);font-size:clamp(30px,6vw,68px);pointer-events:none}
   .mode-heading{position:absolute;left:5vw;right:5vw;top:max(9vh,116px);transform:rotate(-4deg);transform-origin:top left;pointer-events:none}
   .mode-heading .screentitle{position:static;transform:none}
-  /* Play screen (#1115, #1426, #1439): the event banner on top, then the groups Online, Allein and Zu zweit an einem Gerät, one column at most 640 px wide.
+  /* Play screen (#1115, #1426, #1439): the event banner on top, then the groups Online, Solo and Two on one device, one column at most 640 px wide.
      Nothing scrolls at 390x844, 375x667 or 844x390; below 667 px height .cards may scroll (maintainer, #1439 Q3). */
   #m-sub > .cards{position:relative;inset:auto;display:flex;flex-direction:column;align-items:center;gap:var(--space-5);min-height:0;box-sizing:border-box;padding:var(--space-4) var(--space-3) 0;overflow:auto;overscroll-behavior:contain}   /* 16px of room above the banner: the badge overlaps its top edge */
   #m-sub > .cards > *{width:min(100%,640px);flex:none}
-  /* A group: its heading, then its tiles (Allein: vs Bot, Bot vs Bot and the career card, #1818) or the Online card. */
+  /* A group: its heading, then its tiles (Solo: vs Bot, Bot vs Bot and the career card, #1818) or the Online card. */
   .mode-group{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
   .mode-group-title{margin:0;color:#fff;font:400 18px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .tiles{display:flex;gap:var(--space-3)}
@@ -14,7 +14,7 @@
     border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .15s ease-out,box-shadow .15s ease-out}
   /* The repeated path to a match settles in 300 ms, without a stagger (#1898). */
   #m-sub:not([hidden]) :is(.modebtn,.mode-career){animation:cardIn .3s cubic-bezier(.3,1.5,.5,1) backwards}
-  #m-sub.fly-quick:not([hidden]) :is(.modebtn,.mode-career){animation-duration:.25s;animation-delay:0s}   /* Rückkehr: kürzer und ohne Versatz */
+  #m-sub.fly-quick:not([hidden]) :is(.modebtn,.mode-career){animation-duration:.25s;animation-delay:0s}   /* Return: shorter and without offset */
   @keyframes cardIn{from{transform:translateY(60px) rotate(2deg);opacity:0}}
   @media (hover:hover){:is(.modebtn,.mode-career):hover{transform:translateY(-3px);box-shadow:0 7px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
   .modebtn.locked{filter:grayscale(.8) opacity(.6)}
@@ -22,11 +22,11 @@
   :is(.modebtn,.mode-career):focus-visible{outline:3px solid #fff;outline-offset:3px}
   .modebtn .mode-art{font-size:36px;line-height:1;color:var(--ink);pointer-events:none}
   :is(.modebtn,.mode-career) .mode-name{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:16px;line-height:1;letter-spacing:.5px;text-align:center;pointer-events:none}
-  /* Three tiles share the Allein row (#1818): a name stays on one line (#1439), and `data-fit` shrinks a longer translation
+  /* Three tiles share the Solo row (#1818): a name stays on one line (#1439), and `data-fit` shrinks a longer translation
      ("Bot contra bot" at 390 px) until it fits the tile; below the fit floor it ends in an ellipsis. `flex:none`: a clipped name must not
      shrink with a full tile (the career card has three lines).  */
   :is(.modebtn,.mode-career) .mode-name{flex:none;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  /* Portrait: the three Allein tiles take a thinner side padding, so the longest names (Polish, Spanish) keep the text-fit floor at a 130 % root (#1818). */
+  /* Portrait: the three Solo tiles take a thinner side padding, so the longest names (Polish, Spanish) keep the text-fit floor at a 130 % root (#1818). */
   @media (max-width:639px){#mg-solo :is(.modebtn,.mode-career){padding-inline:4px}}
   /* 320px: "Tournament" needs the smaller name and a thinner tile padding to stay inside its tile. */
   @media (max-width:360px){:is(.modebtn,.mode-career){padding:var(--space-2) 4px}:is(.modebtn,.mode-career) .mode-name{font-size:12px;letter-spacing:0}}
@@ -49,7 +49,7 @@
   .online-card .oc-link{appearance:none;background:none;border:0;margin-left:auto;padding:0 var(--space-1);min-height:var(--ctl-h);border-radius:6px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   @media (hover:hover){.online-card .oc-link:hover{text-decoration-thickness:2px}}
   .online-card .oc-link:focus-visible,#menu.kb .online-card .oc-link:focus{outline:3px solid #fff;outline-offset:2px}
-  /* Portrait: one tile column is too narrow for "Freund einladen" on one 32 px line (#1114) in any language, so the friend
+  /* Portrait: one tile column is too narrow for "Invite a friend" on one 32 px line (#1114) in any language, so the friend
      button and the leaderboard link take a row under the tiles; beside a lone Quick-Match tile they take the two free columns. */
   @media (max-width:639px){
     .online-card .modebtn{padding-inline:4px}
@@ -138,12 +138,12 @@
     .event-foot{margin-top:var(--space-1);padding-top:var(--space-2);padding-bottom:var(--space-3)}
   }
   /* Short and wide enough for two groups side by side (#1663): the groups become a wrapping row at most 820 px wide. The banner and
-     the Online group take the full width, Allein and Zu zweit sit side by side. A narrow short window keeps the column and may scroll (#1439 Q3). */
+     the Online group take the full width, Solo and Two on one device sit side by side. A narrow short window keeps the column and may scroll (#1439 Q3). */
   @media (max-height:520px) and (min-width:640px){
     #m-sub > .cards{flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:var(--space-2);padding-inline:max(var(--space-3),calc((100% - 820px) / 2))}
     #m-sub > .cards > *{width:auto;flex:1 1 30%}
     #m-sub > .cards > :is(.weekly-event,#mg-online){flex-basis:100%}
-    /* Allein has three tiles, Zu zweit two (#1818): the groups share the row 3:2, so every tile has the same width (2:2 when Purist hides the career card). */
+    /* Solo has three tiles, Two on one device two (#1818): the groups share the row 3:2, so every tile has the same width (2:2 when Purist hides the career card). */
     #m-sub > .cards > #mg-solo{flex:3 1 0}
     #m-sub > .cards > #mg-local{flex:2 1 0}
     #m-sub > .cards > #mg-solo:has(#mode-career[hidden]){flex-grow:2}

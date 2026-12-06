@@ -57,7 +57,7 @@ export interface FrameDeps {
   /** Device-local cosmetic calendar, supplied only by the app boundary. */
   seasons?(): readonly SeasonId[];
   reducedMotion?(): boolean;
-  /** Sichtbarer Screen (oder undefined im Match). */
+  /** Visible screen (or undefined in a match). */
   visibleScreen(): ScreenId | null;
   /** Local onboarding draft, read only while its screen is visible. */
   onboardingColor?(): ColorName | null;
@@ -67,13 +67,15 @@ export interface FrameDeps {
   menuBallPlacement?(screen: ScreenId, blobX: number): MenuBallPlacement;
   input: Pick<InputApi, 'poll' | 'sample' | 'look'>;
   sinks: EffectSinks;
-  /** Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen. */
+  /** Per tick: update the tilt buttons and the hint variant. */
   syncTiltUi(): void;
-  /** Spielende- und Online-Overlays nachführen. */
+  /** Updates the game-over and online overlays. */
   renderGameOver(): void;
   /** Confirmed semantic result, refreshed even while simulation is held. */
   renderMatchStatus?(): void;
   renderReplayViewer?(): void;
+  /** Pad navigation of replay controls, without sampling live gameplay devices. */
+  pollReplayMenu?(): void;
   /** The zoom bar is on screen (menu open, bar not hidden); absent = never shown. */
   zoomBarShown?(): boolean;
   /** Drops an open zoom bar's preview as Cancel, without navigation. */
@@ -83,7 +85,7 @@ export interface FrameDeps {
   hudObstruction?(): Scene['hudObstruction'];
   /** Browser safe-area top inset; render receives a number, never reads the DOM. */
   hudSafeTop?(): number;
-  /** Desktop mit Maus: kompaktes HUD (#280). Fehlt der Hook, bleibt die volle Größe. */
+  /** Desktop with mouse: compact HUD (#280). Without the hook, the full size stays. */
   hudSize?(): HudSize;
   ctx: CanvasRenderingContext2D;
   now?: () => number;
@@ -121,6 +123,8 @@ export function createFrame(d: FrameDeps) {
   function stepGame(): void {
     if (S.replayPlayer) {
       const player = S.replayPlayer;
+      d.pollReplayMenu?.();
+      if (S.replayPlayer !== player) return; // Back may dispose the player during the menu action.
       updateParticles(fxState);
       player.advance(events => {
         // Explicit allowlist: playback never enters live match/result/progression callbacks.
@@ -237,7 +241,7 @@ export function createFrame(d: FrameDeps) {
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
         hud: shownHud(player.hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
-        // Aufzeichnungen tragen kein Level; das Land steht ab #1095 im Dokument, ältere zeigen die neutrale Flagge (#283).
+        // Recordings carry no level; the country is in the document since #1095, older ones show the neutral flag (#283).
         names: doc.names, levels: [null, null], countries: doc.countries ?? [null, null], showLevel: false, replay: true, streak: { cur: 0, best: 0 },
         decor: shownDecor(alpha),
       };
@@ -263,9 +267,9 @@ export function createFrame(d: FrameDeps) {
   return {
     buildScene,
     step(): void {
-      // Zoom gehört nur dem Hauptmenü samt Überlagerungen und der Umkleide; jede andere Ansicht und das Match sehen Zoom 1.
-      // Ungeskalierte Zeit: Turbo/eigene Geschwindigkeit ändern die Tween-Dauer nicht.
-      // (Beim Anzeigen einer Ansicht setzt `router.onShow` den Zoom schon vor dem nächsten Draw zurück; das hier fängt hide()/hideAll() ab.)
+      // Zoom belongs only to the main menu with its overlays and the wardrobe; every other view and the match see zoom 1.
+      // Unscaled time: turbo/custom speed do not change the tween duration.
+      // (When a view shows, `router.onShow` already resets the zoom before the next draw; this catches hide()/hideAll().)
       d.attract?.sync();
       const screen = d.visibleScreen();
       if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);

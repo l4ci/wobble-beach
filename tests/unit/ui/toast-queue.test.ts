@@ -4,10 +4,10 @@ import { createToastQueue, TOAST_DURATION_MS, takeNext, type ToastMsg } from '..
 const t = (title: string, show?: () => boolean): ToastMsg => ({ gain: 'achievement:star', title, sub: '', show });
 
 describe('takeNext', () => {
-  it('verwirft Einträge, die beim Anzeigen nicht mehr sichtbar sein sollen', () => {
+  it('drops entries that should no longer be visible when shown', () => {
     let on = true;
     const q: ToastMsg[] = [t('a', () => on), 'plain', t('b', () => on), t('c')];
-    on = false;   // Modus wird eingeschaltet, während die Toasts warten
+    on = false;   // the mode turns on while the toasts wait
     expect(takeNext(q)).toBe('plain');
     expect(takeNext(q)).toMatchObject({ title: 'c' });
     expect(takeNext(q)).toBeUndefined();

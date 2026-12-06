@@ -2,7 +2,7 @@ import type { SkinPart } from '../types';
 
 const STRAP = '#e8452c', LENS = '#ffb54a', GLINT = '#ffffff';
 
-/** Skibrille am Augenlinien-Anker; breite getönte Scheibe, Rahmen und Band in Variantenfarbe, Band läuft nach hinten über `facing`. */
+/** Ski goggles at the eye-line anchor; wide tinted lens, frame and strap in the variant colour, the strap runs to the back via `facing`. */
 export const skigoggles: SkinPart = {
   id: 'skigoggles',
   anchor: 'eye-line', swatch: STRAP,

@@ -16,6 +16,8 @@ export const trScreens = {
   "screens.fullscreen.failed": "Tam ekran değiştirilemedi. Ayarlar’dan tekrar dene.",
   "screens.replayViewer.failed": "Replay açılamadı.",
   "screens.replayViewer.title": "Replay",
+  'screens.replayViewer.showControls': 'Kontrolleri göster',
+  'screens.replayViewer.hideControls': 'Kontrolleri gizle',
   "screens.replayViewer.play": "Oynat",
   "screens.replayViewer.pause": "Duraklat",
   "screens.replayViewer.backward": "−5 sn",

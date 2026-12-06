@@ -18,7 +18,7 @@ export function languagePath(path: string, lang: Lang): string {
   return previous ? path.slice(0, -langPath(previous).length) + langPath(lang) : path;
 }
 
-/** Seitenkopf in der aktiven Sprache: `<html lang>`, Titel, Beschreibung, Open Graph und Twitter-Karte. */
+/** Page head in the active language: `<html lang>`, title, description, Open Graph and Twitter card. */
 export function applyDocumentLanguage(doc: Document = document): void {
   const lang = getLang(), meta = languageMetadata(lang);
   doc.documentElement.lang = lang;
@@ -38,8 +38,8 @@ export function applyDocumentLanguage(doc: Document = document): void {
 }
 
 /**
- * Bei jedem Sprachwechsel: Seitenkopf, alle `data-i18n`-Texte (auch versteckte Screens), dann die sichtbaren Screens
- * neu zeichnen (Texte, die `render()` aus Daten baut). Gibt die Abmeldung zurück.
+ * On every language change: redraw the page head, all `data-i18n` texts (hidden screens too), then the visible screens
+ * (texts that `render()` builds from data). Returns the unsubscribe.
  */
 export function installLanguageEffects(d: { rerenderVisible(): void; doc?: Document }): () => void {
   const doc = d.doc ?? document;
@@ -80,7 +80,7 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
   });
 }
 
-/** Sprache setzen (Browser-Erkennung beim Start, gespeicherte Wahl nach dem Laden, Umschalter). */
+/** Sets the language (browser detection at start, stored choice after loading, selector). */
 export async function applyLanguage(saved: Lang | null, browser: BrowserLanguages = navigator.languages?.length ? navigator.languages : navigator.language, urlLang: Lang | null = null): Promise<void> {
   const lang = resolveLang(saved, browser, urlLang);
   await loadLangWithFallback(lang);

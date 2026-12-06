@@ -11,7 +11,7 @@ import type { PlayerInput, ReactionIntents } from './types';
 
 export type { InputApi, InputHost, PlayerInput, MenuAction } from './types';
 
-// Registriert alle Listener in der Reihenfolge der Legacy-App (Tastatur vor Zeiger)
+// Registers all listeners in the legacy app's order (keyboard before pointer)
 export function attachInput(rawHost: InputHost): InputApi {
   const sticks = [document.getElementById('stick')!, document.getElementById('stick2')!] as [HTMLElement, HTMLElement];
   const knobs = sticks.map(el => el.querySelector('.knob') as HTMLElement) as [HTMLElement, HTMLElement];
@@ -51,14 +51,14 @@ export function attachInput(rawHost: InputHost): InputApi {
   return {
     sample() { refresh(); return sampleSources(sources); },
     look, reactions,
-    // Pro Frame/Tick aus der Game-Loop: Gamepads und Neigung abfragen (kein Timer)
+    // Per frame/tick from the game loop: poll gamepads and tilt (no timer)
     poll() { refresh(); pad.poll(); tilt.poll(); },
     tilt: {
       wanted: () => usesTilt(host.env, 0) || usesTilt(host.env, 1),
       permission: tilt.permission, request: tilt.request, recalibrate: tilt.recalibrate,
     },
-    // Alle Eingaben zurücksetzen (z. B. beim Öffnen des Menüs)
+    // Reset all inputs (e.g. when the menu opens)
     resetAll,
-    pad: { capture: pad.capture, state: pad.state },
+    pad: { pollMenu: () => { if (host.menuOpen()) pad.poll(); }, capture: pad.capture, state: pad.state },
   };
 }

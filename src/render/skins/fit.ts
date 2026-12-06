@@ -1,19 +1,19 @@
 import type { Anchor } from './types';
 
-/** Achsenparallele Box in Anker-Koordinaten (px bei scale 1, rot 0; Ursprung = Ankerpunkt). */
+/** Axis-aligned box in anchor coordinates (px at scale 1, rot 0; origin = anchor point). */
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
 /**
- * Slot-Rahmen je Anker: Raum, in dem ein Teil zeichnen darf (Anker-px bei scale 1, beide Blickrichtungen).
- * Zeilen sind die Hüllen der vorhandenen Teile plus 1–2 px Luft; eine Erweiterung ist eine Designentscheidung,
- * kein Weg, ein zu großes Teil durchzuwinken.
+ * Slot frame per anchor: the space a part may draw in (anchor px at scale 1, both facings).
+ * Rows are the envelopes of the existing parts plus 1–2 px margin; widening one is a design decision,
+ * not a way to wave an oversized part through.
  */
 export const SLOT_FRAMES: Record<Anchor, Box> = {
   hair: { x0: -34, y0: -12, x1: 34, y1: 38 },
   'head-top': { x0: -48, y0: -42, x1: 48, y1: 18 },
   'eye-line': { x0: -24, y0: -10, x1: 24, y1: 8 },
   mouth: { x0: -18, y0: -8, x1: 18, y1: 14 },
-  // Körpermitte bei y −42: der Rahmen reicht bis zum Fußpunkt (lokal y 42) plus Konturluft.
+  // Body centre at y −42: the frame reaches the foot point (local y 42) plus outline margin.
   body: { x0: -42, y0: -16, x1: 42, y1: 44 },
   neck: { x0: -30, y0: -6, x1: 30, y1: 14 },
 };
@@ -32,7 +32,7 @@ const PART_FRAMES: Readonly<Record<string, Box>> = {
 export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591' };
 export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
 
-/** Verständliche Meldungen, wenn `drawn` den Rahmen verlässt; leer = passt. `drawn === null`: Teil zeichnet nichts. */
+/** Readable messages when `drawn` leaves the frame; empty = fits. `drawn === null`: part draws nothing. */
 export function fitViolations(drawn: Box | null, frame: Box, tol = 1, part?: string): string[] {
   if (!drawn) return ['Teil zeichnet nichts (leere Fläche am Anker)'];
   const out: string[] = [];

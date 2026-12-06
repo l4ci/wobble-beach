@@ -2,7 +2,7 @@ import { readSafeAreaInsets } from '../dom';
 import type { TextKey } from '../../i18n';
 import { t } from '../../i18n';
 
-/** Hilfe-Tooltip: Hover zeigt, Klick/Tipp hält offen (Touch), Escape/Außenklick/zweiter Klick schließt. */
+/** Help tooltip: hover shows it, click/tap keeps it open (touch), Escape/outside click/second click closes it. */
 export interface TipState { open: boolean; sticky: boolean }
 export type TipEvent = 'hover-in' | 'hover-out' | 'click' | 'outside-click' | 'escape' | 'key-enter-space';
 
@@ -18,7 +18,7 @@ export function nextTipState(s: TipState, e: TipEvent): TipState {
 }
 
 let seq = 0;
-/** Schließt den gerade offenen Tooltip: pro Seite ist höchstens einer offen (bindTip schluckt den Klick, der sonst als Außenklick schlösse). */
+/** Closes the open tooltip: at most one is open per page (bindTip swallows the click that would otherwise close it as an outside click). */
 let closeActive: (() => boolean) | null = null;
 
 /** Back dismisses a help panel before leaving its screen or closing the surrounding dialog. */
@@ -27,8 +27,8 @@ export function dismissHelpTip(): boolean {
 }
 
 /**
- * Verdrahtet Auslöser und Panel zum Hilfe-Tooltip. `inside` sagt, ob ein Klickziel zum Tooltip gehört (sonst Außenklick). `attach` hängt das Panel vor dem Öffnen ein.
- * `floating`: das Panel liegt fest über der Seite (`placeFloating`); bei Scrollen oder neuem Fenstermaß wird es neu gesetzt und schließt, sobald `place` false meldet.
+ * Wires trigger and panel into a help tooltip. `inside` says whether a click target belongs to the tooltip (else outside click). `attach` mounts the panel before opening.
+ * `floating`: the panel is fixed over the page (`placeFloating`); on scroll or window resize it is placed again and closes once `place` reports false.
  */
 function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): void {
   let state: TipState = CLOSED;
@@ -42,9 +42,9 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
   const onMove = () => { if (!panel.isConnected) unbind(); else if (place?.() === false) send('outside-click'); };
   // Opened while a panel around it still lifts in (`panel-lift` scales it), the fixed panel was measured in the scaled frame: place it again once that ends.
   const onSettle = (ev: Event) => { if (ev.target instanceof Node && ev.target !== panel && ev.target.contains(panel)) onMove(); };
-  // Wurde das Panel durch ein Neuzeichnen entfernt, räumt der nächste Ereignisaufruf die Listener auf.
+  // If a redraw removed the panel, the next event call cleans up the listeners.
   const onDocClick = (ev: Event) => { if (!panel.isConnected) unbind(); else if (!inside(ev.target as Node)) send('outside-click'); };
-  // stopPropagation: sonst springt der globale Escape-Handler (input/keyboard.ts) eine Menü-Ebene zurück
+  // stopPropagation: otherwise the global Escape handler (input/keyboard.ts) goes one menu level back
   const onDocKey = (ev: KeyboardEvent) => {
     if (!panel.isConnected) { unbind(); return; }
     if (ev.key === 'Escape') { ev.stopPropagation(); send('escape'); trigger.focus(); }
@@ -78,7 +78,7 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
     trigger.addEventListener('mouseenter', () => send('hover-in'));
     trigger.addEventListener('mouseleave', () => send('hover-out'));
   }
-  // Enter/Leertaste lösen auf einem <button> nativ `click` aus: kein eigener keydown-Handler (sonst doppelt)
+  // Enter/Space fire a native `click` on a <button>: no own keydown handler (else it fires twice)
   trigger.addEventListener('click', ev => { ev.stopImmediatePropagation(); send('click'); });
 }
 
@@ -88,7 +88,7 @@ function makePanel(): HTMLDivElement {
   return panel;
 }
 
-/** Baut Symbol-Button und Panel in `host`. Das Panel richtet sich an `host.closest('.row')` aus (position:relative, siehe controls.css) und schwebt über der Karte (`placeFloating`). */
+/** Builds the icon button and panel in `host`. The panel aligns to `host.closest('.row')` (position:relative, see controls.css) and floats over the card (`placeFloating`). */
 export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: TextKey }): HTMLElement {
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'helpbtn'; btn.textContent = '?';
@@ -99,7 +99,7 @@ export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: Te
   return panel;
 }
 
-/** Nächster Vorfahr, der seinen Inhalt beschneidet oder scrollt (sonst null): dort endet der Platz, den das Panel bevorzugt. */
+/** Nearest ancestor that clips or scrolls its content (else null): the space the panel prefers ends there. */
 function clipAncestor(el: HTMLElement): HTMLElement | null {
   for (let n: HTMLElement | null = el; n;) {
     const pos: string = getComputedStyle(n).position;
@@ -112,20 +112,20 @@ function clipAncestor(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Abstand zwischen Zeile und Panel, wie `top:calc(100% + 6px)` in controls.css. */
+/** Gap between row and panel, as `top:calc(100% + 6px)` in controls.css. */
 const TIP_GAP = 6;
 
 /**
- * Setzt ein offenes Hilfe-Panel fest (position:fixed) an seine Zeile (`offsetParent`, die `.row`): so beschneidet die scrollende Karte es nicht
- * und es verlängert ihren Scrollbereich nicht (#1234). Breite und linke Kante bleiben die der CSS-Lage in der Zeile.
- * Meldet false, wenn die Zeile ganz aus der Karte gescrollt ist (dann schließt der Tooltip).
- * Es steht unter der Zeile, wenn es dort in Karte und Fenster passt, sonst über ihr, wenn es dort passt; passt es auf keiner Seite in die Karte,
- * gilt dasselbe für das Fenster allein, und passt es auch dort nirgends, nimmt es die Seite mit mehr Platz.
+ * Pins an open help panel (position:fixed) to its row (`offsetParent`, the `.row`): so the scrolling card does not clip it
+ * and it does not extend the card's scroll range (#1234). Width and left edge stay those of the CSS position in the row.
+ * Reports false when the row is scrolled fully out of the card (then the tooltip closes).
+ * It sits below the row if it fits there in card and window, else above it if it fits there; if it fits the card on neither side,
+ * the same applies to the window alone, and if it fits nowhere there either, it takes the side with more space.
  */
 function placeFloating(panel: HTMLElement): boolean {
   const s = panel.style;
   panel.classList.remove('up');
-  // Messen in der CSS-Lage, nach oben verankert: Überstand nach oben verlängert keinen Scrollbereich.
+  // Measure in the CSS position, anchored at the top: overflow upward extends no scroll range.
   s.position = s.left = s.width = ''; s.top = 'auto'; s.bottom = '0';
   const row = panel.offsetParent as HTMLElement | null;
   if (!row) { s.top = s.bottom = ''; return false; }
@@ -146,8 +146,8 @@ function placeFloating(panel: HTMLElement): boolean {
 }
 
 /**
- * Wie `mountHelpTip`, aber mit fertigem Text für `label` und Markup (bereits maskiert) als Panel-Inhalt, z. B. Symbolzeilen in der Quest-Hilfe.
- * Das Panel schwebt wie bei `mountHelpTip` über der Karte (`placeFloating`).
+ * Like `mountHelpTip`, but with ready text for `label` and markup (already escaped) as panel content, e.g. icon rows in the quest help.
+ * The panel floats over the card as with `mountHelpTip` (`placeFloating`).
  * `caption` puts a visible word before the "?" (a wider button); the accessible name then starts with it.
  */
 export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html: string; caption?: string }): void {
@@ -162,10 +162,10 @@ export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html:
 }
 
 /**
- * Dasselbe Tooltip für einen nicht wählbaren Chip: Klick, Tipp oder Enter öffnet das Panel statt zu wählen.
- * Vor den Wähl-Handlern des Chips registrieren: der Tooltip-Handler hält sie ab. Das Panel hängt beim ersten Öffnen hinter dem Chip
- * und sitzt direkt am Chip (über ihm, sonst darunter), mit Pfeil auf den Chip und innerhalb des Viewports.
- * Bis dahin liefert `aria-description` die Erklärung, damit Hilfstechnik sie ohne Öffnen kennt.
+ * The same tooltip for a chip that cannot be picked: click, tap or Enter opens the panel instead of picking.
+ * Register before the chip's pick handlers: the tooltip handler stops them. On first opening the panel is mounted after the chip
+ * and sits right at the chip (above it, else below), with an arrow at the chip and inside the viewport.
+ * Until then `aria-description` gives the explanation, so assistive technology knows it without opening.
  * A text getter plus refresh() keeps a language-dependent explanation current before and after the first opening.
  */
 export function mountChipTip(chip: HTMLElement, text: string | (() => string)): { refresh(): void } {
@@ -193,7 +193,7 @@ export function mountChipTip(chip: HTMLElement, text: string | (() => string)): 
     panel.style.bottom = `${host.clientHeight - chip.offsetTop + gap}px`;
     panel.classList.remove('below');
     let r = panel.getBoundingClientRect();
-    if (r.top < safe.top + margin) { // oben kein Platz: unter den Chip
+    if (r.top < safe.top + margin) { // no room above: below the chip
       panel.classList.add('below'); panel.style.bottom = 'auto'; panel.style.top = `${chip.offsetTop + chip.offsetHeight + gap}px`;
       r = panel.getBoundingClientRect();
     }

@@ -7,7 +7,7 @@ import { bodyEdgeAnchors } from './body-contour';
 
 export interface BlobGeom { sx: number; sy: number; shr: number; ux: number; uy: number; mx: number }
 
-/** Verformung des Blobs, identisch zur bisherigen Rechnung in blob.ts. */
+/** Blob deformation, identical to the earlier calculation in blob.ts. */
 export function blobGeometry(b: Pick<BlobCosmetic, 'wob' | 'wobT' | 'sway' | 'shrinkT'>, idx: number, frame: number): BlobGeom {
   const idle = Math.sin(b.wobT) * 0.035 + Math.sin(frame * 0.07 + idx) * 0.012;
   const wob = Math.max(-0.28, Math.min(0.3, b.wob + idle));
@@ -19,7 +19,7 @@ export function blobGeometry(b: Pick<BlobCosmetic, 'wob' | 'wobT' | 'sway' | 'sh
   return { sx, sy, shr, ux, uy, mx };
 }
 
-/** Bildschirm-Frames der Ankerpunkte für Skin-Teile; `idx` ist die Spielerseite (0 links, 1 rechts). */
+/** Screen frames of the anchor points for skin parts; `idx` is the player side (0 left, 1 right). */
 export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, palette: Palette, gaze: number, expression?: FaceKind): Record<Anchor, PartFrame> {
   const scale = Math.sqrt(g.sx * g.sy) * g.shr;
   const rot = Math.atan2(g.ux, -g.uy);
@@ -29,10 +29,10 @@ export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, p
   // Render-only body axes: hair, hats, neck, body and cheek spacing follow squash/stretch.
   const bodyScale = { x: g.sx * g.shr, y: g.sy * g.shr };
   return {
-    hair: { ...at(g.ux, g.uy - BLOB_R_UP), bodyScale: { ...bodyScale } },   // gleiche Lage wie head-top, eigener Frame
+    hair: { ...at(g.ux, g.uy - BLOB_R_UP), bodyScale: { ...bodyScale } },   // same position as head-top, own frame
     'head-top': { ...at(g.ux, g.uy - BLOB_R_UP), bodyScale: { ...bodyScale } },
     'eye-line': { ...at(g.ux + (idx === 0 ? 9 : -9), g.uy - 2), bodyScale: { ...bodyScale } },
-    mouth: at(g.ux + (idx === 0 ? 9 : -9), g.uy + 10),   // unter der Augenlinie, gleiche Blickseite
+    mouth: at(g.ux + (idx === 0 ? 9 : -9), g.uy + 10),   // below the eye line, same facing side
     neck: { ...at(g.mx, -52), bodyScale: { ...bodyScale } },
     body: { ...at(g.mx, -42), bodyScale: { ...bodyScale }, bodyEdgesAt: bodyEdgeAnchors(g, rot) },
   };

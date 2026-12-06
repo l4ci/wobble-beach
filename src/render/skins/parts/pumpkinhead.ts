@@ -5,28 +5,28 @@ const FILL = '#f28a1e', EDGE = '#9c4a0c', RIB = '#c9650f', STEM = '#6f8a2a', STE
 const GLOW = '#ffd23b', CARVE_EDGE = '#7a3606';
 
 /**
- * Kürbishut zu Halloween: ein runder, gerippter Kürbis sitzt wie eine Mütze auf dem Kopf, die Unterkante folgt an den
- * Seiten der Kopfform. Vorne (+x auf Seite 0, −x auf Seite 1 über `PartFrame.facing`) ein kleines geschnitztes
- * Kürbisgesicht, oben Stiel und Ranke. Das Gesicht des Wobbels bleibt frei.
+ * Halloween pumpkin hat: a round, ribbed pumpkin sits like a cap on the head; its lower edge follows the head shape at the
+ * sides. At the front (+x on side 0, −x on side 1 via `PartFrame.facing`) a small carved
+ * pumpkin face, stem and tendril on top. The wobble's face stays clear.
  */
 export const pumpkinhead: SkinPart = {
   id: 'pumpkinhead',
   anchor: 'head-top', swatch: FILL,
   draw(ctx, f) {
     beginHat(ctx, f, true, 1.6);
-    // Kürbis
+    // Pumpkin
     ctx.beginPath(); ctx.moveTo(-24, 9);
     ctx.bezierCurveTo(-31, -6, -21, -23, 0, -23); ctx.bezierCurveTo(21, -23, 31, -6, 24, 9);
     ctx.quadraticCurveTo(0, 4, -24, 9); ctx.closePath();
     fillStroke(ctx, FILL, EDGE);
-    // Rippen, zur Blickseite verdichtet
+    // Ribs, denser towards the facing side
     ctx.strokeStyle = RIB; ctx.lineWidth = 1.3;
     ctx.beginPath();
     for (const [top, bottom, bulge] of [[-14, -16, -5], [-3, -2, -2], [9, 12, 3], [17, 20, 3]] as const) {
       ctx.moveTo(top, -21); ctx.quadraticCurveTo(top + bulge, -8, bottom, 6);
     }
     ctx.stroke();
-    // Geschnitztes Gesicht vorne
+    // Carved face at the front
     ctx.lineWidth = 0.9;
     for (const x of [6, 15]) {
       ctx.beginPath(); ctx.moveTo(x - 3, -9); ctx.lineTo(x + 3, -9); ctx.lineTo(x, -14); ctx.closePath();
@@ -36,7 +36,7 @@ export const pumpkinhead: SkinPart = {
     for (const [x, y] of [[6, -3], [8, -5], [10.5, -3], [13, -5], [15, -3], [19, -4]] as const) ctx.lineTo(x, y);
     ctx.quadraticCurveTo(12, 3, 3, -4); ctx.closePath();
     fillStroke(ctx, GLOW, CARVE_EDGE);
-    // Stiel und Ranke
+    // Stem and tendril
     ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(-3, -21); ctx.quadraticCurveTo(-4, -27, -1, -31); ctx.lineTo(3, -30);
     ctx.quadraticCurveTo(1, -26, 3, -21); ctx.closePath();

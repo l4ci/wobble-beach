@@ -7,10 +7,10 @@ import { deviceOptions, profileDeviceOptions } from '../../../src/ui/components/
 import { tourDeviceChoices } from '../../../src/ui/tournament-devices';
 import type { SessionQuery, SessionView, UiContext } from '../../../src/ui/context';
 
-/** Echte Session statt Attrappe; nur die Ableitungen, die wiring.ts aus dem Host holt, sind von Hand. */
+/** Real session instead of a stand-in; only the derivations wiring.ts takes from the host are hand-made. */
 function fixture(touch = false, tilt = false) {
   const { session } = createAppState({ createFxState, rng: seededRng(1) });
-  // Invariante: Session ist dem UI-Typ zuweisbar (bricht der Typcheck, wenn Session und SessionView auseinanderlaufen)
+  // Invariant: Session is assignable to the UI type (the typecheck breaks if Session and SessionView drift apart)
   const view: SessionView = session;
   const query = { twoHumans: () => session.mode === '2p' || session.mode === 'tournament' } as SessionQuery;
   const ctx: Pick<UiContext, 'session' | 'query' | 'hasFine' | 'hasCoarse' | 'hasTilt' | 'deviceEnv'> = { session: view, query, hasFine: true, hasCoarse: touch, hasTilt: tilt,
@@ -18,8 +18,8 @@ function fixture(touch = false, tilt = false) {
   return { session, ctx };
 }
 
-describe('SessionView über die echte Session', () => {
-  it('Schreiben durch die Sicht ändert die Session (live, keine Kopie)', () => {
+describe('SessionView over the real session', () => {
+  it('writing through the view changes the session (live, no copy)', () => {
     const { session, ctx } = fixture();
     ctx.session.mode = '2p';
     ctx.session.devs[1] = 'wasd';
@@ -27,7 +27,7 @@ describe('SessionView über die echte Session', () => {
     expect(session.devs[1]).toBe('wasd');
   });
 
-  it('Zielpunkte werden aus turbo abgeleitet, nicht mitgeschrieben', () => {
+  it('target points are derived from turbo, not written along', () => {
     const { session, ctx } = fixture();
     ctx.session.turbo = true;
     expect(targetScore(session.turbo)).toBe(10);
@@ -37,7 +37,7 @@ describe('SessionView über die echte Session', () => {
     expect('targetScore' in session).toBe(false);
   });
 
-  it('deviceOptions: Screen-Funktion mit echtem Kontext statt 30-Felder-Attrappe', () => {
+  it('deviceOptions: screen function with a real context instead of a 30-field stand-in', () => {
     const { ctx } = fixture(true);
     const values = () => deviceOptions(ctx as UiContext, 0).map(o => o.value);
     expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'gamepad', 'touch']);
@@ -47,7 +47,7 @@ describe('SessionView über die echte Session', () => {
     expect(deviceOptions(ctx as UiContext, 0).find(o => o.value === 'arrows')?.disabled).toBe(true);
   });
 
-  it('deviceOptions: „Neigung“ nur mit Touch und Sensor, nicht im 2-Spieler-Setup (#132)', () => {
+  it('deviceOptions: „Neigung“ only with touch and sensor, not in the 2-player setup (#132)', () => {
     const noSensor = fixture(true, false).ctx;
     expect(deviceOptions(noSensor as UiContext, 0).map(o => o.value)).not.toContain('tilt');
     const { ctx } = fixture(true, true);
@@ -57,7 +57,7 @@ describe('SessionView über die echte Session', () => {
     expect(values()).not.toContain('tilt');
   });
 
-  it('Turnier bietet „Neigung“ an, lokaler Coop nicht (#132)', () => {
+  it('the tournament offers „Neigung“, local coop does not (#132)', () => {
     const { ctx } = fixture(true, true);
     ctx.session.mode = 'tournament';
     expect(deviceOptions(ctx as UiContext, 0).map(o => o.value)).toContain('tilt');
@@ -65,7 +65,7 @@ describe('SessionView über die echte Session', () => {
     expect(tourDeviceChoices({ hasFine: true, hasCoarse: true, hasTilt: false })).not.toContain('tilt');
   });
 
-  it('Handy (nur grober Zeiger, Sensor): Geräteauswahl sichtbar, mit Touch und Neigung, ohne Desktop-Geräte (#132)', () => {
+  it('phone (coarse pointer only, sensor): device choice visible, with touch and tilt, without desktop devices (#132)', () => {
     const phone = { hasFine: false, hasCoarse: true, hasTilt: true };
     expect(profileDeviceOptions(phone).map(o => o.value)).toEqual(['gamepad', 'touch', 'tilt']);
     expect(profileDeviceOptions({ hasFine: true, hasCoarse: false, hasTilt: false }).map(o => o.value)).toEqual(['mouse', 'wasd', 'arrows', 'gamepad']);

@@ -46,7 +46,7 @@ export function noiseBurst(ac: AudioContext, t0: number, dur: number, freq: numb
   const g = ac.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(f).connect(g).connect(audioOut(ac)); src.start(t0); src.stop(t0 + dur);
 }
-// kleiner Helfer: ein Ton mit Frequenzverlauf
+// Helper: one tone with a frequency sweep
 export function tone(ac: AudioContext, t0: number, type: OscillatorType, f0: number, f1: number, dur: number, vol: number, lp?: number): void {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
   o.frequency.setValueAtTime(f0, t0); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);

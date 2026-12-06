@@ -12,14 +12,14 @@
   /* Desktop (#741): a wider, centred line wraps the longer taglines less. Phones keep 28ch from transitions-mobile.css. */
   @media (min-width:701px){.menu-brand .menu-subtitle{max-width:42ch;text-align:center;min-height:0;margin-top:12px}}
   .logo .w{display:block}
-  /* Buchstabe = Tinten-Kontur mit Extrusion nach unten; ::after legt die Verlaufsfüllung darüber */
+  /* Letter = ink outline extruded downwards; ::after lays the gradient fill over it */
   .logo .L{position:relative;display:inline-block;color:var(--ink);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;transform:rotate(var(--r));
     filter:drop-shadow(0 .045em 0 var(--ink)) drop-shadow(0 .045em 0 var(--ink)) drop-shadow(0 .04em 0 var(--ink)) drop-shadow(0 .12em .1em rgba(0,0,0,.3));
     animation:logo-wob 3.6s ease-in-out var(--d) infinite}
   .logo .L::after{content:attr(data-t);position:absolute;left:0;top:0;-webkit-text-stroke:0;color:transparent;background:var(--fill);-webkit-background-clip:text;background-clip:text}
   .logo .w1{--fill:linear-gradient(#fff6a8 0 28%,var(--sun) 48%,#ff9a1a 100%)}
   .logo .w2{--fill:linear-gradient(#fff 0 55%,#d6ecff 100%)}
-  /* Ball als O: 150 % Buchstabengröße, ragt in W und B, über allen Buchstaben, hüpft, dreht sich langsam; Klick-Drall setzt JS auf .spin */
+  /* Ball as the O: 150 % of letter size, reaches into W and B, above all letters, bounces, spins slowly; JS sets the click spin on .spin */
   .logo-ball{position:relative;z-index:2;display:inline-block;width:1.23em;height:1.23em;vertical-align:-.32em;margin:0 -.155em;cursor:pointer;
     animation:logo-bob 2.8s ease-in-out infinite}
   .logo-ball .spin,.logo-ball svg{display:block;width:100%;height:100%;overflow:visible}
@@ -50,7 +50,7 @@
   #m-account-nudge{position:relative;width:100%;height:auto;min-height:54px;padding:12px 16px;border-radius:16px;background:#fff;color:var(--ink);font:600 17px/1.3 Fredoka,"Fredoka Fallback",sans-serif;text-align:left;box-shadow:0 4px 0 var(--ink);text-wrap:pretty}
   #m-account-nudge:focus-visible{outline:3px solid var(--o);outline-offset:5px}
 
-  /* Lobby home (#1126): thin top bar, the player's wobble on the canvas, quick-play row, bottom bar with a raised Spielen. */
+  /* Lobby home (#1126): thin top bar, the player's wobble on the canvas, quick-play row, bottom bar with a raised Play. */
   #m-step1{--nav-h:72px;--go-w:112px;--go-h:78px;--home-edge:max(12px,env(safe-area-inset-left));--home-top:max(12px,env(safe-area-inset-top))}
   .home-top{position:absolute;left:var(--home-edge);right:max(12px,env(safe-area-inset-right));top:var(--home-top);display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
   .home-top>*{pointer-events:auto}
@@ -89,7 +89,7 @@
   .event-chip-text b{font:700 15px/1.1 Fredoka,"Fredoka Fallback",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .event-chip-text small{font:600 12.5px/1.1 Fredoka,"Fredoka Fallback",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-  /* Bottom bar: entries left and right of a raised Spielen. A hidden entry leaves no gap: the rest moves up to Spielen, which stays centred. */
+  /* Bottom bar: entries left and right of a raised Play. A hidden entry leaves no gap: the rest moves up to Play, which stays centred. */
   .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));box-sizing:border-box;padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr var(--go-w) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));border-top:4px solid var(--ink)}
   .home-nav-side{display:flex;align-items:center;min-width:0}

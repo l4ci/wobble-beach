@@ -215,17 +215,17 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   replayPlayer: ReplayPlayer | null;
   /** Live court zoom while the zoom bar is open (#1559), not yet saved; null = the bar is closed. Presentation only. */
   viewZoomPreview: number | null;
-  // Die gespeicherten Felder kommen aus `Settings`; `muted` und `volume` leben im Audio-Modul, `tourFormat` auf `tour` (D28).
-  /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
+  // The stored fields come from `Settings`; `muted` and `volume` live in the audio module, `tourFormat` on `tour` (D28).
+  /** Player level per side, set at newGame from the side's profile; null = guest or bot. Not saved. */
   playerLevels: [number | null, number | null];
-  /** Ländercode je Seite, gleiche Erfassung wie `playerLevels`; null = Gast oder Bot. Nicht gespeichert. */
+  /** Country code per side, captured like `playerLevels`; null = guest or bot. Not saved. */
   playerCountries: [string | null, string | null];
   /** Match-local cosmetics; prepared at deliberate setup entry, adopted by the first successful start. */
   botIdentities: [BotIdentity | null, BotIdentity | null];
   botsPrepared: boolean;
   /** Attract match behind onboarding (#1240): a scenery bots match that writes nothing; `prevMode` is the saved mode it replaced. */
   attract: { prevMode: GameMode } | null;
-  /** Award des letzten Spiels je Seite für das Game-Over-Overlay; null = Seite ohne Profil/Award. Pro Spiel ein NEUES Tupel (Referenzvergleich). Nicht gespeichert. */
+  /** Award of the last game per side for the game-over overlay; null = side without profile/award. A NEW tuple per game (reference comparison). Not saved. */
   lastAwards: [GameAwardView | null, GameAwardView | null];
   resolvedColor: [ColorName | null, ColorName | null];
   /** The concrete personality pair of the running (or last) local match (#1724), set at its start; never `random`. */
@@ -241,15 +241,15 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   ballR: number;
   maxTouches: number;
   pausedFrom: Phase | null;
-  /** Tageszeit des laufenden Satzes; Mittag (Legacy-Optik) in Menü und Setup. Nicht gespeichert. */
+  /** Time of day of the running set; noon (legacy look) in menu and setup. Not saved. */
   daytime: Daytime;
-  /** Test-Hook (`__wbDebug.pinDaytime`): feste Tageszeit statt Zufall. Nicht gespeichert. */
+  /** Test hook (`__wbDebug.pinDaytime`): fixed time of day instead of random. Not saved. */
   daytimePin: Daytime | null;
   streaks: Record<number, Streak>;
   tour: Tournament;
   profile: Profile | null;
   profiles: Profile[];
-  /** Statistik je Profil-ID; bei boot() aus dem Repository gefüllt. */
+  /** Stats per profile id; filled from the repository at boot(). */
   stats: Record<string, ProfileStats>;
   match: MatchState;
   fxState: FxState;
@@ -258,12 +258,12 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   faces: [FaceState, FaceState];
   /** Skin per side, assigned at game start from the side's profile (game/skins). Mutated in place. */
   skins: [SkinRef, SkinRef];
-  /** Kamera (Ziel, Ist, Tween); der Loop schreibt sie fort, `app/` kopiert den Ist-Wert vor dem Zeichnen nach `view`. Nur das Menü nutzt sie. */
+  /** Camera (target, current, tween); the loop advances it, `app/` copies the current value to `view` before drawing. Only the menu uses it. */
   camera: CameraState;
   online: OnlineState;
 }
 
-export interface UiState { menuMode: 'start' | 'pause'; /** Neigungs-Berechtigung verweigert (iOS): jede Geräteübernahme und -anzeige löst 'tilt' zu 'touch' auf. Nicht gespeichert. */ tiltDenied: boolean }
+export interface UiState { menuMode: 'start' | 'pause'; /** Tilt permission denied (iOS): every device takeover and display resolves 'tilt' to 'touch'. Not saved. */ tiltDenied: boolean }
 
 export interface AppState { session: Session; ui: UiState }
 
@@ -274,12 +274,12 @@ export interface AppInit {
 
 export function createAppState({ rng, createFxState }: AppInit): AppState {
   const rand = () => rng.next();
-  const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
+  const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
     matchVariant: null,
     matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
-    playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
+    playerNames: [randomName(rand), randomName(rand)],   // random, nerdy player names instead of ''
     playerLevels: [null, null],
     playerCountries: [null, null],
     botIdentities: [null, null], botsPrepared: false, attract: null,
@@ -292,12 +292,12 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
     pausedFrom: null,
     daytime: 'noon',
     daytimePin: null,
-    streaks: {},   // Siegesserie je Level; bei boot() aus dem Repository gefüllt, damit der Render-Pfad synchron liest
+    streaks: {},   // win streak per level; filled from the repository at boot() so the render path reads synchronously
     tour: newTournament(tourFormat),
     profile: null,
     profiles: [],
     stats: {},
-    // Match-Zustand (Physik, Regeln, Bots) lebt in src/sim; Deko-Zustand (Partikel, Konfetti, ...) in src/fx
+    // match state (physics, rules, bots) lives in src/sim; decor state (particles, confetti, ...) in src/fx
     match: newMatchState([[COLORS.Orange[0], COLORS.Orange[1]], [COLORS.Blau[0], COLORS.Blau[1]]], ['Du', 'Bot']),
     fxState: createFxState(),
     hud: createHud(),

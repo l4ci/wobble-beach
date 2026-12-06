@@ -16,6 +16,8 @@ export const plScreens = {
   "screens.fullscreen.failed": "Nie udało się zmienić trybu pełnego ekranu. Spróbuj ponownie w Ustawieniach.",
   'screens.replayViewer.failed': "Nie udało się otworzyć tej powtórki.",
   'screens.replayViewer.title': "Powtórka",
+  'screens.replayViewer.showControls': 'Pokaż sterowanie',
+  'screens.replayViewer.hideControls': 'Ukryj sterowanie',
   'screens.replayViewer.play': "Odtwórz",
   'screens.replayViewer.pause': "Pauza",
   'screens.replayViewer.backward': "−5 s",

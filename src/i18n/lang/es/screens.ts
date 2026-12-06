@@ -16,6 +16,8 @@ export const esScreens = {
   "screens.fullscreen.failed": "No se pudo cambiar la pantalla completa. Inténtalo de nuevo en Ajustes.",
   'screens.replayViewer.failed': 'No se ha podido abrir esta repetición.',
   'screens.replayViewer.title': 'Repetición',
+  'screens.replayViewer.showControls': 'Mostrar controles',
+  'screens.replayViewer.hideControls': 'Ocultar controles',
   'screens.replayViewer.play': 'Reproducir',
   'screens.replayViewer.pause': 'Pausar',
   'screens.replayViewer.backward': '−5 s',

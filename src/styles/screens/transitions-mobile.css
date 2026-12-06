@@ -1,6 +1,6 @@
   .fly{animation:fly .5s cubic-bezier(.3,1.5,.5,1) both}
   .fly.d1{animation-delay:.08s}.fly.d2{animation-delay:.16s}.fly.d3{animation-delay:.24s}.fly.d4{animation-delay:.32s}
-  /* Rückkehr in ein Menü: kürzer und ohne Versatz (replay(el, true)) */
+  /* Return to a menu: shorter and without offset (replay(el, true)) */
   .fly-quick .fly{animation-duration:.25s;animation-delay:0s}
   @keyframes fly{from{opacity:0;transform:translateX(60px) rotate(-4deg) scale(.9)}to{opacity:1}}
   .logo.fly,.menu-brand.fly{animation-name:flyL}

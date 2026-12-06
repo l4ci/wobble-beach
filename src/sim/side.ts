@@ -2,7 +2,7 @@ import { CATCHUP_MAX, CATCHUP_STEP, RALLY_MAX, RALLY_STEP } from '../config/cons
 import type { Difficulty } from '../config/difficulty';
 import type { MatchConfig, Side } from './types';
 
-/** Gegenseite (Legacy: `1 - idx`), als Tupel-Index typisiert. */
+/** Opposite side (legacy: `1 - idx`), typed as a tuple index. */
 export function opp(s: Side): Side { return s === 0 ? 1 : 0; }
 
 /** Run speed factor of side `idx` under catch-up (#1696): 1 while it does not lead in the running set. */
@@ -15,7 +15,7 @@ export function rallyFactor(touches: number): number {
   return Math.min(RALLY_MAX, 1 + RALLY_STEP * Math.max(0, touches - 1));
 }
 
-/** Schwierigkeit des aktuellen Levels; ein ungültiges Level ist ein Konfigurationsfehler. */
+/** Difficulty of the current level; an invalid level is a configuration error. */
 export function difficultyOf(cfg: MatchConfig): Difficulty {
   const d = cfg.difficulty[cfg.level];
   if (!d) throw new Error(`Ungültiges Level ${cfg.level}`);

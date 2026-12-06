@@ -7,21 +7,21 @@ export interface BallStyle {
   draw(ctx: CanvasRenderingContext2D, R: number): void;
 }
 
-// ---------- Ballmuster, je Ball-ID genau ein Eintrag (der Typ verlangt jede BallId) ----------
+// ---------- Ball patterns, exactly one entry per ball id (the type requires every BallId) ----------
 export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
-  'ball:white': { draw: (ctx, R) => {            // weiß, 6 Gruppen à 3 parallele Streifen
+  'ball:white': { draw: (ctx, R) => {            // white, 6 groups of 3 parallel stripes
       ctx.fillStyle = '#f6f2e8'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = 'rgba(40,40,50,.6)'; ctx.lineWidth = 1.4;
-      // drei Sektoren à 120°, in jedem drei parallele, leicht gebogene Streifen – Gruppen kreuzen sich nicht
+      // three 120° sectors, each with three parallel, slightly curved stripes; groups never cross
       for (let k = 0; k < 3; k++) {
         ctx.save(); ctx.rotate(k * 2 * Math.PI / 3);
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * 1.3, -Math.PI / 3, Math.PI / 3); ctx.closePath(); ctx.clip();
         for (const off of [-R * 0.5, -R * 0.17, R * 0.17, R * 0.5]) { ctx.beginPath(); ctx.moveTo(0, off * 0.7); ctx.quadraticCurveTo(R * 0.7, off * 1.15, R * 1.3, off * 0.9); ctx.stroke(); }
         ctx.restore();
       }
-      for (let k = 0; k < 3; k++) { ctx.save(); ctx.rotate(k * 2 * Math.PI / 3 + Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 1.3, 0); ctx.stroke(); ctx.restore(); }   // Sektorgrenzen
+      for (let k = 0; k < 3; k++) { ctx.save(); ctx.rotate(k * 2 * Math.PI / 3 + Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 1.3, 0); ctx.stroke(); ctx.restore(); }   // Sector borders
     } },
-  'ball:swirl': { draw: (ctx, R) => {                          // 8 geschwungene Bahnen, blau/gelb
+  'ball:swirl': { draw: (ctx, R) => {                          // 8 curved bands, blue/yellow
       ctx.fillStyle = '#1b5fc9'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#ffd21f';
       for (let k = 0; k < 4; k++) {
@@ -37,7 +37,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
         ctx.restore();
       }
     } },
-  'ball:beach': { draw: (ctx, R) => {                 // gelb/weiß/blau in geschwungenen Keilen
+  'ball:beach': { draw: (ctx, R) => {                 // yellow/white/blue in curved wedges
       const cols = ['#ffd21f', '#f8f8f8', '#2f8cff', '#ffd21f', '#f8f8f8', '#2f8cff'];
       for (let k = 0; k < 6; k++) {
         ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.fillStyle = cols[k];
@@ -48,7 +48,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.2;
       for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(R * 0.5, R * 0.35, R * 1.2, 0); ctx.stroke(); ctx.restore(); }
     } },
-  'ball:panels': { draw: (ctx, R) => {                      // rot/grün/weiß Panels (Hallen-Look)
+  'ball:panels': { draw: (ctx, R) => {                      // red/green/white panels (indoor look)
       ctx.fillStyle = '#f4f4f4'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       const cols = ['#e63946', '#2ecc71'];
       for (let k = 0; k < 6; k++) {
@@ -60,7 +60,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1.2;
       for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(R * 0.15, -R * 0.08); ctx.quadraticCurveTo(R * 0.6, -R * 0.45, R * 1.1, -R * 0.2); ctx.moveTo(R * 0.15, R * 0.08); ctx.quadraticCurveTo(R * 0.6, R * 0.45, R * 1.1, R * 0.2); ctx.stroke(); ctx.restore(); }
     } },
-  'ball:leather': { draw: (ctx, R) => {                    // brauner Lederball mit dunklen Nähten
+  'ball:leather': { draw: (ctx, R) => {                    // brown leather ball with dark seams
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R);
       g.addColorStop(0, '#d9a76a'); g.addColorStop(1, '#9a6a3a'); ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = 'rgba(60,30,10,.7)'; ctx.lineWidth = 1.6;
@@ -73,14 +73,14 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       for (let k = 0; k < 4; k++) { ctx.save(); ctx.rotate(k * Math.PI / 4); ctx.beginPath(); ctx.moveTo(-R, 2.5); ctx.quadraticCurveTo(0, R * 0.25 + 2.5, R, 2.5); ctx.stroke(); ctx.restore(); }
       ctx.setLineDash([]);
     } },
-  'ball:sunset': { draw: (ctx, R) => {                   // weiß mit zwei farbigen Bändern
+  'ball:sunset': { draw: (ctx, R) => {                   // white with two coloured bands
       ctx.fillStyle = '#fafafa'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#ff8c42'; ctx.beginPath(); ctx.moveTo(-R, -R * 0.45); ctx.quadraticCurveTo(0, -R * 0.15, R, -R * 0.45); ctx.lineTo(R, -R * 0.15); ctx.quadraticCurveTo(0, R * 0.15, -R, -R * 0.15); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#9b5cff'; ctx.beginPath(); ctx.moveTo(-R, R * 0.2); ctx.quadraticCurveTo(0, R * 0.5, R, R * 0.2); ctx.lineTo(R, R * 0.5); ctx.quadraticCurveTo(0, R * 0.8, -R, R * 0.5); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 1.2;
       for (const y of [-0.45, -0.15, 0.2, 0.5]) { ctx.beginPath(); ctx.moveTo(-R, R * y); ctx.quadraticCurveTo(0, R * y + R * 0.3, R, R * y); ctx.stroke(); }
     } },
-  'ball:football': { draw: (ctx, R) => {                        // weiß mit schwarzen Fünfecken
+  'ball:football': { draw: (ctx, R) => {                        // white with black pentagons
       ctx.fillStyle = '#f7f7f7'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       const pent = (cx: number, cy: number, r: number, rot: number) => { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = rot + i * 2 * Math.PI / 5; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } ctx.closePath(); };
       ctx.fillStyle = '#1d1d22'; pent(0, 0, R * 0.3, -Math.PI / 2); ctx.fill();
@@ -88,7 +88,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.2;
       for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3); ctx.lineTo(Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55); ctx.stroke(); }
     } },
-  'ball:basketball': { draw: (ctx, R) => {                     // orange mit schwarzen Nähten
+  'ball:basketball': { draw: (ctx, R) => {                     // orange with black seams
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#ff9a3c'); g.addColorStop(1, '#d9601a');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 2;
@@ -96,27 +96,27 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.beginPath(); ctx.moveTo(-R * 0.75, -R); ctx.quadraticCurveTo(-R * 0.2, 0, -R * 0.75, R); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(R * 0.75, -R); ctx.quadraticCurveTo(R * 0.2, 0, R * 0.75, R); ctx.stroke();
     } },
-  'ball:tennis': { draw: (ctx, R) => {                     // gelbgrün mit weißer Naht
+  'ball:tennis': { draw: (ctx, R) => {                     // yellow-green with a white seam
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#e8ff5c'); g.addColorStop(1, '#a8c414');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = '#fafafa'; ctx.lineWidth = R * 0.14; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-R * 0.85, -R * 0.55); ctx.quadraticCurveTo(R * 0.1, -R * 0.1, -R * 0.1, R * 0.95); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(R * 0.85, R * 0.55); ctx.quadraticCurveTo(-R * 0.1, R * 0.1, R * 0.1, -R * 0.95); ctx.stroke();
     } },
-  'ball:watermelon': { draw: (ctx, R) => {                   // grün mit dunklen Streifen
+  'ball:watermelon': { draw: (ctx, R) => {                   // green with dark stripes
       ctx.fillStyle = '#5fcf5a'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = '#1f7a2e'; ctx.lineWidth = R * 0.16; ctx.lineCap = 'round';
       for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, -R * 1.1); ctx.quadraticCurveTo(R * 0.25, 0, 0, R * 1.1); ctx.stroke(); ctx.restore(); }
       ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.arc(0, 0, R * 0.09, 0, Math.PI * 2); ctx.fill();
     } },
-  'ball:rainbow': { draw: (ctx, R) => {                     // sechs bunte Segmente
+  'ball:rainbow': { draw: (ctx, R) => {                     // six coloured segments
       const cols = ['#e63946', '#ff8c42', '#ffd21f', '#2ecc71', '#2f8cff', '#9b5cff'];
       for (let k = 0; k < 6; k++) { ctx.fillStyle = cols[k]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * 1.3, k * Math.PI / 3, (k + 1) * Math.PI / 3); ctx.closePath(); ctx.fill(); }
       ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.2;
       for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 1.3, 0); ctx.stroke(); ctx.restore(); }
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, R * 0.18, 0, Math.PI * 2); ctx.fill();
     } },
-  'ball:earth': { draw: (ctx, R) => {                    // blau mit grünen Kontinenten
+  'ball:earth': { draw: (ctx, R) => {                    // blue with green continents
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#5fb8ff'); g.addColorStop(1, '#1d5fb4');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#3cb043';
@@ -124,23 +124,23 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       land(-R * 0.35, -R * 0.3, [[-0.25, -0.2], [0.1, -0.35], [0.3, -0.1], [0.15, 0.25], [-0.1, 0.4], [-0.3, 0.1]]);
       land(R * 0.4, R * 0.1, [[-0.2, -0.3], [0.15, -0.4], [0.3, 0.0], [0.1, 0.35], [-0.15, 0.2]]);
       land(-R * 0.1, R * 0.6, [[-0.2, -0.1], [0.2, -0.15], [0.25, 0.1], [-0.1, 0.2]]);
-      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(R * 0.1, -R * 0.75, R * 0.35, R * 0.1, 0.3, 0, Math.PI * 2); ctx.fill();   // Wolke
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(R * 0.1, -R * 0.75, R * 0.35, R * 0.1, 0.3, 0, Math.PI * 2); ctx.fill();   // cloud
     } },
-  'ball:smiley': { draw: (ctx, R) => {                         // gelb mit Gesicht
+  'ball:smiley': { draw: (ctx, R) => {                         // yellow with a face
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#fff07a'); g.addColorStop(1, '#f2b800');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.ellipse(-R * 0.3, -R * 0.2, R * 0.1, R * 0.16, 0, 0, Math.PI * 2); ctx.ellipse(R * 0.3, -R * 0.2, R * 0.1, R * 0.16, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = R * 0.1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, R * 0.1, R * 0.5, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
       ctx.fillStyle = 'rgba(255,120,120,.45)'; ctx.beginPath(); ctx.arc(-R * 0.55, R * 0.2, R * 0.14, 0, Math.PI * 2); ctx.arc(R * 0.55, R * 0.2, R * 0.14, 0, Math.PI * 2); ctx.fill();
     } },
-  'ball:donut': { draw: (ctx, R) => {                          // rosa Glasur mit Streuseln
+  'ball:donut': { draw: (ctx, R) => {                          // pink glaze with sprinkles
       ctx.fillStyle = '#e0a060'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#ff7fb0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.92, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffb3d0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ff7fb0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.72, 0, Math.PI * 2); ctx.fill();
       const sp = ['#ffd21f', '#2ecc71', '#2f8cff', '#fff', '#e63946'];
       for (let k = 0; k < 14; k++) { const a = k * 2.4, r = R * (0.35 + (k % 3) * 0.14); ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r); ctx.rotate(a); ctx.fillStyle = sp[k % 5]; ctx.fillRect(-R * 0.09, -R * 0.03, R * 0.18, R * 0.06); ctx.restore(); }
-      ctx.fillStyle = '#e0a060'; ctx.beginPath(); ctx.arc(0, 0, R * 0.22, 0, Math.PI * 2); ctx.fill();   // Loch (Teig)
+      ctx.fillStyle = '#e0a060'; ctx.beginPath(); ctx.arc(0, 0, R * 0.22, 0, Math.PI * 2); ctx.fill();   // hole (dough)
     } },
   'ball:logo': { draw: (ctx, R) => {                   // menu-logo panels: src/ui/components/logo.ts BALL_PANELS
       // The SVG's circle (50,50), radius 44 fills the existing render radius.
@@ -161,7 +161,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.beginPath(); ctx.moveTo(14, 30); ctx.quadraticCurveTo(50, 25, 86, 28); ctx.stroke();
       ctx.restore();
     } },
-  'ball:coconut': { draw: (ctx, R) => {                   // Kokosnuss: braune Faserschale mit drei Keimaugen
+  'ball:coconut': { draw: (ctx, R) => {                   // Coconut: brown fibre shell with three eyes
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#8a5a34'); g.addColorStop(1, '#4a2c16');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = 'rgba(30,15,5,.55)'; ctx.lineWidth = 1;
@@ -173,7 +173,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.fillStyle = 'rgba(255,220,170,.35)';
       for (const [x, y] of [[-0.14, -0.08], [0.14, -0.08], [0, 0.16]]) { ctx.beginPath(); ctx.arc(x * R * 1.2 - R * 0.03, y * R * 1.2 - R * 0.03, R * 0.04, 0, Math.PI * 2); ctx.fill(); }
     } },
-  'ball:pufferfish': { draw: (ctx, R) => {                   // Kugelfisch: gelber Bauch, grünlicher Rücken, Stacheln, Augen
+  'ball:pufferfish': { draw: (ctx, R) => {                   // Pufferfish: yellow belly, greenish back, spines, eyes
       ctx.fillStyle = '#f2d96b'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#7da34a'; ctx.beginPath(); ctx.moveTo(-R, -R); ctx.lineTo(R, -R); ctx.lineTo(R, -R * 0.05); ctx.quadraticCurveTo(0, R * 0.3, -R, -R * 0.05); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(40,60,20,.55)';
@@ -188,7 +188,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       }
       ctx.strokeStyle = '#8a4a2a'; ctx.lineWidth = R * 0.07; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, R * 0.32, R * 0.14, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
     } },
-  'ball:disco': { draw: (ctx, R) => {                   // Discokugel: Spiegelkacheln in Ringen, einzelne Kacheln blitzen
+  'ball:disco': { draw: (ctx, R) => {                   // Disco ball: mirror tiles in rings, single tiles flash
       ctx.fillStyle = '#5b6573'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       const tone = ['#c9d3e0', '#8fa2b8', '#e9f0f8', '#6f86a3', '#aebccd'];
       const rows = 8, tile = (2 * R * 1.3) / rows;
@@ -203,7 +203,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
         ctx.beginPath(); ctx.moveTo(cx, cy - s); ctx.lineTo(cx, cy + s); ctx.stroke();
       }
     } },
-  'ball:eight': { draw: (ctx, R) => {                   // Billardkugel 8: schwarz mit weißer Scheibe und Ziffer
+  'ball:eight': { draw: (ctx, R) => {                   // Billiard 8 ball: black with a white disc and the digit
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#3a3a42'); g.addColorStop(1, '#0c0c10');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#f6f6f2'; ctx.beginPath(); ctx.arc(0, 0, R * 0.5, 0, Math.PI * 2); ctx.fill();
@@ -212,7 +212,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.beginPath(); ctx.arc(0, R * 0.1, R * 0.14, 0, Math.PI * 2); ctx.stroke();
     } },
   'ball:present': { overlayExtent: 1.1,
-    draw: (ctx, R) => {            // runder Geschenkball: Papier mit Bändern über den Körper
+    draw: (ctx, R) => {            // round gift ball: paper with ribbons across the body
       const paper = ctx.createLinearGradient(-R, -R, R, R);
       paper.addColorStop(0, '#f25865'); paper.addColorStop(0.5, '#d83950'); paper.addColorStop(1, '#b72843');
       ctx.fillStyle = paper; ctx.fillRect(-R, -R, R * 2, R * 2);
@@ -222,7 +222,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.fillStyle = '#fff0a4'; ctx.fillRect(-R * 0.1, -R, R * 0.06, R * 2);
       ctx.fillRect(-R, -R * 0.1, R * 2, R * 0.06);
     },
-    overlay: (ctx, R) => {         // Schleife oben; Schlaufen ragen knapp über den Kreis
+    overlay: (ctx, R) => {         // Bow on top; its loops stick out just past the circle
       ctx.fillStyle = '#ffd366'; ctx.strokeStyle = '#9d591f'; ctx.lineWidth = R * 0.03; ctx.lineJoin = 'round';
       for (const side of [-1, 1]) {
         ctx.beginPath(); ctx.moveTo(0, -R * 0.8);
@@ -231,7 +231,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       }
       ctx.fillStyle = '#ffe58b'; ctx.beginPath(); ctx.ellipse(0, -R * 0.82, R * 0.13, R * 0.11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     } },
-  'ball:pizza': { draw: (ctx, R) => {                   // Pizza von oben: Rand, Soße, Käse, Salami, Basilikum, vier Schnitte
+  'ball:pizza': { draw: (ctx, R) => {                   // Pizza from above: crust, sauce, cheese, salami, basil, four cuts
       const disc = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x * R, y * R, r * R, 0, Math.PI * 2); ctx.fill(); };
       ctx.fillStyle = '#d88f3e'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#a8612a';
@@ -248,7 +248,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.strokeStyle = '#7d3b18'; ctx.lineWidth = R * 0.045;
       for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(-Math.cos(a) * R * 0.8, -Math.sin(a) * R * 0.8); ctx.lineTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8); ctx.stroke(); }
     } },
-  'ball:eyeball': { draw: (ctx, R) => {                   // Augapfel: weiß mit roten Äderchen, Iris leicht außermittig (rollt beim Drehen)
+  'ball:eyeball': { draw: (ctx, R) => {                   // Eyeball: white with red veins, iris slightly off-centre (rolls as it spins)
       const ix = R * 0.16, iy = -R * 0.04;
       ctx.fillStyle = '#f7f3ec'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = '#d2394f'; ctx.lineCap = 'round';
@@ -266,7 +266,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.fillStyle = '#111418'; ctx.beginPath(); ctx.arc(ix, iy, R * 0.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ix - R * 0.1, iy - R * 0.1, R * 0.08, 0, Math.PI * 2); ctx.fill();
     } },
-  'ball:moon': { draw: (ctx, R) => {                   // Vollmond: graue Oberfläche, dunkle Meere, Krater mit hellem und dunklem Rand
+  'ball:moon': { draw: (ctx, R) => {                   // Full moon: grey surface, dark maria, craters with a light and a dark rim
       ctx.fillStyle = '#d4d0c4'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#a7a396';
       for (const [x, y, rx, ry, a] of [[-0.3, -0.35, 0.42, 0.28, 0.4], [0.25, -0.1, 0.3, 0.22, -0.3], [-0.05, 0.3, 0.26, 0.18, 0.2], [0.5, 0.45, 0.22, 0.15, 0.9]]) {
@@ -280,7 +280,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
         ctx.strokeStyle = '#eeebe2'; ctx.beginPath(); ctx.arc(cx, cy, cr * 0.86, -Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
       }
     } },
-  'ball:easteregg': { draw: (ctx, R) => {                   // Osterei: pastellblaue Schale mit Zickzack-, Punkt- und Wellenband
+  'ball:easteregg': { draw: (ctx, R) => {                   // Easter egg: pastel blue shell with zigzag, dot and wave bands
       ctx.fillStyle = '#9fd8f2'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#f59cc2'; ctx.fillRect(-R, -R * 0.62, 2 * R, R * 0.34);
       ctx.fillStyle = '#ffe066'; ctx.fillRect(-R, -R * 0.14, 2 * R, R * 0.28);
@@ -299,7 +299,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.fillStyle = '#ffffff';
       for (const [x, y] of [[-0.4, 0.8], [0, 0.86], [0.38, 0.8], [0.68, 0.7], [-0.7, 0.68]]) { ctx.beginPath(); ctx.arc(x * R, y * R, R * 0.06, 0, Math.PI * 2); ctx.fill(); }
     } },
-  'ball:sun': { draw: (ctx, R) => {                   // Sonne: oranger Strahlenkranz um eine gelbe Scheibe mit lachendem Gesicht
+  'ball:sun': { draw: (ctx, R) => {                   // Sun: orange ray corona around a yellow disc with a laughing face
       ctx.fillStyle = '#ff9a1f'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#ffd23a';
       for (let k = 0; k < 12; k++) {
@@ -315,7 +315,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.strokeStyle = '#5a3210'; ctx.lineWidth = R * 0.07; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, R * 0.08, R * 0.26, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
     } },
-  'ball:pumpkin': { draw: (ctx, R) => {                   // Kürbislaterne: orange Rippen, Stiel oben, leuchtend ausgeschnittenes Gesicht
+  'ball:pumpkin': { draw: (ctx, R) => {                   // Jack-o'-lantern: orange ribs, stem on top, glowing carved face
       ctx.fillStyle = '#f07c1a'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#d9620f';
       for (const x of [-0.62, 0, 0.62]) { ctx.beginPath(); ctx.ellipse(x * R, 0, R * 0.2, R * 1.05, 0, 0, Math.PI * 2); ctx.fill(); }
@@ -333,7 +333,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       for (const x of [-0.22, 0.2]) { ctx.fillRect(x * R - R * 0.07, R * 0.3, R * 0.14, R * 0.14); }
       ctx.fillRect(-R * 0.06, R * 0.54, R * 0.13, R * 0.18);
     } },
-  'ball:icecrystal': { draw: (ctx, R) => {                   // Eiskristall: hellblaue Facetten im Sechseck, weiße Schneeflocke, Glanzpunkte
+  'ball:icecrystal': { draw: (ctx, R) => {                   // Ice crystal: light blue facets in a hexagon, white snowflake, highlights
       const tones = ['#4fa6de', '#a9dcf6', '#74bdea', '#d0eefb', '#5fb0e4', '#b8e3f8'];
       ctx.fillStyle = '#8ccdf0'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       for (let k = 0; k < 6; k++) {
@@ -358,7 +358,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
         ctx.beginPath(); ctx.moveTo((x - s) * R, y * R); ctx.lineTo(x * R, (y - s * 0.3) * R); ctx.lineTo((x + s) * R, y * R); ctx.lineTo(x * R, (y + s * 0.3) * R); ctx.closePath(); ctx.fill();
       }
     } },
-  'ball:snowball': { draw: (ctx, R) => {                   // Schneeball: gepresster Schnee aus weichen Klumpen mit bläulichem Schatten und Glitzer
+  'ball:snowball': { draw: (ctx, R) => {                   // Snowball: packed snow of soft lumps with bluish shadow and glitter
       const blob = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x * R, y * R, r * R, 0, Math.PI * 2); ctx.fill(); };
       const lumps = [[-0.5, -0.5, 0.22], [0.05, -0.62, 0.2], [0.55, -0.45, 0.2], [-0.72, 0.05, 0.18], [-0.2, -0.1, 0.24], [0.38, 0.0, 0.22],
         [0.78, 0.2, 0.14], [-0.45, 0.45, 0.22], [0.1, 0.42, 0.22], [0.52, 0.6, 0.16], [-0.1, 0.82, 0.14], [-0.85, -0.4, 0.12], [0.3, -0.88, 0.12]];
@@ -374,7 +374,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
     } },
 };
 
-// Kleine Vorschau-Bilder für das Menü: eigenes Offscreen-Canvas, kein globaler ctx
+// Small preview images for the menu: own offscreen canvas, no global ctx
 export function ballThumb(style: BallStyle, size = 64): string {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d')!;

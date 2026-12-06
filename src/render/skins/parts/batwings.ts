@@ -3,12 +3,12 @@ import type { SkinPart } from '../types';
 
 const FILL = '#3b3050', EDGE = '#15111d', BONE = '#6a5a85', STRAP = '#2a2236', STRAP_EDGE = '#0d0a12';
 
-/** Fingerspitzen eines Flügels (rechte Seite); die Unterkante schwingt zwischen ihnen nach innen. */
+/** Fingertips of one wing (right side); the lower edge curves inward between them. */
 const TIPS: readonly (readonly [number, number])[] = [[40, -14], [42, 10], [34, 26], [22, 32]];
 
 /**
- * Fledermausflügel zu Halloween: zwei dunkle Hautflügel mit Fingerknochen und gebogtem Unterrand hinter der Silhouette,
- * innerhalb des Körperrahmens (x ±42); vorne zwei schmale Gurte über der Brust. Symmetrisch.
+ * Halloween bat wings: two dark skin wings with finger bones and a scalloped lower edge behind the silhouette, inside
+ * the body frame (x ±42); two narrow straps across the chest at the front. Symmetric.
  */
 export const batwings: SkinPart = {
   id: 'batwings', anchor: 'body', swatch: FILL,

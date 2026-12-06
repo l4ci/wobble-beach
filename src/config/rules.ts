@@ -1,8 +1,8 @@
 import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, GROUND, NET_TOP, TICK_HZ } from './constants';
 import { CUSTOM_DEFAULT, type CustomRules } from '@wobble/shared/protocol';
 
-// Eigener Modus (Lokal Coop, Bot, Turnier und Online): Regeln frei wählbar. Felder, wählbare Werte (die UI hängt nur Beschriftungen an)
-// und Vorgaben stehen einmal in `@wobble/shared` (#1948).
+// Custom mode (local coop, bot, tournament and online): rules are free to choose. Fields, choosable values (the UI only adds labels)
+// and defaults live once in `@wobble/shared` (#1948).
 export { CUSTOM_CHOICES, CUSTOM_DEFAULT, type CustomRules } from '@wobble/shared/protocol';
 export type GameMode = 'bot' | '2p' | 'bots' | 'tournament' | 'online';
 export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5 }
@@ -41,7 +41,7 @@ export const ONLINE_LEVEL = 1;
 
 export function customOn(r: RuleInputs): boolean { return (r.mode === '2p' || r.mode === 'online' || r.mode === 'bot' || r.mode === 'tournament') && r.custom.on; }
 export function speedFactor(r: RuleInputs): number { return customOn(r) ? r.custom.speed : (r.turbo ? 1.25 : 1); }
-/** Punkte bis zum Satzgewinn; aus `turbo` abgeleitet, nie gespeichert. */
+/** Points to win a set; derived from `turbo`, never stored. */
 export function targetScore(turbo: boolean): number { return turbo ? 10 : 15; }
 export function goldenOn(r: RuleInputs): boolean { return customOn(r) && !!r.custom.golden; }
 export function effTarget(r: RuleInputs): number { return goldenOn(r) ? 1 : customOn(r) ? r.custom.points : targetScore(r.turbo); }

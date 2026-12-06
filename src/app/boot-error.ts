@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { hideBootLoading } from './boot-loading';
 
-/** Fehlergrenze: Konsole für Entwickler, sichtbarer Hinweis für Spieler. Sonst bliebe die Seite ohne Menü und ohne Meldung stehen. */
+/** Error boundary: console for developers, a visible notice for players. Otherwise the page would stall with no menu and no message. */
 export function reportBootFailure(e: unknown): void {
   console.error('Wobble Beach: Start fehlgeschlagen', e);
   hideBootLoading();
@@ -13,7 +13,7 @@ export function reportBootFailure(e: unknown): void {
   document.body.append(box);
 }
 
-/** Sichtbarer Text; fällt auf Englisch zurück, falls die Sprachschicht selbst der Fehler ist. */
+/** Visible text; falls back to English in case the language layer itself is the error. */
 export function bootMessage(detail: string): string {
   try { return t('boot.error', { detail }); } catch { return `Wobble Beach could not start. Please reload the page. (${detail})`; }
 }

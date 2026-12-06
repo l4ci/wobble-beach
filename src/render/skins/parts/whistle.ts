@@ -1,7 +1,7 @@
 import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
 
-/** Schiedsrichterpfeife am Band: V-förmiges Band (Variantenfarbe), silberne Pfeife mit Mundstück, gerichtet über `facing` (Mundstück zeigt nach vorn). */
+/** Referee whistle on a lanyard: V-shaped lanyard (variant colour), silver whistle with mouthpiece, directed via `facing` (mouthpiece points forward). */
 export const whistle: SkinPart = {
   id: 'whistle',
   anchor: 'neck', swatch: '#2a2d3a',

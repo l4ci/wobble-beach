@@ -5,7 +5,7 @@ import { PARTS, partForItem } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
 
 const HATS = ['napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard'] as const;
-/** Gerichtete Hüte spiegeln sich über `facing`; die Krone ist symmetrisch und braucht es nicht. */
+/** Directed hats mirror via `facing`; the crown is symmetric and does not need it. */
 const DIRECTED = HATS.filter((h) => h !== 'crown');
 
 function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, facing: 1 | -1, tint?: PartFrame['tint']) {
@@ -23,8 +23,8 @@ function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, fac
   return { calls, colors };
 }
 
-describe('sechs neue Hüte', () => {
-  it('liegen im Kopf-Slot und zeichnen balanciert ohne Transparenz', () => {
+describe('six new hats', () => {
+  it('sit in the head slot and draw balanced without transparency', () => {
     for (const id of HATS) {
       expect(PARTS[id], id).toBeDefined();
       expect(PARTS[id].id).toBe(id);
@@ -38,7 +38,7 @@ describe('sechs neue Hüte', () => {
     }
   });
 
-  it('gerichtete Hüte spiegeln über facing, die Krone nicht', () => {
+  it('directed hats mirror via facing, the crown does not', () => {
     for (const id of DIRECTED) {
       expect(record(PARTS[id].draw, 1).calls.some((c) => c.startsWith('scale(-1')), id).toBe(false);
       expect(record(PARTS[id].draw, -1).calls.some((c) => c.startsWith('scale(-1')), id).toBe(true);
@@ -46,7 +46,7 @@ describe('sechs neue Hüte', () => {
     expect(record(PARTS.crown.draw, -1).calls).toEqual(record(PARTS.crown.draw, 1).calls);
   });
 
-  it('Variantenfarbe ersetzt die Standardfarbe', () => {
+  it('variant colour replaces the default colour', () => {
     const tint = { fill: '#123456', edge: '#654321' };
     for (const id of HATS) {
       expect(record(PARTS[id].draw, 1, tint).colors, id).toContain('#123456');
@@ -54,7 +54,7 @@ describe('sechs neue Hüte', () => {
     }
   });
 
-  it('Shop-Items behalten Kopf-Slot und Variantenfarbe im Renderer', () => {
+  it('shop items keep head slot and variant colour in the renderer', () => {
     for (const id of HATS) {
       const base = itemById(id)!;
       expect(base.slot).toBe('head-top');

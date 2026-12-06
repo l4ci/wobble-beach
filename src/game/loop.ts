@@ -30,7 +30,7 @@ export function startLoop(tick: () => void, draw: (alpha: number, paint: boolean
   let previousCadence: DrawCadence | null = null, previousLive = true;
   function loop(now: number): void {
     const t0 = performance.now();
-    const DT = 1000 / TICK_HZ / speedFactor();   // Turbo: Simulation läuft 25 % schneller; eigener Modus: frei
+    const DT = 1000 / TICK_HZ / speedFactor();   // Turbo: the simulation runs 25 % faster; Custom mode: free choice
     const step = advanceClock(acc, now - last, DT); acc = step.acc; last = now;
     for (let i = 0; i < step.ticks; i++) tick();
     const live = interpolate();
@@ -52,7 +52,7 @@ export function startLoop(tick: () => void, draw: (alpha: number, paint: boolean
     if (paint) fpsCount++;
     frameMsAcc += performance.now() - t0;
     if (now - fpsLast >= 500) { fpsShown = Math.round(fpsCount * 1000 / (now - fpsLast)); frameMs = frameMsAcc / fpsCount; fpsCount = 0; frameMsAcc = 0; fpsLast = now; }
-    afterFrame({ fpsShown, frameMs, painted: paint });   // z. B. FPS-Overlay: nach der Messung, mit den aktualisierten Werten
+    afterFrame({ fpsShown, frameMs, painted: paint });   // e.g. FPS overlay: after the measurement, with the updated numbers
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

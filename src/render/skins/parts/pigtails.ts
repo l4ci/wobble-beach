@@ -2,7 +2,7 @@ import { HAIR_BASE } from '../../../data/colors';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
-/** Zopf je Seite `s` (+1 vorne, −1 hinten): vom Haargummi an der Schläfe bauschig nach außen und unten; `k` skaliert die Länge, `dy` hebt den Zopf. */
+/** Pigtail per side `s` (+1 front, −1 back): puffs out and down from the hair tie at the temple; `k` scales the length, `dy` lifts the tail. */
 function tail(ctx: CanvasRenderingContext2D, s: number, k: number, dy: number): void {
   ctx.beginPath(); ctx.moveTo(s * 22, 5 + dy);
   ctx.bezierCurveTo(s * 31, 4 + dy, s * 34, 12 * k + dy, s * 32, 22 * k + dy);
@@ -11,13 +11,13 @@ function tail(ctx: CanvasRenderingContext2D, s: number, k: number, dy: number): 
   ctx.quadraticCurveTo(s * 23, 12 + dy, s * 21, 11 + dy); ctx.closePath();
 }
 
-/** Nahe Seite, Länge, Hub; der kleinere ferne Zopf liegt im hinteren Zeichenpass. */
+/** Near side, length, lift; the smaller far tail is in the rear draw pass. */
 const SIDES = [[-1, 1, 0]] as const;
 
 /**
- * Zöpfe in Dreiviertelansicht: Haarkappe mit Seitenscheitel und Pony, der nach vorne (+x) in die Stirn fällt; je ein
- * Zopf steht an der Schläfe ab und fällt außen am Kopf herunter, der vordere etwas kürzer (Blickseite über `facing`).
- * Die Augen bleiben frei.
+ * Pigtails in three-quarter view: hair cap with a side parting and a fringe falling forward (+x) onto the forehead; one
+ * tail sticks out at each temple and falls down the outside of the head, the front one a bit shorter (facing side via `facing`).
+ * The eyes stay clear.
  */
 export const pigtails: SkinPart = {
   id: 'pigtails',
@@ -43,15 +43,15 @@ export const pigtails: SkinPart = {
     beginHat(ctx, f, true, 1.6);
     for (const [s, k, dy] of SIDES) {
       tail(ctx, s, k, dy); fillStroke(ctx, fill, edge);
-      ctx.beginPath(); ctx.moveTo(s * 27, 8 + dy); ctx.quadraticCurveTo(s * 31, 16 * k + dy, s * 29, 26 * k + dy); ctx.stroke(); // Strähne
+      ctx.beginPath(); ctx.moveTo(s * 27, 8 + dy); ctx.quadraticCurveTo(s * 31, 16 * k + dy, s * 29, 26 * k + dy); ctx.stroke(); // strand
     }
-    // Haarkappe mit Pony nach vorne
+    // Hair cap with the fringe to the front
     ctx.beginPath(); ctx.moveTo(-22, 14);
     ctx.bezierCurveTo(-25, -4, -8, -10, 2, -9); ctx.bezierCurveTo(12, -9, 22, -1, 19, 10);
     ctx.quadraticCurveTo(18, 1, 12, 3); ctx.quadraticCurveTo(6, 0, 0, 3); ctx.quadraticCurveTo(-12, 2, -22, 14); ctx.closePath();
     fillStroke(ctx, fill, edge);
-    ctx.beginPath(); ctx.moveTo(-1, -8); ctx.quadraticCurveTo(2, -3, 0, 2); ctx.stroke();   // Scheitel
-    // Haargummis
+    ctx.beginPath(); ctx.moveTo(-1, -8); ctx.quadraticCurveTo(2, -3, 0, 2); ctx.stroke();   // parting
+    // Hair ties
     ctx.lineWidth = 3.4; ctx.strokeStyle = edge;
     for (const [s, , dy] of SIDES) { ctx.beginPath(); ctx.moveTo(s * 23, 4 + dy); ctx.lineTo(s * 22.5, 11 + dy); ctx.stroke(); }
     ctx.restore();

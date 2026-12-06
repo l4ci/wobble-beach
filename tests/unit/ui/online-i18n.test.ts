@@ -18,7 +18,7 @@ const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> 
 });
 const GERMAN = /[äöüß]|\b(Raum|Gegner|Verbindung|Warte|Satz|Eigener|Spielstände)\b/;
 
-describe('Server nicht erreichbar (#1426 T3)', () => {
+describe('server unreachable (#1426 T3)', () => {
   it.each(LANGS)('%s: the search failure and the card texts are translated', async lang => {
     await loadLang(lang); setLang(lang);
     const texts = [onlineErrorText('unreachable'), t('online.status.retry'), t('menu.online.unreachable'), t('menu.online.offline'), t('menu.online.retry')];
@@ -28,19 +28,19 @@ describe('Server nicht erreichbar (#1426 T3)', () => {
   });
 });
 
-describe('Online-Texte folgen der Sprache', () => {
-  it('de: Fehlertexte und Regeln wie vorher', () => {
+describe('online texts follow the language', () => {
+  it('de: error texts and rules as before', () => {
     expect(onlineErrorText('not-found')).toBe('Raum nicht gefunden');
     expect(ruleLabels(rules)).toEqual(['Turbo', 'Best of 3']);
     expect(ruleLabels({ ...rules, setsMode: 1 })).toEqual(['Turbo', '1 Satz']);
   });
-  it('de: alle Eigenen Regeln in Menü-Reihenfolge', () => {
+  it('de: all custom rules in menu order', () => {
     expect(ruleLabels(customRules)).toEqual(['Eigener Modus', 'Tempo ×1', '1 Satz', 'bis 15', 'mit Vorsprung', 'Schwerkraft ×1', 'Ball ×1', 'Berührungen 3']);
     const all = ruleLabels({ ...rules, custom: { ...CUSTOM_DEFAULT, on: true, deuce: false, touches: 99, net: 0.7, bounce: 1.2, blob: 1.35 } });
     expect(all.slice(7)).toEqual([t('online.rule.touches', { n: '∞' }), t('online.rule.net', { n: 0.7 }), t('online.rule.bounce', { n: 1.2 }), t('online.rule.wobble', { n: 1.35 })]);
     expect(all[4]).toBe(t('online.rule.leadOff'));
   });
-  it('en: Fehlertext, Status-Titel, Regeln, Pause-Text', () => {
+  it('en: error text, status title, rules, pause text', () => {
     setLang('en');
     expect(onlineErrorText('not-found')).toBe('Room not found');
     expect(statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }), true).title).toBe('Waiting for opponent');
@@ -48,7 +48,7 @@ describe('Online-Texte folgen der Sprache', () => {
     expect(pauseNote('online', view({}, { phase: 'reconnecting', reconnectLeft: 7 }))).toBe('Connection lost – 7 s left');
     expect(pauseNote('online', view({}, { phase: 'paused-remote', pauseRemote: 'focus' }))).toBe('Opponent paused (switched away) · Match ends automatically in 60 s · Your pause budget: 30 s');
   });
-  it('en: kein deutscher Rest im Bildschirmtext', () => {
+  it('en: no German left in the screen text', () => {
     setLang('en');
     const failures: OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'other', 'unreachable'];
     const texts = [

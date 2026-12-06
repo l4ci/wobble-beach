@@ -1,36 +1,30 @@
-# Lizenzen
+<a id="lizenzen"></a>
+# Licences
 
-## Eigener Code und eigene Assets
+<a id="eigener-code-und-eigene-assets"></a>
+## Original code and assets
 
-Der Code und die selbst erstellten Assets stehen unter der MIT-Lizenz, siehe `LICENSE`. Die Audioeffekte werden zur Laufzeit synthetisiert (`src/audio/`); es gibt keine eingebundenen Audiodateien.
+Original code/assets use MIT (`LICENSE`). Audio is synthesized at runtime (`src/audio/`); no audio files are bundled.
 
-## Länderflaggen
+<a id="länderflaggen"></a>
+## Country flags
 
-Das Spiel zeigt 33 Länderflaggen plus die neutrale Flagge aus
-[lipis/flag-icons](https://github.com/lipis/flag-icons/tree/ac7e0eb3259eb62aa6100c435607e2fe03896a97/flags/4x3),
-Commit `ac7e0eb3259eb62aa6100c435607e2fe03896a97`, jeweils aus `flags/4x3/<code>.svg`.
-Die unveränderten SVG-Inhalte liegen als Zeichenketten in
-`src/render/icons/flag-registry.ts`; es gibt keine neue Paketabhängigkeit und keinen Laufzeitabruf.
-Im DOM ist jede Flagge ein eigenes `<img>` (Data-URI), auf dem Canvas-HUD ein einmal dekodiertes Bild;
-so kollidieren die IDs der SVGs (`flag-icons-de`, `kr-a` …) nie.
+The 33 country flags plus neutral flag come from [lipis/flag-icons](https://github.com/lipis/flag-icons/tree/ac7e0eb3259eb62aa6100c435607e2fe03896a97/flags/4x3), commit `ac7e0eb3259eb62aa6100c435607e2fe03896a97`, `flags/4x3/<code>.svg`. Unmodified SVG strings in `src/render/icons/flag-registry.ts` require no package dependency or runtime fetch. Separate DOM `<img>` Data-URIs and once-decoded Canvas-HUD images prevent SVG-ID collisions (`flag-icons-de`, `kr-a`, etc.).
 
-Lizenz: **MIT**, Copyright (c) 2013 Panayiotis Lipiridis. Der vollständige Copyright-
-und Erlaubnistext steht in `src/ui/components/FLAG-ICONS-LICENSE.txt`. Der Minifier entfernt den
-`@license`-Kommentar des Moduls, darum legt der Build den Hinweis als `licenses/flag-icons.txt`
-neben das Spiel (Plugin `wobble-third-party-notices` in `vite.config.ts`, geprüft von
-`tests/deploy/third-party-notices.mjs` in `pnpm test:deploy`). Eine sichtbare Namensnennung im Spiel fordert die Lizenz nicht.
+MIT, Copyright (c) 2013 Panayiotis Lipiridis; full notice: `src/ui/components/FLAG-ICONS-LICENSE.txt`. Minification strips the module's `@license` comment, so `wobble-third-party-notices` in `vite.config.ts` ships `licenses/flag-icons.txt`, checked by `tests/deploy/third-party-notices.mjs` in `pnpm test:deploy`. Visible attribution is not required.
 
-## Material von Dritten (nicht MIT)
+<a id="material-von-dritten-nicht-mit"></a>
+## Third-party material (non-MIT)
 
-- **Luckiest Guy** (Schrift): Apache License 2.0.
-- **Fredoka** (Schrift): SIL Open Font License 1.1.
-- Beide Schriften kommen heute von Google Fonts (`index.html`). Das Selbst-Hosting mit den Lizenztexten ist eine eigene Änderung (PR #907); dort gehören die Lizenztexte hin.
-- `tests/visual/fonts/` enthält Kopien derselben Schriften für die Playwright-Tests, mit denselben Lizenzen.
+Luckiest Guy uses Apache License 2.0; Fredoka uses SIL Open Font License 1.1. Both are self-hosted with licence texts since PR #907 (`index.html` preloads); see [font files and provenance](../src/styles/fonts/README.md). Copies in `tests/visual/fonts/` use the same licences.
 
 ## `legacy/`
 
-`legacy/` ist eingefroren und wird nicht geändert. Die Datei verweist auf dieselben Schriften und enthält keinen eigenen Lizenzhinweis. Die MIT-Lizenz gilt für den Code; für die Schriften gilt das oben Gesagte.
+Frozen; never edit. It references the same fonts without its own notice. MIT covers code; font licences remain as above.
 
-## Abhängigkeiten
+<a id="abhängigkeiten"></a>
+## Dependencies
 
-`pnpm check:licences` liest `pnpm licenses list --prod --json` und schlägt fehl, wenn eine Lizenz nicht auf der Erlaubnisliste in `scripts/check-licences.mjs` steht (MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, BlueOak-1.0.0, Unlicense, Python-2.0, MIT-0). Stand: MIT, ISC, Apache-2.0, BSD-3-Clause und MIT-0 (nodemailer). Geprüft wird nur, was ausgeliefert wird: die Produktionsabhängigkeiten von Wurzel, `packages/server` und `packages/shared` samt indirekten Abhängigkeiten. Der Wurzel-Aufruf deckt alle drei Projekte ab, `-r` ist nicht nötig. Der Client bündelt keine Drittbibliothek, das Server-Image bündelt nur eigenen Code und lädt `dependencies` zur Laufzeit. Test- und Entwicklungswerkzeuge (zum Beispiel `axe-core`, MPL-2.0) werden nicht geprüft; MPL-2.0 steht nicht auf der Erlaubnisliste. Eine Bibliothek, die Vite in `dist/` bündelt, gehört unter `dependencies`, sonst entgeht sie der Prüfung. Das Skript läuft in `pnpm check`.
+`pnpm check:licences` (in `pnpm check`) reads `pnpm licenses list --prod --json`, rejecting licences outside `scripts/check-licences.mjs`: MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, BlueOak-1.0.0, Unlicense, Python-2.0, MIT-0. Current licences: MIT, ISC, Apache-2.0, BSD-3-Clause, MIT-0 (nodemailer).
+
+The root invocation covers production dependencies, including transitives, of root, `packages/server`, `packages/shared`; no `-r` needed. The client bundles no third-party library; the server image bundles original code and loads `dependencies` at runtime. Development/test tools (e.g. `axe-core`, MPL-2.0) are excluded; MPL-2.0 is not allowlisted. Libraries Vite bundles into `dist/` must be `dependencies` to receive checks.

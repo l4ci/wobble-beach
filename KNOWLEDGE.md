@@ -1,129 +1,122 @@
-# Wissen zum Projekt
+# Project knowledge
 
-Projektspezifisch, zu detailliert für `CLAUDE.md`.
+Project-specific detail, too deep for `CLAUDE.md`.
 
-## Architektur
+## Architecture
 
-Schichten und Import-Richtung. Durchgesetzt von `tests/unit/architecture/import-direction.test.ts`.
+Layer ranks, import direction and browser-free rules: AGENTS.md "Module rules", enforced by `tests/unit/architecture/import-direction.test.ts`. Folder contents: `docs/development.md#ordnerstruktur`. Additions:
 
-| Schicht | Inhalt |
-|---|---|
-| `config`, `data` | Konstanten, Regeln, Farben, Namen, Sprüche, Erfolge. Reine Daten. |
-| `sim` | Deterministische Simulation (Blob, Ball, Kollision, Regeln, Match, Bot). Kein DOM, kein Browser-API. |
-| `storage` | `SaveRepository` (10 Methoden; `save*`/`deleteStats` liefern `SaveResult`, `app/persistence.ts#reportSave` zeigt einen Toast, höchstens alle 10 s), localStorage- und Memory-Implementierung, Codecs mit Validierung und Migration. |
-| `tournament`, `profile` | Turnier- und Profilmodell, Bracket, Erfolge, Statistik. Browserfrei. |
-| `game` | `state.ts` (App-Zustand), `session.ts`, `effects-bridge.ts`, `loop.ts`, `settings-store.ts`. Browserfrei, nur `loop.ts` darf `requestAnimationFrame`. |
-| `render`, `fx`, `audio`, `input` | Canvas, Partikel/Gimmicks, WebAudio, Tastatur/Zeiger/Sticks. Kennen weder `ui` noch `game`. |
-| `ui` | Router, Tastaturnavigation, Komponenten, Screens. Importiert nie `game`; Aktionen kommen über den `UiContext`. |
-| `app` | Verdrahtung: Host, Persistenz, Profil-Service, Bootstrap. Nur `src/main.ts` importiert `app/`. |
+- `storage`: `SaveRepository` has 10 methods; `save*`/`deleteStats` return `SaveResult`, and `app/persistence.ts#reportSave` shows a toast at most every 10 s.
+- `game`: `state.ts` (app state), `session.ts`, `effects-bridge.ts`, `loop.ts`, `settings-store.ts`.
+- `ui` gets actions via the `UiContext`.
 
-Sim-Reinheit: `src/sim` zieht Zufall nur über den injizierten `Rng` (drei Stellen: `bot.ts` zweimal, `match.ts` einmal). Die einzige `Math.random`-Quelle in `src/sim` ist `sim/rng.ts` (`mathRng`). `game/`, `fx/` und `render/` erhalten `rand`/`Rng` von `app/`. `ui/screens/*`, `audio/context.ts` und `app/` rufen `Math.random` direkt auf (nach den Architekturregeln erlaubt). Die einzige localStorage-Bindung ist `storage/local-storage-repository.ts`.
+Sim purity (rules in AGENTS.md): the injected `Rng` is drawn at three sites (`bot.ts` twice, `match.ts` once); `sim/rng.ts` exports `mathRng`. `game/`, `fx/` and `render/` get `rand`/`Rng` from `app/`. `ui/screens/*`, `audio/context.ts` and `app/` call `Math.random` directly.
 
-Persistenz: alles über `SaveRepository`. Die Codecs (`settings-codec`, `profile-codec`) validieren und migrieren; Aufrufer bekommen immer gültige Daten (D10). Profile sind reine Identität (`bv.identities`), Statistik liegt je Profil in `bv.stats.<id>` (`stats-codec`), Erfolge werden aus Statistik und Inventar abgeleitet; `mutateWithUnlocks` kapselt Stufen-Snapshot, Mutation und Vergleich, ohne selbst zu speichern oder Toasts auszulösen. `bv.profiles` und `bv.profile` sind eingefrorene Migrationsquellen: `KvRepository.loadProfiles` migriert einmalig, `bv.identities` ist der Commit-Marker, die Quellen werden nie geschrieben (ein Revert liest sie weiter).
+Persistence: the codecs (`settings-codec`, `profile-codec`) validate and migrate; callers always get valid data (D10). Profiles are pure identity (`bv.identities`); stats live per profile in `bv.stats.<id>` (`stats-codec`); achievements derive from stats and inventory. `mutateWithUnlocks` wraps tier snapshot, mutation and comparison; it neither saves nor fires toasts. `bv.profiles` and `bv.profile` are frozen migration sources: `KvRepository.loadProfiles` migrates once, `bv.identities` is the commit marker, and the sources are never written (a revert still reads them).
 
-Cloud-Sicherung (#10, D18): Turnierspieler und Settings bleiben lokal. Profile, Stats und Streaks gehen als Dokumente (`profile:<id>`, `stats:<id>`, `streak:<level>`) über `SyncingRepository` an `packages/server` (Fastify + Postgres, Last-Write-Wins über `updatedAt`). Der Client schaltet das nur mit `VITE_API_ORIGIN` ein (`app/host.ts`, `app/cloud.ts`); ohne Wert ist `repo` das reine `LocalStorageRepository` und der Pixel-Build unverändert. Das Geräte-Secret liegt in `bv.sync.token`. Mehrere Tabs: `app/tabs.ts` wählt per Web Lock genau einen Besitzer, nur er spricht mit dem Server (Gerät anlegen, Seed, Pull, Push, Übernahme); die anderen markieren nur in `bv.sync` (gemergt, #104) und der Besitzer holt sich das über das `storage`-Event. Ohne Web Locks bleibt die Seite lokal. Fehlt das Secret bei vorhandenem `bv.sync`, setzt der Besitzer den Sync-Zustand zurück (`reset`) und seedet neu. Antwortet der Server mit 401, vergisst die Sitzung das Secret, legt kein neues Gerät an und versucht nichts mehr; erst der nächste Boot registriert ein Gerät und lädt alles hoch (ein Gerät mit sauberem Stand braucht dafür zwei Boots: der erste erfährt vom 401 beim Pull). `SyncingRepository.saveProfiles` wendet nur die Änderungen der Aufrufer-Liste auf die gespeicherte Liste an, damit ein veralteter Live-Stand fremde Profile nicht löscht; die Live-Liste selbst wird nach einer Übernahme nicht aktualisiert (Remote-Profile erscheinen beim nächsten Boot). Der Server begrenzt Dokumente, Bytes (je Gerät) und Geräte (`MAX_DOCS_PER_DEVICE`, `MAX_BYTES_PER_DEVICE`, `MAX_DEVICES`) und antwortet darüber mit 507, ohne etwas zu speichern. Eine Wiederherstellung auf einem neuen Gerät gibt es erst mit dem Account-Linking. Uhrversatz: ein Gerät mit vorgehender Uhr gewinnt dauerhaft. Smoke-Test `offline boot` läuft gegen `dist-cloud` (`pnpm build:cloud`).
+Cloud backup (#10, D18): tournament players and settings stay local. Profiles, stats and streaks go as documents (`profile:<id>`, `stats:<id>`, `streak:<level>`) via `SyncingRepository` to `packages/server` (Fastify + Postgres, last-write-wins on `updatedAt`). The client enables this only with `VITE_API_ORIGIN` (`app/host.ts`, `app/cloud.ts`); without it, `repo` is the plain `LocalStorageRepository` and the pixel build is unchanged. The device secret lives in `bv.sync.token`. Several tabs: `app/tabs.ts` picks one owner per Web Lock; only it talks to the server (create device, seed, pull, push, takeover). The others only mark in `bv.sync` (merged, #104); the owner picks that up via the `storage` event. Without Web Locks the page stays local. If the secret is missing while `bv.sync` exists, the owner resets the sync state (`reset`) and seeds again. On a 401 the session forgets the secret, creates no new device and stops trying; only the next boot registers a device and uploads everything (a device with a clean state needs two boots: the first learns of the 401 on pull). `SyncingRepository.saveProfiles` applies only the changes in the caller's list to the stored list, so a stale live state cannot delete other profiles; the live list is not refreshed after a takeover (remote profiles appear on the next boot). The server limits documents, bytes (per device) and devices (`MAX_DOCS_PER_DEVICE`, `MAX_BYTES_PER_DEVICE`, `MAX_DEVICES`) and answers 507 above them, storing nothing. Restore on a new device comes only with account linking. Clock skew: a device whose clock runs ahead wins permanently. The `offline boot` smoke test runs against `dist-cloud` (`pnpm build:cloud`).
 
-Settings: `defaultSettings()` (`storage/settings-codec`) ist die einzige Quelle für Feldliste und Defaults. `Session` erbt die Felder von `Settings` (ohne `muted`, `tourFormat`), `encodeSettings`, `collectSettings` und `applySettings` laufen über die Feldliste; neu pro Feld: Typ, Default, Validierung im Decoder. `targetScore` ist `config/rules.targetScore(turbo)`, kein Feld.
+Settings: `defaultSettings()` (`storage/settings-codec`) is the single source for the field list and defaults. `Session` inherits the fields of `Settings` (except `muted`, `tourFormat`); `encodeSettings`, `collectSettings` and `applySettings` iterate the field list. A new field needs: type, default, decoder validation. `targetScore` is `config/rules.targetScore(turbo)`, not a field.
 
-UI: Router + Screens + Komponenten. Ein Screen ist Template + Handler + `render()`, Full-Re-Render wie im Original (D03).
+UI: screens fully re-render, as in the original (D03).
 
-## Entscheidungen D01–D28
+## Decisions D01–D28
 
-Eine Zeile je Entscheidung. Begründung und Prüfhinweis im Log.
+One line per decision. Rationale and checks are in the log.
 
-- D01 Original liegt in `legacy/Wobble Beach.html`, eingefroren.
-- D02 Vite + Vitest + Playwright, kein ESLint; Import-Regel als Vitest-Test.
-- D03 Kein UI-Framework.
-- D04 Design-Dokument ohne Freigabe als Basis genommen.
+- D01 Original lives in `legacy/Wobble Beach.html`, frozen.
+- D02 Vite + Vitest + Playwright, no ESLint; import rule as a Vitest test.
+- D03 No UI framework.
+- D04 Design document taken as the base without sign-off.
 - D05 pnpm 11.
-- D06 Nur Chromium für Playwright; WebKit offen.
-- D07 `strict`, aber `noUncheckedIndexedAccess: false`.
-- D08 Zufallsreihenfolge gegenüber Legacy nicht erhalten; visuelle Tests mit konstantem Zufall.
-- D09 `stepMatch` enthält Frame-Zähler, Input-Verbrauch und Menü-Early-Return.
-- D10 Repository liefert validierte Daten; Codecs liegen in `storage/`.
-- D11 Instrumentierte Legacy-Kopie für Golden-Werte (`gen:golden`), nicht committet.
-- D12 Strangler statt Big-Bang; jeder Task endete mit grünem Vergleich.
-- D13 Ausführung per Subagent mit Review je Task.
-- D14 Konstanter Zufall und fester `ballChoice` im visuellen Test (siehe unten).
-- D15 Arbeit auf Branch `refactor/modular`; Merge ist Sache des Users.
-- D16 Legacy-IIFE endet in Zeile 3166; nur Hinweis.
-- D17 `coopUseProfile: false` ohne Wirkung wie im Original.
-- D18 `SaveRepository` hat 7 Methoden (`loadTourPlayers`, `loadSettings(defaults?)`).
-- D19 Streak-Cache im Speicher; zweiter Tab sieht Änderungen nicht live.
-- D20 Auto-Neustart bleibt in der Sim (`matchRestarted`, `tournamentDue`).
-- D21 `BlobState.cos: BlobCosmetic` ist reine Render-Kosmetik und wird nicht Teil des Netz-Zustands; Sim-`face` ist entfernt (#2).
-- D22 Dekor liest `frame + 1`; das `gameOver`-Event trägt eine Kopie (Snapshot) der Spielstatistik, damit eine Kollision im selben Tick nicht ändert, was Profil und Turnier verbuchen.
-- D23 Deutsche Grund-Strings in der Sim.
-- D24 Der Bots-Modus hat ein Golden-Fixture (`tests/fixtures/golden/bots-vs-bots.json`), geprüft durch `tests/unit/sim/bots-golden.test.ts`. Seit #770 stammen die Bot-Fixtures (`bot-control.json`, `bots-vs-bots.json`) aus der neuen Sim, nicht mehr aus `legacy/`: Bots wackeln, hüpfen und reagieren auf Punkte (zusätzliche Rng-Ziehungen). Neu aufnehmen mit `RECORD_BOT_GOLDEN=1 pnpm vitest run tests/unit/sim/record-bot-golden.test.ts`. `rally-2p` und `rules` bleiben Legacy-Fixtures. Die Stärke gegen den Bot vor #770 misst `tests/unit/sim/bot-strength.test.ts` (45 bis 55 %).
-- D25 Landungsreaktion der Sandburg aktiviert (#15); siehe Bewusste Abweichung.
-- D26 CSS-Animationen im visuellen Harness eingefroren.
-- D27 Bewusste Abweichung, siehe Abschnitt unten.
-- D28 Screen-lokaler Navigationszustand bleibt im Screen-Modul, nicht in `game/state.ts`.
-- D29 Zeichenrate (#827): im Spiel keine Obergrenze (120 Hz bleibt); in der Menüphase höchstens ~60 Zeichnungen/s (`MENU_DRAW_MIN_MS` = 12 ms in `game/loop.ts`: zwischen 8,3 ms bei 120 Hz und 16,7 ms bei 60 Hz, damit Jitter 60 Hz nie halbiert). Ergänzung #1879: pausierte und beendete Matches zeichnen im Mittel 30 Hz (`resting`), auch bei Online-Pausen und Online-Ende. Bestehende Karten und Boards sind durchscheinend und gelten nicht als vollständig verdeckt; keine zusätzliche Verdeckungs-Erkennung. Der Menü-Takt bleibt bestehen, Details und Zustandsentscheidungen: [Entwicklung](docs/development.md#zeichenrate-und-feste-ticks). Nur das Malen entfällt: Ticks, der übrige Frame-Code von `draw` und `afterFrame` laufen jeden Frame; die eingefrorene Testuhr zeichnet nie weniger als einmal je Tick.
+- D06 Chromium only for Playwright; WebKit open.
+- D07 `strict`, but `noUncheckedIndexedAccess: false`.
+- D08 Random draw order versus legacy not preserved; visual tests use constant randomness.
+- D09 `stepMatch` contains the frame counter, input consumption and the menu early return.
+- D10 Repository returns validated data; codecs live in `storage/`.
+- D11 Instrumented legacy copy for golden values (`gen:golden`), not committed.
+- D12 Strangler instead of big bang; every task ended with a green comparison.
+- D13 Execution by subagent with a review per task.
+- D14 Constant randomness and fixed `ballChoice` in the visual test (see below).
+- D15 Work on branch `refactor/modular`; merging is the user's call.
+- D16 Legacy IIFE ends at line 3166; note only.
+- D17 `coopUseProfile: false` has no effect, as in the original.
+- D18 `SaveRepository` has 7 methods (`loadTourPlayers`, `loadSettings(defaults?)`).
+- D19 Streak cache in memory; a second tab does not see changes live.
+- D20 Auto-restart stays in the sim (`matchRestarted`, `tournamentDue`).
+- D21 `BlobState.cos: BlobCosmetic` is render-only cosmetics and not part of the net state; the sim `face` is removed (#2).
+- D22 Decor reads `frame + 1`; the `gameOver` event carries a snapshot of the match stats, so a same-tick collision cannot change what profile and tournament record.
+- D23 German reason strings in the sim.
+- D24 Bots mode has a golden fixture (`tests/fixtures/golden/bots-vs-bots.json`), checked by `tests/unit/sim/bots-golden.test.ts`. Since #770 the bot fixtures (`bot-control.json`, `bots-vs-bots.json`) come from the new sim, no longer from `legacy/`: bots wobble, hop and react to points (extra Rng draws). Re-record with `RECORD_BOT_GOLDEN=1 pnpm vitest run tests/unit/sim/record-bot-golden.test.ts`. `rally-2p` and `rules` stay legacy fixtures. `tests/unit/sim/bot-strength.test.ts` measures strength against the pre-#770 bot (45 to 55 %).
+- D25 Sandcastle landing reaction enabled (#15); see Intentional deviation.
+- D26 CSS animations frozen in the visual harness.
+- D27 Intentional deviation, see the section below.
+- D28 Screen-local navigation state stays in the screen module, not in `game/state.ts`.
+- D29 Draw rate (#827): no cap in play (120 Hz stays); in the menu phase at most ~60 draws/s (`MENU_DRAW_MIN_MS` = 12 ms in `game/loop.ts`: between 8.3 ms at 120 Hz and 16.7 ms at 60 Hz, so jitter never halves 60 Hz). Addendum #1879 (paused and finished matches at 30 Hz, no occlusion detection, ticks and `afterFrame` keep running, frozen test clock draws every tick): [Development](docs/development.md#zeichenrate-und-feste-ticks).
 
-## Legacy-Eigenheiten, bewusst erhalten
+## Legacy quirks, kept on purpose
 
-Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrücklichen Wunsch.
+Original behaviour, not refactor bugs. Change only on explicit request.
 
-- **D17:** `coopUseProfile: false` behält `['__active', null]`. Das Flag hat keine Wirkung.
-- **D20:** Auto-Neustart läuft in der Sim im selben Tick. Der Host reagiert auf `matchRestarted`/`tournamentDue` vor dem Zeichnen.
-- **D21:** `updateBlob` aktualisiert `cos` weiter im selben Physik-Durchlauf und in derselben Reihenfolge. Die Startwerte `shrinkT: 0`, `landT: -1`, `atWall: false` sind zu den von Legacy ausgelassenen Feldern gleichwertig.
-- **D22:** Dekor sieht `frame + 1`. Im Tick des Spielendes kann der zweite Blob den Ball noch berühren; das Profil verbucht die Statistik vorher, das HUD zeigt sie danach.
-- **D23:** Grund-Strings („Netz", „Aus" …) sind deutsch und Teil der Sim-Events.
-- **Predict-Duplizierung:** `sim/predict.ts` rechnet Wand- und Netzabprall des Balls neu, statt die Ballphysik wiederzuverwenden. Wie im Original; die Bot-Vorhersage soll die echte Physik nur nähern.
-- **`pickPlan` in `resetPositions`** läuft ohne `isBot`-Prüfung.
-- **`playSeconds`** zählt Sim-Zeit, nicht Wanduhr.
-- **Zufallsreihenfolge** der Ziehungen ist gegenüber Legacy nicht erhalten (D08). Nur der Test mit konstantem Zufall ist vergleichbar.
+- **D17:** `coopUseProfile: false` keeps `['__active', null]`. The flag has no effect.
+- **D20:** Auto-restart runs in the sim in the same tick. The host reacts to `matchRestarted`/`tournamentDue` before drawing.
+- **D21:** `updateBlob` still updates `cos` in the same physics pass and order. The start values `shrinkT: 0`, `landT: -1`, `atWall: false` are equivalent to the fields legacy omitted.
+- **D22:** Decor sees `frame + 1`. In the game-over tick the second blob can still touch the ball; the profile records the stats before, the HUD shows them after.
+- **D23:** Reason strings ("Netz", "Aus" …) are German and part of the sim events.
+- **Predict duplication:** `sim/predict.ts` recomputes the ball's wall and net bounce instead of reusing the ball physics, as in the original; bot prediction only approximates real physics.
+- **`pickPlan` in `resetPositions`** runs without an `isBot` check.
+- **`playSeconds`** counts sim time, not wall-clock time.
+- **Random draw order** versus legacy is not preserved (D08). Only the constant-random test is comparable.
 
-## Bewusste Abweichung
+## Intentional deviation
 
-- **D25:** Legacy prüfte `landT === frame` vor dem Schreiben von `landT`, die Reaktion feuerte nie. Jetzt speist das Sim-Event `land` über die Senke `landNear` → `reactToLanding` (`fx/gimmicks.ts`) die Sandburg im selben Tick (#15). Der Wurm hat keine Landungs-Reaktion.
-- **D27:** Die Startzeit des Loops wird in `startLoop` gesetzt. Das Original holte beim ersten Frame bis zu 6 Ticks auf (unsichtbar im Menü). Rückbau: Startzeit beim Modulstart messen und an `startLoop` übergeben.
+- **D25:** Legacy checked `landT === frame` before writing `landT`, so the reaction never fired. Now the sim event `land` feeds the sandcastle via the sink `landNear` → `reactToLanding` (`fx/gimmicks.ts`) in the same tick (#15). The worm has no landing reaction.
+- **D27:** The loop start time is set in `startLoop`. The original caught up to 6 ticks on the first frame (invisible in the menu). To revert: measure the start time at module start and pass it to `startLoop`.
 
-## Skins & Gesichter
+## Skins & faces
 
-- **Anker:** Teile hängen an `hair`, `head-top`, `eye-line`, `mouth`, `neck` oder `body` (`render/skins/geometry.ts`, `anchorFrames`). Die skalare Abbildung bleibt √(sx·sy)·shr mit Kopfneigung. Lei und beide Gürtel nutzen zusätzlich die optionalen `PartFrame.bodyScale`-Achsen: `body-transform.ts` wendet T(Anker) · S(Körperachsen inklusive Schrumpfung) · R(lokale Neigung) an. Nur diese drei Teile verwenden den Helfer; Goldchain bleibt skalar. Handframes ohne Körperachsen behalten die skalare Abbildung. Der Kontaktbogen schließt beide Eckprojektionen ein, weil `neck` beide Zeichenpfade trägt. Teile dürfen über die Kollisionskreise ragen; die Sim weiß nichts davon.
-- **Körpergebundene Teile prüfen:** `ROTA_PORT_BASE=<freier Port> node scripts/check-body-parts.mjs` misst die echte Canvas-Ausgabe gegen die Körperfüllung ohne Kontur, bei 4 Rasterpixeln pro Weltpixel. Sieben Bogen-Zustände plus schmal/hoch mit beiden Neigungen und Schrumpfvarianten laufen über beide Blickrichtungen und die gesamte Kopfform-Registry. Deckende Außenpixel (Alpha ≥128), Alpha-Fransen und gewichtete Außenfläche werden getrennt geprüft; gespeicherte Kontroll-Hashes sichern eine feste, benannte Teileliste (`CONTROL_PARTS`) und das Gesicht; neue Katalogteile brechen sie nicht, nach beabsichtigter Änderung `--write-baseline`. Der Überstand von `leatherbelt`/`piratebelt` ist als `KNOWN_OVERHANG` festgeschrieben (Maintainer-Entscheidung 2026-11-20: Gürtel dürfen die Kontur überdecken); ein schlechterer Wert oder Überstand eines anderen Teils schlägt fehl. Läuft in `pnpm test:assets` (`tests/assets/body-parts.test.mjs`). `--measure` schreibt Messwerte ohne Passform-Assertions. Die Slot-Grenzen und Bogen-Labels bleiben davon unabhängig.
-- **Konstante Kontur:** `render/blob.ts` füllt Körper, Schattenband und Glanz als Path2D, geclippt auf den Körperpfad (ein Pfad aus `body.ts`, Kopfbogen aus der `HeadShape`). Die Kontur (2.6 px) wird nach `restore` des Transforms gestrichen und bleibt dadurch bei jeder Squash-/Stretch-Verformung gleich dick. Alles in eigenem save/restore.
-- **Palette:** `data/colors.ts`, `PALETTES` ist eine Literal-Tabelle. Linie = HSL L −20/S +8, Schatten = L −12. Weiß ist fest (`#9aa3ad`/`#d6dde4`, kein Glanz). `paletteFor(fill)`.
-- **Gesichts-Zustandsmaschine:** `game/faces.ts`, Arten neutral/jump/smash/lost/cheer, Priorität cheer > lost > smash > jump > neutral. `framesLeft` −1 heißt „bis Reset". Ticks laufen in `tickGame`, außer bei `phase === 'paused'` (Gesicht friert in der Pause ein). Die Brücke (`effects-bridge`) setzt Zustände bei Sprung, Landung, Treffer (smash 20 Ticks), Punkt, Satzende, Spielende, Aufschlag, nächstem Satz, Neustart. Renderer und Sieger-Konfetti lesen die Host-Gesichter; die Sim kennt kein `face` mehr (#2).
-- **Skin-Datenfluss:** `Profile.skin` (`SkinRef`; Codec bereinigt beim Laden über `normSkinRef` aus `data/items.ts`, D31/D34) → `game/skins.ts` (`assignSkins` in `newGame`, `assignMenuSkins` in `toMainMenu` und `applyProfileToPlayer1`, D32) → `Session.skins` → Host → Renderer. `resolveSkin` in `render/skins/registry.ts` ruft dieselbe `normSkinRef` (eine Gültigkeitsregel: Katalog) und schlägt nur noch Zeichnungen nach; unbekannte Kopfform → `bumps`, unbekannte Teile fallen weg.
-- **Debug-Hook:** `?wbdebug=1` setzt `window.__wbDebug = { setFaces, setSkins }` (`app/debug-hook.ts`). Ohne den Parameter ist nichts installiert. Die Szenarien `wobble-faces` und `wobble-skins` nutzen ihn über `Scenario.query`, um feste Gesichter und Skins zu erzwingen.
-- **Referenz-Harness:** siehe „Visueller Test". Refs liegen in `tests/visual/__refs__/<name>-<project>.png`.
+- **Anchors:** parts hang on `hair`, `head-top`, `eye-line`, `mouth`, `neck` or `body` (`render/skins/geometry.ts`, `anchorFrames`). The scalar mapping stays √(sx·sy)·shr with head tilt. Lei and both belts also use the optional `PartFrame.bodyScale` axes: `body-transform.ts` applies T(anchor) · S(body axes including shrink) · R(local tilt). Only these three parts use the helper; Goldchain stays scalar. Hand frames without body axes keep the scalar mapping. The contact sheet includes both corner projections, as `neck` carries both draw paths. Parts may extend past the collision circles; the sim knows nothing of them.
+- **Checking body-bound parts:** `ROTA_PORT_BASE=<free port> node scripts/check-body-parts.mjs` measures the real canvas output against the body fill without outline, at 4 raster pixels per world pixel. Seven sheet states plus narrow/tall with both tilts and shrink variants run over both facing directions and the whole head-shape registry. Opaque outside pixels (alpha ≥128), alpha fringes and weighted outside area are checked separately. Stored control hashes pin a fixed, named part list (`CONTROL_PARTS`) and the face; new catalogue parts do not break them; after an intended change, `--write-baseline`. The overhang of `leatherbelt`/`piratebelt` is fixed as `KNOWN_OVERHANG` (maintainer decision 2026-11-20: belts may cover the outline); a worse value or overhang of any other part fails. Runs in `pnpm test:assets` (`tests/assets/body-parts.test.mjs`). `--measure` writes measurements without fit assertions. Slot limits and sheet labels are independent of this.
+- **Constant outline:** `render/blob.ts` fills body, shadow band and highlight as Path2D, clipped to the body path (one path from `body.ts`, head arc from the `HeadShape`). The outline (2.6 px) is stroked after the transform's `restore`, so its width stays constant under any squash/stretch. Everything in its own save/restore.
+- **Palette:** `data/colors.ts`, `PALETTES` is a literal table. Line = HSL L −20/S +8, shadow = L −12. White is fixed (`#9aa3ad`/`#d6dde4`, no highlight). `paletteFor(fill)`.
+- **Face state machine:** `game/faces.ts`, kinds neutral/jump/smash/lost/cheer, priority cheer > lost > smash > jump > neutral. `framesLeft` −1 means "until reset". Ticks run in `tickGame`, except when `phase === 'paused'` (the face freezes during pause). The bridge (`effects-bridge`) sets states on jump, landing, hit (smash 20 ticks), point, set end, game end, serve, next set, restart. Renderer and winner confetti read the host faces; the sim no longer knows `face` (#2).
+- **Skin data flow:** `Profile.skin` (`SkinRef`; the codec cleans it on load via `normSkinRef` from `data/items.ts`, D31/D34) → `game/skins.ts` (`assignSkins` in `newGame`, `assignMenuSkins` in `toMainMenu` and `applyProfileToPlayer1`, D32) → `Session.skins` → host → renderer. `resolveSkin` in `render/skins/registry.ts` calls the same `normSkinRef` (one validity rule: the catalogue) and only looks up drawings; unknown head shape → `bumps`, unknown parts are dropped.
+- **Debug hook:** `?wbdebug=1` sets `window.__wbDebug = { setFaces, setSkins }` (`app/debug-hook.ts`). Without the parameter nothing is installed. The `wobble-faces` and `wobble-skins` scenarios use it via `Scenario.query` to force fixed faces and skins.
+- **Reference harness:** see "Visual test". Refs live in `tests/visual/__refs__/<name>-<project>.png`.
 
-## Sim-Determinismus (`sim/math.ts`, `pnpm test:engines`)
+## Sim determinism (`sim/math.ts`, `pnpm test:engines`)
 
-`Math.sin` und `Math.hypot` liefern in Chromium, WebKit und Node um 1 ulp verschiedene Werte (Spike `engine-math-divergence`). `src/sim` ruft deshalb nur `sin` und `hypot` aus `sim/math.ts` auf; der Architektur-Test verbietet die engine-abhängigen `Math`-Funktionen in `src/sim` und hält `sim/math.ts` selbst auf `sqrt`, `floor`, `abs`, `imul`.
+`Math.sin` and `Math.hypot` return values 1 ulp apart in Chromium, WebKit and Node (spike `engine-math-divergence`). So `src/sim` uses only `sin` and `hypot` from `sim/math.ts`; the architecture test bans the engine-dependent `Math` functions in `src/sim` and limits `sim/math.ts` itself to `sqrt`, `floor`, `abs`, `imul`.
 
-- `sin` ist ein Port von fdlibm 5.3. Er wurde einmalig gegen das kompilierte C-Original verglichen: 2,5 Mio. Eingaben, 0 Bit-Abweichungen. Zu `Math.sin` ist er bewusst nicht bitgleich; die Sim definiert ihren Sinus selbst. Die 64 Referenzwerte in `tests/unit/sim/math.test.ts` kommen aus `tests/unit/sim/gen-sin-reference.mjs` (300-Bit-BigInt, ohne transzendente `Math`-Funktionen).
-- `hypot` ist V8s Algorithmus für zwei Argumente. V8s Kahan-Kompensation wirkt bei zwei Summanden nie aufs Ergebnis, darum steht dort eine einfache Summe.
-- `rally-2p` taugt nicht als Nachweis: Auf nativem `Math` weicht in WebKit keiner der 3000 Ticks ab, obwohl 2388 von 10724 `hypot`-Aufrufen um 1 ulp verschieden sind. Rot wird der Harness erst mit dem zweiten Lauf (Seed und Regeln von `bots-vs-bots`, Idle-Inputs). Dieser Lauf ist nicht die Tick-Liste der Fixture: Deren Start-Bot-Werte und die Quip-Ziehungen des Hosts liegen außerhalb eines `InputLog`.
-- `pnpm test:engines` braucht `PORT`, wenn parallel ein anderer Server läuft (Vorgabe 4175).
-- `stepMatch` liest eingefrorene `InputFrame`s und mutiert nichts. Die Flanke `jumpPressed` setzt `sample()` in `input/` zurück, darum genau ein `sample()` pro Tick: ein zweiter Aufruf verschluckt den Sprung.
-- `snapshotMatch`/`restoreMatch` decken nur den `MatchState` ab. Der Rng läuft daneben: wer bitgleich fortsetzen will, sichert auch `rng.state()` und ruft nach dem Restore `rng.seek()`. `rally-2p` zieht zwischen Tick 300 und 600 keinen Zufall und würde das Fehlen nicht zeigen, der Bots-Lauf zieht 11-mal.
-- JSON macht aus `-0` eine `0` und aus `NaN`/`±Infinity` ein `null`. Der Snapshot verpackt diese Werte deshalb als `{ float: '-0' }`. In `rally-2p` und im Bots-Lauf kommt `-0` nie vor, nur der eigene Test in `snapshot.test.ts` deckt den Fall ab.
+- `sin` is a port of fdlibm 5.3. It was compared once against the compiled C original: 2.5 million inputs, 0 bit differences. It is deliberately not bit-identical to `Math.sin`; the sim defines its own sine. The 64 reference values in `tests/unit/sim/math.test.ts` come from `tests/unit/sim/gen-sin-reference.mjs` (300-bit BigInt, no transcendental `Math` functions).
+- `hypot` is V8's two-argument algorithm. With two addends V8's Kahan compensation never changes the result, so it is a plain sum.
+- `rally-2p` is no proof: on native `Math`, none of its 3000 ticks diverge in WebKit, although 2388 of 10724 `hypot` calls differ by 1 ulp. The harness only goes red with the second run (seed and rules of `bots-vs-bots`, idle inputs). That run is not the fixture's tick list: its start bot values and the host's quip draws lie outside an `InputLog`.
+- `pnpm test:engines` needs `PORT` if another server runs in parallel (default 4175).
+- `stepMatch` reads frozen `InputFrame`s and mutates nothing. `sample()` in `input/` resets the `jumpPressed` edge, so exactly one `sample()` per tick: a second call swallows the jump.
+- `snapshotMatch`/`restoreMatch` cover only the `MatchState`. The Rng runs alongside: to resume bit-identically, also save `rng.state()` and call `rng.seek()` after the restore. `rally-2p` draws no randomness between tick 300 and 600 and would not show the gap; the bots run draws 11 times.
+- JSON turns `-0` into `0` and `NaN`/`±Infinity` into `null`. The snapshot therefore wraps these values as `{ float: '-0' }`. `-0` never occurs in `rally-2p` or the bots run; only the dedicated test in `snapshot.test.ts` covers it.
 
 ## Lockstep (`src/net`)
 
-`src/net` ist browserfrei wie `sim/`; nur der Adapter `channel-broadcast.ts` fasst den Browser an. Die Import-Regeln stehen im Architektur-Test (Abschnitt `net layer`).
+`src/net` is browser-free like `sim/`; only the adapter `channel-broadcast.ts` touches the browser. The import rules are in the architecture test (section `net layer`).
 
-- Ein bei Tick t gesampelter Frame läuft bei t + Delay, vorher spielen beide Seiten Idle. Der ausgeführte Log ist also der Input-Log um den Delay verschoben. Das Node-Replay dazu baut `delayedLog` in `tests/engines/rally.ts`.
-- Beide Seiten brauchen denselben Rng-Seed: `restartMatch` zieht sofort, verschiedene Seeds fallen bei der ersten Prüfsumme auf.
-- Jede `checksum`-Nachricht trägt zwei Werte: `sum` (`checksumMatch` an diesem Tick) und `inputs` (Hash der Frames, die seit dem vorigen Checkpoint gelaufen sind). Weicht einer ab, ist das ein Desync. So fällt jeder gefälschte Frame am nächsten Checkpoint auf, auch ohne Wirkung auf den Zustand oder wenn sich der Zustand vorher wieder angleicht (`sum` allein sieht das nicht).
-- Der Input-Hash behandelt `-0` und `0` gleich, weil ein JSON-Transport das Vorzeichen verliert. Für `sum` gilt das nicht, siehe das Learning auf #95 für Scheibe 2.
-- Ein Desync fällt spätestens nach `checksumEvery` + Delay + Latenz in Ticks auf. Die 60-Tick-Grenze gilt, solange diese Summe unter 60 bleibt.
-- In `rally-2p` sendet Seite 0 in den ersten 901 Ticks oft schon `jump`. Wer dort `jump` fälscht, ändert nichts am Frame, das ist keine Manipulation. Der Sweep in `runner.test.ts` überspringt diese Ticks.
-- `BroadcastChannel` puffert nicht: Was vor dem Öffnen des anderen Objekts gesendet wurde, ist weg. Der Tab-Modus des Harness wartet deshalb mit `hello` aufeinander, bevor der erste Tick läuft. Der Handshake aus Scheibe 2 muss das ebenso lösen.
+- A frame sampled at tick t runs at t + delay; until then both sides play idle. So the executed log is the input log shifted by the delay. The matching Node replay is built by `delayedLog` in `tests/engines/rally.ts`.
+- Both sides need the same Rng seed: `restartMatch` draws at once, so different seeds show at the first checksum.
+- Every `checksum` message carries two values: `sum` (`checksumMatch` at that tick) and `inputs` (hash of the frames run since the previous checkpoint). A mismatch in either is a desync. So every forged frame shows at the next checkpoint, even without effect on state or if the state converges again (`sum` alone misses this).
+- The input hash treats `-0` and `0` as equal, because a JSON transport loses the sign. This does not hold for `sum`; see the learning on #95 for slice 2.
+- A desync shows at the latest after `checksumEvery` + delay + latency in ticks. The 60-tick limit holds while this sum stays below 60.
+- In `rally-2p`, side 0 often already sends `jump` in the first 901 ticks. Forging `jump` there changes nothing, so it is no manipulation. The sweep in `runner.test.ts` skips these ticks.
+- `BroadcastChannel` does not buffer: anything sent before the other object opened is lost. So the harness tab mode waits for `hello` from both sides before the first tick. The slice 2 handshake must solve this too.
 
-## Visueller Test (`tests/visual`)
+## Visual test (`tests/visual`)
 
-- Vergleicht `dist/index.html` am selben Origin (Port 4173) mit gespeicherten Bildern in `tests/visual/__refs__` (`compare: 'ref'`, jedes Szenario, D29); der Legacy-Vergleich ist entfernt (#365). Inventar (75 Szenarien, Desktop und Mobile) steht in `tests/visual/README.md`. Refs neu erzeugen: `pnpm test:visual:refs` (setzt `UPDATE_REFS=1`, D30), nur nach gewollter Optik-Änderung und in einem eigenen Commit.
-- Gleiche Stubs auf beiden Seiten: konstantes `Math.random` (0.5), gefälschte Uhr, vorbelegtes localStorage, `timezoneId: UTC`.
-- CSS-Animationen und Transitions sind eingefroren (D26). Der Test prüft Endzustände, keine Keyframes.
-- Schriften müssen geladen sein (`document.fonts.check`), sonst bricht das Szenario ab.
-- Toleranz: Anteil abweichender Pixel höchstens 0.001 (gemessener Rauschpegel höchstens 3e-4). Nicht erhöhen.
-- `ballChoice` ist in den Presets festgelegt: `pickBallStyle` schleift bei konstantem Zufall und `'random'` endlos (`do…while (n === ballStyle)`). Der Fake-Takt bricht Frames über 2 s ab (D14).
-- Golden-Fixtures für `tests/unit` stammen aus einer instrumentierten Kopie des Originals: `pnpm gen:golden` (D11).
-- Server: `serve.mjs` bedient `process.cwd()` auf `PORT` (Default 4173); Playwright startet ihn immer selbst (`reuseExistingServer: false`) und bricht ab, wenn der Port belegt ist. Zwei Suites parallel: `PORT=4174 pnpm test:visual` im zweiten Checkout.
-- `tests/visual/smoke.spec.ts` läuft mit echter Uhr gegen den Build. Ablauf: Onboarding, Bot-Match, Pause, Einstellungen, Profil-Statistik; dazu ein Touch-Drag auf `#stick` (Mobile). Fehler: jeder `pageerror` oder `console.error`.
-- Physik-Override (#51/#52): `make-legacy-harness.mjs` setzt in der instrumentierten Kopie `BALL_R0` 28 (#89), `BLOB_SPEED` 5.46 (`BLOB_JUMP` bleibt Legacy -14.2, #130; +5 % am Impuls ergab ~10 % mehr Sprunghöhe) (legacy/ bleibt unverändert); Golden-Fixtures und Pixel-Szenarien mit Ball/Blob-Bewegung beschreiben die neue Physik.
+- Compares `dist/index.html` on one origin (port 4173) against stored images in `tests/visual/__refs__` (`compare: 'ref'`, every scenario, D29); the legacy comparison is removed (#365). Inventory (75 scenarios, desktop and mobile) is in `tests/visual/README.md`. Updating refs (`UPDATE_REFS=1`, D30): `tests/visual/README.md#updating-refs`.
+- Same stubs on both sides: constant `Math.random` (0.5), fake clock, preset localStorage, `timezoneId: UTC`.
+- CSS animations and transitions are frozen (D26). The test checks end states, not keyframes.
+- Fonts must be loaded (`document.fonts.check`), otherwise the scenario aborts.
+- Tolerance 0.001 (see `tests/visual/README.md`); measured noise at most 3e-4.
+- `ballChoice` is fixed in the presets: with constant randomness and `'random'`, `pickBallStyle` loops forever (`do…while (n === ballStyle)`). The fake clock aborts frames over 2 s (D14).
+- Golden fixtures for `tests/unit` come from an instrumented copy of the original: `pnpm gen:golden` (D11).
+- Server: `serve.mjs` serves `process.cwd()` on `PORT` (default 4173); Playwright always starts it itself (`reuseExistingServer: false`) and aborts if the port is taken. Two suites in parallel: `PORT=4174 pnpm test:visual` in the second checkout.
+- `tests/visual/smoke.spec.ts` runs with a real clock against the build. Flow: onboarding, bot match, pause, settings, profile stats; plus a touch drag on `#stick` (mobile). Fails on any `pageerror` or `console.error`.
+- Physics override (#51/#52): `make-legacy-harness.mjs` sets in the instrumented copy `BALL_R0` 28 (#89), `BLOB_SPEED` 5.46 (`BLOB_JUMP` stays legacy -14.2, #130; +5 % on the impulse gave ~10 % more jump height) (legacy/ stays unchanged); golden fixtures and pixel scenarios with ball/blob movement describe the new physics.

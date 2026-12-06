@@ -11,34 +11,34 @@ const bots = { mode: 'bots', twoHumans: false, level: 1 } as const;
 const on = true, purist = false;
 
 describe('hudLabels', () => {
-  it('Mensch: Flagge, Name unverändert, Level', () => {
+  it('human: flag, name unchanged, level', () => {
     expect(show(hudLabels(['Volker', 'Anna'], [7, 2], ['DE', 'AT'], twoHumans, on))).toEqual(['[DE] Volker (Lv 7)', '[AT] Anna (Lv 2)']);
   });
-  it('Turnier: Seite ohne Profil behält neutrale Flagge', () => {
+  it('tournament: side without a profile keeps the neutral flag', () => {
     expect(show(hudLabels(['Volker', 'Gast'], [7, null], ['DE', null], { ...twoHumans, mode: 'tournament' }, on))).toEqual(['[DE] Volker (Lv 7)', '[XX] Gast (Lv —)']);
   });
-  it('Lokal 2P: ein Gast blendet Flagge und Level bei beiden aus', () => {
+  it('local 2P: one guest hides flag and level for both', () => {
     expect(show(hudLabels(['Volker', 'Gast'], [7, null], ['DE', null], twoHumans, on))).toEqual(['Volker', 'Gast']);
     expect(show(hudLabels(['Gast', 'Volker'], [null, 7], [null, 'DE'], twoHumans, on))).toEqual(['Gast', 'Volker']);
   });
-  it('Online und Turnier behalten den Platzhalter', () => {
+  it('online and tournament keep the placeholder', () => {
     expect(show(hudLabels(['Volker', 'Gast'], [7, null], ['DE', null], { mode: 'online', twoHumans: true, level: 1 }, on))).toEqual(['[DE] Volker (Lv 7)', '[XX] Gast (Lv —)']);
     expect(show(hudLabels(['Volker', 'Gast'], [7, null], ['DE', null], { mode: 'tournament', twoHumans: true, level: 1 }, on))).toEqual(['[DE] Volker (Lv 7)', '[XX] Gast (Lv —)']);
   });
-  it('Bot-Match: Mensch ohne Profil zeigt nur den Namen', () => {
+  it('bot match: human without a profile shows only the name', () => {
     expect(show(hudLabels(['Gast', 'BeachBob'], [null, null], [null, null], vsBot, on))).toEqual(['Gast', '[bot] BeachBob (Mittel)']);
   });
-  it('Wiedergabe behält die neutrale Flagge (#283), auch ohne Level', () => {
+  it('replay keeps the neutral flag (#283), also without level', () => {
     expect(show(hudLabels(['Volker', 'Anna'], [null, null], [null, null], twoHumans, false, true))).toEqual(['[XX] Volker', '[XX] Anna']);
     expect(show(hudLabels(['Volker', 'BeachBob'], [null, null], [null, null], vsBot, false, true))).toEqual(['[XX] Volker', '[bot] BeachBob (Mittel)']);
   });
-  it('Purist blendet nur das Level aus, nicht die Flagge', () => {
+  it('purist hides only the level, not the flag', () => {
     expect(show(hudLabels(['Volker', 'Anna'], [7, 2], ['DE', 'AT'], twoHumans, purist))).toEqual(['[DE] Volker', '[AT] Anna']);
   });
-  it('Bot: Roboter und Schwierigkeit, nie Flagge oder Level', () => {
+  it('bot: robot and difficulty, never flag or level', () => {
     expect(show(hudLabels(['Volker', 'BeachBob'], [7, 9], ['DE', 'FR'], vsBot, on))).toEqual(['[DE] Volker (Lv 7)', '[bot] BeachBob (Mittel)']);
   });
-  it('Bot gegen Bot: beide mit tatsächlicher Schwierigkeit', () => {
+  it('bot vs bot: both with their actual difficulty', () => {
     expect(show(hudLabels(['BeachBob', 'SandAnna'], [7, 9], ['DE', 'FR'], { ...bots, level: 2 }, on))).toEqual(['[bot] BeachBob (Schwer)', '[bot] SandAnna (Schwer)']);
   });
 });

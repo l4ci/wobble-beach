@@ -23,6 +23,7 @@ import { planPush } from './doc-push';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
 import { memoryReferralBook, type MemoryReferralBook, type ReferralDeps } from './referral-store';
+import { ACCOUNT_OWNED, type AccountOwnedStore } from './account-owned';
 import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type GrowthBase, type StoreResult, type SyncDoc } from './store';
 
 interface Row { doc: SyncDoc; seq: number; base?: GrowthBase }
@@ -119,17 +120,10 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     if(revoke){revokedHashes.add(hash);revokedDevices.add(id);memberships.delete(id);}
     devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);deviceLastActive.delete(id);revisions.delete(id);referrals.dropDevice(id);
   }
+  // Every store of the one purge registry (#2003); the type keeps this map and ACCOUNT_OWNED in step.
+  const owned:Record<AccountOwnedStore,{deleteAllForAccount(accountId:string):Promise<void>|void}>={replays,boardEntries,matches,ledger,ratings,endings,quests,progress,tournaments,referrals};
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
-    await replays.deleteAllForAccount(intent.accountId);
-    await boardEntries.deleteAllForAccount(intent.accountId);
-    await matches.deleteAllForAccount(intent.accountId);
-    await ledger.deleteAllForAccount(intent.accountId);
-    await ratings.deleteAllForAccount(intent.accountId);
-    await endings.deleteAllForAccount(intent.accountId);
-    await quests.deleteAllForAccount(intent.accountId);
-    await progress.deleteAllForAccount(intent.accountId);
-    await tournaments.deleteAllForAccount(intent.accountId);
-    await referrals.deleteAllForAccount(intent.accountId);
+    for(const {store}of ACCOUNT_OWNED)await owned[store].deleteAllForAccount(intent.accountId);
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
       dropDevice(hash,id,true);
     }

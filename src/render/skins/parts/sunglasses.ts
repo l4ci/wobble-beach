@@ -8,7 +8,7 @@ function lens(ctx: CanvasRenderingContext2D, cx: number, ink: string, glass: str
   ctx.strokeStyle = ink; ctx.lineWidth = 1.4; ctx.stroke();
 }
 
-/** Sonnenbrille am Augenlinien-Anker; zwei dunkle Gläser, Steg, Bügel, grauer Glanzstrich. Bügel zeigt über `PartFrame.facing` nach hinten (−x auf Seite 0, +x auf Seite 1). */
+/** Sunglasses at the eye-line anchor; two dark lenses, bridge, temple, grey shine stroke. The temple points to the back via `PartFrame.facing` (−x on side 0, +x on side 1). */
 export const sunglasses: SkinPart = {
   id: 'sunglasses',
   anchor: 'eye-line', swatch: LENS,
@@ -19,7 +19,7 @@ export const sunglasses: SkinPart = {
     lens(ctx, -8, ink, glass); lens(ctx, 8, ink, glass);
     ctx.beginPath(); ctx.moveTo(-1, -4); ctx.lineTo(1, -4); ctx.strokeStyle = ink; ctx.lineWidth = 1.4; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-15, -4); ctx.lineTo(-21, -6); ctx.stroke();
-    // Glanzstrich bleibt bei x −12…−9 und spiegelt mit `facing` mit (bewusst, Glanz sitzt am Glas, nicht am Bügel).
+    // The shine stroke stays at x −12…−9 and mirrors with `facing` (on purpose: the shine sits on the lens, not the temple).
     ctx.beginPath(); ctx.moveTo(-12, -5); ctx.lineTo(-9, -5); ctx.strokeStyle = GLINT; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.restore();
   },

@@ -1,7 +1,7 @@
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
 
-/** Rote Clownsnase am Augenlinien-Anker: glänzende Kugel unter und zwischen den Augen, leicht zur Blickseite versetzt (`PartFrame.facing`). */
+/** Red clown nose at the eye-line anchor: shiny ball below and between the eyes, slightly offset toward the facing side (`PartFrame.facing`). */
 export const clownnose: SkinPart = {
   id: 'clownnose',
   anchor: 'eye-line', swatch: '#e8262e',

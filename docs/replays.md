@@ -1,37 +1,44 @@
 # Replays
 
-[Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
+[Documentation](README.md) · [Setup and commands](../README.md)
 
-## Aufzeichnungen
+<a id="aufzeichnungen"></a>
+## Recordings
 
-Im Hauptmenü öffnet das Film-Symbol zwischen Inventar und Erfolgen die Replays. Die Liste zeigt abgeschlossene Matches mit Datum, Modus, Namen und Endstand, neueste zuerst. Auch Turnierpartien und Bot gegen Bot werden einzeln aufgezeichnet. Turnierpartien tragen die Runde und eine Matchnummer; mehrere Partien derselben Runde bleiben so unterscheidbar. Pausen fügen keine Eingaben hinzu und werden bei der Wiedergabe übersprungen.
+The main menu's film icon, between Inventory and Achievements, opens completed matches with date, mode, names and final score, newest first. Tournament and bot-v-bot matches record separately; round/match numbers distinguish same-round tournament games. Pauses record no input and disappear in playback.
 
-Auf dem Gerät bleiben bis zu fünf Matches erhalten; ein weiteres ersetzt den ältesten Eintrag. Eingaben (Maus, Touch, Neigung, Gamepad) werden beim Abtasten auf ein festes Raster gerundet (Mausposition auf ganze Pixel, Achsen auf 1/1024) und als kompakte Änderungen gespeichert. Ein Turnier-Match von etwa 10 Minuten (36 000 Ticks) belegt so auch bei Bewegung auf jedem Tick höchstens rund 0,85 MB, meist etwa die Hälfte; pro Replay sind 1 MB erlaubt. Nur eine Aufzeichnung darüber, ein knapper Gerätespeicher oder blockierter Speicher verhindert das Speichern. Dann zeigt die Replay-Liste einen Hinweis, bis das nächste Match gespeichert wurde. Wenn der Gerätespeicher knapp wird, werden ältere Replays früher entfernt oder die neue Aufzeichnung verworfen, damit Platz für Profil und Spielstand bleibt. Ein Fehler bei der Aufzeichnung unterbricht weder das Match noch die Verbuchung von Ergebnissen und Belohnungen.
+Devices retain up to five matches, replacing the oldest. Sampled mouse/touch/tilt/gamepad input rounds to a fixed grid (whole-pixel mouse positions, 1/1024 axes), stored as compact changes. A roughly 10-minute tournament match (36,000 ticks), even moving every tick, needs at most about 0.85 MB, usually half; each replay allows 1 MB. Oversize recordings, scarce or blocked storage prevent saving. The list shows a warning until the next successful save. Under storage pressure, older replays disappear earlier or new recordings are discarded to protect profiles/saves. Recording failures never interrupt play, results or rewards.
 
-Der Puristen-Modus blendet den Button aus; die Aufzeichnung läuft weiter. Zurück oder Escape führt ins Hauptmenü.
+Purist mode hides the button but keeps recording. Back/Escape returns to the main menu.
 
-## Online-Duelle
+<a id="online-duelle"></a>
+## Online duels
 
-Ein regulär beendetes Online-Duell wird auf beiden Geräten gespeichert, sobald die letzten Prüfsummen übereinstimmen. Beide Aufzeichnungen enthalten dieselben bestätigten Eingaben, Namen, Outfits und Ballauswahl. Aufgabe, Verbindungsabbruch, Verlassen oder eine abweichende Prüfsumme erzeugen kein Replay.
+Normally completed online duels save on both devices after final checksums agree, with identical confirmed input, names, outfits and ball selection. Forfeits, disconnects, departures and checksum mismatches create no replay.
 
-## Ansehen und löschen
+<a id="ansehen-und-löschen"></a>
+## Watch and delete
 
-**Abspielen** öffnet das Match mit Spielfeld, Figuren und Ergebnisanzeige. Die Zeitleiste springt zur gewählten Stelle und markiert erzielte Punkte. Die Tasten für Rückwärts und Vorwärts springen jeweils fünf Sekunden; gedrückt halten spult fortlaufend. Leertaste pausiert oder startet, Pfeiltasten springen, Pos1 und Ende wechseln zum Anfang oder Ende. Replays verändern keine Statistiken, Serien, XP oder Erfolge.
+**Play** opens court, players and scoreboard. The timeline seeks and marks points. Back/forward buttons jump five seconds; holding scrubs continuously. Space toggles playback, arrows seek, Home/End jump to start/end. Playback changes no stats, streaks, XP or achievements.
 
-Vor der Wiedergabe simuliert der Client das Match erneut und vergleicht die abschließende Prüfsumme. Ein abweichendes oder beschädigtes Replay erscheint als **Nicht abspielbar** und bleibt löschbar. Eine andere Build-Version allein verhindert die Wiedergabe nicht.
+**Hide controls** or **H** hides the bar, leaving only the small film icon at bottom right; touch, mouse, Enter or gamepad on it shows the controls again, as does **H**. Playback and keyboard controls keep running. The bar is back on the next open.
 
-Die Änderung am Start-Countdown erhält die bisherige Wiedergabe: Ältere Aufzeichnungen spielen weiterhin mit Bewegung während des Countdowns und dem damaligen ersten Aufschlag. Neue Aufzeichnungen speichern ihre Simulationsversion und spielen mit stillstehenden Wobbles während des Countdowns.
+Before playback, the client resimulates and checks the final checksum. Mismatched/corrupt recordings show **Unplayable** but remain deletable. Build-version differences alone do not block playback.
 
-**Löschen** verlangt eine Bestätigung. Bei Kontoreplays wird die Serverkopie entfernt; scheitert das, bleibt der Eintrag sichtbar.
+Countdown compatibility remains: old recordings retain countdown movement and their original first serve; new recordings store simulation version and keep Wobbles still during countdown.
 
-## Kontoreplays
+**Delete** requires confirmation. For account replays, this removes the server copy; failures leave the entry visible.
 
-Ein angemeldetes Konto hält bis zu 20 Replays. Fehlgeschlagene Konto-Uploads bleiben lokal erhalten und werden beim nächsten Matchende oder Listenaufruf erneut versucht; bis dahin können sie das normale Geräte-Limit überschreiten. Ohne erreichbaren Kontodienst zeigt die Liste die lokalen Einträge mit einem Offline-Hinweis. Nach dem Abmelden erscheint wieder die lokale Liste. Siehe auch [Konto und Replay-API](accounts.md#replay-api).
+<a id="kontoreplays"></a>
+## Account replays
 
-## Teilen
+Signed-in accounts retain up to 20 replays. Failed uploads stay local, retrying at next match end/list opening; pending uploads may exceed the device limit. Unreachable account service shows local entries with an offline notice. Signing out restores the local list. [Account/replay API](accounts.md#replay-api).
 
-**Teilen** an einem abspielbaren Listeneintrag erstellt eine eigene öffentliche Kopie und legt `https://wobble-beach.gg/#replay=<shareId>` in die Zwischenablage. Dafür muss der Cloud-Dienst eingerichtet und ein Geräteschlüssel vorhanden sein. Die Meldung bestätigt das Kopieren. Größere Dokumente als 512 KiB JSON werden mit **Zu groß zum Teilen** abgelehnt. Nach zehn Share-Requests pro Gerät und Stunde folgt **Bitte versuche es später erneut**. Bei einem Netzwerk- oder Zwischenablagefehler erscheint eine Fehlermeldung.
+<a id="teilen"></a>
+## Sharing
 
-Jeder mit dem Link kann die Kopie ohne Anmeldung ansehen. Der Browser entfernt das Token aus der Adresszeile, lädt und prüft das Replay und startet den Viewer. Das funktioniert auch beim Öffnen eines Links im bereits laufenden Spiel. Unbekannte, abgelaufene oder nicht mehr verifizierbare Links melden **Replay nicht mehr verfügbar** und führen ins Hauptmenü.
+**Share** on a playable entry creates a separate public copy and copies `https://wobble-beach.gg/#replay=<shareId>` to the clipboard. It requires configured cloud service and a device key; success confirms copying. JSON over 512 KiB shows **Too large to share**. After ten requests/device/hour: **Please try again later**. Network/clipboard failures show errors.
 
-Eine Freigabe läuft 30 Tage nach ihrer Erstellung ab. Das Löschen des Geräte- oder Kontoreplays und eine Kontolöschung entfernen die geteilte Kopie nicht vorzeitig. Namen und Aussehen des aufgezeichneten Matches sind Teil der öffentlichen Kopie.
+Anyone with the link can watch without signing in. The browser removes the address-bar token, loads/verifies the replay and opens playback, including links opened in a running game. Unknown, expired or unverifiable links show **Replay no longer available** and return to the menu.
+
+Shares expire after 30 days. Deleting device/account replays or the account never removes shares early. Public copies include recorded names/appearance.

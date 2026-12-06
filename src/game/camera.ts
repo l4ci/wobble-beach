@@ -1,8 +1,8 @@
 import { GROUND, H, W } from '../config/constants';
 
 /**
- * Kamera als reine Daten: Weltpunkt (x, y) liegt bei Zoom `zoom` auf dem Bildschirm-Anker (ax, ay) (Anteil 0..1 von
- * Breite/Höhe). Browserfrei; `render/view.ts` leitet daraus die Transformation ab, `app/` kopiert pro Frame.
+ * Camera as plain data: world point (x, y) at zoom `zoom` sits on the screen anchor (ax, ay) (share 0..1 of
+ * width/height). Browser-free; `render/view.ts` derives the transform from it, `app/` copies it per frame.
  */
 export interface Camera { x: number; y: number; zoom: number; ax: number; ay: number }
 export interface CameraState { cur: Camera; from: Camera; to: Camera; t: number; dur: number }
@@ -18,7 +18,7 @@ export function createCameraState(): CameraState {
   return { cur: { ...IDENTITY }, from: { ...IDENTITY }, to: { ...IDENTITY }, t: 0, dur: 0 };
 }
 
-/** Neues Ziel. Start ist `from` oder der aktuelle Ist-Wert; `durMs <= 0` springt sofort. */
+/** New target. The start is `from` or the current value; `durMs <= 0` jumps at once. */
 export function setCameraTarget(st: CameraState, to: Camera, durMs: number, from: Camera = st.cur): void {
   st.from = { ...from }; st.to = { ...to }; st.t = 0; st.dur = durMs;
   st.cur = durMs > 0 ? { ...from } : { ...to };
@@ -27,7 +27,7 @@ export function setCameraTarget(st: CameraState, to: Camera, durMs: number, from
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 
-/** Schreibt den Tween um `dtMs` fort (ease-out cubic); am Ende ist `cur` feldgenau `to`. */
+/** Advances the tween by `dtMs` (ease-out cubic); at the end `cur` equals `to` field by field. */
 export function stepCamera(st: CameraState, dtMs: number): void {
   if (st.t >= st.dur) return;
   st.t = Math.min(st.dur, st.t + dtMs);
@@ -86,15 +86,15 @@ export function cameraTransform(width: number, height: number, cam: Camera): { s
   return { s, ox: cam.ax * width - s * cam.x, oy: cam.ay * height - s * cam.y };
 }
 
-/** Ausrichtung hat sich geändert (Resize/Rotation) bei offener Umkleide: ohne Tween auf das Ziel der neuen Ausrichtung. */
+/** Orientation changed (resize/rotation) with the wardrobe open: jump to the new orientation's target without a tween. */
 export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head', compact = portrait, layout?: WardrobeViewport): void {
   const to = wardrobeTarget(portrait, x, y, focus, compact, layout);
-  if (st.t < st.dur) st.to = to;   // laufender Tween (Öffnen/Zurück): nur das Ziel tauschen, Fortschritt bleibt
+  if (st.t < st.dur) st.to = to;   // running tween (open/back): swap only the target, progress stays
   else setCameraTarget(st, to, 0);
 }
 
-/** Harter Reset auf Zoom 1, ohne Tween: für jede Ansicht, die nicht Umkleide oder Hauptmenü ist, und für den Matchstart. */
+/** Hard reset to zoom 1, without a tween: for every view other than wardrobe or main menu, and for match start. */
 export function resetCamera(st: CameraState): void {
-  if (isIdentity(st.cur) && isIdentity(st.to)) return;   // Normalfall im Match: nichts allozieren
+  if (isIdentity(st.cur) && isIdentity(st.to)) return;   // usual case in a match: allocate nothing
   setCameraTarget(st, { ...IDENTITY }, 0);
 }

@@ -7,14 +7,14 @@ import type { Profile } from '../../../src/config/types';
 
 import { decodeProfiles, encodeProfiles, normProfile } from '../../../src/storage/profile-codec';
 
-describe('profile codec: Slots hair und mouth', () => {
-  it('Skin mit Teilen in den neuen Slots übersteht Speichern und Laden', () => {
+describe('profile codec: slots hair and mouth', () => {
+  it('skin with parts in the new slots survives save and load', () => {
     const p = normProfile({ name: 'A', skin: { id: 'bumps', parts: ['shorthair', 'cap:rot', 'walrus'] } }, () => 'x')!;
     expect(p.skin.parts).toEqual(['shorthair', 'cap:rot', 'walrus']);
     const back = decodeProfiles(encodeProfiles([p]), p.id, () => 'y').profiles[0];
     expect(back.skin).toEqual(p.skin);
   });
-  it('Alter Skin ohne die neuen Slots lädt unverändert', () => {
+  it('old skin without the new slots loads unchanged', () => {
     const p = normProfile({ name: 'A', skin: { id: 'bumps', parts: ['cap:rot'] } }, () => 'x')!;
     expect(p.skin).toEqual({ id: 'bumps', parts: ['cap:rot'] });
   });
@@ -23,9 +23,9 @@ describe('profile codec: Slots hair und mouth', () => {
 // Captured with the original catalogue before #235; do not regenerate from the new slots.
 const before = JSON.parse(readFileSync(new URL('../../fixtures/neck-body-before.json', import.meta.url), 'utf8'));
 
-describe('profile codec: Hals/Körper ohne Speichermigration', () => {
+describe('profile codec: neck/body without save migration', () => {
   const original: Profile[] = JSON.parse(before.profiles);
-  it.each(original)('behält alte Ausrüstung, Besitz und Gold: $id', old => {
+  it.each(original)('keeps old equipment, ownership and gold: $id', old => {
     const { id } = old;
     const decoded = decodeProfiles(before.profiles, id, () => 'unused');
     const profile = decoded.profiles.find(p => p.id === id)!;
@@ -42,7 +42,7 @@ describe('profile codec: Hals/Körper ohne Speichermigration', () => {
     expect(decodeStats(stats).gold).toBe(713);
     expect('careerStep' in decodeStats(stats)).toBe(false);   // #1725: the career step stays absent until the first career win
   });
-  it('leitet auch bei Profilen ohne Inventarliste den Besitz aus alten IDs ab', () => {
+  it('derives ownership from old IDs also for profiles without an inventory list', () => {
     for (const old of original) {
       const { inventory: _inventory, ...legacy } = old;
       const p = normProfile(legacy, () => 'unused')!;

@@ -32,7 +32,7 @@ export const REQUIRED_ACCOUNT_CASES: Readonly<Record<string, readonly string[]>>
   'replays-share-denied': ['clipboard-denied'],
   'replays-share-too-large': ['too-large'],
   'replays-share-try-later': ['try-later'],
-  'replay-viewer': ['paused', 'playing', 'loading', 'seeked', 'marks'],
+  'replay-viewer': ['paused', 'playing', 'loading', 'seeked', 'marks', 'controls-shown', 'controls-hidden'],
   'online-lobby': ['default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'],
   'online-status-phases': ['idle', 'waiting', 'connecting', 'found', 'failed'],
   'online-status-failures': ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'signin', 'ranked', 'unreachable'],

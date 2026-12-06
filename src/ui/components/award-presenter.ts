@@ -5,15 +5,15 @@ import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
 import { itemLabel } from '../item-label';
 
-/** Karten am Spielende: nur Seiten mit Award. */
+/** Cards at game over: only sides with an award. */
 export function awardCards(awards: readonly [GameAwardView | null, GameAwardView | null]): GameAwardView[] {
   return awards.filter((a): a is GameAwardView => a !== null);
 }
 
 /**
- * Keyframes für die Balkenbreite über alle durchlaufenen Level. Ein Level-Wechsel ist ein Sprung
- * (zwei Keyframes, gleicher Offset: 100 % dann 0 %), damit EINE Animation Füllen, Sprung und Weiterfüllen trägt.
- * Offsets folgen der zurückgelegten Strecke; die Easing steht je Keyframe, damit der Sprung zeitlich festliegt.
+ * Keyframes for the bar width across all levels passed. A level change is a jump
+ * (two keyframes, same offset: 100 % then 0 %), so ONE animation carries fill, jump and refill.
+ * Offsets follow the distance covered; the easing is set per keyframe so the jump is fixed in time.
  */
 export function barKeyframes(segs: readonly LevelSegment[]): Keyframe[] {
   const total = segs.reduce((n, s) => n + (s.to - s.from), 0) || 1, easing = BAR_EASING;
@@ -26,12 +26,12 @@ export function barKeyframes(segs: readonly LevelSegment[]): Keyframe[] {
     kf.push({ offset, width: `${s.to * 100}%`, easing });
     if (i < segs.length - 1) kf.push({ offset, width: '0%', easing });
   });
-  // Haltepunkt am Ende: der Rest der Dauer gehört dem Pop, auch wenn der Zuwachs genau auf der Schwelle endet
+  // Hold point at the end: the rest of the duration belongs to the pop, even when the gain ends exactly on the threshold
   if (fill < 1) kf.push({ offset: 1, width: kf[kf.length - 1].width, easing });
   return kf;
 }
 
-/** Offset des ersten Level-Sprungs (0..FILL_SHARE) oder null ohne Level-Up; hinter dem Balken bleibt immer Zeit für den Pop. */
+/** Offset of the first level jump (0..FILL_SHARE) or null without level-up; after the bar there is always time for the pop. */
 export function jumpOffset(segs: readonly LevelSegment[]): number | null {
   if (segs.length < 2) return null;
   const total = segs.reduce((n, s) => n + (s.to - s.from), 0) || 1;
@@ -40,14 +40,14 @@ export function jumpOffset(segs: readonly LevelSegment[]): number | null {
 
 const BAR_EASING = 'cubic-bezier(.3,1,.4,1)';
 const BAR_MS = 1600, BAR_DELAY_MS = 500, POP_MS = 320;
-/** Anteil der Dauer für das Balkenfüllen bei Level-Up; der Rest ist der Pop. */
+/** Share of the duration for the bar fill on level-up; the rest is the pop. */
 const FILL_SHARE = 1 - POP_MS / BAR_MS;
 
 /**
- * Schlanker Belohnungsblock (#581, #935): Serie über den Zählern (+XP, +Gold), darunter Level-Pille mit Balken
- * und bei Level-Up „Level up!“ unter dem Balken. `reserveStreak` hält bei zwei Karten, von denen nur eine
- * eine Serie hat, eine unsichtbare Zeile frei, damit die Zähler beider Karten auf einer Höhe bleiben.
- * Rechenwege (Gold-Teile, Faktor, Serienbonus) stehen hier nicht mehr.
+ * Slim reward block (#581, #935): streak above the counters (+XP, +Gold), below it the level pill with bar
+ * and, on level-up, "Level up!" under the bar. With two cards of which only one has a streak, `reserveStreak`
+ * keeps an invisible row free so the counters of both cards stay level.
+ * The breakdown (gold parts, factor, streak bonus) is no longer shown here.
  */
 export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserveStreak = false, color?: string): string {
   const { level } = levelProgress(a.xpAfter), before = segs[0].level, up = segs.length > 1;
@@ -68,7 +68,7 @@ export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserv
     + `${levelUp}${levelItems}${career}</div>`;
 }
 
-/** Startet je Karte genau eine Animation pro Element (Web Animations API; `fill: both` hält den Endzustand, `finish()` springt dorthin). */
+/** Starts exactly one animation per element on each card (Web Animations API; `fill: both` holds the end state, `finish()` jumps there). */
 function animateCard(card: HTMLElement, segs: readonly LevelSegment[]): void {
   const timing: KeyframeAnimationOptions = { duration: BAR_MS, delay: BAR_DELAY_MS, fill: 'both', easing: 'linear' };
   card.querySelector('.xpbar i')!.animate(barKeyframes(segs), timing);

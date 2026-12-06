@@ -38,34 +38,34 @@ export function matchScale(pointsToWin: number, target: number): number {
 
 export interface Award {
   gold: number; xp: number;
-  /** Goldanteile eines beendeten Matches, vor Bot-Faktor und Siegesserie. */
+  /** Gold parts of a finished match, before bot factor and win streak. */
   goldPoints?: number; goldSets?: number; goldGame?: number;
 }
 
 export interface GameResult {
   winner: 0 | 1;
-  /** Seite, deren Gutschrift berechnet wird. */
+  /** Side whose credit is computed. */
   side: 0 | 1;
-  /** Endstand der Sätze (`MatchState.sets`), inklusive des letzten. */
+  /** Final set count (`MatchState.sets`), including the last set. */
   sets: [number, number];
-  /** Punkte je beendetem Satz (`MatchState.setScores`), inklusive des letzten. */
+  /** Points per finished set (`MatchState.setScores`), including the last one. */
   setScores: readonly (readonly [number, number])[];
-  /** Schmetterbälle des ganzen Matches. */
+  /** Smashes of the whole match. */
   smashes: [number, number];
-  /** Standard-Punktziel als Gold-Cap je Seite und Satz (15, Turbo 10). */
+  /** Standard points target as gold cap per side and set (15, turbo 10). */
   target: number;
-  /** Punkte je Satz, nach denen bezahlt wird (`payTerms`); unter 15 (Turbo 10) wird die Match-XP anteilig. */
+  /** Points per set that are paid for (`payTerms`); below 15 (turbo 10) the match XP is pro rata. */
   pointsToWin: number;
   /** Gold extra per won set (`payTerms`); absent: by `pointsToWin`. */
   setExtra?: number;
   mode: GameMode;
-  /** Index in `DIFF`; zählt nur im Bot-Modus. */
+  /** Index in `DIFF`; counts only in bot mode. */
   botLevel: number;
 }
 
 const NONE: Award = { gold: 0, xp: 0 };
 
-/** Gold und XP einer Seite für ein beendetes Spiel. Bot-vs-Bot zahlt nichts. */
+/** Gold and XP of one side for a finished game. Bot vs. bot pays nothing. */
 export function awardFor(r: GameResult): Award {
   if (r.mode === 'bots') return { ...NONE };
   const f = r.mode === 'bot' ? (BOT_FACTOR[r.botLevel] ?? 1) : 1, won = r.winner === r.side;
@@ -124,7 +124,7 @@ export function departureBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: Ru
   });
 }
 
-/** Gutschriften beider Seiten; `null` für eine Seite ohne Profil. Eine `idle`e Seite (lokal zu zweit, nie Eingabe) erhält nichts. */
+/** Credits of both sides; `null` for a side without a profile. An `idle` side (local two-player, never any input) gets nothing. */
 export function gameAwards(r: Omit<GameResult, 'side'>, hasProfile: readonly [boolean, boolean], idle: readonly [boolean, boolean] = [false, false]): [Award | null, Award | null] {
   return [0, 1].map(i => hasProfile[i] ? (idle[i] ? { ...NONE } : awardFor({ ...r, side: i as 0 | 1 })) : null) as [Award | null, Award | null];
 }
@@ -147,7 +147,7 @@ export function shownEconomy(server: { gold: number; xp: number; pending?: numbe
   return server ? { gold: server.gold, xp: server.xp, pending: server.pending ?? 0 } : { gold: own?.gold ?? 0, xp: own?.xp ?? 0, pending: 0 };
 }
 
-/** Anzeigewerte eines Spiels für das Game-Over-Overlay (Profilseite mit Award). */
+/** Display values of a game for the game-over overlay (profile side with award). */
 export interface GameAwardView {
   name: string; xp: number; gold: number; goldPoints?: number; goldSets?: number; goldGame?: number; goldFactor?: number; xpBefore: number; xpAfter: number;
   /** Set only for a won streak-eligible match: win count, multiplier in tenths (10 = 1.0x) and the extras already inside `xp`/`gold`. */
@@ -190,13 +190,13 @@ export function nextMilestone(level: number): { level: number; item: string | nu
 export interface LevelProgress { level: number; into: number; span: number; left: number }
 export interface LevelSegment { level: number; from: number; to: number }
 
-/** Fortschritt zum nächsten Level: `into` XP seit Levelbeginn, `span` Länge des Levels, `left` Rest. */
+/** Progress to the next level: `into` XP since the level began, `span` length of the level, `left` remainder. */
 export function levelProgress(xp: number): LevelProgress {
   const level = levelFor(xp), start = thresholdFor(level), span = thresholdFor(level + 1) - start, into = Math.max(0, xp) - start;
   return { level, into, span, left: span - into };
 }
 
-/** Balkenabschnitte eines XP-Zuwachses (Bruchteile 0..1): ein Eintrag je durchlaufenem Level, auch bei Sprüngen über mehrere. */
+/** Bar segments of an XP gain (fractions 0..1): one entry per level passed, also when jumping over several. */
 export function levelSegments(xpBefore: number, xpAfter: number): LevelSegment[] {
   const a = levelProgress(xpBefore), b = levelFor(xpAfter), out: LevelSegment[] = [];
   for (let l = a.level; l <= b; l++) {

@@ -10,7 +10,7 @@ function stroke(ctx: Ctx, color: string, width: number): void {
   ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
 }
 
-/** Gold als Basis unterscheidet sich von allen vier benannten Varianten. */
+/** Gold as the base differs from all four named variants. */
 const BASE = { fill: PALETTES.Gold.base, edge: PALETTES.Gold.line };
 function colors(f: PartFrame): { fill: string; edge: string } {
   return f.tint ?? BASE;
@@ -33,7 +33,7 @@ function round(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f
   // tessellation is not pixel-symmetric when the same path is merely redrawn.
   ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing; side *= f.facing;
   const c = colors(f), ry = kind === 'jump' ? 6.4 : kind === 'lost' ? 4.5 : 5.7;
-  // Auch beim Jubel bleibt die runde weiße Augenform mit farbigem Bogen sichtbar.
+  // Even when cheering, the round white eye shape with its coloured arc stays visible.
   ctx.beginPath(); ctx.ellipse(0, 0, 6.1, ry, 0, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill();
   stroke(ctx, c.edge, 1);
   ctx.save(); ctx.clip();
@@ -69,7 +69,7 @@ function cat(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: 
     ctx.beginPath(); ctx.arc(gx + 1, gy, 0.7, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
   }
   ctx.restore();
-  // Zugespitzte äußere Augenwinkel erhalten den Katzencharakter auch bei Jubel.
+  // Pointed outer eye corners keep the cat look even when cheering.
   ctx.beginPath(); ctx.moveTo(side * 4, 0); ctx.lineTo(side * 7.5, -2); ctx.lineTo(side * 6, 2); stroke(ctx, c.edge, 1.3);
   brow(ctx, kind, side, f.palette.line);
 }
@@ -82,7 +82,7 @@ function button(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
     ctx.beginPath(); ctx.moveTo(-2.8, 1); ctx.quadraticCurveTo(0, -3, 2.8, 1); stroke(ctx, INK, 1.2);
     for (const x of [-1.7, 1.7]) { ctx.beginPath(); ctx.arc(x, 2.3, 0.75, 0, TAU); ctx.fillStyle = INK; ctx.fill(); }
   } else {
-    // Die vier Knopflöcher und der Faden bewegen sich zusammen mit dem Blick.
+    // The four buttonholes and the thread move with the gaze.
     const x = gx * 0.65, y = gy * 0.65;
     for (const dx of [-1.4, 1.4]) for (const dy of [-1.3, 1.3]) {
       ctx.beginPath(); ctx.arc(x + dx, y + dy, 0.8, 0, TAU); ctx.fillStyle = INK; ctx.fill();
@@ -96,7 +96,7 @@ function button(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
 function sleepy(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
   const c = colors(f), ry = kind === 'jump' ? 3.8 : kind === 'smash' ? 1.8 : kind === 'lost' ? 1.6 : 2.5;
   if (kind === 'cheer') {
-    // Geschlossene, flache Lider statt der offenen Sprungaugen anderer Stile.
+    // Closed, flat lids instead of the open jump eyes of other styles.
     ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.quadraticCurveTo(0, -1, 5.5, 1); stroke(ctx, c.fill, 3);
     ctx.beginPath(); ctx.moveTo(-5.5, 2); ctx.quadraticCurveTo(0, 0, 5.5, 2); stroke(ctx, INK, 1.1);
   } else {
@@ -105,7 +105,7 @@ function sleepy(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
     ctx.beginPath(); ctx.ellipse(gx, 2 + gy * 0.5, 2.9, ry + 1, 0, 0, TAU); ctx.fillStyle = c.fill; ctx.fill();
     ctx.beginPath(); ctx.ellipse(gx, 2 + gy * 0.5, 1, ry, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
     ctx.restore();
-    // Gerade schwere Oberlider bleiben bei Sprung und Smash sichtbar.
+    // Straight heavy upper lids stay visible on jump and smash.
     ctx.beginPath(); ctx.moveTo(-6, 2 - ry * 0.45); ctx.quadraticCurveTo(0, 2 - ry * 0.15, 6, 2 - ry * 0.45); stroke(ctx, c.fill, 2.1);
     ctx.beginPath(); ctx.moveTo(-6, 1 - ry * 0.45); ctx.quadraticCurveTo(0, 1 - ry * 0.15, 6, 1 - ry * 0.45); stroke(ctx, c.edge, 1);
   }
@@ -113,16 +113,16 @@ function sleepy(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
   brow(ctx, kind, side, f.palette.line);
 }
 
-/** Zyklop: ein großes Auge in der Mitte (`single`), Augenbraue als durchgehender Bogen. */
+/** Cyclops: one large eye in the centre (`single`), eyebrow as one continuous arc. */
 function cyclops(ctx: Ctx, kind: FaceKind, _side: number, gx: number, gy: number, f: PartFrame): void {
-  // Wie beim runden Auge: Kontur und Blick an facing registrieren (Raster-Spiegelsymmetrie).
+  // As with the round eye: register contour and gaze to facing (raster mirror symmetry).
   ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing;
   const c = colors(f), rx = 10.5, ry = kind === 'jump' ? 7.8 : kind === 'lost' ? 5.6 : 6.9, ink = f.palette.line;
   ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill();
   stroke(ctx, c.edge, 1.2);
   ctx.save(); ctx.clip();
   if (kind === 'cheer') {
-    // Geschlossenes, lachendes Auge: breiter Farbbogen mit Lidlinie, die Form bleibt ein großes Auge.
+    // Closed, laughing eye: wide colour arc with a lid line; the shape stays one large eye.
     ctx.beginPath(); ctx.moveTo(-7.5, 3); ctx.quadraticCurveTo(0, -5, 7.5, 3); stroke(ctx, c.fill, 4);
     ctx.beginPath(); ctx.moveTo(-7, 4); ctx.quadraticCurveTo(0, -3, 7, 4); stroke(ctx, INK, 1.4);
   } else {
@@ -136,7 +136,7 @@ function cyclops(ctx: Ctx, kind: FaceKind, _side: number, gx: number, gy: number
     }
   }
   ctx.restore();
-  // Eine einzige Braue über dem Auge; beim Jubel entfällt sie wie bei den anderen Stilen.
+  // A single brow above the eye; dropped when cheering, as in the other styles.
   ctx.beginPath();
   switch (kind) {
     case 'neutral': ctx.moveTo(-8, -7); ctx.quadraticCurveTo(0, -11, 8, -7); break;
@@ -170,9 +170,9 @@ function charcoal(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number
   ctx.restore();
 }
 
-/** Wackelaugen: weiße Kuppel mit farbigem Rand, lose schwarze Pupille. Die Pupille folgt dem Blick und rutscht je Ausdruck (Sprung unten, Smash vorn oben, verloren schielend unten, Jubel oben außen). */
+/** Googly eyes: white dome with a coloured rim, loose black pupil. The pupil follows the gaze and slides per expression (jump: down, smash: front top, lost: cross-eyed down, cheer: top outer). */
 function googly(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
-  // Wie beim runden Auge: Kontur und Blick an facing registrieren (Raster-Spiegelsymmetrie); +x = Blickseite.
+  // As with the round eye: register contour and gaze to facing (raster mirror symmetry); +x = facing side.
   ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing; side *= f.facing;
   const c = colors(f), r = kind === 'jump' ? 7.2 : 6.6;
   ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill();
@@ -186,9 +186,9 @@ function googly(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
   ctx.restore();
   ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); stroke(ctx, c.fill, 2);
   ctx.beginPath(); ctx.arc(0, 0, r + 1.1, 0, TAU); stroke(ctx, c.edge, 0.7);
-  // Glanz auf der Kunststoffkuppel bleibt fest, die Pupille wackelt darunter.
+  // The shine on the plastic dome stays fixed; the pupil wobbles below it.
   ctx.beginPath(); ctx.arc(-2.6, -3, 1.1, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
-  // Keine Braue: sie läge auf dem Rand; den Ausdruck trägt die lose Pupille.
+  // No brow: it would sit on the rim; the loose pupil carries the expression.
   ctx.restore();
 }
 

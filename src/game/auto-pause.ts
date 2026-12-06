@@ -1,11 +1,11 @@
 import type { GameMode } from '../config/rules';
 
-/** Phasen, in denen ein laufendes Spiel steckt (gleiche Liste wie die Pause-Geste). */
+/** Phases of a running game (same list as the pause gesture). */
 const LIVE_PHASES: readonly string[] = ['countdown', 'serve', 'play', 'point', 'setend'];
-/** Modi ohne Auto-Pause: Demo ohne Spieler. Online pausiert gespiegelt (Netz-Ereignis, Grund `focus`): der Gegner wartet und sieht, warum. */
+/** Modes without auto-pause: demo has no player. Online pauses mirrored (net event, reason `focus`): the opponent waits and sees why. */
 const NO_AUTO_PAUSE: readonly GameMode[] = ['bots'];
 
-/** Entscheidet, ob ein Fokus-/Sichtbarkeitsverlust das laufende Spiel pausiert. Browserfrei. */
+/** Decides whether a loss of focus/visibility pauses the running game. Browser-free. */
 export function shouldAutoPause(mode: GameMode, phase: string): boolean {
   return LIVE_PHASES.includes(phase) && !NO_AUTO_PAUSE.includes(mode);
 }

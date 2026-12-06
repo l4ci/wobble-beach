@@ -82,8 +82,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   const { reportSave, saveStatsOf } = d.persistence;
   const saveProfile = (): void => { d.persistence.saveProfile(); d.boardChanged?.(); };
   const { activateQuestProfile, settleQuestMatch } = d.quests;
-  // ---------- Profil, Statistiken, Erfolge ----------
-  // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
+  // ---------- Profile, stats, achievements ----------
+  // Profile state (S.profile = active profile, S.profiles = all, S.coopProf = profile ids per side) lives in app.session
   function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
     const prefs = S.inputPreferences;
     if (prefs.version === 0 && !prefs.choices[inputKey(id)] && !prefs.deleted.includes(inputKey(id))) {
@@ -105,7 +105,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     activateQuestProfile();
     if (p) d.economy.activated(p.id);
   }
-  /** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
+  /** Redraws the profile button; without visible progress (purist mode) without level. */
   function refreshProfileButton(): void {
     updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
   }
@@ -124,7 +124,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     S.coopProf = S.coopProf.map(id => id === gone.id ? null : id) as typeof S.coopProf;
     setActiveProfile(S.profiles[0] ?? null); return gone;
   }
-  // Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
+  // Onboarding done: create and activate the profile (the screen switches the view)
   function createProfile(d: OnboardDraft): Profile {
     S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: DEFAULT_BALL, ballEquipmentVersion: BALL_EQUIPMENT_VERSION, country: d.country });
     S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
@@ -133,7 +133,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     activateQuestProfile();
     return S.profile;
   }
-  // Welches Profil spielt auf Seite i? (null = keins → keine Statistik für diese Seite)
+  // Which profile plays on side i? (null = none → no stats for this side)
   function profileAt(i: number): Profile | null {
     if (S.mode === 'bot') return i === 0 ? S.profile : null;
     if (S.mode === '2p') return profileById(S.coopProf[i]);
@@ -141,7 +141,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (S.mode === 'tournament' && tour.cur) { const pl = i === 0 ? tour.cur.a : tour.cur.b; return profileById(pl.profileId); }
     return null;
   }
-  // Lokal Coop: Name, Farbe (und beim Anheften das Gerät) aus den gewählten Profilen übernehmen
+  // Local coop: take name, colour (and, when pinning, the device) from the chosen profiles
   function applyCoopProfiles(): void {
     const pool = ownedColors(S.profile);
     for (let i = 0; i < 2; i++) {
@@ -155,15 +155,15 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor], pool);
   }
   function applyProfileToPlayer1(): void {
-    // Nur im Menü: in einem pausierten Spiel würde das die Skins beider Seiten überschreiben.
+    // Menu only: in a paused game this would overwrite the skins of both sides.
     if (S.match.phase === 'menu') assignMenuSkins(app, S.profile);
     if (!S.profile) return;
     playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
     if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied)[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
   }
 
-  // ---------- Profil-Felder: mutieren, speichern, Folgen anwenden (eine Stelle) ----------
-  /** Schreibt ein Feld des aktiven Profils; `follow` läuft erst nach dem Speichern. */
+  // ---------- Profile fields: mutate, save, apply follow-ups (one place) ----------
+  /** Writes a field of the active profile; `follow` runs only after the save. */
   function editProfile(mutate: (p: Profile) => void, follow?: () => void): void {
     const p = S.profile; if (!p) return;
     mutate(p); saveProfile(); follow?.();
@@ -232,7 +232,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   function setProfileDevice(device: Profile['device']): void {
     setInputs(legacyInputs(device, localInputCapabilities()) ?? defaultInputs(localInputCapabilities()));
   }
-  /** Inventar: Item ausrüsten bzw. Slot leeren; die Menüfigur wechselt sofort, danach wird das Profil gespeichert. */
+  /** Inventory: equip an item or clear a slot; the menu figure changes at once, then the profile is saved. */
   function equipItem(id: string): void {
     if (!S.profile) return;
     const color = colorOfItem(id);
@@ -255,7 +255,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     equipSkin(app, S.profile, unequip(S.profile, slot)); saveProfile();
   }
 
-  /** Inventar-Vorschau: nur die Menüfigur, nie gespeichert. */
+  /** Inventory preview: only the menu figure, never saved. */
   function previewItem(id: string): void { if (S.profile && !ballById(id)) previewSkin(app, S.profile, id); }
   function clearItemPreview(): void { clearPreview(app, S.profile); }
 
@@ -269,7 +269,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     });
     announceUnlocks(p.id, unlocks);
   }
-  /** Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`). */
+  /** Purist mode: achievements still count, only the toast is dropped; the display (`show`) decides whether it appears. */
   /** Tiers reached this page session, for the pause-menu achievements order; memory only. */
   const recentUnlocks = createRecentUnlocks();
   function announceUnlocks(profileId: string, unlocks: readonly AchievementUnlock[]): void {
@@ -353,7 +353,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     toast({ gain, title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory });
     return true;
   }
-  /** Kauf im Shop: Gold abziehen (oder der Server bucht), Item ins Inventar, Profil UND Statistik speichern, toasten. Eine gekaufte Farbe wird getragen. */
+  /** Shop purchase: deduct gold (or the server books it), add the item to the inventory, save profile AND stats, toast. A bought colour is worn. */
   function buyItem(id: string): boolean | Promise<boolean> {
     // The shop sells only known items; the toast shows the icon of the item's category (#1715).
     const p = S.profile, item = cosmeticById(id); if (!p || !item) return false;
@@ -367,7 +367,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     return after(d.economy.buySet(p, set), out => purchaseFeedback(p, out, name, SETS_ICON));
   }
 
-  /** XP des Profils; Level und Ringfüllung werden daraus abgeleitet. */
+  /** The profile's XP; level and ring fill derive from it. */
   function xpOf(p: Profile): number { return shownEconomy(d.economy.view(p.id), statsOf(p)).xp; }
 
   function secret(key: string, n = 1): void {
@@ -477,10 +477,10 @@ export function createProfileService(d: ProfileServiceDeps) {
       if (p === S.profile) refreshProfileButton();
     }
     settleQuestMatch(winIdx as 0 | 1, ms);
-    S.lastAwards = views;   // neues Tupel pro Spiel: das Game-Over-Overlay baut die Karten nur bei neuer Referenz
+    S.lastAwards = views;   // new tuple per game: the game-over overlay builds the cards only for a new reference
   }
 
-  // ---------- Turnier ----------
+  // ---------- Tournament ----------
   function tourRecord(winIdx: number, ms: MatchStats): void {
     recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms });
     if (tour.stage === 'done') {
@@ -490,7 +490,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     }
   }
 
-  /** Die Profil-Operationen, die die UI über den Kontext erreicht (UiContext.profileActions). */
+  /** The profile operations the UI reaches through the context (UiContext.profileActions). */
   const profileActions: ProfileActions = {
     setInputs, setName: setProfileName, setColor: setProfileColor, setCountry: setProfileCountry, setDevice: setProfileDevice,
     create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
