@@ -3,6 +3,7 @@ import type { AccountCollection } from '@wobble/shared';
 import { ACH_TIERS, achTierGold, levelFor, levelRewards, parseQuestState, type QuestState } from '@wobble/shared/match';
 import { SERVER_ONLY_SOURCES, type LedgerSource } from './ledger';
 import { liveAccount } from './pg-read-fence';
+import { withTransaction } from './pg-transaction';
 
 /**
  * The reconciliation report before the cutover (#1513, task T4 of the #1347 plan). `takeBaseline` stores each synced profile's
@@ -141,13 +142,7 @@ export function reconcileProfile(f: ProfileFacts): ReconRow[] {
 
 /** One transaction on one snapshot of the database: the baseline reads the saves and the ledger at the same moment. */
 async function inSnapshot<T>(db: pg.Pool, readOnly: boolean, run: (c: pg.PoolClient) => Promise<T>): Promise<T> {
-  const c = await db.connect();
-  try {
-    await c.query(`BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ${readOnly ? ' READ ONLY' : ''}`);
-    const out = await run(c);
-    await c.query('COMMIT');
-    return out;
-  } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
+  return withTransaction(db, run, `BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ${readOnly ? ' READ ONLY' : ''}`);
 }
 
 /** The saves of every account that is not being deleted, parsed; an unreadable body reads as empty. */

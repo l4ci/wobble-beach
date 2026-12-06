@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { seriesStart } from './admin-store';
+import { inTransaction, withTransaction } from './pg-transaction';
 import { DAY_ROWS, dayOf, dayStart, dayTotals, visitStatsFromRows, VISIT_LIVE_WINDOW_MS, VISIT_RETENTION_DAYS, type DayAggregate, type VisitStatRow, type VisitStore } from './visit-store';
 
 const DAY = 86_400_000;
@@ -10,8 +11,7 @@ const DURATION_SQL = `CASE WHEN last_seen_at - started_at < 10000 THEN '<10s' WH
 export function pgVisitStore(pool: pg.Pool): VisitStore {
   async function rollUpDay(c: pg.PoolClient, day: number, today: number, hasTotals: boolean): Promise<{ written: boolean; deleted: number }> {
     const from = day, to = day + DAY;
-    await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
-    try {
+    return inTransaction(c, async c => {
       let written = false, deleted = 0;
       if (!hasTotals) {
         const agg: DayAggregate = { referrers: new Map(), durations: new Map(), matches: new Map(), registrations: 0 };
@@ -29,9 +29,8 @@ export function pgVisitStore(pool: pg.Pool): VisitStore {
         deleted += (await c.query('DELETE FROM visits WHERE started_at >= $1 AND started_at < $2', [from, to])).rowCount ?? 0;
         deleted += (await c.query('DELETE FROM visit_events WHERE at >= $1 AND at < $2', [from, to])).rowCount ?? 0;
       }
-      await c.query('COMMIT');
       return { written, deleted };
-    } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; }
+    }, 'BEGIN ISOLATION LEVEL REPEATABLE READ');
   }
   return {
     async stats(now) {
@@ -67,9 +66,7 @@ export function pgVisitStore(pool: pg.Pool): VisitStore {
     },
     async persist(batch) {
       if (!batch.visits.length && !batch.seen.length && !batch.events.length) return;
-      const c = await pool.connect();
-      try {
-        await c.query('BEGIN');
+      await withTransaction(pool, async c => {
         if (batch.visits.length) await c.query(`INSERT INTO visits(id, started_at, last_seen_at, referrer_host, landing_path)
           SELECT t.id, t.s, t.s, t.r, t.p FROM unnest($1::text[], $2::bigint[], $3::text[], $4::text[]) AS t(id, s, r, p) ON CONFLICT(id) DO NOTHING`,
           [batch.visits.map(v => v.id), batch.visits.map(v => v.startedAt), batch.visits.map(v => v.referrerHost), batch.visits.map(v => v.landingPath)]);
@@ -80,8 +77,7 @@ export function pgVisitStore(pool: pg.Pool): VisitStore {
           SELECT t.v, t.s, t.at, t.k, t.m FROM unnest($1::text[], $2::int[], $3::bigint[], $4::text[], $5::text[]) AS t(v, s, at, k, m)
           JOIN visits ON visits.id = t.v ON CONFLICT(visit_id, seq) DO NOTHING`,
           [batch.events.map(e => e.visitId), batch.events.map(e => e.seq), batch.events.map(e => e.at), batch.events.map(e => e.kind), batch.events.map(e => e.mode)]);
-        await c.query('COMMIT');
-      } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
+      });
     },
     async rollUp(now) {
       const today = dayStart(now), written: string[] = [];
