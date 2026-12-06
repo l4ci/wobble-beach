@@ -86,16 +86,21 @@ test('device chip boxes retain height and normalize former emoji advances', asyn
     button.parentElement!.append(original);
     const base = original.getBoundingClientRect(), branch = button.getBoundingClientRect();
     original.remove();
-    return { label: button.textContent!.trim(), drawingWidth: button.querySelector('svg')!.getBoundingClientRect().width, base: { width: base.width, height: base.height }, branch: { width: branch.width, height: branch.height } };
+    const drawing = button.querySelector('svg')!.getBoundingClientRect(), text = document.createRange();
+    text.selectNodeContents([...button.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())!);
+    return { label: button.textContent!.trim(), drawingWidth: drawing.width, gap: text.getBoundingClientRect().left - drawing.right, base: { width: base.width, height: base.height }, branch: { width: branch.width, height: branch.height } };
   }));
   expect(measurements).toHaveLength(6);
   await test.info().attach('device-chip-boxes', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' });
+  const keyboard = (label: string) => ['WASD', '← ↑ →'].includes(label);
+  const otherGap = measurements.find(item => !keyboard(item.label))!.gap;
   for (const item of measurements) {
     expect(item.branch.height, item.label).toBe(item.base.height);
-    // The keyboard drawing can paint into the surrounding whitespace without widening its old text slot.
-    const delta = ['WASD', '← ↑ →'].includes(item.label) ? 0 : browserName === 'webkit' ? -2 : 0;
+    // The 15px keyboard drawing is wider than its old 8.8px text slot (#2020): the chip grows by the overhang, so the label keeps the icon gap of the other chips.
+    const delta = keyboard(item.label) ? 15 * .206666667 : browserName === 'webkit' ? -2 : 0;
     expect(item.branch.width - item.base.width, item.label).toBeCloseTo(delta, 0);
-    if (['WASD', '← ↑ →'].includes(item.label)) expect(item.drawingWidth).toBe(15);
+    expect(item.gap, item.label).toBeCloseTo(otherGap, 0);
+    if (keyboard(item.label)) expect(item.drawingWidth).toBe(15);
   }
 });
 

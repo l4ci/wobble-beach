@@ -1,0 +1,69 @@
+import { expect, test, type Page } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
+
+// UI polish batch (#2020): tabular digits, aligned amounts, wrap rules, toggle motion and the keyboard chip gap.
+
+/** Right edge of an element's own text, without trailing marks such as the provisional "?". */
+const textRight = (page: Page, selector: string) => page.locator(selector).evaluateAll(els => els.map(el => {
+  const range = document.createRange();
+  range.selectNodeContents(el.firstChild!);
+  return range.getBoundingClientRect().right;
+}));
+
+test('leaderboard ratings end at one x with and without the provisional mark', async ({ page }) => {
+  await openVerifiedFrame(page, 'leaderboard', 'ready');
+  const rights = await textRight(page, '.lb-row .lb-rating');
+  expect(await page.locator('.lb-row .lb-prov').count()).toBeGreaterThan(0);
+  expect(Math.max(...rights) - Math.min(...rights)).toBeLessThan(0.5);
+});
+
+test('quest coins stand at one x whatever the gold amount', async ({ page }) => {
+  await openVerifiedFrame(page, 'quests-pause', 'open');
+  const coins = await page.locator('.quest-line .quest-gold .quest-coin').evaluateAll(els => els.map(el => el.getBoundingClientRect().left));
+  const amounts = await page.locator('.quest-line .quest-gold > span[aria-hidden="true"]').allTextContents();
+  expect(new Set(amounts).size, amounts.join()).toBeGreaterThan(1);
+  expect(Math.max(...coins) - Math.min(...coins), amounts.join()).toBeLessThan(0.5);
+  expect(await page.locator('.quest-line .quest-gold').first().evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
+});
+
+test('changing numbers use tabular digits', async ({ page }) => {
+  await openVerifiedFrame(page, 'settings-zoom', 'entry');
+  expect(await page.locator('#settings-zoom-value').evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
+  await openVerifiedFrame(page, 'online-quick-bar', 'searching');
+  expect(await page.locator('#oq-text').evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
+});
+
+test('toggle knob eases without overshoot and its check scales in', async ({ page }) => {
+  const mark = (checked: boolean) => page.locator(`.swt[aria-checked=${checked}] .swknob svg`).first().evaluate(el => {
+    const style = getComputedStyle(el);
+    return { transform: style.transform, filter: style.filter, opacity: style.opacity };
+  });
+  await openVerifiedFrame(page, 'toggle-switch', 'off');
+  expect(await page.locator('.swt .swknob').first().evaluate(el => getComputedStyle(el).transitionTimingFunction)).toBe('cubic-bezier(0.2, 0, 0, 1)');
+  const off = await mark(false);
+  expect(off.transform).not.toBe('none');
+  expect(off.filter).not.toBe('none');
+  await openVerifiedFrame(page, 'toggle-switch', 'on');
+  expect(await mark(true)).toEqual({ transform: 'none', filter: 'none', opacity: '1' });
+});
+
+const wrapStyle = (page: Page, selector: string) => page.locator(selector).evaluateAll(els => els.map(el => getComputedStyle(el).textWrapStyle));
+
+test('running text wraps pretty and short headings balance', async ({ page }) => {
+  await openVerifiedFrame(page, 'news', 'default');
+  // Post bodies are Markdown; add the list and heading blocks the renderer emits so every rule is read.
+  await page.locator('.news-body').evaluate(body => body.insertAdjacentHTML('beforeend', '<h3>Heading</h3><ul><li>Item</li></ul>'));
+  for (const [selector, style] of [['.news-body p', 'pretty'], ['.news-body li', 'pretty'], ['.news-body h3', 'balance']]) {
+    const styles = await wrapStyle(page, selector!);
+    expect(styles.length, selector).toBeGreaterThan(0);
+    expect(new Set(styles), selector).toEqual(new Set([style]));
+  }
+  await openVerifiedFrame(page, 'settings-zoom', 'disabled');
+  expect(new Set(await wrapStyle(page, '#m-settings .hint'))).toEqual(new Set(['pretty']));
+  await openVerifiedFrame(page, 'fullscreen-offer', 'shown');
+  expect(await wrapStyle(page, '#fullscreen-offer-body')).toEqual(['pretty']);
+  await openVerifiedFrame(page, 'mode-select', 'all-modes');
+  const titles = await wrapStyle(page, '.mode-group-title');
+  expect(titles.length).toBeGreaterThan(0);
+  expect(new Set(titles)).toEqual(new Set(['balance']));
+});
