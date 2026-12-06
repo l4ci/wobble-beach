@@ -1,62 +1,104 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LANGS } from '@wobble/shared/languages';
 import { loadSmtpConfig, smtpMailer } from '../src/mailer';
 
-const { sendMail } = vi.hoisted(() => ({ sendMail: vi.fn(async (_message: { text: string; html?: string }) => ({ accepted: ['player@example.com'] })) }));
+const { sendMail } = vi.hoisted(() => ({ sendMail: vi.fn(async (_message: { subject: string; text: string; html?: string }) => ({ accepted: ['player@example.com'] })) }));
 vi.mock('nodemailer', () => ({ default: { createTransport: () => ({ sendMail, close() {} }) } }));
 const config = { host: 'smtp.example.com', port: 465, secure: true, user: 'user', pass: 'pass', from: 'beach@example.com' };
 
-describe('branded bilingual mail', () => {
+// Hand-written markers per language, independent of the copy table: a mail in one language holds none of the others.
+const MARKERS = {
+  de: { login: 'Fast am Strand!', delete: 'Konto löschen?', subject: { login: 'Anmeldung', delete: 'Konto löschen' } },
+  en: { login: 'Almost on the beach!', delete: 'Delete your account?', subject: { login: 'Sign in', delete: 'Delete account' } },
+  es: { login: '¡Ya casi estás en la playa!', delete: '¿Eliminar tu cuenta?', subject: { login: 'Iniciar sesión', delete: 'Eliminar cuenta' } },
+  it: { login: 'Quasi in spiaggia!', delete: 'Eliminare il tuo account?', subject: { login: 'Accedi', delete: 'Elimina account' } },
+  fr: { login: 'Presque sur la plage !', delete: 'Supprimer ton compte ?', subject: { login: 'Connexion', delete: 'Supprimer le compte' } },
+  pl: { login: 'Prawie na plaży!', delete: 'Usunąć konto?', subject: { login: 'Logowanie', delete: 'Usuń konto' } },
+  tr: { login: 'Plaja az kaldı!', delete: 'Hesabın silinsin mi?', subject: { login: 'Giriş', delete: 'Hesabı sil' } },
+  da: { login: 'Næsten på stranden!', delete: 'Slet din konto?', subject: { login: 'Log ind', delete: 'Slet konto' } },
+} as const;
+const lastMail = () => sendMail.mock.calls.at(-1)![0];
+const expectOnly = (lang: keyof typeof MARKERS, purpose: 'login' | 'delete') => {
+  const { subject, text, html } = lastMail();
+  expect(subject).toBe(`Wobble Beach – ${MARKERS[lang].subject[purpose]}`);
+  expect(html).toContain(MARKERS[lang][purpose]);
+  expect(html).toContain(`<html lang="${lang}">`);
+  expect(new Set([...html!.matchAll(/ lang="([a-z]+)"/g)].map(match => match[1]))).toEqual(new Set([lang]));
+  for (const other of LANGS.filter(code => code !== lang)) {
+    for (const marker of [MARKERS[other].login, MARKERS[other].delete]) {
+      expect(html).not.toContain(marker);
+      expect(text).not.toContain(marker);
+    }
+  }
+  return { subject, text, html: html! };
+};
+
+describe('branded single-language mail', () => {
   beforeEach(() => sendMail.mockClear());
 
-  it('adds the approved HTML login card and keeps the existing text byte-identical', async () => {
+  it.each(LANGS)('sends the %s sign-in mail with subject, HTML card and text in that language only', async lang => {
     const mailer = smtpMailer(config);
-    const link = 'https://wobble-beach.gg/#account-token=example&lang=de';
-    await mailer.sendLogin('player@example.com', link, 'login', '048213');
-    const message = sendMail.mock.calls[0]![0];
-    expect(message.text).toBe('Bestätige deine Anmeldung / Confirm your sign-in:\nhttps://wobble-beach.gg/#account-token=example&lang=de\n\nOder gib diesen Code im Browser ein, in dem du die Anmeldung angefordert hast / Or enter this code in the browser where you requested the sign-in:\n048213\n\nWenn du dies nicht angefordert hast, ignoriere diese Nachricht. / Ignore this message if you did not request it.');
-    expect(message.html).toContain('Fast am Strand!');
-    expect(message.html).toContain('Almost on the beach!');
-    expect(message.html).toContain('href="https://wobble-beach.gg/#account-token=example&amp;lang=de"');
-    expect(message.html).toContain('048213');
-    expect(message.html).toContain('src="https://wobble-beach.gg/og-image.png"');
-    expect(message.html).toContain('alt="Wobble Beach"');
-    expect(message.html).toContain('Impact');
-    expect(message.html).toContain('Trebuchet MS');
-    expect(message.html).not.toMatch(/<style|<link|<script|<div|<hr|class=|https:\/\/fonts\./i);
+    const link = 'https://wobble-beach.gg/#account-token=example&lang=x';
+    await mailer.sendLogin('player@example.com', link, 'login', '048213', lang);
+    const { text, html } = expectOnly(lang, 'login');
+    expect(text).toContain(link);
+    expect(text).toContain('048213');
+    expect(html).toContain('href="https://wobble-beach.gg/#account-token=example&amp;lang=x"');
+    expect(html).toContain('048213');
+    expect(html).toContain('src="https://wobble-beach.gg/og-image.png"');
+    expect(html).toContain('alt="Wobble Beach"');
+    expect(html).toContain('Impact');
+    expect(html).toContain('Trebuchet MS');
+    expect(html).not.toMatch(/<style|<link|<script|<div|<hr|class=|https:\/\/fonts\./i);
     mailer.close();
   });
 
-  it('adds the deletion card with the configured public logo, escaped link, and unchanged text', async () => {
+  it.each(LANGS)('sends the %s deletion mail in that language with the warning and no code', async lang => {
     const smtpConfig = loadSmtpConfig({ SMTP_HOST: 'smtp.example.com', SMTP_USER: 'user', SMTP_PASS: 'pass', SMTP_FROM: 'beach@example.com', PUBLIC_ORIGIN: 'https://beach.example' })!;
     const mailer = smtpMailer(smtpConfig);
     const link = 'https://beach.example/#account-delete-token=<a>&"x\'y';
-    await mailer.sendLogin('player@example.com', link, 'delete', '048213');
-    const message = sendMail.mock.calls[0]![0];
-    expect(message.text).toBe('Konto-Löschung bestätigen / Confirm account deletion:\nhttps://beach.example/#account-delete-token=<a>&"x\'y\n\nDer Link öffnet nur die Bestätigung. Erst die ausdrückliche Bestätigung löscht dein Konto und verknüpfte Anwendungs-Cloud-Sicherungen. Lokale Kopien bleiben. / Opening the link does not delete anything. Explicit confirmation deletes your account and linked application cloud saves. Local copies remain.\n\nNicht angefordert? Ignoriere diese Nachricht. / Ignore if not requested.');
-    expect(message.html).toContain('Konto löschen?');
-    expect(message.html).toContain('Delete your account?');
-    expect(message.html).toContain('Erst die ausdrückliche Bestätigung');
-    expect(message.html).toContain('Only your explicit confirmation');
-    expect(message.html).toContain('Lokale Kopien bleiben.');
-    expect(message.html).toContain('Local copies remain.');
-    expect(message.html).toContain('href="https://beach.example/#account-delete-token=&lt;a&gt;&amp;&quot;x&#39;y"');
-    expect(message.html).toContain('src="https://beach.example/og-image.png"');
-    expect(message.html).not.toContain('048213');
-    expect(message.html).not.toContain('account-token=');
+    await mailer.sendLogin('player@example.com', link, 'delete', '048213', lang);
+    const { text, html } = expectOnly(lang, 'delete');
+    expect(text).toContain(link);
+    expect(html).toContain('href="https://beach.example/#account-delete-token=&lt;a&gt;&amp;&quot;x&#39;y"');
+    expect(html).toContain('src="https://beach.example/og-image.png"');
+    expect(html).toContain('background:#a82615');
+    expect(text).not.toContain('048213');
+    expect(html).not.toContain('048213');
+    expect(html).not.toContain('account-token=');
+    mailer.close();
+  });
+
+  it('keeps the deletion warning in text and HTML', async () => {
+    const mailer = smtpMailer(config);
+    await mailer.sendLogin('player@example.com', 'https://wobble-beach.gg/#account-delete-token=t', 'delete', undefined, 'de');
+    expect(lastMail().text).toContain('Erst die ausdrückliche Bestätigung löscht dein Konto');
+    expect(lastMail().html).toContain('Erst die ausdrückliche Bestätigung löscht dein Konto');
+    await mailer.sendLogin('player@example.com', 'https://wobble-beach.gg/#account-delete-token=t', 'delete', undefined, 'en');
+    expect(lastMail().text).toContain('Only your explicit confirmation deletes your account');
+    expect(lastMail().html).toContain('Local copies remain.');
+    mailer.close();
+  });
+
+  it('falls back to English for a mail without a language', async () => {
+    const mailer = smtpMailer(config);
+    await mailer.sendLogin('player@example.com', 'https://wobble-beach.gg/#account-token=example', 'login', '048213');
+    expectOnly('en', 'login');
+    await mailer.sendLogin('player@example.com', 'https://wobble-beach.gg/#account-delete-token=example', 'delete');
+    expectOnly('en', 'delete');
     mailer.close();
   });
 
   it('escapes code content and omits the optional code instructions when absent', async () => {
     const mailer = smtpMailer(config);
-    await mailer.sendLogin('player@example.com', 'https://wobble-beach.gg/#account-token=example', 'login', '<b>"&\'');
+    await mailer.sendLogin('player@example.com', 'https://wobble-beach.gg/#account-token=example', 'login', '<b>"&\'', 'en');
     const html = sendMail.mock.calls[0]![0].html;
     expect(html).toContain('&lt;b&gt;&quot;&amp;&#39;');
     expect(html).not.toContain('<b>');
-    await mailer.sendLogin('player@example.com', 'https://wobble-beach.gg/#account-token=example');
+    await mailer.sendLogin('player@example.com', 'https://wobble-beach.gg/#account-token=example', 'login', undefined, 'en');
     const withoutCode = sendMail.mock.calls[1]![0];
-    expect(withoutCode.html).not.toContain('Oder gib diesen Code');
     expect(withoutCode.html).not.toContain('Or enter this code');
-    expect(withoutCode.text).toBe('Bestätige deine Anmeldung / Confirm your sign-in:\nhttps://wobble-beach.gg/#account-token=example\n\nWenn du dies nicht angefordert hast, ignoriere diese Nachricht. / Ignore this message if you did not request it.');
+    expect(withoutCode.text).toBe('Confirm your sign-in to Wobble Beach:\nhttps://wobble-beach.gg/#account-token=example\n\nDidn\'t ask for this? Just ignore this email.');
     mailer.close();
   });
 
