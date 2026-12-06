@@ -7,6 +7,8 @@ import type { accountHarness } from './account-saves-contract';
 import { input, limits, ok, opponent, ticket } from './ledger-contract';
 import { economyReply } from '../src/routes/economy';
 import { economyAtBoot } from '../src/economy-cutover';
+import { ticketClosing } from '../src/ticket-closing';
+import { DEFAULT_ENDINGS } from '../src/match-endings';
 import type { LedgerEntry } from '../src/ledger';
 import type { Outcome } from '../src/match-store';
 import type { QuestState } from '../../../src/config/quests';
@@ -354,6 +356,31 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect((await f.store.achievements.progress(me, 'pa')).progress).toBeNull();
       await settle(f, 'post', OPEN_AT, OPEN_AT + 200);
       expect((await f.store.achievements.progress(me, 'pa')).progress).toMatchObject({ counters: { games: 1, wins: 1 }, through: { id: 'post' } });
+    });
+
+    it('1995 AC-2 progress before quests preserves preopen credits and credits a ticket at the opening', async () => {
+      const { f } = await make(), me = f.proof.accountId, pid = questClient.creditingProfile(), m = f.store.matches;
+      await store(f, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }]);
+      await f.store.cutover.open(250);
+      const balance = await f.store.ledger.balance(me, pid), quests = await f.store.quests.state(me, pid), progress = await f.store.achievements.progress(me, pid);
+      expect(await m.issue(f.proof, f.device, questTicket('pre-order', 'bot', pid, 240), questLimits)).toMatchObject({ kind: 'ok' });
+      const t = (await m.read(f.proof, f.device, 'pre-order'))!, outcome = questOk('pre-order');
+      if (!outcome.ok || !outcome.result) throw new Error('expected a verified fixture');
+      // Exercise the real adapters with the changed production order, without replacing their creditors or policy.
+      const order = ticketClosing(t, { seat: 0, status: 'settled', result: outcome.result }, DEFAULT_ENDINGS).effects(null).map(e => e.kind);
+      expect(order.indexOf('progress')).toBeLessThan(order.indexOf('quests'));
+      expect(await m.commit(f.proof, f.device, 'pre-order', questInput(1, outcome, 260))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect((await f.store.ledger.entries(me)).filter(e => e.ticketId === 'pre-order').map(e => e.source)).toEqual(['preopen']);
+      expect(await f.store.ledger.balance(me, pid)).toEqual(balance);
+      expect(await f.store.quests.state(me, pid)).toEqual(quests);
+      expect(await f.store.achievements.progress(me, pid)).toEqual(progress);
+      // The strict boundary still credits both stores: the order must not suppress all progress to hide the regression.
+      expect(await m.issue(f.proof, f.device, questTicket('at-order', 'bot', pid, 250), questLimits)).toMatchObject({ kind: 'ok' });
+      expect(await m.commit(f.proof, f.device, 'at-order', questInput(1, questOk('at-order'), 270))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect((await f.store.ledger.entries(me)).filter(e => e.ticketId === 'at-order').map(e => e.source)).toContain('match');
+      expect((await f.store.achievements.progress(me, pid)).progress).toMatchObject({ counters: { games: 1, wins: 1 }, through: { id: 'at-order' } });
+      expect((await f.store.quests.state(me, pid))?.settlementSequence).toBe(1);
+      expect(finishedOf(await f.store.quests.state(me, pid))).not.toEqual([]);
     });
 
     it('#1530 a ticket issued exactly at the opening is no preopen ticket: it credits its quests (the preopen case is AC-2 below)', async () => {

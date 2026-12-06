@@ -1,3 +1,4 @@
+import { issuedBeforeOpening } from './issued-before-opening';
 import type { AccountCollection, TournamentFormat, TournamentMatchClaim } from '@wobble/shared';
 import { winnerPathFits } from '@wobble/shared';
 import { ECONOMY_VERSION, podiumCounts, tournamentAward } from '@wobble/shared/match';
@@ -150,7 +151,7 @@ export function memoryTournamentStore(
         const decision = decideRegistration(me, input, { holdsProfile: holdsProfile(collectionOf(me), input.profileId), bracket, tickets: new Map(read), bracketTickets: inBracket });
         if (decision.kind !== 'book') return { result: decision };
         const epoch = ledger.cutover.epoch(), final = read.find(([id]) => id === ids[ids.length - 1])![1]!;
-        const entry = registrationEntry(me, input.profileId, input.bracketId, input.at, economyVersion, epoch !== null && final.issuedAt < epoch.openedAt);
+        const entry = registrationEntry(me, input.profileId, input.bracketId, input.at, economyVersion, issuedBeforeOpening(final.issuedAt, epoch?.openedAt ?? null));
         brackets.set({ ...bracket!, paid: { at: input.at, profileId: input.profileId, finalTicketId: ids[ids.length - 1]! } });
         // A `preopen` row books and moves nothing (the posting step's unpaid rule).
         return postEntries({ kind: 'booked' as const }, entries, balance, [entry]);

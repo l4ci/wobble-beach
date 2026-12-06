@@ -3,6 +3,7 @@ import { ECONOMY_VERSION, newProfileStats, settleVerified } from '@wobble/shared
 import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
 import type { CutoverEpoch, Opening, OpeningValues } from './economy-cutover';
+import { issuedBeforeOpening } from './issued-before-opening';
 
 /**
  * The shadow economy ledger (#1341 slice 1, #1343): every ticket the server settles as verified books its awards per
@@ -152,7 +153,11 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
 }
 
 /** Books a settled ticket inside the store's write (the ticket's transaction); a fault is reported, never thrown (shadow). */
-export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held?: HeldSeats | null): void }
+export interface LedgerBooker {
+  /** The open epoch for closing policy; absent when the booker has no cutover. */
+  openedAt?(): number | null;
+  book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held?: HeldSeats | null, preopen?: boolean): void;
+}
 
 const key = (accountId: string, profileId: string): string => `${accountId}\u0000${profileId}`;
 
@@ -254,12 +259,12 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
   };
   return {
     cutover,
+    openedAt: () => open()?.openedAt ?? null,
     onBooked(listener) { listeners.push(listener); },
-    book(t, result, at, idle, held = null) {
+    book(t, result, at, idle, held = null, preopen = issuedBeforeOpening(t.issuedAt, open()?.openedAt ?? null)) {
       let accounts: string[];
       try {
         // Computed in full before anything is written, so a fault leaves no half booking.
-        const e = open(), preopen = e !== null && t.issuedAt < e.openedAt;
         const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held, preopen)
           .filter(b => !rows.some(r => r.e.ticketId === t.id && r.e.accountId === b.accountId && r.e.profileId === b.profileId));
         for (const b of booked) { append(b.entries); if (b.balance) balances.set(key(b.accountId, b.profileId), { ...b.balance }); }

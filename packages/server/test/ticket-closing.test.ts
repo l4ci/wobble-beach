@@ -46,11 +46,19 @@ describe('ticket closing: counted ending', () => {
 describe('ticket closing: effects', () => {
   const effects = (t: StoredTicket, p: TicketPatch, pair: PairRow | null = null) => ticketClosing(t, p, DEFAULT_ENDINGS).effects(pair);
 
+  it('1995 carries the preopen decision on each reward effect, preserving a suspicious seat for booking', () => {
+    const patch = settled(0), pair: PairRow = { ...NO_PAIR, accounts: ['a', 'b'], rankedResults: 8, rankedSuspect: [8, 0] };
+    const closing = ticketClosing({ ...ranked, issuedAt: 199 }, patch, DEFAULT_ENDINGS, 200);
+    const rewards = closing.effects(pair).filter(e => e.kind === 'book' || e.kind === 'quests' || e.kind === 'progress');
+    expect(rewards.find(e => e.kind === 'book')).toEqual({ kind: 'book', result: patch.result, held: [true, false], preopen: true });
+    for (const kind of ['quests', 'progress']) expect(rewards.find(e => e.kind === kind)).toEqual({ kind, result: patch.result, held: [true, true] });
+  });
+
   it('rates before publishing, then books and credits the same result and held seats', () => {
     const patch = settled(0), result = patch.result!;
     expect(effects(ranked, patch)).toEqual([
       { kind: 'rate', result }, { kind: 'write-ticket' },
-      ...['book', 'quests', 'progress'].map(kind => ({ kind, result, held: null })),
+      ...['book', 'progress', 'quests'].map(kind => ({ kind, result, held: null, ...(kind === 'book' ? { preopen: false } : {}) })),
     ]);
   });
 
@@ -59,7 +67,7 @@ describe('ticket closing: effects', () => {
     const before = structuredClone({ patch, pair });
     expect(effects(ranked, patch, pair)).toEqual([
       { kind: 'hold' }, { kind: 'write-ticket' }, { kind: 'log', why: 'suspect-pair' },
-      ...['book', 'quests', 'progress'].map(kind => ({ kind, result: patch.result, held: [true, false] })),
+      ...['book', 'progress', 'quests'].map(kind => ({ kind, result: patch.result, held: [true, false], ...(kind === 'book' ? { preopen: false } : {}) })),
     ]);
     expect({ patch, pair }).toEqual(before);
   });
@@ -68,7 +76,7 @@ describe('ticket closing: effects', () => {
     const patch = settled(0);
     expect(effects({ ...ranked, ranked: false }, patch)).toEqual([
       { kind: 'write-ticket' }, { kind: 'log', why: 'unranked' },
-      ...['book', 'quests', 'progress'].map(kind => ({ kind, result: patch.result, held: null })),
+      ...['book', 'progress', 'quests'].map(kind => ({ kind, result: patch.result, held: null, ...(kind === 'book' ? { preopen: false } : {}) })),
     ]);
   });
 

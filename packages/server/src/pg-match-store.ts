@@ -2,7 +2,7 @@ import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction, withAccountsTransaction, withAccountRowsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { bookSettled, epochOpenIn, isConnectionFault, isLockConflict, issuedBeforeOpening } from './pg-ledger';
+import { bookSettled, epochOpenIn, isConnectionFault, isLockConflict, openedAtIn } from './pg-ledger';
 import { liveEconomy } from './economy-cutover';
 import { creditQuests, lockBalances, pgPostEntries } from './pg-quest-ledger';
 import { careerAdmission, careerEntriesOf, careerStepOf } from './career';
@@ -10,7 +10,6 @@ import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
 import { liveAccount } from './pg-read-fence';
-import type { HeldSeats } from './ending-counts';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
 import { anonymousDeclared, checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
@@ -50,8 +49,10 @@ const seatAccounts = (r: { account_id: string | null; opponent_account_id: strin
  *      order, then the pair's row (keyed lower id first), each locked by its upsert,
  *   5. a ranked settlement only: both seats' rating rows in account-id order, FOR UPDATE (`rateSettled`, #1331),
  *   6. the seats' ledger balance rows in (account, profile) order (`bookSettled`, again `creditQuests`),
- *   7. the seats' quest state rows in (account, profile) order (`creditQuests`, #1345),
- *   8. the seats' achievement progress rows in (account, profile) order (`creditProgress`, #1481).
+ *   7. the seats' achievement progress rows in (account, profile) order (`creditProgress`, #1481),
+ *   8. the seats' quest state rows in (account, profile) order (`creditQuests`, #1345).
+ * Before the closing effects, a ROW EXCLUSIVE table lock on ledger_balances excludes the cutover for the epoch read.
+ * It creates no rows and orders no seat locks; the per-seat ordering above still applies.
  * Step 2 is what the ledger's foreign keys to `accounts` take on insert. Taken after the ticket, it waited for the other seat's
  * request, which holds that account and waits for the ticket: a deadlock (#1343). KEY SHARE does not conflict with a request's
  * NO KEY UPDATE, so two seats' requests never wait on each other's account; only a deletion or a login (FOR UPDATE) makes step
@@ -146,9 +147,15 @@ export type AfterBooked = (accountIds: readonly string[], at: number) => Promise
  * logged after COMMIT (`after`). `idle`: the local two-player sides a commit re-simulated.
  */
 async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p: TicketPatch, now: number, lim: EndingLimits, idle: readonly [boolean, boolean] | null = null): Promise<void> {
-  const closing = ticketClosing(t, p, lim), at = p.closedAt ?? now;
+  let openedAt: number | null = null;
+  if (p.status === 'settled' && p.result) {
+    // Same table lock as a balance insert: wait for an opening in flight, then keep the epoch stable for every effect.
+    // No balance rows are created here, preserving fresh-profile booking and its savepoint's fault handling.
+    await client.query('LOCK TABLE ledger_balances IN ROW EXCLUSIVE MODE');
+    openedAt = await openedAtIn(client);
+  }
+  const closing = ticketClosing(t, p, lim, openedAt), at = p.closedAt ?? now;
   const pair = closing.ending ? await countEnding(client, t, closing.ending, at) : null;
-  let uncounted: HeldSeats | null = null;
   for (const effect of closing.effects(pair)) {
     switch (effect.kind) {
       case 'rate': await rateSettled(client, t, effect.result, at); break;
@@ -156,18 +163,14 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
       case 'write-ticket': await persistPatch(client, t, p, now); break;
       case 'log': after.push(() => logRatingSkip(t, effect.why)); break;
       case 'book':
-        await bookSettled(client, t, effect.result, at, idle, effect.held);
+        await bookSettled(client, t, effect.result, at, idle, effect.held, effect.preopen);
         if (after.booked) {
           const booked = after.booked, accounts = [...new Set([t.accountId, t.opponentAccountId].filter((a): a is string => a !== null))];
           after.push(() => booked(accounts, at).then(() => undefined, (e: unknown) => console.error(`referral payout failed: ${e instanceof Error ? e.name : 'unknown'}`)));
         }
         break;
-      case 'quests':
-        // A preopen ticket credits no seat (#1530), as a held seat credits nothing.
-        uncounted = await issuedBeforeOpening(client, t) ? [true, true] : effect.held;
-        await creditQuests(client, t, effect.result, at, uncounted);
-        break;
-      case 'progress': await creditProgress(client, t, effect.result, at, idle, uncounted); break;
+      case 'quests': await creditQuests(client, t, effect.result, at, effect.held); break;
+      case 'progress': await creditProgress(client, t, effect.result, at, idle, effect.held); break;
       case 'career': await bookCareer(client, t, at, after.economyLive); break;
     }
   }
