@@ -43,6 +43,8 @@ export const fullscreenCases: LibraryCase[] = [{
   sources: [{ file: 'src/ui/components/fullscreen-offer.ts', symbol: 'mountFullscreenOffer', selector: '#fullscreen-offer' }],
    capabilities: 'Safe fullscreen fixture records requests and offers. No real browser fullscreen.',
   expectations: [
+    { state: 'welcome-held', selector: '#fullscreen-offer[open]', also: '#toast[hidden]', act: () => { document.dispatchEvent(new CustomEvent('fixture-fullscreen-reset', { detail: 'welcome-held' })); } },
+    { state: 'welcome-held', selector: '#toast[hidden]' },
     { state: 'shown', selector: '#fullscreen-offer[open] #fullscreen-decline', also: '#fullscreen-offer, #fullscreen-offer *', focused: true, text: () => t('screens.fullscreen.no') },
     { state: 'accepted', selector: '#fullscreen-offer:not([open])', act: () => { document.dispatchEvent(new Event('fixture-fullscreen-reset')); document.getElementById('fullscreen-accept')!.click(); } },
     { state: 'accepted', selector: 'html[data-fullscreen-requests="1"]' },
@@ -58,9 +60,14 @@ export const fullscreenCases: LibraryCase[] = [{
     ]),
   ],
   async mount(fixture) {
-    const { mountFullscreenOffer } = await import('../../../src/ui/components/fullscreen-offer');
+    const [{ mountFullscreenOffer }, { toast }] = await Promise.all([import('../../../src/ui/components/fullscreen-offer'), import('../../../src/ui/components/toast')]);
     const state = new URLSearchParams(location.search).get('state') ?? 'shown';
     let due = !state.startsWith('deferred-'), active = state === 'active', supported = !state.includes('unsupported'), standalone = state.startsWith('standalone-'), shown = 0, requests = 0, refused = false, inClick = false;
+    let welcomeQueued = false;
+    const welcome = (): void => {
+      if (welcomeQueued) return;
+      welcomeQueued = true; toast(t('screens.onboard.toast', { name: 'Beach guest' }));
+    };
     const paint = (): void => { Object.assign(document.documentElement.dataset, { fullscreenShown: String(shown), fullscreenRequests: String(requests) }); };
     document.addEventListener('click', () => { inClick = true; }, true);
     document.addEventListener('click', () => { inClick = false; });
@@ -77,8 +84,10 @@ export const fullscreenCases: LibraryCase[] = [{
     document.addEventListener('fixture-fullscreen-reset', event => {
       offer.close(); const state = (event as CustomEvent<string>).detail; due = !state?.startsWith('deferred-');
       active = state === 'active'; supported = !state?.includes('unsupported'); standalone = !!state?.startsWith('standalone-'); shown = 0; requests = 0; paint(); offer.open();
+      if (state === 'welcome-held') welcome();
     });
     paint(); offer.open();
+    if (state === 'welcome-held') welcome();
   },
 }];
 

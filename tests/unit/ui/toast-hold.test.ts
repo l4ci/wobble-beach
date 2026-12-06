@@ -77,4 +77,63 @@ describe('toast timer holds', () => {
     vi.advanceTimersByTime(TOAST_DURATION_MS);
     expect(shownTitles()).toEqual([]);
   });
+
+  it('hides the root until every presentation owner releases, counting each handle once', async () => {
+    const { toast, holdToastPresentation, TOAST_DURATION_MS } = await load();
+    toast('already visible');
+    const a = holdToastPresentation(), b = holdToastPresentation();
+    expect(nodes.toast.hidden).toBe(true);
+    a(); a();
+    vi.advanceTimersByTime(TOAST_DURATION_MS * 2);
+    expect(nodes.toast.hidden).toBe(true);
+    expect(shownTitles()).toEqual(['already visible']);
+    b();
+    expect(nodes.toast.hidden).toBe(false);
+    vi.advanceTimersByTime(TOAST_DURATION_MS - 1);
+    expect(shownTitles()).toEqual(['already visible']);
+    vi.advanceTimersByTime(1);
+    expect(shownTitles()).toEqual([]);
+  });
+
+  it('defers new messages and preserves visible and queued messages beyond their duration', async () => {
+    const { toast, holdToastPresentation, TOAST_DURATION_MS } = await load();
+    const initial = holdToastPresentation();
+    toast('first');
+    vi.advanceTimersByTime(TOAST_DURATION_MS * 2);
+    expect(shownTitles()).toEqual([]);
+    initial();
+    toast('second'); toast('third'); toast('waiting');
+    vi.advanceTimersByTime(TOAST_DURATION_MS - 1);
+    const release = holdToastPresentation();
+    toast('also waiting');
+    vi.advanceTimersByTime(TOAST_DURATION_MS * 3);
+    expect(nodes.toast.hidden).toBe(true);
+    expect(shownTitles()).toEqual(['first', 'second', 'third']);
+    release();
+    vi.advanceTimersByTime(TOAST_DURATION_MS - 1);
+    expect(shownTitles()).toEqual(['first', 'second', 'third']);
+    vi.advanceTimersByTime(1);
+    expect(shownTitles()).toEqual(['waiting', 'also waiting']);
+    vi.advanceTimersByTime(TOAST_DURATION_MS);
+    expect(shownTitles()).toEqual([]);
+  });
+
+  it.each(['timer', 'presentation'] as const)('keeps the remaining hold when %s releases first', async first => {
+    const { toast, holdToastTimers, holdToastPresentation, TOAST_DURATION_MS } = await load();
+    toast('held');
+    const timer = holdToastTimers(), presentation = holdToastPresentation();
+    const releaseFirst = first === 'timer' ? timer : presentation;
+    const releaseLast = first === 'timer' ? presentation : timer;
+    releaseFirst(); releaseFirst();
+    expect(nodes.toast.hidden).toBe(first === 'timer');
+    vi.advanceTimersByTime(TOAST_DURATION_MS * 2);
+    expect(shownTitles()).toEqual(['held']);
+    toast('queued');
+    expect(shownTitles()).toEqual(['held']);
+    releaseLast();
+    expect(nodes.toast.hidden).toBe(false);
+    expect(shownTitles()).toEqual(['held', 'queued']);
+    vi.advanceTimersByTime(TOAST_DURATION_MS);
+    expect(shownTitles()).toEqual([]);
+  });
 });

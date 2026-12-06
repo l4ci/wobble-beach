@@ -4,7 +4,7 @@ import type { FullscreenUi } from '../contracts/fullscreen';
 import { boardHtml, setBoardTitle } from './board';
 import { icon } from './icon';
 import { nativeDialog } from './native-dialog';
-import { toast } from './toast';
+import { holdToastPresentation, toast } from './toast';
 
 /** The beach board on its native modal host (#1721); decline comes first, so it is the safe first focus. */
 const HTML = boardHtml({
@@ -22,10 +22,13 @@ export function mountFullscreenOffer(root: HTMLElement, port: FullscreenUi) {
   const accept = dialog.querySelector<HTMLButtonElement>('#fullscreen-accept')!;
   // Escape and a tap outside the board decline (#1784 F6).
   const modal = nativeDialog(dialog, { dismiss: close, dimTap: true });
+  let releaseToasts: (() => void) | undefined;
   dialog.setAttribute('aria-describedby', 'fullscreen-offer-body');
   function close(): void {
     if (!dialog.open) return;
     modal.close();
+    releaseToasts?.();
+    releaseToasts = undefined;
     dialog.dataset.offerState = 'settled';
   }
   decline.addEventListener('click', close);
@@ -43,7 +46,9 @@ export function mountFullscreenOffer(root: HTMLElement, port: FullscreenUi) {
     decline.textContent = t(port.supported ? 'screens.fullscreen.no' : 'screens.common.close');
     accept.hidden = !port.supported;
     accept.textContent = t('screens.fullscreen.yes');
-    modal.show(decline);
+    releaseToasts = holdToastPresentation();
+    try { modal.show(decline); }
+    catch (error) { releaseToasts(); releaseToasts = undefined; throw error; }
     dialog.dataset.offerState = 'open';
     port.shown();
   }
