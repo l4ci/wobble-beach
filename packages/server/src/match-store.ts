@@ -1,3 +1,4 @@
+import type { MemoryAccountGuard } from './memory-account-guard';
 import { weekendBonusAt } from '@wobble/shared';
 import type { AccountCollection, EventPlaylist, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
@@ -545,10 +546,9 @@ export const idleOf = (input: Pick<CommitInput, 'outcome'>): [boolean, boolean] 
 /** A request's input with the time read under the lock (`clock`), when it carries one. */
 export const underLock = <T extends { now: number; clock?: () => number }>(input: T): T => (input.clock ? { ...input, now: input.clock() } : input);
 
-/** In-memory twin of `pgMatchStore`; `authorize` is the account-save store's session, device and fence check. */
+/** In-memory twin of `pgMatchStore`; `guard` runs the account-save store's session, device and fence checks before the operation. */
 export function memoryMatchStore(
-  authorize: (proof: AccountProof, device: string) => void,
-  wait: () => Promise<void> | undefined = () => undefined,
+  guard: MemoryAccountGuard,
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
   effects: { ledger?: LedgerBooker; ratings?: RatingBooker; endings?: EndingCounter; quests?: QuestCreditor; progress?: ProgressCreditor; career?: CareerBooker } = {},
   brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
@@ -591,7 +591,6 @@ export function memoryMatchStore(
     const patch = versionStep(t, now, serverVersion);
     if (patch) write(t, patch, now, lim);
   };
-  const guard = async (proof: AccountProof, device: string): Promise<void> => { const pending = wait(); if (pending) await pending; authorize(proof, device); };
   const issueIn = (accountId: string, t: NewTicket, maxOpen: number, guest?: IssueGuest): IssueResult => {
     const collection = collectionOf(accountId), bracket = t.bracketId ? brackets?.get(t.bracketId) : undefined;
     let open = 0;
@@ -614,27 +613,29 @@ export function memoryMatchStore(
     issuedAt: id => tickets.get(id)?.issuedAt ?? null,
     async careerStep(accountId, profileId) { return careerStepOf(savedCareerStep(collectionOf(accountId), profileId), careerWins(accountId, profileId)); },
     async issue(proof, device, t, maxOpen) {
-      await guard(proof, device);
-      return issueIn(proof.accountId, t, maxOpen);
+      return guard(proof, device, () => {
+        return issueIn(proof.accountId, t, maxOpen);
+      });
     },
     async join(proof, device, id, input) {
-      await guard(proof, device);
-      const t = tickets.get(id) ?? null, step = joinStep(t, proof.accountId, input);
-      // A void (R0): it counts, but rates nothing, so the rule's thresholds are never read.
-      if (step.kind === 'void-now') { write(step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now, DEFAULT_ENDINGS); return { kind: 'void' }; }
-      if (step.kind !== 'bind') return step.kind === 'ok' ? { kind: 'ok', ticket: copyTicket(step.ticket) } : step;
-      if (input.profileId !== null && !holdsProfile(collectionOf(proof.accountId), input.profileId)) return { kind: 'unknown-profile' };
-      step.ticket.opponentAccountId = proof.accountId;
-      step.ticket.opponentProfileId = input.profileId;
-      step.ticket.opponentDeclared = declaredCopy(input.declared);
-      step.ticket.joinedAt = input.now;
-      return { kind: 'ok', ticket: copyTicket(step.ticket) };
+      return guard(proof, device, () => {
+        const t = tickets.get(id) ?? null, step = joinStep(t, proof.accountId, input);
+        // A void (R0): it counts, but rates nothing, so the rule's thresholds are never read.
+        if (step.kind === 'void-now') { write(step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now, DEFAULT_ENDINGS); return { kind: 'void' }; }
+        if (step.kind !== 'bind') return step.kind === 'ok' ? { kind: 'ok', ticket: copyTicket(step.ticket) } : step;
+        if (input.profileId !== null && !holdsProfile(collectionOf(proof.accountId), input.profileId)) return { kind: 'unknown-profile' };
+        step.ticket.opponentAccountId = proof.accountId;
+        step.ticket.opponentProfileId = input.profileId;
+        step.ticket.opponentDeclared = declaredCopy(input.declared);
+        step.ticket.joinedAt = input.now;
+        return { kind: 'ok', ticket: copyTicket(step.ticket) };
+      });
     },
     async issueRanked(host, guest, t, joinedAt, maxOpen) {
       if (host.proof.accountId === guest.proof.accountId) return { kind: 'same-account' };
-      await guard(host.proof, host.device);
-      await guard(guest.proof, guest.device);
-      return issueIn(host.proof.accountId, rankedIssueTicket(t, host), maxOpen, { accountId: guest.proof.accountId, profileId: guest.profileId, declared: guest.declared, joinedAt });
+      return guard(host.proof, host.device, () => guard(guest.proof, guest.device, () => {
+        return issueIn(host.proof.accountId, rankedIssueTicket(t, host), maxOpen, { accountId: guest.proof.accountId, profileId: guest.profileId, declared: guest.declared, joinedAt });
+      }));
     },
     async voidOpen(id, now) {
       const t = tickets.get(id);
@@ -643,44 +644,49 @@ export function memoryMatchStore(
       return true;
     },
     async ownsProfile(proof, device, profileId) {
-      await guard(proof, device);
-      return holdsProfile(collectionOf(proof.accountId), profileId);
+      return guard(proof, device, () => {
+        return holdsProfile(collectionOf(proof.accountId), profileId);
+      });
     },
     async commit(proof, device, id, input0) {
-      await guard(proof, device);
-      const input = underLock(input0);
-      const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
-      if (!t || seat === null) return { kind: 'not-found' };
-      version(t, input.now, input.serverVersion, input.endings);
-      const step = commitStep(t, seat, input);
-      if (step.result.kind === 'verify') return { kind: 'verify', ticket: copyTicket(t) };
-      if (step.act === 'write') write(t, step.patch, input.now, input.endings, idleOf(input));
-      return step.result;
+      return guard(proof, device, () => {
+        const input = underLock(input0);
+        const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
+        if (!t || seat === null) return { kind: 'not-found' };
+        version(t, input.now, input.serverVersion, input.endings);
+        const step = commitStep(t, seat, input);
+        if (step.result.kind === 'verify') return { kind: 'verify', ticket: copyTicket(t) };
+        if (step.act === 'write') write(t, step.patch, input.now, input.endings, idleOf(input));
+        return step.result;
+      });
     },
     async read(proof, device, id) {
-      await guard(proof, device);
-      const t = tickets.get(id);
-      return t && seatOf(t, proof.accountId) !== null ? copyTicket(t) : null;
+      return guard(proof, device, () => {
+        const t = tickets.get(id);
+        return t && seatOf(t, proof.accountId) !== null ? copyTicket(t) : null;
+      });
     },
     async status(proof, device, id, now0, serverVersion, endings, clock) {
-      await guard(proof, device);
-      const now = clock?.() ?? now0;
-      const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
-      if (!t || seat === null) return null;
-      version(t, now, serverVersion, endings);
-      const patch = statusPatch(t, seat, now, endings);
-      if (patch) write(t, patch, now, endings);
-      return copyTicket(t);
+      return guard(proof, device, () => {
+        const now = clock?.() ?? now0;
+        const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
+        if (!t || seat === null) return null;
+        version(t, now, serverVersion, endings);
+        const patch = statusPatch(t, seat, now, endings);
+        if (patch) write(t, patch, now, endings);
+        return copyTicket(t);
+      });
     },
     async checkpoint(proof, device, id, input0, endings) {
-      await guard(proof, device);
-      const input = underLock(input0);
-      const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
-      if (!t || seat === null) return { kind: 'not-found' };
-      version(t, input.now, input.serverVersion, endings);
-      const { patch, result } = checkpointPatch(t, seat, input, endings);
-      if (patch) write(t, patch, input.now, endings);
-      return result;
+      return guard(proof, device, () => {
+        const input = underLock(input0);
+        const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
+        if (!t || seat === null) return { kind: 'not-found' };
+        version(t, input.now, input.serverVersion, endings);
+        const { patch, result } = checkpointPatch(t, seat, input, endings);
+        if (patch) write(t, patch, input.now, endings);
+        return result;
+      });
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
       let n = 0, looked = 0;

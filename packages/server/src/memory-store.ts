@@ -1,3 +1,4 @@
+import type { MemoryAccountGuard } from './memory-account-guard';
 import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { memoryBoardEntryStore } from './board-entry-store';
@@ -17,7 +18,7 @@ import { profileViews } from './economy-fence';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow, seriesStart, utcDay, type AdminStore, type DeviceDay } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
-import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
+import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota } from './account-save-store';
 import { planPush } from './doc-push';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
@@ -56,25 +57,28 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const saved = (accountId:string):AccountSave|undefined => {const save=collections.get(accountId);return save?{...save,collection:storedCollection(save.collection)}:undefined;};
   // The order of test/store-authorization-contract.ts, as the PostgreSQL store checks it (#1509). A revoked device has
   // no rows and answers `unauthorized`; HTTP answers 410 for it before any store call.
-  function authorize(proof:AccountProof, device:string, linked=false):void {
+  // Start the operation in the same synchronous step as authorization after any deletion wait.
+  const guard:MemoryAccountGuard=async(proof,device,run,linked=false)=>{
+    const pending=deletionAuth?.wait();if(pending)await pending;
     if(fenced(proof.accountId))throw new CloudUnavailableError();
     if(!sessionIsLive(proof.sessionHash,proof.accountId,proof.now())) throw new AccountSaveError('unauthorized');
     if(!rows.has(device)) throw new AccountSaveError('unauthorized');
     const owner=memberships.get(device);
     if(owner && owner!==proof.accountId) throw new AccountSaveError('account-linked');
     if(linked && !owner) throw new AccountSaveError('device-unlinked');
-  }
+    return run();
+  };
   function deviceCollection(device:string):AccountCollection {
     const collection=normalizeCollection([...rows.get(device)!.values()].map(r=>r.doc));
     if(!collection)throw new Error('invalid stored device collection');return collection;
   }
-  const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  const replays=memoryReplayStore(guard);
   // `ratings` is declared below; the check reads it only when a publish changes the country.
-  const boardEntries=memoryBoardEntryStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),id=>ratings.ranked(id));
-  const ratings=memoryRatingStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  const boardEntries=memoryBoardEntryStore(guard,id=>ratings.ranked(id));
+  const ratings=memoryRatingStore(guard);
   const endings=memoryEndingCounts();
-  const leaderboard=memoryLeaderboardStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});
-  const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  const leaderboard=memoryLeaderboardStore(guard,{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});
+  const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,guard);
   const progress=memoryAchievementProgress();
   const brackets=memoryBracketBook();
   // The one economy-live rule (#1822) that career gold and the invite reward's payout ask.
@@ -85,10 +89,10 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     ledger.post(accountId,profileId,(entries,balance)=>postEntries(undefined,entries,balance,
       careerEntriesOf(accountId,profileId,earned,entries.filter(e=>e.source==='career'&&e.profileId===profileId).map(e=>e.ticketId),at)));
   }};
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests,progress,career},brackets);
-  const achievements=memoryAchievementClaimStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
-  const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
-  const tournaments=memoryTournamentStore(matches,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
+  const matches=memoryMatchStore(guard,accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests,progress,career},brackets);
+  const achievements=memoryAchievementClaimStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
+  const shop=memoryShopStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
+  const tournaments=memoryTournamentStore(matches,guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
   // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.
   const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b),(a,p,c,at)=>quests.closeAtOpening(a,p,c,at),{
     stored:()=>[...collections].map(([id,s])=>[id,clone(s.collection)] as const),
@@ -188,45 +192,45 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     accounts: {
       bindSessionCheck(check) { sessionIsLive=check; },
       async authorize(proof,device) {
-        const wait=deletionAuth?.wait();if(wait)await wait;
-        authorize(proof,device);
+        return guard(proof,device,()=>{});
       },
       async read(proof,device) {
-        const wait=deletionAuth?.wait();if(wait)await wait;
-        authorize(proof,device);
-        return clone({account:saved(proof.accountId)??null,device:{collection:deviceCollection(device),revision:revisions.get(device)??0,linked:memberships.has(device)}});
+        return guard(proof,device,()=>{
+          return clone({account:saved(proof.accountId)??null,device:{collection:deviceCollection(device),revision:revisions.get(device)??0,linked:memberships.has(device)}});
+        });
       },
       async poll(proof,device,known) {
-        const wait=deletionAuth?.wait();if(wait)await wait;
-        authorize(proof,device);
-        const account=collections.get(proof.accountId)?.revision??null,revision=revisions.get(device)??0,linked=memberships.has(device);
-        if(account===known.account&&revision===known.device&&linked===known.linked)return {unchanged:true as const};
-        return clone({account:saved(proof.accountId)??null,device:{collection:deviceCollection(device),revision,linked}});
+        return guard(proof,device,()=>{
+          const account=collections.get(proof.accountId)?.revision??null,revision=revisions.get(device)??0,linked=memberships.has(device);
+          if(account===known.account&&revision===known.device&&linked===known.linked)return {unchanged:true as const};
+          return clone({account:saved(proof.accountId)??null,device:{collection:deviceCollection(device),revision,linked}});
+        });
       },
       async select(proof,device,selection,limits,fence) {
-        const wait=deletionAuth?.wait();if(wait)await wait;
-        authorize(proof,device);
-        const account=saved(proof.accountId);
-        const revision=account?.revision??0;
-        assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
-        if(memberships.has(device)&&selection.choice==='local')throw new AccountSaveError('invalid-choice');
-        const picked=selection.choice==='local'?selection.local:account?.collection;
-        if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
-        const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};
-        const result={collection:clone(chosen),revision:revision+1};
-        // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
-        referrals.bind(device,proof.accountId,proof.now(),![...memberships.values()].includes(proof.accountId));
-        collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);rows.get(device)!.clear();memberships.set(device,proof.accountId);
-        return clone(result);
+        return guard(proof,device,()=>{
+          const account=saved(proof.accountId);
+          const revision=account?.revision??0;
+          assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
+          if(memberships.has(device)&&selection.choice==='local')throw new AccountSaveError('invalid-choice');
+          const picked=selection.choice==='local'?selection.local:account?.collection;
+          if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
+          const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};
+          const result={collection:clone(chosen),revision:revision+1};
+          // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
+          referrals.bind(device,proof.accountId,proof.now(),![...memberships.values()].includes(proof.accountId));
+          collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);rows.get(device)!.clear();memberships.set(device,proof.accountId);
+          return clone(result);
+        });
       },
       async write(proof,device,sent,revision,limits,fence) {
-        const wait=deletionAuth?.wait();if(wait)await wait;
-        authorize(proof,device,true);const account=saved(proof.accountId);
-        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);const collection=fence?fence(sent):sent;
-        if(fencedNoChange(fence,collection,account.collection))return clone(account);
-        checkCollectionQuota(collection,limits);
-        const bases=nextAccountBases(growthBases.get(proof.accountId)??{},collection,proof.now());
-        const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);return clone(result);
+        return guard(proof,device,()=>{
+          const account=saved(proof.accountId);
+          if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);const collection=fence?fence(sent):sent;
+          if(fencedNoChange(fence,collection,account.collection))return clone(account);
+          checkCollectionQuota(collection,limits);
+          const bases=nextAccountBases(growthBases.get(proof.accountId)??{},collection,proof.now());
+          const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);return clone(result);
+        },true);
       },
     },
     async createDevice(secretHash, maxDevices, onCount) {

@@ -1,3 +1,4 @@
+import type { MemoryAccountGuard } from './memory-account-guard';
 import type { BoardEntry, BoardEntryWrite } from '@wobble/shared';
 import { BOARD_COUNTRY_CHANGE_MS, boardName } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
@@ -42,22 +43,29 @@ export function storedName(name:string):string {
 /** The memory store also lists every entry with its last write time, for the memory leaderboard (#1333). */
 export interface MemoryBoardEntries { entries():Iterable<[accountId:string,entry:BoardEntry,updatedAt:number]> }
 /** `ranked`: whether the account has a ranked duel, rated or held (the memory rating store's twin of the PostgreSQL check). */
-export function memoryBoardEntryStore(authorize:(proof:AccountProof,device:string)=>void, wait:()=>Promise<void>|undefined=()=>undefined, ranked:(accountId:string)=>boolean=()=>false):BoardEntryStore&MemoryBoardEntries {
+export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(accountId:string)=>boolean=()=>false):BoardEntryStore&MemoryBoardEntries {
   const rows=new Map<string,BoardEntry>();const updatedAt=new Map<string,number>();const changedAt=new Map<string,number>();
-  const gate=async(proof:AccountProof,device:string)=>{const pending=wait();if(pending)await pending;authorize(proof,device);};
   const reply=(proof:AccountProof):BoardEntry=>({...(rows.get(proof.accountId)??emptyBoardEntry()),countryChangeAt:countryChangeAt(changedAt.get(proof.accountId)??null,proof.now())});
   return {
-    async read(proof,device){await gate(proof,device);return reply(proof);},
+    async read(proof,device){
+      return guard(proof, device, () => {
+        return reply(proof);
+      });
+    },
     async publish(proof,device,write){
-      await gate(proof,device);const prior=rows.get(proof.accountId),now=proof.now();
-      const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt.get(proof.accountId)??null},write.country,now,async()=>ranked(proof.accountId));
-      rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,hidden:prior?.hidden??false,countryChangeAt:null});
-      if(stamp!==null)changedAt.set(proof.accountId,stamp);
-      updatedAt.set(proof.accountId,now);return reply(proof);
+      return guard(proof, device, async () => {
+        const prior=rows.get(proof.accountId),now=proof.now();
+        const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt.get(proof.accountId)??null},write.country,now,async()=>ranked(proof.accountId));
+        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,hidden:prior?.hidden??false,countryChangeAt:null});
+        if(stamp!==null)changedAt.set(proof.accountId,stamp);
+        updatedAt.set(proof.accountId,now);return reply(proof);
+      });
     },
     async setHidden(proof,device,hidden){
-      await gate(proof,device);rows.set(proof.accountId,{...(rows.get(proof.accountId)??emptyBoardEntry()),hidden});
-      updatedAt.set(proof.accountId,proof.now());return reply(proof);
+      return guard(proof, device, () => {
+        rows.set(proof.accountId,{...(rows.get(proof.accountId)??emptyBoardEntry()),hidden});
+        updatedAt.set(proof.accountId,proof.now());return reply(proof);
+      });
     },
     async deleteAllForAccount(id){rows.delete(id);updatedAt.delete(id);changedAt.delete(id);},
     *entries(){for(const [id,entry]of rows)yield [id,{...entry},updatedAt.get(id)!];},

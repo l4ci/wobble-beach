@@ -1,3 +1,4 @@
+import type { MemoryAccountGuard } from './memory-account-guard';
 import { issuedBeforeOpening } from './issued-before-opening';
 import type { AccountCollection, TournamentFormat, TournamentMatchClaim } from '@wobble/shared';
 import { winnerPathFits } from '@wobble/shared';
@@ -124,8 +125,7 @@ export function memoryBracketBook(): BracketBook {
 /** In-memory twin of `pgTournamentStore`. The tickets are read first (they only ever settle, never change back); the decision and the write are one synchronous step over the ledger and the bracket. */
 export function memoryTournamentStore(
   matches: Pick<MatchStore, 'read'>,
-  authorize: (proof: AccountProof, device: string) => void,
-  wait: () => Promise<void> | undefined,
+  guard: MemoryAccountGuard,
   collectionOf: (accountId: string) => AccountCollection | undefined,
   ledger: { post: LedgerPost; cutover: Pick<MemoryCutoverBook, 'epoch'> },
   economyVersion: number,
@@ -133,28 +133,27 @@ export function memoryTournamentStore(
 ): TournamentStore {
   return {
     async openBracket(proof, device, input) {
-      const pending = wait();
-      if (pending) await pending;
-      authorize(proof, device);
-      const bracket: StoredBracket = { id: input.id, accountId: proof.accountId, format: input.format, players: input.players, issuedAt: input.at, paid: null };
-      brackets.set(bracket);
-      return { kind: 'ok', bracket: { ...bracket } };
+      return guard(proof, device, () => {
+        const bracket: StoredBracket = { id: input.id, accountId: proof.accountId, format: input.format, players: input.players, issuedAt: input.at, paid: null };
+        brackets.set(bracket);
+        return { kind: 'ok', bracket: { ...bracket } };
+      });
     },
     async register(proof, device, input) {
-      const pending = wait();
-      if (pending) await pending;
       const me = proof.accountId, ids = input.matches.map(m => m.ticketId);
       const read = await Promise.all(ids.map(async id => [id, await matches.read(proof, device, id)] as const));
       const inBracket = (await Promise.all(brackets.ticketsOf(input.bracketId).map(id => matches.read(proof, device, id)))).filter((t): t is StoredTicket => t !== null);
-      return ledger.post(me, input.profileId, (entries, balance) => {
-        const bracket = brackets.get(input.bracketId) ?? null;
-        const decision = decideRegistration(me, input, { holdsProfile: holdsProfile(collectionOf(me), input.profileId), bracket, tickets: new Map(read), bracketTickets: inBracket });
-        if (decision.kind !== 'book') return { result: decision };
-        const epoch = ledger.cutover.epoch(), final = read.find(([id]) => id === ids[ids.length - 1])![1]!;
-        const entry = registrationEntry(me, input.profileId, input.bracketId, input.at, economyVersion, issuedBeforeOpening(final.issuedAt, epoch?.openedAt ?? null));
-        brackets.set({ ...bracket!, paid: { at: input.at, profileId: input.profileId, finalTicketId: ids[ids.length - 1]! } });
-        // A `preopen` row books and moves nothing (the posting step's unpaid rule).
-        return postEntries({ kind: 'booked' as const }, entries, balance, [entry]);
+      return guard(proof, device, () => {
+        return ledger.post(me, input.profileId, (entries, balance) => {
+          const bracket = brackets.get(input.bracketId) ?? null;
+          const decision = decideRegistration(me, input, { holdsProfile: holdsProfile(collectionOf(me), input.profileId), bracket, tickets: new Map(read), bracketTickets: inBracket });
+          if (decision.kind !== 'book') return { result: decision };
+          const epoch = ledger.cutover.epoch(), final = read.find(([id]) => id === ids[ids.length - 1])![1]!;
+          const entry = registrationEntry(me, input.profileId, input.bracketId, input.at, economyVersion, issuedBeforeOpening(final.issuedAt, epoch?.openedAt ?? null));
+          brackets.set({ ...bracket!, paid: { at: input.at, profileId: input.profileId, finalTicketId: ids[ids.length - 1]! } });
+          // A `preopen` row books and moves nothing (the posting step's unpaid rule).
+          return postEntries({ kind: 'booked' as const }, entries, balance, [entry]);
+        });
       });
     },
     async deleteAllForAccount(accountId) { brackets.deleteAllForAccount(accountId); },

@@ -1,3 +1,4 @@
+import type { MemoryAccountGuard } from './memory-account-guard';
 import type { AccountCollection } from '@wobble/shared';
 import { ACH_TIERS, achTierGold } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
@@ -85,8 +86,7 @@ export interface ProgressRows { read(accountId: string, profileId: string): Prog
 
 /** In-memory twin of `pgAchievementClaimStore`: one synchronous step over the ledger, so two claims cannot interleave. */
 export function memoryAchievementClaimStore(
-  authorize: (proof: AccountProof, device: string) => void,
-  wait: () => Promise<void> | undefined,
+  guard: MemoryAccountGuard,
   collectionOf: (accountId: string) => AccountCollection | undefined,
   ledger: { post: LedgerPost },
   economyVersion: number,
@@ -96,21 +96,20 @@ export function memoryAchievementClaimStore(
     async progress(accountId, profileId) { return progress.read(accountId, profileId); },
     async freezeBaseline(accountId, profileId, baseline) { return progress.freeze(accountId, profileId, baseline); },
     async claim(proof, device, input) {
-      const pending = wait();
-      if (pending) await pending;
-      authorize(proof, device);
-      const me = proof.accountId, collection = collectionOf(me), receipt = claimReceipt(input.id, input.tier);
-      return ledger.post(me, input.profileId, (entries, balance) => {
-        const mine = entries.filter(e => e.source === 'achievement');
-        const priorEntry = entries.find(e => e.requestId === input.requestId);
-        const result = decideClaim(input, {
-          prior: priorEntry ? (priorEntry.source === 'achievement' && claimOf(priorEntry)) || 'taken' : null,
-          holdsProfile: holdsProfile(collection, input.profileId),
-          booked: mine.some(e => e.profileId === input.profileId && e.ticketId === receipt),
-          facts: () => ({ row: progress.read(me, input.profileId), purchased: purchasedItems(entries, input.profileId) }),
+      return guard(proof, device, () => {
+        const me = proof.accountId, collection = collectionOf(me), receipt = claimReceipt(input.id, input.tier);
+        return ledger.post(me, input.profileId, (entries, balance) => {
+          const mine = entries.filter(e => e.source === 'achievement');
+          const priorEntry = entries.find(e => e.requestId === input.requestId);
+          const result = decideClaim(input, {
+            prior: priorEntry ? (priorEntry.source === 'achievement' && claimOf(priorEntry)) || 'taken' : null,
+            holdsProfile: holdsProfile(collection, input.profileId),
+            booked: mine.some(e => e.profileId === input.profileId && e.ticketId === receipt),
+            facts: () => ({ row: progress.read(me, input.profileId), purchased: purchasedItems(entries, input.profileId) }),
+          });
+          if (result.kind !== 'ok' || priorEntry) return { result };
+          return postEntries(result, entries, balance, [claimEntry(me, result.claim, economyVersion)]);
         });
-        if (result.kind !== 'ok' || priorEntry) return { result };
-        return postEntries(result, entries, balance, [claimEntry(me, result.claim, economyVersion)]);
       });
     },
   };
