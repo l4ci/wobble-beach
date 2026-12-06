@@ -59,7 +59,8 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   // no rows and answers `unauthorized`; HTTP answers 410 for it before any store call.
   // Start the operation in the same synchronous step as authorization after any deletion wait.
   const guard:MemoryAccountGuard=async(proof,device,run,linked=false)=>{
-    const pending=deletionAuth?.wait();if(pending)await pending;
+    // Queue reentrant calls behind the current operation, even when no deletion is running.
+    await deletionAuth?.wait();
     if(fenced(proof.accountId))throw new CloudUnavailableError();
     if(!sessionIsLive(proof.sessionHash,proof.accountId,proof.now())) throw new AccountSaveError('unauthorized');
     if(!rows.has(device)) throw new AccountSaveError('unauthorized');
