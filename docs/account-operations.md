@@ -50,7 +50,7 @@ The init command never overwrites a file, and later starts never create a missin
 
 A single request without cookie to `/api/account` checks the lock without sending mail: `401` means the auth route is reachable, `503` means still unavailable. This checks neither SMTP delivery nor data. Do not use it as a tight monitor; the route has a request limit.
 
-An authorized but interrupted deletion locks the account against changes until restart cleanup finishes. The lock survives a failed database commit and stops a second API process from releasing the account. On restart the existing journal finishes such deletions. A deletion is confirmed only after a durable journal entry and successful database cleanup.
+An authorized but interrupted deletion permanently locks the account against changes until restart cleanup finishes. The lock survives a failed database commit and stops a second API process from releasing the account. On restart the existing journal finishes such deletions. A deletion is confirmed only after a durable journal entry and successful database cleanup.
 
 Sign-in links get an internal, not yet activated account ID when issued; only explicit confirmation activates the account. So the current journal can also safely clean a database state from before the first confirmation. Migration 005 invalidates older links without this owner binding; affected players request a new link. With old SQL backups, run the migrations before journal replay and before releasing cloud/auth, as on a normal production start.
 
@@ -122,7 +122,7 @@ This database is for tests only: the tests delete their application tables, and 
 
 `RESTORE_PG_CONTAINER` also enables the real SQL backup/restore test with this container's `pg_dump` and `psql`. It restores a pre-deletion state into another isolated database, applies the current external journal through the production start check and re-checks revocation and removal of cloud data. It then removes the extra database and test journal; never use a production database.
 
-The deletion guard (`packages/server/test/deletion-coverage.int.test.ts`, #1512) seeds a row in every table with a foreign key to `accounts` or a `uuid` column named `account`, deletes the account the production way and reports each table that keeps a row (`table <name> keeps <n> row of deleted account`) or has no test row. A new account table needs `ON DELETE CASCADE` on `accounts` or a line in `purge()` (`pg-deletion-store.ts`), plus a test row in `seedEconomyRows` (`test/deletion-coverage.ts`). The restore test checks the same tables after restore and journal replay. The guard runs in a disposable schema with its own test journal.
+The deletion guard (`packages/server/test/deletion-coverage.int.test.ts`, #1512) seeds a row in every table with a foreign key to `accounts` or a `uuid` column named `account`, deletes the account the production way and reports each table that keeps a row (`table <name> keeps <n> row of deleted account`) or has no test row. A new account table needs `ON DELETE CASCADE` on `accounts` or a line in `purge()` (`pg-deletion-store.ts`), plus a test row in `seedEconomyRows` (`test/deletion-coverage.ts`). The restore test checks the same tables after restore and journal replay. The guard runs in a disposable schema and reads only its own test journal.
 
 ## Cutover day: switching to the server economy (#1347)
 
