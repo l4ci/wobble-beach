@@ -17,6 +17,8 @@
   .vsbig{text-align:center;font:400 26px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--p-text);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
   #t-input-conflict:not(:empty){margin:var(--space-2) 0 0;font:600 13px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--danger-text)}
   /* The bracket scrolls sideways inside the board; round titles in ink. */
+  #t-bracket{position:relative}
+  .bracket[data-fade]{scroll-padding-inline:var(--fade-size)}
   .bracket{display:flex;gap:14px;overflow-x:auto;padding:4px 4px 12px;margin:0 -4px}
   .round{display:flex;flex-direction:column;gap:10px;min-width:170px;flex:none}
   .round > .match:nth-child(2){margin-top:auto}.round > .match:last-child{margin-bottom:auto}

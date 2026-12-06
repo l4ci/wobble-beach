@@ -24,3 +24,16 @@ for (const viewport of ['1280x800', '390x844']) {
     await expect(lastDelete).toBeInViewport({ ratio: 1 });
   });
 }
+
+test('replay entries have a divider and breathing room between their actions and the next date', async ({ page }) => {
+  const frame = await open(page, '390x844');
+  const rows = await frame.locator('#replays-list article').evaluateAll(rows => rows.map(row => {
+    const css = getComputedStyle(row);
+    return { border: parseFloat(css.borderTopWidth), padding: parseFloat(css.paddingTop), margin: parseFloat(css.marginTop) };
+  }));
+  for (const row of rows.slice(1)) {
+    expect(row.border).toBeGreaterThan(0);
+    expect(row.padding).toBeGreaterThan(0);
+    expect(row.margin).toBeGreaterThan(0);
+  }
+});

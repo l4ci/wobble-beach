@@ -200,3 +200,40 @@ test('a scrolling area added after boot is bound', async ({ page }) => {
   });
   await expectFade(late, 'b', '0 1 0 0');
 });
+
+// #2021: the bracket is a sibling of #menu, so it needs the same installer on its own host.
+test('the tournament body and horizontal bracket use the shared fade', async ({ page }) => {
+  const frame = await open(page, 'tournament-double', '390x844', false);
+  const body = frame.locator('#tour .board-body');
+  await expect.poll(() => body.getAttribute('data-fade')).toContain('b');
+  const bracket = frame.locator('#tour .bracket').first();
+  await bracket.scrollIntoViewIfNeeded();
+  await scrollTo(bracket, 'left', 'start');
+  await expectFade(bracket, 'r', '0 0 0 1');
+  await scrollTo(bracket, 'left', 'mid');
+  await expectFade(bracket, 'l r', '0 0 1 1');
+  await scrollTo(bracket, 'left', 'end');
+  await expectFade(bracket, 'l', '0 0 1 0');
+});
+
+for (const [id, selector] of [
+  ['stats-achievements', '#m-stats'], ['news', '#m-news'],
+  ['settings-default', '#m-settings'], ['onboarding', '#m-onboard'],
+  ['shop-featured-in-season', '#shop-cats'], ['wardrobe-owned', '.inv-cats'],
+]) {
+  test(`${id}: the listed scrolling surface already uses the shared fade`, async ({ page }) => {
+    const frame = await open(page, id!, '390x400', false);
+    const area = frame.locator(selector!);
+    await expect(area).toHaveAttribute('data-fade', /^[tblr ]*$/);
+    const shared = await area.evaluate(el => {
+      let edge = el.nextElementSibling;
+      return ['t', 'b', 'l', 'r'].every(name => {
+        const matches = edge?.matches(`.scroll-fade-edge[data-edge="${name}"]`);
+        edge = edge?.nextElementSibling ?? null;
+        return matches;
+      });
+    });
+    expect(shared).toBe(true);
+    expect(await misplaced(area)).toEqual([]);
+  });
+}

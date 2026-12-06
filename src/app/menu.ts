@@ -55,6 +55,7 @@ export function createMenu(d: MenuDeps): Menu {
   const { router } = d;
   const { menuKey, menuAction, kbRefocus, noteInput } = createMenuKeyboard(menuEl, router, () => menuBack());
   installScrollFade(menuEl);
+  installScrollFade($('tour'));
   installTextFit(menuEl);
   menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // mouse/touch: focus ring off again
   // Input kind decides whether a screen change moves focus (#832). A click without pointer (detail 0) comes from a keyboard, switch or screen reader.

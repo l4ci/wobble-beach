@@ -65,6 +65,9 @@ async function mount(): Promise<void> {
     render(); window.addEventListener('resize', render);
   }
   await selected.mount({ locale, card, emit });
+  // The tournament board is a sibling of #menu, just as in app/menu.ts.
+  const tour = document.getElementById('tour');
+  if (tour) installScrollFade(tour);
   applyI18n(document);
   await document.fonts.ready;
   // The panel's 200 ms open (#1116) jumps to its end state, so geometry is read from the settled box; "Open again" in the transition case replays it live.
