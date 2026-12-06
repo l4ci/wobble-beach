@@ -1,63 +1,65 @@
-# Kosmetik und Stranddekoration
+<a id="kosmetik-und-stranddekoration"></a>
+# Cosmetics and beach decorations
 
-[Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
+[Documentation](README.md) · [Setup and commands](../README.md)
 
-## Ball-Skins
+<a id="ball-skins"></a>
+## Ball skins
 
-Die Umkleide enthält die Kategorie **Bälle**. Der Wobble-Beach-Logo-Ball ist kostenlos und bei neuen Profilen ausgerüstet. Alle anderen vorhandenen Bälle haben einen eigenen Preis innerhalb ihres Seltenheitsbands, auch der weiße Ball. Es gibt keine Levelanforderung. Eine gesperrte Kachel öffnet die Kaufleiste; erst ein erfolgreicher Kauf erlaubt das Ausrüsten. Die markierte Kachel zeigt die gespeicherte Auswahl. Die Vorschau verändert weder Besitz noch Ausrüstung.
+Wardrobe's Balls category includes the free Wobble Beach logo ball, equipped on new profiles. Other balls, including white, have individual prices within their rarity bands, without level requirements. Locked tiles open the purchase bar; equipping requires purchase. Highlighting shows saved equipment; previews change neither ownership nor equipment.
 
-Im Hauptmenü liegt der ausgerüstete Ball auf dem Sand. In der Umkleide liegt er links neben der Figur; alle Kategorien zeigen dieselbe vollständige Szene. Auch noch nicht gekaufte Bälle lassen sich dort ansehen. „Nein“, ein Kategoriewechsel oder Zurück verwirft die Vorschau. Kaufen und Nein stehen am unteren Bildschirmrand, Zurück oben links.
+The equipped ball rests on the home screen's sand, beside the character on the left in Wardrobe. All categories show the same complete scene, including previews of unowned balls. Choosing No, another category or Back discards previews. Buy/No sit at the bottom, Back top-left.
 
-Jedes Profil hat genau einen ausgerüsteten Ball. Die früheren Ballwähler im Profil und in der Matchvorbereitung sowie die Zufallsauswahl entfallen. Die Ballgröße in benutzerdefinierten Spielregeln bleibt eine separate Einstellung.
+Each profile equips exactly one ball. Profile/setup selectors and random selection are removed; Custom rules' ball size remains separate.
 
-Beim Start eines Matches werden die Bälle beider Teilnehmer übernommen. Angezeigt wird der Ball des aufschlagenden Spielers; er wechselt mit dem Aufschlagrecht nach der Punktvergabe. Berührungen des Gegners ändern ihn nicht. Gäste und Bots ohne Profil verwenden den Logo-Ball. Online sehen beide Seiten dieselbe Zuordnung. Ball-Skins verändern weder Flugbahn noch Kollisionsgröße oder Spielregeln.
+Matches capture both participants' balls at startup. The serving player's ball appears, changing with service after scoring, never on opponent contact. Guests/profileless bots use the logo ball; both online peers share assignments. Skins affect neither trajectories, collision size nor rules.
 
-Beim Laden älterer Spielstände bleibt ein gültiger, ausdrücklich gewählter Ball erhalten und wird dem Inventar hinzugefügt. Der kostenlose Logo-Ball kommt immer dazu. Frühere Zufallsauswahl und ungültige Werte werden zum Logo-Ball, ohne weitere Bälle freizuschalten. Besitz und Ausrüstung werden mit dem Profil gespeichert; der Kaufpreis mit dessen Goldbestand.
+Loading older saves preserves valid explicit selections and adds them to inventory. The free logo ball is always added; random/invalid selections become logo without unlocking others. Ownership/equipment persist with the profile; purchases update its gold balance.
 
 ## Shop
 
-Der Shop-Knopf im Dock des Hauptmenüs öffnet den Shop. Er erscheint nur mit aktivem Profil und nicht im Puristen-Modus. Der Shop hat dieselben Kategorien wie die Umkleide, in derselben Reihenfolge und mit denselben Namen. Davor steht die Ansicht **Empfohlen**, mit der der Shop öffnet. Gekauft wird in Shop und Umkleide über dieselbe Aktion (`buyItem` → `buyStatus`/`buy`): Preis, Gold, Levelsperre und Saison gelten in beiden gleich. Ein gekauftes Teil ist sofort in der Umkleide anziehbar.
+The home dock opens Shop only with an active profile outside Purist mode. Its tabs are New (default), active seasons and Sets, without Wardrobe category tabs since #1684. Older individual items are bought in Wardrobe; see [Shop cases](ui-library.md). Both use `buyItem` through `buyStatus`/`buy`, with identical price, gold, level and season rules; purchases are immediately wearable.
 
-In jeder Ansicht steht je Teil eine Kachel. Hat das Teil Farbvarianten, zeigt die Kachel sie als Farbpunkte, wie die Umkleide (`variantSwatchHtml` in `src/ui/cosmetic-tiles.ts`). Ein Tipp auf einen Farbpunkt wählt die Farbe, die der Kaufknopf kauft. Besessene Farben bleiben gedimmt sichtbar und sind nicht wählbar. Sind alle angebotenen Farben eines Teils gekauft, fehlt das Teil im Shop; eine Farbe oder ein Ball ohne Varianten fehlt nach dem Kauf (`shopGroups` in `src/profile/shop.ts`).
+Each part has one tile. Select it, then choose a color and buy in the footer (`variantSwatchHtml`, `src/ui/cosmetic-tiles.ts`). Only unowned colors are selectable. Fully owned seasonal parts disappear (`shopGroups`, `src/profile/shop.ts`); New and Sets can retain owned cards when showing owned items is enabled. Variantless colors/balls follow the same ownership filtering. New and active-season tabs remain even when fully owned; Sets appears while sets remain purchasable.
 
-**Empfohlen** zeigt bis zu zwei Abschnitte:
+New shows permanent items from the highest release currently sold, one tile per part with its variants; seasonal items have separate tabs and season notices. Each item's `release` lives in `src/data/cosmetic-records.ts`; `src/data/releases.ts` derives the version list. Variants inherit their part's release; new items receive the next version. `tests/unit/data/cosmetic-records.test.ts` rejects sold items without known releases; IDs are unique.
 
-1. **Jetzt im Angebot**: alle saisonalen Items, deren Saison gerade läuft, mit ihrem Saisonhinweis. Außerhalb jeder Saison fehlt der Abschnitt.
-2. **Neu in Version X**: die dauerhaften Items der neuesten Version, je Teil eine Kachel mit seinen Farbvarianten. „Neueste Version“ ist die höchste Version unter den dauerhaften Items, die der Shop gerade verkauft. Saisonale Items zählen hier nicht, sie stehen schon im ersten Abschnitt.
+<a id="bot-identitäten"></a>
+## Bot identities
 
-Die Version jedes Items steht in seinem Datensatz in `src/data/cosmetic-records.ts` (`release`); `src/data/releases.ts` leitet daraus die Versionsliste ab. Varianten erben die Version ihres Teils. Ein neues Item bekommt die nächste Version. `tests/unit/data/cosmetic-records.test.ts` schlägt fehl, wenn ein verkauftes Item keine bekannte Version hat; jede ID gibt es nur einmal.
+Bots draw random names/outfits from the existing catalog. Setup/play show the same identity, robot mark and translated difficulty, e.g. "Pixel Pirate (Hard)" with the robot mark. Names/outfits survive sets, Pause and language changes; new matches and automatic bot-versus-bot restarts redraw them. Purist mode uses default characters. Outfits affect neither ownership nor strength.
 
-## Bot-Identitäten
+<a id="stranddekoration"></a>
+## Beach decorations
 
-Bots tragen zufällige Namen und Outfits aus dem bestehenden Kosmetikkatalog. Setup und Spiel zeigen dieselbe Identität mit Roboterzeichen und übersetzter Schwierigkeit, etwa „🤖 Pixel Pirat (Schwer)“. Name und Outfit bleiben über Sätze, Pause und Sprachwechsel erhalten; ein neues Match oder der automatische Neustart bei Bots gegen Bots lost sie neu aus. Im Puristen-Modus erscheinen die Standardfiguren. Die Bot-Outfits verändern weder Besitz noch Spielstärke.
+Click/tap the cruise ship to break and sink it. Touching the kite string breaks it there, releasing the kite. Sandcastles collapse on contact or nearby landings. Decorations affect neither physics, scoring nor rewards.
 
-## Stranddekoration
+<a id="saisonale-strandgäste"></a>
+## Seasonal visitors
 
-Ein Klick oder Tipp auf das Kreuzfahrtschiff lässt es auseinanderbrechen und sinken. Die Drachenschnur reißt an der berührten Stelle, der Drachen fliegt davon. Sandburgen fallen bei direkter Berührung oder einer Landung in der Nähe zusammen. Diese Dekoration verändert weder Spielphysik noch Punkte oder Belohnungen.
+Selected holidays occasionally replace familiar decorations. The device's local calendar refreshes at startup/between sets. Windows include both endpoints and last at least 14 days; seasonal shop items/sets share them (mummy/vampire: Halloween). Overlapping holidays all remain active; when replacing the same motif, the later-starting holiday wins.
 
-## Saisonale Strandgäste
-
-Rund um ausgewählte Feste ersetzt die Stranddekoration gelegentlich ein gewohntes Motiv. Es gilt das lokale Datum des Geräts; beim Start und zwischen Sätzen wird der Kalender aktualisiert. Die Zeitfenster schließen beide Randtage ein und dauern mindestens 14 Tage. Dieselben Fenster gelten im Shop für saisonale Items und Sets (Mumie und Vampir gehören zu Halloween). Überlappen Feste, sind alle aktiv; tauschen zwei dasselbe Motiv, gewinnt das später begonnene.
-
-| Anlass | Zeitraum | Motiv |
+| Occasion | Window | Motif |
 | --- | --- | --- |
-| Neujahr | 26. Dezember–8. Januar | Fernes Feuerwerk und eine Krabbe mit Partyhut |
-| Valentinstag | 1.–14. Februar | Vogelpaar mit Herzspur |
-| St. Patrick’s Day | 4.–17. März | Regenbogen, Kleeblätter und dekorativer Goldtopf |
-| Ostern | 14 Tage bis Ostermontag, westlicher Osterkalender | Vorbeilaufender Hase |
-| Mittsommer | 14.–27. Juni, nachts | Glühwürmchen |
-| Halloween | 18.–31. Oktober | Kürbisse und Fledermäuse |
-| Weihnachten | 13.–26. Dezember | Weihnachtsmann im Schlitten mit Rentieren |
-| Winter | Dezember–Februar, auch am Schalttag | Schneemann |
+| New Year | December 26 to January 8 | Distant fireworks and party-hat crab |
+| Valentine's Day | February 1 to 14 | Bird pair with heart trail |
+| St. Patrick's Day | March 4 to 17 | Rainbow, shamrocks, decorative gold pot |
+| Easter | 14 days through Easter Monday, Western calendar | Running rabbit |
+| Midsummer | June 14 to 27, at night | Fireflies |
+| Halloween | October 18 to 31 | Pumpkins and bats |
+| Christmas | December 13 to 26 | Santa's reindeer sleigh |
+| Winter | December to February, including leap day | Snowman |
 
-Alle Motive folgen dem Schalter für Gimmicks. Im Puristen-Modus sind alle Gimmicks aus und ihr Schalter in den Einstellungen gesperrt; die gespeicherte Wahl kehrt mit dem Modus zurück. Sie verändern weder Spielregeln noch Belohnungen und erscheinen höchstens zu zweit; überlappende Feste erhöhen die Spawn-Häufigkeit nicht. Bei aktivierter Systemeinstellung für reduzierte Bewegung bleiben statt Feuerwerk und Glühwürmchen die bisherigen Motive Rakete und Fledermäuse erhalten. Kürbisse und Schneemänner reagieren nicht auf Berührungen oder Landungen. Der Winterzeitraum gilt weltweit. In Online-Matches gilt der Himmel des Hosts (siehe [Gemeinsame Szenerie](online.md#gemeinsame-szenerie)), sodass Zeitzonen dort keinen Unterschied machen.
+All obey Gimmicks. Purist mode disables gimmicks and locks their setting; leaving restores the saved choice. They affect neither rules nor rewards, appear at most two at once, and overlapping holidays never increase spawn frequency. With system reduced motion, existing rockets/bats replace fireworks/fireflies. Pumpkins/snowmen ignore touches/landings. Winter applies worldwide. Online uses the host's sky ([shared scenery](online.md#shared-scenery)), removing timezone differences.
 
-## Kontaktbogen und Qualitätsprüfung
+<a id="kontaktbogen-und-qualitätsprüfung"></a>
+## Contact sheet and quality checks
 
-`pnpm asset:sheet <teil-id> --out docs/asset-sheets/<teil-id>.png` zeigt Verformungen, Gegenrichtung, Kopfformen und Farbvarianten im PR-Streifen. Darunter stehen Rahmen-, Spiegel-, Farb- und Gesichtsmesswerte. Rahmenverletzungen, Spiegelabweichung ab 3 %, Farbänderung bis 30 % und Ruhe-Gesichtsüberdeckung über 2 % enden nach dem PNG-Schreiben mit Exit 1. Extrem-Gesichtsüberdeckung und Körperkontakt sind Warnungen. Details und Ausnahmen stehen im [Cosmetic-Skill](../.claude/skills/new-cosmetic/SKILL.md).
+`pnpm asset:sheet <teil-id> --out docs/asset-sheets/<teil-id>.png` shows deformations, reverse direction, head shapes and variants in a PR strip, followed by frame, mirror, color and face measurements. Frame violations, mirror deviation >= 3%, color change <= 30%, and resting-face coverage > 2% exit 1 after writing PNG. Extreme-face coverage/body contact are warnings. [Cosmetic skill](../.claude/skills/new-cosmetic/SKILL.md) lists details/exceptions.
 
-## Preisbänder und Farbleiter
+<a id="preisbänder-und-farbleiter"></a>
+## Price bands and color ladder
 
-Verkaufte Items kosten in Schritten von 10 Gold: Kiesel 20–80, Muschel 90–180, Seestern 200–380, Perle 400–700. Körperfarbe Gold bleibt die Ausnahme mit 1000 Gold. Lila kostet 700; Lavendel, Magenta und Beere liegen ebenfalls im Perlen-Band darunter. Schwarz und Weiß folgen vor dunklen und kräftigen Farben sowie Mustern; Grund- und Pastellfarben liegen unten. Fünf freie Körperfarben und Level-Belohnungen bleiben unverkauft.
+Sold items cost multiples of 10 gold: Pebble 20 to 80, Shell 90 to 180, Starfish 200 to 380, Pearl 400 to 700. Gold body color is the 1000-gold exception. Purple costs 700; Lavender, Magenta and Berry sit lower within Pearl. Black/White precede dark/vivid colors and patterns; basic/pastel colors sit lowest. Five free body colors and level rewards remain unsold.
 
-Die [vollständige Farbleiter](mechanics/economy.md#shop-preise) nennt jede Körperfarbe und jeden Variantennamen mit seiner Stufe. Shop, Umkleide und Kaufleiste zeigen den Preis der ausgewählten Variante. `pnpm prices:table` vergleicht alle verkauften IDs mit den Preisen von Katalogversion 2 und nennt beide Gesamtsummen. Der Server verwendet Katalogversion 3; alte Kaufanfragen werden abgelehnt und das Spiel fordert zum Neuladen auf. Besitz und bereits gebuchte Goldbeträge ändern sich nicht. Beim Rollout kommt die API vor dem Webclient.
+The [full color ladder](mechanics/economy.md#shop-prices) lists every body color/variant and tier. Shop, Wardrobe and purchase bar price the selected variant. `pnpm prices:table` compares every sold ID with catalog version 2, reporting both totals. Server catalog version 3 rejects older purchase requests and prompts reload. Ownership/booked gold remain unchanged. Deploy API before webclient.

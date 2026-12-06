@@ -1,31 +1,36 @@
-# Steuerung und Neigung
+<a id="steuerung-und-neigung"></a>
+# Controls and tilt
 
-[Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
+[Documentation](README.md) · [Setup and commands](../README.md)
 
-## Eingabeauswahl
+<a id="eingabeauswahl"></a>
+## Input selection
 
-Pro Person ist genau eine Eingabe aktiv; wer eine andere wählt, ersetzt die bisherige. Neue Profile starten am Desktop mit WASD, auf Geräten ohne feinen Zeiger (Handy, Tablet) mit Touch. Ein angeschlossenes Gamepad ändert diese Vorgabe nie. Das Gamepad erscheint überall, wo der Browser die Gamepad-API anbietet, ist aber deaktiviert (mit Hinweis), bis ein Controller verbunden ist; ein bereits gewähltes Gamepad bleibt gewählt, auch wenn es getrennt wird. Alte Mehrfachauswahlen wandern beim Start auf ein Gerät: das erste unterstützte in der Reihenfolge Maus, WASD, Pfeiltasten, Gamepad, Touch, Neigung; die frühere Liste bleibt lokal gesichert. Die Auswahl gilt auf diesem Gerät je lokalem Profil (für Gäste separat), bleibt nach dem Neuladen erhalten und wird nicht per Cloud-Sync übertragen. Der Steuerungshinweis zeigt die gewählte Eingabe.
+Each player uses one input; selecting another replaces it. New profiles default to WASD on desktop, Touch without a fine pointer (phones/tablets). Connecting a gamepad never changes this. Browsers supporting the Gamepad API always list Gamepad, disabled with an explanation until connected. Disconnecting never clears its selection. Legacy multi-selections migrate to the first supported input in Mouse, WASD, Arrows, Gamepad, Touch, Tilt order; the old list stays backed up locally. Selection persists across reloads per local profile (guests separately), without cloud sync. The control hint names it.
 
-Im lokalen Zweispielermodus verwendet jede Person genau eine Eingabe. Eine gültige Aufteilung bleibt erhalten; kollidierende oder nicht verfügbare Startbelegungen werden automatisch aufgeteilt, soweit die vorhandenen Geräte das erlauben. Dabei ändern sich möglichst wenige Zuordnungen. Bei Gleichstand bleibt P1s Auswahl erhalten; Alternativen folgen der Reihenfolge Maus, WASD, Pfeiltasten, Gamepad, Touch. Belegte exklusive Eingaben sind für die andere Person deaktiviert.
+Local two-player preserves valid assignments and resolves conflicting/unavailable defaults where hardware permits, changing as few assignments as possible. Ties preserve P1; alternatives follow Mouse, WASD, Arrows, Gamepad, Touch order. Exclusive inputs assigned to one player are disabled for the other.
 
-Zwei Touch-Hälften können gemeinsam verwendet werden; zwei Gamepad-Zuordnungen benötigen zwei angeschlossene Controller. Ein verbundener Controller bleibt seiner Person zugeordnet, wenn der andere ausfällt. Fehlt eine gewählte Eingabe, bleibt der Start gesperrt, bis das Gerät wieder verfügbar ist oder eine passende Alternative gewählt wird. Der Hinweis steht direkt bei den Eingabefeldern. Im Turnier werden Kollisionen weiterhin vor dem jeweiligen Match manuell aufgelöst.
+Both Touch halves can coexist; two Gamepad assignments require two connected controllers. One disconnect never reassigns the other's controller. Missing selected hardware blocks Start until reconnected or replaced; explanations appear beside input fields. Tournament conflicts still require manual resolution before each match.
 
-## Gamepad im Menü
+<a id="gamepad-im-menü"></a>
+## Gamepad menus
 
-Mit einem vom Browser als Standard-Gamepad erkannten Controller führen Steuerkreuz und linker Stick durch die Menüs wie die Pfeiltasten. Gedrückthalten wiederholt die Richtung. A bestätigt die fokussierte Auswahl, B geht wie Esc eine Ebene zurück. Start pausiert ein laufendes Match und setzt es aus dem Pausenmenü fort.
+Standard-mapped controllers navigate with D-pad/left stick like arrow keys, repeating while held. A confirms focus; B returns one level like Esc. Start pauses matches or resumes from Pause.
 
-Dabei erscheint der vorhandene Fokusring; Maus- oder Touch-Eingabe blendet ihn wieder aus. Die Menübedienung funktioniert auch, wenn für das Match eine andere Eingabe gewählt ist. Controller ohne Standard-Mapping behalten ihre bisherige Spielsteuerung.
+The existing focus ring appears; mouse/touch hides it. Menu controls work regardless of match input. Nonstandard controllers retain their existing game controls.
 
-## Touch-Steuerung
+<a id="touch-steuerung"></a>
+## Touch controls
 
-Im Einzelspiel mit „Stick nach oben“ startet der Stick an jeder Stelle des Bildschirms, auch bei festen Bedienelementen. Nur das Hochziehen des Sticks löst einen Sprung aus; Tippen und weitere Finger springen nicht. Die feste Anzeige bleibt an ihrem Anker, die schwebende erscheint am Berührpunkt. Loslassen und erneutes Hochziehen funktionieren wie bisher.
+In single-player with "Stick up", the stick starts anywhere, including over fixed controls. Only pulling upward jumps; taps/additional fingers do not. Fixed indicators stay anchored; floating indicators appear at contact. Release and pull upward again as before.
 
-Mit „Sprungknopf“ bleibt links der Stick und rechts die Tippfläche zum Springen. Im lokalen Zweispielermodus bleibt die linke Hälfte P1 und die rechte Hälfte P2 zugeordnet.
+"Jump button" keeps the stick left and jump area right. Local two-player assigns the left half to P1, right to P2.
 
-Beim Spielstart zeigt ein dreisekündiger Hinweis die Steuerung. Mit fester Touchsteuerung liegen die animierten Grafiken genau auf den Positionen und in der Größe des Sticks und Sprungknopfs, auch bei aktiviertem Auto-Ausblenden. Bei „Stick nach oben“ erscheint dort nur der Stick mit einer Bewegung nach oben. Der Hinweis lässt Berührungen durch; schwebende Steuerung und lokale Touch-Hälften behalten ihre bisherige Hinweisplatzierung.
+A three-second startup hint explains controls. With fixed Touch, animations match stick/button positions and sizes, including auto-hide. "Stick up" shows only an upward-moving stick. Hints pass touches through; floating controls and local halves retain their previous hint placement.
 
-## Neigungssteuerung
+<a id="neigungssteuerung"></a>
+## Tilt controls
 
-Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität ausschließlich in den Einstellungen von 1 bis 10 einstellen. In der Begrüßung, im Match-Setup, im Turnier-Setup und in der Turnierübersicht bleibt Neigung als Eingabe wählbar; dort erscheint kein Sensibilitätsregler. Höhere Werte reagieren auf weniger Kippen; Standard 5 erhält das bisherige Spielgefühl. Die Wahl gilt für alle lokalen Profile auf diesem Gerät, bleibt nach dem Neuladen erhalten und wirkt auch nach einer Änderung während einer Matchpause.
+On tilt-capable devices, sensitivity is adjustable only in Settings, from 1 to 10. Welcome, match setup, tournament setup and bracket still offer Tilt without a slider. Higher values need less tilt; default 5 preserves the previous feel. Sensitivity applies to all local profiles, survives reloads and takes effect when changed during Pause.
 
-„Neigung neu ausrichten“ steht ausschließlich in den Einstellungen, auch während eines Matches über das Zahnrad oben rechts: Der aktuelle Haltewinkel wird zur neutralen Mitte. Beschriftung, Erklärung und Bestätigung folgen der gewählten Sprache; ohne Sensorfreigabe ist die Aktion deaktiviert.
+"Recenter tilt" appears only in Settings, also accessible during matches through the top-right gear. It makes the current holding angle neutral. Label, explanation and confirmation follow the selected language; without sensor permission, recentering is disabled.

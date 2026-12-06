@@ -1,45 +1,55 @@
-# Menüs und Navigation
+<a id="menüs-und-navigation"></a>
+# Menus and navigation
 
-[Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
+[Documentation](README.md) · [Setup and commands](../README.md)
 
-Das Film-Symbol im Hauptmenü öffnet die [lokalen Replays](replays.md).
+The home film icon opens [local replays](replays.md).
 
-## Browser-Adresse
+<a id="browser-adresse"></a>
+## Browser address
 
-`/de/` und `/en/` wählen die Sprache; Fragment-Routen wie `#/play/local` oder `#/settings` wählen die Ansicht. Die [vollständige URL-Zuordnung](navigation.md) beschreibt Direkteinstieg, Zurück/Vorwärts, Raum-Links und die Sicherheitsabfrage beim Verlassen laufender Matches.
+`/de/` and `/en/` select language; fragments such as `#/play/local` and `#/settings` select views. [URL mapping](navigation.md) covers direct entry, Back/Forward, room links and confirmation before leaving matches.
 
-## Umkleide
+<a id="umkleide"></a>
+## Wardrobe
 
-„Zurück“ oder ein Tipp auf die Szene außerhalb der Schublade schließt die Umkleide. Das gilt auch für die Spielerfigur. Eine ungekaufte Vorschau wird verworfen und die Kamera kehrt zur Hauptmenüansicht zurück. Aktionen in der Schublade sowie Ziehen oder Scrollen aus der Schublade heraus lassen sie geöffnet.
+Back or tapping the scene outside the drawer, including the character, closes Wardrobe, discards unowned previews and restores the home camera. Drawer actions and dragging/scrolling out of it keep it open.
 
-Der Tab „Sets“ erscheint, sobald ein Teil eines Sets besessen wird. „Set anlegen“ legt alle besessenen Teile des Sets an und lässt die übrigen Slots, wie sie sind; ein vollständiges Set trägt die Marke „Set komplett“.
+Sets appears once any set part is owned. Equip set equips owned parts, leaving other slots unchanged; complete sets show Set complete.
 
-## Pausemenü
+<a id="pausemenü"></a>
+## Pause menu
 
-Die Übersicht zeigt beide aktuellen Teilnehmer, Satzformat und effektives Tempo. Bei Bots steht die Schwierigkeit beim Namen. Online gelten die vereinbarten Raumregeln; im Turnier erscheinen die Teilnehmer der aktuellen Paarung. Diese Angaben lassen sich in der Pause nicht ändern. Auf schmalen Ansichten stehen Übersicht und Aktionen untereinander und lassen sich gemeinsam scrollen.
+The summary shows current participants, set format and effective speed; bots include difficulty. Online uses agreed room rules; tournaments show the current pairing. These details cannot be edited in Pause. Narrow views stack summary/actions in one scroll area.
 
-Bei Bot gegen Bot bietet das Pausemenü „Spiel beenden“ (Englisch: „End game“). In laufenden Matches mit menschlichen Spielern heißt die Aktion „Aufgeben“ beziehungsweise „Give up“.
+Bot-versus-bot shows End game; matches with humans show Give up.
 
 ## Quests
 
-Das Hauptmenü zeigt [tägliche und wöchentliche Quests](quests.md) mit Fortschritt und Goldbetrag. Das Quest-Symbol neben dem Profil öffnet auf allen Ansichten die vollständige Liste. Seine Zahl zählt noch offene tägliche und wöchentliche Quests; abgeschlossene Quests mit ausstehender Speicherung zählen nicht dazu. Bei null offenen Quests entfällt die Zahl; im Pausemenü führt „Quests“ nach „Statistik“ zur gleichen Ansicht. Schließen oder Escape gibt den Fokus an den Auslöser zurück und setzt ein pausiertes Spiel nicht fort. Im lokalen Zweispielermodus lässt sich das Profil des Teilnehmers wählen.
+Home shows [daily/weekly quests](quests.md), progress and gold. The profile-adjacent quest icon opens the full list from every view. Its badge counts unfinished daily/weekly quests, excluding completed quests awaiting persistence; zero hides it. Pause's Quests entry follows Statistics. Close/Escape restores trigger focus without resuming; local two-player allows participant-profile selection.
 
-Die Zeile unter jeder Quest nennt die erlaubten Modi und gegebenenfalls die Custom-Mindestlänge. Fortschritt stammt aus beendeten Matches. „Wird gespeichert“ und eine fehlgeschlagene Speicherung sind vom bereits gutgeschriebenen Gold getrennt; es gibt keinen Abholen-Knopf. Der Puristenmodus blendet Karte, Zugänge und Goldmeldungen aus, während Quests und Auszahlung weiterlaufen.
+[Quest rules](quests.md) define mode eligibility, Custom minimum length, completed-match progress, explicit reward claims, saving/failure states and Purist visibility. Rewards require claiming; Purist hides the interface while progress continues.
 
-## Menüsprüche
+<a id="menüsprüche"></a>
+## Menu taglines
 
-Unter dem Logo steht pro Seitenbesuch ein zufälliger Spruch. Beim Wechsel zwischen Menüs oder Einstellungen bleibt er erhalten; ein Sprachwechsel übersetzt dieselbe Zeile. Auch die Spielauswahl hat einen eigenen Untertitel.
+A random tagline beneath the logo stays throughout each page visit, across menus/Settings; language changes translate the same line. Mode selection has its own subtitle.
 
-## Einstellungen
+<a id="einstellungen"></a>
+## Settings
 
-Das Zahnrad oben rechts öffnet die Einstellungen aus Hauptmenü, Spielauswahl, Match- und Turniervorbereitung, Spielplan und Online-Raum. Zurück oder Escape stellt dieselbe Ansicht wieder her; Entwürfe, Raum und Turnier bleiben erhalten. Während eines Matches öffnet es zuerst die normale Pause. Zurück führt in das Pausenmenü; erst „Fortsetzen“ setzt das Spiel fort. Online laufen Pausenfristen und das Pausenkonto während der Einstellungen weiter. Startet der Raum währenddessen, bleibt der Editor geöffnet und das neue Match wird regulär pausiert.
+The top-right gear opens Settings from home, mode selection, match/tournament setup, bracket and online room. Back/Escape restores that view, preserving drafts, room and tournament. During matches it first pauses normally; Back returns to Pause, and only Resume continues play. Online pause deadlines/budget continue through Settings. If the room starts meanwhile, the editor stays open and the new match pauses normally.
 
-Im pausierten lokalen Zweispieler- oder Turniermatch lässt sich das Eingabegerät für jeden Teilnehmer einzeln wählen. Bereits exklusiv belegte Geräte sind gesperrt. Die Wahl gilt für die Match-Plätze; gespeicherte Profilpräferenzen bleiben erhalten.
+Paused local two-player/tournament matches allow separate participant-input selection. Exclusively assigned devices are disabled; changes affect match seats, preserving saved profile preferences.
 
-Unter „Anzeige“ schaltet „Vollbild“ das Spiel bildschirmfüllend und wieder zurück. Unterstützt der Browser Vollbild für Webseiten, bietet das Hauptmenü es auf diesem Gerät einmal an. „Nein, danke“ und Escape schließen das Angebot; der Schalter bleibt erreichbar. Ohne Browser-Unterstützung steht an seiner Stelle der Hinweis, die Seite zum Startbildschirm hinzuzufügen, um ohne Browserleisten zu spielen. Das Hauptmenü zeigt diesen Hinweis einmal; Schließen oder Escape merkt sich das Gerät wie beim Vollbildangebot. Läuft die Seite bereits vom Startbildschirm im Standalone- oder Vollbildmodus, entfallen Hinweis und Angebot. Der Vollbildschalter bleibt verfügbar, soweit der Browser ihn unterstützt. Bei einem Einladungs- oder Raumlink wartet das Angebot beziehungsweise der Hinweis bis zur Rückkehr ins Hauptmenü nach dem Online-Ablauf. Während Onboarding, Beitritt, Lobby und Match wird es weder geöffnet noch als gezeigt gespeichert. Vollbild startet nur nach einem Klick oder Tipp. Escape oder eine Systemgeste können es wieder beenden; Spielstand und die bestehende Matchpause bleiben dabei erhalten.
+Display's Fullscreen toggles fullscreen. Supported browsers offer it once per device on home; No thanks/Escape dismisses, leaving the toggle available. Unsupported browsers instead suggest adding the page to the home screen for browserless play, once per device; Close/Escape records dismissal likewise. Already running standalone/fullscreen from the home screen suppresses both offers, while supported fullscreen toggles remain available.
+
+Invitation/room links defer offers until returning home after the online flow. Onboarding, joining, lobby and matches neither open them nor record them as shown. Fullscreen requires click/tap; Escape/system gestures exit without losing saves or changing the existing match pause.
 
 ## News
 
-Links unter dem Logo zeigt das Hauptmenü die drei neuesten Meldungen (Titel, Datum, Auszug). Ein Klick öffnet den Artikel als Overlay mit „Schließen“ oben links sowie „Älter“ und „Neuer“ unten; die Adresse lautet `#/news/<id>`. Auf Telefonen und niedrigen Querformat-Ansichten (Breite bis 700 px oder Höhe bis 500 px) ersetzt ein rundes News-Symbol oben links die Liste. Das Symbol und die News-Überschrift zeigen denselben Ungelesen-Zähler. Für angemeldete Spieler zählen ungeöffnete Meldungen ab dem UTC-Kalendertag des vorigen Besuchs (`previousVisit`), auch auf einem neuen Gerät. Ältere Meldungen zählen nicht mehr; eine nur in der Liste gesehene Meldung kann dadurch beim nächsten Besuch als gelesen gelten. Gäste und Konten ohne vorigen Besuch zählen weiterhin ungeöffnete Meldungen der letzten 7 Tage. Bis die anfängliche Kontoabfrage abgeschlossen ist, bleiben die Zähler verborgen. Das Öffnen setzt eine Meldung sofort auf gelesen; der Lesestand liegt in den lokalen Einstellungen (`newsRead`), übersteht ein Neuladen und wird nicht synchronisiert.
+Home lists the three newest articles (title, date, excerpt) below-left of the logo. Clicking opens an overlay with Close top-left, Older/Newer bottom and `#/news/<id>` address. Phones/short landscape views (width <= 700 px or height <= 500 px) replace the list with a round top-left News icon. Icon/heading share an unread count.
 
-Die Meldungen stehen als statischer Inhalt in `src/data/news.ts` (Deutsch und Englisch, Text im Markdown-Teilsatz aus `src/ui/markdown.ts`). Neue Meldungen entstehen im [Release-Ablauf](release.md) aus dem Changelog.
+Signed-in players count unopened articles from the previous visit's UTC calendar day (`previousVisit`), including on new devices. Older articles stop counting; list-only exposure may therefore become read next visit. Guests/accounts without previous visits count unopened articles from the last 7 days. Counters stay hidden until initial account lookup finishes. Opening immediately marks read; local `newsRead` persists across reloads without sync.
+
+Articles are static German/English content in `src/data/news.ts`, using `src/ui/markdown.ts`'s Markdown subset. The [release workflow](release.md) creates them from the changelog.
