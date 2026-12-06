@@ -256,6 +256,29 @@ describe('quest runtime persistence', () => {
     expect(f.stats.p!.gold).toBe(105);
     expect(events).toHaveLength(2);
   });
+  it('announces a quest turned ready with the same event on the local and the server path', async () => {
+    const f = fixture();
+    const local: QuestCreditEvent[] = [];
+    f.service.subscribe(event => { if (event) local.push(event); });
+    const before = structuredClone(f.stats.p!.quests as QuestState);
+    f.service.start([start]);
+    await f.service.settle(result);
+    const after = structuredClone(f.stats.p!.quests as QuestState);
+    let shown = before;
+    const server = createQuestService({
+      getStats: () => undefined, inventory: () => inventory, activeProfileId: () => 'p', now: () => initialNow, zone: () => 'Europe/Berlin',
+      saveStats: async () => ({ ok: true }), schedule: () => () => undefined, reportSave: () => undefined, server: () => shown,
+    });
+    const remote: QuestCreditEvent[] = [];
+    server.subscribe(event => { if (event) remote.push(event); });
+    server.serverChanged('p');
+    shown = after;
+    server.serverChanged('p');
+    expect(local).toHaveLength(1);
+    expect(remote).toEqual(local);
+    expect(Object.keys(local[0]!).sort()).toEqual(['gold', 'instanceIds', 'kind', 'profileId', 'typeIds']);
+    server.dispose();
+  });
   it('retries the latest live balance and never reapplies a credited award', async () => {
     const f = fixture();
     const events: QuestCreditEvent[] = [];
