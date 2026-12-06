@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.27.0 — 2026-12-06
+
+Clearer shop, easier taps on phones, replays without the control bar.
+
+### New
+
+- Replays: hide the control bar to watch the whole court, and show it again with one press.
+- Shop: a fully bought tab or set now says so, with an icon, and the countdown stays on season tabs. When the whole shop is bought, you see the same message.
+- Shop: season tabs follow "Show owned items" like the New tab.
+
+### Improved
+
+- On phones and tablets, close buttons, help buttons, chips, switches, tabs and links react to taps in a larger area. Nothing looks different.
+- Dialogs and match instructions use the same rounded font as the rest of the game.
+- Panels close more quietly than they open. The tournament bracket fades at its scroll edges. Replay entries sit in separate rows.
+- Numbers line up: ratings on the leaderboard, quest coins and the zoom value. Ratings and m:ss times look the same on every screen.
+- Switches move more smoothly. Long texts in news and settings wrap more evenly.
+- Account mails arrive in the language the game showed.
+
+### Fixed
+
+- Completed sets count once in the running stats.
+- Expired quests no longer announce gold.
+- If one save has progress and the other has none, the game keeps the one with progress without asking.
+- Welcome messages wait until the fullscreen offer is closed.
+- In landscape, the start buttons of the first screen stay in view.
+- The Play icon stops bobbing when reduced motion is on.
+
+## Stats
+96 commits, 1340 files changed, +11173 −8828 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.26.0...v0.27.0
+
 ## v0.26.0 — 2026-12-05
 
 Shop and wardrobe sets reworked, a weekend bonus badge, a reset for Custom rules and branded sign-in mails.
