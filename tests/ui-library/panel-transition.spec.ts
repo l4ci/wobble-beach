@@ -1,12 +1,11 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
 // The one open and close transition for panels (#1116), read in the library frame (chromium only: Web Animations and computed styles).
 // tests/visual/panel-transition.spec.ts covers the same panel inside the real game (tap while opening, a card opened during a close,
 // scroll, canvas and empty-title cards) and runs in webkit as well, because the shop thumbnails and the history-driven Back differ there.
 async function open(page: Page): Promise<FrameLocator> {
-  await page.goto('/tools/ui-library/index.html?case=panel-transition&verify=off&viewport=1280x800');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, 'panel-transition', { query: '&verify=off&viewport=1280x800' });
 }
 const names = (frame: FrameLocator, sel: string) => frame.locator(sel).evaluate(el => ({
   names: el.getAnimations().map(a => (a as CSSAnimation).animationName),
@@ -49,8 +48,7 @@ test('with reduced motion the panel only fades', async ({ page }) => {
 });
 
 test('the transition case reports every declared state as pass with verification on', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=panel-transition&viewport=1280x800');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'panel-transition', { query: '&viewport=1280x800' });
   for (const state of ['open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`), state).toHaveAttribute('data-status', 'pass');
   }
@@ -64,7 +62,7 @@ test('the closing and opening states fail when the transition is missing', async
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace('export function withPanelClose(change) {', 'export function withPanelClose(change) { change(); return;') });
   });
-  await page.goto('/tools/ui-library/index.html?case=panel-transition&viewport=1280x800');
+  await navigateCase(page, 'panel-transition', { query: '&viewport=1280x800' });
   // A missing transition makes each act wait out its 5 s signal timeout, so the frame renders late.
   await expect(page.locator('#preview-state')).toHaveText('Rendered', { timeout: 25_000 });
   await expect(page.locator('#expectations li[data-state="closing"]')).toHaveAttribute('data-status', 'fail');
@@ -77,7 +75,7 @@ test('the opening state fails when the panel does not animate', async ({ page })
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace(/\.cardwrap,\.board\s*\{\s*animation:\s*panel-fade[^}]*\}/, '.cardwrap,.board{}') });   // one rule for both board hosts (#1204)
   });
-  await page.goto('/tools/ui-library/index.html?case=panel-transition&viewport=1280x800');
+  await navigateCase(page, 'panel-transition', { query: '&viewport=1280x800' });
   // A missing transition makes each act wait out its 5 s signal timeout, so the frame renders late.
   await expect(page.locator('#preview-state')).toHaveText('Rendered', { timeout: 25_000 });
   await expect(page.locator('#expectations li[data-state="opening"]')).toHaveAttribute('data-status', 'fail');

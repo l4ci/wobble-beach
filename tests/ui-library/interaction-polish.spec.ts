@@ -1,9 +1,8 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 
 async function open(page: Page, id: string) {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&view=whole`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, id, { query: '&verify=off&view=whole' });
 }
 
 test.describe('interaction polish', () => {

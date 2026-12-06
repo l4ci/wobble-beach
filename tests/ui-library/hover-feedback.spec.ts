@@ -1,13 +1,9 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { INTERACTION_CONTROLS } from '../../tools/ui-library/cases/interaction.decl';
 
 async function open(page: Page, id: string, verify = 'off') {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=${verify}&view=whole`);
-  // Canonical source frames import the Vite graph; wait within the test budget rather than the 5s assertion default.
-  await page.waitForFunction(() => document.getElementById('preview-state')?.textContent !== 'Loading', undefined, { timeout: 0 });
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  const frame = page.frameLocator('iframe[title="Production UI preview"]');
-  return frame;
+  return navigateCase(page, id, { query: `&verify=${verify}&view=whole` });
 }
 
 async function unguardedHover(frame: FrameLocator) {
@@ -153,9 +149,8 @@ test('#1896 reduced motion makes feedback immediate', async ({ page }) => {
   }
 });
 
-
 test('#1896 catalog displays rest, hover and held press together', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=interaction-button&verify=on');
+  await navigateCase(page, 'interaction-button', { query: '&verify=on' });
   await expect(page.locator('#expectations li[data-status="pass"]')).toHaveCount(3);
   for (const [state, fill, transform] of [
     ['rest', 'rgb(255, 255, 255)', 'none'],

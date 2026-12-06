@@ -1,12 +1,11 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 
 // Overlay shell polish (#1234): the close X, the default bottom padding, the footer divider spacing and the help tooltip.
 // Geometry read from the production CSS in the library frame; chromium only (pixel parity across engines is the compare scenarios' job).
 async function open(page: Page, id: string, viewport: string): Promise<FrameLocator> {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&viewport=${viewport}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, id, { query: `&verify=off&viewport=${viewport}` });
 }
 
 // The X is drawn in ink inside a white disc with an ink ring. Its optical centre is the centroid of the ink pixels inside the ring.

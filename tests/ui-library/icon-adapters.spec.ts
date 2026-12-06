@@ -1,8 +1,9 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
 test('every registered icon loads and paints through DOM and canvas adapters', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=icon-set&verify=off');
+  await navigateCase(page, 'icon-set', { query: '&verify=off' });
   const results = await page.evaluate(async () => {
     const idsPath = '/src/config/icon-ids.ts', domPath = '/src/ui/components/icon.ts', canvasPath = '/src/render/icons/canvas.ts';
     const { ICON_IDS } = await import(idsPath);
@@ -32,8 +33,7 @@ test('every registered icon loads and paints through DOM and canvas adapters', a
 });
 
 test('device chips inherit light, dark, hover and disabled CSS ink and keep literal accessible labels', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=registry-devices&view=whole');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'registry-devices', { query: '&view=whole' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   const labels = ['Light mouse', 'Dark keyboard', 'Hover gamepad', 'Disabled touch', '<img src=x onerror="attack()"> & Tilt'];
   await frame.locator('#library-specimen').evaluate(async (root, labels) => {
@@ -77,8 +77,7 @@ test('device chips inherit light, dark, hover and disabled CSS ink and keep lite
 });
 
 test('device chip boxes retain height and normalize former emoji advances', async ({ page, browserName }) => {
-  await page.goto('/tools/ui-library/index.html?case=registry-devices&verify=off');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'registry-devices', { query: '&verify=off' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   const measurements = await frame.locator('.chip').evaluateAll(buttons => buttons.map((button, index) => {
     const oldEmoji = ['🖱', '⌨', '⌨', '🎮', '👆', '📐'][index];
@@ -130,8 +129,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
 }
 
 test('rule chip boxes retain height and normalize former emoji advances', async ({ page, browserName }) => {
-  await page.goto('/tools/ui-library/index.html?case=registry-devices&verify=off');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'registry-devices', { query: '&verify=off' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   const measurements = await frame.locator('#library-specimen').evaluate(async host => {
     const rulesPath = '/src/ui/components/rule-icons.ts', chipsPath = '/src/ui/components/chips.ts';

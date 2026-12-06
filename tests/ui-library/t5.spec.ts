@@ -1,15 +1,11 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { REQUIRED_CHROME_CASES } from './t5-contract';
 import { openVerifiedFrame } from './verified-frame';
 
-const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
-/** The catalog falls back silently to the first case for an unknown id, so assert the id stuck. */
 async function openCase(page: Page, id: string, extra = '') {
-  await page.goto(`${route}?case=${id}${extra}`);
-  expect(new URL(page.url()).searchParams.get('case'), `case ${id} exists`).toBe(id);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return preview(page);
+  return navigateCase(page, id, { query: extra });
 }
 /** Pristine previews hold the whole atom case in one frame, so interaction specs find every specimen. */
 const pristine = '&verify=off&view=whole';

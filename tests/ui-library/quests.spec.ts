@@ -1,10 +1,10 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test } from '@playwright/test';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 
 for (const kind of ['standard', 'bot', 'custom', 'completed']) {
   test(`quest help ${kind}: closed and open states verify with verification on`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/index.html?case=quests-help-${kind}`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, `quests-help-${kind}`);
     for (const state of ['closed', 'open']) await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(page.locator('#diagnostics')).toHaveText('');
   });
@@ -53,17 +53,13 @@ test('a standard quest names the mild Custom rules it accepts instead of crossin
 });
 
 test('quest entry is reachable in the phone home composition', async ({ page }) => {
-  await page.goto('/tools/ui-library/index.html?case=home-profile&verify=off&viewport=390x844');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'home-profile', { query: '&verify=off&viewport=390x844' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   await expect(frame.locator('#m-quests')).toBeVisible();
 });
 
 async function openQuest(page: import('@playwright/test').Page, id: string, extra = '') {
-  await page.goto(`/tools/ui-library/index.html?case=${id}${extra}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  expect(new URL(page.url()).searchParams.get('case')).toBe(id);
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, id, { query: extra });
 }
 
 for (const viewport of ['320x568', '1280x800']) {
@@ -539,8 +535,7 @@ test('home check waits for the last saved receipt and changes without reload', a
 
 for (const state of ['countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red']) {
   test(`quest ${state}: pinned clock shows the live countdown, red only in the urgent window`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/index.html?case=quests-${state}`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, `quests-${state}`);
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(page.locator('#diagnostics')).toHaveText('');
   });
