@@ -82,12 +82,12 @@ describe('sceneClick', () => {
     scene.sceneFxAt(1390, 860, false);
     expect(fxState.sunFlash).toBe(30);
   });
-  it('Klick auf den Netzmast zählt das Geheimnis "post"', () => {
+  it('a click on the net post counts the secret "post"', () => {
     const { s, secret } = mk();
     s.sceneClick(NET_X, NET_TOP + 20);
     expect(secret).toHaveBeenCalledWith('post');
   });
-  it('toter Ball zählt als "deadball"', () => {
+  it('a dead ball counts as "deadball"', () => {
     const { s, secret } = mk({ phase: 'point' });
     s.sceneClick(100, 100);
     expect(secret).toHaveBeenCalledWith('deadball');
@@ -96,7 +96,7 @@ describe('sceneClick', () => {
     ['ohne Profil', { profile: null }, NET_X],
     ['bei offenem Menü', { menuOpen: true }, NET_X],
     ['ohne Treffer', {}, 5],
-  ])('%s passiert nichts', (_n, o, x) => {
+  ])('%s does nothing', (_n, o, x) => {
     const { s, secret } = mk(o);
     s.sceneClick(x, NET_TOP + 20);
     expect(secret).not.toHaveBeenCalled();
@@ -115,13 +115,13 @@ describe('WardrobeCamera', () => {
     expect(camera.dur).toBeGreaterThan(0);
     expect(camera.to).toEqual(wardrobeTarget(false, 200, 407));
   });
-  it('mit reduzierter Bewegung springt die Kamera sofort', () => {
+  it('with reduced motion the camera jumps at once', () => {
     const { camera, w } = mkCam(false, true);
     w.focus(true);
     expect(camera.dur).toBe(0);
     expect(camera.cur.zoom).toBeGreaterThan(1);
   });
-  it('focus(false) kehrt zu Zoom 1 zurück', () => {
+  it('focus(false) returns to zoom 1', () => {
     const { camera, w } = mkCam(false, true);
     w.focus(true); w.focus(false);
     expect(camera.cur.zoom).toBe(1);

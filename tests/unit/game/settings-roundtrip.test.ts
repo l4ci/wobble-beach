@@ -36,25 +36,25 @@ const CHANGED: Settings = {
   bindings: { wasd: { ...DEFAULT_BINDINGS.wasd, jump: 'KeyJ' }, arrows: { ...DEFAULT_BINDINGS.arrows }, pad: { ...DEFAULT_BINDINGS.pad, jump: 2 } },
 };
 
-describe('Settings: eine Quelle, Round-Trip collect → encode → decode → apply', () => {
-  it('CHANGED weicht in jedem Feld vom Default ab', () => {
+describe('settings: one source, round-trip collect → encode → decode → apply', () => {
+  it('CHANGED differs from the default in every field', () => {
     const d = defaultSettings() as unknown as Record<string, unknown>;
     for (const [k, v] of Object.entries(CHANGED)) expect(v, k).not.toEqual(d[k]);
   });
 
-  it('collectSettings liefert genau die Felder von defaultSettings (targetScore ist abgeleitet, kein Feld)', () => {
+  it('collectSettings returns exactly the fields of defaultSettings (targetScore is derived, not a field)', () => {
     const app = newApp();
     expect(Object.keys(collectSettings(app, { muted: false, volume: 10 })).sort()).toEqual(Object.keys(defaultSettings()).sort());
     expect('targetScore' in defaultSettings()).toBe(false);
   });
 
-  it('frische Session entspricht den Defaults (außer den Zufallsnamen)', () => {
+  it('a fresh session matches the defaults (except the random names)', () => {
     const app = newApp();
     const audio: MuteFlag = { muted: false, volume: 10 };
     expect({ ...collectSettings(app, audio), playerNames: ['', ''] }).toEqual(defaultSettings());
   });
 
-  it('jedes Feld überlebt den Weg über das MemoryRepository', async () => {
+  it('every field survives the trip through the MemoryRepository', async () => {
     const src = newApp(); const srcAudio: MuteFlag = { muted: false, volume: 10 };
     applySettings(src, CHANGED, srcAudio);
     expect(srcAudio.muted).toBe(true);
@@ -70,7 +70,7 @@ describe('Settings: eine Quelle, Round-Trip collect → encode → decode → ap
     expect(dst.session.ballBySide).toEqual(['ball:logo', 'ball:logo']); // device settings cannot override equipment
   });
 
-  it('apply mutiert devs/fx/playerNames in place (Screens halten die Objekte)', () => {
+  it('apply mutates devs/fx/playerNames in place (screens hold the objects)', () => {
     const app = newApp(); const { devs, fx, playerNames } = app.session;
     applySettings(app, CHANGED, { muted: false, volume: 10 });
     expect(app.session.devs).toBe(devs); expect(app.session.fx).toBe(fx); expect(app.session.playerNames).toBe(playerNames);
@@ -98,8 +98,8 @@ describe('Settings: eine Quelle, Round-Trip collect → encode → decode → ap
   });
 });
 
-describe('targetScore ist eine Ableitung aus turbo', () => {
-  it('10 im Turbo, sonst 15; effTarget nutzt sie, Custom überschreibt', () => {
+describe('targetScore is derived from turbo', () => {
+  it('10 in turbo, else 15; effTarget uses it, custom overrides', () => {
     expect(targetScore(true)).toBe(10);
     expect(targetScore(false)).toBe(15);
     const r = { mode: 'bot' as const, custom: { ...CUSTOM_DEFAULT, points: 7 }, setsMode: 1 as const };

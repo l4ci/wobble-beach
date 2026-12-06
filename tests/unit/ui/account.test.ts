@@ -140,7 +140,7 @@ describe('kontoModel', () => {
   });
 });
 
-describe('Konto tab render', () => {
+describe('"Konto" tab render', () => {
   it('renders the tag as text and hides and clears it after sign-out or an older session reply', () => {
     const d = dom(), c = context({ ...signedIn, session: { ...session, tag: 4821 } });
     const tab = mountAccountTab(d.root, c.ctx, () => '<Mia>');
@@ -261,7 +261,7 @@ describe('Konto tab render', () => {
   });
 });
 
-describe('Konto conflict action', () => {
+describe('"Konto" conflict action', () => {
   it('reopens the conflict popup from the status line', () => {
     const d = dom(), c = context(signedIn, { view: saveView('conflict') });
     const openConflict = vi.fn();

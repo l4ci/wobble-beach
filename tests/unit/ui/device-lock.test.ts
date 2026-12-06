@@ -4,22 +4,22 @@ import { twoPlayerLock, PHONE_SHORT_SIDE } from '../../../src/ui/device-lock';
 const HINT = '2 Spieler braucht ein Tablet, eine Tastatur oder einen Controller';
 
 describe('twoPlayerLock (#79)', () => {
-  it('Smartphone (nur grob, kurze Seite < Schwelle): gesperrt mit Hinweis', () => {
+  it('smartphone (coarse only, short side < threshold): locked with a hint', () => {
     expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 })).toEqual({ locked: true, reason: HINT });
   });
-  it('Schwelle selbst gilt als Tablet', () => {
+  it('the threshold itself counts as a tablet', () => {
     expect(twoPlayerLock({ coarseOnly: true, shortSide: PHONE_SHORT_SIDE, gamepads: 0 }).locked).toBe(false);
   });
-  it('Tablet (grob, kurze Seite ≥ Schwelle): frei', () => {
+  it('tablet (coarse, short side ≥ threshold): unlocked', () => {
     expect(twoPlayerLock({ coarseOnly: true, shortSide: 768, gamepads: 0 })).toEqual({ locked: false, reason: null });
   });
-  it('Smartphone mit Tastatur/Maus (nicht nur grob): frei', () => {
+  it('smartphone with keyboard/mouse (not coarse only): unlocked', () => {
     expect(twoPlayerLock({ coarseOnly: false, shortSide: 375, gamepads: 0 }).locked).toBe(false);
   });
-  it('Desktop: frei', () => {
+  it('desktop: unlocked', () => {
     expect(twoPlayerLock({ coarseOnly: false, shortSide: 900, gamepads: 0 }).locked).toBe(false);
   });
-  it('Smartphone mit Gamepad: frei', () => {
+  it('smartphone with gamepad: unlocked', () => {
     expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 1 })).toEqual({ locked: false, reason: null });
   });
 });

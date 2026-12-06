@@ -3,7 +3,7 @@ import type { GameMode } from '../../../src/config/rules';
 import { createInputActions, createShowTournamentUi, createRerenderVisible, createResizeHandler, createTiltPermissionHandler, createScreenNav, createSetPurist, createTiltDenied, releasePointerLock } from '../../../src/app/screen-actions';
 import { SCREEN_IDS } from '../../../src/config/screens';
 
-describe('createScreenNav (Puristen-Modus sperrt Shop und Inventar)', () => {
+describe('createScreenNav (purist mode locks shop and inventory)', () => {
   const mk = (shop: boolean, inventory: boolean) => {
     const log: string[] = [];
     const nav = createScreenNav({
@@ -13,12 +13,12 @@ describe('createScreenNav (Puristen-Modus sperrt Shop und Inventar)', () => {
     });
     return { nav, log };
   };
-  it('öffnet Shop und Inventar, wenn freigeschaltet', () => {
+  it('opens shop and inventory when unlocked', () => {
     const { nav, log } = mk(true, true);
     nav.openShop(); nav.openInventory();
     expect(log).toEqual(['shop', 'inv']);
   });
-  it('führt bei gesperrtem Feature ins Hauptmenü', () => {
+  it('leads to the main menu when the feature is locked', () => {
     const { nav, log } = mk(false, false);
     nav.openShop();
     expect(log).toEqual(['home:m-step1']);
@@ -37,13 +37,13 @@ describe('createSetPurist', () => {
     });
     return { set, log, session };
   };
-  it('im Menü: Menü-Skins', () => {
+  it('in the menu: menu skins', () => {
     const { set, log, session } = mk(true);
     set(true);
     expect(session.purist).toBe(true);
     expect(log).toEqual(['save', 'menuSkins', 'button', 'render']);
   });
-  it('im Match: Seiten-Skins', () => {
+  it('in a match: side skins', () => {
     const { set, log } = mk(false);
     set(true);
     expect(log).toEqual(['save', 'skins', 'button', 'render']);
@@ -51,7 +51,7 @@ describe('createSetPurist', () => {
 });
 
 describe('createTiltDenied', () => {
-  it('stellt alle Neigungs-Auswahlen auf Touch und meldet es', () => {
+  it('switches every tilt choice to touch and reports it', () => {
     const uiState = { tiltDenied: false }, devs = ['tilt', 'keys'], players = [{ device: 'tilt' }, { device: 'gamepad' }];
     const profile = { device: 'tilt' }, setProfileDevice = vi.fn(), toast = vi.fn(), demote = vi.fn(), help = vi.fn(), rerender = vi.fn();
     createTiltDenied({ uiState, devs, tourPlayers: () => players, profile: () => profile, setProfileDevice, demoteOnboardingTilt: demote, refreshHelp: help, rerenderVisible: rerender, toast })();
@@ -62,7 +62,7 @@ describe('createTiltDenied', () => {
     expect([demote, help, rerender].every(f => f.mock.calls.length === 1)).toBe(true);
     expect(toast).toHaveBeenCalledWith('Neigung nicht erlaubt – es gilt Touch');
   });
-  it('lässt ein Profil ohne Neigung unberührt', () => {
+  it('leaves a profile without tilt untouched', () => {
     const setProfileDevice = vi.fn();
     createTiltDenied({ uiState: { tiltDenied: false }, devs: [], tourPlayers: () => [], profile: () => null, setProfileDevice, demoteOnboardingTilt() {}, refreshHelp() {}, rerenderVisible() {}, toast() {} })();
     expect(setProfileDevice).not.toHaveBeenCalled();
@@ -70,7 +70,7 @@ describe('createTiltDenied', () => {
 });
 
 describe('releasePointerLock', () => {
-  it('gibt den Zeiger nur frei, wenn er gesperrt ist, und schluckt Fehler', () => {
+  it('releases the pointer only when it is locked, and swallows errors', () => {
     const exit = vi.fn();
     releasePointerLock({ pointerLockElement: null, exitPointerLock: exit });
     expect(exit).not.toHaveBeenCalled();
@@ -89,23 +89,23 @@ describe('createInputActions', () => {
     });
     return { a, log };
   };
-  it('Escape im Menü geht eine Ebene zurück', () => { const { a, log } = mk(true, 'bot', 'over'); a.escape(); expect(log).toEqual(['back', 'refocus']); });
-  it('Escape nach Spielende führt ins Hauptmenü, im Turnier pausiert es', () => {
+  it('Escape in the menu goes back one level', () => { const { a, log } = mk(true, 'bot', 'over'); a.escape(); expect(log).toEqual(['back', 'refocus']); });
+  it('Escape after game over leads to the main menu; in a tournament it pauses', () => {
     const r = mk(false, 'bot', 'over'); r.a.escape(); expect(r.log).toEqual(['main']);
     const t = mk(false, 'tournament', 'over'); t.a.escape(); expect(t.log).toEqual(['pause']);
   });
-  it('autoPause pausiert nicht bei offenem Menü', () => {
+  it('autoPause does not pause with the menu open', () => {
     const { a, log } = mk(true, 'bot', 'rally'); a.autoPause(); expect(log).toEqual([]);
   });
 });
 
-describe('Verdrahtungs-Helfer', () => {
-  it('showTournamentUi: Menü zu, Knopf weg, Zeiger frei, Overlay', () => {
+describe('wiring helpers', () => {
+  it('showTournamentUi: menu closed, button gone, pointer released, overlay', () => {
     const log: string[] = [];
     createShowTournamentUi({ closeMenu: () => log.push('close'), hideMenuButton: () => log.push('hide'), releasePointerLock: () => log.push('release'), showOverlay: () => log.push('show') })();
     expect(log).toEqual(['close', 'hide', 'release', 'show']);
   });
-  it('rerenderVisible zeichnet nur sichtbare Ansichten mit dem Registry-Flag', () => {
+  it('rerenderVisible redraws only visible views with the registry flag', () => {
     const calls: string[] = [];
     const handles = new Map(SCREEN_IDS.map(id => [id, { render: () => { calls.push(id); } }]));
     const shown = new Set<string>(['m-settings', 'm-step2', 'm-credits', 'm-pause', 'tour']);
@@ -119,7 +119,7 @@ describe('Verdrahtungs-Helfer', () => {
     createRerenderVisible({ flag: 'rerender', router: { isVisible: () => false }, handles })();
     expect(calls).toEqual([]);
   });
-  it('resize richtet die Umkleide nur bei offenem Inventar neu aus', () => {
+  it('resize realigns the wardrobe only with the inventory open', () => {
     const resizeCanvas = vi.fn(), reorientWardrobe = vi.fn(), reorientHome = vi.fn();
     createResizeHandler({ resizeCanvas, visibleScreen: () => 'm-inventory', reorientWardrobe, reorientHome })();
     createResizeHandler({ resizeCanvas, visibleScreen: () => null, reorientWardrobe, reorientHome })();
@@ -133,7 +133,7 @@ describe('Verdrahtungs-Helfer', () => {
     expect(reorientHome).toHaveBeenCalledTimes(1);
     expect(reorientWardrobe).not.toHaveBeenCalled();
   });
-  it('tiltPermission reagiert nur auf denied', () => {
+  it('tiltPermission reacts only to denied', () => {
     const f = vi.fn(), h = createTiltPermissionHandler(f);
     h('needed'); h('granted'); expect(f).not.toHaveBeenCalled();
     h('denied'); expect(f).toHaveBeenCalledOnce();

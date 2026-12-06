@@ -4,7 +4,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { assetPort } from './asset-port.mjs';
 
-// #676: Mund-Teile gegen den Ausdrucks-Mund. Nichts darf doppelt oder verdeckt gezeichnet werden.
+// #676: mouth parts against the expression mouth. Nothing may be drawn twice or hidden.
 const server = await createServer({
   configFile: false, logLevel: 'error',
   server: { host: '127.0.0.1', port: assetPort('mouth-parts'), strictPort: true, hmr: false, watch: null },
@@ -16,7 +16,7 @@ after(async () => { await browser.close(); await server.close(); });
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
 
-test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () => {
+test('mouth parts combine with every expression without doubling', async () => {
   const result = await page.evaluate(async () => {
     const { drawFace } = await import('/src/render/skins/face.ts');
     const { PARTS } = await import('/src/render/skins/registry.ts');
@@ -29,7 +29,7 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
     const count = (data, rgb) => { let n = 0; for (let i = 0; i < data.length; i += 4) if (rgb.every((v, k) => data[i + k] === v) && data[i + 3] === 255) n++; return n; };
     const palette = PALETTES.Orange;
     const kinds = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
-    // Teile, die den Mund geschlossen halten (face.ts CLOSED_MOUTH); ein Eintrag je Zeile.
+    // Parts that keep the mouth closed (face.ts CLOSED_MOUTH); one entry per line.
     const closed = [
       'lollipop',
       'pipe',
@@ -52,15 +52,15 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
     for (const id of ids) for (const kind of kinds) for (const facing of [1, -1]) {
       const label = `${id}/${kind}/${facing}`;
       const plain = face(kind, facing);
-      // Augen bleiben gleich, ein fremdes Teil ändert den Mund nicht.
+      // Eyes stay the same; a foreign part does not change the mouth.
       check(same(crop(face(kind, facing, id), 0, 0, 96, 54), crop(plain, 0, 0, 96, 54)), `${label}: Augen verändert`);
       check(same(crop(face(kind, facing, 'walrus'), 0, 0, 96, 96), crop(plain, 0, 0, 96, 96)), `${label}: Gesicht ohne Mund-Teil verändert`);
       const withPart = composed(kind, facing, id);
-      // Smash zeigt die Zähne: die Zunge fehlt dort, das Gesicht bleibt wie ohne Teil.
+      // Smash shows the teeth: the tongue is absent there, the face stays as without the part.
       if (id === 'tongue' && kind === 'smash') check(same(crop(withPart, 0, 0, 96, 96), crop(plain, 0, 0, 96, 96)), `${label}: Zunge im Ausdruck smash`);
       else check(!same(crop(withPart, 0, 55, 96, 41), crop(plain, 0, 55, 96, 41)), `${label}: Teil nicht sichtbar`);
       if (id === 'fangs') {
-        // Die Hauer hängen an der Mundkante: oberste weiße Zeile liegt höchstens 1,5 px (Strichbreite) von ihr entfernt.
+        // The fangs hang from the mouth edge: the top white row is at most 1.5 px (stroke width) away from it.
         const data = crop(withPart, 0, 0, 96, 96), base = crop(face(kind, facing, id), 0, 0, 96, 96); let top = 999;
         for (let y = 50; y < 96 && top === 999; y++) for (let x = 0; x < 96; x++) { const i = (y * 96 + x) * 4; if (data[i + 3] > 0 && (data[i] !== base[i] || data[i + 1] !== base[i + 1] || data[i + 2] !== base[i + 2])) { top = y; break; } }
         const expected = 32 + MOUTH_ANCHOR_Y * 2 + 2 * Math.min(mouthTopY(kind, 2.5, true), mouthTopY(kind, 5, true));

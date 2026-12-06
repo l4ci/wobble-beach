@@ -15,8 +15,8 @@ const prof = (skin: SkinRef, inventory: string[]) => ({ skin, inventory });
 const bare: SkinRef = { id: 'bumps', parts: [] };
 const tile = (slot: Parameters<typeof tilesFor>[0], p: ReturnType<typeof prof>, part: string) => tilesFor(slot, p).find(t => t.part === part)!;
 
-describe('Vorschau', () => {
-  it('Tipp auf die Vorschau-Kachel oder ihren Punkt verwirft die Vorschau', () => {
+describe('preview', () => {
+  it('tapping the preview tile or its dot discards the preview', () => {
     const t = tile('head-top', prof({ id: 'bumps', parts: ['cap:rot'] }, ['bumps']), 'cap');
     expect(t).toMatchObject({ owned: false, worn: true });
     expect(tapTarget(t)).toEqual({ kind: 'clear' });
@@ -115,47 +115,47 @@ describe('tilesFor', () => {
       ['freckles', false],
     ]);
   });
-  it('Besitz kommt nur über Varianten: nur cap:rot → Kachel besessen, Basis-Punkt gesperrt', () => {
+  it('ownership comes only via variants: only cap:rot → tile owned, base dot locked', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap:rot']), 'cap');
     expect(t.owned).toBe(true);
     expect(t.swatches[0]).toMatchObject({ id: 'cap', owned: false });
     expect(t.swatches[1]).toMatchObject({ id: 'cap:rot', owned: true, on: false });
     expect(tapTarget(t)).toEqual({ kind: 'preview', id: 'cap:rot' });
   });
-  it('Basis bevorzugt, wenn besessen', () => {
+  it('base preferred when owned', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap:rot', 'cap']), 'cap');
     expect(tapTarget(t)).toEqual({ kind: 'preview', id: 'cap' });
   });
-  it('getragene Kachel antippen leert den Slot, egal welche Variante', () => {
+  it('tapping the worn tile empties the slot, whatever the variant', () => {
     const t = tile('head-top', prof({ id: 'bumps', parts: ['cap:gelb'] }, ['bumps', 'cap:gelb']), 'cap');
     expect(t.worn).toBe(true);
     expect(t.swatches.find(s => s.id === 'cap:gelb')!.on).toBe(true);
     expect(tapTarget(t)).toEqual({ kind: 'unequip', slot: 'head-top' });
   });
-  it('Farbpunkt einer besessenen Variante zieht genau diese an, auch bei getragener Kachel', () => {
+  it('colour dot of an owned variant equips exactly that one, even on a worn tile', () => {
     const p = prof({ id: 'bumps', parts: ['cap:gelb'] }, ['bumps', 'cap:gelb', 'cap:rot']);
     const t = tile('head-top', p, 'cap');
     expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:rot'))).toEqual({ kind: 'preview', id: 'cap:rot' });
   });
-  it('Kopfform-Kachel liefert nie unequip', () => {
+  it('head shape tile never returns unequip', () => {
     const t = tilesFor('hair', prof(bare, ['bumps'])).find(x => x.part === 'bumps')!;
     expect(t.worn).toBe(true);
     expect(tapTarget(t)).not.toMatchObject({ kind: 'unequip' });
   });
-  it('nicht besessene Kachel: locked mit Basispreis', () => {
+  it('unowned tile: locked with base price', () => {
     const p = prof(bare, ['bumps']);
     expect(tapTarget(tile('hair', p, 'plain'))).toEqual({ kind: 'locked', id: 'plain', price: 240 });
     expect(tapTarget(tile('head-top', p, 'cap'))).toEqual({ kind: 'locked', id: 'cap', price: 60 });
   });
-  it('nicht besessener Punkt: locked mit Variantenpreis', () => {
+  it('unowned dot: locked with variant price', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap']), 'cap');
     expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:lila'))).toEqual({ kind: 'locked', id: 'cap:lila', price: 160 });
   });
-  it('Punktreihenfolge = ITEMS-Reihenfolge, Teile ohne Varianten haben keine Punkte', () => {
+  it('dot order = ITEMS order, parts without variants have no dots', () => {
     expect(tile('head-top', prof(bare, []), 'cap').swatches.map(s => s.id)).toEqual(['cap', 'cap:rot', 'cap:gelb', 'cap:lila', 'cap:gold']);
     expect(tilesFor('hair', prof(bare, [])).filter(t => t.slot === 'headShape').every(t => t.swatches.length === 0)).toBe(true);
   });
-  it('eine Kachel pro Teil in ITEMS-Reihenfolge', () => {
+  it('one tile per part in ITEMS order', () => {
     expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual([
       'cap',
       'headband',

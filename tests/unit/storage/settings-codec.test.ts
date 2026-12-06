@@ -26,7 +26,7 @@ describe('decodeSettings', () => {
       inputPreferences: { version: 1, choices: { 'profile:p': ['mouse', 'arrows'] }, recovery: {}, deleted: [] },
     });
   });
-  it('lang: Standard null (Browser entscheidet), nur bekannte Sprachen überleben Encode/Decode', () => {
+  it('lang: default null (browser decides), only known languages survive encode/decode', () => {
     expect(D.lang).toBeNull();
     expect(dec({ level: 1 }).lang).toBeNull();
     expect(dec({ lang: 'en' }).lang).toBe('en');
@@ -56,7 +56,7 @@ describe('decodeSettings', () => {
     for (const junk of [NaN, Infinity, '0.7', null, true]) expect(dec({ viewZoom: junk }).viewZoom).toBeUndefined();
     expect(decodeSettings(encodeSettings({ ...D, viewZoom: 0.6 }), D).viewZoom).toBe(0.6);
   });
-  it('purist: Standard aus, alter Datensatz ohne Feld lädt aus, true überlebt Encode/Decode', () => {
+  it('purist: default off, an old record without the field loads off, true survives encode/decode', () => {
     expect(D.purist).toBe(false);
     expect(dec({ level: 1 }).purist).toBe(false);
     expect(dec({ purist: true }).purist).toBe(true);
@@ -128,7 +128,7 @@ describe('tour players', () => {
     expect(decodeTourPlayers('5')).toBeNull();
     expect(decodeTourPlayers(null)).toBeNull();
   });
-  it('Turnierspieler mit Gerät „tilt“ überleben Encode/Decode (#132)', () => {
+  it('tournament players with device "tilt" survive encode/decode (#132)', () => {
     const raw = JSON.stringify([{ name: 'A', color: 'Rot', device: 'tilt', profileId: null }]);
     expect(decodeTourPlayers(raw)![0].device).toBe('tilt');
     expect(encodeTourPlayers(decodeTourPlayers(raw)!)).toBe(raw);
@@ -140,7 +140,7 @@ describe('tour players', () => {
 });
 
 describe('touchJump (#131)', () => {
-  it('Standard „button“, alter Datensatz und unbekannte Werte laden als „button“, „stick“ überlebt Encode/Decode', () => {
+  it('default "button"; an old record and unknown values load as "button"; "stick" survives encode/decode', () => {
     expect(D.touchJump).toBe('button');
     expect(dec({ level: 1 }).touchJump).toBe('button');
     expect(dec({ touchJump: 'foo' }).touchJump).toBe('button');

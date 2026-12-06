@@ -19,30 +19,30 @@ function record(id: string, kind: FaceKind, gaze = 0, facing: 1 | -1 = 1): strin
 }
 
 describe('Zyklopenauge', () => {
-  it('ist ein Augen-Item mit Basis und vier Farbvarianten', () => {
+  it('is an eyes item with a base and four color variants', () => {
     for (const id of ['cyclops', 'cyclops:blau', 'cyclops:grün', 'cyclops:braun', 'cyclops:lila']) expect(eyesForItem(id), id).toBeDefined();
   });
 
-  it('zeichnet ein einzelnes, mittiges Auge statt zwei seitlicher Augen', () => {
+  it('draws a single centered eye instead of two side eyes', () => {
     for (const kind of KINDS) {
       const translates = record('cyclops', kind).filter(c => c.startsWith('translate('));
-      // Gesichtsanker + ein Auge bei x = 0; die Standardaugen verschieben dagegen auf ±8.
+      // Face anchor + one eye at x = 0; the default eyes shift to ±8 instead.
       expect(translates, kind).toEqual(['translate(0.000,0.000)', 'translate(0.000,0.000)']);
       expect(record('roundeyes', kind).filter(c => c.startsWith('translate(')).length, kind).toBe(3);
     }
   });
 
-  it('jeder der fünf Ausdrücke sieht anders aus', () => {
+  it('each of the five expressions looks different', () => {
     const drawings = KINDS.map(k => record('cyclops', k).join('|'));
     expect(new Set(drawings).size).toBe(KINDS.length);
   });
 
-  it('Blickrichtung verschiebt die Pupille', () => {
+  it('gaze direction moves the pupil', () => {
     expect(record('cyclops', 'neutral', 0).join('|')).not.toBe(record('cyclops', 'neutral', Math.PI / 2).join('|'));
     expect(record('cyclops', 'neutral', 0).join('|')).not.toBe(record('cyclops', 'neutral', Math.PI).join('|'));
   });
 
-  it('spiegelt die Rasterkontur über facing', () => {
+  it('mirrors the pixel outline via facing', () => {
     expect(record('cyclops', 'neutral', 0, -1)).toContain('scale(-1.000,1.000)');
     expect(record('cyclops', 'neutral', 0, 1)).not.toContain('scale(-1.000,1.000)');
   });

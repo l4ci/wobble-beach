@@ -3,19 +3,19 @@ import { itemById, normSkinRef } from '../../../src/data/items';
 import { resolveSkin } from '../../../src/render/skins/registry';
 import { normProfile } from '../../../src/storage/profile-codec';
 
-// Eine Gültigkeitsregel (Katalog) für beide Eintrittspunkte: Profil-Codec und Renderer.
+// One validity rule (catalog) for both entry points: profile codec and renderer.
 const FIXTURES: Array<{ name: string; skin: unknown; head: string; parts: string[] }> = [
-  { name: 'Standard', skin: { id: 'bumps', parts: [] }, head: 'bumps', parts: [] },
-  { name: 'bekannte Kopfform plain', skin: { id: 'plain', parts: [] }, head: 'plain', parts: [] },
-  { name: 'unbekannte Kopfform und Teile', skin: { id: 'nope', parts: ['x', 'hat-of-doom'] }, head: 'bumps', parts: [] },
-  { name: 'Teil als Kopfform', skin: { id: 'cap', parts: [] }, head: 'bumps', parts: [] },
-  { name: 'Kopfform als Teil', skin: { id: 'bumps', parts: ['plain', 'cap'] }, head: 'bumps', parts: ['cap'] },
-  { name: 'Reihenfolge, Varianten, Unbekanntes', skin: { id: 'bumps', parts: ['cap:rot', 'nope', 'lei', 'shorthair', 'walrus'] }, head: 'bumps', parts: ['cap:rot', 'lei', 'shorthair', 'walrus'] },
-  { name: 'Augen neben Brille und Zubehör', skin: { id: 'plain', parts: ['cateyes:grün', 'sunglasses:rosa', 'cap', 'nope'] }, head: 'plain', parts: ['cateyes:grün', 'sunglasses:rosa', 'cap'] },
-  { name: 'Augen sind keine Kopfform', skin: { id: 'sleepyeyes', parts: ['buttoneyes:lila'] }, head: 'bumps', parts: ['buttoneyes:lila'] },
+  { name: 'default', skin: { id: 'bumps', parts: [] }, head: 'bumps', parts: [] },
+  { name: 'known head shape plain', skin: { id: 'plain', parts: [] }, head: 'plain', parts: [] },
+  { name: 'unknown head shape and parts', skin: { id: 'nope', parts: ['x', 'hat-of-doom'] }, head: 'bumps', parts: [] },
+  { name: 'part as head shape', skin: { id: 'cap', parts: [] }, head: 'bumps', parts: [] },
+  { name: 'head shape as part', skin: { id: 'bumps', parts: ['plain', 'cap'] }, head: 'bumps', parts: ['cap'] },
+  { name: 'order, variants, unknowns', skin: { id: 'bumps', parts: ['cap:rot', 'nope', 'lei', 'shorthair', 'walrus'] }, head: 'bumps', parts: ['cap:rot', 'lei', 'shorthair', 'walrus'] },
+  { name: 'eyes next to glasses and accessories', skin: { id: 'plain', parts: ['cateyes:grün', 'sunglasses:rosa', 'cap', 'nope'] }, head: 'plain', parts: ['cateyes:grün', 'sunglasses:rosa', 'cap'] },
+  { name: 'eyes are not a head shape', skin: { id: 'sleepyeyes', parts: ['buttoneyes:lila'] }, head: 'bumps', parts: ['buttoneyes:lila'] },
 ];
 
-describe('Skin-Gültigkeit: Codec und Renderer stimmen überein', () => {
+describe('skin validity: codec and renderer agree', () => {
   for (const f of FIXTURES) {
     it(f.name, () => {
       const stored = normProfile({ name: 'A', skin: f.skin }, () => 'x')!.skin;

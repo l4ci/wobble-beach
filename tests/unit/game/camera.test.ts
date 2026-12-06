@@ -5,30 +5,30 @@ const A: Camera = { x: 200, y: 407, zoom: 1, ax: 0.3, ay: 0.7 };
 const B: Camera = { x: 200, y: 407, zoom: 3, ax: 0.27, ay: 0.4 };
 
 describe('camera tween', () => {
-  it('startet in der Identität (Zoom 1)', () => {
+  it('starts at the identity (zoom 1)', () => {
     expect(createCameraState().cur.zoom).toBe(1);
   });
-  it('läuft nach der vollen Dauer feldgenau auf das Ziel (kein 0.999…)', () => {
+  it('reaches the target field-exact after the full duration (no 0.999…)', () => {
     const st = createCameraState();
     setCameraTarget(st, B, 350, A);
     for (let i = 0; i < 40; i++) stepCamera(st, 1000 / 60);
     expect(st.cur).toStrictEqual(B);
   });
-  it('ease-out: schon bei halber Zeit mehr als die Hälfte des Wegs', () => {
+  it('ease-out: more than half the way at half the time', () => {
     const st = createCameraState();
     setCameraTarget(st, B, 400, A);
     stepCamera(st, 200);
     expect(st.cur.zoom).toBeGreaterThan(2);
     expect(st.cur.zoom).toBeLessThan(3);
   });
-  it('dur = 0 springt in einem Schritt, auch ohne Zeitverlauf', () => {
+  it('dur = 0 jumps in one step, even without elapsed time', () => {
     const st = createCameraState();
     setCameraTarget(st, B, 0, A);
     expect(st.cur).toStrictEqual(B);
     stepCamera(st, 16);
     expect(st.cur).toStrictEqual(B);
   });
-  it('ohne from startet der Tween beim aktuellen Ist-Wert', () => {
+  it('without from the tween starts at the current value', () => {
     const st = createCameraState();
     setCameraTarget(st, B, 350, A);
     stepCamera(st, 100);
@@ -41,24 +41,24 @@ describe('camera tween', () => {
 });
 
 describe('wardrobe camera', () => {
-  it('Ziel hängt an der Ausrichtung: Querformat links, Hochformat oben', () => {
+  it('target depends on orientation: landscape left, portrait top', () => {
     expect(wardrobeTarget(false, 200, 407).ax).toBeLessThan(0.3);
     expect(wardrobeTarget(true, 200, 407)).toMatchObject({ ax: 0.5 });
     expect(wardrobeTarget(true, 200, 407).ay).toBeLessThan(0.48);
   });
-  it('Rotation Quer → Hoch: Retarget springt auf die Hochformat-Anker', () => {
+  it('rotation landscape → portrait: retarget jumps to the portrait anchors', () => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
     retargetWardrobe(st, true, 200, 407);
     expect(st.cur).toStrictEqual(wardrobeTarget(true, 200, 407));
   });
-  it('Rotation Hoch → Quer: Retarget springt auf die Querformat-Anker', () => {
+  it('rotation portrait → landscape: retarget jumps to the landscape anchors', () => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(true, 200, 407), 0);
     retargetWardrobe(st, false, 200, 407);
     expect(st.cur).toStrictEqual(wardrobeTarget(false, 200, 407));
   });
-  it('resetCamera setzt mitten im Tween hart auf Zoom 1, ohne Resttween', () => {
+  it('resetCamera mid-tween snaps to zoom 1 with no remaining tween', () => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(false, 200, 407), 350, A);
     stepCamera(st, 100);
@@ -74,7 +74,7 @@ describe('wardrobe camera', () => {
     expect(st.cur).toStrictEqual({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
     expect(st.to).toStrictEqual(st.cur);
   });
-  it('Resize mitten im Öffnen-Tween: Tween läuft weiter, nur das Ziel wechselt', () => {
+  it('resize mid opening tween: tween continues, only the target changes', () => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(false, 200, 407), 350, A);
     stepCamera(st, 100);

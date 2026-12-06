@@ -65,7 +65,7 @@ describe('the online end board', () => {
     expect(m.title()).toBe('Sieg!');
   });
 
-  it('a lost match reads Niederlage, an abort Ungewertet', () => {
+  it('a lost match reads "Niederlage", an abort "Ungewertet"', () => {
     const lost = mount(view({ endReason: 'over' }), 'over', [0, 1]);
     lost.screen.render();
     expect(lost.title()).toBe('Niederlage');

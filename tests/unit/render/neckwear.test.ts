@@ -6,7 +6,7 @@ import type { PartFrame } from '../../../src/render/skins/types';
 
 const NECKWEAR = ['scarf', 'bandana'] as const;
 
-/** Zeichnet das Teil und liefert die Kurzform der Zeichenaufrufe samt Skalierungen. */
+/** Draws the part and returns the short form of the draw calls plus scales. */
 function calls(id: string, facing: 1 | -1, tint?: PartFrame['tint']) {
   const log: string[] = [];
   const scales: Array<[number, number]> = [];
@@ -19,13 +19,13 @@ function calls(id: string, facing: 1 | -1, tint?: PartFrame['tint']) {
 }
 
 describe.each(NECKWEAR)('%s', (id) => {
-  it('liegt im Slot und Anker neck mit Basis und drei Farben', () => {
+  it('sits in slot and anchor neck with base and three colours', () => {
     expect(PARTS[id].anchor).toBe('neck');
     expect(itemById(id)?.slot).toBe('neck');
     for (const v of ['rot']) expect(itemById(`${id}:${v}`)?.part).toBe(id);
   });
 
-  it('spiegelt den Zipfel mit der Blickrichtung (facing)', () => {
+  it('mirrors the tail with the facing direction', () => {
     const right = calls(id, 1), left = calls(id, -1);
     expect(right.scales).toContainEqual([-1, 1]);
     expect(left.scales).toContainEqual([1, 1]);

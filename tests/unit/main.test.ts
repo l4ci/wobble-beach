@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/styles/index.css', () => ({}));
-// Eine werfende Factory simuliert einen Fehler bei der Modulauswertung (Screen-Mounts, Input-Listener).
+// A throwing factory simulates an error during module evaluation (screen mounts, input listeners).
 vi.mock('../../src/app/bootstrap', () => { throw new Error('mount kaputt'); });
 
 interface FakeEl { id: string; textContent: string; role?: string; style: Record<string, string>; setAttribute(k: string, v: string): void }
@@ -19,14 +19,14 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('main.ts meldet einen Wurf beim Laden des Bootstrap-Moduls im Fehler-Overlay', async () => {
+it('main.ts reports a throw while loading the bootstrap module in the error overlay', async () => {
   const err = vi.spyOn(console, 'error').mockImplementation(() => {});
   await import('../../src/main');
   await new Promise(r => setTimeout(r, 0));
   expect(err).toHaveBeenCalledOnce();
   expect(shown).toHaveLength(1);
   expect(shown[0].id).toBe('boot-error');
-  // Vitest verpackt den Wurf der Factory; die Originalmeldung steckt in cause.
+  // Vitest wraps the factory's throw; the original message is in cause.
   const logged = err.mock.calls[0][1] as Error;
   expect(String((logged.cause as Error | undefined)?.message ?? logged.message)).toContain('mount kaputt');
 });

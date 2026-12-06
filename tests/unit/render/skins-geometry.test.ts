@@ -10,7 +10,7 @@ import type { PartFrame } from '../../../src/render/skins/types';
 const neutral = { wob: 0, wobT: 0, sway: 0, shrinkT: 0 };
 
 describe('blobGeometry', () => {
-  it('liefert im Neutralfall die Ruheform', () => {
+  it('returns the rest shape in the neutral case', () => {
     const g = blobGeometry(neutral, 0, 0);
     expect(g.sx).toBeCloseTo(1, 9);
     expect(g.sy).toBeCloseTo(1, 9);
@@ -27,7 +27,7 @@ describe('anchorFrames', () => {
   const g = blobGeometry(b, 0, 0);
   const f = anchorFrames(g, 100, 400, 0, pal, 0.5);
 
-  it('head-top liegt BLOB_R_UP·sy·shr über dem transformierten Kopfmittelpunkt', () => {
+  it('head-top sits BLOB_R_UP·sy·shr above the transformed head centre', () => {
     const cx = 100 + g.ux * g.sx * g.shr, cy = 400 + g.uy * g.sy * g.shr;
     expect(Math.hypot(f['head-top'].x - cx, f['head-top'].y - cy)).toBeCloseTo(BLOB_R_UP * g.sy * g.shr, 6);
   });
@@ -36,7 +36,7 @@ describe('anchorFrames', () => {
     expect(f.neck.scale).toBe(Math.sqrt(g.sx * g.sy) * g.shr);
   });
 
-  it('rot ist 0 ohne sway, positiv mit sway', () => {
+  it('rot is 0 without sway, positive with sway', () => {
     expect(anchorFrames(blobGeometry(neutral, 0, 0), 0, 0, 0, pal, 0)['head-top'].rot).toBe(0);
     expect(f['head-top'].rot).toBeGreaterThan(0);
   });
@@ -50,7 +50,7 @@ describe('anchorFrames', () => {
     }
   });
 
-  it('eye-line spiegelt sich je Spieler und reicht Palette/Gaze durch', () => {
+  it('eye-line mirrors per player and passes palette/gaze through', () => {
     const g0 = blobGeometry(neutral, 0, 0);
     const a = anchorFrames(g0, 0, 0, 0, pal, 0.2)['eye-line'], c = anchorFrames(g0, 0, 0, 1, pal, 0.2)['eye-line'];
     expect(a.x).toBeCloseTo(9, 9);
@@ -60,12 +60,12 @@ describe('anchorFrames', () => {
   });
 });
 
-describe('Anker hair und mouth', () => {
+describe('anchors hair and mouth', () => {
   const pal = PALETTES.Orange;
   const b = { wob: 0.3, wobT: 0, sway: 12, shrinkT: 100 };
   const g = blobGeometry(b, 0, 0);
 
-  it('hair liegt wie head-top, aber als eigener Frame', () => {
+  it('hair sits like head-top, but as its own frame', () => {
     const f = anchorFrames(g, 100, 400, 0, pal, 0.5);
     expect(f.hair).toEqual(f['head-top']);
     expect(f.hair).not.toBe(f['head-top']);
@@ -75,7 +75,7 @@ describe('Anker hair und mouth', () => {
     expect(f.hair.bodyScale).not.toBe(f['head-top'].bodyScale);
   });
 
-  it('mouth liegt unter der Augenlinie, auf der Blickseite, und folgt Stauchung und Neigung', () => {
+  it('mouth sits below the eye line, on the facing side, and follows squash and tilt', () => {
     for (const idx of [0, 1]) {
       const f = anchorFrames(g, 100, 400, idx, pal, 0.5);
       expect(f.mouth.y).toBeGreaterThan(f['eye-line'].y);
@@ -94,12 +94,12 @@ describe('facing', () => {
   const pal = PALETTES.Orange;
   const g0 = blobGeometry(neutral, 0, 0);
 
-  it('Seite 0 schaut nach +x, Seite 1 nach −x, für alle Anker', () => {
+  it('side 0 faces +x, side 1 faces −x, for all anchors', () => {
     for (const a of Object.values(anchorFrames(g0, 0, 0, 0, pal, 0))) expect(a.facing).toBe(1);
     for (const a of Object.values(anchorFrames(g0, 0, 0, 1, pal, 0))) expect(a.facing).toBe(-1);
   });
 
-  /** Zeichnet Aufrufe samt aktueller x-Skalierung mit; `xs` sind die x-Werte aller moveTo/lineTo-Punkte nach der Skalierung (gerätenah). */
+  /** Records calls with the current x scale; `xs` are the x values of all moveTo/lineTo points after scaling (device-near). */
   function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, facing: 1 | -1) {
     const calls: string[] = [];
     const xs: number[] = [];
@@ -118,34 +118,34 @@ describe('facing', () => {
     return { calls, xs };
   }
 
-  /** Punkt mit größtem |x|: bei beiden Teilen der hintere Fortsatz (Bügel, Knoten). */
+  /** Point with the largest |x|: for both parts the rear extension (temple, knot). */
   const outermost = (xs: number[]) => xs.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
 
-  it('cap: Schirm wird für facing −1 nach −x gespiegelt', () => {
+  it('cap: brim is mirrored to −x for facing −1', () => {
     expect(record(cap.draw, -1).calls).not.toEqual(record(cap.draw, 1).calls);
     expect(record(cap.draw, 1).calls.some((c) => c.startsWith('scale(-1'))).toBe(false);
     expect(record(cap.draw, -1).calls.some((c) => c.startsWith('scale(-1'))).toBe(true);
   });
 
-  it('headband: Knoten (äußerster Punkt) sitzt hinten, also −x auf Seite 0 und +x auf Seite 1', () => {
+  it('headband: knot (outermost point) sits at the back, so −x on side 0 and +x on side 1', () => {
     expect(outermost(record(headband.draw, 1).xs)).toBeLessThan(0);
     expect(outermost(record(headband.draw, -1).xs)).toBeGreaterThan(0);
   });
 
-  it('sunglasses: Bügel zeigt nach hinten, also −x auf Seite 0 und +x auf Seite 1', () => {
+  it('sunglasses: temple points back, so −x on side 0 and +x on side 1', () => {
     expect(outermost(record(sunglasses.draw, 1).xs)).toBeLessThan(0);
     expect(outermost(record(sunglasses.draw, -1).xs)).toBeGreaterThan(0);
   });
 
-  it('sunglasses: Glanzstrich (zuletzt gezeichnet, im Entwurf −12…−9) spiegelt mit', () => {
-    // Gewollt: Glanz wandert mit dem ganzen Teil auf die andere Seite (kein eigener Gegenzug zu `facing`).
+  it('sunglasses: shine stroke (drawn last, −12…−9 in the design) mirrors too', () => {
+    // Intended: the shine moves with the whole part to the other side (no separate counter-flip for `facing`).
     expect(record(sunglasses.draw, 1).xs.slice(-2)).toEqual([-12, -9]);
     expect(record(sunglasses.draw, -1).xs.slice(-2)).toEqual([12, 9]);
   });
 });
 
-describe('Hals und Körper', () => {
-  it('behält den Hals und setzt den Körper zehn Ruhepixel tiefer, mit der Körperhöhe skaliert', () => {
+describe('neck and body', () => {
+  it('keeps the neck and puts the body ten rest pixels lower, scaled with the body height', () => {
     for (const wob of [0, 0.3, -0.28]) for (const sway of [-12, 0, 12]) for (const shrinkT of [0, 55]) {
       const g = blobGeometry({ wob, sway, shrinkT, wobT: 0 }, 0, 0);
       const f = anchorFrames(g, 100, 400, 0, PALETTES.Orange, 0);
