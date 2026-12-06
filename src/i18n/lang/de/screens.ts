@@ -14,6 +14,8 @@ export const deScreens = {
   "screens.fullscreen.failed": "Vollbild konnte nicht geändert werden. Versuche es in den Einstellungen erneut.",
   'screens.replayViewer.failed': 'Replay konnte nicht geöffnet werden.',
   'screens.replayViewer.title': 'Replay',
+  'screens.replayViewer.showControls': 'Steuerung zeigen',
+  'screens.replayViewer.hideControls': 'Steuerung ausblenden',
   'screens.replayViewer.play': 'Abspielen',
   'screens.replayViewer.pause': 'Pause',
   'screens.replayViewer.backward': '−5 s',

@@ -18,6 +18,8 @@ Ein regulär beendetes Online-Duell wird auf beiden Geräten gespeichert, sobald
 
 **Abspielen** öffnet das Match mit Spielfeld, Figuren und Ergebnisanzeige. Die Zeitleiste springt zur gewählten Stelle und markiert erzielte Punkte. Die Tasten für Rückwärts und Vorwärts springen jeweils fünf Sekunden; gedrückt halten spult fortlaufend. Leertaste pausiert oder startet, Pfeiltasten springen, Pos1 und Ende wechseln zum Anfang oder Ende. Replays verändern keine Statistiken, Serien, XP oder Erfolge.
 
+Mit **Steuerung ausblenden** oder **H** verschwindet die Leiste. Nur das kleine Film-Symbol unten rechts bleibt; es zeigt die Steuerung per Touch, Maus, Enter oder Gamepad wieder an. **H** blendet sie ebenfalls wieder ein. Wiedergabe und Tastatursteuerung laufen unverändert weiter. Beim nächsten Öffnen ist die Leiste wieder sichtbar.
+
 Vor der Wiedergabe simuliert der Client das Match erneut und vergleicht die abschließende Prüfsumme. Ein abweichendes oder beschädigtes Replay erscheint als **Nicht abspielbar** und bleibt löschbar. Eine andere Build-Version allein verhindert die Wiedergabe nicht.
 
 Die Änderung am Start-Countdown erhält die bisherige Wiedergabe: Ältere Aufzeichnungen spielen weiterhin mit Bewegung während des Countdowns und dem damaligen ersten Aufschlag. Neue Aufzeichnungen speichern ihre Simulationsversion und spielen mit stillstehenden Wobbles während des Countdowns.

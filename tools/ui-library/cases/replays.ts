@@ -76,7 +76,7 @@ const replayCases: LibraryCase[] = [
 interface ViewerView { tick: number; length: number; playing: boolean; loading: boolean; doc: ReplayDoc | null }
 const viewerCase: LibraryCase = {
   ...decl('replay-viewer'), title: 'Replay viewer · transport, marks and seek', group: 'Screens',
-  description: `Real viewer controls over a controlled playback view: timeline pointer and keyboard seek, point marks, play/pause and loading. ${NOTE}`,
+  description: `Real viewer controls over a controlled playback view: timeline pointer and keyboard seek, point marks, play/pause, loading and hide/show controls. ${NOTE}`,
   sources: [src('replay-viewer.ts', 'mountReplayViewer', '#m-replay-viewer')], owners: ['m-replay-viewer'],
 
   obligations: ['The replayed canvas scene behind the controls is not part of this frame.', 'A real re-simulation seek is covered by the existing replay-viewer visual spec, not by this view fixture.'],
@@ -88,6 +88,8 @@ const viewerCase: LibraryCase = {
     { state: 'loading', selector: '#replay-toggle:disabled' },
     { state: 'seeked', selector: '#replay-time', text: '0:15 / 1:00', act: () => viewer().patch({ loading: false, tick: 900 }) },
     { state: 'marks', selector: '#replay-marks .replay-mark[data-side="1"]' },
+    { state: 'controls-shown', selector: '#replay-hide', absent: '#replay-show:not([hidden])' },
+    { state: 'controls-hidden', selector: '#replay-show:not([hidden])', absent: '#m-replay-viewer .control-bar:not([hidden])', act: () => click('#replay-hide') },
   ],
   async mount(fixture) {
     const [{ mountReplayViewer }, svc] = await Promise.all([import('../../../src/ui/screens/replay-viewer'), serviceModel(fixture, { docs: docs(1) })]);

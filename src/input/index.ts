@@ -59,6 +59,6 @@ export function attachInput(rawHost: InputHost): InputApi {
     },
     // Reset all inputs (e.g. when the menu opens)
     resetAll,
-    pad: { capture: pad.capture, state: pad.state },
+    pad: { pollMenu: () => { if (host.menuOpen()) pad.poll(); }, capture: pad.capture, state: pad.state },
   };
 }

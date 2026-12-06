@@ -16,6 +16,8 @@ export const enScreens = {
   "screens.fullscreen.failed": "Could not change fullscreen. Try again in Settings.",
   'screens.replayViewer.failed': 'Could not open this replay.',
   'screens.replayViewer.title': 'Replay',
+  'screens.replayViewer.showControls': 'Show controls',
+  'screens.replayViewer.hideControls': 'Hide controls',
   'screens.replayViewer.play': 'Play',
   'screens.replayViewer.pause': 'Pause',
   'screens.replayViewer.backward': '−5 s',

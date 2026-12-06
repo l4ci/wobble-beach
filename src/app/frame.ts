@@ -74,6 +74,8 @@ export interface FrameDeps {
   /** Confirmed semantic result, refreshed even while simulation is held. */
   renderMatchStatus?(): void;
   renderReplayViewer?(): void;
+  /** Pad navigation of replay controls, without sampling live gameplay devices. */
+  pollReplayMenu?(): void;
   /** The zoom bar is on screen (menu open, bar not hidden); absent = never shown. */
   zoomBarShown?(): boolean;
   /** Drops an open zoom bar's preview as Cancel, without navigation. */
@@ -121,6 +123,8 @@ export function createFrame(d: FrameDeps) {
   function stepGame(): void {
     if (S.replayPlayer) {
       const player = S.replayPlayer;
+      d.pollReplayMenu?.();
+      if (S.replayPlayer !== player) return; // Back may dispose the player during the menu action.
       updateParticles(fxState);
       player.advance(events => {
         // Explicit allowlist: playback never enters live match/result/progression callbacks.
