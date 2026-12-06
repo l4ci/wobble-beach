@@ -37,7 +37,7 @@ it('generates base and variant image links in the catalog rows', () => {
     const sunglasses = docs.split('\n').find(line => line.startsWith('| sunglasses |'))!;
     expect(sunglasses).toContain('![sunglasses:weiß](../item-images/sunglasses%253Awei%25C3%259F.png)');
     const present = docs.split('\n').find(line => line.startsWith('| ball:present |'))!;
-    expect(present).toContain('| 110 | Muschel | winter |');
+    expect(present).toContain('| 110 | Shell | winter |');
     expect(present).toContain('![ball:present](../item-images/ball%253Apresent.png)');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 20000);
@@ -69,7 +69,7 @@ it('reports every missing base, variant, head-shape and ball image even with cur
     for (const id of missing) rmSync(join(dir, 'docs/item-images', `${encodeURIComponent(id)}.png`));
     const result = generate(dir, '--check');
     expect(result.status, 'missing images must fail the browser-free check').not.toBe(0);
-    for (const id of missing) expect(result.stderr).toContain(`Item-Bild fehlt: ${id} (`);
+    for (const id of missing) expect(result.stderr).toContain(`Missing item image: ${id} (`);
     expect(result.stderr).not.toContain('out of date');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 20000);
