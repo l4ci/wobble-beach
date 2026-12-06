@@ -3,11 +3,14 @@ import { seedPage } from './boot-page';
 import { replayFixture } from '../support/replay-fixture';
 import { ReplayStore } from '../../src/storage/replay-store';
 
-export async function openReplayListFixture(page: Page): Promise<void> {
+export async function openReplayListFixture(page: Page, count = 1): Promise<void> {
   const { doc } = replayFixture();
   const values = new Map<string, string>();
   const store = new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } });
-  if (!store.save(doc)) throw new Error('fixture refused');
+  for (let i = 0; i < count; i++) {
+    const entry = i === 0 ? doc : { ...doc, id: `${doc.id}-${i}`, createdAt: doc.createdAt - i * 3_600_000 };
+    if (!store.save(entry)) throw new Error('fixture refused');
+  }
   await seedPage(page, { preset: Object.fromEntries(values), now: true });
   await page.locator('#m-replays1').click();
 }

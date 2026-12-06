@@ -24,9 +24,8 @@ export function fadeEdges(scrollPos: number, scrollSize: number, clientSize: num
 
 const overlays = new WeakMap<HTMLElement, Record<Edge, HTMLElement>>();
 
-function overlaysOf(el: HTMLElement): Record<Edge, HTMLElement> | null {
-  const parent = el.parentElement;
-  if (!parent) return null;
+// Only called after a non-null offsetParent proves the area is attached.
+function overlaysOf(el: HTMLElement): Record<Edge, HTMLElement> {
   let set = overlays.get(el);
   if (!set) {
     const make = (edge: Edge) => { const d = document.createElement('div'); d.className = 'scroll-fade-edge'; d.dataset.edge = edge; d.setAttribute('aria-hidden', 'true'); return d; };
@@ -61,7 +60,7 @@ function placeScrollFade(el: HTMLElement): void {
   // The overlays are absolutely positioned, so their containing block is the area's offsetParent (the panel frame for the card body,
   // also for the wardrobe lists whose own parent is not positioned). All four edges are measured against that one box.
   const box = el.offsetParent;
-  if (!set || !(box instanceof HTMLElement)) return;
+  if (!(box instanceof HTMLElement)) return;
   const footer = el.querySelector<HTMLElement>(FOOTER_SELECTOR);
   const foot = footer ? footer.offsetHeight : 0;
   const left = el.offsetLeft, top = el.offsetTop, width = el.clientWidth, height = el.clientHeight;
@@ -78,7 +77,7 @@ function placeScrollFade(el: HTMLElement): void {
   const radius = (flush: boolean, corner: string, side: string) => (flush ? `${inner(corner, side)}px` : '0');
   set.t.style.borderRadius = `${radius(flushTop && flushLeft, 'top-left', 'left')} ${radius(flushTop && flushRight, 'top-right', 'right')} 0 0`;
   set.b.style.borderRadius = `0 0 ${radius(flushBottom && flushRight, 'bottom-right', 'right')} ${radius(flushBottom && flushLeft, 'bottom-left', 'left')}`;
-  if (el.style.getPropertyValue('--fade-foot') !== px(foot)) el.style.setProperty('--fade-foot', px(foot));
+  el.style.setProperty('--fade-foot', px(foot));
   updateScrollFadeEdges(el);
 }
 
