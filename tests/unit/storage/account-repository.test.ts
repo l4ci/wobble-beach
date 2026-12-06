@@ -6,7 +6,8 @@ import { KEYS } from '../../../src/storage/keys';
 import { defaultSettings } from '../../../src/storage/settings-codec';
 import { newProfileStats } from '../../../src/profile/model';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
-import type { Profile } from '../../../src/config/types';
+import type { Profile, ProfileStats } from '../../../src/config/types';
+import { FREE_ITEMS } from '../../../src/data/items';
 import type { AccountCollection } from '@wobble/shared/protocol';
 
 const profile = (id = 'p', name = 'Guest'): Profile => ({ id, name, color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', device: 'wasd', skin: { id: 'plain', parts: [] }, inventory: ['bumps', 'ball:logo', 'plain'] });
@@ -400,5 +401,46 @@ describe('936 one online save per account', () => {
     expect(resolveSaves(save(1), save(2), true)).toBe('conflict');
     // Without unsynced local changes the account is simply newer.
     expect(resolveSaves(save(1), save(2), false)).toBe('adopt-account');
+  });
+  describe('2030 a save without progress counts as empty', () => {
+    // A profile straight out of onboarding: only free items, fresh stats (with the quest state activation writes) and a streak of 0.
+    const fresh = (id: string, name = 'New', stats: Partial<ProfileStats> = {}, extra: Partial<Profile> = {}) => [
+      { key: `profile:${id}`, body: { ...profile(id, name), color: 'Grün', inventory: [...FREE_ITEMS], ...extra }, updatedAt: 1 },
+      { key: `stats:${id}`, body: { ...newProfileStats(), inviteToken: 'tok', quests: { daily: { quests: [] } }, ...stats }, updatedAt: 1 },
+      { key: 'streak:1', body: { cur: 0, best: 0 }, updatedAt: 1 },
+    ] as AccountCollection;
+    const played = (id: string) => fresh(id, 'Pro', { games: 3, wins: 2, gold: 40, xp: 120, goldEarned: 40 });
+    it('AC-1: an empty device save takes the account save with progress', () => {
+      expect(resolveSaves(fresh('d'), played('a'), true)).toBe('adopt-account');
+    });
+    it('AC-2: an empty account save keeps the device save with progress', () => {
+      expect(resolveSaves(played('d'), fresh('a'), true)).toBe('adopt-local');
+    });
+    it('AC-3: two saves with progress still conflict', () => {
+      expect(resolveSaves(played('d'), played('a'), true)).toBe('conflict');
+    });
+    it('AC-4: two saves without progress do not conflict', () => {
+      expect(resolveSaves(fresh('d'), fresh('a', 'Other'), true)).not.toBe('conflict');
+    });
+    it('a chosen name, colour or look is no progress', () => {
+      expect(resolveSaves(fresh('d', 'Named', {}, { color: 'Blau', skin: { id: 'bumps', parts: [] } }), played('a'), true)).toBe('adopt-account');
+    });
+    it.each<[string, Partial<ProfileStats>, Partial<Profile>]>([
+      ['games', { games: 1 }, {}],
+      ['gold', { gold: 5 }, {}],
+      ['xp', { xp: 10 }, {}],
+      ['earned gold', { goldEarned: 5 }, {}],
+      ['a claim', { achClaims: { sun: 1 } }, {}],
+      ['a career step', { careerStep: 1 }, {}],
+      ['a level reward', { rewardLevel: 2 }, {}],
+      ['an item', {}, { inventory: [...FREE_ITEMS, 'plain'] }],
+    ])('%s counts as progress', (_, stats, extra) => {
+      expect(resolveSaves(fresh('d', 'New', stats, extra), played('a'), true)).toBe('conflict');
+      expect(resolveSaves(played('d'), fresh('a', 'New', stats, extra), true)).toBe('conflict');
+    });
+    it('a streak counts as progress', () => {
+      const streak = fresh('d').map(doc => doc.key === 'streak:1' ? { ...doc, body: { cur: 1, best: 1 } } : doc) as AccountCollection;
+      expect(resolveSaves(streak, played('a'), true)).toBe('conflict');
+    });
   });
 });
