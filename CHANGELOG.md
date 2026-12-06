@@ -569,7 +569,7 @@ Ten new cosmetics and a Random ball and colour in a reordered wardrobe, a news p
 
 ### Design records
 
-- Menu navigation rework (#453): brainstorm, demo and the settled design note under `docs/design/2026-11-08-menu-navigation*`. Reward card variants (#581) in `docs/design/2026-11-08-reward-card.html`.
+- Menu navigation rework (#453): settled design note in `docs/design/2026-11-08-menu-navigation-design-note.md`. Reward card variants (#581) in `docs/design/2026-11-08-reward-card.html`.
 
 ## Stats
 212 commits, 752 files changed, +16677 −3104 lines

@@ -41,7 +41,7 @@ export function accountApiOrigin(config: string | undefined, pageOrigin: string)
 interface AccountDeps {
   /** The account adapter, bound here to this service's own session; null without an account API. */
   requests: AccountRequestsFor | null;
-  /** Read at send time; callers without a language getter retain the legacy payload. */
+  /** Read at send time for the sign-in and deletion mails; callers without a language getter retain the legacy payload. */
   language?(): Lang;
   token?: string | null;
   deletionToken?: string | null;
@@ -117,7 +117,7 @@ export function createAccountService(d: AccountDeps): AccountService {
       const reply = await api.send(route, {
         auth: { session: kind === 'logout' || deleting ? 'required' : 'none', device: (kind === 'refresh' && !token) || deleting ? 'if-held' : 'none' },
         ...(kind === 'confirm' ? { headers: { 'X-Wobble-Confirm': '1' } } : {}),
-        ...(kind === 'login' ? { body: { email, lang: d.language?.() } } : kind === 'confirm' ? { body: { token: confirmingToken } } : kind === 'delete' ? { body: { token: deletingToken, confirm: true } } : kind === 'delete-link' ? { body: {} } : {}),
+        ...(kind === 'login' ? { body: { email, lang: d.language?.() } } : kind === 'confirm' ? { body: { token: confirmingToken } } : kind === 'delete' ? { body: { token: deletingToken, confirm: true } } : kind === 'delete-link' ? { body: { lang: d.language?.() } } : {}),
         errorBody: kind === 'confirm',
       });
       const res = { status: statusOf(reply), ok: reply.kind === 'ok' };

@@ -22,8 +22,8 @@
 
 ## Referenzen
 
-- Design-Spec: [docs/superpowers/specs/2026-11-01-modular-refactor-design.md](superpowers/specs/2026-11-01-modular-refactor-design.md)
-- Plan: [docs/superpowers/plans/2026-11-01-modular-refactor.md](superpowers/plans/2026-11-01-modular-refactor.md)
+- Entwicklung und Ordnerstruktur: [development.md](development.md)
+- Verbindliche Modulregeln: [AGENTS.md](../AGENTS.md), geprüft durch den [Architektur-Test](../tests/unit/architecture/import-direction.test.ts)
 - Spielmechanik (generiert, `pnpm gen:docs`): [docs/mechanics/](mechanics/)
 - Architektur und Eigenheiten: [KNOWLEDGE.md](../KNOWLEDGE.md)
 - Offene Punkte: [GitHub-Issues](https://github.com/l4ci/wobble-beach/issues)

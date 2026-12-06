@@ -239,6 +239,12 @@ describe('223 explicit account deletion', () => {
     expect(requests[1]).toMatchObject({ method: 'POST', path: '/account/delete-link', auth: { session: 'required', device: 'if-held' }, body: {} });
     expect(service.view).toMatchObject({ deletionStatus: 'sent', session: identity, pendingDeletion: false });
   });
+  it('sends the language the game shows with the deletion email request (2031)', async () => {
+    let shown: 'fr' | 'pl' = 'fr';
+    const { service, requests } = make([reply(identity), reply({ status: 'sent' }, 202)], { language: () => shown });
+    await service.refresh(); shown = 'pl'; await service.requestDeletion();
+    expect(requests[1]).toMatchObject({ path: '/account/delete-link', body: { lang: 'pl' } });
+  });
   it.each([[403, 'error'], [429, 'rate-limited'], [503, 'unavailable']])('reports deletion HTTP %s as %s without discarding local state', async (code, status) => {
     const { service } = make([reply(identity), reply({}, code as number)], { deletionToken: 'secret', beforeDelete: async () => true });
     await service.refresh(); await service.confirmDeletion(); expect(service.view.deletionStatus).toBe(status); expect(service.view.pendingDeletion).toBe(true);
