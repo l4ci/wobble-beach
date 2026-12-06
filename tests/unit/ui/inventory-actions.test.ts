@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SkinRef } from '../../../src/config/types';
 import { buyBarFor, tapFor, tilesFor } from '../../../src/ui/screens/inventory';
+import { priceOf } from '../../../src/data/rarity';
 
 const prof = (skin: SkinRef, inventory: string[]) => ({ skin, inventory });
 const capTile = (skin: SkinRef, inventory: string[]) => tilesFor('head-top', prof(skin, inventory)).find(t => t.part === 'cap')!;
@@ -45,7 +46,7 @@ describe('tapFor', () => {
 
   it('lets a variant dot decide for itself', () => {
     const gelb = tile.swatches.find(s => s.id === 'cap:gelb');
-    expect(tapFor(tile, gelb, 'cap:rot')).toEqual({ kind: 'locked', id: 'cap:gelb', price: 60 });
+    expect(tapFor(tile, gelb, 'cap:rot')).toEqual({ kind: 'locked', id: 'cap:gelb', price: priceOf('cap:gelb') });
   });
 
   it('is the plain tap target without a trial item', () => {

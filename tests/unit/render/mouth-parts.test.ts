@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, itemById } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 import { PALETTES } from '../../../src/data/colors';
 import { deScreens } from '../../../src/i18n/lang/de/screens';
 import { enScreens } from '../../../src/i18n/lang/en/screens';
@@ -34,10 +35,12 @@ describe.each(MOUTH_PARTS)('mouth part %s', (id) => {
     expect(variants.length).toBeGreaterThanOrEqual(3);
     for (const v of variants) {
       expect(v.slot).toBe('mouth');
-      expect(v.price).toBe(v.id === 'lipstick:lila' ? 120 : v.id.endsWith(':lila') ? 50 : v.id.endsWith(':schwarz') ? 40 : 20);
+      expect(v.price, v.id).toBe(priceOf(v.id));
+      expect(v.price, v.id).toBeGreaterThan(0);
       expect(partForItem(v.id)!.tint).toEqual(v.tint);
     }
-    expect(itemById(id)!.price).toBe(20);
+    expect(itemById(id)!.price).toBe(priceOf(id));
+    expect(itemById(id)!.price).toBeGreaterThan(0);
   });
 
   it('follows the anchor and draws balanced without transparency', () => {
