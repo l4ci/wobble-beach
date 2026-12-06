@@ -37,7 +37,7 @@ ledgerContract('postgres', async () => { await clean(); return accountHarness(pg
 // The career contract (#1725) on PostgreSQL: the store reads the switch object on every closing, the epoch from economy_epochs.
 careerContract('postgres', async (economy, epoch = true) => {
   await clean(); await pool.query('TRUNCATE economy_epochs CASCADE');
-  const store = pgStore(pool, economy);
+  const store = pgStore(pool, {}, economy);
   if (epoch) await store.cutover.open(50);
   return accountHarness(store, pgAuthStore(pool));
 });

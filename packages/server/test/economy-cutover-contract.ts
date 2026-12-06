@@ -53,7 +53,7 @@ export async function store(f: Harness, docs: AccountCollection, proof = f.proof
   if (!read.account) await f.store.accounts.select(proof, device, { local: docs, accountRevision: 0, deviceRevision: read.device.revision, choice: 'local' }, LIMITS);
   else await f.store.accounts.write(proof, device, docs, read.account.revision, LIMITS);
 }
-const live = (f: Harness) => ({ store: f.store, matches: { enabled: true, economyLive: true } });
+const live = (f: Harness) => ({ store: f.store });
 const read = (f: Harness, profileId = 'pa', accountId = f.proof.accountId) => economyReply(live(f), accountId, profileId);
 /** Issues a bot ticket of `profileId` at `issuedAt`. */
 async function issue(f: Harness, id: string, issuedAt: number, profileId = 'pa'): Promise<void> {

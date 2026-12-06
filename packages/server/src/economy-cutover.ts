@@ -1,3 +1,4 @@
+import type { MatchConfig } from './config';
 import { decodeStats, type AccountCollection, type GrowthBase } from '@wobble/shared';
 import { baselineOf, type AchievementBaseline } from './achievement-progress';
 import type { AccountBases } from './account-save-store';
@@ -163,12 +164,15 @@ export function openingOf(collection: AccountCollection, profileId: string, at: 
  */
 export const liveEconomy = <T extends boolean | Promise<boolean>>(on: boolean | undefined, epochOpen: () => T): T | false => (on === true ? epochOpen() : false);
 
+/** The store-bound switch reader; PostgreSQL supplies its caller's epoch query to retain transaction visibility. */
+export type EconomyReader = (epochOpen: () => Promise<boolean>) => Promise<boolean>;
+
 /**
  * Live (`liveEconomy`) for a request. A read fault is not swallowed: the caller fails its request, so the fence of a later task can
  * never fail open on a database error.
  */
-export async function economyLive(deps: { store: { cutover: Pick<EconomyCutoverStore, 'epoch'> }; matches?: { economyLive?: boolean } }): Promise<boolean> {
-  return liveEconomy(deps.matches?.economyLive, async () => (await deps.store.cutover.epoch()) !== null);
+export async function economyLive(deps: { store: { readonly economy: Pick<MatchConfig, 'economyLive'>; cutover: Pick<EconomyCutoverStore, 'epoch'> } }): Promise<boolean> {
+  return liveEconomy(deps.store.economy.economyLive, async () => (await deps.store.cutover.epoch()) !== null);
 }
 
 const iso = (ms: number): string => new Date(ms).toISOString();

@@ -36,7 +36,7 @@ try {
 const smtpConfig = loadSmtpConfig(process.env);
 const mailer = smtpConfig ? smtpMailer(smtpConfig) : undefined;
 const matches = loadMatchConfig(process.env);
-const store=pgStore(pool,{referral:loadReferralConfig(process.env),economyLive:matches.economyLive});
+const store=pgStore(pool,{referral:loadReferralConfig(process.env)},matches);
 const journalPath=process.env.DELETION_JOURNAL_PATH;
 let cloudReady=await prepareCloud(store,journalPath);
 if(!cloudReady)console.error('Cloud and accounts remain unavailable until deletion journal recovery succeeds. Signaling is available.');
@@ -64,7 +64,7 @@ const app = await buildApp({
   turn,
   leaderboard: loadLeaderboardConfig(process.env),
   accountLimits: loadAccountSaveLimits(process.env),
-  matches,
+  matches: { enabled: matches.enabled },
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   signal: { buildIds: loadSignalBuildIds(process.env) },
 });

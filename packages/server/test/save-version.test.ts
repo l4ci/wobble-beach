@@ -19,8 +19,8 @@ describe('save protocol capability boundary', () => {
   const OPEN={epoch:1,openedAt:50,closedAt:null,boundaryId:0};
   const routes=[['PUT','/v3/account/saves'],['GET','/v3/account/saves'],['GET','/v3/account/saves/poll'],['POST','/v3/account/saves/select'],['GET','/v3/sync'],['POST','/v3/sync'],['GET','/v3/account/saves/snapshots']] as const;
   for(const [live,epoch,expected] of [[true,OPEN,426],[false,OPEN,'not 426'],[true,null,'not 426']] as const){
-   const store=memoryStore();const lookup=vi.spyOn(store,'deviceBySecretHash');vi.spyOn(store.cutover,'epoch').mockResolvedValue(epoch);
-   const app=await buildApp({store,hashSecret:s=>s,newSecret:()=>'',matches:{enabled:true,economyLive:live,sweepMs:0}});
+   const store=memoryStore(undefined,undefined,{}, {economyLive:live});const lookup=vi.spyOn(store,'deviceBySecretHash');vi.spyOn(store.cutover,'epoch').mockResolvedValue(epoch);
+   const app=await buildApp({store,hashSecret:s=>s,newSecret:()=>'',matches:{enabled:true,sweepMs:0}});
    for(const [method,url] of routes){
     const response=await app.inject({method,url,headers:{authorization:'Bearer old'},...(method==='POST'||method==='PUT'?{payload:{docs:[],collection:[],revision:0}}:{})});
     if(expected===426){expect(response.statusCode,`${method} ${url}`).toBe(426);expect(response.json()).toEqual({error:'save-upgrade-required'});}

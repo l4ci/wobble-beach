@@ -1,10 +1,10 @@
 import type pg from 'pg';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { liveAccount } from './pg-read-fence';
-import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig, type MatchConfig } from './config';
+import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from './config';
 import { lockBalances, pgPostEntries } from './pg-quest-ledger';
 import { epochOpenIn } from './pg-ledger';
-import { liveEconomy } from './economy-cutover';
+import type { EconomyReader } from './economy-cutover';
 import { withAccountRowsTransaction } from './pg-account-transaction';
 import { codeUnexpired, newReferralCode, referralReceipt, referralRequest, type PendingResult, type ReferralStore } from './referral-store';
 
@@ -64,7 +64,7 @@ async function inviterProfileIn(client: Client, accountId: string): Promise<stri
  * the referral row, then the two balance rows in (account, profile) order (step 6). A deletion takes the account row FOR UPDATE
  * first, so it and a payout never wait on each other in a cycle.
  */
-export function pgReferralStore(pool: pg.Pool, config: ReferralConfig = DEFAULT_REFERRAL_CONFIG, economy: Partial<Pick<MatchConfig, 'economyLive'>> = { economyLive: false }): ReferralStore {
+export function pgReferralStore(pool: pg.Pool, isLive: EconomyReader, config: ReferralConfig = DEFAULT_REFERRAL_CONFIG): ReferralStore {
   return {
     async code(accountId) {
       for (;;) {
@@ -101,7 +101,7 @@ export function pgReferralStore(pool: pg.Pool, config: ReferralConfig = DEFAULT_
       });
     },
     async payoutIfDue(invitee, at) {
-      if (!(await liveEconomy(economy.economyLive, () => epochOpenIn(pool)))) return false;
+      if (!(await isLive(() => epochOpenIn(pool)))) return false;
       const seen = (await pool.query<{ inviter_account_id: string }>('SELECT inviter_account_id FROM referrals WHERE invitee_account_id=$1 AND paid_at IS NULL', [invitee])).rows[0];
       if (!seen) return false;
       return withAccountRowsTransaction(pool, async client => {

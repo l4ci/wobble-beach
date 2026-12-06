@@ -35,7 +35,8 @@ async function fixture() {
   /** `epoch` stubs `store.cutover.epoch` for every app of this fixture; `'real'` reads the epoch T1 opened (`store.cutover.open`). */
   const appWith = async (live: boolean, epoch: CutoverEpoch | null | 'real' = OPEN): Promise<App> => {
     stub?.mockRestore(); stub = epoch === 'real' ? undefined : vi.spyOn(store.cutover, 'epoch').mockResolvedValue(epoch);
-    const app = await buildApp({ ...base, matches: { enabled: true, economyLive: live, sweepMs: 0 } });
+    store.economy.economyLive = live;
+    const app = await buildApp({ ...base, matches: { enabled: true, sweepMs: 0 } });
     apps.push(app); return app;
   };
   const first = await appWith(false);
