@@ -2,7 +2,7 @@
   @media (prefers-reduced-motion:reduce){
     /* Panels: cross-fade only, no lift or scale (#1116). */
     .cardwrap{animation-name:panel-fade}
-    .cardwrap.is-closing{animation-name:panel-fade-out}
+    .cardwrap.is-closing{animation-name:panel-fade-out;animation-duration:var(--motion-panel)}
     .fly,.modebtn,.mode-career{animation-duration:.01ms!important;animation-delay:0s!important}
     .ghostknob,.ghostjump,.logo .L,.logo-ball,.logo-ball .core,.home-nav .home-go .go-icon{animation:none}
     .home-nav .home-go,.home-nav-side>button,.home-quick button,.home-icon,.reaction-slot,.ach-claim{transition:none}
