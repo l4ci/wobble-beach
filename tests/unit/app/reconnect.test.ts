@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createAttempts } from '../../../src/app/online/attempt';
 import { createReconnect, type RelinkState } from '../../../src/app/online/reconnect';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
@@ -20,8 +21,9 @@ function setup(allowTurn = true) {
   const linkRestored = vi.fn();
   const mine = { close: vi.fn() };
   const turn: NonNullable<ConnectOptions['turn']> = { ice: [{ urls: 'turn:relay.test', username: 'cached', credential: 'secret' }] };
+  const onPlaylist = vi.fn();
   const r = createReconnect<RelinkState>({
-    turn, allowTurn,
+    turn, allowTurn, onPlaylist,
     withCertificate: (_g, start) => start([], undefined),
     connectPeer: connectPeer as never,
     signal: {
@@ -36,7 +38,7 @@ function setup(allowTurn = true) {
     reconnectSince: () => null,
     adopt, changed: vi.fn(), now: () => st.now,
   });
-  return { attempts, g: attempts.current(), calls, connectPeer, st, adopt, linkRestored, r, turn };
+  return { attempts, g: attempts.current(), calls, connectPeer, st, adopt, linkRestored, r, turn, onPlaylist };
 }
 
 describe('createReconnect', () => {
@@ -61,6 +63,22 @@ describe('createReconnect', () => {
     expect(retry.isCurrent?.()).toBe(false);
     calls[1]!.reject(new ConnectError('signaling-closed'));
     await vi.advanceTimersByTimeAsync(0);
+  });
+
+  it('ignores playlist metadata delivered by a superseded reconnect', async () => {
+    const { r, g, attempts, connectPeer, calls, onPlaylist } = setup();
+    const event = weeklyEventAt(1767571200000);
+    const reconnecting = r.reconnect(g);
+    const options = connectPeer.mock.calls[0][0];
+    options.onPlaylist?.(event, event.startsAt + 1000);
+    expect(onPlaylist).toHaveBeenCalledOnce();
+    expect(onPlaylist).toHaveBeenCalledWith(g, event, event.startsAt + 1000);
+    onPlaylist.mockClear();
+    attempts.supersede();
+    options.onPlaylist?.(event, event.startsAt + 2000);
+    expect(onPlaylist).not.toHaveBeenCalled();
+    calls[0]!.reject(new ConnectError('signaling-closed'));
+    await reconnecting;
   });
 
   it('returns without a second loop while one runs', async () => {
