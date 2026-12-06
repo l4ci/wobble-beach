@@ -443,8 +443,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
     const st = S.stats[profileId];
     if (side === undefined || !st) return null;
-    const points: [number, number] = [0, 1].map(i => match.setScores.reduce((n, sc) => n + sc[i], 0) + match.score[i]) as [number, number];
-    return previewRunningGame(st, side, { points, stats: match.stats, playSeconds: match.playSeconds });
+    return previewRunningGame(st, side, match, S.pausedFrom);
   }
 
   /** The career opponent of the running bot match (#1725) for the human's settlement; nothing outside a career match. */

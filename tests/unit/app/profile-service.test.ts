@@ -1148,7 +1148,50 @@ describe('AFK settlement wiring', () => {
 
 describe('runningStats over a live match', () => {
   // Which phases are live is matchLiveness' table (tests/unit/game/match-liveness.test.ts); here only the wiring.
-  afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; S.match.phase = 'menu'; S.pausedFrom = null; });
+  afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; S.online.pauseLocal = null; S.coopProf = [null, null]; S.match.phase = 'menu'; S.pausedFrom = null; });
+  it.each(([
+    { mode: '2p', side: 0 }, { mode: '2p', side: 1 },
+    { mode: 'online', side: 0 }, { mode: 'online', side: 1 },
+  ] as const).flatMap(context => [
+    { stage: '15:8 set break', from: 'setend', score: [15, 8], setScores: [[15, 8]], points: [15, 8] },
+    { stage: 'first open set', from: 'play', score: [9, 6], setScores: [], points: [9, 6] },
+    { stage: 'later open set', from: 'play', score: [4, 2], setScores: [[15, 8]], points: [19, 10] },
+    { stage: 'next set before first point', from: 'serve', score: [0, 0], setScores: [[15, 8]], points: [15, 8] },
+    // Both sets can reach 3:2 before the later time limit expires; matching scores alone are not a break.
+    { stage: 'equal-score time-limit set', from: 'play', score: [3, 2], setScores: [[3, 2]], points: [6, 4] },
+  ].map(observed => ({ ...context, ...observed }))))('counts a paused $stage once for $mode side $side without settling', async ({ mode, side, from, score, setScores, points }) => {
+    vi.useFakeTimers();
+    const mine = createProfile({ name: 'Break', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = mode; S.coopProf = side === 0 ? [mine.id, null] : [null, mine.id];
+    S.online.side = side; S.online.phase = 'paused-local'; S.online.pauseLocal = 'menu';
+    S.pausedFrom = from as typeof S.pausedFrom;
+    S.match.phase = mode === 'online' ? S.pausedFrom! : 'paused';
+    S.match.score = score as [number, number]; S.match.setScores = setScores as [number, number][];
+    S.match.stats = ST; S.match.playSeconds = 75.4;
+    Object.assign(S.stats[mine.id], { points: 5, pointsAgainst: 7, games: 3, wins: 2, losses: 1, streak: 2, bestStreak: 2, xp: 40, gold: 7, secret: { owl: 1 }, botWins: [1, 2, 3] });
+    await repo.saveStats(mine.id, S.stats[mine.id]);
+    const before = structuredClone(S.stats[mine.id]), persisted = repo.dump(), awards = structuredClone(S.lastAwards);
+    vi.mocked(toast).mockClear();
+
+    const preview = profileService.runningStats(mine.id)!;
+    expect([preview.points - before.points, preview.pointsAgainst - before.pointsAgainst]).toEqual(side === 0 ? points : [points[1], points[0]]);
+    expect(preview).toEqual({ ...before, points: before.points + points[side], pointsAgainst: before.pointsAgainst + points[1 - side],
+      touches: before.touches + (side === 0 ? 9 : 7), smashes: before.smashes + (side === 0 ? 2 : 1), faults: before.faults + side,
+      longestRally: Math.max(before.longestRally, 4), seconds: before.seconds + 75, maxSmashGame: Math.max(before.maxSmashGame, side === 0 ? 2 : 1) });
+    preview.secret.owl = 99; preview.botWins[0] = 99;
+    await afterToasts();
+    expect(S.stats[mine.id]).toEqual(before);
+    expect(repo.dump()).toEqual(persisted);
+    expect(S.lastAwards).toEqual(awards);
+    expect(toast).not.toHaveBeenCalled();
+  });
+  it('uses stored stats for an unrelated profile or missing stored stats', () => {
+    const mine = createProfile({ name: 'Participant', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'bot'; S.match.phase = 'paused'; S.pausedFrom = 'play';
+    expect(profileService.runningStats('not-playing')).toBeNull();
+    delete S.stats[mine.id];
+    expect(profileService.runningStats(mine.id)).toBeNull();
+  });
   it.each([
     { mode: 'online', phase: 'paused-local', sim: 'play', from: 'play', running: true },
     { mode: 'online', phase: 'playing', sim: 'play', from: 'play', running: true },
