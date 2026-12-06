@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-// Sichtbare Texte kommen aus src/i18n. Heuristik: kein Umlaut/ß und keine typischen deutschen Wörter in String-Literalen.
+// Visible text comes from src/i18n. Heuristic: no umlaut/ß and no typical German words in string literals.
 const SRC = join(process.cwd(), 'src');
 const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
   const p = join(dir, n);
@@ -11,11 +11,11 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
 const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 const LAYERS = ['ui', 'render', 'game', 'app', 'data', 'fx', 'audio', 'input', 'profile', 'tournament', 'config'];
 const WORDS = /(['"`>])[^'"`\n]*\b(Zurück|Spieler|Spiel|Einstellungen|Punkt|Punkte|Sieg|Willkommen|Weiter|Abbrechen|Speichern|Löschen|nicht|oder|und|Fehler|Neu|Ton|Aus|An)\b[^'"`\n]*\1/;
-// Entwickler-Texte (Fehler, die nie ein Spieler sieht) und stabile Daten-IDs sind ausgenommen.
+// Developer text (errors no player ever sees) and stable data IDs are exempt.
 const ALLOW = [/throw new Error/, /console\.(error|warn|log)/, /^\s*(?:\w+\s*:\s*)?'(?:Orange|Blau|Rot|Gelb|Grün|Lila|Pink|Türkis|Weiß|Schwarz)'/];
 
-// data/news.ts: redaktioneller Inhalt (de/en-Beitraege), kein UI-Text.
-// Stabile Speicher-IDs (Farb- und Variantennamen) und Entwickler-Prüfungen der Skin-Teile; Anzeigetexte laufen über colorLabel/variantName.
+// data/news.ts: editorial content (de/en posts), not UI text.
+// Stable save IDs (colour and variant names) and developer checks of the skin parts; display text goes through colorLabel/variantName.
 // data/rarity.ts: COLOR_TIER keys are the same stable colour/variant IDs, not display labels.
 const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'data/cosmetic-records.ts', 'data/rarity.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts', 'data/news.ts']);
 

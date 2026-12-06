@@ -5,7 +5,7 @@ import { applyColors } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 
 describe('Bot vs Bot Farben', () => {
-  it('würfelt beide Bots zufällig, ohne die gespeicherten Farbwahlen zu ändern', () => {
+  it('rolls both bots at random without changing the saved color choices', () => {
     const rng = seededRng(7);
     const app = createAppState({ createFxState, rng });
     const s = app.session;
@@ -22,7 +22,7 @@ describe('Bot vs Bot Farben', () => {
     expect(s.botColorChoice).toBe('Rot');
   });
 
-  it('respektiert die Farbwahl in anderen Modi', () => {
+  it('respects the color choice in other modes', () => {
     const rng = seededRng(7);
     const app = createAppState({ createFxState, rng });
     const s = app.session;

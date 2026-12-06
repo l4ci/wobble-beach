@@ -12,11 +12,11 @@ import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 
 afterEach(() => setLang('de'));
 
-describe('Menütexte folgen der Sprache', () => {
+describe('menu texts follow the language', () => {
   it.each([
     ['de', 'Spiel beenden', 'Aufgeben'],
     ['en', 'End game', 'Give up'],
-  ] as const)('%s: Bot gegen Bot bietet Spiel beenden statt Aufgeben', (lang, endGame, giveUp) => {
+  ] as const)('%s: bot vs bot offers end game instead of give up', (lang, endGame, giveUp) => {
     setLang(lang);
     for (const phase of ['countdown', 'serve', 'play', 'point', 'paused', 'over']) {
       expect(pauseMainLabel(phase, 'bots')).toBe(endGame);
@@ -25,7 +25,7 @@ describe('Menütexte folgen der Sprache', () => {
       expect(pauseMainLabel('play', mode)).toBe(giveUp);
     }
   });
-  it('Pause, Inventar-Kachel, 2-Spieler-Sperre', () => {
+  it('pause, inventory tile, 2-player lock', () => {
     expect(pauseMainLabel('play', 'bot')).toBe('Aufgeben');
     expect(inventoryTile(null).title).toBe('Inventar: erst ein Profil anlegen');
     setLang('en');
@@ -34,7 +34,7 @@ describe('Menütexte folgen der Sprache', () => {
     expect(inventoryTile(null).title).toBe('Inventory: create a profile first');
     expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('2 players needs a tablet, a keyboard or a controller');
   });
-  it('Steuerungshilfe und Gerätenamen', () => {
+  it('control help and device names', () => {
     const base = { mode: 'bot', two: false, touchJump: 'tap', device0: 'auto', tiltDenied: false, bindings: DEFAULT_BINDINGS };
     expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot gegen Bot – Menü-Button pausiert.');
     expect(DEV_LABEL.mouse).toBe('Maus');
@@ -42,7 +42,7 @@ describe('Menütexte folgen der Sprache', () => {
     expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot vs bot – the Menu button pauses.');
     expect(DEV_LABEL.tilt).toBe('Tilt');
   });
-  it('relabel setzt Spielnamen in der aktiven Sprache neu', () => {
+  it('relabel resets game names in the active language', () => {
     const tour = newTournament();
     tour.format = 'single';
     for (let i = 0; i < 4; i++) tour.players.push({ name: 'P' + i, color: 'red', device: 'auto', profileId: null, stats: { games: 0, wins: 0, points: 0, touches: 0, smashes: 0, faults: 0 } } as never);

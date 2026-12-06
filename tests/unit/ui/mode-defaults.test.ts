@@ -15,20 +15,20 @@ function env(over: { mode?: string; two?: boolean; profile?: { id: string } | nu
 }
 
 describe('applyModeDefaults (#162 AC-2)', () => {
-  it('Einzelspieler mit Profil übernimmt das Profil auf Spieler 1 und frischt den Hinweis auf', () => {
+  it('single player with a profile puts the profile on player 1 and refreshes the hint', () => {
     const { e, calls, refreshHelp } = env({ profile: { id: 'a' } });
     applyModeDefaults(e);
     expect(calls).toEqual(['p1', 'colors']);
     expect(refreshHelp).toHaveBeenCalledOnce();
   });
 
-  it('löst die Farben nach dem Profil neu auf, ohne neu zu würfeln (#511)', () => {
+  it('resolves the colours again after the profile, without rerolling (#511)', () => {
     const { e, calls } = env({ profile: { id: 'a' } });
     applyModeDefaults(e);
     expect(calls.indexOf('colors')).toBeGreaterThan(calls.indexOf('p1'));
     expect(calls).not.toContain('colors!');
   });
-  it('lässt die Farben im Turnier, bei Bot gegen Bot und online unangetastet (#511)', () => {
+  it('leaves the colours untouched in a tournament, bot vs bot and online (#511)', () => {
     for (const mode of ['tournament', 'bots', 'online']) {
       const { e, calls } = env({ mode });
       applyModeDefaults(e);
@@ -71,15 +71,15 @@ describe('controlHelpText', () => {
     const pad = cloneBindings(DEFAULT_BINDINGS); pad.pad.jump = 2;
     expect(controlHelpText({ ...base, bindings: pad }).kb).toBe(t('menu.help.kb.solo'));
   });
-  it('Turnier und Bot gegen Bot', () => {
+  it('tournament and bot vs bot', () => {
     expect(controlHelpText({ ...base, mode: 'tournament' }).kb).toContain('Turnier');
     expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot gegen Bot – Menü-Button pausiert.');
   });
-  it('Neigung nur, solange nicht verweigert', () => {
+  it('tilt only while not denied', () => {
     expect(controlHelpText({ ...base, device0: 'tilt' }).touch).toContain('kippen');
     expect(controlHelpText({ ...base, device0: 'tilt', tiltDenied: true }).touch).toContain('Linke Hälfte');
   });
-  it('zwei Menschen und Stick-Sprung', () => {
+  it('two humans and stick jump', () => {
     expect(controlHelpText({ ...base, two: true }).kb).toContain('P1');
     expect(controlHelpText({ ...base, two: true, touchJump: 'stick' }).touch).toContain('nach oben ziehen');
     expect(controlHelpText({ ...base, touchJump: 'tap', touchFixed: false }).touch).toContain('Rechte Hälfte');

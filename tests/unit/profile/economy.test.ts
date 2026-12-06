@@ -111,51 +111,51 @@ describe('levelProgress (#73 AC-6)', () => {
   ])('xp %i', (xp, exp) => { expect(levelProgress(xp)).toEqual(exp); });
 });
 
-describe('levelSegments (#73 AC-4: ein Eintrag je durchlaufenem Level)', () => {
-  it('Level-Up: Rest des alten Levels, dann Anteil im neuen', () => {
+describe('levelSegments (#73 AC-4: one entry per level passed through)', () => {
+  it('level-up: rest of the old level, then the share in the new one', () => {
     expect(levelSegments(90, 340)).toEqual([{ level: 1, from: 0.9, to: 1 }, { level: 2, from: 0, to: 0.8 }]);
   });
-  it('ohne Schwellenwechsel ein Segment', () => {
+  it('one segment without crossing a threshold', () => {
     expect(levelSegments(100, 150)).toEqual([{ level: 2, from: 0, to: 50 / 300 }]);
   });
-  it('Sprung über mehrere Level läuft jedes Level voll', () => {
+  it('a jump across several levels fills each level', () => {
     expect(levelSegments(90, 1600)).toEqual([
       { level: 1, from: 0.9, to: 1 }, { level: 2, from: 0, to: 1 }, { level: 3, from: 0, to: 1 }, { level: 4, from: 0, to: 1 }, { level: 5, from: 0, to: 0 },
     ]);
   });
 });
 
-// XP-Kurve (#107) und Punktegold (#432)
+// XP curve (#107) and point gold (#432)
 type G = Parameters<typeof awardFor>[0];
 const g = (o: Partial<G>): G => ({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: [0, 0], mode: 'bot', target: 15, pointsToWin: 15, botLevel: 1, ...o });
 
 describe('erstes Match eines frischen Profils (#107)', () => {
   const xp = (o: Partial<G>) => awardFor(g(o)).xp;
   const high = { setScores: [[30, 28]] as [number, number][], smashes: [15, 0] as [number, number] };
-  // Turbo ist ein eingebauter Regelsatz: Satz bis 10 Punkte; ohne Schmetterbälle der schwächste Sieg
+  // Turbo is a built-in rule set: sets to 10 points; without spikes it is the weakest win
   const turbo = { setScores: [[10, 7]] as [number, number][] };
-  it('Leicht bleibt auf Level 1, auch bei hohem Ergebnis (Verlängerung, viele Schmetterbälle)', () => {
+  it('Easy stays at level 1, even with a high score (extended set, many spikes)', () => {
     expect(xp({ botLevel: 0 })).toBe(55);
     expect(xp({ botLevel: 0, ...high })).toBe(85);
     expect(levelFor(xp({ botLevel: 0, ...high }))).toBe(1);
   });
-  it('Mittel erreicht Level 2, auch bei hohem Ergebnis', () => {
+  it('Medium reaches level 2, even with a high score', () => {
     expect(xp({ botLevel: 1 })).toBe(110);
     expect(xp({ botLevel: 1, ...high })).toBe(170);
     expect(levelFor(xp({ botLevel: 1 }))).toBe(2);
     expect(levelFor(xp({ botLevel: 1, ...high }))).toBe(2);
   });
-  it('Schwer erreicht Level 2, auch bei hohem Ergebnis höchstens 3', () => {
+  it('Hard reaches level 2, and at most 3 even with a high score', () => {
     expect(xp({ botLevel: 2 })).toBe(165);
     expect(xp({ botLevel: 2, ...high })).toBe(255);
     expect(levelFor(xp({ botLevel: 2 }))).toBe(2);
     expect(levelFor(xp({ botLevel: 2, ...high }))).toBeLessThanOrEqual(3);
   });
-  it('Turbo-Sieg ohne Schmetterbälle: Leicht 50 XP (Level 1), Mittel 100 (Level 2), Schwer 150 (Level 2)', () => {
+  it('Turbo win without spikes: Easy 50 XP (level 1), Medium 100 (level 2), Hard 150 (level 2)', () => {
     expect([0, 1, 2].map(botLevel => xp({ botLevel, ...turbo }))).toEqual([50, 100, 150]);
     expect([0, 1, 2].map(botLevel => levelFor(xp({ botLevel, ...turbo })))).toEqual([1, 2, 2]);
   });
-  it('eine Niederlage bringt weniger XP als ein Sieg derselben Stufe', () => {
+  it('a loss earns less XP than a win at the same difficulty', () => {
     for (const botLevel of [0, 1, 2]) {
       const loss = awardFor(g({ botLevel, winner: 1, sets: [0, 1], setScores: [[14, 16]], smashes: [2, 0] }));
       expect(loss.xp).toBeLessThan(awardFor(g({ botLevel })).xp);

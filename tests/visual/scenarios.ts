@@ -37,11 +37,11 @@ export interface Scenario {
   chromiumOnly?: boolean;
   /** Appended to the page URL (e.g. '?wbdebug=1' enables the debug hook). */
   query?: string;
-  /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon', damit die Szenarien nicht vom Zufall abhängen. */
+  /** Time of day of the build page (via `__wbDebug.pinDaytime`); default 'noon' so the scenarios do not depend on chance. */
   daytime?: Daytime;
   /** Explicitly pinned calendar; omitted seasons disable seasonal selection. */
   season?: SeasonId;
-  /** Browser-Sprache der Seite (Standard 'de-DE': Szenarien laufen deutsch). */
+  /** Browser language of the page (default 'de-DE': scenarios run in German). */
   locale?: string;
   /** Run against the build with the account API (`dist-cloud`); API calls answer as a guest. */
   cloud?: boolean;
@@ -174,9 +174,9 @@ const openModes = async (page: Page) => {
   await click(page, '#m-playbig');
   await tick(page, 2);
 };
-// 2 Spieler ist auf Smartphone-Viewports ohne zweites Eingabegerät gesperrt (#79): die Mobile-Szenarien
-// spielen den geteilten Bildschirm wie auf einem Tablet mit angeschlossener Maus (nur `any-hover` wird gemeldet,
-// `hasFine` bleibt wie beim Laden; die Sperre liest live).
+// 2 players is locked on phone viewports without a second input device (#79): the mobile scenarios
+// play the split screen like a tablet with a mouse attached (only `any-hover` is reported,
+// `hasFine` stays as at load; the lock reads live).
 const allowTwoPlayer = (page: Page) => page.evaluate(() => {
   const mm = window.matchMedia.bind(window);
   window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
@@ -403,7 +403,7 @@ const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'des
   run: (page) => openSetup(page, mode),
 });
 
-// Spielende ohne langes Match: Punktestand knapp vor dem Ziel, dann laufen lassen bis das Overlay erscheint
+// Match end without a long match: score just short of the target, then run until the overlay appears
 const reachGameOver = async (page: Page, step = 100) => {
   await startMatch(page, '2p');
   await tick(page, 100);
@@ -449,7 +449,7 @@ const expectShown = async (page: Page, sel: string) => {
   if (await page.locator(sel).evaluate(e => (e as HTMLElement).hidden)) throw new Error(`${sel} is hidden`);
 };
 
-/** Unterste Karte und Button-Block überlappen nicht: sichtbarer Abstand (> Kartenschatten 5px) und Buttons im Viewport. */
+/** Bottom card and button block do not overlap: visible gap (> 5px card shadow) and buttons in the viewport. */
 const expectAwardsClearOfButtons = async (page: Page) => {
   const r = await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#gameover .award')], btns = [...document.querySelectorAll('#gameover .board-foot button')];
@@ -470,7 +470,7 @@ const openShop = async (page: Page) => {
 
 type SkinSel = { id: string; parts: string[] };
 const pair = (a: string[], b: string[]): [SkinSel, SkinSel] => [{ id: 'bumps', parts: a }, { id: 'plain', parts: b }];
-/** Frisuren in Variantenfarben, einmal ohne und einmal mit Kappe; Schnurrbärte, davon einer mit Sonnenbrille. */
+/** Hair styles in variant colours, once without and once with a cap; moustaches, one of them with sunglasses. */
 const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
   { name: 'wobble-hair-a', skins: pair(['shorthair'], ['sidepart:blond']) },
   { name: 'wobble-hair-b', skins: pair(['curls:rot'], ['mohawk:schwarz']) },
@@ -568,7 +568,7 @@ export const SCENARIOS: Scenario[] = [
   { name: 'profile-account-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccountTab },
   { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { name: 'stats-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openStats(page, 'stats', 'address') },
-  // Englisch (#150): Browser-Sprache en-US, gegen eigene Referenzbilder
+  // English (#150): browser language en-US, against its own reference images
   { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: settleMenuScene },
   // The ring is the stylesheet's `.focus` helper: programmatic focus after a mouse click would not match :focus-visible.
   { name: 'settings-switch-focus', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => {
@@ -677,7 +677,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'settings',
     preset: 'player',
     viewport: 'desktop',
-    // neue Zeile „Puristen-Modus“ (#81)
+    // new row „Puristen-Modus“ (#81)
     compare: 'ref',
     run: async (page) => {
       await click(page, '#settings-button');
@@ -891,7 +891,7 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 20);
     },
   },
-  // Tageszeiten (Issue #166): Schatten, Sonnenstand, Nachtmodus mit Mond und Sternen
+  // Times of day (issue #166): shadows, sun position, night mode with moon and stars
   ...(['dawn', 'dusk', 'night', 'deepnight'] as const).map((daytime): Scenario => ({
     name: `canvas-play-${daytime}`, preset: 'twoPlayersScenery', viewport: 'desktop', compare: 'ref', daytime,
     run: async (page) => {
@@ -1062,7 +1062,7 @@ export const SCENARIOS: Scenario[] = [
       }, { state, t });
     },
   }))),
-  // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
+  // Night gimmicks (issue #167): bats in the sky, hedgehog on the sand
   {
     name: 'canvas-play-night-gimmicks', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', daytime: 'night',
     run: async (page) => {
@@ -1075,7 +1075,7 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
-    // Englisch (#150): HUD-Overlays auf dem Canvas (Anpfiff, Namensschilder, Hinweise) mit den längeren englischen Wörtern
+    // English (#150): HUD overlays on the canvas (kick-off, name tags, hints) with the longer English words
     name: 'canvas-play-2p-en', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', locale: 'en-US',
     run: async (page) => {
       await startMatch(page, '2p');
@@ -1097,7 +1097,7 @@ export const SCENARIOS: Scenario[] = [
       name: `game-over${sfx}`, preset: 'twoPlayers', viewport, compare: 'ref', query: '?wbdebug=1',
       run: async (page) => {
         await reachGameOver(page);
-        // AC-4: Tipp auf den Canvas außerhalb der Buttons startet nichts, das Overlay bleibt
+        // AC-4: a tap on the canvas outside the buttons starts nothing; the overlay stays
         await page.mouse.click(200, 200);
         await tick(page, 2);
         await expectShown(page, '#gameover');
@@ -1111,10 +1111,10 @@ export const SCENARIOS: Scenario[] = [
     name: 'game-over-mobile-2p', preset: 'twoProfiles', viewport: 'mobile', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
       await reachGameOver(page);
-      await page.mouse.click(200, 200);   // Maus weg von den Buttons: sonst hängt der Hover-Zustand vom Klick auf Spielen ab
+      await page.mouse.click(200, 200);   // mouse away from the buttons: otherwise the hover state depends on the click on 'Spielen'
       await tick(page, 2);
       await expectShown(page, '#gameover');
-      // Der Tipp blendet den Hinweis per Inline-Opacity aus; ohne Tipp (z. B. nach Reload) muss das Overlay ihn selbst verbergen
+      // The tap fades the hint out via inline opacity; without a tap (e.g. after reload) the overlay must hide it itself
       await page.evaluate(() => { document.getElementById('help')!.style.opacity = ''; });
       if (await page.locator('#help').evaluate(e => getComputedStyle(e).visibility) !== 'hidden') throw new Error('#help ist auf dem Game-Over-Screen sichtbar');
       await tick(page, 100);
@@ -1123,7 +1123,7 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
-    // #152: zweizeilige Namen schieben den Punkt-Hinweis nach unten
+    // #152: two-line names push the point hint down
     name: 'play-hud-long-names', preset: 'twoLongNames', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
       await startMatch(page, '2p');
@@ -1262,7 +1262,7 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 1);
         },
       },
-      // #126/#127: alle Frisuren (ohne und mit Kappe) und alle Schnurrbärte, je zwei Blobs pro Szenario; nur Desktop, die Geometrie ist viewportunabhängig.
+      // #126/#127: all hair styles (without and with cap) and all moustaches, two blobs per scenario; desktop only, the geometry does not depend on the viewport.
       ...(viewport === 'desktop' ? HAIR_SCENARIOS.map(({ name, skins }): Scenario => ({
         ...base, name,
         run: async (page) => {
@@ -1283,7 +1283,7 @@ export const SCENARIOS: Scenario[] = [
     run: async (page) => {
       await click(page, '#m-inv1');
       await headTab(page);
-      await settleMenuScene(page);   // Kamera-Tween (350 ms = 21 Ticks) abwarten
+      await settleMenuScene(page);   // wait for the camera tween (350 ms = 21 ticks)
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({

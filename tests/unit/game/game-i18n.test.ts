@@ -9,8 +9,8 @@ import type { PointWhy } from '../../../src/sim/events';
 afterEach(() => setLang('de'));
 const nameOf = (i: number) => (i === 0 ? 'Anna' : 'Ben');
 
-describe('Spieltexte in beiden Sprachen', () => {
-  it('pointReasonText: de und en', () => {
+describe('game texts in both languages', () => {
+  it('pointReasonText: de and en', () => {
     expect(pointReasonText('ground', 0, '2p', nameOf)).toBe('Ball auf der Seite von Anna');
     expect(pointReasonText('touches', 1, 'bot', nameOf)).toBe('Ben hat den Ball zu oft berührt');
     setLang('en');
@@ -22,7 +22,7 @@ describe('Spieltexte in beiden Sprachen', () => {
     expect(pointReasonText('ground', 1, 'bot', nameOf)).toBe("Ball on Ben's side");
   });
 
-  it('englische Hinweiszeilen sind nie länger als die deutschen (feste Breite im Canvas)', () => {
+  it('English hint lines are never longer than the German ones (fixed width in the canvas)', () => {
     const modes: GameMode[] = ['2p', 'bot'];
     for (const why of ['ground', 'touches'] as PointWhy[]) for (const mode of modes) for (const loser of [0, 1]) {
       setLang('de'); const de = pointReasonText(why, loser, mode, nameOf);
@@ -31,7 +31,7 @@ describe('Spieltexte in beiden Sprachen', () => {
     }
   });
 
-  it('Overlay- und Statistiktexte: englische Fassung ist nicht länger als die deutsche', () => {
+  it('overlay and stats texts: the English version is not longer than the German one', () => {
     const cases: [Parameters<typeof t>[0], Record<string, string | number>][] = [
       ['hud.setWin', { name: 'ANNA', n: 2 }], ['hud.gameWin', { name: 'ANNA' }], ['hud.serve', {}],
       ['hud.stats.longest', { n: 12 }],
@@ -46,14 +46,14 @@ describe('Spieltexte in beiden Sprachen', () => {
     expect(t('hud.gameWin', { name: 'BOT' })).toBe('BOT\nWINS!');
   });
 
-  it('Bootfehler: deutsch, englisch, und Englisch als Rückfall wenn die Sprachschicht scheitert', () => {
+  it('boot error: German, English, and English as fallback when the language layer fails', () => {
     expect(bootMessage('x')).toBe('Wobble Beach konnte nicht starten. Bitte Seite neu laden. (x)');
     setLang('en');
     expect(bootMessage('x')).toBe('Wobble Beach could not start. Please reload the page. (x)');
     expect(getLang()).toBe('en');
   });
 
-  it('Turnierrunden folgen der Sprache', () => {
+  it('tournament rounds follow the language', () => {
     expect(roundName(2, 3)).toBe('Finale');
     setLang('en');
     expect(roundName(2, 3)).toBe('Final');

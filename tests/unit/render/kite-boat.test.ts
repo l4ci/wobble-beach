@@ -18,14 +18,14 @@ const kite = (dir: 1 | -1): Gimmick => ({ type: 'kite', dir, t: 0, x: 400, y: 10
 const stringEnd = (calls: Call[]) => calls.find(c => c.fn === 'quadraticCurveTo')!.args.slice(2) as number[];
 
 describe('Drachen-Boot', () => {
-  it('Schnur endet mit Meer am Boot auf der Horizontkante', () => {
+  it('with sea, the line ends at the boat on the horizon edge', () => {
     for (const dir of [1, -1] as const) {
       const g = kite(dir), { ctx, calls } = recorder();
       drawSkyGimmicks(ctx, [g], 'k', seededRng(1), true);
       expect(stringEnd(calls)).toEqual([kiteBoatX(g), KITE_BOAT_Y - 8]);
     }
   });
-  it('ohne Meer bleibt die Schnur wie bisher ohne Boot', () => {
+  it('without sea, the line stays as before, without a boat', () => {
     const g = kite(1), { ctx, calls } = recorder();
     drawSkyGimmicks(ctx, [g], 'k', seededRng(1), false);
     expect(stringEnd(calls)).toEqual([g.x - 260, GROUND + 60]);
@@ -33,14 +33,14 @@ describe('Drachen-Boot', () => {
     drawKiteBoats(b.ctx, [g], false);
     expect(b.calls).toHaveLength(0);
   });
-  it('Boot sitzt am Despawn-Rand außerhalb des Bildes, wenn der Drachen verschwindet', () => {
+  it('the boat sits at the despawn edge outside the frame when the kite leaves', () => {
     const x1 = 800;
     const g = { ...kite(1), x: x1 + 220 };
     expect(kiteBoatX(g)).toBeGreaterThan(x1 + 20);
     const l = { ...kite(-1), x: -220 };
     expect(kiteBoatX(l)).toBeLessThan(-20);
   });
-  it('zeichnet das Boot nur mit Meer', () => {
+  it('draws the boat only with sea', () => {
     const { ctx, calls } = recorder();
     drawKiteBoats(ctx, [kite(1)], true);
     expect(calls.some(c => c.fn === 'translate' && c.args[0] === kiteBoatX(kite(1)))).toBe(true);

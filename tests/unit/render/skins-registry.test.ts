@@ -3,13 +3,13 @@ import { DEFAULT_SKIN_REF, PARTS, resolveSkin } from '../../../src/render/skins/
 import type { PartFrame } from '../../../src/render/skins/types';
 
 describe('resolveSkin', () => {
-  it('löst den Standard-Skin zu Noppen ohne Teile auf', () => {
+  it('resolves the default skin to bumps without parts', () => {
     const skin = resolveSkin(DEFAULT_SKIN_REF);
     expect(skin.headShape.id).toBe('bumps');
     expect(skin.parts).toEqual([]);
   });
 
-  it('übernimmt eine bekannte Kopfform', () => {
+  it('keeps a known head shape', () => {
     expect(resolveSkin({ id: 'plain', parts: [] }).headShape.id).toBe('plain');
   });
 });
@@ -21,7 +21,7 @@ describe('PARTS', () => {
   } as unknown as PartFrame;
 
   for (const id of Object.keys(PARTS)) {
-    it(`${id} zeichnet balanciert und ohne Transparenz`, () => {
+    it(`${id} draws balanced and without transparency`, () => {
       const names: string[] = [];
       const colors: string[] = [];
       const ctx = new Proxy({}, {
@@ -42,30 +42,30 @@ describe('PARTS', () => {
   }
 });
 
-describe('resolveSkin mit Item-IDs', () => {
-  it('löst cap:rot zu Teil cap mit Variantenfarbe auf', () => {
+describe('resolveSkin with item IDs', () => {
+  it('resolves cap:rot to part cap with the variant color', () => {
     const skin = resolveSkin({ id: 'bumps', parts: ['cap:rot'] });
     expect(skin.parts).toHaveLength(1);
     expect(skin.parts[0].id).toBe('cap');
     expect(skin.parts[0].tint).toEqual({ fill: '#e63946', edge: '#ac0d19' });
   });
-  it('Standardteil bleibt ohne Farbe', () => {
+  it('a default part stays without color', () => {
     expect(resolveSkin({ id: 'bumps', parts: ['cap'] }).parts[0].tint).toBeUndefined();
   });
 });
 
 describe('resolveSkin Zwischenspeicher', () => {
-  it('liefert für denselben Verweis dasselbe Skin-Objekt', () => {
+  it('returns the same skin object for the same reference', () => {
     const ref = { id: 'bumps', parts: ['cap:rot'] };
     expect(resolveSkin(ref)).toBe(resolveSkin(ref));
   });
-  it('ein neu zugewiesener Verweis zeigt den neuen Skin', () => {
+  it('a newly assigned reference shows the new skin', () => {
     const a = resolveSkin({ id: 'bumps', parts: ['cap:rot'] });
     const b = resolveSkin({ id: 'plain', parts: [] });
     expect(a.headShape.id).toBe('bumps');
     expect(b.headShape.id).toBe('plain');
   });
-  it('rechnet neu, wenn ein Verweis an Ort und Stelle geändert wird', () => {
+  it('recomputes when a reference is changed in place', () => {
     const ref = { id: 'bumps', parts: ['cap'] };
     const before = resolveSkin(ref);
     ref.parts.push('cap:rot');
@@ -74,7 +74,7 @@ describe('resolveSkin Zwischenspeicher', () => {
     ref.id = 'plain';
     expect(resolveSkin(ref).headShape.id).toBe('plain');
   });
-  it('verändert den Verweis nicht', () => {
+  it('does not mutate the reference', () => {
     const ref = Object.freeze({ id: 'bumps', parts: Object.freeze(['cap:rot']) as unknown as string[] });
     expect(() => resolveSkin(ref)).not.toThrow();
     expect(ref.parts).toEqual(['cap:rot']);

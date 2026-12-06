@@ -3,25 +3,25 @@ import { backStep, chipOwner, createOutsideTap, menuBack, outsideTapStep } from 
 import { ScreenRouter } from '../../../src/ui/router';
 import type { ScreenId } from '../../../src/config/screens';
 
-describe('backStep: Esc = eine Ebene zurück (#162 AC-2)', () => {
+describe('backStep: Esc = one level back (#162 AC-2)', () => {
   const clicks: [ScreenId, string][] = [
     ['m-step2', 'm-back'], ['m-sub', 'm-sub-back'], ['m-online', 'ol-back'], ['m-online-status', 'os-back'], ['m-settings', 'm-settings-back'], ['m-profile', 'pf-back'],
     ['m-credits', 'm-credits-back'], ['m-inventory', 'inv-back'], ['m-shop', 'shop-back'], ['m-tour', 't-back'],
   ];
-  for (const [screen, btn] of clicks) it(`${screen} klickt ${btn}`, () => expect(backStep(screen, false)).toEqual({ click: btn }));
-  it('Pause: Esc klickt das X des Boards, das fortsetzt (#1204)', () => expect(backStep('m-pause', false)).toEqual({ click: 'p-close' }));
-  it('Turnier-Overlay: nur nach dem Turnier (stage done) bricht Esc ab', () => {
+  for (const [screen, btn] of clicks) it(`${screen} clicks ${btn}`, () => expect(backStep(screen, false)).toEqual({ click: btn }));
+  it('pause: Esc clicks the board X, which resumes (#1204)', () => expect(backStep('m-pause', false)).toEqual({ click: 'p-close' }));
+  it('tournament overlay: Esc aborts only after the tournament (stage done)', () => {
     expect(backStep('tour', true)).toEqual({ click: 't-abort' });
     expect(backStep('tour', false)).toBeNull();
   });
-  it('Hauptmenü, Onboarding und keine Ansicht: nichts', () => {
+  it('main menu, onboarding and no view: nothing', () => {
     for (const id of (['m-step1', 'm-onboard', null] as const)) expect(backStep(id, true)).toBeNull();
   });
 });
 
-describe('chipOwner: welche Ansicht zeichnet nach einem Chip-Klick neu', () => {
+describe('chipOwner: which view redraws after a chip click', () => {
   const within = (sel: string) => ({ closest: (s: string) => (s === sel ? {} : null) });
-  it('ordnet Container ihrer Ansicht zu', () => {
+  it('maps containers to their view', () => {
     expect(chipOwner(within('#tour'))).toBe('tour');
     expect(chipOwner(within('#m-onboard'))).toBe('onboarding');
     expect(chipOwner(within('#m-profile'))).toBe('profile');
@@ -29,34 +29,34 @@ describe('chipOwner: welche Ansicht zeichnet nach einem Chip-Klick neu', () => {
     expect(chipOwner(within('#m-settings'))).toBe('settings');
     expect(chipOwner(within('#m-online'))).toBe('onlineLobby');
   });
-  it('alles andere ist die Spielvorbereitung', () => expect(chipOwner({ closest: () => null })).toBe('matchSetup'));
-  it('#tour hat Vorrang', () => expect(chipOwner({ closest: () => ({}) })).toBe('tour'));
+  it('everything else is the match setup', () => expect(chipOwner({ closest: () => null })).toBe('matchSetup'));
+  it('#tour takes precedence', () => expect(chipOwner({ closest: () => ({}) })).toBe('tour'));
 });
 
-describe('outsideTapStep: Tipp auf das Overlay = X der Ansicht (#1142)', () => {
-  it('führt den Schritt des X aus', () => {
+describe('outsideTapStep: tap on the overlay = the view X (#1142)', () => {
+  it('runs the X step', () => {
     expect(outsideTapStep('m-news', false)).toEqual({ click: 'm-news-back' });
     expect(outsideTapStep('m-settings', false)).toEqual({ click: 'm-settings-back' });
     expect(outsideTapStep('m-profile', false)).toEqual({ click: 'pf-back' });
   });
-  it('Onboarding, Hauptmenü, laufendes Turnier und keine Ansicht: nichts', () => {
+  it('onboarding, main menu, running tournament and no view: nothing', () => {
     for (const id of (['m-onboard', 'm-step1', null] as const)) expect(outsideTapStep(id, true)).toBeNull();
     expect(outsideTapStep('tour', false)).toBeNull();
   });
-  it('Neuigkeiten (#1127), Umkleide (eigene Logik) und Pause (Hintergrund fängt den Tipp) schließen hier nicht', () => {
+  it('news (#1127), locker room (own logic) and pause (backdrop catches the tap) do not close here', () => {
     for (const id of (['m-inventory', 'm-pause'] as const)) expect(outsideTapStep(id, false)).toBeNull();
   });
 });
 
-describe('createOutsideTap: nur ein Tipp, der außerhalb beginnt und endet (#1142)', () => {
+describe('createOutsideTap: only a tap that starts and ends outside (#1142)', () => {
   const overlay = {}, board = {};
   const tap = () => createOutsideTap(t => t === overlay);
-  it('Druck und Klick auf dem Overlay schließen', () => { const g = tap(); g.down(overlay); expect(g.click(overlay)).toBe(true); });
-  it('ein Zug vom Panel nach außen schließt nicht', () => { const g = tap(); g.down(board); expect(g.click(overlay)).toBe(false); });
-  it('ein Klick ohne Druck (Tastatur, Screenreader) schließt nicht', () => expect(tap().click(overlay)).toBe(false));
-  it('ein Klick auf dem Panel schließt nicht', () => { const g = tap(); g.down(overlay); expect(g.click(board)).toBe(false); });
-  it('der Druck gilt nur für einen Klick', () => { const g = tap(); g.down(overlay); g.click(overlay); expect(g.click(overlay)).toBe(false); });
-  it('cancel verwirft den Druck', () => { const g = tap(); g.down(overlay); g.cancel(); expect(g.click(overlay)).toBe(false); });
+  it('press and click on the overlay close', () => { const g = tap(); g.down(overlay); expect(g.click(overlay)).toBe(true); });
+  it('a drag from the panel to the outside does not close', () => { const g = tap(); g.down(board); expect(g.click(overlay)).toBe(false); });
+  it('a click without a press (keyboard, screen reader) does not close', () => expect(tap().click(overlay)).toBe(false));
+  it('a click on the panel does not close', () => { const g = tap(); g.down(overlay); expect(g.click(board)).toBe(false); });
+  it('the press counts for one click only', () => { const g = tap(); g.down(overlay); g.click(overlay); expect(g.click(overlay)).toBe(false); });
+  it('cancel discards the press', () => { const g = tap(); g.down(overlay); g.cancel(); expect(g.click(overlay)).toBe(false); });
 });
 
 describe('menuBack with a modal dialog', () => {

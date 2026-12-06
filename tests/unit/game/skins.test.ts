@@ -37,12 +37,12 @@ describe('skins', () => {
 
 describe('Puristen-Modus (#81)', () => {
   const purist = () => { const app = mk(); app.session.purist = true; return app; };
-  it('assignSkins erzwingt den Standard-Skin auf beiden Seiten', () => {
+  it('assignSkins forces the default skin on both sides', () => {
     const app = purist();
     assignSkins(app, () => prof);
     expect(app.session.skins).toEqual([defaultSkinRef(), defaultSkinRef()]);
   });
-  it('assignMenuSkins erzwingt den Standard-Skin, equipSkin ändert nur das Profil', () => {
+  it('assignMenuSkins forces the default skin, equipSkin changes only the profile', () => {
     const app = purist();
     assignMenuSkins(app, prof);
     expect(app.session.skins).toEqual([defaultSkinRef(), defaultSkinRef()]);
@@ -54,7 +54,7 @@ describe('Puristen-Modus (#81)', () => {
 });
 
 describe('equipSkin', () => {
-  it('Profil und Menüfigur tragen den neuen Skin sofort, das gespeicherte Profil danach ebenfalls', async () => {
+  it('profile and menu figure wear the new skin at once, and the saved profile does afterwards too', async () => {
     const app = mk();
     const p = { id: 'p1', name: 'A', color: 'Blau', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo', 'cap'] } as Profile;
     equipSkin(app, p, { id: 'bumps', parts: ['cap'] });
@@ -66,21 +66,21 @@ describe('equipSkin', () => {
   });
 });
 
-describe('Vorschau im Inventar', () => {
+describe('preview in the inventory', () => {
   const owned = () => ({ skin: { id: 'bumps', parts: ['lei'] }, inventory: ['bumps', 'lei'] }) as Profile;
-  it('previewSkin ändert nur die Menüfigur, nicht das Profil, und braucht keinen Besitz', () => {
+  it('previewSkin changes only the menu figure, not the profile, and needs no ownership', () => {
     const app = mk(), p = owned();
     previewSkin(app, p, 'cap:rot');
     expect(app.session.skins[0]).toEqual({ id: 'bumps', parts: ['lei', 'cap:rot'] });
     expect(p.skin).toEqual({ id: 'bumps', parts: ['lei'] });
     expect(app.session.skins[1]).toEqual(defaultSkinRef());
   });
-  it('eine zweite Vorschau baut auf dem gespeicherten Skin auf, nicht auf der ersten', () => {
+  it('a second preview builds on the saved skin, not on the first', () => {
     const app = mk(), p = owned();
     previewSkin(app, p, 'cap:rot'); previewSkin(app, p, 'headband:gelb');
     expect(app.session.skins[0].parts).toEqual(['lei', 'headband:gelb']);
   });
-  it('clearPreview stellt das Profil wieder her', () => {
+  it('clearPreview restores the profile', () => {
     const app = mk(), p = owned();
     previewSkin(app, p, 'plain'); clearPreview(app, p);
     expect(app.session.skins[0]).toEqual({ id: 'bumps', parts: ['lei'] });

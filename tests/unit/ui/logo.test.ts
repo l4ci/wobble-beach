@@ -11,43 +11,43 @@ describe('logoHtml', () => {
   });
 });
 
-describe('Menü-Logo', () => {
-  it('nennt den Namen nur einmal für Screenreader, Buchstaben sind dekorativ', () => {
+describe('menu logo', () => {
+  it('names the game only once for screen readers; the letters are decorative', () => {
     expect(LOGO_HTML).toContain('role="img" aria-label="Wobble Beach"');
     expect(LOGO_HTML.match(/class="w /g)).toHaveLength(2);
     expect(LOGO_HTML.match(/aria-hidden="true"/g)!.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('ersetzt das O in WOBBLE durch den Ball, ohne Tagline', () => {
+  it('replaces the O in WOBBLE with the ball, without a tagline', () => {
     const letters = [...LOGO_HTML.matchAll(/data-t="(.)"/g)].map(m => m[1]).join('');
     expect(letters).toBe('WBBLEBEACH');
     expect(LOGO_HTML.match(/id="m-logo-ball"/g)).toHaveLength(1);
     expect(LOGO_HTML).not.toContain('<small');
   });
 
-  it('verdreht Buchstaben dezent (höchstens ±3,5°)', () => {
+  it('tilts letters subtly (at most ±3.5°)', () => {
     const tilts = [0, 1, 2, 3, 4, 5].map(letterTilt);
     expect(tilts).toEqual([-3.5, -0.7, 2.1, -2.8, 0, 2.8]);
     expect(Math.max(...tilts.map(Math.abs))).toBeLessThanOrEqual(3.5);
   });
 });
 
-describe('Ball-Drall', () => {
-  it('jeder Klick addiert Tempo bis zur Obergrenze', () => {
+describe('ball spin', () => {
+  it('every click adds speed up to the cap', () => {
     expect(kickSpin(0)).toBe(SPIN.kick);
     expect(kickSpin(kickSpin(0))).toBe(2 * SPIN.kick);
     expect(kickSpin(SPIN.max)).toBe(SPIN.max);
   });
 
-  it('Reibung bremst bis zum Stillstand', () => {
+  it('friction slows it down to a stop', () => {
     let v = kickSpin(0), steps = 0;
     while (v > 0 && steps < 10_000) { const next = spinStep(v, 1 / 60); expect(next).toBeLessThan(v); v = next; steps++; }
     expect(v).toBe(0);
-    expect(steps / 60).toBeLessThan(8);   // ein Klick dreht nur wenige Sekunden nach
+    expect(steps / 60).toBeLessThan(8);   // one click spins on for only a few seconds
   });
 });
 
-describe('Ball-Tap-Sound (#462)', () => {
+describe('ball tap sound (#462)', () => {
   const setup = () => {
     const onKick = vi.fn();
     const frames: ((now: number) => void)[] = [];
@@ -65,19 +65,19 @@ describe('Ball-Tap-Sound (#462)', () => {
     const root = { querySelector: () => ball } as unknown as HTMLElement;
     const onRelease = vi.fn();
     bindLogoSpin(root, onKick, onRelease);
-    // Loslassen: ein once-Listener feuert höchstens einmal, dann entfernt ihn der Browser.
+    // Release: a once listener fires at most once, then the browser removes it.
     const release = () => { if (upHandler) { const h = upHandler; if (upOnce) upHandler = undefined; h(); } };
     return { onKick, onRelease, frames, ball, spin, upAdds: () => upAdds, release, tap: () => onDown!({ stopPropagation() {} }) };
   };
   afterEach(() => vi.unstubAllGlobals());
 
-  it('jeder Tap ruft den Ton-Rückruf auf', () => {
+  it('every tap calls the sound callback', () => {
     const { onKick, tap } = setup();
     tap(); tap();
     expect(onKick).toHaveBeenCalledTimes(2);
   });
 
-  it('Spin und Pop bleiben: Tap startet die Frame-Schleife, Drehung und Skalierung ändern sich', () => {
+  it('spin and pop stay: a tap starts the frame loop, rotation and scale change', () => {
     const { ball, spin, frames, tap } = setup();
     tap();
     expect(frames).toHaveLength(1);
@@ -86,7 +86,7 @@ describe('Ball-Tap-Sound (#462)', () => {
     expect(Number(ball.style.scale)).toBeGreaterThan(1);
   });
 
-  it('Loslassen entsperrt einmalig; weitere Taps fügen keinen Listener hinzu', () => {
+  it('release unlocks once; more taps add no listener', () => {
     const { onRelease, upAdds, release, tap } = setup();
     tap(); release();
     expect(onRelease).toHaveBeenCalledTimes(1);
@@ -96,8 +96,8 @@ describe('Ball-Tap-Sound (#462)', () => {
   });
 });
 
-describe('Logo-Ball-Klickzähler (#938)', () => {
-  it('meldet genau einmal beim 12. Klick und zählt danach nicht weiter', () => {
+describe('logo ball click counter (#938)', () => {
+  it('reports exactly once on the 12th click and stops counting after that', () => {
     const reached = vi.fn(), c = createClickCounter(LOGO_CLICK_GOAL, reached);
     expect(LOGO_CLICK_GOAL).toBe(12);
     for (let i = 0; i < 11; i++) c.hit();
@@ -105,7 +105,7 @@ describe('Logo-Ball-Klickzähler (#938)', () => {
     c.hit(); c.hit(); c.hit();
     expect(reached).toHaveBeenCalledTimes(1);
   });
-  it('reset beginnt einen neuen Menübesuch', () => {
+  it('reset starts a new menu visit', () => {
     const reached = vi.fn(), c = createClickCounter(12, reached);
     for (let i = 0; i < 11; i++) c.hit();
     c.reset();

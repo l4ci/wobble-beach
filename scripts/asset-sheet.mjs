@@ -1,7 +1,7 @@
-// Kontaktbogen und Passform-Prüfung für ein Teil: `pnpm asset:sheet <teil-id> [--out datei.png]`.
-// Zeichnet mit dem echten Spiel-Zeichencode in Chromium (Vite-Dev-Server + Playwright), schreibt ein PNG und
-// schreibt auch bei harten Rahmen-/Spiegel-/Farb-/Gesichtsfehlern ein PNG und endet dann mit Exit 1.
-// Extrem-Gesichtsüberdeckung und Körperkontakt sind Warnungen.
+// Contact sheet and fit check for one part: `pnpm asset:sheet <part-id> [--out file.png]`.
+// Draws with the real game drawing code in Chromium (Vite dev server + Playwright) and writes a PNG.
+// On hard frame/mirror/colour/face errors it still writes the PNG, then exits with code 1.
+// Extreme face coverage and body contact are warnings.
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';

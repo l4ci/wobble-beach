@@ -4,7 +4,7 @@ import { applyCamera, naturalAnchor, resize, setFit, view, type CameraView } fro
 const toScreen = (x: number, y: number) => ({ sx: view.ox + view.s * x, sy: view.oy + view.s * y });
 
 describe('view camera', () => {
-  it('die Identität reicht den Fit feldgenau durch', () => {
+  it('the identity passes the fit through field by field', () => {
     setFit(1280, 800, 2);
     const fit = { ...view };
     applyCamera({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
@@ -17,21 +17,21 @@ describe('view camera', () => {
     expect(sx).toBeCloseTo(435.5, 6);
     expect(sy).toBeCloseTo(397, 6);
   });
-  it('Weltpunkt → Bildschirm → Welt ist unter Zoom 3 eine Rundreise', () => {
+  it('world point → screen → world is a round trip under zoom 3', () => {
     setFit(1280, 800, 1);
     applyCamera({ x: 200, y: 407, zoom: 3, ax: 0.27, ay: 0.4 });
     const { sx, sy } = toScreen(321.5, 250.25);
     expect((sx - view.ox) / view.s).toBeCloseTo(321.5, 9);
     expect((sy - view.oy) / view.s).toBeCloseTo(250.25, 9);
   });
-  it('der Fokus landet auf dem Anker', () => {
+  it('the focus lands on the anchor', () => {
     setFit(1280, 800, 1);
     applyCamera({ x: 200, y: 407, zoom: 3, ax: 0.27, ay: 0.4 });
     const { sx, sy } = toScreen(200, 407);
     expect(sx).toBeCloseTo(0.27 * 1280, 6);
     expect(sy).toBeCloseTo(0.4 * 800, 6);
   });
-  it('sichtbarer Ausschnitt folgt der effektiven Transformation', () => {
+  it('the visible area follows the effective transform', () => {
     setFit(1280, 800, 1);
     applyCamera({ x: 200, y: 407, zoom: 3, ax: 0.27, ay: 0.4 });
     expect(view.x0 * view.s + view.ox).toBeCloseTo(0, 6);
@@ -39,7 +39,7 @@ describe('view camera', () => {
     expect(view.y0 * view.s + view.oy).toBeCloseTo(0, 6);
     expect(view.y1 * view.s + view.oy).toBeCloseTo(800, 6);
   });
-  it('naturalAnchor + Zoom 1.0001 verschiebt den Punkt um < 0.1 px', () => {
+  it('naturalAnchor + zoom 1.0001 moves the point by < 0.1 px', () => {
     setFit(1280, 800, 1);
     const before = toScreen.call(null, 200, 407);
     applyCamera({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });

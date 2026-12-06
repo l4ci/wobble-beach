@@ -11,7 +11,7 @@ describe('sample', () => {
     inputs[0].jumpPressed = true; inputs[0].jump = true;
     expect(sample(inputs)[0].jumpPressed).toBe(true);
     expect(sample(inputs)[0].jumpPressed).toBe(false);
-    expect(inputs[0].jump).toBe(true);   // Halten ist keine Flanke
+    expect(inputs[0].jump).toBe(true);   // holding is not an edge
   });
   it('keeps the sides apart', () => {
     const inputs = pair();

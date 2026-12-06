@@ -11,8 +11,8 @@ const profile = (inventory: string[] = []): Profile => ({
   skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo', ...inventory],
 });
 
-describe('applyColors: Farbpool des Hosts', () => {
-  it('normalisiert eine feste, nicht besessene Farbe auf eine Poolfarbe und lässt das Profil unberührt', () => {
+describe('applyColors: host colour pool', () => {
+  it('normalises a fixed, unowned colour to a pool colour and leaves the profile untouched', () => {
     const rng = seededRng(3), app = createAppState({ createFxState, rng }), s = app.session;
     const p = profile(); p.color = 'Gold';
     s.profile = p; s.mode = 'bot'; s.playerColor = 'Gold'; s.botColorChoice = 'random';
@@ -24,14 +24,14 @@ describe('applyColors: Farbpool des Hosts', () => {
     expect(s.playerColor).toBe('Gold');
   });
 
-  it('weicht bei zwei festen, nicht besessenen Farben aus', () => {
+  it('falls back for two fixed, unowned colours', () => {
     const rng = seededRng(3), app = createAppState({ createFxState, rng }), s = app.session;
     s.profile = null; s.mode = '2p'; s.playerColor = 'Gold'; s.botColorChoice = 'Rot';
     applyColors(app, false, rng);
     expect(s.resolvedColor).toEqual(['Orange', 'Rot']);
   });
 
-  it('würfelt bei Zufall nur Poolfarben, beide Seiten verschieden', () => {
+  it('random rolls only pool colours, both sides different', () => {
     const rng = seededRng(5), app = createAppState({ createFxState, rng }), s = app.session;
     s.profile = null; s.mode = '2p'; s.playerColor = 'random'; s.botColorChoice = 'random';
     for (let i = 0; i < 60; i++) {
@@ -41,14 +41,14 @@ describe('applyColors: Farbpool des Hosts', () => {
     }
   });
 
-  it('nimmt eine besessene Farbe in den Pool auf', () => {
+  it('adds an owned colour to the pool', () => {
     const rng = seededRng(5), app = createAppState({ createFxState, rng }), s = app.session;
     s.profile = profile(['color:Gold']); s.mode = '2p'; s.playerColor = 'Gold'; s.botColorChoice = 'random';
     applyColors(app, true, rng);
     expect(s.resolvedColor[0]).toBe('Gold');
   });
 
-  it('Bot vs Bot würfelt weiter aus allen 29 Farben', () => {
+  it('bot vs bot still rolls from all 29 colours', () => {
     const rng = seededRng(7), app = createAppState({ createFxState, rng }), s = app.session;
     s.profile = null; s.mode = 'bots';
     const seen = new Set<string>();
@@ -57,7 +57,7 @@ describe('applyColors: Farbpool des Hosts', () => {
     expect(seen.size).toBeGreaterThan(15);
   });
 
-  it('Farbwechsel im Modus bots, danach Wechsel zu bot: die Profilfarbe gilt (#511)', () => {
+  it('colour change in bots mode, then switch to bot: the profile colour applies (#511)', () => {
     const rng = seededRng(11), app = createAppState({ createFxState, rng }), s = app.session;
     s.profile = profile(); s.mode = 'bots'; s.playerColor = 'Rot';
     applyColors(app, false, rng);   // bots rolls both sides; the pick stays stored

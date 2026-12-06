@@ -69,7 +69,7 @@ describe('spiky contour', () => {
 
 type Call = { op: 'moveTo' | 'lineTo' | 'arc' | 'quadraticCurveTo'; args: number[] };
 
-/** Zeichnet die Pfadaufrufe mit und führt den aktuellen Endpunkt mit. */
+/** Records the path calls and tracks the current endpoint. */
 function record(shape: keyof typeof HEAD_SHAPES, ux = 3, uy = -70, r = BLOB_R_UP) {
   const calls: Call[] = [];
   const ctx = new Proxy({}, {
@@ -85,11 +85,11 @@ function record(shape: keyof typeof HEAD_SHAPES, ux = 3, uy = -70, r = BLOB_R_UP
 describe('HEAD_SHAPES.bumps', () => {
   const { calls, end, endOf } = record('bumps');
 
-  it('setzt den Pfad ohne moveTo fort', () => {
+  it('continues the path without moveTo', () => {
     expect(calls.some((c) => c.op === 'moveTo')).toBe(false);
   });
 
-  it('läuft mit nie fallenden Bogenwinkeln von links nach rechts', () => {
+  it('runs left to right with never decreasing arc angles', () => {
     const arcs = calls.filter((c) => c.op === 'arc');
     expect(arcs.length).toBe(3);
     let last = -Infinity;
@@ -100,7 +100,7 @@ describe('HEAD_SHAPES.bumps', () => {
     }
   });
 
-  it('ist stetig: jeder Bogen beginnt am Endpunkt der vorigen Noppe', () => {
+  it('is continuous: each arc starts at the endpoint of the previous bump', () => {
     for (let i = 1; i < calls.length; i++) {
       const c = calls[i];
       if (c.op !== 'arc') continue;
@@ -110,7 +110,7 @@ describe('HEAD_SHAPES.bumps', () => {
     }
   });
 
-  it('endet am selben Punkt wie plain', () => {
+  it('ends at the same point as plain', () => {
     const plain = record('plain').end;
     expect(Math.abs(end[0] - plain[0])).toBeLessThan(1e-9);
     expect(Math.abs(end[1] - plain[1])).toBeLessThan(1e-9);
